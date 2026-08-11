@@ -1002,7 +1002,7 @@
   function buildFirstRunSuccessMessage(clothingCount, sleepCount, masterCount, opts) {
     const lines = ['Successfully configured workspace and imported:'];
     if (clothingCount) lines.push(`• <b>${clothingCount}</b> Clothing & Activities rules`);
-    if (sleepCount) lines.push(`• <b>${sleepCount}</b> Sleep System recommendations`);
+    if (sleepCount) lines.push(`• <b>${sleepCount}</b> Sleep recommendations`);
     if (masterCount) lines.push(`• <b>${masterCount}</b> Gear Inventory items`);
     let html = lines.join('<br>');
     if (opts && opts.hint) html += `<br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">${opts.hint}</span>`;
@@ -1116,7 +1116,7 @@
 
   // ─── Quick setup for Pro preset (skip import) ─────────────────────────
   // When the user taps Continue on the Pro preset, we skip the CSV import
-  // flow entirely (no Clothing & Activities, no Sleep System, no Gear
+  // flow entirely (no Clothing & Activities, no Sleep, no Gear
   // Closet step). Just apply the preset flags and jump straight to the
   // success step. The gear onboarding is deferred to the Suggestions
   // floating widget on the dashboard post-setup.
@@ -1400,8 +1400,8 @@
     window.API.rpc('importGearItemsBulk', clothingData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 
-    // --- 2. SLEEP SYSTEM ---
-    reportProgress(45, "Loading Sleep System...");
+    // --- 2. SLEEP ---
+    reportProgress(45, "Loading Sleep...");
     await new Promise(r => setTimeout(r, 400));
 
     const sleepCsvText = await fetch('/fixtures/UL Hiking System - Sleep System.csv').then(res => {
@@ -1411,9 +1411,9 @@
     const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
     const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
 
-    reportProgress(80, "Caching Sleep systems...");
-    await window.GearDataImporter.cacheData('Sleep System', sleepData);
-    await window.API.rpc('seedCategoryServer', 'Sleep System', sleep2D);
+    reportProgress(80, "Caching Sleep...");
+    await window.GearDataImporter.cacheData('Sleep', sleepData);
+    await window.API.rpc('seedCategoryServer', 'Sleep', sleep2D);
     window.API.rpc('importGearItemsBulk', sleepData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 

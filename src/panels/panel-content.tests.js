@@ -2191,7 +2191,7 @@ async function runTests() {
     // Invoking the callback (the dialog calls it after a successful save)
     // must drop the guard and re-mount, which triggers a second server fetch
     // so the newly added item appears.
-    capturedCallback({ item: 'New Pad', category: 'Sleep System' });
+    capturedCallback({ item: 'New Pad', category: 'Sleep' });
     t.assert(rpcCalls === 2, 'the refresh callback re-fetches the gear library (guard dropped + mount)');
     t.assert(slotEl._gearFetched === true, 'mount re-raises the guard while the re-fetch is in flight');
 
@@ -2217,8 +2217,8 @@ async function runTests() {
   await tester.group('GearClosetPanel: condensed view is read-only with canonical bottom open-full CTA', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [
-        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
-        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Sleep System' },
+        { id: '1', name: 'Tent', weight: 1200, category: 'Sleep' },
+        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Sleep' },
       ],
     });
     const slotEl = gcWin.document.createElement('div');

@@ -128,7 +128,7 @@ const MIN_SCORE_TO_RECOMMEND = 1; // drop anything ≤ 0
 
 const CATEGORY_LABEL = {
   shelter: 'Shelter',
-  sleep: 'Sleep System',
+  sleep: 'Sleep',
   active_insulation: 'Active Insulation',
   static_insulation: 'Static Insulation',
   accessories: 'Accessories',

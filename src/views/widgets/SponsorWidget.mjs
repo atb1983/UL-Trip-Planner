@@ -85,7 +85,7 @@
       emoji: '🛏️',
       why: 'Industry-standard inflatable pad — 4-season warmth at 354g.',
       weight: '354g',
-      category: 'Sleep System',
+      category: 'Sleep',
       url: 'https://cascadedesigns.com/products/neoair-xlite-nxt-sleeping-pad',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1c2a1f 40%, #1a2321 100%)',
       accent: '#10b981',

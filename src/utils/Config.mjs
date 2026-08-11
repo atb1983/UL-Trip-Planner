@@ -31,7 +31,7 @@
  * working unchanged.
  */
 
-import { THEME } from './Theme.mjs';
+import { THEME, UNIFIED_GEAR_TAXONOMY } from './Theme.mjs';
 
 // ── env helper (works in both Node and browser) ─────────────────────
 //
@@ -80,7 +80,7 @@ export const CONFIG = {
   },
   SHEETS: {
     CLOTHING: 'Clothing & Activities',
-    SLEEP: 'Sleep System',
+    SLEEP: 'Sleep',
     MASTER_GEAR: 'Master Gear'
   }
 };
@@ -186,6 +186,7 @@ export const APP_CONSTANTS = {
   // literals work the same way (they re-evaluate on every access), so the
   // semantics are preserved — a future theme switch still propagates here.
   get GEAR_CATEGORIES() { return THEME.GEAR_CATEGORIES; },
+  UNIFIED_GEAR_TAXONOMY,
   get COLORS() {
     return {
       TEXT_MAIN: THEME.SEMANTIC.TEXT_MAIN,

@@ -22,19 +22,12 @@
   'use strict';
 
   var CAT_ICONS = {
-    'Pack': '🎒', 'Packs & Bags': '🎒', 'Backpack': '🎒',
-    'Shelter': '⛺', 'Shelters': '⛺', 'Tent': '⛺',
-    'Sleep': '🛌', 'Sleep System': '🛌', 'Sleeping Bag': '🛌',
-    'Clothing': '🧥', 'Apparel': '🧥',
-    'Cooking': '🍳', 'Cookware': '🍳', 'Kitchen': '🍳', 'Stove': '🍳',
-    'Hydration': '💧', 'Water': '💧',
-    'Navigation': '🧭',
-    'Electronics': '⚡', 'Tech': '⚡',
-    'Safety': '🩺', 'First Aid': '🩺',
-    'Hygiene': '🧼', 'Toiletries': '🧼',
-    'Tools': '🔧', 'Repair': '🔧',
-    'Food': '🍎', 'Nutrition': '🍎',
-    'Other': '📦'
+    Clothing: '🧥',
+    Companion: '🐕',
+    Sleep: '🛌',
+    Nutrition: '🍳',
+    Essentials: '🧭',
+    Other: '📦'
   };
 
   function getCatIcon(cat) {
@@ -42,13 +35,9 @@
     return CAT_ICONS[String(cat).trim()] || '📦';
   }
 
-  // Display-label canonicalization: legacy/CSV gear data may carry the
-  // category as "Water" while the rest of the app uses "Hydration"
-  // (see proposal/ux-ui-review.md naming item). Unify the visible label;
-  // icon lookup stays tolerant of both spellings above.
   function _catLabel(cat) {
     var k = String(cat || '').trim();
-    return k === 'Water' ? 'Hydration' : k;
+    return k;
   }
 
   function _esc(str) {

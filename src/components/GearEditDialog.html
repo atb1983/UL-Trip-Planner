@@ -212,14 +212,16 @@
   }
 
   /* Vertical-centering guard: the unscoped legacy _forms.css applies
-     `button { margin-top: 10px }` to every button, shoving the avatar,
-     Auto-Fill, link and weight chips off the flex center line. Reset all
-     margins inside the input rows so controls sit exactly on the 44px
-     center axis (AGENTS.md §5.2). */
+     `input, select, button { margin-top: 10px }` to every control, shoving
+     the avatar, name input, Auto-Fill, link and weight chips off the flex
+     center line. Reset ALL margins inside the input rows so controls sit
+     exactly on the 44px center axis (AGENTS.md §5.2). */
   .edit-modal-card .item-name-row > button,
   .edit-modal-card .sleek-spec-bar > button,
   .edit-modal-card .item-name-row > .popover-anchor > button,
-  .edit-modal-card .sleek-spec-bar > .popover-anchor > button {
+  .edit-modal-card .sleek-spec-bar > .popover-anchor > button,
+  .edit-modal-card .item-name-row > .std-input,
+  .edit-modal-card .sleek-spec-bar > .std-input {
     margin: 0;
   }
 
@@ -768,28 +770,82 @@
   window._releaseGearModalFocusTrap = function (_overlay) {};
 
   const GEAR_EDIT_CATEGORIES = [
-    "Pack 🎒",
-    "Shelter ⛺",
-    "Sleep System 🛌",
     "Clothing 🧥",
-    "Cook System 🍳",
-    "Hydration 💧",
-    "Essentials 🧰",
-    "Electronics ⚡",
-    "Tools 🔧",
-    "Navigation 🧭",
-    "Other 📦",
-    "Active Layer (Moving) 🏃",
-    "Carry (Stops / Static) ⛺",
-    "Shell 🛡️",
-    "Bottoms 👖",
-    "Socks 🧦",
-    "Shoes 👟",
-    "Gloves 🧤",
-    "Accessories",
-    "Dog Gear 🐕",
-    "Others"
+    "Companion 🐕",
+    "Sleep 🛌",
+    "Nutrition 🍳",
+    "Essentials 🧭",
+    "Other 📦"
   ];
+
+  // ── Multi-select pill values ────────────────────────────────────────
+  // Category / Best-For-Temp / Best-For-Activity are multi-select. The
+  // persistence contract stays a STRING so the CSV sheets mirror and every
+  // downstream reader keep working; multiple values are joined with ';'
+  // (the same separator tags use). 'any' remains the "no constraint" value
+  // and is mutually exclusive with any concrete selection.
+  const GEAR_MULTI_SEP = ';';
+
+  /** Split a stored string value into its selected pill values (deduped). */
+  window.globalSplitGearMultiValue = function (value) {
+    const raw = String(value == null ? '' : value);
+    if (!raw.trim()) return [];
+    return Array.from(new Set(
+      raw.split(GEAR_MULTI_SEP).map((v) => String(v).trim()).filter(Boolean)
+    ));
+  };
+
+  /** Join selected values back to the stored string (drops 'any' unless alone). */
+  window.globalJoinGearMultiValue = function (values) {
+    const clean = (Array.isArray(values) ? values : [])
+      .map((v) => String(v == null ? '' : v).trim())
+      .filter(Boolean);
+    if (clean.length === 0) return 'any';
+    if (clean.includes('any')) return 'any';
+    return clean.join(GEAR_MULTI_SEP);
+  };
+
+  /**
+   * Toggle a pill value inside a multi-select group and sync the visual
+   * state (active class + aria-pressed) on every pill in `groupEl`. The
+   * 'any' pill is mutually exclusive: picking it clears concrete values,
+   * picking a concrete value clears 'any'. Returns the new joined string.
+   */
+  window.globalToggleGearMultiPill = function (groupEl, value, hiddenInput) {
+    const values = new Set(window.globalSplitGearMultiValue(hiddenInput ? hiddenInput.value : ''));
+    if (value === 'any') {
+      values.clear();
+      values.add('any');
+    } else {
+      if (values.has(value)) {
+        values.delete(value);
+      } else {
+        values.add(value);
+      }
+      values.delete('any');
+    }
+    const joined = window.globalJoinGearMultiValue(Array.from(values));
+    if (hiddenInput) hiddenInput.value = joined;
+    // Sync the visual state only when the group is a real element (unit
+    // mocks without querySelectorAll skip the DOM pass — the stored value
+    // is still updated, which is what the save path reads).
+    if (groupEl && typeof groupEl.querySelectorAll === 'function') {
+      const all = Array.from(groupEl.querySelectorAll('[data-multi-val]'));
+      const active = new Set(window.globalSplitGearMultiValue(joined));
+      all.forEach((p) => {
+        const isActive = active.has(p.getAttribute('data-multi-val'));
+        p.classList.toggle('active', isActive);
+        p.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+    } else if (groupEl && typeof console !== 'undefined' && console.warn) {
+      // A real group element must expose querySelectorAll — silence here
+      // would leave the pills visually stale while the value updates.
+      // Unit mocks legitimately skip this pass (no DOM), so only warn
+      // when the caller passed a non-mock element.
+      console.warn('[GearEdit] multi-select group missing querySelectorAll — pills not synced');
+    }
+    return joined;
+  };
 
   window.globalFilterEditGearTags = function () {};
 
@@ -972,9 +1028,13 @@
       if (!key || key === '-' || current.has(key)) return;
       if (!pool.some(t => t.toLowerCase() === key)) pool.push(String(tag).trim());
     };
-    // 1. Category-relevant first (the hidden input mirrors the selected pill).
-    const catKey = String(topDoc.getElementById('edit-gear-category')?.value || '').trim().toLowerCase().split(' ')[0];
-    (EDIT_GEAR_CATEGORY_TAG_POOL[catKey] || []).forEach(pushUnique);
+    // 1. Category-relevant first (the hidden input mirrors the selected
+    //    pill(s) — multi-select categories contribute their pools in order).
+    const rawCats = window.globalSplitGearMultiValue(topDoc.getElementById('edit-gear-category')?.value || '');
+    const catKeys = rawCats.length
+      ? rawCats.map(c => String(c).trim().toLowerCase().split(' ')[0])
+      : [String(topDoc.getElementById('edit-gear-category')?.value || '').trim().toLowerCase().split(' ')[0]];
+    catKeys.forEach(k => { (EDIT_GEAR_CATEGORY_TAG_POOL[k] || []).forEach(pushUnique); });
     // 2. Tags/brands seen in the user's gear library (set when the modal opens).
     (window._allAvailableGearTags || []).forEach(pushUnique);
     // 3. Generic fallback.
@@ -1010,7 +1070,7 @@
       brand: '',
       name: '',
       displayName: '',
-      category: 'Pack 🎒',
+      category: 'Essentials 🧭',
       weight: 0,
       price: '',
       desc: '',
@@ -1031,7 +1091,7 @@
       brand: '',
       name: '',
       displayName: '',
-      category: category || 'Pack 🎒',
+      category: category || 'Essentials 🧭',
       weight: 0,
       price: '',
       desc: '',
@@ -1043,6 +1103,42 @@
       quantity: 1,
       unit: 'g',
       tags: []
+    };
+    window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
+  };
+
+  // PR: pre-filled CREATE flow (e.g. GearPack "+ Add to Closet" missing-item
+  // rows). Unlike globalShowAddGearModalWithPrefilledCategory (name stays
+  // blank), this one ALSO pre-fills the name + weight — but passes
+  // _forceCreate:true so the dialog keeps ADD chrome (title/save label/add
+  // RPC) instead of flipping to "Edit" mode just because a name is present.
+  // The canonical category ('Clothing', 'Sleep', …) is mapped to the pill id
+  // ('Clothing 🧥') so the matching pill lights up.
+  window.globalShowAddGearModalWithPrefilledItem = function (prefill, onSaveCallback) {
+    const rawCat = String((prefill && prefill.category) || '').trim();
+    const pillById = {
+      'Clothing': 'Clothing 🧥', 'Companion': 'Companion 🐕', 'Sleep': 'Sleep 🛌',
+      'Nutrition': 'Nutrition 🍳', 'Essentials': 'Essentials 🧭', 'Other': 'Other 📦'
+    };
+    const catKey = rawCat.toLowerCase().split(' ')[0];
+    const category = pillById[catKey] || rawCat || 'Essentials 🧭';
+    const newItemData = {
+      brand: '',
+      name: (prefill && prefill.name) || '',
+      displayName: '',
+      category: category,
+      weight: parseFloat(prefill && prefill.weight) || 0,
+      price: '',
+      desc: '',
+      imgUrl: '',
+      url: '',
+      bestForTemp: (prefill && prefill.bestForTemp) || 'any',
+      bestForActivity: (prefill && prefill.bestForActivity) || 'any',
+      weightType: 0,
+      quantity: 1,
+      unit: 'g',
+      tags: [],
+      _forceCreate: true
     };
     window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
   };
@@ -1121,6 +1217,17 @@
     if (rec.category) {
       const catPill = topDoc.querySelector(`.category-pills-row .cat-pill[data-cat="${rec.category}"]`);
       if (catPill) {
+        const catInput = topDoc.getElementById('edit-gear-category');
+        const groupEl = topDoc.querySelector('.category-pills-row');
+        // Auto-Fill is a DETECTION, not a toggle: clear the current category
+        // set (new-item default 'Essentials' or a prior blur fill) before
+        // selecting the detected category so it REPLACES the guess instead
+        // of accumulating into a multi-select union.
+        if (groupEl && catInput && window.globalToggleGearMultiPill) {
+          window.globalSplitGearMultiValue(catInput.value).forEach(v => {
+            window.globalToggleGearMultiPill(groupEl, v, catInput);
+          });
+        }
         catPill.click();
         filled.push('Category: ' + rec.category);
       }
@@ -1225,7 +1332,12 @@
 
     const currentBrand = itemData.brand || '';
     const currentName = itemData.name || itemData.item || '';
-    const currentCategory = itemData.category || 'Pack 🎒';
+    // PR: pre-filled "add" flows (globalShowAddGearModalWithPrefilledItem) pass
+    // _forceCreate:true so the dialog keeps ADD chrome (title/save label/RPC)
+    // even though a name is present — without it the modal would switch to
+    // "Edit Gear Item" mode just because the name field is pre-filled.
+    const _forceCreate = itemData._forceCreate === true;
+    const currentCategory = itemData.category || 'Essentials 🧭';
     const currentWeight = parseFloat(itemData.weight) || 0;
     const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage?.agm?.getWeightUnit?.()) || 'g';
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
@@ -1270,61 +1382,30 @@
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
 
     // Unified gear categories — mirrors the app-wide canonical set + order
-    // (SummaryFullWidget catOrder: Pack, Shelter, Sleep System, Clothing,
-    // Cook System, Hydration, Essentials, Electronics, Tools, Navigation)
-    // plus the 'Other' fallback bucket. The id carries the emoji suffix so
-    // detectRecommendations / prefilled categories stay self-consistent.
+    // (Clothing, Companion, Sleep, Nutrition, Essentials, Other).
+    // The id carries the emoji suffix so detectRecommendations / prefilled
+    // categories stay self-consistent.
     const mainCats = [
-      { id: "Pack 🎒", label: "🎒 Pack" },
-      { id: "Shelter ⛺", label: "⛺ Shelter" },
-      { id: "Sleep System 🛌", label: "🛌 Sleep System" },
       { id: "Clothing 🧥", label: "🧥 Clothing" },
-      { id: "Cook System 🍳", label: "🍳 Cook System" },
-      { id: "Hydration 💧", label: "💧 Hydration" },
-      { id: "Essentials 🧰", label: "🧰 Essentials" },
-      { id: "Electronics ⚡", label: "⚡ Electronics" },
-      { id: "Tools 🔧", label: "🔧 Tools" },
-      { id: "Navigation 🧭", label: "🧭 Navigation" },
+      { id: "Companion 🐕", label: "🐕 Companion" },
+      { id: "Sleep 🛌", label: "🛌 Sleep" },
+      { id: "Nutrition 🍳", label: "🍳 Nutrition" },
+      { id: "Essentials 🧭", label: "🧭 Essentials" },
       { id: "Other 📦", label: "📦 Other" }
     ];
-
-    // Alias old stored category names onto the unified set so editing a
-    // pre-unification item still shows the right pill active (no migration
-    // pass: 'Kitchen 🍳' → 'Cook System 🍳', 'Packs & Bags 🎒' → 'Pack 🎒',
-    // 'Water' → 'Hydration'). The id is matched on the first word of the
-    // canonical id (e.g. 'cook' matches 'Cook System 🍳').
-    const CATEGORY_ALIASES = {
-      'kitchen': 'Cook System',
-      'cooking': 'Cook System',
-      'cookware': 'Cook System',
-      'stove': 'Cook System',
-      'packs & bags': 'Pack',
-      'backpack': 'Pack',
-      'water': 'Hydration',
-      'sleep': 'Sleep System',
-      'sleeping bag': 'Sleep System',
-      'apparel': 'Clothing',
-      'first aid': 'Essentials'
-    };
-    const _canonicalCatFor = (raw) => {
-      const rawCat = String(raw || '').trim().toLowerCase();
-      const noEmoji = rawCat.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
-      if (CATEGORY_ALIASES[noEmoji]) return CATEGORY_ALIASES[noEmoji];
-      return String(raw || '').trim();
-    };
-    const canonicalCategory = _canonicalCatFor(currentCategory);
+    const currentCats = window.globalSplitGearMultiValue(currentCategory);
     const categoryPillsHtml = mainCats.map(c => {
-      const pillKey = c.id.toLowerCase().split(' ')[0];
-      const isActive = canonicalCategory.toLowerCase().indexOf(pillKey) !== -1;
-      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
+      const isActive = currentCats.some(cat => cat === c.id);
+      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
+    const initialCategoryValue = currentCats.length > 1 ? currentCategory : currentCategory;
 
     const bodyHtml = `
       <div class="edit-modal-card">
         <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 16px;">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
 
-          <input type="hidden" id="edit-gear-category" value="${canonicalCategory === currentCategory ? currentCategory : (mainCats.find(c => c.id.toLowerCase().startsWith(canonicalCategory.toLowerCase())) || {}).id || currentCategory}">
+          <input type="hidden" id="edit-gear-category" value="${initialCategoryValue}">
           <input type="hidden" id="edit-gear-weight" value="${displayWeight}">
           <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
           <input type="hidden" id="edit-gear-best-temp" value="${currentBestForTemp}">
@@ -1332,8 +1413,9 @@
           <input type="hidden" id="edit-gear-url" value="${currentUrl}">
           <input type="hidden" id="edit-gear-img" value="${currentImg}">
 
-          <!-- 1. Category Pills -->
+          <!-- 1. Category Pills (multi-select) -->
           <div class="field-group">
+            <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
             <div class="category-pills-row">
               ${categoryPillsHtml}
             </div>
@@ -1433,31 +1515,31 @@
 
           <div class="advanced-drawer" id="advanced-drawer">
 
-            <!-- Temperature Pills -->
+            <!-- Temperature Pills (multi-select) -->
             <div class="field-group">
-              <div class="field-label">Best For Temp</div>
+              <div class="field-label">Best For Temp <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
-                <button type="button" class="temp-pill ${currentBestForTemp === 'any' ? 'active' : ''}" data-temp="any" aria-pressed="${currentBestForTemp === 'any' ? 'true' : 'false'}" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range_gt18' ? 'active' : ''}" data-temp="range_gt18" aria-pressed="${currentBestForTemp === 'range_gt18' ? 'true' : 'false'}" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24);">🔥 &gt;18º</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range15_18' ? 'active' : ''}" data-temp="range15_18" aria-pressed="${currentBestForTemp === 'range15_18' ? 'true' : 'false'}" style="background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24);">☀️ 15–18°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range12_15' ? 'active' : ''}" data-temp="range12_15" aria-pressed="${currentBestForTemp === 'range12_15' ? 'true' : 'false'}" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399);">🍃 12–15°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range8_12' ? 'active' : ''}" data-temp="range8_12" aria-pressed="${currentBestForTemp === 'range8_12' ? 'true' : 'false'}" style="background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399);">🌤️ 8–12°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range5_8' ? 'active' : ''}" data-temp="range5_8" aria-pressed="${currentBestForTemp === 'range5_8' ? 'true' : 'false'}" style="background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4);">🥶 5–8°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range2_5' ? 'active' : ''}" data-temp="range2_5" aria-pressed="${currentBestForTemp === 'range2_5' ? 'true' : 'false'}" style="background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa);">❄️ 2–5°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range0_2' ? 'active' : ''}" data-temp="range0_2" aria-pressed="${currentBestForTemp === 'range0_2' ? 'true' : 'false'}" style="background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa);">🧊 0–2°C</button>
-                <button type="button" class="temp-pill ${currentBestForTemp === 'range_lt0' ? 'active' : ''}" data-temp="range_lt0" aria-pressed="${currentBestForTemp === 'range_lt0' ? 'true' : 'false'}" style="background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa);">🏔️ &lt;0°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24);">🔥 &gt;18º</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}" style="background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24);">☀️ 15–18°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399);">🍃 12–15°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}" style="background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399);">🌤️ 8–12°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}" style="background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4);">🥶 5–8°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}" style="background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa);">❄️ 2–5°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}" style="background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa);">🧊 0–2°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}" style="background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa);">🏔️ &lt;0°C</button>
               </div>
             </div>
 
-            <!-- Best For Activity Pills -->
+            <!-- Best For Activity Pills (multi-select) -->
             <div class="field-group">
-              <div class="field-label">Best For Activity</div>
+              <div class="field-label">Best For Activity <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="activity-pills-row" role="group" aria-label="Best for activity">
-                <button type="button" class="act-pill ${currentBestForActivity === 'any' ? 'active' : ''}" data-act="any" aria-pressed="${currentBestForActivity === 'any' ? 'true' : 'false'}">🌟 Any Activity</button>
-                <button type="button" class="act-pill ${currentBestForActivity === 'hiking' ? 'active' : ''}" data-act="hiking" aria-pressed="${currentBestForActivity === 'hiking' ? 'true' : 'false'}">🏔️ Hiking</button>
-                <button type="button" class="act-pill ${currentBestForActivity === 'walk' ? 'active' : ''}" data-act="walk" aria-pressed="${currentBestForActivity === 'walk' ? 'true' : 'false'}">🚶 Walk</button>
-                <button type="button" class="act-pill ${currentBestForActivity === 'cycling' ? 'active' : ''}" data-act="cycling" aria-pressed="${currentBestForActivity === 'cycling' ? 'true' : 'false'}">🚴 Cycling</button>
-                <button type="button" class="act-pill ${currentBestForActivity === 'running' ? 'active' : ''}" data-act="running" aria-pressed="${currentBestForActivity === 'running' ? 'true' : 'false'}">🏃 Running</button>
+                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('any') ? 'active' : ''}" data-act="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('any') ? 'true' : 'false'}">🌟 Any Activity</button>
+                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('hiking') ? 'active' : ''}" data-act="hiking" data-multi-val="hiking" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('hiking') ? 'true' : 'false'}">🏔️ Hiking</button>
+                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('walk') ? 'active' : ''}" data-act="walk" data-multi-val="walk" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('walk') ? 'true' : 'false'}">🚶 Walk</button>
+                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('cycling') ? 'active' : ''}" data-act="cycling" data-multi-val="cycling" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('cycling') ? 'true' : 'false'}">🚴 Cycling</button>
+                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('running') ? 'active' : ''}" data-act="running" data-multi-val="running" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('running') ? 'true' : 'false'}">🏃 Running</button>
               </div>
             </div>
 
@@ -1483,13 +1565,13 @@
         <!-- Footer -->
         <div class="emc-footer">
           <button type="button" id="edit-gear-save-btn" class="btn-primary">
-            <span id="edit-gear-save-label">💾 ${itemData.name || itemData.item ? 'Save Changes' : 'Create Item'}</span>
+            <span id="edit-gear-save-label">💾 ${(itemData.name || itemData.item) && !_forceCreate ? 'Save Changes' : 'Create Item'}</span>
           </button>
         </div>
       </div>
     `;
 
-    const __gearEditTitle = itemData.name || itemData.item ? '✏️ Edit Gear Item' : '➕ Create New Gear Item';
+    const __gearEditTitle = (itemData.name || itemData.item) && !_forceCreate ? '✏️ Edit Gear Item' : '➕ Create New Gear Item';
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[GearEdit] FATAL: window.globalShowSharedModal is NOT a function! src/controllers/ModalsController.html may not have loaded yet.');
       return;
@@ -1660,18 +1742,13 @@
 
     topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(p => {
-          p.classList.remove('active');
-          p.setAttribute('aria-pressed', 'false');
-        });
-        pill.classList.add('active');
-        pill.setAttribute('aria-pressed', 'true');
         const catName = pill.getAttribute('data-cat');
         const catInput = topDoc.getElementById('edit-gear-category');
-        if (catInput) catInput.value = catName;
+        const groupEl = topDoc.querySelector('.category-pills-row');
+        if (groupEl) window.globalToggleGearMultiPill(groupEl, catName, catInput);
         window._gearFieldsTouched = true;
         window._gearManualCategory = true;
-        // Category-aware tag suggestions follow the selected pill.
+        // Category-aware tag suggestions follow the selected pills.
         window.globalRenderEditGearTagSuggestions();
       });
     });
@@ -1693,30 +1770,20 @@
 
     topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(p => {
-          p.classList.remove('active');
-          p.setAttribute('aria-pressed', 'false');
-        });
-        pill.classList.add('active');
-        pill.setAttribute('aria-pressed', 'true');
         const tempVal = pill.getAttribute('data-temp');
         const tempInput = topDoc.getElementById('edit-gear-best-temp');
-        if (tempInput) tempInput.value = tempVal;
+        const groupEl = topDoc.querySelector('.temp-pills-grid');
+        if (groupEl) window.globalToggleGearMultiPill(groupEl, tempVal, tempInput);
         window._gearFieldsTouched = true;
       });
     });
 
     topDoc.querySelectorAll('.activity-pills-row .act-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.activity-pills-row .act-pill').forEach(p => {
-          p.classList.remove('active');
-          p.setAttribute('aria-pressed', 'false');
-        });
-        pill.classList.add('active');
-        pill.setAttribute('aria-pressed', 'true');
         const actVal = pill.getAttribute('data-act');
         const actInput = topDoc.getElementById('edit-gear-best-activity');
-        if (actInput) actInput.value = actVal;
+        const groupEl = topDoc.querySelector('.activity-pills-row');
+        if (groupEl) window.globalToggleGearMultiPill(groupEl, actVal, actInput);
         window._gearFieldsTouched = true;
       });
     });
@@ -1910,10 +1977,11 @@
         saveBtn.style.opacity = '1';
         saveBtn.style.cursor = 'pointer';
       }
-      if (saveLabel) saveLabel.innerHTML = '💾 ' + (window._editingGearItemData?.name || window._editingGearItemData?.item ? 'Save Changes' : 'Create Item');
+      if (saveLabel) saveLabel.innerHTML = '💾 ' + ((window._editingGearItemData?.name || window._editingGearItemData?.item) && window._editingGearItemData?._forceCreate !== true ? 'Save Changes' : 'Create Item');
     };
 
-    const isEdit = !!originalName;
+    // _forceCreate (pre-filled add flow) keeps ADD mode even with a name present.
+    const isEdit = !!originalName && window._editingGearItemData?._forceCreate !== true;
     const rpcMethod = isEdit ? 'editGearItemServer' : 'addGearItemServer';
     const _gearLog = (level, msg, data) => {
       try {
@@ -2000,7 +2068,7 @@
       handleFailure(Object.assign(new Error('Gear API not loaded — please refresh the app.'), { code: 'API_UNAVAILABLE' }));
       return;
     }
-    if (!originalName) {
+    if (!originalName || window._editingGearItemData?._forceCreate === true) {
       _gearLog('info', 'calling API.rpc("addGearItemServer", updatedItem) → POST /api/rpc', { name: updatedItem.item });
       window.API.rpc('addGearItemServer', updatedItem)
         .then(handleSuccess)

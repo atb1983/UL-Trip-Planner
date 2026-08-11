@@ -555,16 +555,23 @@ export var Component_AllGearManager = {
       const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''} ${tagsStr}`.toLowerCase();
 
       let metaHtml = '';
-      if ((item.bestForTemp && item.bestForTemp !== 'any') || (item.bestForActivity && item.bestForActivity !== 'any')) {
+      // Multi-select temp ranges arrive joined with ';' (e.g.
+      // 'range15_18;range5_8') — split and render one chip per range so the
+      // closet badge matches what the dialog lets the user pick.
+      const tempValues = String(item.bestForTemp || 'any')
+        .split(';').map(t => t.trim()).filter(t => t && t !== 'any');
+      const activityValues = String(item.bestForActivity || 'any')
+        .split(';').map(a => a.trim()).filter(a => a && a !== 'any');
+      if (tempValues.length || activityValues.length) {
         metaHtml += '<div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; line-height: 1;">';
-        if (item.bestForTemp && item.bestForTemp !== 'any') {
-          const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
-          const tempObj = tempRanges.find(t => t.val === item.bestForTemp) || { label: item.bestForTemp, i: '🌡️' };
+        const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+        tempValues.forEach(tempVal => {
+          const tempObj = tempRanges.find(t => t.val === tempVal) || { label: tempVal, i: '🌡️' };
           metaHtml += `<span style="font-size: 9px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 4px; color: #b0c4de; display: inline-flex; align-items: center; gap: 2px;">${tempObj.i} ${tempObj.label}</span>`;
-        }
-        if (item.bestForActivity && item.bestForActivity !== 'any') {
-          metaHtml += `<span style="font-size: 9px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 4px; color: #b0c4de; display: inline-flex; align-items: center; gap: 2px;">${item.bestForActivity}</span>`;
-        }
+        });
+        activityValues.forEach(actVal => {
+          metaHtml += `<span style="font-size: 9px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 4px; color: #b0c4de; display: inline-flex; align-items: center; gap: 2px;">${actVal}</span>`;
+        });
         metaHtml += '</div>';
       }
 

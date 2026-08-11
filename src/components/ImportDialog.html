@@ -84,8 +84,8 @@
       title = "👕 Import Clothing & Activities Rules";
       desc = "Upload your custom Clothing & Activities CSV file to configure the recommendation engine.";
     } else if (expectedType === 'sleep') {
-      title = "🛌 Import Sleep System Rules";
-      desc = "Upload your custom Sleep System CSV file to configure the sleeping gear recommendations.";
+      title = "🛌 Import Sleep Rules";
+      desc = "Upload your custom Sleep CSV file to configure the sleeping gear recommendations.";
     } else if (expectedType === 'gear') {
       title = "🎒 Import Gear Closet Closet";
       desc = "Upload your CSV file exported from PackWizard or your spreadsheet to populate your closet.";
@@ -328,13 +328,13 @@
         } else if (headers.includes('activity') || headers.includes('active layer (moving) 🏃')) {
           category = 'Clothing & Activities';
         } else if (headers.includes('sleeping pad') || headers.includes('tent') || headers.includes('bag')) {
-          category = 'Sleep System';
+          category = 'Sleep';
         } else {
           const lowerName = file.name.toLowerCase();
           if (lowerName.includes('clothing') || lowerName.includes('activities')) {
             category = 'Clothing & Activities';
           } else if (lowerName.includes('sleep')) {
-            category = 'Sleep System';
+          category = 'Sleep';
           } else {
             category = 'Master Gear';
           }
@@ -382,7 +382,7 @@
       const idxTemp = headers.findIndex(h => h.includes('temp') || h.includes('min expected'));
       const idxLoadout = headers.findIndex(h => h.includes('loadout') || h.includes('mode') || h.includes('system'));
       nameIdx = { idxAct, idxTemp, idxLoadout };
-    } else if (currentCategory === 'Sleep System') {
+    } else if (currentCategory === 'Sleep') {
       nameIdx = headers.findIndex(h => h.includes('temp') || h.includes('min expected'));
       if (nameIdx === -1) nameIdx = 0;
     } else {
@@ -406,7 +406,7 @@
           const key = `${act}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
           existingKeys.add(key);
         });
-      } else if (currentCategory === 'Sleep System') {
+      } else if (currentCategory === 'Sleep') {
         const dIdxTemp = dbHeaders.findIndex(h => h.includes('temp') || h.includes('min expected'));
         const targetIdx = dIdxTemp !== -1 ? dIdxTemp : 0;
         dbRows.slice(1).forEach(row => {
@@ -437,7 +437,7 @@
         const loadout = nameIdx.idxLoadout !== -1 ? (row[nameIdx.idxLoadout] || 'comfort') : (row[2] || 'comfort');
         uniqueKey = `${act}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
         displayName = `👕 ${act} (${temp}°C - ${loadout})`;
-      } else if (currentCategory === 'Sleep System') {
+      } else if (currentCategory === 'Sleep') {
         const temp = (row[nameIdx] || '').toString();
         uniqueKey = temp.toLowerCase().replace(/\s+/g, '');
         displayName = `🛌 Sleep Rule: ${temp}°C`;

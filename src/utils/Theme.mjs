@@ -83,10 +83,78 @@ const GEAR_CATEGORIES = {
     'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ Health' },
     'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Insights' },
     'nutrition':   { color: '#2ecc71', alpha: 0.05, label: '🍎 Nutrition' },
-    'sleep':       { color: '#8b5cf6', alpha: 0.05, label: '🛌 Sleep System' },
+    'sleep':       { color: '#8b5cf6', alpha: 0.05, label: '🛌 Sleep' },
     'base':        { color: '#3498db', alpha: 0.05, label: '⚙️ Essentials' },
     'other':       { color: '#9b59b6', alpha: 0.05, label: '📦 Other' }
   };
+
+// ── Unified Gear Taxonomy (canonical) ─────────────────────────────────────
+//
+// Single source of truth for gear packing categories, icons, tints, and
+// subcategories. Replaces the legacy per-file CAT_ICONS maps.
+const UNIFIED_GEAR_TAXONOMY = {
+  clothing: {
+    icon: '🧥',
+    color: '#38bdf8',
+    label: 'Clothing',
+    subcategories: {
+      active:     { icon: '🏃', color: '#38bdf8', label: 'Active Layer' },
+      camp:       { icon: '⛺', color: '#7dd3fc', label: 'Camp Layer' },
+      shell:      { icon: '🛡️', color: '#93c5fd', label: 'Shell' },
+      bottoms:    { icon: '👖', color: '#bae6fd', label: 'Bottoms' },
+      socks:      { icon: '🧦', color: '#e0f2fe', label: 'Socks' },
+      shoes:      { icon: '👟', color: '#f0f9ff', label: 'Shoes' },
+      gloves:     { icon: '🧤', color: '#0284c7', label: 'Gloves' },
+      accessories:{ icon: '🧣', color: '#0ea5e9', label: 'Accessories' }
+    }
+  },
+  companion: {
+    icon: '🐕',
+    color: '#f97316',
+    label: 'Companion',
+    subcategories: {
+      dogGear:  { icon: '🐕', color: '#f97316', label: 'Dog Gear' },
+      dogSleep: { icon: '🛌', color: '#fb923c', label: 'Dog Sleep' }
+    }
+  },
+  sleep: {
+    icon: '🛌',
+    color: '#a78bfa',
+    label: 'Sleep',
+    subcategories: {
+      pad:     { icon: '🛏️', color: '#a78bfa', label: 'Pad' },
+      tent:    { icon: '⛺', color: '#c4b5fd', label: 'Tent' },
+      bag:     { icon: '🛌', color: '#ddd6fe', label: 'Bag' },
+      top:     { icon: '👕', color: '#e9d5ff', label: 'Top' },
+      bottoms: { icon: '👖', color: '#ede9fe', label: 'Bottoms' },
+      accessories: { icon: '🧣', color: '#f5f3ff', label: 'Accessories' }
+    }
+  },
+  nutrition: {
+    icon: '🍳',
+    color: '#10b981',
+    label: 'Nutrition',
+    subcategories: {
+      stove:     { icon: '🔥', color: '#10b981', label: 'Stove' },
+      cookware:  { icon: '🍳', color: '#34d399', label: 'Cookware' },
+      filter:    { icon: '💧', color: '#6ee7b7', label: 'Filter / Treatment' },
+      bottle:    { icon: '🥤', color: '#a7f3d0', label: 'Bottle / Reservoir' },
+      food:      { icon: '🍎', color: '#d1fae5', label: 'Food' }
+    }
+  },
+  essentials: {
+    icon: '🧭',
+    color: '#f59e0b',
+    label: 'Essentials',
+    subcategories: {
+      navigation:    { icon: '🧭', color: '#f59e0b', label: 'Navigation' },
+      firstAid:      { icon: '🩹', color: '#fbbf24', label: 'First Aid' },
+      headlamp:      { icon: '🔦', color: '#fcd34d', label: 'Headlamp' },
+      repair:        { icon: '🔧', color: '#fde68a', label: 'Repair' },
+      sunProtection: { icon: '🧴', color: '#fef3c7', label: 'Sun Protection' }
+    }
+  }
+};
 
 const ATMOSPHERE = {
     NIGHT: '#0b1021',
@@ -106,6 +174,7 @@ export const THEME = {
   SEMANTIC,
   ALPHA,
   GEAR_CATEGORIES,
+  UNIFIED_GEAR_TAXONOMY,
   ATMOSPHERE,
   VISUALIZATION,
 
@@ -127,4 +196,6 @@ export const THEME = {
     ALPHA: { ...ALPHA }
   }
 };
+
+export { UNIFIED_GEAR_TAXONOMY };
 

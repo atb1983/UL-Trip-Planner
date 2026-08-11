@@ -18,16 +18,16 @@
   'use strict';
 
   var CAT_ICONS = {
-    Clothing: '🧥', 'Sleep System': '🛌', Shelter: '⛺',
-    Cook: '🍳', Hydration: '💧', Nutrition: '🍫', Essentials: '📦',
+    Clothing: '🧥', Companion: '🐕', Sleep: '🛌',
+    Nutrition: '🍳', Essentials: '🧭', Other: '📦'
   };
 
   var CAT_COLORS = {
-    Clothing: '#e67e22', 'Sleep System': '#8b5cf6', Shelter: '#10b981',
-    Cook: '#f59e0b', Hydration: '#06b6d4', Nutrition: '#34d399', Essentials: '#94a3b8',
+    Clothing: '#38bdf8', Companion: '#f97316', Sleep: '#a78bfa',
+    Nutrition: '#10b981', Essentials: '#f59e0b', Other: '#94a3b8'
   };
 
-  var CAT_ORDER = ['Clothing', 'Sleep System', 'Shelter', 'Cook', 'Hydration', 'Nutrition', 'Essentials'];
+  var CAT_ORDER = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
 
   // ── i18n helpers (mirrors SupportFull/SupportWidget) ─────────────────
 

@@ -67,21 +67,15 @@
   }
 
   var CAT_ICONS = {
-    'Pack': '🎒', 'Packs & Bags': '🎒', 'Backpack': '🎒',
-    'Shelter': '⛺', 'Shelters': '⛺', 'Tent': '⛺',
-    'Sleep System': '🛌', 'Sleep': '🛌', 'Sleeping Bag': '🛌',
-    'Clothing': '🧥', 'Apparel': '🧥',
-    'Cooking': '🍳', 'Cookware': '🍳', 'Kitchen': '🍳', 'Stove': '🍳',
-    'Hydration': '💧', 'Water': '💧',
-    'Navigation': '🧭', 'Electronics': '⚡',
-    'Safety': '🩺', 'First Aid': '🩺', 'Hygiene': '🧼',
+    'Clothing': '🧥',
+    'Companion': '🐕',
+    'Sleep': '🛌',
+    'Nutrition': '🍳',
+    'Essentials': '🧭',
     'Other': '📦'
   };
   function _catIcon(cat) { var k = String(cat || '').trim(); return CAT_ICONS[k] || '📦'; }
-  // Display-label canonicalization: legacy/CSV gear data may use "Water" as
-  // the category while the rest of the app uses "Hydration". Unify the
-  // visible label; icon lookup stays tolerant of both spellings above.
-  function _catLabel(cat) { var k = String(cat || '').trim(); return k === 'Water' ? 'Hydration' : k; }
+  function _catLabel(cat) { var k = String(cat || '').trim(); return k; }
 
   // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
   // (GearEditDialog) pill values so the item detail panel shows the SAME

@@ -90,27 +90,27 @@ function run() {
   const norm = (v) => JSON.parse(JSON.stringify(v));
 
   const cases = [
-    ['Therm-a-Rest NeoAir XLite NXT', 'Sleep System 🛌', ['sleep', 'pad']],
-    ['Nemo Tensor Insulated Pad', 'Sleep System 🛌', ['sleep', 'pad']],
-    ['Sea to Summit Aeros Pillow', 'Sleep System 🛌', ['sleep', 'pad']],
-    ['MSR Hubba Hubba 2 Tent', 'Shelter ⛺', ['shelter', 'ultralight']],
-    ['Zpacks Duplex Tent', 'Shelter ⛺', ['shelter', 'ultralight']],
-    ['Big Agnes Copper Spur HV UL2', 'Shelter ⛺', ['shelter', 'ultralight']],
-    ['Enlightened Equipment Revelation Quilt', 'Sleep System 🛌', ['sleep', 'insulation']],
-    ['Osprey Exos 58 Backpack', 'Pack 🎒', ['pack', 'carry']],
+    ['Therm-a-Rest NeoAir XLite NXT', 'Sleep 🛌', ['sleep', 'pad']],
+    ['Nemo Tensor Insulated Pad', 'Sleep 🛌', ['sleep', 'pad']],
+    ['Sea to Summit Aeros Pillow', 'Sleep 🛌', ['sleep', 'pad']],
+    ['MSR Hubba Hubba 2 Tent', 'Sleep 🛌', ['sleep', 'shelter']],
+    ['Zpacks Duplex Tent', 'Sleep 🛌', ['sleep', 'shelter']],
+    ['Big Agnes Copper Spur HV UL2', 'Sleep 🛌', ['sleep', 'shelter']],
+    ['Enlightened Equipment Revelation Quilt', 'Sleep 🛌', ['sleep', 'insulation']],
+    ['Osprey Exos 58 Backpack', 'Essentials 🧭', ['essentials', 'carry']],
     ['Patagonia Nano Puff Jacket', 'Clothing 🧥', ['clothing', 'insulation']],
-    ['Sawyer Squeeze Water Filter', 'Hydration 💧', ['hydration', 'water']],
-    ['Soto Windmaster Stove', 'Cook System 🍳', ['cooking', 'kitchen']],
-    ['Sea to Summit X-Pot', 'Cook System 🍳', ['cooking', 'kitchen']],
-    ['Anker PowerCore 10000', 'Electronics ⚡', ['electronics', 'power']],
-    ['Goal Zero Flip 24', 'Electronics ⚡', ['electronics', 'power']],
-    ['Nitecore NU25 Headlamp', 'Electronics ⚡', ['electronics', 'power']],
-    ['Sawyer Picaridin Lotion', 'Essentials 🧰', ['essentials', 'safety']],
-    ['CuloClean Bidet', 'Essentials 🧰', ['essentials', 'safety']],
-    ['Deuce of Spades Trowel', 'Tools 🔧', ['tools', 'repair']],
-    ['Gossamer Gear LT5 Trekking Poles', 'Tools 🔧', ['tools', 'repair']],
-    ['Garmin inReach Mini 2', 'Navigation 🧭', ['navigation']],
-    ['Zoleo Satellite Communicator', 'Navigation 🧭', ['navigation']],
+    ['Sawyer Squeeze Water Filter', 'Nutrition 🍳', ['nutrition', 'water']],
+    ['Soto Windmaster Stove', 'Nutrition 🍳', ['nutrition', 'kitchen']],
+    ['Sea to Summit X-Pot', 'Nutrition 🍳', ['nutrition', 'kitchen']],
+    ['Anker PowerCore 10000', 'Essentials 🧭', ['essentials', 'power']],
+    ['Goal Zero Flip 24', 'Essentials 🧭', ['essentials', 'power']],
+    ['Nitecore NU25 Headlamp', 'Essentials 🧭', ['essentials', 'power']],
+    ['Sawyer Picaridin Lotion', 'Essentials 🧭', ['essentials', 'safety']],
+    ['CuloClean Bidet', 'Essentials 🧭', ['essentials', 'safety']],
+    ['Deuce of Spades Trowel', 'Essentials 🧭', ['essentials', 'repair']],
+    ['Gossamer Gear LT5 Trekking Poles', 'Essentials 🧭', ['essentials', 'repair']],
+    ['Garmin inReach Mini 2', 'Essentials 🧭', ['essentials', 'navigation']],
+    ['Zoleo Satellite Communicator', 'Essentials 🧭', ['essentials', 'navigation']],
   ];
   cases.forEach(([name, category, tags], i) => {
     const r = rec(name);
@@ -122,7 +122,7 @@ function run() {
   assert.equal(rec('Something Totally Unknown').category, '', 'unknown name → no category');
 
   // Word-boundary guard: 'spades' must not match \bpad\b.
-  assert.equal(rec('Deuce of Spades Trowel').category, 'Tools 🔧', 'spades does not trip the pad matcher');
+  assert.equal(rec('Deuce of Spades Trowel').category, 'Essentials 🧭', 'spades does not trip the pad matcher');
 
   // ── 2. Auto-Fill click behavior + toast ────────────────────────────
   {
@@ -135,9 +135,16 @@ function run() {
 
     const catPill = makeClickable();
     const wtOpt = makeClickable();
-    fakeDoc.getElementById = () => nameInput;
+    // Multi-select Auto-Fill clears the current category set first, so the
+    // mock group needs querySelectorAll + a working hidden input.
+    const catGroup = makeClickable();
+    catGroup.querySelectorAll = () => [];
+    const catInput = makeFieldMock();
+    catInput.value = ''; // new-item default cleared by Auto-Fill
+    fakeDoc.getElementById = (id) => (id === 'edit-gear-category' ? catInput : nameInput);
     fakeDoc.querySelector = (sel) => {
-      if (sel.includes('.category-pills-row')) return catPill;
+      if (sel.includes('.category-pills-row .cat-pill')) return catPill;
+      if (sel === '.category-pills-row') return catGroup;
       if (sel.includes('.wt-option')) return wtOpt;
       return null;
     };
@@ -146,11 +153,46 @@ function run() {
     window.globalAutoRecommendGearFields(true);
     assert.equal(catPill.clicked, 1, 'category pill is clicked');
     assert.equal(wtOpt.clicked, 1, 'weight-type option is clicked');
-    assert.deepEqual(addedTags, ['shelter', 'ultralight'], 'tags are added');
+    assert.deepEqual(addedTags, ['sleep', 'shelter'], 'tags are added');
     assert.equal(toasts.length, 1, 'exactly one toast on explicit click');
     assert.ok(toasts[0].msg.includes('🪄 Auto-filled'), 'toast announces what was filled');
-    assert.ok(toasts[0].msg.includes('Shelter ⛺'), 'toast lists the category');
+    assert.ok(toasts[0].msg.includes('Sleep 🛌'), 'toast lists the category');
     assert.equal(toasts[0].type, 'success', 'toast type is success');
+  }
+
+  // ── 2b. Multi-select toggle semantics ──────────────────────────────
+  {
+    const { window } = loadDialog();
+
+    // Split/join round-trips.
+    assert.deepEqual(JSON.parse(JSON.stringify(window.globalSplitGearMultiValue('a;b;b; c'))), ['a', 'b', 'c'], 'split dedupes + trims');
+    assert.deepEqual(JSON.parse(JSON.stringify(window.globalSplitGearMultiValue('any'))), ['any'], 'split keeps any');
+    assert.deepEqual(JSON.parse(JSON.stringify(window.globalSplitGearMultiValue(''))), [], 'split of empty is empty');
+    assert.equal(window.globalJoinGearMultiValue(['a', 'b']), 'a;b', 'join multiple with ;');
+    assert.equal(window.globalJoinGearMultiValue(['any', 'b']), 'any', 'any wins over concrete values');
+    assert.equal(window.globalJoinGearMultiValue([]), 'any', 'empty set joins to any');
+    assert.equal(window.globalJoinGearMultiValue(['a']), 'a', 'single value stays clean');
+
+    // Toggle: adding a concrete value drops 'any'.
+    const pills = ['any', 'range15_18', 'range5_8'].map(v => {
+      const p = makeFieldMock();
+      p.setAttribute('data-multi-val', v);
+      return p;
+    });
+    const group = { querySelectorAll: () => pills };
+    const input = makeFieldMock();
+    input.value = 'any';
+    let joined = window.globalToggleGearMultiPill(group, 'range15_18', input);
+    assert.equal(joined, 'range15_18', 'first concrete pick clears any');
+    joined = window.globalToggleGearMultiPill(group, 'range5_8', input);
+    assert.equal(joined, 'range15_18;range5_8', 'second concrete pick unions');
+    assert.equal(pills[1].classList.contains('active'), true, 'picked pill is active');
+    assert.equal(pills[0].getAttribute('aria-pressed'), 'false', 'any pill is not pressed');
+    joined = window.globalToggleGearMultiPill(group, 'any', input);
+    assert.equal(joined, 'any', 'picking any clears the union');
+    joined = window.globalToggleGearMultiPill(group, 'range15_18', input);
+    joined = window.globalToggleGearMultiPill(group, 'range15_18', input);
+    assert.equal(joined, 'any', 'toggling the same concrete value off returns any');
   }
 
   {
@@ -236,7 +278,7 @@ function run() {
     window._editingGearItemData = { tags: ['pack'] }; // 'carry' not present yet
     window.globalAutoRecommendGearFields(true);
     assert.equal(toasts.length, 1, 'dedupe toast fires');
-    assert.ok(toasts[0].msg.includes('Tags: carry'), 'only newly-added tags are reported');
+    assert.ok(toasts[0].msg.includes('Tags: essentials, carry'), 'only newly-added tags are reported');
     assert.ok(!toasts[0].msg.includes('Tags: pack, carry'), 'existing tags are not over-reported');
   }
 
@@ -291,7 +333,7 @@ function run() {
     assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'empty photo field still receives the search URL');
   }
 
-  console.log('gearAutofill.tests.js: 81 assertions passed');
+  console.log('gearAutofill.tests.js: all assertions passed');
 }
 
 if (require.main === module) run();

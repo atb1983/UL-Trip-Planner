@@ -47,28 +47,28 @@
   // ─────────────────────────────────────────────────────────────────────
   var CATEGORY_RULES = [
     {
-      category: 'Sleep System 🛌', weightType: 0, bestForTemp: 'range0_2',
+      category: 'Sleep 🛌', weightType: 0, bestForTemp: 'range0_2',
       tags: ['sleep', 'insulation'],
       regex: /sleeping bag|mummy|quilt|down bag|topquilt|underquilt|sleep sack|liner bag/i
     },
     {
-      category: 'Sleep System 🛌', weightType: 0,
+      category: 'Sleep 🛌', weightType: 0,
       tags: ['sleep', 'pad'],
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
-      category: 'Shelter ⛺', weightType: 0,
-      tags: ['shelter', 'ultralight'],
+      category: 'Sleep 🛌', weightType: 0,
+      tags: ['sleep', 'shelter'],
       regex: /tent|tarp|bivy|bivvy|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|shelter|pyramid|\bmid\b|tarptent|tarp tent|footprint|groundsheet|ground sheet|polycro|tyvek|tent pole|stake/i
     },
     {
-      category: 'Essentials 🧰', weightType: 0,
+      category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'safety'],
       regex: /bear canister|bear bag|ursack|bearvault|bear vault|garcia/i
     },
     {
-      category: 'Pack 🎒', weightType: 0,
-      tags: ['pack', 'carry'],
+      category: 'Essentials 🧭', weightType: 0,
+      tags: ['essentials', 'carry'],
       regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|pack liner|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
     },
     {
@@ -77,33 +77,33 @@
       regex: /jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell|shorts|tights|leggings|underwear|boxers|briefs|bra|sun hoody|wind jacket|rain pants|gaiters|balaclava|buff|neck gaiter|mittens|vest|parka|pant|pullover|t-shirt|tee/i
     },
     {
-      category: 'Cook System 🍳', weightType: 0,
-      tags: ['cooking', 'kitchen'],
+      category: 'Nutrition 🍳', weightType: 0,
+      tags: ['nutrition', 'kitchen'],
       regex: /stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup|spoon|spork|cutlery|bowl|pot stand|igniter|lighter|cozy|pot lifter|jetboil|windmaster|pocket rocket/i
     },
     {
-      category: 'Hydration 💧', weightType: 0,
-      tags: ['hydration', 'water'],
+      category: 'Nutrition 🍳', weightType: 0,
+      tags: ['nutrition', 'water'],
       regex: /bottle|filter|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|katadyn|befree|sawyer squeeze|sawyer mini|sawyer micro|quickdraw|aquatabs|purification|water pouch|water bag/i
     },
     {
-      category: 'Electronics ⚡', weightType: 0,
-      tags: ['electronics', 'power'],
+      category: 'Essentials 🧭', weightType: 0,
+      tags: ['essentials', 'power'],
       regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|nitecore|lamp|cable|plug|action cam|gopro/i
     },
     {
-      category: 'Essentials 🧰', weightType: 0,
+      category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'safety'],
       regex: /first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|culoclean|lip balm|body glide|sanitizer|tenacious tape/i
     },
     {
-      category: 'Tools 🔧', weightType: 0,
-      tags: ['tools', 'repair'],
+      category: 'Essentials 🧭', weightType: 0,
+      tags: ['essentials', 'repair'],
       regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner/i
     },
     {
-      category: 'Navigation 🧭', weightType: 0,
-      tags: ['navigation'],
+      category: 'Essentials 🧭', weightType: 0,
+      tags: ['essentials', 'navigation'],
       regex: /compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter|watch|coros|suunto/i
     }
   ];
@@ -275,16 +275,12 @@
   ];
 
   var CATEGORY_FALLBACK_G = {
-    'Sleep System 🛌': 500,
-    'Shelter ⛺': 1200,
-    'Pack 🎒': 900,
+    'Sleep 🛌': 500,
     'Clothing 🧥': 200,
-    'Cook System 🍳': 250,
-    'Hydration 💧': 150,
-    'Electronics ⚡': 200,
-    'Essentials 🧰': 150,
-    'Tools 🔧': 200,
-    'Navigation 🧭': 100
+    'Nutrition 🍳': 250,
+    'Essentials 🧭': 150,
+    'Companion 🐕': 150,
+    'Other 📦': 200
   };
 
   // Words stripped from the Google search query (colors, sizes, filler).
