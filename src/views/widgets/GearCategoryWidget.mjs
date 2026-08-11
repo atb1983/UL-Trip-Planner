@@ -22,18 +22,40 @@
 
   function _getPacked() {
     try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (raw !== null && raw !== undefined) {
+        var packedLive = JSON.parse(raw);
+        // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw
+        // array; JSON.stringify drops string-keyed props). Normalize to
+        // {name:true} so renders + toggles behave; next toggle writes an object.
+        if (Array.isArray(packedLive)) {
+          var packedLiveMap = {};
+          for (var pli = 0; pli < packedLive.length; pli++) {
+            if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
+          }
+          return packedLiveMap;
+        }
+        if (packedLive && typeof packedLive === 'object') return packedLive;
+      }
+    } catch (_) {}
+    try {
       if (window.lastApiResult && typeof window.lastApiResult.getPackedItems === 'function') {
-        return window.lastApiResult.getPackedItems();
+        var packedFnResult = window.lastApiResult.getPackedItems();
+        if (packedFnResult && typeof packedFnResult === 'object') return packedFnResult;
       }
     } catch (_) {}
     try {
       if (window.lastApiResult && window.lastApiResult.packedItems) {
-        return window.lastApiResult.packedItems;
+        var packedList = window.lastApiResult.packedItems;
+        if (Array.isArray(packedList)) {
+          var packedLookup = {};
+          for (var pki = 0; pki < packedList.length; pki++) {
+            if (packedList[pki]) packedLookup[packedList[pki]] = true;
+          }
+          return packedLookup;
+        }
+        if (packedList && typeof packedList === 'object') return packedList;
       }
-    } catch (_) {}
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (raw) return JSON.parse(raw);
     } catch (_) {}
     return {};
   }

@@ -253,10 +253,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbWithoutActive.sandbox);
     const slot1 = buildMockSlot();
     sbWithoutActive.sandbox.window.mountGearPackWidget(slot1);
-    t.assert(slot1._innerHTML.indexOf('NOT IN CLOSET') === -1,
-      'no NOT IN CLOSET badge (state is conveyed by the row, not a badge)');
-    t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-must" title="Mandatory Essential · You need to wear this"') !== -1,
-      'missing essentials show a ⚠ MUST badge with the reason as tooltip');
+    t.assert(slot1._innerHTML.indexOf('NOT IN CLOSET') !== -1,
+      'missing essentials show the purple NOT IN CLOSET badge');
+    t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-missing" title="Mandatory Essential · You need to wear this"') !== -1,
+      'NOT IN CLOSET badge carries the reason as tooltip');
+    t.assert(slot1._innerHTML.indexOf('gp-cb-missing') === -1,
+      'recommendation rows use the uniform white pack checkbox, not the old status cb');
     t.assert(slot1._innerHTML.indexOf('gp-name-txt') !== -1,
       'name renders inside the ellipsis wrapper (single-row layout)');
     t.assert(slot1._innerHTML.indexOf('<span class="gp-sub gp-sub-missing">') === -1,
@@ -473,11 +475,15 @@ async function runTests() {
     t.assert(html.indexOf('adidas t shirt blue') !== -1,
       'closet t-shirt appears in the clothing group');
     t.assert(html.indexOf('IN CLOSET') === -1,
-      'no IN CLOSET badge — only MUST badges are shown');
+      'no IN CLOSET badge — only tier badges are shown');
     t.assert(html.indexOf('class="gp-badge gp-badge-must" title="Mandatory Essential · You need to wear this"') !== -1,
-      'owned match still shows the ⚠ MUST badge (reason as tooltip)');
+      'owned match shows the red ⚠ MUST badge (reason as tooltip)');
+    t.assert(html.indexOf('gp-item-must') !== -1,
+      'owned-match row carries the red MUST tint + border');
     t.assert(html.indexOf('NOT IN CLOSET') === -1,
       'no false NOT IN CLOSET claim when the user owns suitable clothing');
+    t.assert(html.indexOf('data-gp-cb-pack') !== -1,
+      'owned-match row uses the uniform pack checkbox (data-gp-cb-pack)');
     t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') !== -1,
       'Pack button carries the real closet item');
     t.assert(html.indexOf('>150 g<') !== -1,
@@ -507,6 +513,284 @@ async function runTests() {
       'packed item renders as a real row');
     t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
       'packed item is checked');
+
+    // The user's central interaction: TAPPING THE CHECKBOX packs the item.
+    // The rec-row cb is a data-gp-cb-pack (not a real data-gp-cb toggle), so
+    // the click falls through and bubbles to the row's data-gp-pack-closet
+    // action — same result as the Pack button.
+    const cbTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-cb]') return null;
+        if (sel === '[data-gp-pack-closet]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-pack-closet') return 'adidas t shirt blue';
+              if (a === 'data-gp-pack-cat') return 'Clothing 🧥';
+              if (a === 'data-gp-pack-wt') return '150';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: cbTarget });
+    t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
+      'tapping the rec-row CHECKBOX packs the item (bubbles to the row action)');
+    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
+      'cb-packed item renders green-checked');
+  });
+
+  await tester.group('Three-tier badges: red MUST, yellow RECOMMENDED, purple NOT IN CLOSET + row tints', (t) => {
+    // User spec: badges are tiered (MUST red / RECOMMENDED yellow / NOT IN
+    // CLOSET purple), the row carries the matching tint + border, and every
+    // row shares the uniform white pack checkbox (green + ✓ when packed).
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        // Cold + rainy: Puffy tags MUST, Rain Shell tags RECOMMENDED,
+        // baselayer/pants/shoes/socks/gloves stay missing (NOT IN CLOSET).
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8, precipChance: 40 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    // Red MUST tier (weather-tagged real item).
+    t.assert(html.indexOf('<span class="gp-badge gp-badge-must">&#9888; MUST</span>') !== -1,
+      'real must item shows the red ⚠ MUST badge');
+    t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1 && html.indexOf('gp-item-must') !== -1,
+      'must item row carries the red tint + border');
+    // Yellow RECOMMENDED tier.
+    t.assert(html.indexOf('gp-badge-rec') !== -1 && html.indexOf('RECOMMENDED') !== -1,
+      'auto item shows the yellow ✦ RECOMMENDED badge');
+    t.assert(html.indexOf('data-gp-item="Rain Shell"') !== -1 && html.indexOf('gp-item-rec') !== -1,
+      'recommended item row carries the yellow tint + border');
+    // Purple NOT IN CLOSET tier (missing mandatory recommendations).
+    t.assert(html.indexOf('gp-badge-missing') !== -1 && html.indexOf('NOT IN CLOSET') !== -1,
+      'missing recommendations show the purple NOT IN CLOSET badge');
+    t.assert(html.indexOf('gp-item-missing') !== -1,
+      'missing recommendation row carries the purple tint + border');
+    // Uniform pack checkbox — the old status cb is gone everywhere.
+    t.assert(html.indexOf('gp-cb-missing') === -1 && html.indexOf('gp-cb-alert') === -1,
+      'every row uses the uniform white pack checkbox (no status cb)');
+    t.assert(html.indexOf('data-gp-cb-pack') !== -1,
+      'recommendation checkboxes are wired as pack checkboxes (data-gp-cb-pack)');
+  });
+
+  await tester.group('Packed state: live checklist (td_gear_checklist) is authoritative over lastApiResult.packedItems', (t) => {
+    // User report: "I'm not able to click on the checkbox to pack an item."
+    // Root cause: MissionPlanner's plan result carries `packedItems` — an
+    // ARRAY of names, `[]` when nothing was packed, and `[]` is TRUTHY — and
+    // the old cascade read it BEFORE the td_gear_checklist the checkbox
+    // writes. So the stale plan-time snapshot shadowed the user's live
+    // checklist: toggles mutated the array (JSON.stringify drops string-keyed
+    // array props → nothing persisted) and every reload/cache-restore wiped
+    // the checks. The checklist key's PRESENCE now wins; the snapshot is only
+    // a fallback when the user has never touched the checklist.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const rowTag = (html, name) => {
+      const m = html.match(new RegExp('<div class="gp-item[^"]*"[^>]*data-gp-item="' + name + '"[^>]*>'));
+      return m ? m[0] : '';
+    };
+
+    // 1. localStorage wins over a plan snapshot that claims MORE is packed.
+    const sb = buildSandbox({
+      gear,
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+      packedItems: ['Puffy Jacket', 'Rain Shell'], // stale plan snapshot says BOTH
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(rowTag(slot._innerHTML, 'Puffy Jacket').indexOf('gp-checked') !== -1,
+      'checklist-packed item renders checked (Puffy)');
+    t.assert(rowTag(slot._innerHTML, 'Rain Shell').indexOf('gp-checked') === -1,
+      'plan-snapshot-only item stays UNCHECKED — the live checklist wins');
+
+    // 2. Toggling the real-row checkbox persists into td_gear_checklist and
+    //    SURVIVES a reload (fresh plan snapshot with packedItems: []).
+    const cbTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-cb]') {
+          return {
+            closest: function (sel2) {
+              if (sel2 === '[data-gp-item]') {
+                return { getAttribute: function (a) { return a === 'data-gp-item' ? 'Rain Shell' : null; } };
+              }
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    slot._card.fire('click', { target: cbTarget });
+    const checklistNow = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(checklistNow['Rain Shell'] === true && checklistNow['Puffy Jacket'] === true,
+      'toggle wrote a plain-object checklist (both items persisted, no array loss)');
+    t.assert(rowTag(slot._innerHTML, 'Rain Shell').indexOf('gp-checked') !== -1,
+      'toggled item renders checked after the in-place re-render');
+
+    // Reload simulation: the widget mounts again with a FRESH plan snapshot
+    // (packedItems: []) — the persisted checklist must still win.
+    const sb2 = buildSandbox({
+      gear,
+      storage: { 'td_gear_checklist': JSON.stringify(checklistNow) },
+      packedItems: [],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(rowTag(slot2._innerHTML, 'Rain Shell').indexOf('gp-checked') !== -1,
+      'after a reload with a fresh empty snapshot, the toggled item STAYS packed');
+
+    // 3. '{}' (Clear packed) must be authoritative-empty: the plan snapshot
+    //    cannot resurrect cleared checks.
+    const sb3 = buildSandbox({
+      gear,
+      storage: { 'td_gear_checklist': '{}' },
+      packedItems: ['Puffy Jacket'],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountGearPackWidget(slot3);
+    t.assert(rowTag(slot3._innerHTML, 'Puffy Jacket').indexOf('gp-checked') === -1,
+      "cleared checklist ('{}') beats the plan-time snapshot");
+
+    // 4. No checklist yet → the plan-time snapshot (normalized array) still
+    //    renders as a fallback.
+    const sb4 = buildSandbox({ gear, packedItems: ['Puffy Jacket'] });
+    vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
+    const slot4 = buildMockSlot();
+    sb4.sandbox.window.mountGearPackWidget(slot4);
+    t.assert(rowTag(slot4._innerHTML, 'Puffy Jacket').indexOf('gp-checked') !== -1,
+      'plan-time snapshot (array-of-names) still works as a fallback when no checklist exists');
+
+    // 5. Legacy heal: array-shaped td_gear_checklist (written by the OLD
+    //    toggle, which stringified a raw array and dropped new keys) renders
+    //    packed AND the next toggle writes a proper object.
+    const sb5 = buildSandbox({
+      gear,
+      storage: { 'td_gear_checklist': JSON.stringify(['Puffy Jacket']) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb5.sandbox);
+    const slot5 = buildMockSlot();
+    sb5.sandbox.window.mountGearPackWidget(slot5);
+    t.assert(rowTag(slot5._innerHTML, 'Puffy Jacket').indexOf('gp-checked') !== -1,
+      'legacy array-shaped checklist renders packed (healed on read)');
+    slot5._card.fire('click', { target: cbTarget });
+    const healed = JSON.parse(sb5.storage['td_gear_checklist']);
+    t.assert(healed['Rain Shell'] === true && !Array.isArray(healed),
+      'toggle after a legacy array writes a proper object checklist');
+  });
+
+  await tester.group('Mount is resilient to numeric markedAsWeightType (closet shape)', (t) => {
+    // User report: "[WidgetRegistry] mountProfile 'at-pre-deploy' widget
+    // 'GearPack' threw: (intermediate value).toLowerCase is not a function".
+    // Canonical closet items carry markedAsWeightType as a NUMBER (1 = worn,
+    // 2 = consumable). The old isWorn read did
+    // (weightType || markedAsWeightType || '').toLowerCase() — (1).toLowerCase()
+    // throws, so the whole widget failed to mount in the AT (which surfaces
+    // the full closet since the all-categories fix).
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Merino Base', category: 'Clothing', weight: 150, markedAsWeightType: 1 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320, weightType: 'worn' },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let threw = false;
+    try { sb.sandbox.window.mountGearPackWidget(slot); } catch (e) { threw = true; }
+    t.assert(!threw, 'mount does not throw on numeric markedAsWeightType items');
+    const rowTag = (name) => {
+      const m = slot._innerHTML.match(new RegExp('<div class="gp-item[^"]*"[^>]*data-gp-item="' + name + '"[^>]*>'));
+      return m ? m[0] : '';
+    };
+    t.assert(rowTag('Merino Base').indexOf('data-gp-item') !== -1,
+      'numeric-flag item renders as a real row');
+    t.assert(rowTag('Rain Shell').indexOf('data-gp-item') !== -1,
+      'string-weightType item renders as a real row');
+    // String 'worn' is still recognized; numeric 1 is treated as carry,
+    // matching the sibling gear widgets (no crash, no wrong worn flag).
+    t.assert(rowTag('Rain Shell').indexOf('is-worn') !== -1,
+      'string weightType "worn" still marks the row worn');
+    t.assert(rowTag('Merino Base').indexOf('is-worn') === -1,
+      'numeric markedAsWeightType 1 does not mislabel the row as worn (treated as carry)');
+  });
+
+  await tester.group('Dashboard trip list takes priority over the closet (no merge)', (t) => {
+    // Protects the priority contract: when lastApiResult.totalList EXISTS and
+    // is non-empty, the Gear Pack shows exactly the trip's gear — closet items
+    // in other categories must NOT be merged in (a regression could silently
+    // pollute the dashboard pack with the whole closet).
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      ],
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
+          { name: 'Dog Harness', category: 'Companion 🐕', weight: 180 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1,
+      'trip gear renders');
+    t.assert(html.indexOf('data-gp-item="Therm-a-Rest XTherm"') === -1 && html.indexOf('data-gp-item="Dog Harness"') === -1,
+      'closet-only categories are NOT merged into the dashboard pack');
+  });
+
+  await tester.group('Active-Trip context renders ALL main category groups from the closet', (t) => {
+    // User report: in the Active Trip only the Clothing group appeared. There
+    // is no window.lastApiResult there (Plan-Trip dashboard global) and no
+    // window.GearRepository (ESM class, not always bridged), so _getGearItems()
+    // returned [] and only the clothing recommendations rendered. It must fall
+    // back to the localStorage closet so every canonical category group (Sleep,
+    // Companion, Nutrition, Essentials) shows when the user owns gear there.
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150 },
+          { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
+          { name: 'Trail Running Shoes', category: 'Clothing 🧥', weight: 600 },
+          { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
+          { name: 'Aegismax Quilt', category: 'Sleep 🛌', weight: 580 },
+          { name: 'Dog Harness', category: 'Companion 🐕', weight: 180 },
+          { name: 'Titanium Pot', category: 'Nutrition 🍳', weight: 95 },
+          { name: 'Headlamp', category: 'Essentials 🧭', weight: 45 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Therm-a-Rest XTherm"') !== -1 && html.indexOf('data-gp-cat="Sleep"') !== -1,
+      'Sleep group renders the closet sleeping gear');
+    t.assert(html.indexOf('data-gp-item="Dog Harness"') !== -1 && html.indexOf('data-gp-cat="Companion"') !== -1,
+      'Companion (dog gear) group renders');
+    t.assert(html.indexOf('data-gp-item="Titanium Pot"') !== -1 && html.indexOf('data-gp-cat="Nutrition"') !== -1,
+      'Nutrition group renders');
+    t.assert(html.indexOf('data-gp-item="Headlamp"') !== -1 && html.indexOf('data-gp-cat="Essentials"') !== -1,
+      'Essentials group renders');
+    t.assert(html.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
+      'clothing group renders the owned item as a real row');
+    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
+      'owned active-layer item is a real row — no duplicate baselayer recommendation');
   });
 
   await tester.group('Sun hat does NOT satisfy the beanie recommendation (strict accessory match)', (t) => {
@@ -539,8 +823,12 @@ async function runTests() {
       noLastApiResult: true,
       gear: [],
       storage: {
+        // Bottom + shoes owned but NO active layer: the baselayer stays a
+        // genuinely MISSING recommendation (the Active Trip surfaces the
+        // closet via _getGearItems, so an owned t-shirt would satisfy it).
         'td_gear_closet': JSON.stringify([
-          { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150 },
+          { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
+          { name: 'Trail Running Shoes', category: 'Clothing 🧥', weight: 600 },
         ]),
       },
     });
@@ -558,7 +846,7 @@ async function runTests() {
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
-    // The baselayer recommendation is present (t-shirt only in the closet).
+    // The baselayer recommendation is present (no active layer in the closet).
     t.assert(slot._innerHTML.indexOf('Active Baselayer / Sun Hoody') !== -1,
       'precondition: baselayer recommendation rendered');
     const swapTarget = {
@@ -697,9 +985,12 @@ async function runTests() {
     const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
     t.assert(names.indexOf('Puffy Jacket') === -1, 'item removed from trip list');
     t.assert(names.indexOf('Rain Shell') !== -1, 'other items untouched');
-    const packedItems = sb.sandbox.window.lastApiResult.packedItems;
-    t.assert(packedItems['Puffy Jacket'] === undefined, 'packed flag removed for deleted item');
-    t.assert(packedItems['Rain Shell'] === true, 'other packed flags untouched');
+    // The delete mutates the AUTHORITATIVE checklist (td_gear_checklist) —
+    // lastApiResult.packedItems is a read-only plan-time snapshot and must
+    // not be coupled to it (PR: live-checklist-first cascade).
+    const checklist = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(checklist['Puffy Jacket'] === undefined, 'packed flag removed for deleted item');
+    t.assert(checklist['Rain Shell'] === true, 'other packed flags untouched');
     t.assert(slot._innerHTML.indexOf('Gear Pack') !== -1, 'widget re-rendered after delete');
   });
 
@@ -754,9 +1045,11 @@ async function runTests() {
     t.assert(names[0] === 'Down jacket', 'item replaced with chosen alternative');
     t.assert(sb.sandbox.window.lastApiResult.totalList[0].weight === 280, 'alternative weight applied');
     t.assert(overlay.hidden === true, 'drawer closed after swap');
-    const packedItems = sb.sandbox.window.lastApiResult.packedItems;
-    t.assert(packedItems['Down jacket'] === true, 'packed flag transferred to new item');
-    t.assert(packedItems['Puffy Jacket'] === undefined, 'old packed flag removed');
+    // Swap transfers the flag in the AUTHORITATIVE checklist
+    // (td_gear_checklist), not the read-only plan-time snapshot.
+    const checklist = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(checklist['Down jacket'] === true, 'packed flag transferred to new item');
+    t.assert(checklist['Puffy Jacket'] === undefined, 'old packed flag removed');
   });
 
   await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {
