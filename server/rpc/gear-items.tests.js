@@ -225,6 +225,14 @@ async function run() {
   assert.equal(typeof dtoTent.id, 'string', 'DTO exposes id as a string');
   const dtoPad = list.find((i) => i.name === 'DtoPad');
   assert.deepEqual(dtoPad.tags, ['sleep'], 'DTO normalizes comma-string tags');
+  // Regression (user request): ';'-joined string tags (the sheet mirror
+  // join(';') form) must split into separate tags — a one-sided comma split
+  // used to surface the whole list as ONE opaque element and defeat
+  // downstream dedupe (duplicated tags on the next save).
+  await handler.execute('addGearItemServer', [{ name: 'DtoSemi', item: 'DtoSemi', tags: 'shelter;three-season;clothing;three-season' }], 'user-a');
+  const semiList = await handler.execute('getGearItems', [], 'user-a');
+  const dtoSemi = semiList.find((i) => i.name === 'DtoSemi');
+  assert.deepEqual(dtoSemi.tags, ['shelter', 'three-season', 'clothing'], 'DTO splits ;-joined tags and dedupes');
   assert.equal(list.some((i) => i.userId !== undefined), false, 'no item in the list leaks userId');
 
   // ── Regression: delete paths must ALSO remove rows from the sheets-based

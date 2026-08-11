@@ -77,6 +77,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  /* The emoji glyphs (🎒⚖️📦👕) have a tall intrinsic line box; collapsing
+     line-height keeps each chip's emoji + number + label vertically centered
+     on the same axis (same pattern as .gc-search-icon). */
+  line-height: 1;
 }
 
 .gc-hero-stats strong,
@@ -129,45 +133,6 @@
   flex: 0 0 auto; margin: 0 !important;
 }
 .ov-btn:hover { background: rgba(255,255,255,0.12); color: #ffffff; border-color: rgba(255,255,255,0.25); }
-
-/* ── Visible Grid/List segmented toggle ─────────────────────────── */
-.gc-view-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.15);
-  background: rgba(255,255,255,0.06);
-  flex: 0 0 auto;
-}
-.gc-view-btn {
-  height: 32px;
-  padding: 0 10px;
-  border: none;
-  background: none;
-  color: #94a3b8;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  border-radius: 7px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  margin: 0 !important;
-  width: auto;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-.gc-view-btn:hover { color: #e2e8f0; background: rgba(255,255,255,0.08); }
-.gc-view-btn[aria-pressed="true"] {
-  color: #ffffff;
-  background: linear-gradient(135deg, rgba(6,182,212,0.85), rgba(99,102,241,0.85));
-  box-shadow: 0 2px 8px rgba(6,182,212,0.35);
-}
-.gc-view-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
 /* ── DONUT card ─────────────────────────────────────────────────── */
 .gc-donut-card {
@@ -354,7 +319,7 @@
 .gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: rgba(6,182,212,0.3); }
-.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
+.gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; margin-top: 12px; }
 .gc-analytics-donut-card:hover { border-color: rgba(6,182,212,0.3); }
 .gc-analytics-donut-ring { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; background: conic-gradient(from -90deg, #06b6d4 0% 62%, #a78bfa 62% 84%, #f59e0b 84% 100%); box-shadow: 0 0 16px rgba(6,182,212,0.2); }
 .gc-analytics-donut-center { width: 50px; height: 50px; border-radius: 50%; background: rgba(15,23,42,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
@@ -404,12 +369,29 @@
 .gc-card-checkbox {
   width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0;
   accent-color: var(--accent, #06b6d4); cursor: pointer;
+  /* Reveal-on-hover: hidden by default, shown when the card is hovered,
+     the box is checked/selected, or it receives keyboard focus (AGENTS.md
+     §5.2 — never hide a focused, stateful control). Opacity keeps the box
+     occupying its flex slot so the icon never shifts on hover. */
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.gc-card:hover .gc-card-checkbox,
+.gc-card-checkbox:checked,
+.gc-card.selected .gc-card-checkbox,
+.gc-card-checkbox:focus-visible {
+  opacity: 1;
 }
 .gc-card-ico-wrap {
   width: 36px; height: 36px; border-radius: var(--radius-sm, 8px);
   background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   display: flex; align-items: center; justify-content: center;
   font-size: 18px; flex-shrink: 0;
+  overflow: hidden;
+}
+.gc-card-ico-img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  margin: 0 !important; padding: 0 !important;
 }
 .gc-card.selected .gc-card-ico-wrap {
   background: rgba(6,182,212,0.10);
@@ -442,6 +424,12 @@
   font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s;
   background: none; border: none; padding: 3px; border-radius: 4px;
   display: flex; align-items: center; justify-content: center;
+  /* Neutralize the legacy unscoped `button { width:100%; margin-top:10px;
+     padding:20px }` rule so the edit icon never stretches or gets pushed
+     down off the card-footer's flex center line (AGENTS.md §5.2). */
+  margin: 0 !important;
+  width: auto !important;
+  flex: 0 0 auto;
 }
 .gc-card-edit:hover { opacity: 1; background: rgba(255,255,255,0.06); }
 
@@ -473,7 +461,7 @@
 .gc-type-base { color: var(--accent, #06b6d4); background: rgba(6,182,212,0.08); }
 .gc-type-worn { color: var(--accent-purple, #a78bfa); background: rgba(167,139,250,0.08); }
 .gc-type-cons { color: var(--warning, #f59e0b); background: rgba(245,158,11,0.08); }
-.gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; }
+.gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; }
 .gc-table-edit-btn:hover { opacity: 1; color: var(--accent, #06b6d4); background: rgba(255,255,255,0.06); }
 
 /* ── BULK BAR ───────────────────────────────────────────────────── */
@@ -577,6 +565,11 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* Fill the subpanel body so the sticky action bar can pin to its visible
+     bottom edge even when the content is short (margin-top: auto on the
+     bar pushes it down; box-sizing keeps min-height including padding). */
+  min-height: 100%;
+  box-sizing: border-box;
 }
 
 /* Visual Media Banner (when item has photo) */
@@ -691,10 +684,52 @@
 
 
 .sp-detail-badges {
-  margin-top: 4px;
+  margin-top: 8px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
+  z-index: 1;
+}
+
+.sp-detail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.2px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Best-for-temp badge — cyan/warm gradient mirroring the dialog's temp pills */
+.sp-detail-badge--temp {
+  background: rgba(6, 182, 212, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(6, 182, 212, 0.35);
+}
+
+/* Best-for-activity badge — purple accent mirroring the dialog's activity pills */
+.sp-detail-badge--act {
+  background: rgba(168, 85, 247, 0.14);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+
+/* The photo hero overlays the badge row on the image; give it a legible
+   backdrop so the chips stay readable over the banner. */
+.sp-detail-media-overlay .sp-detail-badges {
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+.sp-detail-media-overlay .sp-detail-badge {
+  background: rgba(8, 12, 24, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .gc-detail-badge--base {
@@ -833,31 +868,36 @@
    tags, notes card. Kept under the existing sp-detail-* namespace. */
 .sp-detail-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   padding: 4px 2px 0;
   position: relative;
 }
-.sp-detail-header-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.sp-detail-eyebrow {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: var(--accent, #06b6d4);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
 
 /* Header ⋯ overflow: all secondary item actions live here (mockup's
-   header-actions). The menu is position:absolute under the trigger. */
+   header-actions). The menu is position:absolute under the trigger. The
+   trigger is anchored to the SUBPANEL PANEL (position:relative), not the
+   detail header, so it sits in the subpanel head row immediately LEFT of
+   the ✕ close button (right: 20px head padding + 44px close + 10px gap),
+   vertically centered in the 76px head (16px padding + 44px close), and
+   stays put when the detail body scrolls. The header itself drops out of
+   flow (position: static) so it adds no empty strip. */
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-header {
+  position: static;
+  padding: 0;
+}
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more {
+  position: absolute;
+  top: 21px;
+  right: 74px;
+  z-index: 121;
+}
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more-menu {
+  top: 76px;
+  right: 74px;
+  z-index: 122;
+}
 .sp-detail-more {
   flex: 0 0 auto;
   width: 34px;
@@ -875,8 +915,8 @@
   transition: all 0.15s;
   user-select: none;
   /* Neutralize the legacy unscoped `button { width:100%; margin-top:25px }`
-     rules (same discipline as .ov-btn/.gc-view-btn) so the header trigger
-     is never stretched or pushed down. */
+     rules (same discipline as .ov-btn) so the header trigger is never
+     stretched or pushed down. */
   width: 34px !important;
   margin: 0 !important;
   font-family: inherit;
@@ -934,8 +974,10 @@
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
 }
 .sp-detail-hero-visual::before {
   content: '';
@@ -948,6 +990,28 @@
   font-size: 68px;
   z-index: 1;
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.4));
+}
+
+/* Item name — relocated into the hero (mockup's sp-detail-hero: icon +
+   name together). Centered under the icon on the gradient panel; overlaid
+   at the top of the photo banner. */
+.sp-detail-hero-name {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.3;
+  color: #ffffff;
+  text-align: center;
+  z-index: 1;
+  max-width: 100%;
+  word-break: break-word;
+  padding: 0 12px;
+}
+.sp-detail-media-name {
+  align-self: flex-start;
+  text-align: left;
+  font-size: 15px;
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.9);
 }
 
 /* Weight hero card (mockup). */
@@ -1105,6 +1169,20 @@
   word-break: break-word;
 }
 
+/* Legacy separate-notes card (rendered under the dialog-parity desc card
+   when it holds different content). */
+.sp-detail-notes-card--legacy {
+  margin-top: 8px;
+}
+
+/* Muted placeholder so the always-present Notes section reads as empty
+   rather than missing (dialog parity — the Add dialog always shows the
+   field). */
+.sp-detail-notes-card--empty {
+  color: var(--text-tertiary, #64748b);
+  font-style: italic;
+}
+
 /* Notes & Specs Box */
 .sp-detail-notes-box .val {
   align-items: flex-start;
@@ -1137,22 +1215,28 @@
 .sp-detail-photo-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px; }
 
 /* Action Toolbar (mockup sticky actions: Edit secondary + Duplicate
-   primary) — pinned to the bottom of the scrollable subpanel body. The
-   backdrop gradient keeps scrolled cards from bleeding through the bar. */
+   primary) — pinned to the bottom of the subpanel body, always visible
+   while the detail scrolls. margin-top: auto pins it to the bottom even
+   when the content is short; position: sticky keeps it on-screen when the
+   content is long. NOTE: no negative bottom margin here — sticky offsets
+   against the border box, so a margin-bottom: -16px would push the bar's
+   box below the scrollport and clip its bottom edge. The body's 16px
+   bottom padding reads as a consistent gutter below the bar. */
 .sp-detail-actions {
-  /* Sticky pinned to the subpanel's visible bottom edge. NOTE: no negative
-     bottom margin here — sticky offsets against the border box, so a
-     margin-bottom: -16px would push the bar's box below the scrollport and
-     clip its bottom edge. The body's 16px bottom padding reads as a
-     consistent gutter below the bar (matches the content's own padding). */
   position: sticky;
   bottom: 0;
-  margin: 10px -16px 0;
+  margin: auto -16px 0;
   padding: 14px 16px 16px;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  background: linear-gradient(to top, rgba(11, 15, 26, 0.97) 70%, rgba(11, 15, 26, 0) 100%);
+  /* Careful footer treatment: solid glass base (not just a fade) with a
+     hairline top border + soft upward shadow so the bar reads as a real
+     pinned toolbar and scrolled content never bleeds through it. The base
+     is near-opaque, so no backdrop blur is needed (nothing to blur). */
+  background: linear-gradient(to top, rgba(11, 15, 26, 0.98) 40%, rgba(11, 15, 26, 0.94) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.25);
   z-index: 10;
 }
 
@@ -1235,9 +1319,6 @@
 }
 @media (max-width: 400px) {
   .gc-grid { grid-template-columns: 1fr; }
-  /* Keep the visible Grid/List toggle compact: icons only on very narrow widths */
-  .gc-view-btn .gc-view-lbl { display: none; }
-  .gc-view-btn { padding: 0 9px; }
 }
 
 /* ── ANIMATIONS ─────────────────────────────────────────────────── */

@@ -194,6 +194,14 @@
   font-size: 10px; font-weight: 600; color: var(--text-tertiary, #64748b);
   opacity: 0.7; cursor: default;
 }
+#mp-overlay-refresh {
+  color: var(--accent, #06b6d4);
+  font-weight: 800;
+}
+#mp-overlay-refresh:hover {
+  background: rgba(6,182,212,0.12);
+  color: var(--accent, #06b6d4);
+}
 
 /* ── Body (map + sidebar) ───────────────────────────────────────── */
 .mp-body {

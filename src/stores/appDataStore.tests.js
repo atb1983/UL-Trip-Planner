@@ -53,7 +53,7 @@ class SimpleTester {
 
 // ─── Load appDataStore.mjs into a fresh vm sandbox (per group) ─────────────
 
-function loadStore(storage) {
+function loadStore(storage, returnSandbox) {
   const src = fs.readFileSync(path.join(__dirname, 'appDataStore.mjs'), 'utf8');
   const sandbox = {
     console: console,
@@ -76,7 +76,10 @@ function loadStore(storage) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: 'appDataStore.mjs' });
-  return sandbox.window.appDataStore;
+  const api = sandbox.window.appDataStore;
+  // Optional: return { store, sandbox } so tests can inspect persisted
+  // localStorage writes (one-time heal migration assertions).
+  return returnSandbox ? { store: api, sandbox: sandbox } : api;
 }
 
 (async function main() {
@@ -207,6 +210,85 @@ function loadStore(storage) {
     await store.preloadAppData();
     t.assert(Array.isArray(store.getFavourites()) && store.getFavourites().length === 0,
       'with no repo + no localStorage the preloaded favourites resolve to an empty array');
+  });
+
+  // ── One-time tag heal (user request) ────────────────────────────────────
+  // Legacy cached gear items carry duplicated / ';'-joined / category-label
+  // tags (the old read path auto-pushed the category into tags). healGearTags
+  // normalizes them at LOAD (mirrors the dialog's save-path normalization),
+  // mutating in place and reporting whether anything changed.
+  await tester.group('appDataStore: healGearTags normalizes legacy duplicated tags in place', (t) => {
+    const store = loadStore();
+    const items = [
+      // Blob: ';'-joined array element + duplicates + the category label.
+      { name: 'Base Layer', category: 'Clothing 🧥', tags: ['clothing 🧥;clothing', 'insulation', 'clothing'] },
+      // String tags: duplicated, mixed-case, CSV placeholder '-'.
+      { name: 'Puffy', category: 'Clothing', tags: 'insulation;Insulation;sleep;-' },
+      // Clean item whose tags don't collide with its category → untouched.
+      { name: 'Quilt', category: 'Shelter', tags: ['sleep', 'insulation'] },
+    ];
+    const changed = store.healGearTags(items);
+    t.assert(changed === true, 'heal reports a change when any item is dirty');
+    t.assert(JSON.stringify(items[0].tags) === JSON.stringify(['clothing', 'insulation']),
+      'blob array element splits, dedupes, lowercases, drops the category label');
+    t.assert(JSON.stringify(items[1].tags) === JSON.stringify(['insulation', 'sleep']),
+      'string-form tags split + dedupe case-insensitively + drop the CSV placeholder');
+    t.assert(JSON.stringify(items[2].tags) === JSON.stringify(['sleep', 'insulation']),
+      'clean items keep their tags unchanged');
+    t.assert(store.healGearTags([{ name: 'X', category: 'Other', tags: ['a', 'b'] }]) === false,
+      'heal reports no change for already-clean items (no rewrite on clean loads)');
+  });
+
+  await tester.group('appDataStore: healGearTags edge cases (no tags, empty, non-string)', (t) => {
+    const store = loadStore();
+    const noTags = [{ name: 'A', tags: null }, { name: 'B', tags: '' }, { name: 'C', tags: [] }];
+    t.assert(store.healGearTags(noTags) === false,
+      'null / empty-string / empty-array tags are untouched (no change reported)');
+    const garbage = [{ name: 'D', tags: 5 }, { name: 'E', tags: [42, 'trail'] }];
+    t.assert(store.healGearTags(garbage) === true,
+      'non-array/non-string tags normalize to a cleaned list');
+    t.assert(JSON.stringify(garbage[0].tags) === JSON.stringify([]),
+      'a bare number tag is dropped (only strings are tags)');
+    t.assert(JSON.stringify(garbage[1].tags) === JSON.stringify(['42', 'trail']),
+      'array elements that are non-strings coerce to strings individually');
+    t.assert(store.healGearTags(null) === false && store.healGearTags('nope') === false,
+      'non-array input returns false');
+  });
+
+  // getGearList() runs the heal on the persisted cache and writes the
+  // normalized tags back to td_gear_closet — the one-time migration that
+  // fixes existing data without the user opening the edit dialog.
+  await tester.group('appDataStore: getGearList() heals + persists legacy tags once', (t) => {
+    const { store, sandbox } = loadStore({
+      td_gear_closet: JSON.stringify([
+        { name: 'Base Layer', category: 'Clothing', tags: ['clothing;base', 'clothing', 'base'] },
+      ]),
+    }, true);
+    const list = store.getGearList();
+    t.assert(Array.isArray(list) && list[0].tags &&
+      JSON.stringify(list[0].tags) === JSON.stringify(['base']),
+      'getGearList returns the healed tag list (blob split + dup + category label dropped)');
+    const persisted = JSON.parse(sandbox.localStorage.getItem('td_gear_closet'));
+    t.assert(JSON.stringify(persisted[0].tags) === JSON.stringify(['base']),
+      'healed tags are persisted back to td_gear_closet');
+    // Second read: cache is healed → dirty-detection must NOT rewrite.
+    const before = sandbox.localStorage.getItem('td_gear_closet');
+    store.getGearList();
+    t.assert(sandbox.localStorage.getItem('td_gear_closet') === before,
+      'clean second read does not rewrite storage (one-time migration)');
+  });
+
+  // The in-memory cache branch heals too — a dirty array set by another
+  // seam before the persisted cache was healed must not stay dirty.
+  await tester.group('appDataStore: getGearList() heals a dirty in-memory cache', (t) => {
+    const { store, sandbox } = loadStore({}, true);
+    sandbox.cachedGearItems = [{ name: 'Pad', category: 'Sleep', tags: ['sleep;pad', 'sleep'] }];
+    const list = store.getGearList();
+    t.assert(JSON.stringify(list[0].tags) === JSON.stringify(['pad']),
+      'in-memory cache items are healed on read (category label + dup dropped)');
+    t.assert(sandbox.localStorage.getItem('td_gear_closet') &&
+      JSON.parse(sandbox.localStorage.getItem('td_gear_closet'))[0].tags.length === 1,
+      'a healed in-memory cache is persisted back');
   });
 
   const ok = tester.report();

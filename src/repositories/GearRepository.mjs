@@ -290,11 +290,19 @@ export default class GearRepository {
       const categoryVal  = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : 'Other';
       let tagsArray = [];
       if (idxTags !== -1 && row[idxTags]) {
-        tagsArray = Array.isArray(row[idxTags]) ? row[idxTags] : row[idxTags].toString().split(',').map(t => t.trim()).filter(Boolean);
+        // The sheet cell is written ';'-joined (the RPC mirror uses
+        // join(';')), but CSV imports may use ',' — split on BOTH so a
+        // ';'-joined list never comes back as one opaque element (that
+        // opaque element broke downstream dedupe and duplicated tags on
+        // the next Auto-Fill/save — user request).
+        tagsArray = Array.isArray(row[idxTags])
+          ? row[idxTags]
+          : String(row[idxTags]).split(/[;,]/).map(t => t.trim()).filter(Boolean);
       }
-      if (categoryVal !== 'Other' && !tagsArray.map(t => t.toLowerCase()).includes(categoryVal.toLowerCase())) {
-        tagsArray.push(categoryVal);
-      }
+      // The category is its own first-class field (and search already
+      // includes it separately) — do NOT auto-push it into tags. The old
+      // push leaked 'Clothing 🧥'-style labels into the tag list (user
+      // request: the category label is not a tag).
       return {
         brand:       idxBrand !== -1       && row[idxBrand]       ? row[idxBrand].toString().trim()       : '',
         category:    categoryVal,

@@ -62,6 +62,34 @@ async function run() {
   const legacy = library.find((i) => i.item === 'Legacy Pad');
   assert.equal(legacy.subcategory, '', 'items without a subcategory read as empty');
 
+  // ── Regression: tags must read back as SEPARATE tags — a one-sided comma
+  // split used to surface a ';'-joined (or comma-joined) list as ONE opaque
+  // element, which broke downstream dedupe and duplicated the list on the
+  // next Auto-Fill/save (user request). The category label must also NOT be
+  // auto-pushed into tags (it is its own first-class field).
+  await repo.addGearItem({
+    item: 'Tagged Shirt', category: 'Clothing 🧥',
+    tags: ['clothing', 'insulation'], weight: 150,
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  const tagsIdx = rows[0].map((h) => String(h).toLowerCase()).indexOf('tags');
+  const shirtRow = rows.find((r) => String(r[0]).toLowerCase() === 'tagged shirt');
+  assert.equal(shirtRow[tagsIdx], 'clothing, insulation', 'addGearItem writes tags in the cell');
+  const library2 = await repo.getGearLibraryFull();
+  const shirt = library2.find((i) => i.item === 'Tagged Shirt');
+  assert.deepEqual(shirt.tags, ['clothing', 'insulation'], 'joined tags cell reads back as separate tags (no opaque blob)');
+  assert.equal(shirt.tags.includes('Clothing 🧥'), false, 'category label is not auto-pushed into tags');
+  // A ';'-joined cell (the RPC mirror join(';') form) also splits.
+  const headers = rows[0].slice();
+  const semiRow = new Array(headers.length).fill('');
+  semiRow[rows[0].indexOf('item')] = 'Semi Shirt';
+  semiRow[rows[0].indexOf('category')] = 'Clothing 🧥';
+  semiRow[tagsIdx] = 'shelter;three-season';
+  rows.push(semiRow);
+  const library3 = await repo.getGearLibraryFull();
+  const semiShirt = library3.find((i) => i.item === 'Semi Shirt');
+  assert.deepEqual(semiShirt.tags, ['shelter', 'three-season'], ';-joined tags cell splits on both separators');
+
   // editGearItem updates the subcategory cell (string form, like the dialog
   // save path sends).
   await repo.editGearItem('New Quilt', {

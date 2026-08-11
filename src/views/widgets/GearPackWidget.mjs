@@ -265,6 +265,48 @@
     return LAYERS.accessory;
   }
 
+  // Typical weights + on-body status for MISSING mandatory recommendations:
+  // the item isn't in the closet yet, so there is no real data — show an
+  // honest "~N g" estimate and whether the layer is worn or carried so the
+  // missing row reads like a real pack row (user report: missing rows showed
+  // neither grams nor worn/carry).
+  var TYPICAL_LAYER_WEIGHTS = {
+    active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
+    insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60
+  };
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, socks: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+
+  function _typicalWeight(item) {
+    var cls = (item && item._layer && item._layer.cls) || '';
+    return TYPICAL_LAYER_WEIGHTS[cls] || 0;
+  }
+
+  // Does an owned closet item satisfy a mandatory layer recommendation? Mirrors
+  // the same name/layer heuristics _detectMissingMandatory uses so "in closet"
+  // matches agree with the requirement checks (user report: a valid t-shirt in
+  // the closet was still flagged NOT IN CLOSET).
+  function _satisfiesLayer(it, cls) {
+    if (!it) return false;
+    var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+    var lyr = _layer(it);
+    // NOTE: stricter than the flag loop's heuristics on purpose — this match
+    // surfaces a CONCRETE item as the answer to a requirement, so bare 'base'
+    // ('tent base plate') and bare 'hat' ('sun hat') must not match. Keep this
+    // in lockstep with the requirement checks in _detectMissingMandatory.
+    if (cls === 'active') return lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base layer') >= 0 || nm.indexOf('baselayer') >= 0 || nm.indexOf('base-layer') >= 0 || nm.indexOf('merino') >= 0;
+    if (cls === 'bottom') return lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0;
+    if (cls === 'shoes') return lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0;
+    if (cls === 'socks') return lyr.cls === 'socks' || nm.indexOf('sock') >= 0;
+    if (cls === 'gloves') return lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0;
+    if (cls === 'insulation') return lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0;
+    if (cls === 'shell') return lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0;
+    if (cls === 'pad') return lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0;
+    if (cls === 'bag') return lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0;
+    if (cls === 'tent') return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+    if (cls === 'accessory') return lyr.cls === 'accessory' && (nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0);
+    return false;
+  }
+
   // ── Category labels + icons ────────────────────────────────────────
   // Canonical display labels mirror the app-wide unified gear category set
   // (GearEditDialog mainCats / gear-detection service). Gear items can carry
@@ -371,7 +413,6 @@
         category: 'Clothing',
         _reason: 'Mandatory Essential · You need to wear this',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '👕',
         _layer: LAYERS.active
       });
@@ -385,7 +426,6 @@
         category: 'Clothing',
         _reason: 'Mandatory Essential · Bottom layer required on body',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '👖',
         _layer: LAYERS.bottom
       });
@@ -399,7 +439,6 @@
         category: 'Clothing',
         _reason: 'Mandatory Essential · Trail traction & foot protection',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🥾',
         _layer: LAYERS.shoes
       });
@@ -413,7 +452,6 @@
         category: 'Clothing',
         _reason: (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🧦',
         _layer: LAYERS.socks
       });
@@ -427,7 +465,6 @@
         category: 'Clothing',
         _reason: 'Sub-Zero Safety · Hand frostbite protection for ' + (wxCtx.nightTemp || '--'),
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🧤',
         _layer: LAYERS.gloves
       });
@@ -441,7 +478,6 @@
         category: 'Clothing',
         _reason: 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--'),
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🧢',
         _layer: LAYERS.accessory
       });
@@ -455,7 +491,6 @@
         category: 'Clothing',
         _reason: 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🧥',
         _layer: LAYERS.insulation
       });
@@ -469,7 +504,6 @@
         category: 'Clothing',
         _reason: 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection',
         _isMissing: true,
-        _badgeText: '⚠️ NOT IN CLOSET',
         _thumb: '🧥',
         _layer: LAYERS.shell
       });
@@ -485,7 +519,6 @@
           category: 'Sleep',
            _reason: 'Thermal Safety · Ground R-value insulation (ground draws 80% body heat)',
           _isMissing: true,
-          _badgeText: '⚠️ NOT IN CLOSET',
           _thumb: '🛌',
           _layer: LAYERS.pad
         });
@@ -499,7 +532,6 @@
           category: 'Sleep',
            _reason: 'Overnight Essential · Thermal sleep envelope for ' + (wxCtx.nightTemp || '--'),
           _isMissing: true,
-          _badgeText: '⚠️ NOT IN CLOSET',
           _thumb: '🛌',
           _layer: LAYERS.bag
         });
@@ -515,17 +547,36 @@
           category: 'Sleep',
            _reason: 'Overnight Essential · Wind, condensation & weather protection',
           _isMissing: true,
-          _badgeText: '⚠️ NOT IN CLOSET',
           _thumb: '⛺',
           _layer: LAYERS.tent
         });
       }
     }
 
+    // A recommendation is only truly "NOT IN CLOSET" when the user owns NO
+    // suitable item. Scan the owned closet (GearRepository + td_gear_closet)
+    // and attach the first match so the row offers "Pack" instead of a false
+    // "add to closet" claim (user report: a valid t-shirt in the closet was
+    // still flagged NOT IN CLOSET).
+    var owned = _getOwnedClosetItems();
+    var inTrip = {};
+    for (var ti = 0; ti < allItems.length; ti++) {
+      if (allItems[ti]) inTrip[(allItems[ti].name || allItems[ti].item || '')] = true;
+    }
+    for (var mj = 0; mj < missing.length; mj++) {
+      var mm = missing[mj];
+      for (var oi = 0; oi < owned.length; oi++) {
+        var oit = owned[oi];
+        var oname = (oit.name || oit.item || '');
+        if (!oname || inTrip[oname]) continue;
+        if (_satisfiesLayer(oit, mm._layer.cls)) { mm._closetMatch = oit; break; }
+      }
+    }
+
     return missing;
   }
 
-  function _weatherContext(ctx, mustCount, autoCount, missingCount, hasWeather) {
+  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather) {
     if (!ctx) return '';
     // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
     // draft weather is available, surface an amber "weather unavailable"
@@ -550,13 +601,20 @@
       desc = 'Conditions nominal · ';
     }
 
+    var notOwned = 0, inCloset = 0;
+    for (var mi2 = 0; mi2 < (missingItems || []).length; mi2++) {
+      if (missingItems[mi2] && missingItems[mi2]._closetMatch) inCloset++;
+      else notOwned++;
+    }
+    var missingCount = notOwned + inCloset;
     var parts = [];
-    if (missingCount > 0) parts.push('<span class="gp-txt-missing">' + missingCount + ' mandatory ' + (missingCount === 1 ? 'item' : 'items') + ' not in closet</span>');
+    if (notOwned > 0) parts.push('<span class="gp-txt-missing">' + notOwned + ' mandatory ' + (notOwned === 1 ? 'item' : 'items') + ' not in closet</span>');
+    if (inCloset > 0) parts.push('<span class="gp-txt-incloset">' + inCloset + ' in closet — pack</span>');
     if (mustCount > 0) parts.push('<span class="gp-txt-must">' + mustCount + ' items auto-flagged</span>');
     if (autoCount > 0) parts.push('<span class="gp-txt-auto">' + autoCount + ' auto-recommended</span>');
 
     return '<div class="gp-wx-ctx">' +
-      '<span class="gp-wx-ico">' + (missingCount > 0 ? '⚠️' : '🌤️') + '</span>' +
+      '<span class="gp-wx-ico">' + (notOwned > 0 ? '⚠️' : (inCloset > 0 ? '🎒' : '🌤️')) + '</span>' +
       '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + (parts.join(' · ') || 'all gear ready') + '</div>' +
       '</div>';
   }
@@ -595,20 +653,58 @@
         '</div>' +
         '<div class="gp-group-body">';
 
-      // Render missing mandatory recommendations first in category
+      // Render missing mandatory recommendations first in category. These
+      // rows mirror the real item rows (grams, worn/carry, swap) so a
+      // recommended item that isn't in the closet reads like a pack row, not
+      // a dead link. A recommendation the user already OWNS (closet match)
+      // becomes a green-dashed "Pack" row showing the real item's weight +
+      // worn/carry state; only truly-unowned requirements keep the amber
+      // dashed "+ Add to Closet" row. Both variants carry the same compact
+      // "⚠ MUST" badge (reason as tooltip) — the in-closet vs missing state
+      // is conveyed by the cb, row border, and action, not by a badge
+      // (user report: a valid t-shirt in the closet was still flagged
+      // NOT IN CLOSET).
       for (var mi = 0; mi < catMissing.length; mi++) {
         var m = catMissing[mi];
-        html += '<div class="gp-item gp-item-missing" data-gp-missing="' + _esc(m._name) + '" data-gp-action="open-gear-closet" title="Not found in your gear closet. Click to add.">' +
+        var match = m._closetMatch || null;
+        var mWornCls = WORN_LAYER_CLS[m._layer.cls] === 1;
+        var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
+        var mIsWorn = match
+          ? ((wornState[(match.name || match.item || '')] === true) || ((match.weightType || match.markedAsWeightType || '').toString().toLowerCase() === 'worn'))
+          : mWornCls;
+        var mTitle = match
+          ? 'In your gear closet — not packed. Click Pack to add it.'
+          : 'Not found in your gear closet. Click to add. (' + (mWornCls ? 'Worn on body' : 'Carried in pack') + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
+        // One compact badge per row, and only for MUST-wear requirements
+        // (mockup parity: `Puffy — <span class="badge must">⚠ MUST</span>`).
+        // In-closet vs missing state is conveyed by the cb + row border +
+        // action button, NOT by a badge (user: "don't show the in-closet
+        // badge, but show a badge when the item is a must"). The reason
+        // stays available as the badge tooltip.
+        var badgeHtml = '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; MUST</span>';
+        var actionHtml = match
+          ? '<span class="gp-missing-act gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</span>'
+          : '<span class="gp-missing-act" data-gp-action="open-gear-closet">+ Add to Closet</span>';
+        // The whole in-closet row is clickable (Pack) so it is not a dead
+        // zone; the explicit Pack button is the labelled CTA for a11y.
+        var rowPackAttr = match
+          ? ' data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '"'
+          : ' data-gp-action="open-gear-closet"';
+        html += '<div class="gp-item gp-item-missing' + (match ? ' gp-item-incloset' : '') + '" data-gp-missing="' + _esc(m._name) + '"' + rowPackAttr + ' title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
-          '<span class="gp-thumb">' + m._thumb + '</span>' +
-          '<div class="gp-cb gp-cb-missing" role="status" aria-label="Missing from closet">' +
-            '<span class="gp-cb-alert">!</span>' +
+          '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
+          '<div class="gp-cb gp-cb-missing" role="status" aria-label="' + (match ? 'In closet, not packed' : 'Missing from closet') + ' — ' + _esc(m._reason) + '">' +
+            '<span class="gp-cb-alert">' + (match ? '&#10003;' : '!') + '</span>' +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name">' + _esc(m._name) + ' <span class="gp-badge gp-badge-missing">' + _esc(m._badgeText) + '</span></span>' +
-            '<span class="gp-sub gp-sub-missing">' + _esc(m._reason) + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
           '</div>' +
-          '<span class="gp-missing-act" data-gp-action="open-gear-closet">+ Add to Closet</span>' +
+          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#127894; Carry') + '</span>' +
+          '<span class="gp-weight">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
+          '<span class="gp-row-actions">' +
+            '<button type="button" class="gp-ra gp-ra-swap" data-gp-missing-swap="' + _esc(m._name) + '" title="Swap with closet gear" aria-label="Swap ' + _esc(m._name) + ' with a closet alternative">&#128260;</button>' +
+          '</span>' +
+          actionHtml +
         '</div>';
       }
 
@@ -637,7 +733,7 @@
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name">' + _esc(g._name) + badgeHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + lyr.label + '</span>' +
           '</div>' +
           wornBtnHtml +
@@ -668,7 +764,7 @@
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }
 
-  function _getAllClosetItems() {
+  function _getOwnedClosetItems() {
     var closet = [];
     try {
       if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
@@ -682,8 +778,16 @@
         if (raw) closet = JSON.parse(raw);
       } catch (_) {}
     }
-    if (!closet.length) {
-      closet = [
+    return closet;
+  }
+
+  function _getAllClosetItems() {
+    var owned = _getOwnedClosetItems();
+    if (owned.length) return owned;
+    // Demo fallback (swap/quick-add UX only when no closet data exists). The
+    // missing-gear detection NEVER consults this list, so demo items can't
+    // satisfy an "in closet" match.
+    var closet = [
         { name: 'Down jacket', category: 'Clothing', weight: 280 },
         { name: 'Trekking poles', category: 'Essentials', weight: 420 },
         { name: 'Water filter (Sawyer)', category: 'Cook & Hydration', weight: 85 },
@@ -696,7 +800,6 @@
         { name: 'Therm-a-Rest NeoAir XTherm', category: 'Sleep', weight: 430 },
         { name: 'Katabatic Flex 22 Quilt', category: 'Sleep', weight: 580 }
       ];
-    }
     return closet;
   }
 
@@ -781,7 +884,13 @@
         icon: _thumb(c),
         delta: Number(c.weight || 0) - Number(sourceItem.weight || 0)
       };
-      if (srcCat && cCat && cCat === srcCat) { sameCat.push(entry); if (sameCat.length >= 5) break; }
+      // Prefix match both ways: missing recommendations carry bare keys
+      // ('Clothing') while closet items carry emoji-suffixed ones
+      // ('Clothing 🧥') — exact equality stranded those swaps into the
+      // any-category fallback (user report: swap for a missing item offered
+      // unrelated gear).
+      var catMatch = srcCat && cCat && (cCat === srcCat || cCat.indexOf(srcCat) === 0 || srcCat.indexOf(cCat) === 0);
+      if (catMatch) { sameCat.push(entry); if (sameCat.length >= 5) break; }
       else if (anyCat.length < 5) anyCat.push(entry);
     }
     var out = sameCat.length ? sameCat : anyCat;
@@ -872,7 +981,7 @@
     _swapActiveItem = null;
   }
 
-  function _applySwap(slotEl, props, optBtn) {
+  function _applySwap(slotEl, props, optBtn, seedItems) {
     var src = _swapActiveItem;
     if (!src) return;
     var newName = optBtn.getAttribute('data-gp-swap-name');
@@ -881,28 +990,54 @@
     if (!newName) return;
     var srcName = src._name || src.name || '';
     var wasPacked = false;
+    var srcMissing = false;
     try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        for (var i = 0; i < window.lastApiResult.totalList.length; i++) {
-          var it = window.lastApiResult.totalList[i];
-          if ((it.name || it.item || '') === srcName) {
-            wasPacked = it.packed === true;
-            it.name = newName; it.item = newName; it.category = newCat; it.weight = newWt;
-            it._name = newName; it.packed = wasPacked;
-            break;
-          }
+      // The Active-Trip context has no window.lastApiResult (it is a Plan-Trip
+      // dashboard global). Initialize it — seeded with the currently displayed
+      // pack — exactly like _addItemToPack, otherwise a swap into a missing
+      // slot pushes nowhere and the item never renders despite the toast (user
+      // report: "🔄 Swapped … but it never shows").
+      if (!window.lastApiResult) window.lastApiResult = {};
+      if (!Array.isArray(window.lastApiResult.totalList)) {
+        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
+      }
+      var foundSrc = false;
+      for (var i = 0; i < window.lastApiResult.totalList.length; i++) {
+        var it = window.lastApiResult.totalList[i];
+        if ((it.name || it.item || '') === srcName) {
+          foundSrc = true;
+          wasPacked = it.packed === true;
+          it.name = newName; it.item = newName; it.category = newCat; it.weight = newWt;
+          it._name = newName; it.packed = wasPacked;
+          break;
         }
+      }
+      // Swapping a MISSING recommendation: the source was never in
+      // totalList, so push the replacement or the re-mount can't render it.
+      if (!foundSrc) {
+        srcMissing = true;
+        window.lastApiResult.totalList.push({
+          name: newName, item: newName, category: newCat,
+          weight: newWt, packed: true
+        });
       }
     } catch (_) {}
     try {
       var p = _getPackedState();
-      if (p[srcName] === true || wasPacked) p[newName] = true;
+      // A swap into a MISSING slot means "pack this instead" — the source
+      // was never packed, so the replacement starts packed (user report:
+      // recommended-but-missing items had no visible way to pack them).
+      if (p[srcName] === true || wasPacked || srcMissing) p[newName] = true;
       delete p[srcName];
       window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
     } catch (_) {}
     try {
       var w = _getWornState();
       if (w[srcName] === true) w[newName] = true;
+      // Swapped into a MISSING slot whose recommendation was an on-body layer
+      // (active/bottom/shoes/socks/gloves/insulation/shell/beanie): start the
+      // replacement as Worn so it matches the hint the missing row showed.
+      else if (srcMissing && WORN_LAYER_CLS[((src._layer && src._layer.cls) || '')] === 1) w[newName] = true;
       delete w[srcName];
       window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
     } catch (_) {}
@@ -1014,19 +1149,20 @@
     var allItems = _getGearItems();
     var packed = _getPackedState();
 
-    // Overnight / multi-day trip detection
-    var isOvernight = (draft && (Number(draft.duration) > 1 || Number(draft.nights) > 0 || Number(draft.days) > 1 || draft.tripType === 'overnight' || draft.isOvernight === true));
-
     // Detect missing mandatory gear
     var missingItems = _detectMissingMandatory(allItems, wxCtx);
 
-    // Normalize names and filter to weather-relevant categories
-    var relevantCats = { 'Clothing': true };
-    if (isOvernight || missingItems.some(function(m){ return m.category === 'Sleep'; })) {
-      relevantCats['Sleep'] = true;
-      relevantCats['Nutrition'] = true;
-    } else {
-      relevantCats['Sleep'] = true;
+    // Normalize names and filter to the CANONICAL main categories — every
+    // group the gear closet taxonomy defines (Clothing, Companion, Sleep,
+    // Nutrition, Essentials, Other) renders so the pack list mirrors the
+    // closet. The old weather-relevant-only allowlist (Clothing + Sleep +
+    // overnight Nutrition) hid whole groups on day trips (user report:
+    // "gp-group Clothing is shown but I don't see the rest of groups").
+    // Legacy/unknown categories are still excluded UNLESS weather auto-
+    // flags an item (V3 parity: those only render when badge'd).
+    var relevantCats = {};
+    for (var rc in CATEGORY_LABELS) {
+      if (Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, rc)) relevantCats[rc] = true;
     }
 
     var filtered = [];
@@ -1039,7 +1175,11 @@
       item._badge = _tagItem(item, wxCtx);
 
       var cat = item.category || '';
-      if (relevantCats[cat] || item._badge) {
+      // Match canonical groups by first-token key too: closet/dialog items
+      // carry emoji-suffixed keys ('Clothing 🧥') and quick-added items
+      // inherit them — the raw-key check alone dropped those items entirely
+      // (user report: quick-add / closet gear never appeared in the pack).
+      if (relevantCats[cat] || relevantCats[_catKey(cat)] || item._badge) {
         filtered.push(item);
       }
     }
@@ -1093,7 +1233,7 @@
 
     // Build HTML
     var body = '';
-    body += _weatherContext(wxCtx, mustCount, autoCount, missingItems.length, hasWeather);
+    body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
     if (hasWeather) body += _forecastPills(wxCtx);
 
     body += '<div class="gp-progress-wrap">' +
@@ -1344,6 +1484,32 @@
         return;
       }
 
+      // Swap a MISSING recommended item with a closet alternative. Must run
+      // before the open-gear-closet branch: the swap button lives inside the
+      // missing row whose container also carries data-gp-action.
+      var missSwapBtn = e.target.closest('[data-gp-missing-swap]');
+      if (missSwapBtn) {
+        var msName = missSwapBtn.getAttribute('data-gp-missing-swap') || '';
+        var msItem = null;
+        for (var msi = 0; msi < missingItems.length; msi++) {
+          if (missingItems[msi] && missingItems[msi]._name === msName) { msItem = missingItems[msi]; break; }
+        }
+        if (msItem) _openSwapDrawer(slotEl, msItem, filtered);
+        return;
+      }
+
+      // Pack a recommendation the user ALREADY owns (in closet, not packed):
+      // adds the real closet item to the pack via the shared helper.
+      var packBtn = e.target.closest('[data-gp-pack-closet]');
+      if (packBtn) {
+        _addItemToPack(slotEl, props,
+          packBtn.getAttribute('data-gp-pack-closet'),
+          packBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
+          Number(packBtn.getAttribute('data-gp-pack-wt') || 100),
+          allItems);
+        return;
+      }
+
       // Open gear closet link in pin row
       var pinLink = e.target.closest('[data-gp-action="open-gear-closet"]');
       if (pinLink) {
@@ -1368,6 +1534,14 @@
                 name: missingName,
                 category: missingCat || 'Essentials 🧭'
               }, function () {
+                // Auto-pack the item the user just created so the missing row
+                // is resolved AND checked in one step ("how do I pack it?" —
+                // add-to-closet now packs too).
+                try {
+                  var pkState = _getPackedState();
+                  pkState[missingName] = true;
+                  window.localStorage.setItem('td_gear_checklist', JSON.stringify(pkState));
+                } catch (_) {}
                 // Re-mount so the newly added item replaces its missing row.
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
@@ -1395,6 +1569,12 @@
                 unit: 'g',
                 tags: []
               }, function () {
+                // Legacy fallback: same auto-pack as the prefill helper path.
+                try {
+                  var pkState2 = _getPackedState();
+                  pkState2[missingName] = true;
+                  window.localStorage.setItem('td_gear_checklist', JSON.stringify(pkState2));
+                } catch (_) {}
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
               });
@@ -1437,7 +1617,7 @@
       // Swap option chosen
       var optBtn = e.target.closest('[data-gp-swap-opt]');
       if (optBtn) {
-        _applySwap(slotEl, props, optBtn);
+        _applySwap(slotEl, props, optBtn, filtered);
         return;
       }
 
@@ -1660,32 +1840,48 @@
       '.gp-item { display:flex; align-items:center; gap:10px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.06); transform:scale(0.995); } ' +
-      '.gp-item.gp-checked { opacity:0.7; } ' +
+      // V3 parity: NO row-level opacity dim on checked rows — the mockup keeps
+      // the green check vivid and only mutes the name (color + strikethrough
+      // below); the old opacity:0.7 washed out the pack checkbox.
+
       '.gp-layer-strip { width:3px; height:24px; border-radius:99px; flex-shrink:0; opacity:0.6; } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); } ' +
       '.gp-cb { width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
       '.gp-cb:hover { border-color:rgba(255,255,255,0.25); } ' +
-      '.gp-item.gp-checked .gp-cb { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 10px rgba(16,185,129,0.3); } ' +
+      '.gp-item.gp-checked .gp-cb { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 12px rgba(16,185,129,0.35); } ' +
       '.gp-cb-check { color:#fff; font-size:12px; font-weight:900; } ' +
       '.gp-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
-      '.gp-name { font-size:12px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; } ' +
+      '.gp-name { font-size:12px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
+      // The name text ellipsizes so name + status badge stay on ONE row
+      // (user: "all of them should be vertically centered, and one row").
+      // flex:0 1 auto (not flex:1) so the badge stays INLINE right after
+      // the name (mockup parity) instead of being pinned to the far right.
+      '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-item.gp-checked .gp-name { color:var(--text-secondary); text-decoration:line-through; } ' +
       '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       '.gp-worn-toggle { font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
+      '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-weight { font-family:ui-monospace,monospace; font-size:10px; color:var(--text-tertiary); flex-shrink:0; } ' +
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
+      // Badges that carry a reason tooltip (recommendation MUST badges) get
+      // a help cursor so the hover affordance is discoverable; real-item
+      // rows' MUST/AUTO badges have no title, so the attribute selector
+      // scopes this correctly.
+      '.gp-badge[title] { cursor:help; } ' +
       '.gp-badge-must { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.15); } ' +
       '.gp-badge-auto { background:rgba(6,182,212,0.10); color:#67e8f9; border:1px solid rgba(6,182,212,0.12); } ' +
-      '.gp-badge-missing { background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.35); font-weight:800; } ' +
+      '.gp-item-incloset { background:rgba(34,197,94,0.05); border:1px dashed rgba(34,197,94,0.35); } ' +
+      '.gp-item-incloset:hover { background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.5); } ' +
+      '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
+      '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
       '.gp-item-missing { background:rgba(245,158,11,0.06); border:1px dashed rgba(245,158,11,0.3); border-radius:var(--radius-sm,8px); margin:4px; } ' +
       '.gp-item-missing:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.5); } ' +
       '.gp-cb-missing { width:20px; height:20px; border-radius:6px; border:2px dashed rgba(245,158,11,0.5); display:flex; align-items:center; justify-content:center; color:#fbbf24; font-weight:900; font-size:11px; flex-shrink:0; } ' +
       '.gp-cb-alert { color:#fbbf24; font-size:12px; font-weight:900; } ' +
-      '.gp-sub-missing { color:#fbbf24 !important; font-weight:600; font-size:8.5px; text-transform:uppercase; letter-spacing:0.4px; } ' +
-      '.gp-missing-act { font-size:9px; font-weight:800; color:var(--accent,#06b6d4); padding:3px 8px; border-radius:5px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); cursor:pointer; white-space:nowrap; flex-shrink:0; } ' +
+      '.gp-missing-act { font-size:9px; font-weight:800; color:var(--accent,#06b6d4); padding:3px 8px; margin:0; line-height:1; border-radius:5px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; } ' +
       '.gp-missing-act:hover { background:rgba(6,182,212,0.2); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
       '.gp-empty { text-align:center; padding:20px; font-size:12px; color:var(--text-tertiary); } ' +
@@ -1706,7 +1902,9 @@
       '.gp-row-actions { display:flex; align-items:center; gap:4px; opacity:0; transition:opacity 0.15s ease; flex-shrink:0; } ' +
       '.gp-item:hover .gp-row-actions, .gp-item:focus-within .gp-row-actions { opacity:1; } ' +
       '@media (hover:none) { .gp-row-actions { opacity:0.8; } } ' +
-      '.gp-ra { width:26px; height:26px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:11px; transition:all 0.15s; flex-shrink:0; padding:0; } ' +
+      // margin:0 — neutralize the legacy unscoped `button { margin-top:25px }`
+      // from _forms.css that pushed the swap button down off-center.
+      '.gp-ra { width:26px; height:26px; margin:0; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:11px; transition:all 0.15s; flex-shrink:0; padding:0; } ' +
       '.gp-ra:hover { background:rgba(255,255,255,0.1); color:var(--text-primary,#f8fafc); } ' +
       '.gp-ra-detail:hover { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.25); } ' +
       '.gp-ra-swap:hover { background:rgba(245,158,11,0.14); color:var(--warning,#f59e0b); border-color:rgba(245,158,11,0.25); } ' +
