@@ -246,6 +246,10 @@ const DEPLOYED_TABS = [
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
+  // User request: Preferences is reachable from the Active Trip sidebar too
+  // (deployed rail), pinned next to the escape hatch. Wired to
+  // globalShowPanel('preferences') by the deployed click handler.
+  { id: 'preferences', icon: '⚙️', label: 'Preferences' },
   { id: 'exit-dashboard', icon: '🚪', label: 'Exit to Dashboard', cmd: 'back-to-dashboard' },
 ];
 
@@ -607,12 +611,13 @@ function globalMountRail(container) {
     
     container.innerHTML = `
     <div class="rail-inner">
-      ${isDashboard ? `
+      ${(isDashboard || isDeployed) ? `
       <div class="rail-options-row">
         <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">
           <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
-      </div>
+      </div>` : ''}
+      ${isDashboard ? `
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard home">
           ${pinnedTopHtml}
@@ -777,6 +782,23 @@ function globalMountRail(container) {
             }
           };
         }(tab));
+      }
+
+      // ⋯ top trigger — same customize-sidebar popover as dashboard mode
+      // (user request: the options row was missing from the Active Trip
+      // sidebar). globalOpenRailContextMenu is mode-agnostic — it shows the
+      // sidebar settings block (labels/auto-hide — relevant in every mode)
+      // plus the dashboard tab visibility list (the configurable set;
+      // deployed tabs are a fixed trip list, so the popover edits the
+      // customizable sidebar the user returns to).
+      var _deployedCtxTrigger = container.querySelector('#rail-ctx-trigger');
+      if (_deployedCtxTrigger && typeof _deployedCtxTrigger.addEventListener === 'function') {
+        _deployedCtxTrigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.globalOpenRailContextMenu === 'function') {
+            try { window.globalOpenRailContextMenu(_deployedCtxTrigger); } catch (_) { /* best-effort */ }
+          }
+        });
       }
 
       // Keyboard nav for deployed middle tabs only (pinned items are navigation commands).

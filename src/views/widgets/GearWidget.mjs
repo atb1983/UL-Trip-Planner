@@ -147,10 +147,14 @@
       if (catFill && catFill.classList && catPct >= 100) catFill.classList.add('full');
     }
 
-    // Finish button visibility
+    // Finish button visibility + label (UX audit Rec 4): only shown while
+    // items remain, labeled with the live count so the action is explicit.
     var finishBtn = slotEl.querySelector('#ov-finish-packing');
     if (finishBtn && finishBtn.style) {
       finishBtn.style.display = leftCount > 0 ? '' : 'none';
+    }
+    if (finishBtn) {
+      finishBtn.textContent = '\u2713 Confirm Gear Packed (' + gearPacked + '/' + gearTotal + ')';
     }
   }
 
@@ -172,8 +176,18 @@
     if (finishBtn && typeof finishBtn.getAttribute === 'function' && finishBtn.getAttribute('data-wired-gear-finish') === null) {
       finishBtn.setAttribute('data-wired-gear-finish', '');
       finishBtn.addEventListener('click', function () {
-        if (typeof window.globalMarkAllPacked === 'function') {
-          try { window.globalMarkAllPacked(); } catch (_) {}
+        // UX audit Rec 4: the canonical seam is globalFinishPacking
+        // (sets packedComplete, persists, updates the workspace stepper +
+        // CTA). The old globalMarkAllPacked call targeted a helper that
+        // never existed — the button was a silent no-op.
+        if (typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        } else {
+          try {
+            if (window.globalShowToast) {
+              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+            }
+          } catch (_) {}
         }
       });
     }

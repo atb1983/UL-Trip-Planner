@@ -217,10 +217,88 @@ function globalAttachTripCardHoverTooltip() {
 }
 window.globalAttachTripCardHoverTooltip = globalAttachTripCardHoverTooltip;
 
+/**
+ * Compact-mode rail tab tooltips (user request).
+ *
+ * The rail deliberately strips native `title` attributes
+ * (removeRailTabTooltips in RailMounts.mjs) because a browser title tooltip
+ * paints a black box over the neighbouring icon in compact mode. Instead,
+ * hovering a rail tab shows the app's floating tooltip (appended to
+ * document.body) with the tab's label + the plugin-catalogue description
+ * when one exists — bypassing the rail's overflow-y:auto scroll container
+ * entirely.
+ *
+ * Labels mode (#shell.sidebar-labels) is skipped: the label text is already
+ * on screen there, and Rail.html already suppresses rail custom-tooltips in
+ * that mode, so a second tooltip would just be noise.
+ *
+ * Follows the same delegated pattern as globalAttachTripCardHoverTooltip:
+ * one mouseover/mouseout pair on document.body, idempotent via a data flag.
+ */
+function globalAttachRailTabTooltips() {
+  if (document.body.dataset.railTooltipBound === '1') return;
+  document.body.dataset.railTooltipBound = '1';
+
+  const escapeTipText = (s) => String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const isLabelsMode = () => {
+    const shell = document.getElementById('shell');
+    return !!(shell && shell.classList.contains('sidebar-labels'));
+  };
+
+  const handleOver = (event) => {
+    const tab = event.target && event.target.closest
+      ? event.target.closest('#shell-rail .rail-tab')
+      : null;
+    if (!tab) return;
+    if (isLabelsMode()) return;
+    // Respect click-pinned tooltips (don't replace with a hover ephemeral).
+    if (tab.classList.contains('tooltip-open')) return;
+    const related = event.relatedTarget;
+    if (related && (tab === related || tab.contains(related))) return;
+    if (typeof globalShowFloatingTooltip !== 'function' ||
+        typeof globalHideFloatingTooltip !== 'function') return;
+
+    const label = (tab.getAttribute('aria-label') || tab.getAttribute('data-tab') || '').trim();
+    if (!label) return;
+    const subEl = tab.querySelector('.rail-tab-subtext');
+    const sub = subEl && subEl.textContent ? subEl.textContent.trim() : '';
+    const content = '<span class="rail-tab-tip">' + escapeTipText(label)
+      + (sub ? '<span class="rail-tab-tip-sub">' + escapeTipText(sub) + '</span>' : '')
+      + '</span>';
+    globalHideFloatingTooltip();
+    globalShowFloatingTooltip(tab, content, 'custom-tooltip');
+  };
+
+  const handleOut = (event) => {
+    const tab = event.target && event.target.closest
+      ? event.target.closest('#shell-rail .rail-tab')
+      : null;
+    if (!tab) return;
+    const related = event.relatedTarget;
+    if (related && (tab === related || tab.contains(related))) return;
+    if (tab.classList.contains('tooltip-open')) return;
+    if (typeof globalHideFloatingTooltip === 'function') globalHideFloatingTooltip();
+  };
+
+  document.body.addEventListener('mouseover', handleOver);
+  document.body.addEventListener('mouseout', handleOut);
+}
+window.globalAttachRailTabTooltips = globalAttachRailTabTooltips;
+
 // Auto-bind when the page loads.
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', globalAttachTripCardHoverTooltip);
+  document.addEventListener('DOMContentLoaded', function () {
+    globalAttachTripCardHoverTooltip();
+    globalAttachRailTabTooltips();
+  });
 } else {
   globalAttachTripCardHoverTooltip();
+  globalAttachRailTabTooltips();
 }
 </script>

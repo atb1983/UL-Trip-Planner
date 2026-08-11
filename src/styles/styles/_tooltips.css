@@ -213,3 +213,25 @@
     .mission-card-location.has-tooltip > .location-tooltip { /* More specific rule for location tooltip */
       display: none !important;
     }
+
+    /* Compact-mode rail tab hover tooltip (globalAttachRailTabTooltips).
+       Floating tooltip appended to body — the rail strips native title
+       tooltips (browser black boxes over compact icons), so this styled
+       label + plugin description replaces them in icon-only mode. */
+    .rail-tab-tip {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      text-transform: none;
+    }
+    .rail-tab-tip-sub {
+      display: block;
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: 400;
+      opacity: 0.85;
+      white-space: normal;
+      max-width: 260px;
+    }

@@ -96,7 +96,6 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
-    <span class="ha-badge" data-bind="at-hero-chip-day">⏱ Day --</span>
     <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
       <span class="ha-score-val" data-bind="at-ov-score-value">--</span>
     </div>
@@ -113,11 +112,12 @@ var AT_HERO_TEMPLATE = `
        the Trip Designer's Where → What → Who → When sections (user
        request: badges follow the form). The canonical five come from
        TripSummaryChips.CHIP_TEMPLATE and are hydrated by its syncChips;
-       the AT-only extras (intensity · distance · elevation) keep the
+       the AT-only extras (day · intensity · distance · elevation) keep the
        ha-stat contract so atHydrateHeroStat still drives them. Empty
        stats are hidden entirely (no "--" badges). -->
   <div class="ha-row2" id="at-hero-chips">
     ${AT_TRIP_CHIPS_MARKUP}
+    <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
     <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
@@ -324,20 +324,33 @@ var AT_CANVAS_TEMPLATE =
       // panel (user request).
       (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
         ? window.TripMapPreviewCard.TEMPLATE : '') +
-      '<div class="at-side-card" id="at-side-gear-weight" style="margin-top:12px;border-top:3px solid var(--accent,#06b6d4);display:none;">' +
-        '<div id="at-side-weight-content"></div>' +
-      '</div>' +
-      '<div class="at-side-card" id="at-side-gear-category" style="margin-top:12px;border-top:3px solid var(--warning,#f59e0b);display:none;">' +
-        '<div id="at-side-category-content"></div>' +
-      '</div>' +
-      // Gear legend — TODO-item fix: this used to render as an unstyled
-      // raw-string run ("Must-packAutoTap ⓘ…"). Colors + layout now live
-      // in .at-side-legend / .gp-legend-dot CSS; hidden via the .on class
-      // (atMount flips it when the GearPack widget is in the profile).
-      '<div class="at-side-legend" id="at-side-gear-legend">' +
-        '<span><span class="gp-legend-dot must" aria-hidden="true"></span> Must-pack</span>' +
-        '<span><span class="gp-legend-dot auto" aria-hidden="true"></span> Auto</span>' +
-        '<span class="legend-hint">Tap ⓘ to detail</span>' +
+      // Gear Pack right panel — the Gear checklist's side surface (user
+      // request): wraps the weight breakdown, category breakdown, and legend
+      // into ONE chrome panel with its own head. Hidden by default; shown
+      // when the Gear Pack rail tab (gear-checklist) is selected via
+      // globalShowPanel routing (atRoutePanelToSideInspector). The legend's
+      // .on class is still flipped at mount when the GearPack widget is in
+      // the active profile.
+      '<div class="at-side-panel at-side-gear" id="at-side-gear-panel" style="display:none;">' +
+        '<div class="at-side-head">' +
+          '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
+          '<span class="at-side-badge active"><span class="dot" aria-hidden="true"></span> Checklist</span>' +
+        '</div>' +
+        '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
+          '<div id="at-side-weight-content"></div>' +
+        '</div>' +
+        '<div class="at-side-card" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
+          '<div id="at-side-category-content"></div>' +
+        '</div>' +
+        // Gear legend — TODO-item fix: this used to render as an unstyled
+        // raw-string run ("Must-packAutoTap ⓘ…"). Colors + layout now live
+        // in .at-side-legend / .gp-legend-dot CSS; hidden via the .on class
+        // (atMount flips it when the GearPack widget is in the profile).
+        '<div class="at-side-legend" id="at-side-gear-legend">' +
+          '<span><span class="gp-legend-dot must" aria-hidden="true"></span> Must-pack</span>' +
+          '<span><span class="gp-legend-dot auto" aria-hidden="true"></span> Auto</span>' +
+          '<span class="legend-hint">Tap ⓘ to detail</span>' +
+        '</div>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -1184,6 +1197,77 @@ function globalArrangeActiveTripWidgets() {
   try { atUpdateCanvasTools(); } catch (_) {}
 }
 
+// ── Step-aware Focus / Everything-Else split (user request) ───────
+// During the GEAR step (step 2 of pre-deploy: weather confirmed, gear not
+// yet packed), the Focus section shows ONLY the GearPack widget; the other
+// pre-deploy widgets (Insights / Score / Pitch) move under "Everything
+// Else". Every other step keeps the default layout (all pre-deploy widgets
+// in Focus). Implemented by physically re-parenting the slot ELEMENTS
+// between the ov grids — mountProfile mounts widgets wherever their slots
+// are, and moving a mounted slot carries its widget DOM, so step
+// transitions need no re-mount (the arrange pass re-applies per-grid
+// order + visibility). Safe no-op when grids/slots are absent (dashboard
+// mode, tests without a DOM).
+var AT_GEAR_STEP_DEMOTED_SLOTS = ['slot-insights-at', 'slot-score-at', 'slot-pitch-at'];
+// Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
+// demoted slots to their template position when leaving the gear step.
+var AT_FOCUS_TEMPLATE_ORDER = [
+  'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
+  'slot-debrief-at', 'slot-gearpack-at'
+];
+
+// Single source of truth for the GEAR step — mirrors atHydrateStepper's
+// active-step rule (gear is the active step once weather is confirmed and
+// gear is not yet packed, while still in pre-deploy). Keep in sync if the
+// stepper's step logic ever changes.
+function atIsGearStep() {
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  return !!(cs && cs.tripState === 'pre-deploy' && cs.weatherConfirmed && !cs.packedComplete);
+}
+
+function atApplyStepWidgetLayout(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var gearStep = atIsGearStep();
+  var focusGrid = canvas.querySelector('#ov-focus-grid');
+  var secGrid = canvas.querySelector('#ov-secondary-grid');
+  if (!focusGrid || !secGrid) return;
+  // Restore must run in REVERSE template order so each slot finds its
+  // 'insert before' anchor already back in the Focus grid (slot-score-at
+  // anchors slot-insights-at, slot-today-at anchors slot-score-at, …).
+  var order = gearStep
+    ? AT_GEAR_STEP_DEMOTED_SLOTS
+    : AT_GEAR_STEP_DEMOTED_SLOTS.slice().reverse();
+  for (var i = 0; i < order.length; i++) {
+    var id = order[i];
+    var slot = canvas.querySelector('#' + id);
+    if (!slot || !slot.parentNode) continue;
+    if (gearStep) {
+      // Demote to Everything Else — appendChild moves the node (with the
+      // mounted widget DOM inside it). Demote order = template order.
+      if (slot.parentNode !== secGrid && typeof secGrid.appendChild === 'function') {
+        secGrid.appendChild(slot);
+      }
+    } else {
+      // Restore to the Focus grid at its canonical template position
+      // (insert before the slot that follows it in AT_FOCUS_TEMPLATE_ORDER).
+      if (slot.parentNode !== focusGrid) {
+        var idx = AT_FOCUS_TEMPLATE_ORDER.indexOf(id);
+        var nextId = (idx !== -1) ? AT_FOCUS_TEMPLATE_ORDER[idx + 1] : null;
+        var next = nextId && typeof focusGrid.querySelector === 'function'
+          ? focusGrid.querySelector('#' + nextId) : null;
+        if (next && typeof focusGrid.insertBefore === 'function') {
+          focusGrid.insertBefore(slot, next);
+        } else if (typeof focusGrid.appendChild === 'function') {
+          focusGrid.appendChild(slot);
+        }
+      }
+    }
+  }
+  // Re-apply per-grid order + visibility after the relocation.
+  try { globalArrangeActiveTripWidgets(); } catch (_) {}
+}
+
 // ── AT filter pills (dashboard-parity dynamic toolbar) ─────────────
 // Mirrors the Dashboard's globalUpdateCanvasTools for the Active Trip's
 // ov-* widget grids: builds the category pills from the VISIBLE slots'
@@ -1462,17 +1546,25 @@ function atHydrateStepper(canvas) {
   var wxConfirmed = cs && cs.weatherConfirmed;
   var gearDone = cs && cs.packedComplete;
 
+  // UX audit Rec 3: every step chip is a clickable shortcut to its panel,
+  // but they look like static progress badges — add explicit affordance
+  // labels so the interactivity is discoverable (hover title + accessible
+  // name). The click action per step lives in atWireStepper.
   var steps = [
-    { key: 'weather', badge: wxConfirmed ? '✓' : '--', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : '') },
-    { key: 'gear',    badge: gearDone ? '✓' : (state === 'active' ? 'Packed' : '--'), cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')) },
-    { key: 'start',   badge: state === 'active' ? '✓' : (wxConfirmed && gearDone ? 'Ready' : '🔒'), cls: state === 'active' ? 'done' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked') },
-    { key: 'trail',   badge: state === 'active' ? 'Active' : (state === 'complete' ? '✓' : '🔒'), cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
-    { key: 'summary', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'active' : 'locked' }
+    { key: 'weather', afford: 'Weather briefing (click to view)', badge: wxConfirmed ? '✓' : '--', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : '') },
+    { key: 'gear',    afford: 'Gear list (click to view)', badge: gearDone ? '✓' : (state === 'active' ? 'Packed' : '--'), cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')) },
+    { key: 'start',   afford: 'Depart (click to start the trip when ready)', badge: state === 'active' ? '✓' : (wxConfirmed && gearDone ? 'Ready' : '🔒'), cls: state === 'active' ? 'done' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked') },
+    { key: 'trail',   afford: 'Trail map (click to view)', badge: state === 'active' ? 'Active' : (state === 'complete' ? '✓' : '🔒'), cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
+    { key: 'summary', afford: 'Trip summary (click to view)', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'active' : 'locked' }
   ];
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
     if (rm) {
+      if (s.afford) {
+        if (rm.setAttribute) rm.setAttribute('title', s.afford);
+        if (rm.setAttribute) rm.setAttribute('aria-label', s.afford);
+      }
       var confirmed = s.badge === '✓';
       // 'rm-confirmed' marks steps whose badge is a solid ✓ chip. A step
       // can be .done with a text badge (gear shows 'Packed' while active) —
@@ -1593,14 +1685,15 @@ function atWireStepper(canvas) {
 // ── AT-8: Deploy button — hydrate state + wire click ──────────────
 // Button states: pre-deploy (planning) / active (deployed) / complete.
 // Reads atDeriveTripState() and syncs label + icon + class list.
-//
-// State machine (pre-deploy sub-states):
-//   weatherConfirmed=false, warnings>0  → review  "REVIEW N WARNINGS"
-//   weatherConfirmed=false, warnings=0  → ready   "CONTINUE"
-//   weatherConfirmed=true, packed=false → locked  "PACK ALL RECOMMENDED GEAR"
-//   weatherConfirmed=true, packed=true  → ready   "START TRIP"
-// active  → "FINISH TRIP"
-// complete → "VIEW SUMMARY"
+//  // State machine (pre-deploy sub-states) — contextual labels (UX audit
+  // Rec 1): each label names the exact next action + prep step so the user
+  // never has to guess what the CTA does.
+  //   weatherConfirmed=false, warnings>0  → review  "ACKNOWLEDGE N WEATHER WARNINGS"
+  //   weatherConfirmed=false, warnings=0  → ready   "REVIEW FORECAST (STEP 1/2)"
+  //   weatherConfirmed=true, packed=false → locked  "PACK GEAR LIST (STEP 2/2)"
+  //   weatherConfirmed=true, packed=true  → ready   "START TRIP (DEPART)"
+  // active  → "FINISH TRIP"
+  // complete → "VIEW SUMMARY"
 function atHydrateDeployBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -1638,28 +1731,31 @@ function atHydrateDeployBtn(canvas) {
     // pre-deploy: determine sub-state.
     btn.classList.add('pre-deploy');
     if (!wxConfirmed && totalWarn > 0) {
-      // Weather not confirmed + warnings → review first.
+      // Weather not confirmed + warnings → one-tap acknowledge: the tap
+      // IS the confirmation (user request), so the label says ACKNOWLEDGE
+      // rather than REVIEW — no separate review step happens.
       btn.classList.add('review');
-      if (label) label.textContent = 'REVIEW ' + totalWarn + ' WARNINGS';
-      if (iconEl) iconEl.textContent = '\uD83D\uDD0D';
-      btn.setAttribute('aria-label', 'Review weather warnings');
+      if (label) label.textContent = 'ACKNOWLEDGE ' + totalWarn + ' WEATHER WARNINGS';
+      if (iconEl) iconEl.textContent = '\u26A0\uFE0F';
+      btn.setAttribute('aria-label', 'Acknowledge weather warnings');
     } else if (!wxConfirmed) {
-      // Weather not confirmed, no warnings → one-tap continue.
+      // Weather not confirmed, no warnings → step 1 of pre-flight: review
+      // the forecast (does NOT start the trip — explicit about the action).
       btn.classList.add('ready');
-      if (label) label.textContent = 'CONTINUE';
-      if (iconEl) iconEl.textContent = '\u2713';
-      btn.setAttribute('aria-label', 'Acknowledge forecast and continue');
+      if (label) label.textContent = 'REVIEW FORECAST (STEP 1/2)';
+      if (iconEl) iconEl.textContent = '\uD83C\uDF24\uFE0F';
+      btn.setAttribute('aria-label', 'Review the weather forecast (step 1 of 2)');
     } else if (!gearDone) {
-      // Weather confirmed, gear not complete → locked until packed.
+      // Weather confirmed, gear not complete → step 2 of pre-flight: pack.
       btn.classList.add('locked');
-      if (label) label.textContent = 'PACK ALL RECOMMENDED GEAR';
+      if (label) label.textContent = 'PACK GEAR LIST (STEP 2/2)';
       if (iconEl) iconEl.textContent = '\uD83C\uDF92';
-      btn.setAttribute('aria-label', 'Complete gear checklist');
+      btn.setAttribute('aria-label', 'Pack the gear checklist (step 2 of 2)');
     } else {
       // Weather confirmed + gear done → ready to start.
       btn.classList.add('ready');
-      if (label) label.textContent = 'START TRIP';
-      if (iconEl) iconEl.textContent = '\uD83E\uDD7A';
+      if (label) label.textContent = 'START TRIP (DEPART)';
+      if (iconEl) iconEl.textContent = '\uD83D\uDE80';
       btn.setAttribute('aria-label', 'Start the trip');
     }
   }
@@ -1710,11 +1806,14 @@ function atWireDeployBtn(canvas) {
         }
       } catch (_) {}
       if (!cs.weatherConfirmed && _warnCount > 0) {
-        // Warnings present → scroll to insights/advisory.
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
-        var acP = document.querySelector('#slot-insights-at');
-        if (acP && typeof acP.scrollIntoView === 'function') {
-          try { acP.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+        // Warnings present → the ACKNOWLEDGE N WEATHER WARNINGS tap is the
+        // acknowledgement itself (user request): confirm the forecast and
+        // advance straight to the gear-packing step. globalConfirmWeather
+        // sets weatherConfirmed=true, persists, re-hydrates the stepper
+        // (weather step → ✓, gear step → active) and the CTA (→ PACK GEAR
+        // LIST (STEP 2/2)), and shows the acknowledgement toast.
+        if (typeof window.globalConfirmWeather === 'function') {
+          try { window.globalConfirmWeather(); } catch (_) {}
         }
       } else if (!cs.weatherConfirmed) {
         // Weather not confirmed — do NOT auto-confirm. User must explicitly
@@ -2341,27 +2440,6 @@ function atWireHydrationFocusCard(canvas) {
   });
 }
 
-function atWireGearFocusCard(canvas) {
-  if (!canvas) return;
-  var finish = canvas.querySelector('#ov-finish-packing');
-  if (finish && typeof finish.getAttribute === 'function' && finish.getAttribute('data-wired-gear-finish') === null) {
-    finish.setAttribute('data-wired-gear-finish', '');
-    finish.addEventListener('click', function () {
-      if (typeof window.globalFinishPacking === 'function') {
-        try { window.globalFinishPacking(); } catch (_) {}
-      }
-    });
-  }
-  var btn = canvas.querySelector('#ov-gear-expand');
-  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-gear-detail') !== null) return;
-  btn.setAttribute('data-wired-gear-detail', '');
-  btn.addEventListener('click', function () {
-    try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
-    } catch (_) {}
-  });
-}
-
 // Wire the weather card's acknowledge + open-detail buttons.
 function atWireWeatherFocusCard(canvas) {
   if (!canvas) return;
@@ -2672,10 +2750,22 @@ function globalActiveTripOnModeChange(mode) {
     // mountSlots when mountProfile isn't available (older WidgetRegistry builds).
     var tripState = atDeriveTripState();
     var profileName = 'at-' + tripState;
+    // UX audit Rec 4: opt the gear widgets into the confirm-packing CTA
+    // (the dashboard's GearPack slot must NOT render it — context-less).
+    var atWidgetProps = { showConfirm: true };
+    // Step-aware Focus/Everything-Else split: at the GEAR step (weather
+    // confirmed, gear not packed) the Focus grid shows only GearPack and
+    // the other pre-deploy widgets move under "Everything Else". Must run
+    // BEFORE mountProfile so widgets mount into their step-appropriate
+    // grids (slots are re-parented here; mountProfile mounts wherever the
+    // slots live). The call re-runs a second time inside globalUpdateTripUI
+    // (invoked right after this block) — intentionally redundant, both
+    // passes are idempotent via the parentNode guard.
+    try { atApplyStepWidgetLayout(canvas); } catch (_) {}
     if (typeof wr.mountProfile === 'function') {
-      wr.mountProfile(canvas, profileName);
+      wr.mountProfile(canvas, profileName, atWidgetProps);
     } else {
-      wr.mountSlots(canvas);
+      wr.mountSlots(canvas, atWidgetProps);
     }
 
     // Filter-bar refresh: the arrange pass (with its atUpdateCanvasTools
@@ -2808,29 +2898,19 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
 
-  // ── Show side panel gear cards only when GearPack is in the active profile ──
+  // ── Populate the Gear Pack right panel when GearPack is in the active
+  // profile (user request: the weight/category/legend cards are wrapped in
+  // ONE .at-side-gear panel, revealed by the Gear Pack rail tab). The
+  // panel chrome + visibility is owned by globalShowPanel routing; here we
+  // only mount the widgets and flip the legend .on state so the panel is
+  // ready when opened.
   var gearPackSlot = canvas.querySelector && canvas.querySelector('#slot-gearpack-at');
   var gearPackVisible = gearPackSlot && gearPackSlot.children.length > 0 &&
     gearPackSlot.querySelector('.at-card');
   if (gearPackVisible) {
-    var gwCard = document.getElementById('at-side-gear-weight');
-    if (gwCard) gwCard.style.display = '';
-    var gcCard = document.getElementById('at-side-gear-category');
-    if (gcCard) gcCard.style.display = '';
+    atMountGearSideWidgets();
     var glLegend = document.getElementById('at-side-gear-legend');
     if (glLegend) glLegend.classList.add('on'); // .at-side-legend.on → flex
-    try {
-      var gwSlot = document.getElementById('at-side-weight-content');
-      if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
-        window.mountGearWeightWidget(gwSlot);
-      }
-    } catch (_) {}
-    try {
-      var gcSlot = document.getElementById('at-side-category-content');
-      if (gcSlot && typeof window.mountGearCategoryWidget === 'function') {
-        window.mountGearCategoryWidget(gcSlot);
-      }
-    } catch (_) {}
   }
 
   // AT-30: Register panels and show the default panel based on trip state.
@@ -2890,7 +2970,7 @@ function atHydrateHeaderFromDraft(canvas) {
   // component — the SAME ordering + formatters as the Trip Designer hero, so
   // every surface reads identically. Location shows the origin when the user
   // has entered one; empty chips stay hidden (no placeholder pills). The
-  // AT-only extras (intensity · distance · elevation) keep the
+  // AT-only extras (day · intensity · distance · elevation) keep the
   // atHydrateHeroStat contract below.
   var actLabel = '';
   var actEmoji = '🏔️';
@@ -2904,6 +2984,11 @@ function atHydrateHeaderFromDraft(canvas) {
   }
   atSyncTripChips(canvas, draft, actEmoji);
   var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
+  // Day chip: the trip day derived from draft.todayDay (defaults to 1,
+  // same fallback as the Today card) — the hero Day badge lives in the
+  // canonical chip row now (user request), not as a standalone Row-1 pill.
+  var dayNum = draft && draft.todayDay != null ? draft.todayDay : 1;
+  atHydrateHeroStat(canvas, 'day', 'Day ' + dayNum);
   atHydrateHeroStat(canvas, 'intensity', intensityVal
     ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
   // Rich hero weather block (condition icon + hi/lo temps + summary +
@@ -3538,6 +3623,14 @@ function globalUpdateTripUI(canvas) {
   // Stepper.
   atHydrateStepper(canvas);
 
+  // Step-aware Focus/Everything-Else split: re-apply whenever the confirm
+  // state changes (weather confirmed → gear step, gear packed → depart
+  // step). Slots are re-parented + arranged; mounted widget DOM travels
+  // with its slot, so no re-mount is needed. Also re-runs once at mount
+  // (after the mount-block call) — harmless, the parentNode guard makes
+  // both passes idempotent.
+  try { atApplyStepWidgetLayout(canvas); } catch (_) {}
+
   // Overview hero badge.
   var ovStateBadge = canvas.querySelector('[data-bind="at-ov-badge"]');
   if (ovStateBadge) {
@@ -3633,10 +3726,53 @@ var AT_RAIL_MOUNT_FNS = {
   'summary': 'mountSummaryFull'
 };
 
+// Mount the gear weight/category widgets into the Gear Pack right panel
+// (idempotent — safe to call on every reveal; skips already-populated
+// slots so rapid tab-switching doesn't reset widget state). Extracted so
+// both the AT mount (gearPackVisible) and the gear-checklist tab routing
+// share it.
+function atMountGearSideWidgets() {
+  try {
+    var gwSlot = document.getElementById('at-side-weight-content');
+    if (gwSlot && typeof window.mountGearWeightWidget === 'function' &&
+        (!gwSlot.children || gwSlot.children.length === 0)) {
+      window.mountGearWeightWidget(gwSlot);
+    }
+  } catch (_) {}
+  try {
+    var gcSlot = document.getElementById('at-side-category-content');
+    if (gcSlot && typeof window.mountGearCategoryWidget === 'function' &&
+        (!gcSlot.children || gcSlot.children.length === 0)) {
+      window.mountGearCategoryWidget(gcSlot);
+    }
+  } catch (_) {}
+}
+
 function atRoutePanelToSideInspector(panelName) {
   if (typeof window === 'undefined') return false;
   var target = document.getElementById('at-canvas-inspector');
   if (!target) return false;
+
+  // Gear Pack tab → the wrapped gear right panel (weight + category +
+  // legend). Not a routed inspector panel: it has its own chrome in the
+  // side column, so reveal it here and hide the briefing panel while it's
+  // active. Any other panel name hides it again (handled below).
+  var gearPanel = document.getElementById('at-side-gear-panel');
+  var briefPanel = document.querySelector('.at-side-briefing');
+  if (panelName === 'gear-checklist') {
+    if (gearPanel && gearPanel.style) {
+      gearPanel.style.display = '';
+      if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+      atMountGearSideWidgets();
+      return true;
+    }
+  }
+  // Any non-gear panel: restore the briefing panel and hide the gear panel.
+  // (The globalShowPanel InspectorSlot/legacy fallbacks don't hide the
+  // gear panel — those only run when #at-canvas-inspector is absent, i.e.
+  // NOT the AT deployed side column, so the gear panel can't exist there.)
+  if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
+  if (briefPanel && briefPanel.style) briefPanel.style.display = '';
 
   // Find the panel definition — try __atInspector first, then globalRightInspector, then window.
   var panel = null;
@@ -3820,6 +3956,7 @@ if (typeof window !== 'undefined') {
   window.atWireOverviewToggles = atWireOverviewToggles;
   window.AT_OV_COLLAPSE_KEY = AT_OV_COLLAPSE_KEY;
   window.globalArrangeActiveTripWidgets = globalArrangeActiveTripWidgets;
+  window.atApplyStepWidgetLayout = atApplyStepWidgetLayout;
   window.atUpdateCanvasTools = atUpdateCanvasTools;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;

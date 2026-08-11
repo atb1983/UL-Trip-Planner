@@ -1043,6 +1043,7 @@
       "Storage"
     ],
     "src/utils/Tooltips.html": [
+      "globalAttachRailTabTooltips",
       "globalAttachTripCardHoverTooltip",
       "globalCloseAllTooltips",
       "globalHideFloatingTooltip",
