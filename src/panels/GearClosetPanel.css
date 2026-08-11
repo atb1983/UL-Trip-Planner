@@ -130,6 +130,45 @@
 }
 .ov-btn:hover { background: rgba(255,255,255,0.12); color: #ffffff; border-color: rgba(255,255,255,0.25); }
 
+/* ── Visible Grid/List segmented toggle ─────────────────────────── */
+.gc-view-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.06);
+  flex: 0 0 auto;
+}
+.gc-view-btn {
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  background: none;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 !important;
+  width: auto;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.gc-view-btn:hover { color: #e2e8f0; background: rgba(255,255,255,0.08); }
+.gc-view-btn[aria-pressed="true"] {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(6,182,212,0.85), rgba(99,102,241,0.85));
+  box-shadow: 0 2px 8px rgba(6,182,212,0.35);
+}
+.gc-view-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
 /* ── DONUT card ─────────────────────────────────────────────────── */
 .gc-donut-card {
   display: flex; align-items: center; gap: 18px;
@@ -518,11 +557,8 @@
 .sp-btn:active { transform: translateY(0); }
 .sp-btn--primary { background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%); border-color: rgba(255,255,255,0.2); color: #ffffff; flex: 2; box-shadow: 0 4px 14px rgba(6,182,212,0.3); }
 .sp-btn--primary:hover { box-shadow: 0 8px 24px rgba(6,182,212,0.45); filter: brightness(1.1); }
-.sp-btn--danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #f87171; }
-.sp-btn--danger:hover { background: rgba(239,68,68,0.22); color: #ffffff; }
 .sp-btn--ghost { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); color: #cbd5e1; flex: 1; }
 .sp-btn--ghost:hover { background: rgba(255,255,255,0.1); color: #ffffff; }
-.sp-btn--full { width: 100%; justify-content: center; }
 
 /* ── IMPORT FLOW ────────────────────────────────────────────────── */
 .import-step { background: linear-gradient(145deg, rgba(255,255,255,0.03) 0%, rgba(15,23,42,0.8) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px; margin-bottom: 12px; transition: border-color 0.2s ease; }
@@ -571,30 +607,6 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 12px 14px;
-}
-
-.sp-detail-media-badges {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.sp-detail-media-cat {
-  font-family: 'Outfit', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  color: #ffffff;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 4px 10px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .sp-detail-media-zoom-btn {
@@ -677,34 +689,12 @@
   letter-spacing: -0.2px;
 }
 
-.sp-detail-sub {
-  font-size: 12px;
-  color: #94a3b8;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 
 .sp-detail-badges {
   margin-top: 4px;
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.sp-detail-type-badge,
-.sp-detail-media-type {
-  font-size: 10.5px;
-  font-weight: 750;
-  padding: 3px 8px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
 .gc-detail-badge--base {
@@ -838,6 +828,283 @@
   color: #ffffff;
 }
 
+/* Mockup-style gear item detail (proposal/gear_item_detail_mockup.html)
+   — header eyebrow, hero visual, weight hero card, specs grid, colored
+   tags, notes card. Kept under the existing sp-detail-* namespace. */
+.sp-detail-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 4px 2px 0;
+  position: relative;
+}
+.sp-detail-header-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sp-detail-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--accent, #06b6d4);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Header ⋯ overflow: all secondary item actions live here (mockup's
+   header-actions). The menu is position:absolute under the trigger. */
+.sp-detail-more {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  /* Neutralize the legacy unscoped `button { width:100%; margin-top:25px }`
+     rules (same discipline as .ov-btn/.gc-view-btn) so the header trigger
+     is never stretched or pushed down. */
+  width: 34px !important;
+  margin: 0 !important;
+  font-family: inherit;
+}
+.sp-detail-more:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.sp-detail-more:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sp-detail-more-menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 120;
+  min-width: 208px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7), 0 0 20px rgba(6, 182, 212, 0.1);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* [hidden] must beat the display:flex above (UA [hidden] is display:none
+   but a class rule wins) — otherwise the ⋯ menu is always visible. */
+.sp-detail-more-menu[hidden] { display: none; }
+.sp-detail-more-item {
+  width: 100%;
+  margin: 0;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sp-detail-more-item:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+.sp-detail-more-item--danger { color: #fca5a5; }
+.sp-detail-more-item--danger:hover { background: rgba(239, 68, 68, 0.12); color: #ffffff; }
+.sp-detail-more-divider { height: 1px; background: rgba(255, 255, 255, 0.1); margin: 4px 8px; }
+
+/* Hero visual (no photo): mockup gradient panel with the big icon. */
+.sp-detail-hero-visual {
+  position: relative;
+  height: 200px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 25% 20%, rgba(6, 182, 212, 0.16) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 35%, rgba(56, 189, 248, 0.1) 0%, transparent 55%),
+    linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.9) 50%, rgba(147, 51, 234, 0.08) 100%);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-detail-hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 40%, rgba(6, 182, 212, 0.14) 0%, transparent 60%);
+  pointer-events: none;
+}
+.sp-detail-hero-ico {
+  font-size: 68px;
+  z-index: 1;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.4));
+}
+
+/* Weight hero card (mockup). */
+.sp-detail-weight-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(15, 23, 42, 0.85) 100%);
+  border: 1px solid rgba(6, 182, 212, 0.22);
+}
+.sp-detail-weight-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(6, 182, 212, 0.15);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.sp-detail-weight-info {
+  flex: 1;
+  min-width: 0;
+}
+.sp-detail-weight-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+  margin-bottom: 2px;
+}
+.sp-detail-weight-val {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 26px;
+  line-height: 1;
+  color: #ffffff;
+  letter-spacing: -0.5px;
+}
+.sp-detail-weight-type {
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 4px 10px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+/* Specs grid (mockup 2-col cards). */
+.sp-detail-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+  margin-bottom: 8px;
+}
+.sp-detail-specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sp-detail-spec {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  transition: all 0.15s ease;
+}
+.sp-detail-spec:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.sp-spec-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.sp-spec-info {
+  flex: 1;
+  min-width: 0;
+}
+.sp-spec-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+  margin-bottom: 1px;
+}
+.sp-spec-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-spec-value.muted {
+  color: var(--text-tertiary, #64748b);
+  font-weight: 500;
+}
+.sp-detail-spec .sp-detail-ext-link {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Colored tag chips (mockup accent / purple / orange). */
+.sp-detail-tag.tag--purple {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.28);
+  color: #c4b5fd;
+}
+.sp-detail-tag.tag--purple:hover {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+.sp-detail-tag.tag--orange {
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.28);
+  color: #fdba74;
+}
+.sp-detail-tag.tag--orange:hover {
+  background: rgba(249, 115, 22, 0.22);
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+/* Notes card (mockup). */
+.sp-detail-notes-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary, #94a3b8);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* Notes & Specs Box */
 .sp-detail-notes-box .val {
   align-items: flex-start;
@@ -846,20 +1113,54 @@
   word-break: break-word;
 }
 
-/* Action Toolbar */
+/* Photo card link (specs grid) — opens the same image preview as the hero
+   zoom button; styled like the product-page link. */
+.sp-detail-photo-link {
+  margin: 0 !important;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #67e8f9;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.15s;
+  /* Legacy `button { width:100% }` would stretch this across the spec
+     cell — hug the content instead (same discipline as .ov-btn). */
+  width: auto !important;
+}
+.sp-detail-photo-link:hover { color: #ffffff; }
+.sp-detail-photo-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px; }
+
+/* Action Toolbar (mockup sticky actions: Edit secondary + Duplicate
+   primary) — pinned to the bottom of the scrollable subpanel body. The
+   backdrop gradient keeps scrolled cards from bleeding through the bar. */
 .sp-detail-actions {
+  /* Sticky pinned to the subpanel's visible bottom edge. NOTE: no negative
+     bottom margin here — sticky offsets against the border box, so a
+     margin-bottom: -16px would push the bar's box below the scrollport and
+     clip its bottom edge. The body's 16px bottom padding reads as a
+     consistent gutter below the bar (matches the content's own padding). */
+  position: sticky;
+  bottom: 0;
+  margin: 10px -16px 0;
+  padding: 14px 16px 16px;
   display: flex;
   gap: 8px;
-  margin-top: 10px;
   flex-wrap: wrap;
+  background: linear-gradient(to top, rgba(11, 15, 26, 0.97) 70%, rgba(11, 15, 26, 0) 100%);
+  z-index: 10;
 }
 
-.sp-detail-actions .sp-btn,
-.sp-detail-link {
+.sp-detail-actions .sp-btn {
   margin: 0;
   width: auto;
   min-width: 0;
-  flex: 1 1 calc(33.333% - 6px);
+  flex: 1 1 calc(50% - 4px);
   min-height: 42px;
   height: 42px;
   line-height: 1.4;
@@ -876,41 +1177,6 @@
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
   text-decoration: none;
-}
-
-.sp-detail-links {
-  display: flex;
-  gap: 8px;
-  margin-top: 2px;
-  flex-wrap: wrap;
-}
-
-.sp-detail-links .sp-detail-link {
-  flex: 1 1 calc(50% - 4px);
-  font-size: 11.5px;
-  font-weight: 650;
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #94a3b8;
-}
-
-.sp-detail-links .sp-detail-link:hover {
-  background: rgba(6, 182, 212, 0.08);
-  color: #67e8f9;
-  border-color: rgba(6, 182, 212, 0.3);
-}
-
-.sp-detail-link {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
-}
-
-.sp-detail-link:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  border-color: rgba(6, 182, 212, 0.4);
-  transform: translateY(-1px);
 }
 
 /* ── KEYBOARD SHORTCUTS ─────────────────────────────────────────── */
@@ -969,6 +1235,9 @@
 }
 @media (max-width: 400px) {
   .gc-grid { grid-template-columns: 1fr; }
+  /* Keep the visible Grid/List toggle compact: icons only on very narrow widths */
+  .gc-view-btn .gc-view-lbl { display: none; }
+  .gc-view-btn { padding: 0 9px; }
 }
 
 /* ── ANIMATIONS ─────────────────────────────────────────────────── */

@@ -303,12 +303,62 @@
         case 'cell-cancel':
           if (typeof W.globalCancelCellEdit === 'function') W.globalCancelCellEdit(el, e);
           break;
-        case 'edit-gear':
+        case 'edit-gear': {
+          // PR: gear items have no `id` field, so data-agm-id renders EMPTY
+          // and globalShowEditGearModal('') opened a blank "➕ Create New
+          // Gear Item" dialog — the item's data never loaded (reported bug:
+          // "cannot reload the previous data when editing an item"). Build
+          // itemData from the row's data-* attributes instead (complete and
+          // layout-independent — works for the table AND card renderings),
+          // with the standard post-save AGM refresh.
+          const rowEl = el.closest ? el.closest('.agm-gear-row') : null;
+          const rds = (rowEl && rowEl.dataset) ? rowEl.dataset : null;
+          if (rds && typeof W.globalShowEditGearModal === 'function') {
+            let parsedTags = [];
+            try { parsedTags = JSON.parse(rds.tags || '[]'); } catch (_) { /* malformed row tags — start empty */ }
+            const onSaveRefresh = function () {
+              if (typeof W.globalSoftRefreshAllGearManager === 'function') {
+                W.globalSoftRefreshAllGearManager();
+              } else if (typeof W.invalidateAllGearCache === 'function') {
+                W.invalidateAllGearCache();
+                if (typeof W.loadAllGearManager === 'function') W.loadAllGearManager();
+              }
+            };
+            W.globalShowEditGearModal({
+              originalName: rds.name || '',
+              brand: rds.brand || '',
+              name: rds.name || '',
+              displayName: rds.display || '',
+              category: rds.category || '',
+              weight: parseFloat(rds.weight) || 0,
+              price: rds.price || '',
+              desc: rds.desc || '',
+              imgUrl: rds.img || '',
+              url: rds.url || '',
+              bestForTemp: rds.bestForTemp || 'any',
+              bestForActivity: rds.bestForActivity || 'any',
+              weightType: parseInt(rds.weightType, 10) || 0,
+              tags: parsedTags
+            }, onSaveRefresh);
+            break;
+          }
+          // Fallback: no row (shouldn't happen) — preserve the legacy call.
           if (typeof W.globalShowEditGearModal === 'function') W.globalShowEditGearModal(ds.agmId);
           break;
-        case 'delete-gear':
-          if (typeof W._confirmDeleteGearItem === 'function') W._confirmDeleteGearItem(ds.agmId);
+        }
+        case 'delete-gear': {
+          // PR: same empty-data-agm-id fix as edit-gear — resolve the item
+          // NAME from the row so the delete path (which keys by name and
+          // needs the button element for the row-dim effect) actually works.
+          const dRow = el.closest ? el.closest('.agm-gear-row') : null;
+          const dName = dRow ? (dRow.getAttribute('data-name') || '') : '';
+          if (dName && typeof W._confirmDeleteGearItem === 'function') {
+            W._confirmDeleteGearItem(dName, el, e);
+          } else if (typeof W.globalDeleteGearItem === 'function') {
+            W.globalDeleteGearItem(dName, el, e);
+          }
           break;
+        }
         case 'weight-unit':
           if (typeof W.globalSetWeightUnit === 'function') W.globalSetWeightUnit(ds.agmUnit);
           break;

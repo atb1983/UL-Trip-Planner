@@ -711,23 +711,20 @@
     '</div>';
   }
 
-  // ── V3 parity: swap/add drawer + mobile summary state ───────────────
-  // The drawer doubles as an ADD surface (group-header ✚): _swapMode
-  // distinguishes 'swap' (row 🔄 → replace an item) from 'add' (✚ → pick a
-  // closet item to add to a category). _addCategory holds the target group.
-  var _swapMode = 'swap';
-  var _addCategory = null;
+  // ── V3 parity: swap drawer + mobile summary state ─────────────────────
+  // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
+  // ✚ focuses the quick-add search prefilled with the category instead.
   var _swapActiveItem = null;
   var _swapTriggerEl = null;
   var _mobileBarEl = null;
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
 
-  // Shared add-to-pack: used by the quick-add results AND the group-header
-  // ✚ add drawer, so both flows behave identically (single source of truth).
-  // seedItems = the mount's currently displayed pack (the old quick-add
-  // seeded totalList with it); passing it preserves the filtered trip view
-  // instead of falling back to the WHOLE closet when totalList is missing.
+  // Shared add-to-pack helper for the quick-add results (single source of
+  // truth for adding closet gear to the pack). seedItems = the mount's
+  // currently displayed pack (the old quick-add seeded totalList with it);
+  // passing it preserves the filtered trip view instead of falling back to
+  // the WHOLE closet when totalList is missing.
   function _addItemToPack(slotEl, props, name, cat, wt, seedItems) {
     if (!name) return;
     // Close the drawer BEFORE re-mounting: mount wipes slotEl.innerHTML,
@@ -836,60 +833,8 @@
     box.innerHTML = h;
   }
 
-  // ADD mode: list closet items for the target category (first-token fuzzy
-  // match so 'Clothing' matches 'Clothing 🧥') that aren't already in the
-  // pack, reusing the swap-option row markup + data attributes so the same
-  // delegated click handler applies (branched on _swapMode).
-  function _renderAddOptions(slotEl, ov, category) {
-    var box = ov.querySelector ? ov.querySelector('[data-gp-swap-options]') : null;
-    if (!box) return;
-    var closet = _getAllClosetItems();
-    var inPack = {};
-    var pack = _getGearItems();
-    for (var pi = 0; pi < pack.length; pi++) {
-      var pn = pack[pi] && (pack[pi].name || pack[pi].item || '');
-      if (pn) inPack[pn.toLowerCase()] = true;
-    }
-    var catKey = String(category || '').toLowerCase().split(' ')[0];
-    var opts = [];
-    for (var ci = 0; ci < closet.length; ci++) {
-      var c = closet[ci];
-      var cName = c.name || c.item || '';
-      if (!cName || inPack[cName.toLowerCase()]) continue;
-      var cKey = String(c.category || '').toLowerCase().split(' ')[0];
-      if (catKey && cKey === catKey) {
-        opts.push({ name: cName, category: c.category || category || 'Essentials', weight: Number(c.weight || 0) });
-      }
-    }
-    // No same-category hits → fall back to the whole closet (category names
-    // vary between the unified set and legacy labels) so the drawer is useful.
-    if (!opts.length) {
-      for (var fj = 0; fj < closet.length; fj++) {
-        var fc = closet[fj];
-        var fn = fc.name || fc.item || '';
-        if (!fn || inPack[fn.toLowerCase()]) continue;
-        opts.push({ name: fn, category: fc.category || category || 'Essentials', weight: Number(fc.weight || 0) });
-      }
-    }
-    if (!opts.length) {
-      box.innerHTML = '<div class="gp-swap-empty">Your gear closet is empty. Add gear in the Gear Closet first.</div>';
-      return;
-    }
-    var h = '';
-    for (var i = 0; i < opts.length; i++) {
-      var o = opts[i];
-      h += '<button type="button" class="gp-swap-opt" data-gp-swap-opt="1" data-gp-swap-name="' + _esc(o.name) + '" data-gp-swap-cat="' + _esc(o.category) + '" data-gp-swap-wt="' + o.weight + '">' +
-        '<span class="gp-so-info"><span class="gp-so-name">' + _thumb({ name: o.name, category: o.category }) + ' ' + _esc(o.name) + '</span><span class="gp-so-cat">' + _esc(o.category) + '</span></span>' +
-        '<span class="gp-so-delta saved">' + _fmtWt(o.weight) + '</span>' +
-        '</button>';
-    }
-    box.innerHTML = h;
-  }
-
   function _openSwapDrawer(slotEl, item, filtered) {
     if (!item) return;
-    _swapMode = 'swap';
-    _addCategory = null;
     _swapActiveItem = item;
     try { _swapTriggerEl = document.activeElement || null; } catch (_) { _swapTriggerEl = null; }
     var ov = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
@@ -915,35 +860,6 @@
     } catch (_) {}
   }
 
-  // Group-header ✚ → open the same drawer in ADD mode, scoped to the group's
-  // category. Selecting a closet item calls _addItemToPack (identical to the
-  // quick-add add flow) instead of replacing an existing row.
-  function _openAddDrawer(slotEl, category) {
-    _swapMode = 'add';
-    _addCategory = category || null;
-    _swapActiveItem = null;
-    try { _swapTriggerEl = document.activeElement || null; } catch (_) { _swapTriggerEl = null; }
-    var ov = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
-    if (!ov) return;
-    try {
-      var title = ov.querySelector('.gp-sd-header h3');
-      if (title) title.textContent = '\u2795 Add to ' + (category || 'Pack');
-      var dlg = ov.querySelector('.gp-swap-drawer');
-      if (dlg) dlg.setAttribute('aria-label', 'Add item to ' + (category || 'Pack'));
-    } catch (_) {}
-    try {
-      var srcLine = ov.querySelector('.gp-sd-source');
-      if (srcLine) srcLine.innerHTML = 'Pick a closet item to add to <strong>' + _esc(category || 'Pack') + '</strong>:';
-    } catch (_) {}
-    _renderAddOptions(slotEl, ov, category);
-    ov.hidden = false;
-    // A11y: move focus into the dialog (close button) for keyboard users.
-    try {
-      var closeBtn = ov.querySelector('.gp-sd-close');
-      if (closeBtn && closeBtn.focus) closeBtn.focus();
-    } catch (_) {}
-  }
-
   function _closeSwapDrawer(slotEl) {
     try {
       var ov = slotEl.querySelector('.gp-swap-overlay');
@@ -954,8 +870,6 @@
     }
     _swapTriggerEl = null;
     _swapActiveItem = null;
-    _swapMode = 'swap';
-    _addCategory = null;
   }
 
   function _applySwap(slotEl, props, optBtn) {
@@ -1361,9 +1275,11 @@
         return;
       }
 
-      // Accordion header toggle
+      // Accordion header toggle. The ✚ add-icon (data-gp-focus-qa) lives
+      // INSIDE the group header, so exclude it here — otherwise clicking ✚
+      // would collapse the group before the focus handler below runs.
       var headerToggle = e.target.closest('[data-gp-toggle]');
-      if (headerToggle && !e.target.closest('[data-gp-pack-cat]')) {
+      if (headerToggle && !e.target.closest('[data-gp-pack-cat]') && !e.target.closest('[data-gp-focus-qa]')) {
         var groupEl = headerToggle.closest('.gp-group');
         if (groupEl) {
           groupEl.classList.toggle('gp-collapsed');
@@ -1521,16 +1437,7 @@
       // Swap option chosen
       var optBtn = e.target.closest('[data-gp-swap-opt]');
       if (optBtn) {
-        if (_swapMode === 'add') {
-          // ADD mode: pick → add the closet item to the pack (no source row).
-          _addItemToPack(slotEl, props,
-            optBtn.getAttribute('data-gp-swap-name'),
-            optBtn.getAttribute('data-gp-swap-cat') || _addCategory || 'Essentials',
-            Number(optBtn.getAttribute('data-gp-swap-wt') || 0),
-            allItems);
-        } else {
-          _applySwap(slotEl, props, optBtn);
-        }
+        _applySwap(slotEl, props, optBtn);
         return;
       }
 
@@ -1564,13 +1471,19 @@
         return;
       }
 
-      // Group header add-icon (✚) → open the add drawer scoped to the group's
-      // category (closet items you can add to the pack).
+      // Group header add-icon (✚) → focus the quick-add search prefilled with
+      // the group's category, so the user can pick a closet item to add there.
       var addIcon = e.target.closest('[data-gp-focus-qa]');
       if (addIcon) {
         var addGrp = addIcon.closest ? addIcon.closest('.gp-group') : null;
         var addCat = addGrp ? (addGrp.getAttribute('data-gp-cat') || '') : '';
-        _openAddDrawer(slotEl, addCat);
+        var qaInp = slotEl.querySelector('.gp-qa-input');
+        if (qaInp) {
+          qaInp.value = _catLabel(addCat);
+          if (qaInp.focus) qaInp.focus();
+          if (qaInp.scrollIntoView) { try { qaInp.scrollIntoView({ block: 'nearest' }); } catch (_) {} }
+          if (typeof renderQaResults === 'function') renderQaResults(qaInp.value);
+        }
         return;
       }
     });
@@ -1602,13 +1515,13 @@
         var rHtml = '';
         matches.slice(0, 6).forEach(function (m) {
           var mName = m.name || m.item || '';
-          var mCat = m.category || 'Essentials';
+          var mCat = _catLabel(m.category || 'Essentials');
           var mWt = Number(m.weight || 0);
           rHtml += '<div class="gp-qa-result">' +
             '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
             '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mCat) + '</span></div>' +
             '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
-            '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(mCat) + '" data-gp-qa-wt="' + mWt + '">\uFF0B Add</button>' +
+            '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '">\uFF0B Add</button>' +
           '</div>';
         });
         qaResults.innerHTML = rHtml;
@@ -1650,8 +1563,22 @@
       '.gp-main-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
       '.gp-packed-badge { font-size:9px; font-weight:800; letter-spacing:0.4px; padding:3px 8px; border-radius:99px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.2); color:#34d399; flex-shrink:0; } ' +
-      '.gp-main-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; } ' +
-      '.gp-action-btn { font-size:9.5px; font-weight:800; letter-spacing:0.5px; padding:5px 12px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; text-transform:uppercase; user-select:none; } ' +
+      // The actions row right-justifies (margin-left:auto absorbs the
+      // header's free space). The SHARED .widget .w-h .wam-trigger rule also
+      // sets margin-left:auto — neutralize it in this header scope, or the
+      // ⋯ would steal the auto space and the buttons would hug the title
+      // instead of the right edge. margin-top/bottom:0 too: the ⋯ is a
+      // <button>, so the same legacy `button { margin-top:25px }` rule that
+      // pushed the action buttons down would leave it misaligned against them.
+      '.widget .w-h.gp-main-header .wam-trigger { margin-left:0; margin-top:0; margin-bottom:0; } ' +
+      '.gp-main-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; margin-left:auto; } ' +
+      // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
+      // the legacy unscoped `button { width:100%; margin-top:25px }` /
+      // `input, select, button { width:100%; margin-top:10px; padding:20px;
+      // font-size:20px }` from _forms.css — otherwise the buttons stretch
+      // full-width and get pushed down inside the row (same pattern as the
+      // .gp-qa-btn reset below).
+      '.gp-action-btn { font-size:9.5px; font-weight:800; letter-spacing:0.5px; padding:5px 12px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; text-transform:uppercase; user-select:none; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; font-family:inherit; } ' +
       '.gp-action-btn:hover { background:rgba(255,255,255,0.08); color:var(--text-primary,#f8fafc); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-btn-clear { color:#fca5a5; border-color:rgba(239,68,68,0.2); background:rgba(239,68,68,0.05); } ' +
       '.gp-btn-clear:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
@@ -1663,10 +1590,15 @@
       // input keeps a FIXED height + side paddings because the icon and clear
       // button are absolutely positioned over it (padding:0/height:100% would
       // overlap them). Audit-skipped selector (.quick-add-bar input).
-      '.gp-qa-input { width:100%; height:34px; padding:0 34px 0 32px; border-radius:var(--radius-sm,8px); border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.22); color:var(--text-primary,#f8fafc); font-size:12px; font-family:inherit; transition:all 0.15s ease; box-sizing:border-box; } ' +
+      // margin:0 + width:auto — neutralize the legacy unscoped
+      // `input, select, button { width:100%; margin-top:10px }` / `button {
+      // margin-top:25px }` from _forms.css which otherwise stretches the
+      // input to full width and pushes the Add button down (same pattern as
+      // .ul-cta in Styles.html).
+      '.gp-qa-input { width:100%; height:34px; padding:0 34px 0 32px; margin:0; border-radius:var(--radius-sm,8px); border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.22); color:var(--text-primary,#f8fafc); font-size:12px; font-family:inherit; transition:all 0.15s ease; box-sizing:border-box; } ' +
       '.gp-qa-input:focus { outline:none; border-color:var(--accent,#06b6d4); background:rgba(0,0,0,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
       '.gp-qa-input::placeholder { color:var(--text-tertiary,#64748b); } ' +
-      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
+      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:auto; margin:0; background:none; border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
       '.gp-qa-clear:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); } ' +
       '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
       // display:flex above would override the `hidden` attribute (author CSS
@@ -1674,13 +1606,14 @@
       // before the user types. Explicit guard keeps `hidden` authoritative.
       '.gp-qa-results[hidden] { display:none; } ' +
       '.gp-qa-result { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.02); transition:background 0.12s; } ' +
+      '.gp-qa-result > * { margin-top:0; margin-bottom:0; } ' +
       '.gp-qa-result:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-qa-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; } ' +
       '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; } ' +
       '.gp-qa-wt { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-tertiary,#64748b); margin-right:4px; flex-shrink:0; } ' +
-      '.gp-qa-btn { font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; font-family:inherit; } ' +
+      '.gp-qa-btn { width:auto; margin:0; font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; white-space:nowrap; font-family:inherit; } ' +
       '.gp-qa-btn:hover { background:rgba(6,182,212,0.25); color:#fff; border-color:var(--accent,#06b6d4); } ' +
       '.gp-qa-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:10px 12px; } ' +
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +

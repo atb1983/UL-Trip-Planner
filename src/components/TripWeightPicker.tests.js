@@ -4,9 +4,12 @@
  * Covers:
  *   1. Pure helpers — preset catalog, kg/lb conversion, formatting.
  *   2. getHtml — prefixed ids, 2-col preset grid (icon/label/sub),
- *      slider, kg/lb toggle, Cancel/Confirm footer.
- *   3. init — preset click, slider input, unit toggle, cancel/confirm,
+ *      slider, unit resolved from Preferences, Cancel/Confirm footer.
+ *   3. init — preset click, slider input, cancel/confirm,
  *      setValue/getValue kg API, destroy.
+ *   4. unit-from-Preferences — NO inline toggle (user request); the
+ *      display unit resolves from Storage.agm.getWeightUnit / pref_unit
+ *      ('g'|'oz'), with trip mode mapping oz→lb / g→kg.
  *
  * Run: node src/components/TripWeightPicker.tests.js
  */
@@ -191,7 +194,7 @@ async function runTests() {
     t.assert(fmt(12, 'lb') === '26.5 lb', '12 kg → "26.5 lb"');
   });
 
-  await tester.group('getHtml: prefixed ids, preset grid, slider, unit toggle, footer', (t) => {
+  await tester.group('getHtml: prefixed ids, preset grid, slider, unit from Preferences, footer', (t) => {
     const sb = buildSandbox('');
     vm.runInContext(SRC, sb.sandbox);
     const w = sb.sandbox.window;
@@ -202,7 +205,8 @@ async function runTests() {
     t.assert(html.indexOf('class="twt-ico"') !== -1 && html.indexOf('class="twt-sub"') !== -1,
       'preset cards carry icon + sub');
     t.assert(html.indexOf('id="twt-range"') !== -1, 'slider present');
-    t.assert(html.indexOf('>kg<') !== -1 && html.indexOf('>lb<') !== -1, 'kg/lb unit toggle present');
+    t.assert(html.indexOf('twt-unit-toggle') === -1, 'no inline unit toggle (Preferences only)');
+    t.assert(html.indexOf('id="twt-display-unit">kg<') !== -1, 'default display unit resolves to kg (no pref set)');
     t.assert(html.indexOf('id="twt-cancel"') !== -1 && html.indexOf('id="twt-confirm"') !== -1,
       'Cancel/Confirm footer present');
 
@@ -245,13 +249,8 @@ async function runTests() {
     (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
     t.assert(api.getValue() === 12, 'slider 12 → 12 kg (got ' + api.getValue() + ')');
 
-    // (d) lb toggle: 12 kg → 26.5 lb displayed; API stays kg.
-    const unitBtns = sb.doc.querySelectorAll('#tw-root .twt-unit');
-    const lbBtn = unitBtns.filter((n) => n.getAttribute('data-unit') === 'lb')[0];
-    lbBtn._clickHandlers.click[0]({});
-    t.assert(Math.abs(api.getValue() - 12) < 0.01, 'unit toggle keeps kg API (got ' + api.getValue() + ')');
-    const valEl = sb.doc.getElementById('tw-display-val');
-    t.assert(valEl.textContent === '26.5', 'lb display shows 26.5 lb (got ' + valEl.textContent + ')');
+    // (d) removed: the inline kg/lb unit toggle no longer exists — units
+    // come from Preferences only (unit-from-Preferences group below).
 
     // (e) Confirm emits kg.
     const confirmBtn = sb.doc.getElementById('tw-confirm');
@@ -276,6 +275,141 @@ async function runTests() {
     // (h) destroy cleans the instance registry.
     api.destroy();
     t.assert(true, 'destroy runs without throwing');
+  });
+
+  await tester.group('gear mode (unitSystem "g"): g/oz, no presets, min/max for small items', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    // getHtml: no presets, no inline unit toggle, slider 0–10000 g, footer hidden.
+    const html = w.globalGetTripWeightPickerHtml({ prefix: 'gw', unitSystem: 'g', unit: 'g', value: 200, hideFooter: true });
+    t.assert((html.match(/data-weight="/g) || []).length === 0, 'gear mode renders NO preset chips');
+    t.assert(html.indexOf('twt-unit-toggle') === -1, 'gear mode has NO inline unit toggle (Preferences only)');
+    t.assert(html.indexOf('id="gw-display-unit">g<') !== -1, 'explicit unit g renders the g display unit');
+    t.assert(html.indexOf('min="0"') !== -1 && html.indexOf('max="10000"') !== -1,
+      'slider 0–10000 g so small items are reachable');
+    t.assert(html.indexOf('>200<') !== -1, '200 g initial value in the hero readout');
+    t.assert(html.indexOf('twt-footer') === -1, 'hideFooter omits the footer');
+
+    // init: small-item values + onChange emits GRAMS.
+    sb.doc._html = w.globalGetTripWeightPickerHtml({ prefix: 'gw2', unitSystem: 'g', unit: 'g', value: 200, hideFooter: true });
+    const changes = [];
+    const api = w.globalInitTripWeightPicker('gw2', { onChange: (g) => changes.push(g) }, { initial: 200, unitSystem: 'g', unit: 'g' });
+    t.assert(api.getValue() === 200, 'gear init 200 g');
+    const rangeEl = sb.doc.getElementById('gw2-range');
+    rangeEl.value = '5';
+    (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 5, 'small item: slider 5 → 5 g (got ' + api.getValue() + ')');
+    t.assert(changes[changes.length - 1] === 5, 'onChange emits 5 g');
+
+    // min/max clamp in GRAMS (a 200 g item must be expressible; a 300 g cap
+    // must hold).
+    const tiny = w.globalInitTripWeightPicker('gw-min', {}, { initial: 10, unitSystem: 'g', unit: 'g', min: 0, max: 300 });
+    tiny.setValue(-5);
+    t.assert(tiny.getValue() === 0, 'setValue(-5) clamps to min 0 g');
+    tiny.setValue(99999);
+    t.assert(tiny.getValue() === 300, 'setValue(99999) clamps to max 300 g');
+    tiny.destroy();
+
+    // oz display: API stays grams; hero converts (200 g → 7.05 oz).
+    sb.doc._html = w.globalGetTripWeightPickerHtml({ prefix: 'gw3', unitSystem: 'g', unit: 'oz', value: 200, hideFooter: true });
+    const apiOZ = w.globalInitTripWeightPicker('gw3', {}, { initial: 200, unitSystem: 'g', unit: 'oz' });
+    t.assert(Math.abs(apiOZ.getValue() - 200) < 1, 'oz display keeps the grams API (got ' + apiOZ.getValue() + ')');
+    const valEl = sb.doc.getElementById('gw3-display-val');
+    t.assert(valEl.textContent === '7.05', '200 g hero shows 7.05 oz (got ' + valEl.textContent + ')');
+    apiOZ.destroy();
+
+    // Units come from PREFERENCES (no inline toggle — user request): with
+    // the storage preference 'oz', the picker resolves 'oz' for display with
+    // NO explicit unit; API stays grams.
+    sb.sandbox.Storage = { agm: { getWeightUnit: () => 'oz' } };
+    sb.doc._html = w.globalGetTripWeightPickerHtml({ prefix: 'gwtp', unitSystem: 'g', value: 200, hideFooter: true });
+    const apiPref = w.globalInitTripWeightPicker('gwtp', {}, { initial: 200, unitSystem: 'g' });
+    // <1 g tolerance: the display-value model round-trips 200 g → 7.05 oz →
+    // 199.9 g (same as the legacy popover's save conversion — not a
+    // regression; do not tighten without changing the storage model).
+    t.assert(Math.abs(apiPref.getValue() - 200) < 1, 'pref-driven gear init keeps the grams API (got ' + apiPref.getValue() + ')');
+    const prefVal = sb.doc.getElementById('gwtp-display-val');
+    const prefUnit = sb.doc.getElementById('gwtp-display-unit');
+    t.assert(prefUnit.textContent === 'oz', 'pref oz → display unit oz (got ' + prefUnit.textContent + ')');
+    t.assert(prefVal.textContent === '7.05', '200 g hero shows 7.05 oz (got ' + prefVal.textContent + ')');
+    apiPref.destroy();
+
+    // Legacy pref_unit seam WITHOUT Storage.agm (UnitsPanel writes both, but
+    // the flat key is the fallback when Storage.agm is absent): gear mode
+    // resolves 'oz' from pref_unit alone.
+    const sb2 = buildSandbox('');
+    vm.runInContext(SRC, sb2.sandbox);
+    const w2 = sb2.sandbox.window;
+    sb2.sandbox.localStorage = { getItem: (k) => (k === 'pref_unit' ? 'oz' : null) };
+    sb2.doc._html = w2.globalGetTripWeightPickerHtml({ prefix: 'gwpf', unitSystem: 'g', value: 200, hideFooter: true });
+    const apiPf = w2.globalInitTripWeightPicker('gwpf', {}, { initial: 200, unitSystem: 'g' });
+    const pfUnit = sb2.doc.getElementById('gwpf-display-unit');
+    t.assert(pfUnit.textContent === 'oz', 'gear mode resolves oz from pref_unit fallback (got ' + pfUnit.textContent + ')');
+    t.assert(Math.abs(apiPf.getValue() - 200) < 1, 'pref_unit fallback keeps the grams API');
+    apiPf.destroy();
+  });
+
+  await tester.group('hideLabel + showTicks: gear fine-tune ruler, no duplicated title', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    // hideLabel: hosts whose chrome already titles the surface (the gear
+    // dialog's popover header says "⚖️ Fine-Tune Weight") drop the picker's
+    // own label so the text is never duplicated.
+    const plain = w.globalGetTripWeightPickerHtml({ prefix: 'hl', unitSystem: 'g', unit: 'g', value: 200, hideFooter: true });
+    t.assert(plain.indexOf('class="twt-label"') !== -1, 'default renders the picker label');
+    const hidden = w.globalGetTripWeightPickerHtml({ prefix: 'hl2', unitSystem: 'g', unit: 'g', value: 200, hideLabel: true, hideFooter: true });
+    t.assert(hidden.indexOf('class="twt-label"') === -1, 'hideLabel omits the picker label');
+    t.assert(hidden.indexOf('id="hl2-display-val"') !== -1, 'hideLabel keeps the hero readout');
+
+    // showTicks: 5-tick ruler (endpoint + midpoint labels) + keyboard hint.
+    // The user asked for a 0–5 kg range → internal min/max 0–5000 g; the
+    // tick labels follow the DISPLAY unit (g here, oz when preferred), so
+    // the endpoints read 0 / 2500 g / 5000 g — not kg.
+    const ticks = w.globalGetTripWeightPickerHtml({ prefix: 'tk', unitSystem: 'g', unit: 'g', value: 1000, hideFooter: true, min: 0, max: 5000, showTicks: true });
+    t.assert((ticks.match(/class="twt-tick"/g) || []).length === 5, 'ruler renders exactly 5 ticks');
+    t.assert(ticks.indexOf('id="tk-ticks"') !== -1, 'tick ruler carries the prefixed id');
+    t.assert(ticks.indexOf('2500 g') !== -1, 'midpoint label follows min/max (2500 g for 0–5000 g)');
+    t.assert(ticks.indexOf('5000 g') !== -1, 'max label follows the capped range (5000 g)');
+    t.assert(ticks.indexOf('arrow keys fine-tune') !== -1, 'keyboard hint present (range input handles keys natively)');
+
+    // Endpoint labels derive from the ACTUAL min — a nonzero min renders its
+    // own value, never a hardcoded '0'.
+    const ticksMin = w.globalGetTripWeightPickerHtml({ prefix: 'tk1', unitSystem: 'kg', value: 10, hideFooter: true, min: 1, max: 40, showTicks: true });
+    t.assert(ticksMin.indexOf('1 kg') !== -1 && ticksMin.indexOf('20.5 kg') !== -1 && ticksMin.indexOf('40 kg') !== -1,
+      'min/mid/max labels follow a 1–40 kg range');
+
+    // Ticks stay OFF by default (trip pickers keep their compact layout).
+    const trip = w.globalGetTripWeightPickerHtml({ prefix: 'tk2', value: 10 });
+    t.assert(trip.indexOf('twt-ticks') === -1, 'ticks are opt-in — no ruler in the default trip picker');
+
+    // Midpoint labels follow the display unit (oz) too: 2500 g → 88.2 oz.
+    const ticksOz = w.globalGetTripWeightPickerHtml({ prefix: 'tk3', unitSystem: 'g', unit: 'oz', value: 1000, hideFooter: true, min: 0, max: 5000, showTicks: true });
+    t.assert(ticksOz.indexOf('88.2 oz') !== -1, 'midpoint label converts to the display unit (2500 g → 88.2 oz)');
+    t.assert(ticksOz.indexOf('176.4 oz') !== -1, 'max label converts to the display unit (5000 g → 176.4 oz)');
+  });
+
+  await tester.group('unit follows Preferences: trip mode maps oz→lb, legacy pref_unit seam', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+    // Legacy flat-key seam (UnitsPanel writes both Storage.agm AND pref_unit).
+    sb.sandbox.localStorage = { getItem: (k) => (k === 'pref_unit' ? 'oz' : null) };
+
+    const html = w.globalGetTripWeightPickerHtml({ prefix: 'twp', value: 10 });
+    t.assert(html.indexOf('twt-unit-toggle') === -1, 'trip mode also has no inline toggle');
+    t.assert(html.indexOf('id="twp-display-unit">lb<') !== -1,
+      'trip picker resolves lb from an oz preference (got ' + html.match(/twp-display-unit">([^<]+)/) + ')');
+
+    sb.doc._html = html;
+    const api = w.globalInitTripWeightPicker('twp', {}, { initial: 10 });
+    const valEl = sb.doc.getElementById('twp-display-val');
+    t.assert(valEl.textContent === '22', '10 kg shows 22 lb (got ' + valEl.textContent + ')');
+    t.assert(Math.abs(api.getValue() - 10) < 0.01, 'API stays kg in trip mode (got ' + api.getValue() + ')');
+    api.destroy();
   });
 
   return tester.report();

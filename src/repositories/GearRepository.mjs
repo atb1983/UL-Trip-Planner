@@ -268,6 +268,7 @@ export default class GearRepository {
     };
     const idxBrand           = findIdx(['brand']);
     const idxCategory        = findIdx(['category']);
+    const idxSubcategory     = findIdx(['subcategory']);
     const idxDescription     = findIdx(['description', 'desc']);
     const idxImageUrl        = findIdx(['imageurl', 'imageUrl', 'img', 'image']);
     const idxItem            = findIdx(['item', 'name']);
@@ -297,6 +298,7 @@ export default class GearRepository {
       return {
         brand:       idxBrand !== -1       && row[idxBrand]       ? row[idxBrand].toString().trim()       : '',
         category:    categoryVal,
+        subcategory: idxSubcategory !== -1 && row[idxSubcategory] ? row[idxSubcategory].toString().trim() : '',
         description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : '',
         imageUrl:    idxImageUrl !== -1    && row[idxImageUrl]    ? row[idxImageUrl].toString().trim()    : '',
         item:        idxItem !== -1        && row[idxItem]        ? row[idxItem].toString().trim()        : '',
@@ -458,6 +460,7 @@ export default class GearRepository {
     };
     const idxBrand           = findIdxOrCreate(['brand'], 'brand');
     const idxCategory        = findIdxOrCreate(['category'], 'category');
+    const idxSubcategory     = findIdxOrCreate(['subcategory'], 'subcategory');
     const idxDescription     = findIdxOrCreate(['description', 'desc'], 'description');
     const idxImageUrl        = findIdxOrCreate(['imageurl', 'imageUrl', 'img'], 'imageUrl');
     const idxItem            = findIdxOrCreate(['item', 'name'], 'item');
@@ -480,6 +483,7 @@ export default class GearRepository {
       if (rowName.toLowerCase() === originalItemName.toLowerCase()) {
         row[idxBrand]           = updatedItem.brand || '';
         row[idxCategory]        = updatedItem.category || '';
+        row[idxSubcategory]     = Array.isArray(updatedItem.subcategory) ? updatedItem.subcategory.join(';') : (updatedItem.subcategory || '');
         row[idxDescription]     = updatedItem.description || updatedItem.desc || '';
         row[idxImageUrl]        = updatedItem.imageUrl || updatedItem.imgUrl || '';
         row[idxItem]            = updatedItem.item || updatedItem.name || '';
@@ -509,7 +513,7 @@ export default class GearRepository {
   async addGearItem(newItem) {
     let rows = await this.getMasterGearValues();
     if (!rows || rows.length < 1) {
-      rows = [['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle', 'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url', 'bestForTemp', 'bestForActivity', 'weight', 'tags']];
+      rows = [['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle', 'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url', 'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory']];
     }
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
     const findIdxOrCreate = (keys, defaultHeaderName) => {
@@ -525,6 +529,7 @@ export default class GearRepository {
     };
     const idxBrand = findIdxOrCreate(['brand'], 'brand');
     const idxCategory = findIdxOrCreate(['category'], 'category');
+    const idxSubcategory = findIdxOrCreate(['subcategory'], 'subcategory');
     const idxDescription = findIdxOrCreate(['description', 'desc'], 'description');
     const idxImageUrl = findIdxOrCreate(['imageurl', 'imageUrl', 'img'], 'imageUrl');
     const idxItem = findIdxOrCreate(['item', 'name'], 'item');
@@ -549,6 +554,7 @@ export default class GearRepository {
     const newRow = new Array(headers.length).fill('');
     newRow[idxBrand]           = newItem.brand || '';
     newRow[idxCategory]        = newItem.category || '';
+    newRow[idxSubcategory]     = Array.isArray(newItem.subcategory) ? newItem.subcategory.join(';') : (newItem.subcategory || '');
     newRow[idxDescription]     = newItem.description || newItem.desc || '';
     newRow[idxImageUrl]        = newItem.imageUrl || newItem.imgUrl || '';
     newRow[idxItem]            = newName;

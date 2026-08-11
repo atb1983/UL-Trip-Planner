@@ -2094,6 +2094,63 @@ async function runTests() {
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
   });
 
+  // ─── GearClosetPanel visible Grid/List toggle (PR-GC view-mode) ────
+  // The hero actions carry a VISIBLE segmented Grid/List control that drives
+  // the same view state as the ⋯ popover's Grid/List choices: both surfaces
+  // update each other's aria state and share one persisted key (td_gc_view).
+  await tester.group('GearClosetPanel: visible Grid/List toggle syncs with the overflow popover and persists', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Carry (Stops / Static) ⛺' },
+        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Carry (Stops / Static) ⛺' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const segGrid = slotEl.querySelector('.gc-view-btn--grid');
+    const segList = slotEl.querySelector('.gc-view-btn--list');
+    const popGrid = slotEl.querySelector('.gc-ov-view-grid');
+    const popList = slotEl.querySelector('.gc-ov-view-table');
+    const gridEl = slotEl.querySelector('#gc-view-grid');
+    const tableEl = slotEl.querySelector('#gc-view-table');
+
+    t.assert(segGrid !== null && segList !== null, 'Visible Grid/List segmented control renders in the hero actions');
+    // The mock innerHTML parser captures data-* attributes (not aria-* or
+    // inline style), so the default-view assertion rides the data-gc-view
+    // marker: grid is the authored default, list is the alternate.
+    t.assert(segGrid && segGrid.getAttribute('data-gc-view') === 'grid',
+      'Segmented control authored with grid as the default view');
+    t.assert(segList && segList.getAttribute('data-gc-view') === 'table',
+      'Segmented control authored with list (table) as the alternate view');
+
+    // Click the visible List button → table shows, both surfaces update.
+    if (segList) segList.dispatchEvent({ type: 'click' });
+    t.assert(segList && segList.getAttribute('aria-pressed') === 'true', 'List aria-pressed=true after visible toggle click');
+    t.assert(segGrid && segGrid.getAttribute('aria-pressed') === 'false', 'Grid aria-pressed=false after visible toggle click');
+    t.assert(popList && popList.getAttribute('aria-checked') === 'true', 'Popover List choice synced (aria-checked=true)');
+    t.assert(popGrid && popGrid.getAttribute('aria-checked') === 'false', 'Popover Grid choice synced (aria-checked=false)');
+    t.assert(tableEl && tableEl.style.display === 'block', 'Table/List container shown after toggle click');
+    t.assert(gridEl && gridEl.style.display === 'none', 'Grid container hidden after toggle click');
+    t.assert(lsStore['td_gc_view'] === 'table', 'View choice persisted to td_gc_view=table');
+
+    // Click the popover Grid choice → grid shows, visible toggle follows.
+    if (popGrid) popGrid.dispatchEvent({ type: 'click' });
+    t.assert(segGrid && segGrid.getAttribute('aria-pressed') === 'true', 'Visible Grid toggle follows popover choice');
+    t.assert(segList && segList.getAttribute('aria-pressed') === 'false', 'Visible List toggle follows popover choice');
+    t.assert(gridEl && gridEl.style.display === 'grid', 'Grid container restored via popover choice');
+    t.assert(lsStore['td_gc_view'] === 'grid', 'View choice persisted to td_gc_view=grid');
+  });
+
   // ─── GearClosetPanel item detail panel mirrors the Add Gear dialog ────
   // Clicking a gear card opens the inspector subpanel detail view. It must
   // expose the SAME fields the Add Gear dialog (GearEditDialog) collects —
@@ -2136,6 +2193,27 @@ async function runTests() {
       'detail shows desc as Notes & Specs (Add Gear dialog parity)');
     t.assert(html.indexOf('data-gc-detail="edit"') !== -1, 'detail keeps the Edit action wired to the shared dialog');
 
+    // Mockup parity (gear_item_detail_mockup.html): type badge appears ONCE
+    // (the weight-hero chip), the ⋯ overflow hosts all secondary actions,
+    // the sticky bar is exactly Edit + Duplicate, and there is no redundant
+    // "Photo: Attached" card (the photo IS the hero banner).
+    const typeBadgeCount = (html.match(/🎒 Base Pack|👕 Worn|⚡ Consumable/g) || []).length;
+    t.assert(typeBadgeCount === 1,
+      `type badge renders exactly once (weight hero) — got ${typeBadgeCount}, expected 1`);
+    t.assert(html.indexOf('data-gc-detail-more') !== -1, 'header ⋯ overflow trigger renders');
+    t.assert(html.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
+    t.assert(html.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
+    t.assert(html.indexOf('data-gc-detail="trip"') !== -1 && html.indexOf('data-gc-detail="optimizer"') !== -1,
+      'overflow menu includes Add to Current Trip + View in Optimizer');
+    // Sticky bar: exactly two buttons (Edit ghost + Duplicate primary), no
+    // standalone Delete button and no links row.
+    t.assert(html.indexOf('sp-detail-actions') !== -1, 'sticky actions bar renders');
+    t.assert(html.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the sticky bar (lives in ⋯ menu)');
+    t.assert(html.indexOf('sp-detail-links') === -1, 'no second links row (moved into ⋯ menu)');
+    t.assert(html.indexOf('sp-detail-photo-link') !== -1 && html.indexOf('data-gc-detail="image"') !== -1,
+      'Photo card links to the image preview (sits right of Product Link in the 2-col grid)');
+    t.assert(html.indexOf('sp-spec-label">Photo<') !== -1, 'Photo spec card renders next to Product Link');
+
     // Negative path: a bare item (no url/tags/specs/desc) renders NO product
     // link, NO tag chips, NO spec row and NO empty notes blocks.
     let bare = null;
@@ -2152,8 +2230,179 @@ async function runTests() {
     if (bareCard) bareCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
     t.assert(bare !== null && bare.indexOf('Open product page') === -1 &&
       bare.indexOf('sp-detail-tag') === -1 && bare.indexOf('Best For Temp') === -1 &&
-      bare.indexOf('Notes &amp; Specs') === -1,
-      'bare item renders no empty product-link / tags / spec / notes rows');
+      bare.indexOf('Notes &amp; Specs') === -1 && bare.indexOf('sp-detail-photo-link') === -1,
+      'bare item renders no empty product-link / photo-link / tags / spec / notes rows');
+  });
+
+  // ─── GearClosetPanel detail hero icon fallback chain (no photo) ────
+  // When an item has no photo URL the hero visual must resolve its icon as:
+  // (1) the item's subcategory icon from the canonical taxonomy
+  // (window.CONFIG.UNIFIED_GEAR_TAXONOMY — display-form tokens like
+  // 'Clothing 🧥>Active Layer' matched by normalized label), else
+  // (2) the detected element emoji (globalGetGearIcon), else
+  // (3) the category emoji. The subpanel title icon uses the same resolution
+  // so the detail never shows two different glyphs for one item.
+  await tester.group('GearClosetPanel: detail hero prefers the subcategory icon when no photo', (t) => {
+    const TAXONOMY = {
+      clothing: { icon: '🧥', label: 'Clothing', subcategories: { active: { icon: '🏃', label: 'Active Layer' } } }
+    };
+
+    // Case 1: a taxonomy-matching subcategory wins over the detected emoji.
+    let cap = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Base Layer Shirt', weight: 120, category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Active Layer'] }
+      ],
+      CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
+      globalGetGearIcon: function () { return '❓'; },
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { cap = { id: id, html: opts.props.html, titleIcon: opts.icon }; }
+      }
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const card = slotEl.querySelector('.gc-card');
+    if (card) card.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(cap !== null, 'subcategory-icon case opens the detail subpanel');
+    if (cap) {
+      t.assert(cap.html.indexOf('sp-detail-hero-ico') !== -1 && cap.html.indexOf('>🏃<') !== -1,
+        'hero visual shows the taxonomy subcategory icon (🏃), not the detected emoji');
+      t.assert(cap.titleIcon === '🏃',
+        'subpanel title icon matches the hero icon (same resolution for one item)');
+    }
+
+    // Case 2: no subcategory → falls back to the detected element emoji.
+    let cap2 = null;
+    const gcWin2 = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '2', name: 'Stove', weight: 300, category: 'Cook System' }
+      ],
+      CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
+      globalGetGearIcon: function () { return '👕'; },
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { cap2 = { id: id, html: opts.props.html, titleIcon: opts.icon }; }
+      }
+    });
+    const slotEl2 = gcWin2.document.createElement('div');
+    gcWin2.document.body.appendChild(slotEl2);
+    gcWin2.GearClosetPanel.mount(slotEl2);
+    const card2 = slotEl2.querySelector('.gc-card');
+    if (card2) card2.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(cap2 !== null, 'no-subcategory case opens the detail subpanel');
+    if (cap2) {
+      t.assert(cap2.html.indexOf('>👕<') !== -1,
+        'hero visual falls back to the detected element emoji when no subcategory');
+      t.assert(cap2.titleIcon === '👕', 'subpanel title follows the detected-emoji fallback');
+    }
+
+    // Case 3: a subcategory that does NOT exist in the taxonomy also falls
+    // through to the detected emoji (legacy/CSV tokens never throw).
+    let cap3 = null;
+    const gcWin3 = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '3', name: 'Mystery', weight: 60, category: 'Other', subcategory: ['Old World>Widget'] }
+      ],
+      CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
+      globalGetGearIcon: function () { return '🕶️'; },
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { cap3 = { id: id, html: opts.props.html, titleIcon: opts.icon }; }
+      }
+    });
+    const slotEl3 = gcWin3.document.createElement('div');
+    gcWin3.document.body.appendChild(slotEl3);
+    gcWin3.GearClosetPanel.mount(slotEl3);
+    const card3 = slotEl3.querySelector('.gc-card');
+    if (card3) card3.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(cap3 !== null, 'unmatched-subcategory case opens the detail subpanel');
+    if (cap3) {
+      t.assert(cap3.html.indexOf('>🕶️<') !== -1,
+        'unmatched taxonomy subcategory falls back to the detected emoji without throwing');
+    }
+
+    // Case 4: ';'-joined string shape also resolves (legacy CSV items store
+    // subcategory as a ';'-joined string, not an array).
+    let cap4 = null;
+    const gcWin4 = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '4', name: 'Trail Shirt', weight: 110, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' }
+      ],
+      CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
+      globalGetGearIcon: function () { return '❓'; },
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { cap4 = { id: id, html: opts.props.html, titleIcon: opts.icon }; }
+      }
+    });
+    const slotEl4 = gcWin4.document.createElement('div');
+    gcWin4.document.body.appendChild(slotEl4);
+    gcWin4.GearClosetPanel.mount(slotEl4);
+    const card4 = slotEl4.querySelector('.gc-card');
+    if (card4) card4.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(cap4 !== null, 'joined-string case opens the detail subpanel');
+    if (cap4) {
+      t.assert(cap4.html.indexOf('>🏃<') !== -1,
+        ';\'-joined subcategory string resolves the taxonomy icon too');
+    }
+
+    // Case 5: subcategory present but window.CONFIG absent (taxonomy not yet
+    // loaded / sandboxed host) → falls through to the detected emoji without
+    // throwing (covers the CONFIG guard branch).
+    let cap5 = null;
+    const gcWin5 = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '5', name: 'Jacket', weight: 420, category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Shell'] }
+      ],
+      globalGetGearIcon: function () { return '🧥'; },
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { cap5 = { id: id, html: opts.props.html, titleIcon: opts.icon }; }
+      }
+    });
+    const slotEl5 = gcWin5.document.createElement('div');
+    gcWin5.document.body.appendChild(slotEl5);
+    gcWin5.GearClosetPanel.mount(slotEl5);
+    const card5 = slotEl5.querySelector('.gc-card');
+    if (card5) card5.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(cap5 !== null, 'missing-CONFIG case opens the detail subpanel');
+    if (cap5) {
+      t.assert(cap5.html.indexOf('>🧥<') !== -1,
+        'missing taxonomy falls back to the detected emoji without throwing');
+    }
+  });
+
+  // ─── GearClosetPanel detail ⋯ overflow menu (mockup parity) ─────────
+  // The header ⋯ is a real button (keyboard-accessible, aria-expanded) and
+  // the delegated listener toggles its menu, closes siblings, closes on
+  // outside click, and exports a single item. The panel's document listener
+  // can't run in the sandbox (no real addEventListener), so we assert the
+  // wiring exists in source — the behavioral contract, not the DOM plumbing.
+  await tester.group('GearClosetPanel: detail ⋯ overflow menu wiring', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(src.indexOf("closest('[data-gc-detail-more]')") !== -1,
+      'delegated listener handles the ⋯ trigger');
+    t.assert(src.indexOf("querySelectorAll('.sp-detail-more-menu')") !== -1,
+      'delegated listener closes sibling overflow menus');
+    t.assert(src.indexOf('action === \'export\'') !== -1 && src.indexOf('globalExportGearLibraryToCsv([it])') !== -1,
+      'delegated listener exports the single item via globalExportGearLibraryToCsv');
+    t.assert(src.indexOf('openMenu.hidden = true') !== -1,
+      'delegated listener closes the overflow on outside click');
+    t.assert(src.indexOf('btn.closest(\'.sp-detail-more-menu\')') !== -1 && src.indexOf("itemMenu.hidden = true") !== -1,
+      'delegated listener closes the overflow when a menu item action runs');
+    t.assert(src.indexOf('setAttribute(\'aria-expanded\'') !== -1,
+      '⋯ trigger keeps aria-expanded in sync with the open menu');
+    t.assert(src.indexOf('aria-haspopup="menu"') !== -1 && src.indexOf('role="menuitem"') !== -1,
+      '⋯ trigger is a button with aria-haspopup and menu items carry role=menuitem');
+    // The ⋯ menu must stay CLOSED by default: the menu CSS sets display:flex,
+    // which would beat the UA [hidden] rule — the panel CSS adds an explicit
+    // [hidden] override (same pattern as gc-bulk-bar[hidden]).
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(cssSrc.indexOf('.sp-detail-more-menu[hidden] { display: none; }') !== -1,
+      '⋯ menu has a [hidden] display:none override so it never shows by default');
+    // Sticky actions: the bar sticks to the bottom of the scrollable subpanel
+    // body with a backdrop gradient. Assert the declarations exist anywhere in
+    // the rule (the rule's long comment can push them past a fixed slice).
+    const actionsRule = cssSrc.slice(cssSrc.indexOf('.sp-detail-actions {'), cssSrc.indexOf('.sp-detail-actions .sp-btn'));
+    t.assert(actionsRule.indexOf('position: sticky') !== -1 && actionsRule.indexOf('bottom: 0') !== -1,
+      'Edit/Duplicate bar is sticky at the bottom of the subpanel');
   });
 
   // ─── GearClosetPanel add-item refresh callback (2026-08) ─────────

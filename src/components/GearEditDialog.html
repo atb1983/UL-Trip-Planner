@@ -20,6 +20,19 @@
     box-sizing: border-box;
     color: var(--text-main, #f8fafc);
   }
+  /* Wider default for the gear form (user request): the shared modal card
+     caps at 760px — scope a bigger cap to THIS dialog only. Scoping relies
+     on `.edit-modal-card` being unique to this dialog today; if another
+     modal reuses the class, move the rule to an id-scoped selector
+     (#gear-edit-modal-overlay:not(.fullscreen) .shared-modal-card — the
+     :not(.fullscreen) is required there because the ID would outrank the
+     fullscreen rule). Specificity (0,2,1) stays below the fullscreen rule
+     (.shared-modal-overlay.fullscreen .shared-modal-card = 0,3,1), so
+     fullscreen mode still expands to the viewport unclipped. The card
+     keeps width:100%, so narrow screens still shrink it. */
+  .shared-modal-card:has(.edit-modal-card) {
+    max-width: 920px;
+  }
   .edit-modal-card {
     /* Design-system surfaces: card gradient over the dark shell, token border/radius. */
     background: linear-gradient(135deg, var(--bg-card, hsl(210, 12%, 15%)) 0%, var(--bg-dark, hsl(210, 10%, 8%)) 100%);
@@ -59,6 +72,23 @@
     flex-direction: column;
     gap: 6px;
     position: relative;
+  }
+
+  /* Weight · Brand · Product Link on one row (create/edit gear dialog):
+     fixed-width chips on the sides, flexible brand input in the middle.
+     The link popover anchors to the dialog edge so it never overflows; on
+     narrow screens the row stacks to one column and the popover goes back
+     to left-anchored (see the max-width: 560px block). */
+  .edit-modal-card .emc-spec-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    /* stretch (default) keeps the three field labels top-aligned even if a
+       control height ever varies from the 44px standard. */
+  }
+  .edit-modal-card .emc-spec-row #url-popover {
+    left: auto;
+    right: 0;
   }
 
   .edit-modal-card .field-label {
@@ -128,6 +158,17 @@
     gap: 6px;
     margin-top: 8px;
     padding-left: 2px;
+  }
+  /* Author display:flex would override the UA [hidden] rule and leave stale
+     sub-pills visible — keep the hidden attribute authoritative. */
+  .edit-modal-card .category-sub-row[hidden] {
+    display: none;
+  }
+  .edit-modal-card .sub-empty {
+    font-size: 10.5px;
+    color: var(--text-tertiary, #64748b);
+    font-style: italic;
+    padding: 2px 0;
   }
 
   .edit-modal-card .sub-pill {
@@ -208,6 +249,12 @@
     font-family: inherit;
     transition: all 0.2s ease;
     box-sizing: border-box;
+    /* margin: 0 — neutralize the legacy unscoped `input { margin-top:
+       10px }` in _forms.css (Styles.html:984), which pushed dialog inputs
+       down and broke vertical centering vs the 44px chips/buttons (e.g. the
+       Weight · Brand · Product Link row). Buttons already get this via
+       `.edit-modal-card button`; inputs need it here (AGENTS.md §5.2). */
+    margin: 0;
   }
 
   .edit-modal-card .std-input:focus {
@@ -241,24 +288,25 @@
     box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
   }
 
-  .edit-modal-card .sleek-spec-bar {
+  /* Vertical-centering guard: the unscoped legacy _forms.css applies
+     `input, select, button { margin-top: 10px }` to every control, shoving
+     the avatar, name input, Auto-Fill off the flex center line. Reset ALL
+     margins inside the input rows so controls sit exactly on the 44px center
+     axis (AGENTS.md §5.2). */
+  .edit-modal-card .item-name-row > button,
+  .edit-modal-card .item-name-row > .popover-anchor > button,
+  .edit-modal-card .item-name-row > .std-input {
+    margin: 0;
+  }
+
+  /* Visible weight row */
+  .edit-modal-card .field-group > div[style*="align-items: center"] {
     display: flex;
     align-items: center;
     gap: 10px;
-    position: relative;
+    flex-wrap: wrap;
   }
-
-  /* Vertical-centering guard: the unscoped legacy _forms.css applies
-     `input, select, button { margin-top: 10px }` to every control, shoving
-     the avatar, name input, Auto-Fill, link and weight chips off the flex
-     center line. Reset ALL margins inside the input rows so controls sit
-     exactly on the 44px center axis (AGENTS.md §5.2). */
-  .edit-modal-card .item-name-row > button,
-  .edit-modal-card .sleek-spec-bar > button,
-  .edit-modal-card .item-name-row > .popover-anchor > button,
-  .edit-modal-card .sleek-spec-bar > .popover-anchor > button,
-  .edit-modal-card .item-name-row > .std-input,
-  .edit-modal-card .sleek-spec-bar > .std-input {
+  .edit-modal-card .field-group input[type="number"] {
     margin: 0;
   }
 
@@ -339,72 +387,47 @@
     border-color: rgba(16, 185, 129, 0.85);
     color: #d1fae5;
   }
-  .edit-modal-card .link-open-mark {
-    font-size: 9px;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  /* Chip + ✎ sit side by side inside the link anchor (the popover-box stays
-     absolute, so flex only lays out the two visible buttons with a gap). */
+  /* The chip shows only 🔗 — the green `is-link` tint is the "link attached"
+     cue and the ↗ open action lives on the popover's Visit button, so no
+     misleading "open" glyph sits on the chip itself. */
   .edit-modal-card .sleek-spec-bar .popover-anchor {
     display: inline-flex;
     align-items: center;
     gap: 8px;
   }
 
-  /* ✎ edit affordance, visible only while a valid link exists — keeps the
-     link editable now that the chip itself opens it. */
-  .edit-modal-card .link-edit-btn {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    color: var(--text-secondary, #94a3b8);
-    height: 44px;
-    width: 44px;
-    border-radius: var(--radius, 12px);
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-    margin: 0;
-    transition: all 0.2s ease;
-  }
-  .edit-modal-card .link-edit-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-primary, #f8fafc);
-    border-color: rgba(16, 185, 129, 0.5);
+  /* Product Link is the right-most emc-spec-row column — right-align the
+     🔗 chip against the dialog edge (the popover already anchors right:0, so
+     it stays flush with that edge too). The field-group is a column-flex, so
+     align-self controls the horizontal (cross-axis) placement. */
+  .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .popover-anchor {
+    align-self: flex-end;
   }
 
-  .edit-modal-card .unit-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary, #94a3b8);
-    border-radius: 6px;
-    padding: 6px 10px;
+  /* The Product Link popover's "Visit product page ↗" action — shown only
+     while the URL is valid; opens the (user-supplied) URL in a new tab with
+     noopener/noreferrer. No display rule, so the `hidden` attribute works. */
+  .edit-modal-card .emc-url-visit {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+    border-radius: 8px;
+    padding: 7px 12px;
     font-size: 11px;
+    font-weight: 700;
     cursor: pointer;
-    font-family: var(--font-mono, 'Fira Code', monospace);
+    margin: 0;
+    font-family: inherit;
     transition: all 0.15s ease;
   }
-  .edit-modal-card .unit-btn:hover { color: var(--text-primary, #f8fafc); }
-  .edit-modal-card .unit-btn.active {
-    background: var(--accent, #06b6d4);
+  .edit-modal-card .emc-url-visit:hover {
+    background: rgba(16, 185, 129, 0.22);
     color: #fff;
-    font-weight: 700;
   }
 
-  /* Segmented g/oz toggle — uniform height with the weight input beside it. */
-  .edit-modal-card .unit-toggle-group {
-    display: flex;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    border-radius: 8px;
-    padding: 3px;
-    align-items: center;
-    flex-shrink: 0;
-  }
+  /* The weight popover's g/oz toggle + slider now come from the canonical
+     TripWeightPicker (.twt-* styles in TripPicker.css) — the bespoke
+     .unit-btn / .unit-toggle-group rules were removed with that markup. */
 
   .edit-modal-card .weight-type-grid {
     display: grid;
@@ -475,6 +498,38 @@
     border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
   }
 
+  /* Per-section count badges on the Optional Specs toggle (temp / activity /
+     tags / notes) so the user sees what's been filled without opening the
+     drawer. Flex:1 pushes them next to the label with the arrow far right. */
+  .edit-modal-card .adv-toggle-badges {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin: 0 6px 0 8px;
+  }
+  .edit-modal-card .adv-toggle-badges[hidden] {
+    display: none;
+  }
+  .edit-modal-card .adv-badge {
+    background: rgba(6, 182, 212, 0.14);
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    color: var(--text-primary, #f8fafc);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    /* Real-data badges can be long; cap + ellipsis instead of stretching
+       the toggle bar on narrow dialogs. */
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .edit-modal-card .advanced-drawer {
     display: none;
     flex-direction: column;
@@ -503,6 +558,45 @@
 
   .edit-modal-card .popover-box.open {
     display: flex !important;
+  }
+
+  /* Live photo preview inside the Item Photo URL popover: renders the image
+     as soon as the URL looks like a direct image, with error / search-page
+     hints. The [hidden] guards keep the `hidden` attribute authoritative
+     (author display rules would otherwise override the UA [hidden] rule). */
+  .edit-modal-card .emc-img-preview {
+    position: relative;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius, 12px);
+    min-height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+  }
+  .edit-modal-card .emc-img-preview[hidden] {
+    display: none;
+  }
+  .edit-modal-card .emc-img-preview img {
+    width: 100%;
+    height: 132px;
+    object-fit: cover;
+    display: block;
+  }
+  .edit-modal-card .emc-img-preview img[hidden] {
+    display: none;
+  }
+  .edit-modal-card .emc-img-preview-err,
+  .edit-modal-card .emc-img-preview-hint {
+    font-size: 10.5px;
+    color: var(--text-tertiary, #94a3b8);
+    text-align: center;
+    padding: 10px 12px;
+    line-height: 1.45;
+  }
+  .edit-modal-card .emc-img-preview-err {
+    color: #fca5a5;
   }
 
   .edit-modal-card .popover-header {
@@ -730,6 +824,87 @@
     flex-shrink: 0;
   }
 
+  /* Explicit Cancel (audit #3) — visual parity with the Save/Create
+     primary: same 44px height, radius, weight and transition so the footer
+     reads as one button pair. Kept as a NEUTRAL surface (not the accent
+     gradient) so the primary action still owns the color. Resets the legacy
+     button margin/width so it stays vertically centered in the row. */
+  .edit-modal-card .emc-footer .btn-ghost {
+    margin: 0;
+    width: auto;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius, 12px);
+    color: var(--text-secondary, #cbd5e1);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    font-family: inherit;
+    height: 44px;
+    padding: 0 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.2s ease;
+  }
+  .edit-modal-card .emc-footer .btn-ghost:hover {
+    border-color: rgba(255, 255, 255, 0.35);
+    color: var(--text-primary, #f8fafc);
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .edit-modal-card .emc-footer .btn-ghost:active {
+    transform: translateY(0);
+  }
+
+  /* Notes & Specs textarea (audit #4): auto-grows to fit content, capped,
+     then scrolls. The .std-input 44px height is overridden for the grow. */
+  .edit-modal-card textarea.emc-notes-input {
+    height: auto;
+    min-height: 44px;
+    max-height: 130px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    line-height: 1.5;
+    font-family: inherit;
+    overflow-y: auto;
+    resize: none;
+  }
+
+  /* Photo Upload button in the Item Photo popover (audit #7) — resets the
+     legacy button margin so it stays centered in its row. */
+  .edit-modal-card .emc-img-upload {
+    margin: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 600;
+    height: 34px;
+    padding: 0 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .edit-modal-card .emc-img-upload:hover {
+    border-color: var(--accent, #06b6d4);
+    color: var(--text-primary, #f8fafc);
+    background: rgba(6, 182, 212, 0.12);
+  }
+  .edit-modal-card .emc-img-upload-hint {
+    flex: 1;
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+  }
+
+  /* ANY TEMP / Any Activity is mutually exclusive with the concrete pills:
+     while it is active the others dim (still clickable) so the semantics
+     read at a glance (audit #6). */
+  .edit-modal-card .temp-pills-grid:has(.temp-pill.active[data-temp="any"]) .temp-pill:not([data-temp="any"]),
+  .edit-modal-card .activity-pills-row:has(.act-pill.active[data-act="any"]) .act-pill:not([data-act="any"]) {
+    opacity: 0.45;
+  }
+
   .edit-modal-card .btn-primary {
     background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, #0891b2 100%);
     border: none;
@@ -778,6 +953,7 @@
     .edit-modal-card .magic-wand-btn,
     .edit-modal-card .image-avatar-trigger,
     .edit-modal-card .link-attach-chip,
+    .edit-modal-card .emc-url-visit,
     .edit-modal-card .weight-popover-chip,
     .edit-modal-card .advanced-toggle-bar,
     .edit-modal-card .std-input,
@@ -794,17 +970,29 @@
     .edit-modal-card .advanced-drawer { animation: none !important; }
   }
   @media (max-width: 560px) {
-    .edit-modal-card .sleek-spec-bar,
     .edit-modal-card .item-name-row { flex-wrap: wrap; }
-    .edit-modal-card .sleek-spec-bar .std-input,
     .edit-modal-card .item-name-row .std-input { flex: 1 1 100%; }
     .edit-modal-card .weight-type-grid { grid-template-columns: 1fr; }
+    .edit-modal-card .emc-spec-row { grid-template-columns: 1fr; }
+    .edit-modal-card .emc-spec-row #url-popover { left: 0; right: auto; }
+    .edit-modal-card .field-group > div[style*="align-items: center"] { flex-wrap: wrap; }
   }
 </style>
 
 <script>
   window._setupGearModalFocusTrap = function (_overlay) {};
   window._releaseGearModalFocusTrap = function (_overlay) {};
+
+  // Shared with globalAutoRecommendGearFields (same IIFE scope): the live
+  // TripWeightPicker instance for the weight popover. Held module-level so
+  // Auto-Fill can push detected grams through the canonical picker without a
+  // new window global (window-namespace audit).
+  var _gearWeightPickerApi = null;
+  // Display unit for the gear weight chip (g/oz). Captured once from the
+  // user's Preferences unit at dialog open (no inline toggle — user
+  // request); the hidden edit-gear-weight field ALWAYS stores grams, so
+  // display conversions key off this, never the DOM.
+  var _gearWeightUnit = 'g';
 
   const GEAR_EDIT_CATEGORIES = [
     "Clothing 🧥",
@@ -953,38 +1141,106 @@
   /**
    * Sync the link chip's visual state + a11y attrs to the current URL value:
    * a VALID http(s) link gets the distinct "is-link" look (green + ↗ mark),
-   * the "Open product link" role, and reveals the ✎ edit button; anything
-   * else keeps the plain 🔗 "Attach product link" state. Shared by the
-   * photo/link popover input handler and the Auto-Fill path.
+   * an "Edit product link" title/aria-label; anything else keeps the plain
+   * 🔗 "Attach product link" state. The chip always opens the editor
+   * popover (the ↗ open action lives on the popover's Visit button), so it
+   * always carries the dialog affordances. Shared by the photo/link popover
+   * input handler and the Auto-Fill path.
    * @returns {string} the normalized valid URL, or '' when not valid.
    */
   window.globalSyncUrlChipState = function (url) {
     const topDoc = window.parent?.document || document;
     const valid = window.globalValidProductUrl(url);
     const chip = topDoc.getElementById('url-chip-btn');
-    const editBtn = topDoc.getElementById('url-edit-btn');
     if (chip) {
       chip.classList.toggle('has-url', !!valid);
       chip.classList.toggle('is-link', !!valid);
-      chip.setAttribute('title', valid ? 'Open product link' : 'Attach product link');
-      chip.setAttribute('aria-label', valid ? 'Open product link' : 'Attach product link');
-      if (valid) {
-        chip.removeAttribute('aria-haspopup');
-        chip.removeAttribute('aria-expanded');
-      } else {
-        chip.setAttribute('aria-haspopup', 'dialog');
-        chip.setAttribute('aria-expanded', 'false');
-      }
+      // The chip ALWAYS opens the URL editor popover (the ↗ open action now
+      // lives on the popover's "Visit product page" button, shown only for
+      // valid URLs), so it always carries the dialog affordances.
+      chip.setAttribute('title', valid ? 'Edit product link' : 'Attach product link');
+      chip.setAttribute('aria-label', valid ? 'Edit product link' : 'Attach product link');
+      chip.setAttribute('aria-haspopup', 'dialog');
+      chip.setAttribute('aria-expanded', 'false');
     }
-    if (editBtn) editBtn.style.display = valid ? '' : 'none';
     return valid;
+  };
+
+  /**
+   * Optional Specs toggle badges: compact per-section indicators on the
+   * toggle bar showing the REAL selected values (🌡️ temp ranges · 🏔️
+   * activities · # tag names · 📝 notes snippet) so the user knows what's
+   * filled without opening the drawer. Refreshed on dialog open, after every
+   * pill/tag/notes change, and by the Auto-Fill path (which clicks the
+   * pills). Values collapse to the first two + "+N" to fit the bar, and ALL
+   * interpolated text is escaped — TEMP_LABELS includes '<0°C', which would
+   * otherwise open a tag in innerHTML (AGENTS.md §3.6).
+   */
+  window.globalSyncEditGearAdvBadges = function () {
+    const topDoc = window.parent?.document || document;
+    const box = topDoc.getElementById('adv-toggle-badges');
+    if (!box) return;
+    const esc = (v) => (window.globalEscapeEditGearTag
+      ? window.globalEscapeEditGearTag(v)
+      : String(v == null ? '' : v));
+    const ACTIVITY_LABELS = { any: 'Any activity', hiking: 'Hiking', walk: 'Walk', cycling: 'Cycling', running: 'Running' };
+    // Custom activity pills carry the user's own name — resolve it live so
+    // the summary badge shows the real label, not a placeholder. Same two
+    // storage seams (flat customActivityName + td_custom_activity JSON) as
+    // gearCustomActivityName() in the open function and the designer's
+    // tdHasCustomActivity — keep all three in sync when the model changes.
+    const customActName = (() => {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (!ls || typeof ls.getItem !== 'function') return '';
+        const flat = String(ls.getItem('customActivityName') || '').trim();
+        if (flat) return flat;
+        const raw = ls.getItem('td_custom_activity');
+        if (raw && raw !== 'null' && typeof JSON !== 'undefined') {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
+        }
+      } catch (_) { /* fall through */ }
+      return '';
+    })();
+    // Fit the bar: show the first two values, collapse the rest to +N.
+    const compact = (labels) => {
+      const shown = labels.slice(0, 2).join(', ');
+      return labels.length > 2 ? shown + ' +' + (labels.length - 2) : shown;
+    };
+    const tempLabels = Array.from(topDoc.querySelectorAll('.temp-pills-grid .temp-pill.active'))
+      .map(p => TEMP_LABELS[p.getAttribute('data-temp')] || p.getAttribute('data-temp'));
+    const actLabels = Array.from(topDoc.querySelectorAll('.activity-pills-row .act-pill.active'))
+      .map(p => {
+        const id = p.getAttribute('data-act');
+        if (id === 'custom') return customActName || 'Custom';
+        return ACTIVITY_LABELS[id] || id;
+      });
+    const tagLabels = Array.isArray(window._editingGearItemData && window._editingGearItemData.tags)
+      ? window._editingGearItemData.tags.map(t => String(t == null ? '' : t).trim()).filter(Boolean)
+      : [];
+    const notesEl = topDoc.getElementById('edit-gear-desc');
+    const notesText = notesEl ? String(notesEl.value || '').replace(/\s+/g, ' ').trim() : '';
+    const badges = [];
+    if (tempLabels.length) badges.push('<span class="adv-badge">🌡️ ' + esc(compact(tempLabels)) + '</span>');
+    if (actLabels.length) badges.push('<span class="adv-badge">🏔️ ' + esc(compact(actLabels)) + '</span>');
+    if (tagLabels.length) badges.push('<span class="adv-badge"># ' + esc(compact(tagLabels)) + '</span>');
+    if (notesText) {
+      const snippet = notesText.length > 18 ? notesText.slice(0, 18) + '…' : notesText;
+      badges.push('<span class="adv-badge">📝 ' + esc(snippet) + '</span>');
+    }
+    box.innerHTML = badges.join('');
+    box.hidden = badges.length === 0;
   };
 
   window.globalRenderEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const tagDisplay = topDoc.getElementById('edit-gear-tags-display');
     if (!tagDisplay) return;
-    const currentTags = window._editingGearItemData?.tags || [];
+    // Normalize at the display boundary too: the array is written through
+    // normalized seams today, but this also keeps a legacy string or any
+    // future raw-write path from rendering duplicates (or crashing on .map).
+    const currentTags = _normalizeGearTags(window._editingGearItemData && window._editingGearItemData.tags);
     // Tags are user input — escape the text AND the data-tag attribute; the
     // remove action is wired by event delegation (no inline onclick with a
     // user-controlled value, AGENTS.md §5.3).
@@ -993,6 +1249,10 @@
         ${window.globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${window.globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${window.globalEscapeEditGearTag(tag)}">✕</button>
       </div>
     `).join('');
+    // Tag count is part of the Optional Specs badges (add/remove both flow
+    // through this renderer, and the initial render on open covers temp /
+    // activity / notes too since they are already in the DOM).
+    window.globalSyncEditGearAdvBadges();
   };
 
   window.globalHandleEditGearTagInput = function (event) {
@@ -1004,11 +1264,37 @@
     }
   };
 
+  /**
+   * Tags are normalized at EVERY entry point (dialog open, manual add, save):
+   * trimmed, lowercased, and deduped so the same tag can never appear twice —
+   * regardless of casing ('Ultralight' vs 'ultralight') or legacy ';'-joined
+   * strings (user request — duplicated tags are not allowed). The CSV
+   * placeholder '-' is dropped like the suggestion pool does.
+   */
+  function _normalizeGearTags(raw) {
+    const list = Array.isArray(raw)
+      ? raw
+      : (typeof raw === 'string' && raw.trim() ? raw.split(/[;,]/) : []);
+    const seen = new Set();
+    const out = [];
+    list.forEach((t) => {
+      const clean = String(t == null ? '' : t).trim().toLowerCase();
+      if (!clean || clean === '-' || seen.has(clean)) return;
+      seen.add(clean);
+      out.push(clean);
+    });
+    return out;
+  }
+
   /** Add a tag; returns true only when it was actually added (not a dup). */
   window.globalAddEditGearTag = function (tagText) {
     if (!window._editingGearItemData.tags) window._editingGearItemData.tags = [];
-    if (!window._editingGearItemData.tags.includes(tagText)) {
-      window._editingGearItemData.tags.push(tagText);
+    // Normalize before the dup check so 'Ultralight' can never sit next to
+    // 'ultralight' and repeated Auto-Fill runs never repeat tags.
+    const clean = String(tagText == null ? '' : tagText).trim().toLowerCase();
+    if (!clean) return false;
+    if (!window._editingGearItemData.tags.includes(clean)) {
+      window._editingGearItemData.tags.push(clean);
       window.globalRenderEditGearTags();
       window.globalRenderEditGearTagSuggestions();
       return true;
@@ -1027,7 +1313,10 @@
 
   window.globalRemoveEditGearTag = function (tagText) {
     if (window._editingGearItemData?.tags) {
-      window._editingGearItemData.tags = window._editingGearItemData.tags.filter(t => t !== tagText);
+      // Stored tags are lowercase-normalized — normalize the incoming text the
+      // same way so removing a bubble always hits the stored entry.
+      const clean = String(tagText == null ? '' : tagText).trim().toLowerCase();
+      window._editingGearItemData.tags = window._editingGearItemData.tags.filter(t => t !== clean);
       window.globalRenderEditGearTags();
       window.globalRenderEditGearTagSuggestions();
     }
@@ -1206,7 +1495,7 @@
   // detectRecommendations — legacy shape, now DELEGATED to the Gear
   // Detection Service (src/components/gear-detection.mjs), the maintainable
   // home of category/brand/weight/photo/link detection. This shim keeps the
-  // stable legacy contract { category, weightType, bestForTemp,
+  // stable legacy contract { category, subCategory, weightType, bestForTemp,
   // bestForActivity, tags } for the pill-click flow below; the service's
   // rich extras (brand / weight / photo / product link) are applied in
   // globalAutoRecommendGearFields from the same detect() result.
@@ -1216,13 +1505,14 @@
     if (det) {
       return {
         category: det.category || '',
+        subCategory: det.subCategory || '',
         weightType: det.weightType || 0,
         bestForTemp: det.bestForTemp || 'any',
         bestForActivity: 'any',
         tags: det.tags || []
       };
     }
-    return { category: '', weightType: 0, bestForTemp: 'any', bestForActivity: 'any', tags: [] };
+    return { category: '', subCategory: '', weightType: 0, bestForTemp: 'any', bestForActivity: 'any', tags: [] };
   };
 
   window.globalAutoRecommendGearFields = function (force = false) {
@@ -1251,22 +1541,47 @@
     // Only touch a field when the recommendation is meaningful: clicking the
     // 'any' temp pill or Base-Weight option for an unmatched name would
     // silently wipe a user's earlier selection (AGENTS.md §5.2).
+    let categoryApplied = false;
     if (rec.category) {
       const catPill = topDoc.querySelector(`.category-pills-row .cat-pill[data-cat="${rec.category}"]`);
       if (catPill) {
         const catInput = topDoc.getElementById('edit-gear-category');
         const groupEl = topDoc.querySelector('.category-pills-row');
         // Auto-Fill is a DETECTION, not a toggle: clear the current category
-        // set (new-item default 'Essentials' or a prior blur fill) before
-        // selecting the detected category so it REPLACES the guess instead
-        // of accumulating into a multi-select union.
+        // set (fresh-create default main category or a prior blur fill)
+        // before selecting the detected category so it REPLACES the guess
+        // instead of accumulating into a multi-select union. The guarded
+        // click handler below then auto-selects the detected category's
+        // first subcategory.
         if (groupEl && catInput && window.globalToggleGearMultiPill) {
           window.globalSplitGearMultiValue(catInput.value).forEach(v => {
             window.globalToggleGearMultiPill(groupEl, v, catInput);
           });
         }
         catPill.click();
+        categoryApplied = true;
         filled.push('Category: ' + rec.category);
+      }
+    }
+    // Subcategory: apply the detected sub for the detected main category,
+    // replacing the auto-selected FIRST sub (the guarded main-pill click
+    // above auto-selects it under the ≥1-sub rule). Gated on the category
+    // pill actually having been clicked so we never write tokens for a
+    // category whose sub row isn't on screen. The sub-pill nodes are
+    // already rendered — data-multi-val lets globalToggleGearMultiPill sync
+    // their active state in place without a re-render.
+    // NOTE: the '>' separator here must stay in lockstep with subTokenOf
+    // (see subRowPartsFor) — both build '<mainCat>><sub>' tokens.
+    if (categoryApplied && rec.subCategory) {
+      const subInput = topDoc.getElementById('edit-gear-subcategory');
+      const subRow = topDoc.getElementById('categorySubRow');
+      if (subInput && subRow && window.globalToggleGearMultiPill) {
+        const parentPrefix = rec.category + '>';
+        window.globalSplitGearMultiValue(subInput.value)
+          .filter(t => t.indexOf(parentPrefix) === 0)
+          .forEach(t => window.globalToggleGearMultiPill(subRow, t, subInput));
+        window.globalToggleGearMultiPill(subRow, parentPrefix + rec.subCategory, subInput);
+        filled.push('Sub-category: ' + rec.subCategory);
       }
     }
     if (rec.category && rec.weightType !== undefined) {
@@ -1313,17 +1628,26 @@
       const hiddenW = topDoc.getElementById('edit-gear-weight');
       const hasWeight = hiddenW && parseFloat(hiddenW.value || 0) > 0;
       if (det.weightEstimateGrams > 0 && !hasWeight) {
-        const unit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.()) || 'g';
-        const displayVal = unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(1) : String(det.weightEstimateGrams);
-        const hiddenWeight = topDoc.getElementById('edit-gear-weight');
-        const display = topDoc.getElementById('weight-display-val');
-        const popInput = topDoc.getElementById('popover-weight-input');
-        const slider = topDoc.getElementById('weight-slider');
-        if (hiddenWeight) hiddenWeight.value = displayVal;
-        if (display) display.innerText = displayVal;
-        if (popInput) popInput.value = displayVal;
-        if (slider) slider.value = displayVal;
-        filled.push('Weight: ~' + (unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(1) + ' oz' : det.weightEstimateGrams + ' g'));
+        // Route through the canonical TripWeightPicker (grams API boundary)
+        // so the slider/hero, the chip and the hidden field all agree.
+        // setValue does not emit onChange, so the chip/hidden sync below
+        // mirrors what the picker just displayed.
+        if (_gearWeightPickerApi && typeof _gearWeightPickerApi.setValue === 'function') {
+          _gearWeightPickerApi.setValue(det.weightEstimateGrams);
+        }
+        // Hidden field always stores grams; chip display follows the picker's
+        // live unit (_gearWeightUnit), not the storage preference.
+        const unit = _gearWeightUnit || 'g';
+        const displayValStr = unit === 'oz'
+          ? (det.weightEstimateGrams * 0.035274).toFixed(2)
+          : String(det.weightEstimateGrams);
+        if (hiddenW) hiddenW.value = String(det.weightEstimateGrams);
+        const wd = topDoc.getElementById('weight-display-val');
+        if (wd) wd.innerText = displayValStr;
+        const wu = topDoc.getElementById('weight-display-unit');
+        if (wu) wu.innerText = unit;
+        if (window._editingGearItemData) window._editingGearItemData.unit = unit;
+        filled.push('Weight: ~' + (unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(2) + ' oz' : det.weightEstimateGrams + ' g'));
       }
       const imgInput = topDoc.getElementById('popover-img-url');
       if (det.photoUrl && imgInput && !String(imgInput.value || '').trim()) {
@@ -1359,7 +1683,19 @@
   };
 
   window.globalShowEditGearModal = function (itemData, onSaveCallback) {
+    // PR: a raw string id (e.g. the legacy AGM row's empty data-agm-id)
+    // would render a blank "Create New Gear Item" dialog because the item
+    // can't be resolved from an id alone — callers must pass the full item
+    // object (AllGearManager now builds it from the row's data-* attrs).
+    if (typeof itemData === 'string') itemData = {};
     window._editingGearItemData = itemData || {};
+    // Normalize tags ON OPEN: legacy ';'-joined strings, case-variant and
+    // duplicated entries collapse to one clean lowercase list so the bubbles
+    // never render the same tag twice (user request). This replaces the tags
+    // array on the caller's item object in place — intentional: the dialog
+    // treats itemData as its working copy (add already pushes into it) and
+    // the save path re-emits the normalized list.
+    window._editingGearItemData.tags = _normalizeGearTags(window._editingGearItemData.tags);
     window._onEditGearSaveCallback = onSaveCallback;
     window._gearFieldsTouched = false;
     // Reset the blur-autofill gate: a manual category pick in a PREVIOUS
@@ -1374,9 +1710,27 @@
     // even though a name is present — without it the modal would switch to
     // "Edit Gear Item" mode just because the name field is pre-filled.
     const _forceCreate = itemData._forceCreate === true;
-    const currentCategory = itemData.category || 'Essentials 🧭';
+    // A stale TripWeightPicker instance from a previous open must be torn
+    // down before the fresh bodyHtml mounts (shared-modal ✕/Esc/backdrop
+    // closes don't run our close hook, so the registry may still hold a live
+    // api pointing at removed DOM).
+    if (_gearWeightPickerApi && typeof _gearWeightPickerApi.destroy === 'function') {
+      _gearWeightPickerApi.destroy();
+      _gearWeightPickerApi = null;
+    }
+    // At-least-one rule: a fresh Create defaults to the FIRST main category
+    // (with its first subcategory auto-selected below) so the form never
+    // opens with zero categories — the same rule the click handlers enforce
+    // when toggling: you cannot deselect the last active main category, nor
+    // the last active subcategory of a selected main category.
+    const currentCategory = itemData.category || '';
     const currentWeight = parseFloat(itemData.weight) || 0;
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage?.agm?.getWeightUnit?.()) || 'g';
+    // Display unit comes from Preferences (single source — the same helper
+    // the TripWeightPicker uses); there is no inline unit toggle (user
+    // request). Falls back to Storage.agm when the picker script is absent.
+    const currentWeightUnit = (typeof window._tripWeightPrefUnit === 'function')
+      ? window._tripWeightPrefUnit()
+      : ((typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.()) || 'g');
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
     const currentDesc = itemData.desc || itemData.description || '';
     const currentImg = itemData.imgUrl || itemData.imageUrl || itemData.image || itemData.photoUrl || '';
@@ -1389,6 +1743,83 @@
     const linkActive = !!window.globalValidProductUrl(currentUrl);
     const currentBestForTemp = itemData.bestForTemp || 'any';
     const currentBestForActivity = itemData.bestForActivity || 'any';
+    // Activity availability (mirrors the designer's tdActivityAvailable and
+    // the Activities config panel): with the "Activities Customisation"
+    // plugin ON (plugin_activities !== 'false'), only activities the user
+    // left enabled (activity_<Label> !== 'false') are shown, plus their
+    // custom activity when one is defined. With the plugin OFF every default
+    // activity shows (unchanged behavior).
+    const GEAR_ACT_STORAGE_LABEL = { hiking: 'Hike', walk: 'Walk', running: 'Run', cycling: 'Cycle' };
+    const GEAR_ACT_ORDER = ['hiking', 'walk', 'cycling', 'running'];
+    const GEAR_ACT_META = {
+      hiking: { icon: '🏔️', label: 'Hiking' },
+      walk: { icon: '🚶', label: 'Walk' },
+      cycling: { icon: '🚴', label: 'Cycling' },
+      running: { icon: '🏃', label: 'Running' }
+    };
+    const gearEscHtml = (v) => (window.globalEscapeEditGearTag
+      ? window.globalEscapeEditGearTag(String(v == null ? '' : v))
+      : String(v == null ? '' : v));
+    function gearActPluginOn() {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (!ls || typeof ls.getItem !== 'function') return false;
+        return ls.getItem('plugin_activities') !== 'false';
+      } catch (_) { return false; }
+    }
+    function gearActEnabled(id) {
+      if (!gearActPluginOn()) return true;
+      const label = GEAR_ACT_STORAGE_LABEL[id];
+      if (!label) return true; // unknown ids stay visible (defensive)
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (!ls || typeof ls.getItem !== 'function') return true;
+        return ls.getItem('activity_' + label) !== 'false';
+      } catch (_) { return true; }
+    }
+    // Custom activity: both storage seams count (the Activities panel saves
+    // the flat customActivityName key, the designer saves td_custom_activity
+    // JSON) — same contract as tdHasCustomActivity.
+    function gearCustomActivityName() {
+      try {
+        const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
+        if (!ls || typeof ls.getItem !== 'function') return '';
+        const flat = String(ls.getItem('customActivityName') || '').trim();
+        if (flat) return flat;
+        const raw = ls.getItem('td_custom_activity');
+        if (raw && raw !== 'null' && typeof JSON !== 'undefined') {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
+        }
+      } catch (_) { /* fall through */ }
+      return '';
+    }
+    function gearActPillHtml(id, icon, label, active, title) {
+      const cls = active ? 'active' : '';
+      const pressed = active ? 'true' : 'false';
+      const t = title ? ` title="${title}"` : '';
+      return `<button type="button" class="act-pill ${cls}" data-act="${id}" data-multi-val="${id}" aria-pressed="${pressed}"${t}>${icon} ${label}</button>`;
+    }
+    const _gearCustomActName = gearCustomActivityName();
+    const _gearActValueTokens = window.globalSplitGearMultiValue(currentBestForActivity);
+    const _gearActPills = [];
+    _gearActPills.push(gearActPillHtml('any', '🌟', 'Any Activity', _gearActValueTokens.includes('any'), 'Selecting this clears specific activity selections'));
+    GEAR_ACT_ORDER.forEach(id => {
+      if (gearActEnabled(id)) {
+        _gearActPills.push(gearActPillHtml(id, GEAR_ACT_META[id].icon, GEAR_ACT_META[id].label, _gearActValueTokens.includes(id), ''));
+      }
+    });
+    if (_gearCustomActName) {
+      _gearActPills.push(gearActPillHtml('custom', '✨', gearEscHtml(_gearCustomActName), _gearActValueTokens.includes('custom'), ''));
+    }
+    const activityPillsHtml = _gearActPills.join('\n');
+    // Prune stored selections whose pills are hidden (plugin ON + disabled)
+    // so the saved value only references visible pills; fall back to 'any'
+    // when the prune empties the set.
+    const _gearVisibleActIds = new Set(['any']);
+    GEAR_ACT_ORDER.forEach(id => { if (gearActEnabled(id)) _gearVisibleActIds.add(id); });
+    if (_gearCustomActName) _gearVisibleActIds.add('custom');
+    const initialActivityValue = _gearActValueTokens.filter(v => _gearVisibleActIds.has(v)).join(';') || 'any';
     const currentWeightType = parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
 
     const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || (window.parent && window.parent.document) || document;
@@ -1448,18 +1879,65 @@
       ]},
       { id: "Other 📦", label: "📦 Other", subs: [] }
     ];
-    const currentCats = window.globalSplitGearMultiValue(currentCategory);
+    let currentCats = window.globalSplitGearMultiValue(currentCategory);
+    // At-least-one-main rule: an empty selection (fresh create, or a legacy
+    // item saved before categories were enforced) falls back to the first
+    // main category so the form never opens with zero categories.
+    if (!currentCats.length) currentCats = [mainCats[0].id];
     const categoryPillsHtml = mainCats.map(c => {
-      const isActive = currentCats.some(cat => cat === c.id);
+      const isActive = currentCats.includes(c.id);
       return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
-    const initialCategoryValue = currentCats.length > 1 ? currentCategory : currentCategory;
+    const initialCategoryValue = currentCats.join(';');
 
-    // Build subcategory row for the first active main category
-    const activeMainCat = mainCats.find(c => currentCats.some(cat => cat === c.id)) || mainCats[0];
-    const subCatsHtml = (activeMainCat && activeMainCat.subs && activeMainCat.subs.length)
-      ? activeMainCat.subs.map(sub => `<button type="button" class="sub-pill" data-sub="${sub.id}" data-parent="${activeMainCat.id}">${sub.label}</button>`).join('')
-      : '';
+    // Subcategory tokens ('Parent>Sub') persist through the hidden
+    // edit-gear-subcategory input — an array on the gear-items DTO, a
+    // single ';'-joined cell in the Master Gear sheet.
+    const subRaw = itemData.subcategory;
+    const currentSubTokens = Array.isArray(subRaw)
+      ? subRaw.map(t => String(t).trim()).filter(Boolean)
+      : (typeof subRaw === 'string' && subRaw.trim()
+          ? subRaw.split(';').map(t => String(t).trim()).filter(Boolean)
+          : []);
+    const subTokenOf = (parentId, subId) => parentId + '>' + subId;
+
+    // Build subcategory row for the first active main category. A main
+    // category WITHOUT subcategories shows a clear "no subcategories"
+    // placeholder instead of an empty/stale row.
+    const activeMainCat = mainCats.find(c => currentCats.includes(c.id)) || null;
+    // Single source of truth for the subcategory row: returns the rendered
+    // HTML plus the auto-selected token (null when none applies) so the
+    // hidden-input initial value stays in sync with what is displayed.
+    const subRowPartsFor = (mainCat, tokens) => {
+      if (!mainCat || !mainCat.subs || !mainCat.subs.length) {
+        return {
+          html: mainCat
+            ? '<span class="sub-empty">No subcategories for this category.</span>'
+            : '<span class="sub-empty">Pick a category above to see its subcategories.</span>',
+          autoToken: null,
+        };
+      }
+      let parentTokens = tokens.filter(t => t.indexOf(mainCat.id + '>') === 0);
+      let autoToken = null;
+      // At-least-one-sub rule: selecting a main category auto-selects its
+      // first subcategory when none is stored for it yet.
+      if (!parentTokens.length) {
+        autoToken = subTokenOf(mainCat.id, mainCat.subs[0].id);
+        parentTokens = [autoToken];
+      }
+      const html = mainCat.subs.map(sub => {
+        const isActive = parentTokens.includes(subTokenOf(mainCat.id, sub.id));
+        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${sub.label}</button>`;
+      }).join('');
+      return { html, autoToken };
+    };
+    const subCatsHtml = subRowPartsFor(activeMainCat, currentSubTokens).html;
+    // The initial hidden value must include any auto-selected sub so the
+    // save path and the live render agree with what is shown.
+    const initialSubTokens = currentSubTokens.slice();
+    const initialAuto = subRowPartsFor(activeMainCat, currentSubTokens).autoToken;
+    if (initialAuto && !initialSubTokens.includes(initialAuto)) initialSubTokens.push(initialAuto);
+    const initialSubcategoryValue = initialSubTokens.join(';');
 
     const bodyHtml = `
       <div class="edit-modal-card">
@@ -1467,25 +1945,15 @@
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
 
           <input type="hidden" id="edit-gear-category" value="${initialCategoryValue}">
-          <input type="hidden" id="edit-gear-weight" value="${displayWeight}">
+          <input type="hidden" id="edit-gear-subcategory" value="${initialSubcategoryValue}">
+          <input type="hidden" id="edit-gear-weight" value="${currentWeight}">
           <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
           <input type="hidden" id="edit-gear-best-temp" value="${currentBestForTemp}">
-          <input type="hidden" id="edit-gear-best-activity" value="${currentBestForActivity}">
+          <input type="hidden" id="edit-gear-best-activity" value="${initialActivityValue}">
           <input type="hidden" id="edit-gear-url" value="${currentUrl}">
           <input type="hidden" id="edit-gear-img" value="${currentImg}">
 
-          <!-- 1. Category Pills (multi-select) -->
-          <div class="field-group">
-            <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
-            <div class="category-pills-row">
-              ${categoryPillsHtml}
-            </div>
-            <div class="category-sub-row" id="categorySubRow">
-              ${subCatsHtml}
-            </div>
-          </div>
-
-          <!-- 2. Item Name Row with Avatar & Auto-Fill -->
+          <!-- 1. Item Name Row with Avatar & Auto-Fill -->
           <div class="field-group">
             <div class="item-name-row">
               <div class="popover-anchor">
@@ -1500,9 +1968,17 @@
                     <button type="button" class="popover-close-btn" aria-label="Close photo URL popover">✕</button>
                   </div>
                   <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="font-size: 12px;">
-                  <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                  <div class="emc-img-preview" id="popover-img-preview" hidden>
+                    <img id="popover-img-preview-img" alt="Photo preview">
+                    <span class="emc-img-preview-err" id="popover-img-preview-err" role="status" hidden>Couldn't load that image — check the URL.</span>
+                    <span class="emc-img-preview-hint" id="popover-img-preview-hint" hidden>That's a search page — paste a direct image URL (…jpg / …png).</span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; justify-content: space-between;">
+                    <button type="button" class="emc-img-upload" id="img-upload-btn" title="Upload a photo from your device">📤 Upload photo</button>
+                    <span class="emc-img-upload-hint" aria-hidden="true">or paste an image</span>
                     <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
                   </div>
+                  <input type="file" id="img-upload-input" accept="image/*" hidden>
                 </div>
               </div>
 
@@ -1515,65 +1991,95 @@
             <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
           </div>
 
-          <!-- 3. Spec Bar: Product Link (Left), Brand (Middle), Weight Popover Chip (Right) -->
-          <div class="sleek-spec-bar">
-            <div class="popover-anchor">
-              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? 'Open product link' : 'Attach product link'}" aria-label="${linkActive ? 'Open product link' : 'Attach product link'}" ${linkActive ? '' : 'aria-haspopup="dialog" aria-expanded="false"'}>
-                <span aria-hidden="true">🔗</span>${linkActive ? '<span class="link-open-mark" aria-hidden="true">↗</span>' : ''}
-              </button>
-              <button type="button" class="link-edit-btn" id="url-edit-btn" title="Edit product link" aria-label="Edit product link" aria-haspopup="dialog" aria-expanded="false" style="${linkActive ? '' : 'display:none;'}">✎</button>
+          <!-- 2. Category Pills (multi-select) + Subcategories -->
+          <div class="field-group">
+            <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
+            <div class="category-pills-row">
+              ${categoryPillsHtml}
+            </div>
+            <div class="category-sub-row" id="categorySubRow" ${activeMainCat ? '' : 'hidden'}>
+              ${subCatsHtml}
+            </div>
+          </div>
 
-              <div class="popover-box" id="url-popover" style="left: 0; top: 52px; width: 300px;">
+          <!-- 3-5. Weight · Brand · Product Link (one row; stacks on narrow) -->
+          <div class="emc-spec-row">
+          <div class="field-group">
+            <div class="field-label">Weight</div>
+            <div class="popover-anchor">
+              <button type="button" class="weight-popover-chip" id="weight-chip" title="Click to fine-tune weight" aria-haspopup="dialog" aria-expanded="false">
+                <span>⚖️ <span id="weight-display-val">${displayWeight}</span> <span id="weight-display-unit">${currentWeightUnit}</span></span>
+              </button>
+              <div class="popover-box" id="weight-popover" style="left: 0; top: 52px; width: 300px;">
+                <div class="popover-header">
+                  <span>⚖️ Fine-Tune Weight</span>
+                  <button type="button" class="popover-close-btn" aria-label="Close weight popover">✕</button>
+                </div>
+                ${(typeof window.globalGetTripWeightPickerHtml === 'function')
+                  ? window.globalGetTripWeightPickerHtml({
+                      // unit omitted → the picker resolves it from Preferences.
+                      // hideLabel: the popover header above already titles it
+                      // (⚖️ Fine-Tune Weight) — a second label duplicated the
+                      // text. min/max cap the slider at 0–5 kg so small items
+                      // are fine-tunable; showTicks adds the labeled ruler +
+                      // arrow-key hint (the native range input handles keys).
+                      prefix: 'gew', unitSystem: 'g',
+                      label: 'Fine-Tune Weight', value: currentWeight,
+                      min: 0, max: 5000, hideLabel: true, showTicks: true,
+                      hideFooter: true, hidePresets: true
+                    })
+                  : ''}
+              </div>
+            </div>
+            <input type="hidden" id="edit-gear-weight" value="${currentWeight}">
+            <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
+          </div>
+
+          <!-- 4. Brand -->
+          <div class="field-group">
+            <div class="field-label">Brand</div>
+            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}" style="font-size: 13px;">
+          </div>
+
+          <!-- 5. Product Link -->
+          <div class="field-group">
+            <div class="field-label">Product Link</div>
+            <div class="popover-anchor">
+              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-label="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-haspopup="dialog" aria-expanded="false">
+                <span aria-hidden="true">🔗</span>
+              </button>
+
+              <div class="popover-box" id="url-popover" style="top: 52px; width: 300px;">
                 <div class="popover-header">
                   <span>🌐 Product Page Link</span>
                   <button type="button" class="popover-close-btn" aria-label="Close product link popover">✕</button>
                 </div>
                 <input type="url" class="std-input" id="popover-prod-url" value="${currentUrl}" placeholder="https://store.com/product" style="font-size: 12px;">
-                <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                <div style="display: flex; gap: 6px; align-items: center; justify-content: space-between;">
+                  <button type="button" class="emc-url-visit" id="url-visit-btn" hidden>↗ Visit product page</button>
                   <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
                 </div>
               </div>
             </div>
+            <input type="hidden" id="edit-gear-url" value="${currentUrl}">
+            <input type="hidden" id="edit-gear-img" value="${currentImg}">
+          </div>
+          </div>
 
-            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}" style="font-size: 13px; flex: 1;">
-
-            <div class="popover-anchor">
-              <button type="button" class="weight-popover-chip" id="weight-chip" title="Click to tune weight or unit" aria-haspopup="dialog" aria-expanded="false">
-                <span>⚖️ <span id="weight-display-val">${displayWeight}</span> <span id="weight-display-unit">${currentWeightUnit}</span></span>
-              </button>
-
-              <div class="popover-box" id="weight-popover" style="right: 0; top: 52px; width: 280px;">
-                <div class="popover-header">
-                  <span>⚖️ Fine-Tune Weight</span>
-                  <button type="button" class="popover-close-btn" aria-label="Close weight popover">✕</button>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <input type="number" class="std-input" id="popover-weight-input" value="${displayWeight}" style="font-family: 'Fira Code', monospace; font-weight: 700;">
-                  <div class="unit-toggle-group">
-                    <button type="button" class="unit-btn ${currentWeightUnit === 'g' ? 'active' : ''}" id="pop-unit-g" aria-pressed="${currentWeightUnit === 'g' ? 'true' : 'false'}">g</button>
-                    <button type="button" class="unit-btn ${currentWeightUnit === 'oz' ? 'active' : ''}" id="pop-unit-oz" aria-pressed="${currentWeightUnit === 'oz' ? 'true' : 'false'}">oz</button>
-                  </div>
-                </div>
-                <input type="range" id="weight-slider" min="0" max="2000" step="1" value="${displayWeight}" style="accent-color: var(--accent, #06b6d4); cursor: pointer;">
-                <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-tertiary, #64748b);">
-                  <span>0</span>
-                  <span>1000</span>
-                  <span>2000</span>
-                </div>
-              </div>
+          <!-- 6. Counts As Segmented Control -->
+          <div class="field-group">
+            <div class="field-label">Counts As</div>
+            <div class="weight-type-grid" role="group" aria-label="Weight type">
+              <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
+              <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
+              <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
             </div>
           </div>
 
-          <!-- 4. Counts As Segmented Control -->
-          <div class="weight-type-grid" role="group" aria-label="Weight type">
-            <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
-            <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
-            <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
-          </div>
-
-          <!-- 5. Advanced / Optional Specs Drawer Toggle -->
+          <!-- 7. Advanced / Optional Specs Drawer Toggle -->
           <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
-            <span id="adv-toggle-text">✨ Optional Specs (Temp, Activity, Tags, Notes)</span>
+            <span id="adv-toggle-text">✨ Optional Specs</span>
+            <span class="adv-toggle-badges" id="adv-toggle-badges" aria-hidden="true" hidden></span>
             <span id="adv-toggle-arrow" aria-hidden="true">▼</span>
           </button>
 
@@ -1583,7 +2089,7 @@
             <div class="field-group">
               <div class="field-label">Best For Temp <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
                 <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24);">🔥 &gt;18º</button>
                 <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}" style="background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24);">☀️ 15–18°C</button>
                 <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399);">🍃 12–15°C</button>
@@ -1599,11 +2105,7 @@
             <div class="field-group">
               <div class="field-label">Best For Activity <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="activity-pills-row" role="group" aria-label="Best for activity">
-                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('any') ? 'active' : ''}" data-act="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('any') ? 'true' : 'false'}">🌟 Any Activity</button>
-                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('hiking') ? 'active' : ''}" data-act="hiking" data-multi-val="hiking" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('hiking') ? 'true' : 'false'}">🏔️ Hiking</button>
-                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('walk') ? 'active' : ''}" data-act="walk" data-multi-val="walk" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('walk') ? 'true' : 'false'}">🚶 Walk</button>
-                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('cycling') ? 'active' : ''}" data-act="cycling" data-multi-val="cycling" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('cycling') ? 'true' : 'false'}">🚴 Cycling</button>
-                <button type="button" class="act-pill ${window.globalSplitGearMultiValue(currentBestForActivity).includes('running') ? 'active' : ''}" data-act="running" data-multi-val="running" aria-pressed="${window.globalSplitGearMultiValue(currentBestForActivity).includes('running') ? 'true' : 'false'}">🏃 Running</button>
+                ${activityPillsHtml}
               </div>
             </div>
 
@@ -1620,7 +2122,7 @@
             <!-- Notes -->
             <div class="field-group">
               <div class="field-label">Notes & Specs</div>
-              <input type="text" class="std-input" id="edit-gear-desc" placeholder="R-value 4.5, includes pump sack and repair kit" value="${currentDesc.replace(/"/g, '&quot;')}" style="font-size: 12px;">
+              <textarea class="std-input emc-notes-input" id="edit-gear-desc" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
             </div>
 
           </div>
@@ -1628,6 +2130,7 @@
 
         <!-- Footer -->
         <div class="emc-footer">
+          <button type="button" id="edit-gear-cancel-btn" class="btn-ghost">Cancel</button>
           <button type="button" id="edit-gear-save-btn" class="btn-primary">
             <span id="edit-gear-save-label">💾 ${(itemData.name || itemData.item) && !_forceCreate ? 'Save Changes' : 'Create Item'}</span>
           </button>
@@ -1644,7 +2147,12 @@
       id: 'gear-edit-modal-overlay',
       icon: '✨',
       title: __gearEditTitle,
-      fullscreen: false,
+      // User request: fullscreen toggle (⛶) next to ✕. No explicit
+      // initialFullscreen so the shared modal's built-in per-id persistence
+      // (localStorage smc-fs-gear-edit-modal-overlay: set on toggle, removed
+      // on exit) drives the open state — the dialog reopens in the user's
+      // last-preferred mode, defaulting to the wider normal size below.
+      fullscreen: true,
       bodyHtml: bodyHtml
     });
 
@@ -1656,6 +2164,7 @@
       const popover = topDoc.getElementById(popoverId);
       if (!popover) return;
       const isCurrentlyOpen = popover.classList.contains('open');
+      const anchor = popover.closest('.popover-anchor');
 
       topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
       topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
@@ -1663,37 +2172,100 @@
 
       if (!isCurrentlyOpen) {
         popover.classList.add('open');
-        const anchor = popover.closest('.popover-anchor');
         if (anchor) anchor.style.zIndex = '1000';
         const trigger = anchor ? anchor.querySelector('[aria-haspopup]') : null;
         if (trigger) trigger.setAttribute('aria-expanded', 'true');
         const input = popover.querySelector('input');
         if (input) setTimeout(() => input.focus(), 50);
+      } else if (anchor) {
+        // Closed via ✕ / Done / Enter — hand focus back to the trigger so a
+        // keyboard user isn't left stranded after confirming (audit #8).
+        const trigger = anchor.querySelector('[aria-haspopup]');
+        if (trigger && typeof trigger.focus === 'function') trigger.focus();
       }
     };
 
-    const avatarBtn = topDoc.getElementById('avatar-btn');
-    if (avatarBtn) avatarBtn.addEventListener('click', (e) => togglePopover('img-popover', e));
+    // Live preview inside the Item Photo URL popover: render the image as
+    // soon as the URL is a direct image (reuses the avatar's displayability
+    // rule so photo-search pages never show a broken glyph), with empty /
+    // error / search-page states. Called on open and on every input change.
+    // A token guards against out-of-order loads (fast typing) so a slower
+    // older probe can never overwrite a newer preview.
+    let imgPreviewToken = 0;
+    const renderImgPreview = () => {
+      const box = topDoc.getElementById('popover-img-preview');
+      const input = topDoc.getElementById('popover-img-url');
+      if (!box || !input) return;
+      const img = topDoc.getElementById('popover-img-preview-img');
+      const err = topDoc.getElementById('popover-img-preview-err');
+      const hint = topDoc.getElementById('popover-img-preview-hint');
+      const raw = String(input.value || '').trim();
+      if (!raw) { box.hidden = true; return; }
+      box.hidden = false;
+      const url = window.globalDisplayablePhotoUrl(raw);
+      const isSearch = !url;
+      if (hint) hint.hidden = !isSearch;
+      if (err) err.hidden = true;
+      if (img) img.hidden = true;
+      if (isSearch) {
+        if (img) img.removeAttribute('src');
+        return;
+      }
+      if (!img) return;
+      // Probe with a detached Image first so broken URLs show the error line
+      // instead of a broken-image glyph. Only the latest probe may update the
+      // preview (token check) — older loads resolving late are ignored.
+      const token = ++imgPreviewToken;
+      const probe = new Image();
+      probe.onload = () => {
+        if (token !== imgPreviewToken) return;
+        img.src = probe.src;
+        img.hidden = false;
+      };
+      probe.onerror = () => {
+        if (token !== imgPreviewToken) return;
+        if (img) img.removeAttribute('src');
+        if (err) err.hidden = false;
+      };
+      probe.src = url;
+    };
 
+    const avatarBtn = topDoc.getElementById('avatar-btn');
+    if (avatarBtn) avatarBtn.addEventListener('click', (e) => {
+      togglePopover('img-popover', e);
+      // Opening with an already-entered URL should preview it immediately.
+      renderImgPreview();
+    });
+
+    // Product Link popover: the "Visit product page ↗" button appears only
+    // while the URL is valid (globalValidProductUrl normalizes http(s));
+    // clicking opens it in a new tab with noopener/noreferrer (user URL).
+    const syncUrlVisitButton = () => {
+      const btn = topDoc.getElementById('url-visit-btn');
+      if (!btn) return;
+      const hiddenUrl = topDoc.getElementById('edit-gear-url');
+      const valid = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
+      btn.hidden = !valid;
+    };
+    const urlVisitBtn = topDoc.getElementById('url-visit-btn');
+    if (urlVisitBtn) {
+      urlVisitBtn.addEventListener('click', () => {
+        const hiddenUrl = topDoc.getElementById('edit-gear-url');
+        const valid = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
+        if (valid && typeof window.open === 'function') window.open(valid, '_blank', 'noopener,noreferrer');
+      });
+    }
+
+    // The chip ALWAYS opens the URL editor popover; the ↗ open action lives
+    // on the popover's "Visit product page" button (valid URLs only). The
+    // ✎ edit button was removed — the single chip keeps the row clean.
     const urlChipBtn = topDoc.getElementById('url-chip-btn');
     if (urlChipBtn) {
       urlChipBtn.addEventListener('click', (e) => {
-        const hiddenUrl = topDoc.getElementById('edit-gear-url');
-        const validUrl = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
-        if (validUrl) {
-          // Valid product link → the chip is a real link: open it in a new
-          // tab with noopener/noreferrer (user-controlled URL — never
-          // same-window navigation). Editing stays on the ✎ button.
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof window.open === 'function') window.open(validUrl, '_blank', 'noopener,noreferrer');
-          return;
-        }
         togglePopover('url-popover', e);
+        syncUrlVisitButton();
       });
     }
-    const urlEditBtn = topDoc.getElementById('url-edit-btn');
-    if (urlEditBtn) urlEditBtn.addEventListener('click', (e) => togglePopover('url-popover', e));
 
     const weightChip = topDoc.getElementById('weight-chip');
     if (weightChip) weightChip.addEventListener('click', (e) => togglePopover('weight-popover', e));
@@ -1710,12 +2282,19 @@
     // on open. The <html> element's dataset survives across dialog opens
     // AND across iframe-srcdoc recreation (globalShowWebAppModal).
     const topDocEl = topDoc.documentElement;
-    const _closeOpenPopovers = () => {
+    const _closeOpenPopovers = (restoreFocus) => {
       const openPop = topDoc.querySelector('.popover-box.open');
       if (!openPop) return;
+      const anchor = openPop.closest('.popover-anchor');
       openPop.classList.remove('open');
       topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
       topDoc.querySelectorAll('[aria-expanded][aria-haspopup]').forEach(el => el.setAttribute('aria-expanded', 'false'));
+      // Focus restore (audit #8): Escape passes true; outside-mousedown skips
+      // it because the clicked element takes focus naturally.
+      if (restoreFocus && anchor) {
+        const trigger = anchor.querySelector('[aria-haspopup]');
+        if (trigger && typeof trigger.focus === 'function') trigger.focus();
+      }
     };
     if (topDocEl && !topDocEl.dataset.editDialogPopoverWired) {
       topDocEl.dataset.editDialogPopoverWired = '1';
@@ -1727,13 +2306,7 @@
         if (e.key !== 'Escape') return;
         const openPop = topDoc.querySelector('.popover-box.open');
         if (!openPop) return;
-        const anchor = openPop.closest('.popover-anchor');
-        _closeOpenPopovers();
-        const trigger = anchor ? anchor.querySelector('[aria-haspopup]') : null;
-        if (trigger) {
-          trigger.setAttribute('aria-expanded', 'false');
-          trigger.focus();
-        }
+        _closeOpenPopovers(true);
       });
     }
 
@@ -1744,6 +2317,59 @@
       });
     });
 
+    // Upload a photo from the device, or paste one onto the URL input: both
+    // produce a downscaled JPEG thumbnail (max 320px) so the stored data URL
+    // stays a few KB instead of the full original photo (audit #7).
+    const handleImageFile = (file) => {
+      if (!file || !/^image\//.test(file.type || '')) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Choose an image file (JPG / PNG).', 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imgEl = topDoc.createElement('img');
+        imgEl.onload = () => {
+          try {
+            const MAX = 320;
+            const scale = Math.min(1, MAX / Math.max(imgEl.width || 1, imgEl.height || 1));
+            const canvas = topDoc.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((imgEl.width || 1) * scale));
+            canvas.height = Math.max(1, Math.round((imgEl.height || 1) * scale));
+            const ctx = canvas.getContext('2d');
+            if (ctx) ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+            const thumb = canvas.toDataURL('image/jpeg', 0.82);
+            const input = topDoc.getElementById('popover-img-url');
+            const hiddenImg = topDoc.getElementById('edit-gear-img');
+            if (input) input.value = thumb;
+            if (hiddenImg) hiddenImg.value = thumb;
+            window.globalApplyAvatarPreview(thumb);
+            renderImgPreview();
+            window._gearFieldsTouched = true;
+          } catch (err) {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't process that image.", 'error');
+          }
+        };
+        imgEl.onerror = () => {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't read that image file.", 'error');
+        };
+        imgEl.src = String(reader.result || '');
+      };
+      reader.onerror = () => {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't read that image file.", 'error');
+      };
+      reader.readAsDataURL(file);
+    };
+    const imgUploadBtn = topDoc.getElementById('img-upload-btn');
+    const imgUploadInput = topDoc.getElementById('img-upload-input');
+    if (imgUploadBtn && imgUploadInput) {
+      imgUploadBtn.addEventListener('click', () => imgUploadInput.click());
+      imgUploadInput.addEventListener('change', () => {
+        const f = imgUploadInput.files && imgUploadInput.files[0];
+        if (f) handleImageFile(f);
+        imgUploadInput.value = '';
+      });
+    }
+
     const popoverImgUrl = topDoc.getElementById('popover-img-url');
     if (popoverImgUrl) {
       popoverImgUrl.addEventListener('input', (e) => {
@@ -1751,7 +2377,20 @@
         const hiddenImg = topDoc.getElementById('edit-gear-img');
         if (hiddenImg) hiddenImg.value = url;
         window.globalApplyAvatarPreview(url);
+        renderImgPreview();
         window._gearFieldsTouched = true;
+      });
+      // Paste an image straight onto the URL input (audit #7).
+      popoverImgUrl.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf('image/') === 0) {
+            const f = items[i].getAsFile ? items[i].getAsFile() : null;
+            if (f) { e.preventDefault(); handleImageFile(f); }
+            return;
+          }
+        }
       });
     }
 
@@ -1762,76 +2401,122 @@
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
         if (hiddenUrl) hiddenUrl.value = url;
         window.globalSyncUrlChipState(url);
+        syncUrlVisitButton();
         window._gearFieldsTouched = true;
       });
     }
 
-    const popoverWeightInput = topDoc.getElementById('popover-weight-input');
-    const weightSlider = topDoc.getElementById('weight-slider');
-    const displayVal = topDoc.getElementById('weight-display-val');
+    // Weight · powered by the canonical TripWeightPicker (unitSystem 'g'):
+    // slider 0–5000 g (min/max set at the call site so small items stay
+    // fine-tunable; the 5-tick ruler shows the 0/2.5/5 range), no presets,
+    // API boundary GRAMS. Units come from Preferences ONLY — no inline g/oz
+    // toggle (user request); the picker resolves its display unit from the
+    // stored preference, and the chip captures the same value once at open
+    // (_gearWeightUnit), so the two can never disagree. The hidden field
+    // ALWAYS stores grams (the save path reads grams directly). The picker
+    // HTML is part of bodyHtml above; it is (re)initialized here on every
+    // dialog open.
+    _gearWeightUnit = currentWeightUnit;
     const hiddenWeight = topDoc.getElementById('edit-gear-weight');
-
-    if (popoverWeightInput) {
-      popoverWeightInput.addEventListener('input', (e) => {
-        const val = e.target.value;
-        if (displayVal) displayVal.innerText = val || '0';
-        if (weightSlider) weightSlider.value = val || 0;
-        if (hiddenWeight) hiddenWeight.value = val || 0;
-        window._gearFieldsTouched = true;
-      });
-    }
-
-    if (weightSlider) {
-      weightSlider.addEventListener('input', (e) => {
-        const val = e.target.value;
-        if (displayVal) displayVal.innerText = val;
-        if (popoverWeightInput) popoverWeightInput.value = val;
-        if (hiddenWeight) hiddenWeight.value = val;
-        window._gearFieldsTouched = true;
-      });
-    }
-
-    const btnG = topDoc.getElementById('pop-unit-g');
-    const btnOz = topDoc.getElementById('pop-unit-oz');
-    const displayUnit = topDoc.getElementById('weight-display-unit');
-    const setUnit = (unit) => {
-      if (displayUnit) displayUnit.innerText = unit;
-      if (btnG) { btnG.classList.toggle('active', unit === 'g'); btnG.setAttribute('aria-pressed', unit === 'g' ? 'true' : 'false'); }
-      if (btnOz) { btnOz.classList.toggle('active', unit === 'oz'); btnOz.setAttribute('aria-pressed', unit === 'oz' ? 'true' : 'false'); }
+    const weightValEl = topDoc.getElementById('weight-display-val');
+    const weightUnitEl = topDoc.getElementById('weight-display-unit');
+    const syncGearWeightChip = (grams, markTouched) => {
+      const unit = _gearWeightUnit;
+      const display = unit === 'oz' ? parseFloat((grams * 0.035274).toFixed(2)) : grams;
+      if (hiddenWeight) hiddenWeight.value = String(grams); // grams, always
+      if (weightValEl) weightValEl.innerText = String(display);
+      if (weightUnitEl) weightUnitEl.innerText = unit;
       if (window._editingGearItemData) window._editingGearItemData.unit = unit;
-      window._gearFieldsTouched = true;
+      if (markTouched) window._gearFieldsTouched = true;
     };
-    if (btnG) btnG.addEventListener('click', () => setUnit('g'));
-    if (btnOz) btnOz.addEventListener('click', () => setUnit('oz'));
+    if (typeof window.globalInitTripWeightPicker === 'function') {
+      _gearWeightPickerApi = window.globalInitTripWeightPicker('gew', {
+        onChange: (grams) => syncGearWeightChip(grams, true)
+      }, { initial: currentWeight, unitSystem: 'g', doc: topDoc });
+      syncGearWeightChip(_gearWeightPickerApi.getValue(), false);
+    } else {
+      syncGearWeightChip(parseFloat(hiddenWeight ? hiddenWeight.value : 0) || 0, false);
+    }
+
+    // Live rebuild of the subcategory row for the FIRST active main category
+    // (reads the hidden inputs, so it is safe to call after every toggle).
+    const renderSubRow = () => {
+      const subRow = topDoc.getElementById('categorySubRow');
+      if (!subRow) return;
+      const catInput = topDoc.getElementById('edit-gear-category');
+      const subInput = topDoc.getElementById('edit-gear-subcategory');
+      const cats = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
+      const activeMain = mainCats.find(c => cats.includes(c.id)) || null;
+      const tokens = window.globalSplitGearMultiValue(subInput ? subInput.value : '');
+      const parts = subRowPartsFor(activeMain, tokens);
+      subRow.innerHTML = parts.html;
+      // subRowPartsFor auto-selects the first sub when a selected main has
+      // none stored — persist that token so the save path agrees.
+      if (subInput && parts.autoToken && tokens.indexOf(parts.autoToken) === -1) {
+        tokens.push(parts.autoToken);
+        subInput.value = tokens.join(';');
+      }
+      subRow.hidden = !activeMain;
+    };
 
     topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(pill => {
       pill.addEventListener('click', () => {
         const catName = pill.getAttribute('data-cat');
         const catInput = topDoc.getElementById('edit-gear-category');
         const groupEl = topDoc.querySelector('.category-pills-row');
+        // At-least-one-main rule: never allow the LAST active main category
+        // to be deselected (the form always has >= 1 main category).
+        const activeBefore = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
+        if (activeBefore.length === 1 && activeBefore.includes(catName)) return;
         if (groupEl) window.globalToggleGearMultiPill(groupEl, catName, catInput);
+        // Prune subcategory tokens that belong to now-deselected parents so
+        // stale 'Parent>Sub' pairs never persist.
+        const subInput = topDoc.getElementById('edit-gear-subcategory');
+        if (subInput) {
+          const activeNow = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
+          const tokens = window.globalSplitGearMultiValue(subInput.value);
+          subInput.value = tokens.filter(t => activeNow.some(c => t.indexOf(c + '>') === 0)).join(';');
+        }
         window._gearFieldsTouched = true;
         window._gearManualCategory = true;
         window.globalRenderEditGearTagSuggestions();
-        // Show subcategories for the active main category
-        const subRow = topDoc.getElementById('categorySubRow');
-        if (!subRow) return;
-        const isNowActive = pill.classList.contains('active');
-        if (isNowActive) {
-          const mainCat = mainCats.find(c => c.id === catName);
-          if (mainCat && mainCat.subs && mainCat.subs.length) {
-            subRow.innerHTML = mainCat.subs.map(sub =>
-              `<button type="button" class="sub-pill" data-sub="${sub.id}" data-parent="${mainCat.id}">${sub.label}</button>`
-            ).join('');
-            subRow.hidden = false;
-          } else {
-            subRow.hidden = true;
-          }
-        } else {
-          subRow.hidden = true;
-        }
+        // Rebuild the subcategory row for the (new) first active main
+        // category: stored tokens restore the selection, otherwise the first
+        // sub is auto-selected. A main category WITHOUT subcategories shows
+        // a clear placeholder instead of stale pills.
+        renderSubRow();
       });
     });
+
+    // Sub-pill clicks are DELEGATED on the row because renderSubRow()
+    // rebuilds its innerHTML on every main-category change.
+    const categorySubRowEl = topDoc.getElementById('categorySubRow');
+    if (categorySubRowEl) {
+      categorySubRowEl.addEventListener('click', (e) => {
+        const pill = e.target && e.target.closest ? e.target.closest('.sub-pill') : null;
+        if (!pill) return;
+        const subInput = topDoc.getElementById('edit-gear-subcategory');
+        if (!subInput) return;
+        const parent = pill.getAttribute('data-parent');
+        const sub = pill.getAttribute('data-sub');
+        const tokens = window.globalSplitGearMultiValue(subInput.value);
+        const token = subTokenOf(parent, sub);
+        const parentActiveCount = tokens.filter(t => t.indexOf(parent + '>') === 0).length;
+        if (pill.classList.contains('active')) {
+          // At-least-one-sub rule: never deselect the last active sub of a
+          // selected main category.
+          if (parentActiveCount <= 1) return;
+          const at = tokens.indexOf(token);
+          if (at !== -1) tokens.splice(at, 1);
+        } else {
+          tokens.push(token);
+        }
+        subInput.value = tokens.join(';');
+        pill.classList.toggle('active', tokens.includes(token));
+        pill.setAttribute('aria-pressed', tokens.includes(token) ? 'true' : 'false');
+        window._gearFieldsTouched = true;
+      });
+    }
 
     topDoc.querySelectorAll('.category-sub-row .sub-pill').forEach(pill => {
       pill.addEventListener('click', () => {
@@ -1861,6 +2546,7 @@
         const tempInput = topDoc.getElementById('edit-gear-best-temp');
         const groupEl = topDoc.querySelector('.temp-pills-grid');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, tempVal, tempInput);
+        window.globalSyncEditGearAdvBadges();
         window._gearFieldsTouched = true;
       });
     });
@@ -1871,6 +2557,7 @@
         const actInput = topDoc.getElementById('edit-gear-best-activity');
         const groupEl = topDoc.querySelector('.activity-pills-row');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, actVal, actInput);
+        window.globalSyncEditGearAdvBadges();
         window._gearFieldsTouched = true;
       });
     });
@@ -1910,6 +2597,45 @@
     const saveBtnEl = topDoc.getElementById('edit-gear-save-btn');
     if (saveBtnEl) saveBtnEl.addEventListener('click', () => window.globalSaveGearEdit());
 
+    // Explicit Cancel (audit #3): untouched form closes directly; once the
+    // user edited anything, a discard confirm guards against data loss. The
+    // shared modal's ✕ / Esc / backdrop keep their standard behavior (the
+    // shared-modal core owns those close paths).
+    const cancelBtnEl = topDoc.getElementById('edit-gear-cancel-btn');
+    if (cancelBtnEl) {
+      cancelBtnEl.addEventListener('click', () => {
+        if (!window._gearFieldsTouched) { window.globalCloseEditGearModal(); return; }
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: 'Discard changes?',
+            message: 'You have unsaved changes to this gear item. Discard them?',
+            confirmLabel: 'Discard',
+            cancelLabel: 'Keep editing',
+            onConfirm: () => window.globalCloseEditGearModal()
+          });
+        } else {
+          window.globalCloseEditGearModal();
+        }
+      });
+    }
+
+    const notesInputEl = topDoc.getElementById('edit-gear-desc');
+    if (notesInputEl) {
+      // Auto-grow the notes textarea (audit #4): fit content up to the CSS
+      // cap, then scroll. Runs on input and once at open for pre-filled
+      // values (edit mode).
+      const growNotes = () => {
+        notesInputEl.style.height = 'auto';
+        notesInputEl.style.height = Math.min(notesInputEl.scrollHeight, 130) + 'px';
+      };
+      notesInputEl.addEventListener('input', () => {
+        window._gearFieldsTouched = true;
+        window.globalSyncEditGearAdvBadges();
+        growNotes();
+      });
+      growNotes();
+    }
+
     // Tags: the inline input is wired here (no inline onkeydown handler).
     const tagInputEl = topDoc.getElementById('edit-gear-tag-input');
     if (tagInputEl) {
@@ -1927,6 +2653,16 @@
       form.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
           if (e.target.classList.contains('tag-inline-input')) return;
+          // Enter inside a popover (photo URL / product link / weight)
+          // CONFIRMS that popover instead of submitting the whole item —
+          // the values already apply live, so closing == confirming
+          // (audit #1). togglePopover also restores focus to the trigger.
+          const inPopover = e.target.closest ? e.target.closest('.popover-box') : null;
+          if (inPopover) {
+            e.preventDefault();
+            togglePopover(inPopover.id, e);
+            return;
+          }
           e.preventDefault();
           window.globalSaveGearEdit();
         }
@@ -1973,6 +2709,9 @@
 
     window.globalRenderEditGearTags();
     window.globalRenderEditGearTagSuggestions();
+    // Initial badge state (edit mode: pre-filled temp/activity/tags/notes) is
+    // covered by the globalSyncEditGearAdvBadges() call inside the tag
+    // renderer above — it reads all four sections, not just tags.
     window.globalUpdateEditGearSaveButton();
 
     setTimeout(() => {
@@ -1988,6 +2727,10 @@
   };
 
   window.globalCloseEditGearModal = function () {
+    if (_gearWeightPickerApi && typeof _gearWeightPickerApi.destroy === 'function') {
+      _gearWeightPickerApi.destroy();
+      _gearWeightPickerApi = null;
+    }
     window.globalCloseSharedModal('gear-edit-modal-overlay');
   };
 
@@ -2034,12 +2777,12 @@
     const url = topDoc.getElementById('edit-gear-url')?.value || '';
     const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
     const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage?.agm?.getWeightUnit?.()) || 'g';
     const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type')?.value || '0', 10);
 
     const updatedItem = {
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
       category: topDoc.getElementById('edit-gear-category')?.value || '',
+      subcategory: topDoc.getElementById('edit-gear-subcategory')?.value || '',
       description: topDoc.getElementById('edit-gear-desc')?.value || '',
       imageUrl: topDoc.getElementById('edit-gear-img')?.value || '',
       item: topDoc.getElementById('edit-gear-name')?.value || '',
@@ -2052,10 +2795,12 @@
       url: url,
       bestForTemp: bestForTemp,
       bestForActivity: bestForActivity,
-      weight: currentWeightUnit === 'oz'
-        ? parseFloat((parseFloat(topDoc.getElementById('edit-gear-weight')?.value || 0) / 0.035274).toFixed(1))
-        : parseFloat(topDoc.getElementById('edit-gear-weight')?.value || 0),
-      tags: window._editingGearItemData?.tags || []
+      // edit-gear-weight always stores GRAMS (syncGearWeightChip writes the
+      // internal unit regardless of the display unit), so no conversion here.
+      weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value || 0) || 0,
+      // Normalize once more at the boundary so a legacy loaded item can never
+      // persist duplicates even if an early flow bypassed the open hook.
+      tags: _normalizeGearTags(window._editingGearItemData && window._editingGearItemData.tags),
     };
 
     const restoreSaveButton = () => {

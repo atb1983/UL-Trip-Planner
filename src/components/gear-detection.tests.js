@@ -103,7 +103,21 @@ function run() {
     assert.equal(det.detect('Titanium Spork').brand, null, 'Titanium is not guessed as a brand');
   }
 
-  console.log('gear-detection.tests.js: 42 assertions passed');
+  // ── 6. Subcategory parity (Auto-Fill must pick the dialog's sub) ────
+  {
+    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').subCategory, 'Tent', 'tent → Sleep>Tent');
+    assert.equal(det.detect('Zpacks Duplex Tent').subCategory, 'Tent', 'duplex → Sleep>Tent');
+    assert.equal(det.detect('Therm-a-Rest NeoAir XLite NXT').subCategory, 'Pad', 'pad → Sleep>Pad');
+    assert.equal(det.detect('Enlightened Equipment Revelation Quilt').subCategory, 'Bag', 'quilt → Sleep>Bag');
+    assert.equal(det.detect('Patagonia Nano Puff Jacket').subCategory, 'Active Layer', 'puff jacket → Clothing>Active Layer');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Nutrition>Filter');
+    assert.equal(det.detect('Nitecore NU25 Headlamp').subCategory, 'Headlamp', 'headlamp → Essentials>Headlamp');
+    assert.equal(det.detect('Garmin inReach Mini 2').subCategory, 'Navigation', 'inReach → Essentials>Navigation');
+    // No matching sub in the dialog taxonomy → empty (Auto-Fill skips the row).
+    assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, '', 'backpack has no Essentials sub');
+  }
+
+  console.log('gear-detection.tests.js: 51 assertions passed');
 }
 
 if (require.main === module) run();

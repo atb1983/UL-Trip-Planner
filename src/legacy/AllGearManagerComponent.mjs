@@ -1028,7 +1028,7 @@ if (typeof window !== 'undefined') {
     }
   };
 
-  window._confirmDeleteGearItem = function(itemId) {
+  window._confirmDeleteGearItem = function(itemId, btnEl, event) {
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
       window.globalShowDeleteConfirmModal({
         title: 'Delete Gear Item',
@@ -1036,7 +1036,7 @@ if (typeof window !== 'undefined') {
         confirmLabel: 'Delete',
         onConfirm: function() {
           if (typeof window.globalDeleteGearItem === 'function') {
-            window.globalDeleteGearItem(itemId);
+            window.globalDeleteGearItem(itemId, btnEl, event);
           }
         }
       });
@@ -1044,7 +1044,7 @@ if (typeof window !== 'undefined') {
     }
     // Fallback: direct execution when modal isn't available
     if (typeof window.globalDeleteGearItem === 'function') {
-      window.globalDeleteGearItem(itemId);
+      window.globalDeleteGearItem(itemId, btnEl, event);
     }
   };
 }

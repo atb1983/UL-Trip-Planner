@@ -38,7 +38,10 @@ function loadDialog() {
     globalShowSharedModal: () => {},
   };
   window.window = window;
-  const sandbox = { window, console, document: fakeDoc, localStorage: undefined, Storage: undefined };
+  // No-op timer stubs: globalShowEditGearModal defers focus/mount work via
+  // setTimeout (all guarded by `if (input)` in the dialog, null in this
+  // sandbox), and no-op timers keep the test process from lingering.
+  const sandbox = { window, console, document: fakeDoc, localStorage: undefined, Storage: undefined, setTimeout: () => {}, clearTimeout: () => {} };
   vm.createContext(sandbox);
   vm.runInContext(serviceSrc, sandbox, { filename: 'gear-detection.mjs' });
   vm.runInContext(scriptMatch[1], sandbox, { filename: 'GearEditDialog.html' });
@@ -89,32 +92,35 @@ function run() {
   // Arrays are created inside the VM (different realm) — normalize via JSON.
   const norm = (v) => JSON.parse(JSON.stringify(v));
 
+  // [name, category, subCategory, tags] — subCategory must mirror the gear
+  // dialog's taxonomy so Auto-Fill picks the exact subcategory (user request).
   const cases = [
-    ['Therm-a-Rest NeoAir XLite NXT', 'Sleep 🛌', ['sleep', 'pad']],
-    ['Nemo Tensor Insulated Pad', 'Sleep 🛌', ['sleep', 'pad']],
-    ['Sea to Summit Aeros Pillow', 'Sleep 🛌', ['sleep', 'pad']],
-    ['MSR Hubba Hubba 2 Tent', 'Sleep 🛌', ['sleep', 'shelter']],
-    ['Zpacks Duplex Tent', 'Sleep 🛌', ['sleep', 'shelter']],
-    ['Big Agnes Copper Spur HV UL2', 'Sleep 🛌', ['sleep', 'shelter']],
-    ['Enlightened Equipment Revelation Quilt', 'Sleep 🛌', ['sleep', 'insulation']],
-    ['Osprey Exos 58 Backpack', 'Essentials 🧭', ['essentials', 'carry']],
-    ['Patagonia Nano Puff Jacket', 'Clothing 🧥', ['clothing', 'insulation']],
-    ['Sawyer Squeeze Water Filter', 'Nutrition 🍳', ['nutrition', 'water']],
-    ['Soto Windmaster Stove', 'Nutrition 🍳', ['nutrition', 'kitchen']],
-    ['Sea to Summit X-Pot', 'Nutrition 🍳', ['nutrition', 'kitchen']],
-    ['Anker PowerCore 10000', 'Essentials 🧭', ['essentials', 'power']],
-    ['Goal Zero Flip 24', 'Essentials 🧭', ['essentials', 'power']],
-    ['Nitecore NU25 Headlamp', 'Essentials 🧭', ['essentials', 'power']],
-    ['Sawyer Picaridin Lotion', 'Essentials 🧭', ['essentials', 'safety']],
-    ['CuloClean Bidet', 'Essentials 🧭', ['essentials', 'safety']],
-    ['Deuce of Spades Trowel', 'Essentials 🧭', ['essentials', 'repair']],
-    ['Gossamer Gear LT5 Trekking Poles', 'Essentials 🧭', ['essentials', 'repair']],
-    ['Garmin inReach Mini 2', 'Essentials 🧭', ['essentials', 'navigation']],
-    ['Zoleo Satellite Communicator', 'Essentials 🧭', ['essentials', 'navigation']],
+    ['Therm-a-Rest NeoAir XLite NXT', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
+    ['Nemo Tensor Insulated Pad', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
+    ['Sea to Summit Aeros Pillow', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
+    ['MSR Hubba Hubba 2 Tent', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
+    ['Zpacks Duplex Tent', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
+    ['Big Agnes Copper Spur HV UL2', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
+    ['Enlightened Equipment Revelation Quilt', 'Sleep 🛌', 'Bag', ['sleep', 'insulation']],
+    ['Osprey Exos 58 Backpack', 'Essentials 🧭', '', ['essentials', 'carry']],
+    ['Patagonia Nano Puff Jacket', 'Clothing 🧥', 'Active Layer', ['clothing', 'insulation']],
+    ['Sawyer Squeeze Water Filter', 'Nutrition 🍳', 'Filter', ['nutrition', 'water']],
+    ['Soto Windmaster Stove', 'Nutrition 🍳', 'Stove', ['nutrition', 'kitchen']],
+    ['Sea to Summit X-Pot', 'Nutrition 🍳', 'Cookware', ['nutrition', 'kitchen']],
+    ['Anker PowerCore 10000', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
+    ['Goal Zero Flip 24', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
+    ['Nitecore NU25 Headlamp', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
+    ['Sawyer Picaridin Lotion', 'Essentials 🧭', 'First Aid', ['essentials', 'safety']],
+    ['CuloClean Bidet', 'Essentials 🧭', 'First Aid', ['essentials', 'safety']],
+    ['Deuce of Spades Trowel', 'Essentials 🧭', 'Repair', ['essentials', 'repair']],
+    ['Gossamer Gear LT5 Trekking Poles', 'Essentials 🧭', 'Repair', ['essentials', 'repair']],
+    ['Garmin inReach Mini 2', 'Essentials 🧭', 'Navigation', ['essentials', 'navigation']],
+    ['Zoleo Satellite Communicator', 'Essentials 🧭', 'Navigation', ['essentials', 'navigation']],
   ];
-  cases.forEach(([name, category, tags], i) => {
+  cases.forEach(([name, category, subCategory, tags], i) => {
     const r = rec(name);
     assert.equal(r.category, category, `case ${i}: ${name} → category`);
+    assert.equal(r.subCategory, subCategory, `case ${i}: ${name} → subCategory`);
     assert.deepEqual(norm(r.tags), tags, `case ${i}: ${name} → tags`);
   });
 
@@ -141,7 +147,20 @@ function run() {
     catGroup.querySelectorAll = () => [];
     const catInput = makeFieldMock();
     catInput.value = ''; // new-item default cleared by Auto-Fill
-    fakeDoc.getElementById = (id) => (id === 'edit-gear-category' ? catInput : nameInput);
+    // Subcategory row stubs: the guarded main-pill click auto-selects the
+    // FIRST sub ('Sleep 🛌>Pad'); Auto-Fill must clear it and apply the
+    // detected sub ('Sleep 🛌>Tent'). The sub-row mock needs querySelectorAll
+    // so globalToggleGearMultiPill can sync pill states in place.
+    const subRow = makeClickable();
+    subRow.querySelectorAll = () => [];
+    const subInput = makeFieldMock();
+    subInput.value = 'Sleep 🛌>Pad'; // auto-selected first sub from the main-pill click
+    fakeDoc.getElementById = (id) => {
+      if (id === 'edit-gear-category') return catInput;
+      if (id === 'edit-gear-subcategory') return subInput;
+      if (id === 'categorySubRow') return subRow;
+      return nameInput;
+    };
     fakeDoc.querySelector = (sel) => {
       if (sel.includes('.category-pills-row .cat-pill')) return catPill;
       if (sel === '.category-pills-row') return catGroup;
@@ -153,10 +172,12 @@ function run() {
     window.globalAutoRecommendGearFields(true);
     assert.equal(catPill.clicked, 1, 'category pill is clicked');
     assert.equal(wtOpt.clicked, 1, 'weight-type option is clicked');
+    assert.equal(subInput.value, 'Sleep 🛌>Tent', 'subcategory replaces the auto-selected first sub');
     assert.deepEqual(addedTags, ['sleep', 'shelter'], 'tags are added');
     assert.equal(toasts.length, 1, 'exactly one toast on explicit click');
     assert.ok(toasts[0].msg.includes('🪄 Auto-filled'), 'toast announces what was filled');
     assert.ok(toasts[0].msg.includes('Sleep 🛌'), 'toast lists the category');
+    assert.ok(toasts[0].msg.includes('Sub-category: Tent'), 'toast lists the subcategory');
     assert.equal(toasts[0].type, 'success', 'toast type is success');
   }
 
@@ -204,7 +225,12 @@ function run() {
     const catPill = makeClickable();
     window.globalShowToast = (msg, type) => toasts.push({ msg, type });
     window.globalAddEditGearTag = (t) => addedTags.push(t);
-    fakeDoc.getElementById = () => nameInput;
+    fakeDoc.getElementById = (id) => {
+      // Sub-application is not this case's focus — keep the sub ids null so
+      // the guarded sub-apply branch stays off-screen (no stray toggles).
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
+      return nameInput;
+    };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? catPill : null);
     window.globalAutoRecommendGearFields();
     assert.equal(catPill.clicked, 1, 'blur still auto-fills');
@@ -247,7 +273,11 @@ function run() {
     window.globalShowToast = (msg, type) => toasts.push({ msg, type });
     window.globalAddEditGearTag = () => true;
     window._editingGearItemData = { tags: [] };
-    fakeDoc.getElementById = () => ({ value: 'MSR Hubba Hubba 2 Tent' });
+    fakeDoc.getElementById = (id) => {
+      // Sub-application is not this case's focus — keep the sub ids null.
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
+      return { value: 'MSR Hubba Hubba 2 Tent' };
+    };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? catPill : null);
 
     window._gearManualCategory = true;   // user clicked a category pill earlier
@@ -283,6 +313,50 @@ function run() {
   }
 
   {
+    // Real tag functions (NOT stubbed): duplicates are never allowed — the
+    // dedupe is case-insensitive and every added tag is trimmed + lowercased,
+    // so Auto-Fill can never repeat a tag no matter the casing.
+    const { window } = loadDialog();
+    window._editingGearItemData = { tags: ['ultralight'] };
+    assert.equal(window.globalAddEditGearTag('ultralight'), false, 'exact duplicate is rejected');
+    assert.equal(window.globalAddEditGearTag('Ultralight'), false, 'case-variant duplicate is rejected');
+    assert.equal(window.globalAddEditGearTag('  Packable  '), true, 'new tag is added');
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)), ['ultralight', 'packable'],
+      'added tags are trimmed + lowercased');
+    assert.equal(window.globalAddEditGearTag('PACKABLE'), false, 'uppercase variant of an existing tag is rejected');
+    assert.equal(window.globalAddEditGearTag('  '), false, 'blank tag is rejected');
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)), ['ultralight', 'packable'],
+      'no duplicates accumulate');
+    // Removing a bubble normalizes the incoming text too.
+    window.globalRemoveEditGearTag('ULTRALIGHT');
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)), ['packable'],
+      'remove matches stored lowercase tags case-insensitively');
+  }
+
+  {
+    // Repeated Auto-Fill runs never repeat tags (real dedupe path through
+    // globalAddEditGearTag, not a stub).
+    const { window, fakeDoc } = loadDialog();
+    fakeDoc.getElementById = () => ({ value: 'MSR Hubba Hubba 2 Tent' });
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    window._editingGearItemData = { tags: [] };
+    window.globalShowToast = () => {};
+    window.globalAutoRecommendGearFields(true);
+    window.globalAutoRecommendGearFields(true); // second run must not duplicate
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)),
+      ['sleep', 'shelter'], 'two Auto-Fill runs produce the same unique tag set');
+  }
+
+  {
+    // Open-time normalization collapses legacy ';'-joined strings, mixed-case
+    // and duplicated entries into one clean lowercase list (user request).
+    const { window } = loadDialog();
+    window.globalShowEditGearModal({ name: 'Legacy Item', tags: 'sleep;Sleep;insulation;shelter;sleep;-' }, () => {});
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)),
+      ['sleep', 'insulation', 'shelter'], 'open path normalizes + dedupes string tags');
+  }
+
+  {
     // Rich detection extras (brand / weight / photo search / product link)
     // from the Gear Detection Service. The fake doc returns per-id field
     // mocks so the extras apply; only untouched fields are filled.
@@ -293,6 +367,8 @@ function run() {
     window.globalAddEditGearTag = () => true;
     fakeDoc.getElementById = (id) => {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
+      // Sub-application is not this case's focus — keep the sub ids null.
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
       if (!fields[id]) fields[id] = makeFieldMock();
       return fields[id];
     };
@@ -300,8 +376,9 @@ function run() {
     window.globalAutoRecommendGearFields(true);
 
     assert.equal(fields['edit-gear-brand'].value, 'Adidas', 'brand is auto-filled');
-    assert.equal(fields['edit-gear-weight'].value, '150', 'weight estimate auto-filled in g');
-    assert.equal(fields['weight-display-val'].innerText, '150', 'weight display shows the estimate');
+    assert.equal(fields['edit-gear-weight'].value, '150', 'weight estimate auto-filled in g (hidden field is always grams)');
+    assert.equal(fields['weight-display-val'].innerText, '150', 'weight chip shows the estimate (g mode)');
+    assert.equal(fields['weight-display-unit'].innerText, 'g', 'weight chip unit follows the tracked unit');
     assert.ok(fields['popover-img-url'].value.startsWith('https://www.google.com/search?q='), 'photo search URL filled');
     assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'photo URL is a Google Images search');
     assert.ok(fields['popover-prod-url'].value.startsWith('https://www.google.com/search?q='), 'product link filled');
@@ -322,6 +399,8 @@ function run() {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
       if (id === 'edit-gear-brand') return { value: 'My Own Brand' };
       if (id === 'edit-gear-weight') return { value: '320' };
+      // Sub-application is not this case's focus — keep the sub ids null.
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
       if (!fields[id]) fields[id] = makeFieldMock();
       return fields[id];
     };
