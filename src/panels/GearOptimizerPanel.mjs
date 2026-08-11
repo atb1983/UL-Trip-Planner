@@ -10,7 +10,7 @@
  *
  * Full view (fullscreen):
  *   - Panel header with 4-color gradient border, weather context, view toggle, ⋯ menu
- *   - Two tabs: 🧥 Clothing & Activities, 🛌 Sleep System (each with rule count badges)
+  *   - Two tabs: 🧥 Clothing & Activities, 🛌 Sleep (each with rule count badges)
  *   - Weather context bar with forecast pills
  *   - Filter/Group/Sort toolbar
  *   - Table View: rules table with individual clickable gear items, checkboxes, row actions
@@ -585,7 +585,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       '<button class="gop-tab' + (_activeTab === 'clothing' ? ' gop-tab-active' : '') + '" data-gop-tab="clothing">' +
       '<span class="gop-tb-ico">🧥</span>Clothing &amp; Activities<span class="gop-tb-cnt">' + cTotal + '</span></button>' +
       '<button class="gop-tab' + (_activeTab === 'sleep' ? ' gop-tab-active' : '') + '" data-gop-tab="sleep">' +
-      '<span class="gop-tb-ico">🛌</span>Sleep System<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
+      '<span class="gop-tb-ico">🛌</span>Sleep<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
       '</div>';
 
     // Weather bar

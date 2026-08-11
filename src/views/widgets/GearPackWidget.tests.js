@@ -57,9 +57,11 @@ function buildMockSlot() {
     set innerHTML(v) { this._innerHTML = String(v); },
     querySelector(sel) {
       if (sel === '.at-card') return this._card;
+      if (this._els && Object.prototype.hasOwnProperty.call(this._els, sel)) return this._els[sel];
       return null;
     },
     querySelectorAll() { return []; },
+    _els: {},
   };
   // Card node: addEventListener captures handlers; closest() walks data
   // attributes so the delegated confirm click resolves.
@@ -81,7 +83,7 @@ function buildSandbox(opts) {
   const gear = opts.gear || [
     { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
     { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-    { name: 'Quilt', category: 'Sleep System', weight: 540 },
+    { name: 'Quilt', category: 'Sleep', weight: 540 },
   ];
   const win = {
     localStorage: {
@@ -89,7 +91,7 @@ function buildSandbox(opts) {
       setItem(k, v) { storage[k] = String(v); },
       removeItem(k) { delete storage[k]; },
     },
-    lastApiResult: { totalList: gear, packedItems: {} },
+    lastApiResult: { totalList: gear, packedItems: opts.packedItems || {} },
     navigator: { language: 'en-XX' },
     addEventListener() {},
     globalFinishPacking: opts.finishPacking !== false ? function () { finishCalls.count++; } : undefined,
@@ -230,6 +232,292 @@ async function runTests() {
     const saved = JSON.parse(sb.storage['td_active_trip_confirm_state']);
     t.assert(saved && saved.packedComplete === true,
       'fallback persists packedComplete=true to td_active_trip_confirm_state');
+  });
+
+  await tester.group('Missing mandatory gear detection and recommendation', (t) => {
+    // Sandbox with missing active layer & pants & socks
+    const sbWithoutActive = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ]
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbWithoutActive.sandbox);
+    const slot1 = buildMockSlot();
+    sbWithoutActive.sandbox.window.mountGearPackWidget(slot1);
+    t.assert(slot1._innerHTML.indexOf('NOT IN CLOSET') !== -1,
+      'renders NOT IN CLOSET badge when essential clothing is missing');
+    t.assert(slot1._innerHTML.indexOf('You need to wear this') !== -1,
+      'renders active layer recommendation explaining that user needs to wear it');
+    t.assert(slot1._innerHTML.indexOf('Bottom layer required on body') !== -1,
+      'renders bottom layer (pants/shorts) mandatory warning');
+    t.assert(slot1._innerHTML.indexOf('gp-item-missing') !== -1,
+      'renders gp-item-missing element');
+
+    // Sandbox with full clothing closet
+    const sbWithFullCloset = buildSandbox({
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+        { name: 'Trail Running Shoes', category: 'Clothing', weight: 600 },
+        { name: 'Merino Wool Hiking Socks', category: 'Clothing', weight: 60 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ]
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbWithFullCloset.sandbox);
+    const slot2 = buildMockSlot();
+    sbWithFullCloset.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('NOT IN CLOSET') === -1,
+      'does NOT show missing badges when user has all essential clothing in closet');
+  });
+
+  await tester.group('Toolbar actions, Quick Add search, and Overnight trip support', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 3, nights: 2, tripType: 'overnight' })
+      },
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+        { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
+        { name: 'Merino Socks', category: 'Clothing', weight: 60 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'NeoAir XTherm Pad', category: 'Sleep', weight: 430 },
+        { name: 'Down Quilt 20F', category: 'Sleep', weight: 580 },
+        { name: 'X-Mid Pro 1 Tent', category: 'Sleep', weight: 490 }
+      ]
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // 1. Toolbar actions render
+    t.assert(slot._innerHTML.indexOf('data-gp-clear-all') !== -1, 'renders Clear packed button');
+    t.assert(slot._innerHTML.indexOf('data-gp-auto-balance') !== -1, 'renders Auto-balance button');
+
+    // 2. Quick add search bar renders
+    t.assert(slot._innerHTML.indexOf('gp-quick-add-bar') !== -1, 'renders quick add search bar');
+    t.assert(slot._innerHTML.indexOf('gp-qa-input') !== -1, 'renders quick add input field');
+
+    // 3. Overnight categories render
+    t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
+
+    // 4. Auto-balance click packs items and sets worn state
+    const card = slot._card;
+    const balanceBtn = { closest: function (sel) { return sel === '[data-gp-auto-balance]' ? { getAttribute() { return '1'; } } : null; } };
+    card.fire('click', { target: balanceBtn });
+    const packedState = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(packedState['Sun Hoody'] === true, 'auto-balance packs Sun Hoody');
+    const wornState = JSON.parse(sb.storage['td_gear_worn_state']);
+    t.assert(wornState['Sun Hoody'] === true, 'auto-balance marks Sun Hoody as worn');
+
+    // 5. Clear all button resets checklist
+    const clearBtn = { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute() { return '1'; } } : null; } };
+    card.fire('click', { target: clearBtn });
+    const clearedState = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(Object.keys(clearedState).length === 0, 'clear all sets checklist to empty');
+  });
+
+  await tester.group('V3 parity: source wiring for row actions, swap drawer, mobile summary', (t) => {
+    t.assert(/data-gp-swap=/.test(mjsSrc), 'row/detail swap buttons carry data-gp-swap');
+    t.assert(/data-gp-delete=/.test(mjsSrc), 'row/detail delete buttons carry data-gp-delete');
+    t.assert(/data-gp-detail=/.test(mjsSrc), 'row detail button carries data-gp-detail');
+    t.assert(/gp-swap-overlay/.test(mjsSrc), 'fast-swap drawer overlay markup exists');
+    t.assert(/gp-swap-opt/.test(mjsSrc), 'swap option buttons rendered');
+    t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
+    t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
+    t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
+    t.assert(/gp-pin-row--nw/.test(mjsSrc), 'no-weather pin row variant exists (scenario B)');
+    t.assert(!/gp-tap/.test(mjsSrc), 'legacy single-tap info affordance removed');
+  });
+
+  await tester.group('V3 parity: mount renders row actions, popover, drawer', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gp-row-actions') !== -1, 'renders row action group');
+    t.assert(slot._innerHTML.indexOf('data-gp-swap="Puffy Jacket"') !== -1, 'renders swap button per item');
+    t.assert(slot._innerHTML.indexOf('gp-detail-pop') !== -1, 'renders detail popover per item');
+    t.assert(slot._innerHTML.indexOf('gp-swap-overlay') !== -1, 'renders swap drawer overlay');
+    t.assert(slot._innerHTML.indexOf('data-gp-focus-qa') !== -1, 'renders group add-icon');
+    t.assert(slot._innerHTML.indexOf('gp-wx-ctx--nw') === -1, 'with draft weather, no unavailable banner');
+    // No-weather scenario B: banner + no forecast pills
+    const sb2 = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gp-wx-ctx--nw') !== -1, 'no weather → amber unavailable banner');
+    t.assert(slot2._innerHTML.indexOf('gp-fc-strip') === -1, 'no weather → forecast pills hidden');
+    t.assert(slot2._innerHTML.indexOf('gp-pin-row--nw') !== -1, 'no weather → no-auto-pins row');
+  });
+
+  await tester.group('V3 parity: delete removes item, checklist, and re-renders', (t) => {
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true, 'Rain Shell': true },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const delTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-delete]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: delTarget });
+    const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
+    t.assert(names.indexOf('Puffy Jacket') === -1, 'item removed from trip list');
+    t.assert(names.indexOf('Rain Shell') !== -1, 'other items untouched');
+    const packedItems = sb.sandbox.window.lastApiResult.packedItems;
+    t.assert(packedItems['Puffy Jacket'] === undefined, 'packed flag removed for deleted item');
+    t.assert(packedItems['Rain Shell'] === true, 'other packed flags untouched');
+    t.assert(slot._innerHTML.indexOf('Gear Pack') !== -1, 'widget re-rendered after delete');
+  });
+
+  await tester.group('V3 parity: swap opens drawer and replaces the item', (t) => {
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
+    const overlay = {
+      hidden: true,
+      querySelector: function (sel) {
+        if (sel === '[data-gp-swap-source]') return { textContent: '' };
+        if (sel === '[data-gp-swap-options]') return optBox;
+        return null;
+      },
+    };
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const swapTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-swap]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: swapTarget });
+    t.assert(overlay.hidden === false, 'swap drawer revealed');
+    const optionsHtml = overlay.querySelector('[data-gp-swap-options]').innerHTML;
+    t.assert(optionsHtml.indexOf('gp-swap-opt') !== -1, 'closet alternatives rendered');
+    t.assert(optionsHtml.indexOf('saved') !== -1 || optionsHtml.indexOf('heavier') !== -1, 'weight delta labels rendered');
+    // Pick the first option (closet fallback: Down jacket, 280g)
+    const optTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-swap-opt]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-swap-name') return 'Down jacket';
+              if (a === 'data-gp-swap-cat') return 'Clothing';
+              if (a === 'data-gp-swap-wt') return '280';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: optTarget });
+    const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
+    t.assert(names[0] === 'Down jacket', 'item replaced with chosen alternative');
+    t.assert(sb.sandbox.window.lastApiResult.totalList[0].weight === 280, 'alternative weight applied');
+    t.assert(overlay.hidden === true, 'drawer closed after swap');
+    const packedItems = sb.sandbox.window.lastApiResult.packedItems;
+    t.assert(packedItems['Down jacket'] === true, 'packed flag transferred to new item');
+    t.assert(packedItems['Puffy Jacket'] === undefined, 'old packed flag removed');
+  });
+
+  await tester.group('V3 parity: group-header ✚ opens ADD drawer and adds a closet item', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
+    const titleMock = { textContent: '' };
+    const drawerMock = { setAttribute: function () {} };
+    const srcMock = { innerHTML: '' };
+    const overlay = {
+      hidden: true,
+      querySelector: function (sel) {
+        if (sel === '[data-gp-swap-options]') return optBox;
+        if (sel === '.gp-sd-header h3') return titleMock;
+        if (sel === '.gp-swap-drawer') return drawerMock;
+        if (sel === '.gp-sd-source') return srcMock;
+        if (sel === '.gp-sd-close') return { focus: function () {} };
+        return null;
+      },
+    };
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    // ✚ on the Clothing group → ADD-mode drawer scoped to Clothing.
+    const addIcon = {
+      closest: function (sel) {
+        if (sel === '.gp-group') return { getAttribute: function () { return 'Clothing'; } };
+        return null;
+      },
+    };
+    const addTarget = {
+      closest: function (sel) { return sel === '[data-gp-focus-qa]' ? addIcon : null; },
+    };
+    card.fire('click', { target: addTarget });
+    t.assert(overlay.hidden === false, 'ADD drawer revealed by group ✚');
+    t.assert(titleMock.textContent.indexOf('Add to Clothing') !== -1, 'ADD drawer title names the category');
+    const addOptionsHtml = optBox.innerHTML;
+    t.assert(addOptionsHtml.indexOf('gp-swap-opt') !== -1, 'closet items rendered as add options');
+    // Pick the first Clothing closet item ('Down jacket', 280g, from the
+    // hardcoded closet fallback) → added to the pack, not swapped.
+    const optTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-swap-opt]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-swap-name') return 'Down jacket';
+              if (a === 'data-gp-swap-cat') return 'Clothing';
+              if (a === 'data-gp-swap-wt') return '280';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: optTarget });
+    const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
+    t.assert(names.indexOf('Down jacket') !== -1, 'chosen closet item added to pack');
+    const added = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Down jacket');
+    t.assert(added && added.weight === 280, 'added item keeps closet weight');
+    t.assert(names.indexOf('Puffy Jacket') !== -1, 'existing pack items preserved (no swap)');
+    t.assert(overlay.hidden === true, 'ADD drawer closed after picking');
+    const addedPacked = sb.sandbox.window.lastApiResult.packedItems;
+    t.assert(addedPacked && addedPacked['Down jacket'] === true, 'added item marked packed');
+  });
+
+  await tester.group('V3 parity: detail popover toggles open on ⓘ', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const popMock = { hidden: true };
+    const itemRow = { querySelector: function (sel) { return sel === '.gp-detail-pop' ? popMock : null; } };
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const detBtn = {
+      closest: function (sel) { return sel === '[data-gp-item]' ? itemRow : null; },
+    };
+    const detTarget = {
+      closest: function (sel) { return sel === '[data-gp-detail]' ? detBtn : null; },
+    };
+    card.fire('click', { target: detTarget });
+    t.assert(popMock.hidden === false, 'popover opens on detail click');
+    card.fire('click', { target: detTarget });
+    t.assert(popMock.hidden === false, 'second click keeps it open (re-assert current row)');
   });
 
   return tester.report();

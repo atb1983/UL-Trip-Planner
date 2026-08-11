@@ -1018,7 +1018,7 @@
           </div>
         </div>
 
-        <!-- ── 🧥 1. Clothing (6 items, 3 packed) ── -->
+        <!-- ── 🧥 Clothing ── -->
         <div class="gear-group" data-cat="clothing">
           <div class="group-header">
             <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">6 items</span></span>
@@ -1149,10 +1149,10 @@
           </div>
         </div>
 
-        <!-- ── 🛌 2. Sleep System (3 items, 2 packed) ── -->
+        <!-- ── 🛌 Sleep (3 items, 2 packed) ── -->
         <div class="gear-group" data-cat="sleep">
           <div class="group-header">
-            <span class="label"><span class="g-icon">🛌</span>Sleep System<span class="g-count">3 items</span></span>
+            <span class="label"><span class="g-icon">🛌</span>Sleep<span class="g-count">3 items</span></span>
             <div class="right">
               <span class="pack-btn">📦 Pack all</span>
               <span class="add-icon" title="Add item">✚</span>
@@ -1217,8 +1217,8 @@
           </div>
         </div>
 
-        <!-- ── ⛺ 3. Shelter (3 items, 3 packed) ── -->
-        <div class="gear-group" data-cat="shelter">
+        <!-- ── ⛺ Sleep — Shelter subgroup ── -->
+        <div class="gear-group" data-cat="sleep" data-subcat="shelter">
           <div class="group-header">
             <span class="label"><span class="g-icon">⛺</span>Shelter<span class="g-count">3 items</span></span>
             <div class="right">
@@ -1377,16 +1377,16 @@
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#e67e22;"></div></div>
           </div>
-          <div class="cs-row" data-cat-row="shelter">
+          <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>⛺</span> Shelter</span>
+              <span class="cs-cat-name"><span>⛺</span> Sleep — Shelter</span>
               <span class="cs-cat-wt">1,025g · 30%</span>
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:100%;background:#10b981;"></div></div>
           </div>
           <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>🛌</span> Sleep System</span>
+              <span class="cs-cat-name"><span>🛌</span> Sleep</span>
               <span class="cs-cat-wt">949g · 28%</span>
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:67%;background:#8b5cf6;"></div></div>
@@ -1484,21 +1484,15 @@
             </div>
           </div>
           <div class="group-body">
-            <div class="gear-item checked is-worn">
-              <span class="layer-strip active"></span>
+            <div class="gear-item missing-item" style="background:rgba(245,158,11,0.06);border:1px dashed rgba(245,158,11,0.35);border-radius:8px;margin:3px 4px;">
+              <span class="layer-strip active" style="background:#fdba74;"></span>
               <span class="thumb">👕</span>
-              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0" style="border:2px dashed rgba(245,158,11,0.5);display:flex;align-items:center;justify-content:center;color:#fbbf24;font-weight:900;font-size:11px;" title="Missing from closet">!</div>
               <div class="info">
-                <span class="name">Sun hoody</span>
-                <span class="sub">Active layer · Baselayer</span>
+                <span class="name">Active Baselayer / Sun Hoody <span class="badge" style="background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);font-weight:800;">⚠️ NOT IN CLOSET</span></span>
+                <span class="sub" style="color:#fbbf24;font-weight:600;">Mandatory Essential · You need to wear this</span>
               </div>
-              <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
-              <span class="weight">150g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+              <button class="missing-act-btn" style="font-size:9px;font-weight:800;color:var(--accent,#06b6d4);padding:3px 8px;border-radius:5px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.25);cursor:pointer;white-space:nowrap;">+ Add to Closet</button>
             </div>
 
             <div class="gear-item checked">
@@ -1807,16 +1801,16 @@
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#94a3b8;"></div></div>
           </div>
-          <div class="cs-row" data-cat-row="shelter">
+          <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>⛺</span> Shelter</span>
+              <span class="cs-cat-name"><span>⛺</span> Sleep — Shelter</span>
               <span class="cs-cat-wt">1,025g · 30%</span>
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:100%;background:#94a3b8;"></div></div>
           </div>
           <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>🛌</span> Sleep System</span>
+              <span class="cs-cat-name"><span>🛌</span> Sleep</span>
               <span class="cs-cat-wt">949g · 28%</span>
             </div>
             <div class="cs-bar"><div class="cs-fill" style="width:67%;background:#94a3b8;"></div></div>

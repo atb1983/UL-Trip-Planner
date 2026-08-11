@@ -2,7 +2,7 @@
  * theme.css — AUTO-GENERATED. DO NOT EDIT.
  * Source of truth: src/utils/Theme.mjs
  * Generator: scripts/build-theme-css.mjs
- * Generated: 2026-08-11T04:24:53.740Z
+ * Generated: 2026-08-11T10:30:07.777Z
  *
  * To change a token: edit src/utils/Theme.mjs, then run
  *   npm run build:theme
@@ -93,7 +93,7 @@
   --gear-nutrition-label: "🍎 Nutrition";
   --gear-sleep-color: #8b5cf6;
   --gear-sleep-alpha: 0.05;
-  --gear-sleep-label: "🛌 Sleep System";
+  --gear-sleep-label: "🛌 Sleep";
   --gear-base-color: #3498db;
   --gear-base-alpha: 0.05;
   --gear-base-label: "⚙️ Essentials";

@@ -268,9 +268,17 @@
   // ── Category icons ──────────────────────────────────────────────────
 
   var CAT_ICONS = {
-    Clothing: '🧥', 'Sleep System': '🛌', Shelter: '⛺',
-    Cook: '🍳', Hydration: '💧', Essentials: '📦', Nutrition: '🍫',
+    Clothing: '🧥', Companion: '🐕', Sleep: '🛌',
+    Nutrition: '🍳', Essentials: '🧭', Other: '📦'
   };
+
+  function _getWornState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {};
+  }
 
   function _catIcon(cat) { return CAT_ICONS[cat] || '📦'; }
 
@@ -283,65 +291,308 @@
     if (!isNaN(ppn) && ppn > 30) pc = ' gp-fc-wet';
 
     return '<div class="gp-fc-strip">' +
-      '<div class="gp-fc-pill"><span class="gp-fc-l">&#127777; Day</span><span class="gp-fc-v">' + _esc(ctx.dayTemp) + '</span></div>' +
-      '<div class="gp-fc-pill"><span class="gp-fc-l">&#127769; Night</span><span class="gp-fc-v' + nc + '">' + _esc(ctx.nightTemp) + '</span></div>' +
+      '<div class="gp-fc-pill"><span class="gp-fc-l">&#9650; Max Temp</span><span class="gp-fc-v">' + _esc(ctx.dayTemp) + '</span></div>' +
+      '<div class="gp-fc-pill"><span class="gp-fc-l">&#9660; Min Temp</span><span class="gp-fc-v' + nc + '">' + _esc(ctx.nightTemp) + '</span></div>' +
       '<div class="gp-fc-pill"><span class="gp-fc-l">&#128168; Wind</span><span class="gp-fc-v">' + _esc(ctx.wind) + '</span></div>' +
       '<div class="gp-fc-pill"><span class="gp-fc-l">&#127783; Precip</span><span class="gp-fc-v' + pc + '">' + _esc(ctx.precip) + '</span></div>' +
       '<div class="gp-fc-pill"><span class="gp-fc-l">&#9925; Sky</span><span class="gp-fc-v">' + _esc(ctx.sky) + '</span></div>' +
       '</div>';
   }
 
-  function _weatherContext(ctx, mustCount, autoCount) {
-    if (!ctx || !ctx.hasLive) {
-      // Show draft-based context
-      var tempLow = ctx.tempLow;
-      if (tempLow == null || isNaN(tempLow)) return '';
-      var desc = '';
-      if (tempLow < 0) desc = 'Night drops to <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong> → ';
-      else if (ctx.tempHigh != null && ctx.tempHigh > 25) desc = 'Daytime <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong> → ';
-      else if (ctx.rain != null && ctx.rain > 30) desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong> → ';
+  function _detectMissingMandatory(allItems, wxCtx) {
+    var hasActive = false;
+    var hasBottom = false;
+    var hasShoes = false;
+    var hasSocks = false;
+    var hasGloves = false;
+    var hasBeanie = false;
+    var hasInsulation = false;
+    var hasShell = false;
+    var hasPad = false;
+    var hasBag = false;
+    var hasTent = false;
 
-      var mustTxt = mustCount > 0 ? '<span class="gp-txt-must">' + mustCount + ' items flagged Must-pack</span>' : '';
-      var autoTxt = autoCount > 0 ? '<span class="gp-txt-auto">' + autoCount + ' auto-recommended</span>' : '';
-      var andTxt = (mustTxt && autoTxt) ? ' · ' : '';
+    var hasSleepContext = false;
+    var hasShelterContext = false;
 
-      return '<div class="gp-wx-ctx">' +
-        '<span class="gp-wx-ico">&#127782;</span>' +
-        '<div class="gp-wx-txt"><strong>Weather-driven recommendations</strong> · ' + desc + mustTxt + andTxt + autoTxt + '</div>' +
-        '</div>';
+    for (var i = 0; i < allItems.length; i++) {
+      var it = allItems[i];
+      if (!it) continue;
+      var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+      var lyr = _layer(it);
+
+      if (lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base') >= 0 || nm.indexOf('merino') >= 0) hasActive = true;
+      if (lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0) hasBottom = true;
+      if (lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0) hasShoes = true;
+      if (lyr.cls === 'socks' || nm.indexOf('sock') >= 0) hasSocks = true;
+      if (lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0) hasGloves = true;
+      if (nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0) hasBeanie = true;
+      if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
+      if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
+      if (lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0) { hasPad = true; hasSleepContext = true; }
+      if (lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0) { hasBag = true; hasSleepContext = true; }
+      if (lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0) { hasTent = true; hasShelterContext = true; }
+      if (nm.indexOf('sleep') >= 0) hasSleepContext = true;
+      if (nm.indexOf('shelter') >= 0) hasShelterContext = true;
     }
-    return '';
+
+    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
+    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
+    var isCold = tempLow != null && tempLow <= 5;
+    var isCool = tempLow != null && tempLow <= 12;
+    var isWet = (wxCtx && wxCtx.rain != null && wxCtx.rain > 20) || (tempLow != null && tempLow <= 8 && wxCtx && wxCtx.rain != null && wxCtx.rain > 10);
+
+    var missing = [];
+
+    // ── 🧥 CLOTHING CATEGORY ──────────────────────────────────────────
+
+    // 1. Active Baselayer (Always Mandatory on body)
+    if (!hasActive) {
+      missing.push({
+        _name: 'Active Baselayer / Sun Hoody',
+        name: 'Active Baselayer / Sun Hoody',
+        category: 'Clothing',
+        _reason: 'Mandatory Essential · You need to wear this',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '👕',
+        _layer: LAYERS.active
+      });
+    }
+
+    // 2. Bottom Layer / Hiking Pants (Always Mandatory on body)
+    if (!hasBottom) {
+      missing.push({
+        _name: 'Hiking Pants / Shorts',
+        name: 'Hiking Pants / Shorts',
+        category: 'Clothing',
+        _reason: 'Mandatory Essential · Bottom layer required on body',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '👖',
+        _layer: LAYERS.bottom
+      });
+    }
+
+    // 3. Footwear / Trail Shoes (Always Mandatory)
+    if (!hasShoes) {
+      missing.push({
+        _name: 'Trail Running Shoes / Boots',
+        name: 'Trail Running Shoes / Boots',
+        category: 'Clothing',
+        _reason: 'Mandatory Essential · Trail traction & foot protection',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🥾',
+        _layer: LAYERS.shoes
+      });
+    }
+
+    // 4. Hiking / Merino Socks (Mandatory in cool/winter weather or general trips)
+    if (!hasSocks && (isCool || isCold)) {
+      missing.push({
+        _name: 'Merino Wool Hiking Socks',
+        name: 'Merino Wool Hiking Socks',
+        category: 'Clothing',
+        _reason: (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🧦',
+        _layer: LAYERS.socks
+      });
+    }
+
+    // 5. Thermal Gloves / Mitts (Mandatory for sub-freezing / winter temps <= 3°C)
+    if (!hasGloves && tempLow != null && tempLow <= 3) {
+      missing.push({
+        _name: 'Thermal Gloves / Wind Mitts',
+        name: 'Thermal Gloves / Wind Mitts',
+        category: 'Clothing',
+        _reason: 'Sub-Zero Safety · Hand frostbite protection for ' + (wxCtx.nightTemp || '--'),
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🧤',
+        _layer: LAYERS.gloves
+      });
+    }
+
+    // 6. Warm Beanie / Thermal Hat (Mandatory if cold <= 5°C)
+    if (!hasBeanie && isCold) {
+      missing.push({
+        _name: 'Warm Beanie / Thermal Toque',
+        name: 'Warm Beanie / Thermal Toque',
+        category: 'Clothing',
+        _reason: 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--'),
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🧢',
+        _layer: LAYERS.accessory
+      });
+    }
+
+    // 7. Insulation Layer (Puffy / Down Jacket - Mandatory if <= 5°C or daytime <= 14°C)
+    if (!hasInsulation && (isCold || (tempHigh != null && tempHigh <= 14))) {
+      missing.push({
+        _name: 'Insulation Layer (Puffy / Down Jacket)',
+        name: 'Insulation Layer (Puffy / Down Jacket)',
+        category: 'Clothing',
+        _reason: 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🧥',
+        _layer: LAYERS.insulation
+      });
+    }
+
+    // 8. Rain Shell (Mandatory if rain > 20% or cold rain)
+    if (!hasShell && isWet) {
+      missing.push({
+        _name: 'Rain Shell (Waterproof Jacket)',
+        name: 'Rain Shell (Waterproof Jacket)',
+        category: 'Clothing',
+        _reason: 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection',
+        _isMissing: true,
+        _badgeText: '⚠️ NOT IN CLOSET',
+        _thumb: '🧥',
+        _layer: LAYERS.shell
+      });
+    }
+
+    // ── 🛌 SLEEP SYSTEM CATEGORY (If overnight/sleep gear present) ──────
+    if (hasSleepContext || hasShelterContext) {
+      // 9. Sleeping Pad (Ground insulation)
+      if (!hasPad) {
+        missing.push({
+          _name: 'Insulated Sleeping Pad',
+          name: 'Insulated Sleeping Pad',
+          category: 'Sleep',
+           _reason: 'Thermal Safety · Ground R-value insulation (ground draws 80% body heat)',
+          _isMissing: true,
+          _badgeText: '⚠️ NOT IN CLOSET',
+          _thumb: '🛌',
+          _layer: LAYERS.pad
+        });
+      }
+
+      // 10. Sleeping Bag / Down Quilt
+      if (!hasBag) {
+        missing.push({
+          _name: 'Sleeping Bag / Down Quilt',
+          name: 'Sleeping Bag / Down Quilt',
+          category: 'Sleep',
+           _reason: 'Overnight Essential · Thermal sleep envelope for ' + (wxCtx.nightTemp || '--'),
+          _isMissing: true,
+          _badgeText: '⚠️ NOT IN CLOSET',
+          _thumb: '🛌',
+          _layer: LAYERS.bag
+        });
+      }
+    }
+
+    // ── ⛺ SHELTER CATEGORY (If overnight/sleep gear present) ───────────
+    if (hasShelterContext || hasSleepContext) {
+      if (!hasTent) {
+        missing.push({
+          _name: 'Ultralight Shelter / Tent / Tarp',
+          name: 'Ultralight Shelter / Tent / Tarp',
+          category: 'Sleep',
+           _reason: 'Overnight Essential · Wind, condensation & weather protection',
+          _isMissing: true,
+          _badgeText: '⚠️ NOT IN CLOSET',
+          _thumb: '⛺',
+          _layer: LAYERS.tent
+        });
+      }
+    }
+
+    return missing;
   }
 
-  function _buildItems(categorized, packed, wxCtx) {
+  function _weatherContext(ctx, mustCount, autoCount, missingCount, hasWeather) {
+    if (!ctx) return '';
+    // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
+    // draft weather is available, surface an amber "weather unavailable"
+    // banner instead of a misleading nominal-conditions copy.
+    if (!hasWeather) {
+      return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
+        '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
+        '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; The Detailed Forecast plugin is disabled or your API key is missing. ' +
+        '<span class="gp-txt-missing">No auto-flags or weather-driven pins are applied.</span></div>' +
+        '</div>';
+    }
+    var tempLow = ctx.tempLow;
+    var tempHigh = ctx.tempHigh;
+    var desc = '';
+    if (tempLow != null && tempLow < 0) {
+      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong> triggers sub-zero rules: ';
+    } else if (tempHigh != null && tempHigh > 25) {
+      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong> triggers sun protection: ';
+    } else if (ctx.rain != null && ctx.rain > 30) {
+      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong> triggers shell precaution: ';
+    } else {
+      desc = 'Conditions nominal · ';
+    }
+
+    var parts = [];
+    if (missingCount > 0) parts.push('<span class="gp-txt-missing">' + missingCount + ' mandatory ' + (missingCount === 1 ? 'item' : 'items') + ' not in closet</span>');
+    if (mustCount > 0) parts.push('<span class="gp-txt-must">' + mustCount + ' items auto-flagged</span>');
+    if (autoCount > 0) parts.push('<span class="gp-txt-auto">' + autoCount + ' auto-recommended</span>');
+
+    return '<div class="gp-wx-ctx">' +
+      '<span class="gp-wx-ico">' + (missingCount > 0 ? '⚠️' : '🌤️') + '</span>' +
+      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + (parts.join(' · ') || 'all gear ready') + '</div>' +
+      '</div>';
+  }
+
+  function _buildItems(categorized, packed, wxCtx, missingItems) {
+    var wornState = _getWornState();
     var html = '';
     var catNames = Object.keys(categorized).sort(function (a, b) {
-      // Clothing first, then Sleep, then Shelter, then rest alphabetically
-      var order = { 'Clothing': 0, 'Sleep System': 1, Shelter: 2 };
+      var order = { 'Clothing': 0, 'Companion': 1, 'Sleep': 2, 'Nutrition': 3, 'Essentials': 4, 'Other': 99 };
       return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
     });
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
-      var items = categorized[cn];
-      if (!items || !items.length) continue;
+      var items = categorized[cn] || [];
+      var catMissing = (missingItems || []).filter(function(m) { return m.category === cn; });
+      if (!items.length && !catMissing.length) continue;
 
       var catPacked = 0;
       for (var cii = 0; cii < items.length; cii++) {
         if (packed[items[cii]._name] === true) catPacked++;
       }
-      var allDone = catPacked > 0 && catPacked === items.length;
+      var allDone = items.length > 0 && catPacked === items.length;
+      var totalDisplayCount = items.length + catMissing.length;
 
-      html += '<div class="gp-group">' +
+      html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +
           '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(cn) +
-            '<span class="gp-gcount">' + items.length + ' item' + (items.length > 1 ? 's' : '') + '</span></span>' +
+            '<span class="gp-gcount">' + totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '') + '</span></span>' +
           '<div class="gp-gright">' +
-            '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' +
+            (items.length > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
+            '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(cn) + '">&#10010;</span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
         '<div class="gp-group-body">';
+
+      // Render missing mandatory recommendations first in category
+      for (var mi = 0; mi < catMissing.length; mi++) {
+        var m = catMissing[mi];
+        html += '<div class="gp-item gp-item-missing" data-gp-missing="' + _esc(m._name) + '" data-gp-action="open-gear-closet" title="Not found in your gear closet. Click to add.">' +
+          '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
+          '<span class="gp-thumb">' + m._thumb + '</span>' +
+          '<div class="gp-cb gp-cb-missing" role="status" aria-label="Missing from closet">' +
+            '<span class="gp-cb-alert">!</span>' +
+          '</div>' +
+          '<div class="gp-info">' +
+            '<span class="gp-name">' + _esc(m._name) + ' <span class="gp-badge gp-badge-missing">' + _esc(m._badgeText) + '</span></span>' +
+            '<span class="gp-sub gp-sub-missing">' + _esc(m._reason) + '</span>' +
+          '</div>' +
+          '<span class="gp-missing-act" data-gp-action="open-gear-closet">+ Add to Closet</span>' +
+        '</div>';
+      }
 
       for (var i3 = 0; i3 < items.length; i3++) {
         var g = items[i3];
@@ -353,8 +604,15 @@
         else if (g._badge === 'auto') badgeHtml = '<span class="gp-badge gp-badge-auto">&#9889; AUTO</span>';
         var thumb = _thumb(g);
         var lyr = _layer(g);
+        var isWorn = (wornState[g._name] === true) || ((g.weightType || g.markedAsWeightType || '').toLowerCase() === 'worn');
+        var isWearable = (cn.toLowerCase().indexOf('cloth') >= 0 || lyr.cls === 'shoes' || lyr.cls === 'socks' || lyr.cls === 'active' || lyr.cls === 'bottom');
 
-        html += '<div class="gp-item' + (isPacked ? ' gp-checked' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
+        var wornBtnHtml = isWearable ?
+          '<span class="gp-worn-toggle' + (isWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(g._name) + '" title="Toggle Worn / Packed status">' +
+            (isWorn ? '👕 Worn' : '🎒 Pack') +
+          '</span>' : '';
+
+        html += '<div class="gp-item' + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
           '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
           '<span class="gp-thumb">' + thumb + '</span>' +
           '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
@@ -364,8 +622,26 @@
             '<span class="gp-name">' + _esc(g._name) + badgeHtml + '</span>' +
             '<span class="gp-sub">' + lyr.label + '</span>' +
           '</div>' +
+          wornBtnHtml +
           '<span class="gp-weight">' + wtStr + '</span>' +
-          '<span class="gp-tap">&#9432;</span>' +
+          // V3 parity (gear_pack_concept_v3.html): hover-revealed row actions —
+          // ⓘ detail (anchored popover), 🔄 swap (fast-swap drawer), ✕ remove.
+          '<span class="gp-row-actions">' +
+            '<button type="button" class="gp-ra gp-ra-detail" data-gp-detail="' + _esc(g._name) + '" title="View details" aria-label="View details for ' + _esc(g._name) + '">&#9432;</button>' +
+            '<button type="button" class="gp-ra gp-ra-swap" data-gp-swap="' + _esc(g._name) + '" title="Swap item" aria-label="Swap ' + _esc(g._name) + ' with a closet alternative">&#128260;</button>' +
+            '<button type="button" class="gp-ra gp-ra-delete" data-gp-delete="' + _esc(g._name) + '" title="Remove from pack" aria-label="Remove ' + _esc(g._name) + ' from the pack">&#10005;</button>' +
+          '</span>' +
+          '<div class="gp-detail-pop" hidden>' +
+            '<div class="gp-dp-title">' + _esc(g._name) + badgeHtml + '</div>' +
+            '<div class="gp-dp-meta">' + thumb + ' ' + _esc(lyr.label) + '</div>' +
+            '<div class="gp-dp-row"><span>Weight</span><strong>' + wtStr + '</strong></div>' +
+            (g.brand ? '<div class="gp-dp-row"><span>Brand</span><strong>' + _esc(g.brand) + '</strong></div>' : '') +
+            '<div class="gp-dp-row"><span>Category</span><strong>' + _esc(cn) + '</strong></div>' +
+            '<div class="gp-dp-actions">' +
+              '<button type="button" class="gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+              '<button type="button" class="gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>' +
+            '</div>' +
+          '</div>' +
         '</div>';
       }
 
@@ -374,15 +650,429 @@
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }
 
+  function _getAllClosetItems() {
+    var closet = [];
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length > 0) closet = all.slice();
+      }
+    } catch (_) {}
+    if (!closet.length) {
+      try {
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (raw) closet = JSON.parse(raw);
+      } catch (_) {}
+    }
+    if (!closet.length) {
+      closet = [
+        { name: 'Down jacket', category: 'Clothing', weight: 280 },
+        { name: 'Trekking poles', category: 'Essentials', weight: 420 },
+        { name: 'Water filter (Sawyer)', category: 'Cook & Hydration', weight: 85 },
+        { name: 'Headlamp (Nitecore NU25)', category: 'Essentials', weight: 45 },
+        { name: 'First aid kit', category: 'Essentials', weight: 95 },
+        { name: 'Titanium Pot 750ml', category: 'Cook', weight: 95 },
+        { name: 'DCF Tarp (8x10)', category: 'Sleep', weight: 210 },
+        { name: 'Microspikes', category: 'Clothing', weight: 220 },
+        { name: 'Polycro Groundsheet', category: 'Sleep', weight: 45 },
+        { name: 'Therm-a-Rest NeoAir XTherm', category: 'Sleep', weight: 430 },
+        { name: 'Katabatic Flex 22 Quilt', category: 'Sleep', weight: 580 }
+      ];
+    }
+    return closet;
+  }
+
+  function _buildQuickAddBar() {
+    return '<div class="gp-quick-add-bar">' +
+      '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
+      '<input type="text" class="gp-qa-input" placeholder="Quick add from gear closet\u2026" autocomplete="off" />' +
+      '<button type="button" class="gp-qa-clear" hidden>\u2715</button>' +
+      '<div class="gp-qa-results" hidden>' +
+        '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // ── V3 parity: swap/add drawer + mobile summary state ───────────────
+  // The drawer doubles as an ADD surface (group-header ✚): _swapMode
+  // distinguishes 'swap' (row 🔄 → replace an item) from 'add' (✚ → pick a
+  // closet item to add to a category). _addCategory holds the target group.
+  var _swapMode = 'swap';
+  var _addCategory = null;
+  var _swapActiveItem = null;
+  var _swapTriggerEl = null;
+  var _mobileBarEl = null;
+  var _mobileBarOwner = null;
+  var _mobileBarSlot = null;
+
+  // Shared add-to-pack: used by the quick-add results AND the group-header
+  // ✚ add drawer, so both flows behave identically (single source of truth).
+  // seedItems = the mount's currently displayed pack (the old quick-add
+  // seeded totalList with it); passing it preserves the filtered trip view
+  // instead of falling back to the WHOLE closet when totalList is missing.
+  function _addItemToPack(slotEl, props, name, cat, wt, seedItems) {
+    if (!name) return;
+    // Close the drawer BEFORE re-mounting: mount wipes slotEl.innerHTML,
+    // destroying the overlay + the focused trigger element, which would turn
+    // the post-mount close/focus-restore into no-ops on detached nodes.
+    _closeSwapDrawer(slotEl);
+    try {
+      if (!window.lastApiResult) window.lastApiResult = {};
+      if (!Array.isArray(window.lastApiResult.totalList)) {
+        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
+      }
+      var dup = false;
+      for (var di = 0; di < window.lastApiResult.totalList.length; di++) {
+        var dix = window.lastApiResult.totalList[di];
+        if (dix && (dix.name || dix.item || '') === name) { dup = true; break; }
+      }
+      if (!dup) {
+        window.lastApiResult.totalList.push({
+          name: name, item: name, category: cat || 'Essentials',
+          weight: Number(wt) || 0, packed: true
+        });
+      }
+    } catch (_) {}
+    try {
+      var curPackState = _getPackedState();
+      curPackState[name] = true;
+      window.localStorage.setItem('td_gear_checklist', JSON.stringify(curPackState));
+    } catch (_) {}
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    if (window.globalShowToast) window.globalShowToast('\u2713 Added to Pack', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
+  }
+
+  function _getSwapAlternatives(sourceItem, excludeNames) {
+    var closet = _getAllClosetItems();
+    var srcCat = ((sourceItem && sourceItem.category) || '').toLowerCase();
+    var srcName = (sourceItem && sourceItem._name) || (sourceItem && sourceItem.name) || '';
+    var exclude = {};
+    for (var xi = 0; xi < (excludeNames || []).length; xi++) {
+      var xn = excludeNames[xi];
+      if (xn && (xn._name || xn.name)) exclude[xn._name || xn.name] = true;
+    }
+    var sameCat = [];
+    var anyCat = [];
+    for (var i = 0; i < closet.length; i++) {
+      var c = closet[i];
+      var cName = c.name || c.item || '';
+      if (!cName || cName === srcName || exclude[cName]) continue;
+      var cCat = (c.category || '').toLowerCase();
+      var entry = {
+        name: cName,
+        category: c.category || sourceItem.category || 'Essentials',
+        weight: Number(c.weight || 0),
+        icon: _thumb(c),
+        delta: Number(c.weight || 0) - Number(sourceItem.weight || 0)
+      };
+      if (srcCat && cCat && cCat === srcCat) { sameCat.push(entry); if (sameCat.length >= 5) break; }
+      else if (anyCat.length < 5) anyCat.push(entry);
+    }
+    var out = sameCat.length ? sameCat : anyCat;
+    return out.slice(0, 5);
+  }
+
+  function _fmtDelta(d) {
+    if (!d) return '&plusmn;0g';
+    var abs = Math.abs(d);
+    var label = abs >= 1000 ? (abs / 1000).toFixed(2) + ' kg' : Math.round(abs) + ' g';
+    return (d > 0 ? '+' + label + ' heavier' : '-' + label + ' saved');
+  }
+
+  function _findFilteredItem(name, filtered) {
+    for (var i = 0; i < filtered.length; i++) {
+      if (filtered[i] && filtered[i]._name === name) return filtered[i];
+    }
+    return null;
+  }
+
+  function _refreshSideWidgets() {
+    try {
+      var wSlot = document.getElementById('at-side-weight-content');
+      if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
+    } catch (_) {}
+    try {
+      var cSlot = document.getElementById('at-side-category-content');
+      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
+    } catch (_) {}
+  }
+
+  function _renderSwapOptions(slotEl, ov, item, filtered) {
+    var opts = _getSwapAlternatives(item, filtered);
+    var box = ov.querySelector ? ov.querySelector('[data-gp-swap-options]') : null;
+    if (!box) return;
+    if (!opts.length) {
+      box.innerHTML = '<div class="gp-swap-empty">No closet alternatives found for this category. Add gear in the Gear Closet.</div>';
+      return;
+    }
+    var h = '';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var cls = o.delta <= 0 ? 'saved' : 'heavier';
+      h += '<button type="button" class="gp-swap-opt" data-gp-swap-opt="1" data-gp-swap-name="' + _esc(o.name) + '" data-gp-swap-cat="' + _esc(o.category) + '" data-gp-swap-wt="' + o.weight + '">' +
+        '<span class="gp-so-info"><span class="gp-so-name">' + o.icon + ' ' + _esc(o.name) + '</span><span class="gp-so-cat">' + _esc(o.category) + '</span></span>' +
+        '<span class="gp-so-delta ' + cls + '">' + _fmtDelta(o.delta) + '</span>' +
+        '</button>';
+    }
+    box.innerHTML = h;
+  }
+
+  // ADD mode: list closet items for the target category (first-token fuzzy
+  // match so 'Clothing' matches 'Clothing 🧥') that aren't already in the
+  // pack, reusing the swap-option row markup + data attributes so the same
+  // delegated click handler applies (branched on _swapMode).
+  function _renderAddOptions(slotEl, ov, category) {
+    var box = ov.querySelector ? ov.querySelector('[data-gp-swap-options]') : null;
+    if (!box) return;
+    var closet = _getAllClosetItems();
+    var inPack = {};
+    var pack = _getGearItems();
+    for (var pi = 0; pi < pack.length; pi++) {
+      var pn = pack[pi] && (pack[pi].name || pack[pi].item || '');
+      if (pn) inPack[pn.toLowerCase()] = true;
+    }
+    var catKey = String(category || '').toLowerCase().split(' ')[0];
+    var opts = [];
+    for (var ci = 0; ci < closet.length; ci++) {
+      var c = closet[ci];
+      var cName = c.name || c.item || '';
+      if (!cName || inPack[cName.toLowerCase()]) continue;
+      var cKey = String(c.category || '').toLowerCase().split(' ')[0];
+      if (catKey && cKey === catKey) {
+        opts.push({ name: cName, category: c.category || category || 'Essentials', weight: Number(c.weight || 0) });
+      }
+    }
+    // No same-category hits → fall back to the whole closet (category names
+    // vary between the unified set and legacy labels) so the drawer is useful.
+    if (!opts.length) {
+      for (var fj = 0; fj < closet.length; fj++) {
+        var fc = closet[fj];
+        var fn = fc.name || fc.item || '';
+        if (!fn || inPack[fn.toLowerCase()]) continue;
+        opts.push({ name: fn, category: fc.category || category || 'Essentials', weight: Number(fc.weight || 0) });
+      }
+    }
+    if (!opts.length) {
+      box.innerHTML = '<div class="gp-swap-empty">Your gear closet is empty. Add gear in the Gear Closet first.</div>';
+      return;
+    }
+    var h = '';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      h += '<button type="button" class="gp-swap-opt" data-gp-swap-opt="1" data-gp-swap-name="' + _esc(o.name) + '" data-gp-swap-cat="' + _esc(o.category) + '" data-gp-swap-wt="' + o.weight + '">' +
+        '<span class="gp-so-info"><span class="gp-so-name">' + _thumb({ name: o.name, category: o.category }) + ' ' + _esc(o.name) + '</span><span class="gp-so-cat">' + _esc(o.category) + '</span></span>' +
+        '<span class="gp-so-delta saved">' + _fmtWt(o.weight) + '</span>' +
+        '</button>';
+    }
+    box.innerHTML = h;
+  }
+
+  function _openSwapDrawer(slotEl, item, filtered) {
+    if (!item) return;
+    _swapMode = 'swap';
+    _addCategory = null;
+    _swapActiveItem = item;
+    try { _swapTriggerEl = document.activeElement || null; } catch (_) { _swapTriggerEl = null; }
+    var ov = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
+    if (!ov) return;
+    try {
+      var srcLine = ov.querySelector('.gp-sd-source');
+      if (srcLine) srcLine.innerHTML = 'Replace <strong data-gp-swap-source>&mdash;</strong> with closet gear:';
+      var src = ov.querySelector('[data-gp-swap-source]');
+      if (src) src.textContent = item._name || item.name || '';
+    } catch (_) {}
+    try {
+      var title = ov.querySelector('.gp-sd-header h3');
+      if (title) title.textContent = '\uD83D\uDD04 Swap Item Alternative';
+      var dlg = ov.querySelector('.gp-swap-drawer');
+      if (dlg) dlg.setAttribute('aria-label', 'Swap item alternative');
+    } catch (_) {}
+    _renderSwapOptions(slotEl, ov, item, filtered);
+    ov.hidden = false;
+    // A11y: move focus into the dialog (close button) for keyboard users.
+    try {
+      var closeBtn = ov.querySelector('.gp-sd-close');
+      if (closeBtn && closeBtn.focus) closeBtn.focus();
+    } catch (_) {}
+  }
+
+  // Group-header ✚ → open the same drawer in ADD mode, scoped to the group's
+  // category. Selecting a closet item calls _addItemToPack (identical to the
+  // quick-add add flow) instead of replacing an existing row.
+  function _openAddDrawer(slotEl, category) {
+    _swapMode = 'add';
+    _addCategory = category || null;
+    _swapActiveItem = null;
+    try { _swapTriggerEl = document.activeElement || null; } catch (_) { _swapTriggerEl = null; }
+    var ov = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
+    if (!ov) return;
+    try {
+      var title = ov.querySelector('.gp-sd-header h3');
+      if (title) title.textContent = '\u2795 Add to ' + (category || 'Pack');
+      var dlg = ov.querySelector('.gp-swap-drawer');
+      if (dlg) dlg.setAttribute('aria-label', 'Add item to ' + (category || 'Pack'));
+    } catch (_) {}
+    try {
+      var srcLine = ov.querySelector('.gp-sd-source');
+      if (srcLine) srcLine.innerHTML = 'Pick a closet item to add to <strong>' + _esc(category || 'Pack') + '</strong>:';
+    } catch (_) {}
+    _renderAddOptions(slotEl, ov, category);
+    ov.hidden = false;
+    // A11y: move focus into the dialog (close button) for keyboard users.
+    try {
+      var closeBtn = ov.querySelector('.gp-sd-close');
+      if (closeBtn && closeBtn.focus) closeBtn.focus();
+    } catch (_) {}
+  }
+
+  function _closeSwapDrawer(slotEl) {
+    try {
+      var ov = slotEl.querySelector('.gp-swap-overlay');
+      if (ov) ov.hidden = true;
+    } catch (_) {}
+    if (_swapTriggerEl && _swapTriggerEl.focus) {
+      try { _swapTriggerEl.focus(); } catch (_) {}
+    }
+    _swapTriggerEl = null;
+    _swapActiveItem = null;
+    _swapMode = 'swap';
+    _addCategory = null;
+  }
+
+  function _applySwap(slotEl, props, optBtn) {
+    var src = _swapActiveItem;
+    if (!src) return;
+    var newName = optBtn.getAttribute('data-gp-swap-name');
+    var newCat = optBtn.getAttribute('data-gp-swap-cat') || src.category || 'Essentials';
+    var newWt = Number(optBtn.getAttribute('data-gp-swap-wt') || 0);
+    if (!newName) return;
+    var srcName = src._name || src.name || '';
+    var wasPacked = false;
+    try {
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+        for (var i = 0; i < window.lastApiResult.totalList.length; i++) {
+          var it = window.lastApiResult.totalList[i];
+          if ((it.name || it.item || '') === srcName) {
+            wasPacked = it.packed === true;
+            it.name = newName; it.item = newName; it.category = newCat; it.weight = newWt;
+            it._name = newName; it.packed = wasPacked;
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      var p = _getPackedState();
+      if (p[srcName] === true || wasPacked) p[newName] = true;
+      delete p[srcName];
+      window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
+    } catch (_) {}
+    try {
+      var w = _getWornState();
+      if (w[srcName] === true) w[newName] = true;
+      delete w[srcName];
+      window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
+    } catch (_) {}
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    _closeSwapDrawer(slotEl);
+    if (window.globalShowToast) window.globalShowToast('\uD83D\uDD04 Swapped', newName + ' (' + _fmtWt(newWt) + ')');
+    // Flash highlight the swapped row (mock-safe: no rows → no-op).
+    try {
+      var rows = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-item]') : [];
+      for (var ri = 0; ri < rows.length; ri++) {
+        if (rows[ri].getAttribute && rows[ri].getAttribute('data-gp-item') === newName) {
+          (function (el) {
+            if (el.classList) el.classList.add('gp-swapped');
+            setTimeout(function () { if (el.classList) el.classList.remove('gp-swapped'); }, 900);
+          })(rows[ri]);
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function _deleteItemFromPack(slotEl, props, name) {
+    if (!name) return;
+    try {
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+        window.lastApiResult.totalList = window.lastApiResult.totalList.filter(function (it) {
+          return ((it.name || it.item || '') !== name);
+        });
+      }
+    } catch (_) {}
+    try {
+      var p = _getPackedState();
+      delete p[name];
+      window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
+    } catch (_) {}
+    try {
+      var w = _getWornState();
+      delete w[name];
+      window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
+    } catch (_) {}
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    if (window.globalShowToast) window.globalShowToast('\u2715 Removed', name + ' removed from the pack.');
+  }
+
+  // V3 parity: mobile sticky summary bar (body-level so it survives the
+  // widget's wholesale innerHTML re-renders; cleaned up on unmount).
+  function _ensureMobileBar(slotEl) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (_mobileBarEl && _mobileBarEl.parentNode && _mobileBarOwner === slotEl) return _mobileBarEl;
+    // A bar exists but belongs to another mounted slot (dashboard + AT can
+    // coexist): last mount wins — replace it rather than stacking duplicates.
+    _removeMobileBar(slotEl);
+    try {
+      _mobileBarEl = document.createElement('div');
+      _mobileBarEl.className = 'gp-mobile-summary';
+      _mobileBarEl.setAttribute('data-gp-mobile-summary', '1');
+      document.body.appendChild(_mobileBarEl);
+      _mobileBarOwner = slotEl;
+    } catch (_) { _mobileBarEl = null; _mobileBarOwner = null; }
+    return _mobileBarEl;
+  }
+
+  function _removeMobileBar(slotEl) {
+    // Ownership guard: only tear down the bar this slot created, so an
+    // unrelated widget's unmount can't kill a sibling slot's summary bar.
+    if (slotEl && _mobileBarOwner && _mobileBarOwner !== slotEl) return;
+    if (_mobileBarEl && _mobileBarEl.parentNode) {
+      try { _mobileBarEl.parentNode.removeChild(_mobileBarEl); } catch (_) {}
+    }
+    _mobileBarEl = null;
+    _mobileBarOwner = null;
+    _mobileBarSlot = null;
+  }
+
+  function _updateMobileBar(packedCount, totalItems, carryWt, slotEl) {
+    if (typeof document === 'undefined') return;
+    _mobileBarSlot = slotEl || _mobileBarSlot;
+    var bar = _ensureMobileBar(slotEl);
+    if (!bar) return;
+    var bpw = carryWt > 0 ? (carryWt / 1000).toFixed(1) + ' kg' : '--';
+    try {
+      bar.innerHTML = '<span class="gp-mss-left">' +
+        '<span class="gp-mss-bpw">&#127754; ' + bpw + ' BPW</span>' +
+        '<span class="gp-mss-packed">' + packedCount + '/' + totalItems + ' Packed</span>' +
+        '</span>' +
+        '<button type="button" class="gp-mss-btn" data-gp-mss-top>Up &#8593;</button>';
+      var btn = bar.querySelector('[data-gp-mss-top]');
+      if (btn) btn.addEventListener('click', function () {
+        var slot = _mobileBarSlot;
+        if (slot && slot.scrollIntoView) { try { slot.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) { slot.scrollIntoView(); } }
+        else if (window.scrollTo) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); } }
+      });
+    } catch (_) {}
+  }
+
   // ── Mount ────────────────────────────────────────────────────────────
 
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-    // UX audit Rec 4: the confirm-packing bar is OPT-IN via props.showConfirm
-    // (ActiveTripView canvas + GearPackFullWidget pass it; the dashboard's
-    // GearPack slot does not — there a "Confirm Gear Packed" CTA would be
-    // context-less). Falls back to a defensive DOM check for legacy mounts.
     var showConfirm = props.showConfirm === true
       || (slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at')
       || (slotEl && typeof slotEl.closest === 'function' && !!slotEl.closest('#at-canvas-grid, #at-inspector-panels'));
@@ -392,8 +1082,21 @@
     var allItems = _getGearItems();
     var packed = _getPackedState();
 
+    // Overnight / multi-day trip detection
+    var isOvernight = (draft && (Number(draft.duration) > 1 || Number(draft.nights) > 0 || Number(draft.days) > 1 || draft.tripType === 'overnight' || draft.isOvernight === true));
+
+    // Detect missing mandatory gear
+    var missingItems = _detectMissingMandatory(allItems, wxCtx);
+
     // Normalize names and filter to weather-relevant categories
-    var relevantCats = { 'Clothing': true, 'Sleep System': true, 'Shelter': true };
+    var relevantCats = { 'Clothing': true };
+    if (isOvernight || missingItems.some(function(m){ return m.category === 'Sleep'; })) {
+      relevantCats['Sleep'] = true;
+      relevantCats['Nutrition'] = true;
+    } else {
+      relevantCats['Sleep'] = true;
+    }
+
     var filtered = [];
     for (var i = 0; i < allItems.length; i++) {
       var item = allItems[i];
@@ -404,7 +1107,6 @@
       item._badge = _tagItem(item, wxCtx);
 
       var cat = item.category || '';
-      // Always include items from core categories, plus any with badges
       if (relevantCats[cat] || item._badge) {
         filtered.push(item);
       }
@@ -419,14 +1121,17 @@
       categorized[cat].push(f);
     }
 
-    // Count badges
+    for (var mi = 0; mi < missingItems.length; mi++) {
+      var mcat = missingItems[mi].category;
+      if (!categorized[mcat]) categorized[mcat] = [];
+    }
+
     var mustCount = 0, autoCount = 0;
     for (var bi = 0; bi < filtered.length; bi++) {
       if (filtered[bi]._badge === 'must') mustCount++;
       else if (filtered[bi]._badge === 'auto') autoCount++;
     }
 
-    // Progress
     var totalItems = filtered.length;
     var packedCount = 0;
     for (var pi = 0; pi < filtered.length; pi++) {
@@ -434,34 +1139,52 @@
     }
     var pct = totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0;
 
+    // V3 parity: mobile sticky summary needs a carry-weight (packed, non-worn)
+    // figure mirroring GearWeightWidget's BPW line.
+    var wornState = _getWornState();
+    var carryWt = 0;
+    for (var iw = 0; iw < filtered.length; iw++) {
+      var itw = filtered[iw];
+      if (!itw || packed[itw._name] !== true) continue;
+      var itwType = (itw.weightType || itw.markedAsWeightType || '').toString().toLowerCase();
+      if ((wornState[itw._name] === true) || itwType === 'worn') continue;
+      carryWt += Number(itw.weight || 0);
+    }
+    // Weather is "available" when the live service answered OR any trip draft
+    // exists (the draft carries intensity-default temps even before a full
+    // forecast); only a truly draft-less/live-less mount is Scenario B.
+    var hasWeather = wxCtx.hasLive === true || !!draft;
+
     // Build HTML
     var body = '';
-    body += _weatherContext(wxCtx, mustCount, autoCount);
-    body += _forecastPills(wxCtx);
+    body += _weatherContext(wxCtx, mustCount, autoCount, missingItems.length, hasWeather);
+    if (hasWeather) body += _forecastPills(wxCtx);
 
-    // Progress bar
     body += '<div class="gp-progress-wrap">' +
       '<div class="gp-progress-track"><div class="gp-progress-fill" style="width:' + pct + '%;"></div></div>' +
       '<span class="gp-progress-count">' + packedCount + '<span class="gp-progress-sep">/</span><span class="gp-progress-total">' + totalItems + '</span></span>' +
       '</div>';
 
+    // Quick Add Search
+    body += _buildQuickAddBar();
+
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx);
+    body += _buildItems(categorized, packed, wxCtx, missingItems);
 
-    // Pin row
-    body += '<div class="gp-pin-row">' +
-      '<span class="gp-pin-ico">&#128274;</span>' +
-      '<span><strong>' + mustCount + ' auto-flagged</strong> from forecast conditions. ' +
-      '<span class="gp-pin-link" data-gp-action="open-gear-closet">Open Gear Closet</span> &#8594;</span>' +
-      '</div>';
+    if (hasWeather) {
+      body += '<div class="gp-pin-row">' +
+        '<span class="gp-pin-ico">&#128274;</span>' +
+        '<span><strong>' + mustCount + ' auto-flagged</strong> from forecast conditions. ' +
+        '<span class="gp-pin-link" data-gp-action="open-gear-closet">Open Gear Closet</span> &#8594;</span>' +
+        '</div>';
+    } else {
+      // V3 parity — Scenario B pin row.
+      body += '<div class="gp-pin-row gp-pin-row--nw">' +
+        '<span class="gp-pin-ico">&#128274;</span>' +
+        '<span><strong>No auto-pins</strong> — weather data is unavailable. Review your pack manually or enable the forecast plugin to get smart recommendations.</span>' +
+        '</div>';
+    }
 
-    // UX audit Rec 4: explicit finish-packing action. When mounted in the
-    // Active Trip workspace (opt-in), the trip is in pre-deploy, and the
-    // gear checklist isn't confirmed yet, show a sticky confirm bar
-    // (packed/total count + one-tap confirm) so the user can return to the
-    // workspace with the stepper advanced. Hidden when there is no gear to
-    // confirm (0/0) or the checklist is already confirmed. Wire-up in the
-    // card click handler below (data-gp-confirm).
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
     if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
@@ -475,14 +1198,17 @@
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
     }
 
-    // Card wrapper using focus grid .at-card style (span-2 handled by slot).
-    // The `widget` class opts into the shared mini-state contract: the
-    // registry preserves .w-h + .widget-mini-preview when collapsed.
-    var html = '<div class="at-card widget">' +
+    // Card wrapper (gp-card = widget-scoped hook so injected position:relative
+    // never overrides the shell's .at-card for other consumers)
+    var html = '<div class="at-card widget gp-card">' +
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
           '<span class="gp-packed-badge">' + packedCount + ' / ' + totalItems + ' packed</span>' +
+        '</div>' +
+        '<div class="gp-main-actions">' +
+          '<button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">\u2715 Clear packed</button>' +
+          '<button type="button" class="gp-action-btn gp-btn-balance" data-gp-auto-balance="1" title="Auto-pack all recommended and essential gear">\u2696 Auto-balance</button>' +
         '</div>' +
       '</div>' +
       // Mini version (data-widget-state="mini") — compact stat row shown
@@ -495,15 +1221,136 @@
         (autoCount > 0 ? '<span class="mp-badge auto">' + autoCount + ' auto</span>' : '') +
       '</div>' +
       body +
+      // V3 parity: Fast Swap drawer — card-scoped overlay (the .at-card
+      // backdrop-filter makes it a containing block for fixed descendants,
+      // so the overlay is absolute within the card).
+      '<div class="gp-swap-overlay" hidden>' +
+        '<div class="gp-swap-drawer" role="dialog" aria-modal="true" aria-label="Swap item alternative">' +
+          '<div class="gp-sd-header"><h3>&#128260; Swap Item Alternative</h3>' +
+            '<button type="button" class="gp-sd-close" data-gp-swap-close aria-label="Close">&#10005;</button></div>' +
+          '<div class="gp-sd-source">Replace <strong data-gp-swap-source>&mdash;</strong> with closet gear:</div>' +
+          '<div class="gp-sd-options" data-gp-swap-options></div>' +
+        '</div>' +
+      '</div>' +
     '</div>';
 
     slotEl.innerHTML = html;
+    _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
 
     // ── Wire event handlers ────────────────────────────────────────────
     var card = slotEl.querySelector('.at-card');
     if (!card) return;
 
     card.addEventListener('click', function (e) {
+      // Close any open detail popover when clicking elsewhere in the card
+      if (e.target.closest && !e.target.closest('.gp-detail-pop') && !e.target.closest('[data-gp-detail]')) {
+        var popList = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
+        for (var pci = 0; pci < popList.length; pci++) {
+          if (popList[pci] && !popList[pci].hidden) popList[pci].hidden = true;
+        }
+      }
+
+      // Clear all packed button
+      if (e.target.closest('[data-gp-clear-all]')) {
+        try { window.localStorage.setItem('td_gear_checklist', JSON.stringify({})); } catch (_) {}
+        try {
+          if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+            window.lastApiResult.totalList.forEach(function(it) { it.packed = false; });
+          }
+        } catch (_) {}
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+        if (window.globalShowToast) window.globalShowToast('\u21BA Checklist cleared', 'All items unmarked.');
+        return;
+      }
+
+      // Auto-balance button
+      if (e.target.closest('[data-gp-auto-balance]')) {
+        var autoState = _getPackedState();
+        var autoWorn = _getWornState();
+        for (var abi = 0; abi < filtered.length; abi++) {
+          var abItem = filtered[abi];
+          if (!abItem || !abItem._name) continue;
+          autoState[abItem._name] = true;
+          // Auto-mark worn clothes
+          var abLyr = _layer(abItem);
+          if (abLyr.cls === 'active' || abLyr.cls === 'bottom' || abLyr.cls === 'shoes' || abLyr.cls === 'socks') {
+            autoWorn[abItem._name] = true;
+            abItem.weightType = 'worn';
+          }
+          if (abItem.packed !== undefined) abItem.packed = true;
+        }
+        try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(autoState)); } catch (_) {}
+        try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(autoWorn)); } catch (_) {}
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+        if (window.globalShowToast) window.globalShowToast('\u2696 Auto-balanced', 'Mandatory items packed & clothes marked worn.');
+        return;
+      }
+
+      // Quick add item click (shared add-to-pack helper)
+      var qaAddBtn = e.target.closest('[data-gp-qa-add]');
+      if (qaAddBtn) {
+        _addItemToPack(slotEl, props,
+          qaAddBtn.getAttribute('data-gp-qa-add'),
+          qaAddBtn.getAttribute('data-gp-qa-cat') || 'Essentials',
+          Number(qaAddBtn.getAttribute('data-gp-qa-wt') || 100),
+          allItems);
+        return;
+      }
+
+      // Quick add clear button
+      if (e.target.closest('.gp-qa-clear')) {
+        var qaInp = slotEl.querySelector('.gp-qa-input');
+        if (qaInp) {
+          qaInp.value = '';
+          var resBox = slotEl.querySelector('.gp-qa-results');
+          if (resBox) resBox.hidden = true;
+          var clrBtn = slotEl.querySelector('.gp-qa-clear');
+          if (clrBtn) clrBtn.hidden = true;
+          qaInp.focus();
+        }
+        return;
+      }
+
+      // Worn toggle
+      var wornBtn = e.target.closest('[data-gp-worn]');
+      if (wornBtn) {
+        e.stopPropagation();
+        var wName = wornBtn.getAttribute('data-gp-worn');
+        if (wName) {
+          var wState = _getWornState();
+          wState[wName] = !(wState[wName] === true);
+          try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(wState)); } catch (_) {}
+          // Also update weightType in lastApiResult
+          try {
+            if (window.lastApiResult && window.lastApiResult.totalList) {
+              for (var wi = 0; wi < window.lastApiResult.totalList.length; wi++) {
+                var itName = (window.lastApiResult.totalList[wi].name || window.lastApiResult.totalList[wi].item || '');
+                if (itName === wName) {
+                  window.lastApiResult.totalList[wi].weightType = wState[wName] ? 'worn' : 'carry';
+                }
+              }
+            }
+          } catch (_) {}
+          mountGearPackWidget(slotEl, props);
+          _refreshSideWidgets();
+        }
+        return;
+      }
+
+      // Accordion header toggle
+      var headerToggle = e.target.closest('[data-gp-toggle]');
+      if (headerToggle && !e.target.closest('[data-gp-pack-cat]')) {
+        var groupEl = headerToggle.closest('.gp-group');
+        if (groupEl) {
+          groupEl.classList.toggle('gp-collapsed');
+          var chev = groupEl.querySelector('.gp-chevron');
+          if (chev) chev.classList.toggle('gp-chev-open', !groupEl.classList.contains('gp-collapsed'));
+        }
+        return;
+      }
+
       // Checkbox toggle
       var cb = e.target.closest('[data-gp-cb]');
       if (cb) {
@@ -530,14 +1377,7 @@
         // Re-render
         mountGearPackWidget(slotEl, props);
         // Refresh side widgets
-        try {
-          var wSlot = document.getElementById('at-side-weight-content');
-          if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
-        } catch (_) {}
-        try {
-          var cSlot = document.getElementById('at-side-category-content');
-          if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
-        } catch (_) {}
+        _refreshSideWidgets();
         return;
       }
 
@@ -546,16 +1386,14 @@
       if (packBtn) {
         var catName = packBtn.getAttribute('data-gp-pack-cat');
         if (!catName) return;
-        var catItems = slotEl.querySelectorAll('[data-gp-item]');
+        var catGroup = packBtn.closest('.gp-group');
+        var catItems = catGroup ? catGroup.querySelectorAll('[data-gp-item]') : slotEl.querySelectorAll('[data-gp-item]');
         var state2 = _getPackedState();
         var anyUnpacked = false, inames = [];
         for (var pbi = 0; pbi < catItems.length; pbi++) {
           var ci = catItems[pbi];
-          var itemCat = ci.closest('[data-gp-toggle]');
-          if (itemCat && itemCat.getAttribute('data-gp-toggle') === catName) {
-            var iname = ci.getAttribute('data-gp-item');
-            if (iname) { inames.push(iname); if (state2[iname] !== true) anyUnpacked = true; }
-          }
+          var iname = ci.getAttribute('data-gp-item');
+          if (iname) { inames.push(iname); if (state2[iname] !== true) anyUnpacked = true; }
         }
         var newVal = anyUnpacked;
         for (var pbi2 = 0; pbi2 < inames.length; pbi2++) {
@@ -564,20 +1402,68 @@
         }
         try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(state2)); } catch (_) {}
         mountGearPackWidget(slotEl, props);
-        try {
-          var wSlot2 = document.getElementById('at-side-weight-content');
-          if (wSlot2 && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot2);
-        } catch (_) {}
-        try {
-          var cSlot2 = document.getElementById('at-side-category-content');
-          if (cSlot2 && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot2);
-        } catch (_) {}
+        _refreshSideWidgets();
         return;
       }
 
       // Open gear closet link in pin row
       var pinLink = e.target.closest('[data-gp-action="open-gear-closet"]');
       if (pinLink) {
+        // + Add to Closet on a missing mandatory item: open the Add Gear
+        // dialog PRE-FILLED with the item's name + category so the user only
+        // fills in the weight and saves (dialog-based creation, same as the
+        // Gear Closet toolbar). Plain "Open Gear Closet" links (pin row)
+        // keep opening the gear panel below.
+        var missingRow = pinLink.closest ? pinLink.closest('.gp-item-missing') : null;
+        if (missingRow) {
+          var missingName = missingRow.getAttribute('data-gp-missing') || '';
+          var groupEl = missingRow.closest ? missingRow.closest('.gp-group') : null;
+          var missingCat = groupEl ? groupEl.getAttribute('data-gp-cat') : '';
+          // globalShowAddGearModalWithPrefilledItem opens the Add Gear dialog
+          // in CREATE mode with the name + category pre-filled (_forceCreate
+          // keeps the "➕ Create New Gear Item" chrome + add RPC even though a
+          // name is present); _defaultGearSaveRefresh inside it invalidates the
+          // gear cache before our callback, so the re-mount picks up the item.
+          if (missingName && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
+            try {
+              window.globalShowAddGearModalWithPrefilledItem({
+                name: missingName,
+                category: missingCat || 'Essentials 🧭'
+              }, function () {
+                // Re-mount so the newly added item replaces its missing row.
+                try { mountGearPackWidget(slotEl, props); } catch (_) {}
+                _refreshSideWidgets();
+              });
+            } catch (_) {}
+            return;
+          }
+          // Legacy fallback: the prefill helper isn't loaded yet.
+          if (missingName && typeof window.globalShowEditGearModal === 'function') {
+            try {
+              window.globalShowEditGearModal({
+                brand: '',
+                name: missingName,
+                displayName: '',
+                category: missingCat || 'Essentials 🧭',
+                weight: 0,
+                price: '',
+                desc: '',
+                imgUrl: '',
+                url: '',
+                bestForTemp: 'any',
+                bestForActivity: 'any',
+                weightType: 0,
+                quantity: 1,
+                unit: 'g',
+                tags: []
+              }, function () {
+                try { mountGearPackWidget(slotEl, props); } catch (_) {}
+                _refreshSideWidgets();
+              });
+            } catch (_) {}
+            return;
+          }
+        }
         try {
           if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
             window.globalShowPanel('gear');
@@ -586,10 +1472,7 @@
         return;
       }
 
-      // UX audit Rec 4: Confirm Gear Packed — routes through the canonical
-      // globalFinishPacking seam (sets packedComplete, persists, updates the
-      // workspace stepper + CTA via globalUpdateTripUI) with a local
-      // fallback for isolated contexts.
+      // UX audit Rec 4: Confirm Gear Packed
       if (e.target.closest('[data-gp-confirm]')) {
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
@@ -601,31 +1484,124 @@
             }
           } catch (_) {}
         }
-        // Re-render so the bar flips to the confirmed state.
         mountGearPackWidget(slotEl, props);
         return;
       }
 
-      // Tap info
-      if (e.target.closest('.gp-tap')) {
-        var tItem = e.target.closest('[data-gp-item]');
-        if (tItem) {
-          var tName = tItem.getAttribute('data-gp-item');
-          if (tName && window.globalShowToast) {
-            var foundItem = null;
-            for (var si = 0; si < filtered.length; si++) {
-              if (filtered[si]._name === tName) { foundItem = filtered[si]; break; }
-            }
-            if (foundItem) {
-              window.globalShowToast(foundItem._name + ' · ' + _fmtWt(foundItem.weight) + ' · ' + (foundItem.category || ''), 3000);
-            }
-          }
+      // Swap item (row button or detail-popover button)
+      var swapBtn = e.target.closest('[data-gp-swap]');
+      if (swapBtn) {
+        var swName = swapBtn.getAttribute('data-gp-swap');
+        if (swName) _openSwapDrawer(slotEl, _findFilteredItem(swName, filtered), filtered);
+        return;
+      }
+
+      // Swap option chosen
+      var optBtn = e.target.closest('[data-gp-swap-opt]');
+      if (optBtn) {
+        if (_swapMode === 'add') {
+          // ADD mode: pick → add the closet item to the pack (no source row).
+          _addItemToPack(slotEl, props,
+            optBtn.getAttribute('data-gp-swap-name'),
+            optBtn.getAttribute('data-gp-swap-cat') || _addCategory || 'Essentials',
+            Number(optBtn.getAttribute('data-gp-swap-wt') || 0),
+            allItems);
+        } else {
+          _applySwap(slotEl, props, optBtn);
         }
+        return;
+      }
+
+      // Close swap drawer (✕ button or backdrop)
+      if (e.target.closest('[data-gp-swap-close]') || (e.target.classList && e.target.classList.contains('gp-swap-overlay'))) {
+        _closeSwapDrawer(slotEl);
+        return;
+      }
+
+      // Delete item from pack
+      var delBtn = e.target.closest('[data-gp-delete]');
+      if (delBtn) {
+        _deleteItemFromPack(slotEl, props, delBtn.getAttribute('data-gp-delete'));
+        return;
+      }
+
+      // Detail popover toggle
+      var detBtn = e.target.closest('[data-gp-detail]');
+      if (detBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var detRow = detBtn.closest('[data-gp-item]');
+        if (detRow) {
+          var pop = detRow.querySelector ? detRow.querySelector('.gp-detail-pop') : null;
+          var wasOpen = pop && !pop.hidden;
+          var allPops = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
+          for (var ppi = 0; ppi < allPops.length; ppi++) {
+            if (allPops[ppi] && !allPops[ppi].hidden) allPops[ppi].hidden = true;
+          }
+          if (!wasOpen && pop) pop.hidden = false;
+        }
+        return;
+      }
+
+      // Group header add-icon (✚) → open the add drawer scoped to the group's
+      // category (closet items you can add to the pack).
+      var addIcon = e.target.closest('[data-gp-focus-qa]');
+      if (addIcon) {
+        var addGrp = addIcon.closest ? addIcon.closest('.gp-group') : null;
+        var addCat = addGrp ? (addGrp.getAttribute('data-gp-cat') || '') : '';
+        _openAddDrawer(slotEl, addCat);
+        return;
       }
     });
 
+    // Wire quick-add input searching
+    var qaInput = slotEl.querySelector('.gp-qa-input');
+    var qaResults = slotEl.querySelector('.gp-qa-results');
+    var qaClear = slotEl.querySelector('.gp-qa-clear');
+    if (qaInput && qaResults) {
+      var allCloset = _getAllClosetItems();
+      var renderQaResults = function (term) {
+        term = (term || '').trim().toLowerCase();
+        if (!term) {
+          qaResults.hidden = true;
+          if (qaClear) qaClear.hidden = true;
+          return;
+        }
+        var matches = allCloset.filter(function (it) {
+          var nm = (it.name || it.item || '').toLowerCase();
+          var cat = (it.category || '').toLowerCase();
+          return nm.indexOf(term) >= 0 || cat.indexOf(term) >= 0;
+        });
+        if (qaClear) qaClear.hidden = false;
+        qaResults.hidden = false;
+        if (!matches.length) {
+          qaResults.innerHTML = '<div class="gp-qa-empty">No matching items in your gear closet.</div>';
+          return;
+        }
+        var rHtml = '';
+        matches.slice(0, 6).forEach(function (m) {
+          var mName = m.name || m.item || '';
+          var mCat = m.category || 'Essentials';
+          var mWt = Number(m.weight || 0);
+          rHtml += '<div class="gp-qa-result">' +
+            '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
+            '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mCat) + '</span></div>' +
+            '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
+            '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(mCat) + '" data-gp-qa-wt="' + mWt + '">\uFF0B Add</button>' +
+          '</div>';
+        });
+        qaResults.innerHTML = rHtml;
+      };
+      qaInput.addEventListener('input', function () { renderQaResults(qaInput.value); });
+      qaInput.addEventListener('focus', function () { if (qaInput.value) renderQaResults(qaInput.value); });
+    }
+
     // Keyboard
     card.addEventListener('keydown', function (e) {
+      // A11y: Esc closes the swap drawer and restores focus to the trigger.
+      if (e.key === 'Escape') {
+        var ovK = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
+        if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         var cb = e.target.closest('[data-gp-cb]');
         if (cb) { e.preventDefault(); cb.click(); }
@@ -635,6 +1611,7 @@
 
   function unmountGearPackWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
+    _removeMobileBar(slotEl);
   }
 
   // ── Inject styles ────────────────────────────────────────────────────
@@ -643,44 +1620,92 @@
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent =
-      '.gp-main-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
-      '.gp-main-left { display:flex; align-items:center; gap:10px; } ' +
-      '.gp-main-title { font-family:Sora,sans-serif; font-weight:800; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
-      '.gp-packed-badge { font-size:9px; font-weight:800; letter-spacing:0.4px; padding:3px 8px; border-radius:99px; background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.15); color:#34d399; } ' +
-      '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.06),transparent 100%); border:1px solid rgba(6,182,212,0.10); border-radius:var(--radius,12px); } ' +
-      '.gp-wx-ico { font-size:18px; flex-shrink:0; margin-top:2px; } ' +
-      '.gp-wx-txt { font-size:11px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
+      '.widget .w-h.gp-main-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:8px; flex-wrap:wrap; padding-bottom:0; border-bottom:none; position:relative; } ' +
+      // V3 parity: the shell's .widget .w-h chrome (0,2,0) would beat the
+      // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
+      // pushes the row's visual center off. Scoped under .widget .w-h so this
+      // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
+      '.gp-main-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
+      '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
+      '.gp-packed-badge { font-size:9px; font-weight:800; letter-spacing:0.4px; padding:3px 8px; border-radius:99px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.2); color:#34d399; flex-shrink:0; } ' +
+      '.gp-main-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; } ' +
+      '.gp-action-btn { font-size:9.5px; font-weight:800; letter-spacing:0.5px; padding:5px 12px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; text-transform:uppercase; user-select:none; } ' +
+      '.gp-action-btn:hover { background:rgba(255,255,255,0.08); color:var(--text-primary,#f8fafc); border-color:rgba(255,255,255,0.15); } ' +
+      '.gp-btn-clear { color:#fca5a5; border-color:rgba(239,68,68,0.2); background:rgba(239,68,68,0.05); } ' +
+      '.gp-btn-clear:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
+      '.gp-btn-balance { color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.2); background:rgba(6,182,212,0.06); } ' +
+      '.gp-btn-balance:hover { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.4); color:var(--accent,#06b6d4); } ' +
+      '.gp-quick-add-bar { position:relative; margin-bottom:14px; } ' +
+      '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
+      // V3 parity: the mockup's quick-add input is a flex-bar child; the real
+      // input keeps a FIXED height + side paddings because the icon and clear
+      // button are absolutely positioned over it (padding:0/height:100% would
+      // overlap them). Audit-skipped selector (.quick-add-bar input).
+      '.gp-qa-input { width:100%; height:34px; padding:0 34px 0 32px; border-radius:var(--radius-sm,8px); border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.22); color:var(--text-primary,#f8fafc); font-size:12px; font-family:inherit; transition:all 0.15s ease; box-sizing:border-box; } ' +
+      '.gp-qa-input:focus { outline:none; border-color:var(--accent,#06b6d4); background:rgba(0,0,0,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
+      '.gp-qa-input::placeholder { color:var(--text-tertiary,#64748b); } ' +
+      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
+      '.gp-qa-clear:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); } ' +
+      '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
+      // display:flex above would override the `hidden` attribute (author CSS
+      // beats the UA [hidden] rule), leaving a permanently visible blank box
+      // before the user types. Explicit guard keeps `hidden` authoritative.
+      '.gp-qa-results[hidden] { display:none; } ' +
+      '.gp-qa-result { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.02); transition:background 0.12s; } ' +
+      '.gp-qa-result:hover { background:rgba(6,182,212,0.08); } ' +
+      '.gp-qa-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; } ' +
+      '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
+      '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; } ' +
+      '.gp-qa-wt { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-tertiary,#64748b); margin-right:4px; flex-shrink:0; } ' +
+      '.gp-qa-btn { font-size:10px; font-weight:800; padding:5px 10px; border-radius:6px; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); cursor:pointer; transition:all 0.12s; flex-shrink:0; font-family:inherit; } ' +
+      '.gp-qa-btn:hover { background:rgba(6,182,212,0.25); color:#fff; border-color:var(--accent,#06b6d4); } ' +
+      '.gp-qa-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:10px 12px; } ' +
+      '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
+      '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
+      '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
       '.gp-txt-must { color:#ff7675; font-weight:700; } ' +
       '.gp-txt-auto { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-cold { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
-      '.gp-fc-strip { display:flex; gap:8px; margin-bottom:14px; } ' +
-      '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 4px; background:rgba(0,0,0,0.15); border:1px solid rgba(255,255,255,0.04); border-radius:var(--radius-sm,8px); } ' +
-      '.gp-fc-l { font-size:7.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:var(--text-tertiary,#64748b); } ' +
-      '.gp-fc-v { font-family:Outfit,sans-serif; font-weight:850; font-size:14px; color:var(--text-primary); } ' +
+      '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
+      '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.05); border-radius:var(--radius-sm,8px); } ' +
+      '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.25); background:rgba(0,0,0,0.3); } ' +
+      '.gp-fc-l { font-size:7.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-fc-v { font-family:Outfit,sans-serif; font-weight:850; font-size:13px; color:var(--text-primary); } ' +
       '.gp-fc-cold { color:#67e8f9; } ' +
       '.gp-fc-wet { color:#93c5fd; } ' +
       '.gp-progress-wrap { display:flex; align-items:center; gap:12px; margin-bottom:14px; } ' +
-      '.gp-progress-track { flex:1; height:8px; background:rgba(255,255,255,0.04); border-radius:99px; overflow:hidden; } ' +
-      '.gp-progress-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 8px rgba(16,185,129,0.25); transition:width 0.5s ease; } ' +
+      '.gp-progress-track { flex:1; height:8px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; } ' +
+      // V3 parity: fill matches the mockup's absolute-inset technique; the
+      // inline width% on the element still drives the bar (left anchored).
+      '.gp-progress-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 8px rgba(16,185,129,0.25); transition:width 0.4s cubic-bezier(0.34,1.56,0.64,1); } ' +
       '.gp-progress-count { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; white-space:nowrap; } ' +
-      '.gp-progress-sep { color:var(--text-tertiary,#64748b); } ' +
+      '.gp-progress-sep { color:var(--text-tertiary,#64748b); font-weight:400; } ' +
       '.gp-progress-total { color:var(--text-tertiary,#64748b); } ' +
-      '.gp-group { margin-bottom:6px; border-radius:var(--radius,12px); overflow:hidden; border:1px solid rgba(255,255,255,0.04); } ' +
-      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); cursor:pointer; } ' +
+      '.gp-group { margin-bottom:8px; border-radius:var(--radius,12px); border:1px solid rgba(255,255,255,0.04); background:rgba(15,23,42,0.3); } ' +
+      '.gp-group:hover { border-color:rgba(255,255,255,0.08); } ' +
+      '.gp-group:last-child { margin-bottom:0; } ' +
+      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); border-radius:var(--radius,12px) var(--radius,12px) 0 0; cursor:pointer; user-select:none; } ' +
+      '.gp-group-h:hover { background:rgba(255,255,255,0.03); } ' +
+      '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:var(--radius,12px); } ' +
       '.gp-glabel { font-family:Outfit,sans-serif; font-weight:800; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
       '.gp-gi { font-size:15px; } ' +
       '.gp-gcount { font-size:8px; font-weight:700; letter-spacing:0.5px; padding:1px 6px; border-radius:99px; background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); } ' +
       '.gp-gright { display:flex; align-items:center; gap:8px; } ' +
       '.gp-pack-btn { font-size:9px; font-weight:700; letter-spacing:0.3px; padding:3px 8px; border-radius:5px; background:rgba(255,255,255,0.03); color:var(--text-tertiary,#64748b); cursor:pointer; border:1px solid rgba(255,255,255,0.04); } ' +
       '.gp-pack-btn:hover { background:rgba(16,185,129,0.10); color:var(--success,#10b981); border-color:rgba(16,185,129,0.15); } ' +
-      '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transform:rotate(90deg); } ' +
+      '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transition:transform 0.2s ease; display:inline-block; } ' +
+      '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
+      '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:4px 0; } ' +
-      '.gp-item { display:flex; align-items:center; gap:10px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.12s; } ' +
+      '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
+      '.gp-item { display:flex; align-items:center; gap:10px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
-      '.gp-item.gp-checked { opacity:0.65; } ' +
+      '.gp-item:active { background:rgba(6,182,212,0.06); transform:scale(0.995); } ' +
+      '.gp-item.gp-checked { opacity:0.7; } ' +
       '.gp-layer-strip { width:3px; height:24px; border-radius:99px; flex-shrink:0; opacity:0.6; } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); } ' +
       '.gp-cb { width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
@@ -691,16 +1716,27 @@
       '.gp-name { font-size:12px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; } ' +
       '.gp-item.gp-checked .gp-name { color:var(--text-secondary); text-decoration:line-through; } ' +
       '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
+      '.gp-worn-toggle { font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; } ' +
+      '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
+      '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
+      '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-weight { font-family:ui-monospace,monospace; font-size:10px; color:var(--text-tertiary); flex-shrink:0; } ' +
-      '.gp-tap { font-size:9px; color:var(--text-tertiary); opacity:0; transition:opacity 0.12s; flex-shrink:0; } ' +
-      '.gp-item:hover .gp-tap { opacity:0.5; } ' +
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
       '.gp-badge-must { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.15); } ' +
       '.gp-badge-auto { background:rgba(6,182,212,0.10); color:#67e8f9; border:1px solid rgba(6,182,212,0.12); } ' +
+      '.gp-badge-missing { background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.35); font-weight:800; } ' +
+      '.gp-item-missing { background:rgba(245,158,11,0.06); border:1px dashed rgba(245,158,11,0.3); border-radius:var(--radius-sm,8px); margin:4px; } ' +
+      '.gp-item-missing:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.5); } ' +
+      '.gp-cb-missing { width:20px; height:20px; border-radius:6px; border:2px dashed rgba(245,158,11,0.5); display:flex; align-items:center; justify-content:center; color:#fbbf24; font-weight:900; font-size:11px; flex-shrink:0; } ' +
+      '.gp-cb-alert { color:#fbbf24; font-size:12px; font-weight:900; } ' +
+      '.gp-sub-missing { color:#fbbf24 !important; font-weight:600; font-size:8.5px; text-transform:uppercase; letter-spacing:0.4px; } ' +
+      '.gp-missing-act { font-size:9px; font-weight:800; color:var(--accent,#06b6d4); padding:3px 8px; border-radius:5px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); cursor:pointer; white-space:nowrap; flex-shrink:0; } ' +
+      '.gp-missing-act:hover { background:rgba(6,182,212,0.2); } ' +
+      '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
       '.gp-empty { text-align:center; padding:20px; font-size:12px; color:var(--text-tertiary); } ' +
       '.gp-pin-row { display:flex; align-items:center; gap:8px; padding:10px 14px; margin-top:14px; background:linear-gradient(135deg,rgba(6,182,212,0.04),transparent 100%); border:1px solid rgba(6,182,212,0.08); border-radius:var(--radius-sm,8px); font-size:10.5px; color:var(--text-secondary); } ' +
       '.gp-pin-ico { font-size:14px; } ' +
-      '.gp-pin-link { color:var(--accent); font-weight:600; cursor:pointer; } ' +
+      '.gp-pin-link { color:var(--accent,#06b6d4); font-weight:600; cursor:pointer; } ' +
       '.gp-pin-link:hover { text-decoration:underline; } ' +
       // UX audit Rec 4: sticky confirm bar (pre-deploy).
       '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius,12px); } ' +
@@ -708,7 +1744,65 @@
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
       '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
-      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ';
+      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ' +
+      // V3 parity: row actions (hover-revealed), detail popover, swap drawer,
+      // group add-icon, no-weather banner, mobile sticky summary.
+      '.gp-card { position:relative; } ' +
+      '.gp-row-actions { display:flex; align-items:center; gap:4px; opacity:0; transition:opacity 0.15s ease; flex-shrink:0; } ' +
+      '.gp-item:hover .gp-row-actions, .gp-item:focus-within .gp-row-actions { opacity:1; } ' +
+      '@media (hover:none) { .gp-row-actions { opacity:0.8; } } ' +
+      '.gp-ra { width:26px; height:26px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:11px; transition:all 0.15s; flex-shrink:0; padding:0; } ' +
+      '.gp-ra:hover { background:rgba(255,255,255,0.1); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-ra-detail:hover { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.25); } ' +
+      '.gp-ra-swap:hover { background:rgba(245,158,11,0.14); color:var(--warning,#f59e0b); border-color:rgba(245,158,11,0.25); } ' +
+      '.gp-ra-delete:hover { background:rgba(239,68,68,0.14); color:#fca5a5; border-color:rgba(239,68,68,0.25); } ' +
+      '.gp-detail-pop { position:absolute; right:10px; top:calc(100% + 4px); width:232px; z-index:60; background:#131d2f; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:10px 12px; box-shadow:0 16px 40px rgba(0,0,0,0.6); backdrop-filter:blur(16px); } ' +
+      '.gp-detail-pop[hidden] { display:none; } ' +
+      '.gp-dp-title { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; margin-bottom:4px; } ' +
+      '.gp-dp-meta { font-size:10px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
+      '.gp-dp-row { display:flex; justify-content:space-between; font-size:10px; color:var(--text-tertiary,#64748b); padding:2px 0; } ' +
+      '.gp-dp-row strong { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
+      '.gp-dp-actions { display:flex; gap:6px; margin-top:8px; } ' +
+      '.gp-dpa { flex:1; padding:5px 8px; border-radius:6px; font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:1px solid transparent; transition:all 0.15s; } ' +
+      '.gp-dpa-swap { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.25); } ' +
+      '.gp-dpa-swap:hover { background:rgba(6,182,212,0.22); } ' +
+      '.gp-dpa-remove { background:rgba(239,68,68,0.08); color:#fca5a5; border-color:rgba(239,68,68,0.2); } ' +
+      '.gp-dpa-remove:hover { background:rgba(239,68,68,0.16); } ' +
+      '.gp-add-icon { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:5px; font-size:15px; color:var(--text-tertiary,#64748b); cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-add-icon:hover { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.08); } ' +
+      '.gp-swap-overlay { position:absolute; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:16px; background:rgba(0,0,0,0.5); border-radius:inherit; } ' +
+      '.gp-swap-overlay[hidden] { display:none; } ' +
+      // margin:auto keeps the drawer centered when it fits AND scrollable to
+      // the top when the card is taller than the viewport (flex centering
+      // alone would push the drawer off-screen mid-card).
+      '.gp-swap-drawer { width:min(400px, 100%); margin:auto; background:#0f1629; border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:18px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
+      '.gp-sd-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
+      '.gp-sd-header h3 { font-family:Outfit,sans-serif; font-size:14px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; margin:0; } ' +
+      '.gp-sd-close { background:none; border:none; color:var(--text-tertiary,#64748b); font-size:16px; cursor:pointer; padding:2px 6px; border-radius:6px; } ' +
+      '.gp-sd-close:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); } ' +
+      '.gp-sd-source { font-size:11px; color:var(--text-tertiary,#64748b); margin-bottom:12px; } ' +
+      '.gp-sd-source strong { color:var(--text-primary,#f8fafc); } ' +
+      // V3 parity: spacing via per-option margin (mockup) instead of container gap.
+      '.gp-sd-options { display:flex; flex-direction:column; gap:0; max-height:280px; overflow-y:auto; } ' +
+      '.gp-swap-opt { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:8px; cursor:pointer; transition:all 0.15s; text-align:left; width:100%; font-family:inherit; color:inherit; } ' +
+      '.gp-swap-opt:hover { background:rgba(6,182,212,0.08); border-color:rgba(6,182,212,0.25); } ' +
+      '.gp-swap-opt .gp-so-info { min-width:0; } ' +
+      '.gp-swap-opt .gp-so-name { font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gp-swap-opt .gp-so-cat { font-size:9px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-so-delta { font-size:10px; font-weight:800; font-family:ui-monospace,monospace; flex-shrink:0; } ' +
+      '.gp-so-delta.saved { color:var(--success,#10b981); } ' +
+      '.gp-so-delta.heavier { color:var(--warning,#f59e0b); } ' +
+      '.gp-swap-empty { padding:12px; text-align:center; font-size:11px; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); transition:background 0.4s ease; } ' +
+      '.gp-wx-ctx--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
+      '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
+      '.gp-pin-row--nw { border-color:rgba(245,158,11,0.1); background:linear-gradient(135deg,rgba(245,158,11,0.03),transparent 100%); } ' +
+      '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +
+      '.gp-mss-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
+      '.gp-mss-bpw { font-family:Outfit,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +
+      '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
+      '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
+      '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ';
 
     document.head.appendChild(style);
   }

@@ -290,7 +290,7 @@
       totalWt += (g.weight != null) ? Number(g.weight) : 0;
     }
 
-    var catOrder = ['Shelter', 'Sleep System', 'Pack', 'Clothing', 'Cook System', 'Hydration', 'Essentials', 'Electronics', 'Tools', 'Navigation'];
+    var catOrder = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
     var shown = 0;
     for (var ci = 0; ci < catOrder.length && shown < 7; ci++) {
       var cn = catOrder[ci];

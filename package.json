@@ -42,6 +42,7 @@
     "audit:mockup-parity:list": "node scripts/audit-mockup-parity.mjs --list-mockups",
     "audit:mockup-parity:help": "node scripts/audit-mockup-parity.mjs --help",
     "audit:mockup-parity:trip-designer": "node scripts/audit-mockup-parity.mjs --mockup trip-designer",
+    "audit:mockup-parity:gear-pack": "node scripts/audit-mockup-parity.mjs --mockup gear-pack",
     "audit:mockup-parity:all": "node scripts/audit-mockup-parity.mjs --mockup dashboard --check-structural && node scripts/audit-mockup-parity.mjs --mockup active-trip --check-structural",
     "audit:mockup-parity:css": "node scripts/audit-mockup-parity.mjs",
     "audit:mockup-parity:fav": "node scripts/audit-mockup-parity.mjs --mockup dashboard --scope fav-",

@@ -125,6 +125,200 @@ const MOCKUP_MAP = {
       '.forecast-glance': '.td-forecast-glance',
     },
   },
+  'gear-pack': {
+    file: 'proposal/gear_pack_concept_v3.html',
+    views: [
+      'src/views/widgets/GearPackWidget.mjs',
+      'src/views/widgets/GearWeightWidget.mjs',
+      'src/views/widgets/GearCategoryWidget.mjs',
+      'src/views/ActiveTripView.html',
+      'src/views/ActiveTripView.mjs',
+    ],
+    scope: null,
+    // Mockup uses flat .gear-*/.fc-*/.wr-* names; the real implementation
+    // namespaces under gp-/gw-/gc- (widget) + at-side-* (side panel). The
+    // real widget CSS is written FLAT (no ancestor-prefixed selectors), so
+    // each mockup selector maps to the flat real class that carries the rule.
+    renames: {
+      // ── Main card header ──
+      '.main-card': '.gp-card',
+      '.main-header': '.gp-main-header',
+      '.main-header .left': '.gp-main-left',
+      '.main-header .left h2': '.gp-main-title',
+      '.main-header .packed-badge': '.gp-packed-badge',
+      '.main-header .action-btn': '.gp-action-btn',
+      '.main-header .action-btn:hover': '.gp-action-btn:hover',
+      // ── Unified weather banner + forecast strip ──
+      '.unified-weather': '.gp-wx-ctx',
+      '.unified-weather .uw-top': '.gp-wx-ctx',
+      '.unified-weather .uw-icon': '.gp-wx-ico',
+      '.unified-weather .uw-text': '.gp-wx-txt',
+      '.unified-weather .uw-text strong': '.gp-wx-txt strong',
+      '.unified-weather .uw-text .highlight': '.gp-hl-cold',
+      '.unified-weather .uw-text .must': '.gp-txt-must',
+      '.unified-weather .uw-text .auto': '.gp-txt-auto',
+      '.forecast-strip': '.gp-fc-strip',
+      '.fc-pill': '.gp-fc-pill',
+      '.fc-pill:hover': '.gp-fc-pill:hover',
+      '.fc-pill .l': '.gp-fc-l',
+      '.fc-pill .v': '.gp-fc-v',
+      '.fc-pill .v.cold': '.gp-fc-cold',
+      '.fc-pill .v.warm': '.gp-fc-v',
+      '.fc-pill .v.wet': '.gp-fc-wet',
+      // ── Progress ──
+      '.progress-section .track': '.gp-progress-track',
+      '.progress-section .track .fill': '.gp-progress-fill',
+      '.progress-section .count': '.gp-progress-count',
+      '.progress-section .count .sep': '.gp-progress-sep',
+      '.progress-section .count .total': '.gp-progress-total',
+      // ── Quick add search ──
+      '.quick-add-bar .qa-icon': '.gp-qa-icon',
+      '.quick-add-bar input': '.gp-qa-input',
+      '.quick-add-bar input::placeholder': '.gp-qa-input::placeholder',
+      '.quick-add-bar .qa-clear': '.gp-qa-clear',
+      '.quick-add-bar .qa-clear:hover': '.gp-qa-clear:hover',
+      '.quick-add-bar:focus-within': '.gp-qa-input:focus',
+      '.quick-add-results': '.gp-qa-results',
+      '.qa-result': '.gp-qa-result',
+      '.qa-result:hover': '.gp-qa-result:hover',
+      '.qa-result .qa-ico': '.gp-qa-ico',
+      '.qa-result .qa-info': '.gp-qa-info',
+      '.qa-result .qa-info strong': '.gp-qa-name',
+      '.qa-result .qa-info .qa-cat': '.gp-qa-cat',
+      '.qa-result .qa-wt': '.gp-qa-wt',
+      '.qa-result .qa-btn': '.gp-qa-btn',
+      '.qa-result .qa-btn:hover': '.gp-qa-btn:hover',
+      '.qa-empty': '.gp-qa-empty',
+      // ── Gear groups ──
+      '.gear-group': '.gp-group',
+      '.gear-group:hover': '.gp-group:hover',
+      '.gear-group:last-child': '.gp-group:last-child',
+      '.gear-group.collapsed .group-header': '.gp-group.gp-collapsed .gp-group-h',
+      '.gear-group.collapsed .group-body': '.gp-group.gp-collapsed .gp-group-body',
+      '.group-header': '.gp-group-h',
+      '.group-header:hover': '.gp-group-h:hover',
+      '.group-header .label': '.gp-glabel',
+      '.group-header .label .g-icon': '.gp-gi',
+      '.group-header .label .g-count': '.gp-gcount',
+      '.group-header .right': '.gp-gright',
+      '.group-header .right .pack-btn': '.gp-pack-btn',
+      '.group-header .right .pack-btn:hover': '.gp-pack-btn:hover',
+      '.group-header .right .add-icon': '.gp-add-icon',
+      '.group-header .right .add-icon:hover': '.gp-add-icon:hover',
+      '.group-header .right .chevron': '.gp-chevron',
+      '.group-header .right .chevron.open': '.gp-chevron.gp-chev-open',
+      '.group-body': '.gp-group-body',
+      // ── Gear items ──
+      '.gear-item': '.gp-item',
+      '.gear-item:hover': '.gp-item:hover',
+      '.gear-item:active': '.gp-item:active',
+      '.gear-item.checked .cb': '.gp-item.gp-checked .gp-cb',
+      '.gear-item.checked .cb::before': '.gp-cb-check',
+      '.gear-item.checked .info .name': '.gp-item.gp-checked .gp-name',
+      '.gear-item.is-worn .weight': '.gp-item.is-worn .gp-weight',
+      '.gear-item.is-worn .worn-toggle': '.gp-worn-toggle.is-worn',
+      '.gear-item .cb:hover': '.gp-cb:hover',
+      '.gear-item .info .name': '.gp-name',
+      '.gear-item .info .sub': '.gp-sub',
+      '.gear-item .worn-toggle:hover': '.gp-worn-toggle:hover',
+      '.gear-item .weight': '.gp-weight',
+      '.gear-item .row-actions button': '.gp-ra',
+      '.gear-item .row-actions button:hover': '.gp-ra:hover',
+      '.gear-item .row-actions .ra-detail:hover': '.gp-ra-detail:hover',
+      '.gear-item .row-actions .ra-swap:hover': '.gp-ra-swap:hover',
+      '.gear-item .row-actions .ra-delete:hover': '.gp-ra-delete:hover',
+      '.gear-item:hover .row-actions': '.gp-item:hover .gp-row-actions',
+      '.gear-item:focus-within .row-actions': '.gp-item:focus-within .gp-row-actions',
+      // ── MUST/AUTO badges ──
+      '.badge.must': '.gp-badge-must',
+      '.badge.auto': '.gp-badge-auto',
+      // ── Detail popover ──
+      '.detail-hover': '.gp-detail-pop',
+      '.detail-hover .dt': '.gp-dp-title',
+      '.detail-hover .dm': '.gp-dp-meta',
+      '.detail-hover .dla': '.gp-dp-actions',
+      '.detail-hover .dla button': '.gp-dpa',
+      '.detail-hover .dla .swap': '.gp-dpa-swap',
+      '.detail-hover .dla .swap:hover': '.gp-dpa-swap:hover',
+      '.detail-hover .dla .unpin': '.gp-dpa-remove',
+      '.detail-hover .dla .unpin:hover': '.gp-dpa-remove:hover',
+      // ── Pin row ──
+      '.pin-row .ico': '.gp-pin-ico',
+      '.pin-row .link': '.gp-pin-link',
+      '.pin-row .link:hover': '.gp-pin-link:hover',
+      // ── Fast Swap drawer ──
+      '.swap-drawer': '.gp-swap-drawer',
+      '.swap-drawer .sd-header': '.gp-sd-header',
+      '.swap-drawer .sd-header h3': '.gp-sd-header h3',
+      '.swap-drawer .sd-close': '.gp-sd-close',
+      '.swap-option': '.gp-swap-opt',
+      '.swap-option:hover': '.gp-swap-opt:hover',
+      '.swap-option .so-name': '.gp-so-name',
+      '.swap-option .so-delta': '.gp-so-delta',
+      '.swap-option .so-delta.saved': '.gp-so-delta.saved',
+      '.swap-option .so-delta.heavier': '.gp-so-delta.heavier',
+      // ── Side panel: weight breakdown ──
+      '.side-card': '.at-side-card',
+      '.side-card .sh': '.gw-head',
+      '.side-card .sh .sl': '.gw-title',
+      '.side-card .sh .sl .e': '.gw-emoji',
+      '.side-card .sh .total-weight': '.gw-total',
+      '.wr': '.gw-row',
+      '.wr:last-child': '.gw-row:last-of-type',
+      '.wr .wl': '.gw-lbl',
+      '.wr .wl .d': '.gw-dot',
+      '.wr .wv': '.gw-val',
+      '.wr.total': '.gw-total',
+      '.wr.total .wv': '.gw-total .gw-val',
+      '.wr.target': '.gw-target',
+      '.wr.target .wl': '.gw-target .gw-lbl',
+      '.wr.target .wv.under': '.gw-under',
+      '.weight-scale': '.gw-scale',
+      '.weight-scale .fill': '.gw-scale-fill',
+      '.weight-labels': '.gw-labels',
+      '.opt-tip': '.gw-tip',
+      // ── Side panel: category distribution ──
+      '.cat-summary .cs-row': '.gc-row',
+      '.cat-summary .cs-row-meta': '.gc-row-meta',
+      '.cat-summary .cs-row-meta .cs-cat-name': '.gc-name',
+      '.cat-summary .cs-row-meta .cs-cat-wt': '.gc-weight-share',
+      '.cat-summary .cs-row .cs-bar': '.gc-bar',
+      '.cat-summary .cs-row .cs-bar .cs-fill': '.gc-fill',
+      // ── Mobile sticky summary ──
+      '.mobile-sticky-summary': '.gp-mobile-summary',
+      '.mobile-sticky-summary .mss-left': '.gp-mss-left',
+      '.mobile-sticky-summary .mss-bpw': '.gp-mss-bpw',
+      '.mobile-sticky-summary .mss-packed': '.gp-mss-packed',
+      '.mobile-sticky-summary .mss-btn': '.gp-mss-btn',
+    },
+    // Mockup page chrome / state classes / deliberate deviations that have
+    // no 1:1 real selector (the real impl uses click-based popover, inline
+    // layer-strip colors, and a hidden-attr swap overlay).
+    skip: [
+      '.scenario-wrapper', '.scenario-divider', '.scenario-divider .line',
+      '.hero', '.hero-icon', '.hero-info', '.hero-info h1', '.hero-info .meta',
+      '.hero-info .meta span', '.hero-steps', '.hero-step', '.hero-step.done', '.hero-step.active',
+      '.layout',
+      // .quick-add-bar input — real keeps a FIXED 34px height + side paddings
+      // because the icon/clear buttons are absolutely positioned over it;
+      // the mockup's flex-bar child (height:100%; padding:0) would overlap
+      // them. Deliberate technique deviation, not a visual bug.
+      '.quick-add-bar input',
+      // .side-card — the real .at-side-card is SHARED card chrome (padding
+      // 14px 16px) used by the briefing panel too; the gear weight/category
+      // cards carry their accent top-border via template inline styles, and
+      // the audit only reads CSS (not inline styles). Skipped deliberately.
+      '.side-card',
+      '.side-card:nth-child(2)',
+      '.swap-drawer-overlay', '.swap-drawer-overlay.active',
+      '.gear-item:hover .detail-hover',
+      '.layer-strip.active', '.layer-strip.insulation', '.layer-strip.shell',
+      '.layer-strip.bottom', '.layer-strip.socks', '.layer-strip.shoes',
+      '.layer-strip.pad', '.layer-strip.bag', '.layer-strip.tent',
+      '.layer-strip.accessory', '.layer-strip.cook',
+      '.legend', '.legend span', '.legend .dot',
+    ],
+  },
 };
 
 // Default mockup name.
@@ -153,6 +347,27 @@ function extractStyleBlocks(text) {
       .replace(/^['"]+/, '')
       .replace(/['"]+$/, '');
     out.push(block);
+  }
+  // ALSO capture injected CSS assigned via `.textContent = '...' + '...';`
+  // (widget modules like GearPackWidget.mjs / GearWeightWidget.mjs inject
+  // their stylesheet this way — no <style> tag exists in the file).
+  // Segment: a quoted string that may contain escaped quotes.
+  const SEG = "['\"](?:[^'\"\\\\]|\\\\.)*['\"]";
+  // One-or-more `'seg' +` chains (each `+` may be followed by `//comment`
+  // lines) ending in a final `'seg'`. String-concatenated stylesheets in
+  // widget modules interleave // comments between segments.
+  const tcRe = new RegExp(
+    '\.textContent\\s*=\\s*(' + SEG + '(?:\\s*\\+\\s*(?:\\/\\/[^\\n]*\\n\\s*)*' + SEG + ')+|' + SEG + ')\\s*;',
+    'gi'
+  );
+  let tm;
+  while ((tm = tcRe.exec(text)) !== null) {
+    const css = tm[1]
+      .replace(/\s*\+\s*\/\/[^\n]*\n/g, '+') // '+ //comment' → '+'
+      .split(/\s*\+\s*/)
+      .map((seg) => seg.replace(/^['"]|['"]$/g, ''))
+      .join('');
+    if (/\{[^}]+\}/.test(css)) out.push(css);
   }
   return out;
 }
@@ -370,6 +585,7 @@ function resolveMockup(name) {
     scope: entry.scope,
     renames: entry.renames,
     structural: entry.structural || {},
+    skip: entry.skip || [],
   };
 }
 
@@ -381,8 +597,9 @@ async function runCssPass(mockupText, realRules, mockupConfig, scope) {
   const mockupRules = parseRules(extractStyleBlocks(mockupText).join('\n'));
   const renames = mockupConfig.renames;
 
+  const skipSet = new Set(mockupConfig.skip || []);
   const mockupSels = [...classSelectors(mockupRules)]
-    .filter((s) => !SKIP_SELECTORS.test(s));
+    .filter((s) => !SKIP_SELECTORS.test(s) && !skipSet.has(s));
 
   const absent = [];
   const drift = [];
@@ -427,11 +644,12 @@ async function runCssPass(mockupText, realRules, mockupConfig, scope) {
   return { absent, drift, ok, total: mockupSels.filter(s => !scope || s.startsWith('.' + scope)).length };
 }
 
-async function runStructuralPass(mockupText, realTexts) {
+async function runStructuralPass(mockupText, realTexts, skip) {
+  const skipSet = new Set(skip || []);
   const mockSigs = extractElementSignatures(mockupText);
   const realSigs = extractElementSignatures(realTexts.join('\n'));
 
-  const classes = Object.keys(mockSigs).filter(c => !SKIP_SELECTORS.test('.' + c));
+  const classes = Object.keys(mockSigs).filter(c => !SKIP_SELECTORS.test('.' + c) && !skipSet.has('.' + c));
   const results = [];
 
   for (const cls of classes) {
@@ -597,7 +815,7 @@ async function main() {
       realHtml = texts.join('\n');
     }
 
-    const structResults = await runStructuralPass(mockupText, [realHtml]);
+    const structResults = await runStructuralPass(mockupText, [realHtml], mockupConfig.skip);
     structAbsent = structResults.filter(r => r.status === 'ABSENT');
     structDrift = structResults.filter(r => r.status === 'DRIFT');
     structOk = structResults.filter(r => r.status === 'OK');

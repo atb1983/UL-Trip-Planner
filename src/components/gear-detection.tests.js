@@ -73,8 +73,8 @@ function run() {
     // Sub-type order: socks before generic merino.
     assert.equal(det.detect('Merino Wool Socks').weightEstimateGrams, 50, 'socks estimate beats generic merino');
     // Category fallback when neither sub-type nor fixture matches.
-    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').weightEstimateGrams, 1200, 'shelter category fallback');
-    assert.equal(det.detect('Osprey Exos 58 Backpack').weightEstimateGrams, 900, 'pack category fallback');
+    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').weightEstimateGrams, 500, 'sleep category fallback');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').weightEstimateGrams, 150, 'essentials category fallback');
   }
 
   // ── 4. Unknown / empty input safety ──────────────────────────────────
@@ -90,16 +90,16 @@ function run() {
   // ── 5. Legacy-shape parity (category / weightType / tags) ────────────
   {
     const rec = det.detect('Garmin inReach Mini 2');
-    assert.equal(rec.category, 'Navigation 🧭', 'navigation category');
+    assert.equal(rec.category, 'Essentials 🧭', 'navigation category');
     assert.equal(rec.weightType, 0, 'default weight type');
-    assert.deepEqual(norm(rec.tags), ['navigation'], 'navigation tags');
-    assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Hydration 💧', 'hydration category');
-    assert.equal(det.detect('Deuce of Spades Trowel').category, 'Tools 🔧', 'spades does not trip the pad matcher');
-    assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep System 🛌', 'quilt → sleep');
-    assert.equal(det.detect('Zpacks Duplex Tent').category, 'Shelter ⛺', 'duplex → shelter');
+    assert.deepEqual(norm(rec.tags), ['essentials', 'navigation'], 'navigation tags');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Nutrition 🍳', 'hydration category');
+    assert.equal(det.detect('Deuce of Spades Trowel').category, 'Essentials 🧭', 'spades does not trip the pad matcher');
+    assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep 🛌', 'quilt → sleep');
+    assert.equal(det.detect('Zpacks Duplex Tent').category, 'Sleep 🛌', 'duplex → shelter');
     assert.equal(det.detect('Hyperlite Mountain Gear Southwest 3400').brand, 'Hyperlite Mountain Gear', 'HMG multi-word brand');
     assert.equal(det.detect('Mountain Laurel Designs Grace Tarp').brand, 'Mountain Laurel Designs', 'MLD brand');
-    assert.equal(det.detect('Ursack Major Bear Bag').category, 'Essentials 🧰', 'Ursack bear protection category');
+    assert.equal(det.detect('Ursack Major Bear Bag').category, 'Essentials 🧭', 'Ursack bear protection category');
     assert.equal(det.detect('Titanium Spork').brand, null, 'Titanium is not guessed as a brand');
   }
 

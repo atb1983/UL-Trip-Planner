@@ -349,7 +349,7 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-legend" id="at-side-gear-legend">' +
           '<span><span class="gp-legend-dot must" aria-hidden="true"></span> Must-pack</span>' +
           '<span><span class="gp-legend-dot auto" aria-hidden="true"></span> Auto</span>' +
-          '<span class="legend-hint">Tap ⓘ to detail</span>' +
+          '<span class="legend-hint">ⓘ detail &middot; &#128260; swap &middot; &#10005; remove</span>' +
         '</div>' +
       '</div>' +
     '</div>' +

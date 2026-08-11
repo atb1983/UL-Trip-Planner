@@ -130,7 +130,7 @@ export const GearLogicService = {
   /**
    * Compiles the sleep logic table.
    *
-   * The Sleep System sheet has TWO sub-tables (comfort + ultralight)
+    * The Sleep sheet has TWO sub-tables (comfort + ultralight)
    * separated by `Min Temp` header rows. We find the header indices
    * first, then parse the comfort section (between header 0 and the
    * second header OR end-of-sheet) and the ultralight section (between

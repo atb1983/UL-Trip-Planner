@@ -55,7 +55,7 @@ import { getCurrentUserId } from '../../Utils/UserContext.mjs';
 const COLLECTION = 'sheets';
 const SHEETS = {
   CLOTHING: 'Clothing & Activities',
-  SLEEP: 'Sleep System',
+    SLEEP: 'Sleep',
   MASTER_GEAR: 'Master Gear'
 };
 const CACHE_TTL_SEC = 3600;
