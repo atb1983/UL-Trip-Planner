@@ -168,11 +168,27 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         if (el.type === 'node' && el.lat != null && el.lon != null) {
           var icon = L.divIcon({
             className: 'mapview-overlay-pin',
-            html: '<div style=\"background:' + style.fillColor + ';width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;font-size:9px;line-height:1;\">' + (def.icon || '') + '</div>',
-            iconSize: [14, 14], iconAnchor: [7, 7]
+            html: '<div style=\"background:' + style.fillColor + ';width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;cursor:pointer;\">' + (def.icon || '') + '</div>',
+            iconSize: [18, 18], iconAnchor: [9, 9]
           });
           var name = (el.tags && (el.tags.name || el.tags.operator || el.tags.ref)) || def.label;
-          L.marker([el.lat, el.lon], { icon: icon }).bindTooltip(_escHtml(name), { direction: 'top' }).addTo(layer);
+          var tags = el.tags || {};
+          var details = '';
+          if (tags.amenity) details += '<b>Type:</b> ' + _escHtml(tags.amenity) + '<br>';
+          if (tags.natural) details += '<b>Natural:</b> ' + _escHtml(tags.natural) + '<br>';
+          if (tags.tourism) details += '<b>Tourism:</b> ' + _escHtml(tags.tourism) + '<br>';
+          if (tags.leisure) details += '<b>Leisure:</b> ' + _escHtml(tags.leisure) + '<br>';
+          if (tags.opening_hours) details += '<b>Hours:</b> ' + _escHtml(tags.opening_hours) + '<br>';
+          if (tags.phone) details += '<b>Phone:</b> ' + _escHtml(tags.phone) + '<br>';
+          if (tags.website) details += '<b>Web:</b> <a href=\"' + _escHtml(tags.website) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + _escHtml(tags.website) + '</a><br>';
+          var popupHtml = '<div style=\"min-width:140px;font-size:12px;font-family:Inter,sans-serif;\">'
+            + '<div style=\"font-weight:800;font-size:13px;margin-bottom:4px;color:var(--text-primary, #f8fafc);\">' + _escHtml(name) + '</div>'
+            + (details ? '<div style=\"color:var(--text-secondary, #94a3b8);line-height:1.5;\">' + details + '</div>' : '<div style=\"color:var(--text-tertiary, #64748b);\">' + _escHtml(def.label) + '</div>')
+            + '</div>';
+          L.marker([el.lat, el.lon], { icon: icon })
+            .bindTooltip(_escHtml(name), { direction: 'top', offset: [0, -10] })
+            .bindPopup(popupHtml, { closeButton: true, closeOnClick: false })
+            .addTo(layer);
         } else if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
           var latlngs = el.geometry.filter(function (p) { return p.lat != null; }).map(function (p) { return [p.lat, p.lon]; });
           if (latlngs.length > 1) {

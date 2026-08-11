@@ -2069,6 +2069,17 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   const sandboxWindow = makeDefaultSandboxWindow();
   const gearPanel = { style: { display: 'none' } };
   const briefPanel = { style: { display: '' } };
+  // Shared Trip Map Preview card — hidden while the Gear Pack right panel
+  // is showing (user request), restored for any other panel. The restore
+  // also wakes the Leaflet host (invalidateSize) so tiles don't stay 0×0
+  // after the map initialized while hidden.
+  const mapCard = {
+    style: { display: '' },
+    _leafHost: {
+      _tdLeafletMap: { invalidateSize: function () { mapCard._invalidated = (mapCard._invalidated || 0) + 1; } },
+    },
+    querySelector: function (sel) { return sel === '#td-canvas-leaflet-host' ? this._leafHost : null; },
+  };
   const mounts = [];
   sandboxWindow.mountGearWeightWidget = function () { mounts.push('weight'); };
   sandboxWindow.mountGearCategoryWidget = function () { mounts.push('category'); };
@@ -2083,6 +2094,7 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
     getElementById: function (id) {
       if (id === 'at-canvas-inspector') return inspector;
       if (id === 'at-side-gear-panel') return gearPanel;
+      if (id === 'td-canvas-map-card') return mapCard;
       if (id === 'at-side-weight-content' || id === 'at-side-category-content') return { innerHTML: '' };
       if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
       return null;
@@ -2099,12 +2111,15 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   sandbox.window.globalShowPanel('gear-checklist');
   tester.assert(gearPanel.style.display === '', 'gear-checklist: gear panel revealed');
   tester.assert(briefPanel.style.display === 'none', 'gear-checklist: briefing panel hidden while gear is active');
+  tester.assert(mapCard.style.display === 'none', 'gear-checklist: Trip Map Preview hidden while gear panel is active');
   tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('category') !== -1,
     'gear-checklist: weight + category widgets mounted on reveal');
 
   sandbox.window.globalShowPanel('weather');
   tester.assert(gearPanel.style.display === 'none', 'other panel: gear panel hidden again');
   tester.assert(briefPanel.style.display === '', 'other panel: briefing panel restored');
+  tester.assert(mapCard.style.display === '', 'other panel: Trip Map Preview restored');
+  tester.assert(mapCard._invalidated >= 1, 'other panel: leaflet map invalidated on restore (tiles re-sized)');
 });
 
 // ─── Group 34: atUpdateCanvasTools (filter pills — dashboard parity) ──

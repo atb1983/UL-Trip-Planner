@@ -87,6 +87,39 @@ function sheetHeaderIndexes(rows) {
   };
 }
 
+// Canonical server-side tag normalization — the SAME flatten/split/dedupe
+// contract the gear dialog's _normalizeGearTags implements (kept in lockstep;
+// each seam normalizes so a legacy ';'-joined or duplicated list can never
+// survive a round-trip):
+//   • Flattens array elements AND strings that still carry ';'/','-joined
+//     values (the sheet mirror writes ';'-joined; CSV imports use ',').
+//   • Trims, lowercases (mirrors the dialog's canonical lowercase form),
+//     drops empty/'-' entries and dedupes — so a one-sided read split can
+//     never surface the whole list as one opaque element that defeats
+//     downstream dedupe (duplicated tags on the next save — user request).
+function normalizeTags(raw) {
+  const parts = [];
+  const pushParts = (t) => {
+    const s = String(t == null ? '' : t);
+    if (s.indexOf(';') !== -1 || s.indexOf(',') !== -1) {
+      s.split(/[;,]/).forEach((p) => parts.push(p));
+    } else {
+      parts.push(s);
+    }
+  };
+  if (Array.isArray(raw)) raw.forEach(pushParts);
+  else if (raw) pushParts(raw);
+  const seen = new Set();
+  const out = [];
+  parts.forEach((t) => {
+    const clean = String(t).trim().toLowerCase();
+    if (!clean || clean === '-' || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  });
+  return out;
+}
+
 function normalizeSheetWeightType(item) {
   if (item && item.markedAsWeightType != null) return item.markedAsWeightType;
   if (item && item.isWorn) return 1;
@@ -276,7 +309,7 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       bestForTemp: item.bestForTemp || 'any',
       bestForActivity: item.bestForActivity || 'any',
       weight: item.weight != null ? item.weight : 0,
-      tags: Array.isArray(item.tags) ? item.tags : (item.tags ? String(item.tags).split(/\s*,\s*/) : []),
+      tags: normalizeTags(item.tags),
     };
   }
 

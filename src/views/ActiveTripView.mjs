@@ -3759,20 +3759,42 @@ function atRoutePanelToSideInspector(panelName) {
   // active. Any other panel name hides it again (handled below).
   var gearPanel = document.getElementById('at-side-gear-panel');
   var briefPanel = document.querySelector('.at-side-briefing');
+  // Shared Trip Map Preview card (sibling of the gear panel in the side
+  // column). User request: with the Gear Pack right panel showing, the map
+  // is hidden — the gear checklist owns the side column. Restored whenever
+  // any other panel is selected. Guarded: the card may be absent when
+  // TripMapPreviewCard isn't wired (test sandbox, early boot).
+  var mapCard = document.getElementById('td-canvas-map-card');
   if (panelName === 'gear-checklist') {
     if (gearPanel && gearPanel.style) {
       gearPanel.style.display = '';
       if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+      if (mapCard && mapCard.style) mapCard.style.display = 'none';
       atMountGearSideWidgets();
       return true;
     }
   }
-  // Any non-gear panel: restore the briefing panel and hide the gear panel.
-  // (The globalShowPanel InspectorSlot/legacy fallbacks don't hide the
-  // gear panel — those only run when #at-canvas-inspector is absent, i.e.
-  // NOT the AT deployed side column, so the gear panel can't exist there.)
+  // Any non-gear panel: restore the briefing panel, hide the gear panel,
+  // and bring the Trip Map Preview card back. (The globalShowPanel
+  // InspectorSlot/legacy fallbacks don't hide the gear panel — those only
+  // run when #at-canvas-inspector is absent, i.e. NOT the AT deployed side
+  // column, so the gear panel can't exist there.)
   if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
   if (briefPanel && briefPanel.style) briefPanel.style.display = '';
+  if (mapCard && mapCard.style) {
+    mapCard.style.display = '';
+    // The Leaflet host may have initialized (or re-sized) while the card
+    // was display:none — tiles render 0×0 until the map is told its real
+    // size again. Wake it once the card is visible (mirrors the
+    // SetLocationPicker/MapPanel invalidateSize pattern). No-op when the
+    // map was never created or Leaflet isn't loaded.
+    var leafHost = (typeof mapCard.querySelector === 'function')
+      ? mapCard.querySelector('#td-canvas-leaflet-host') : null;
+    if (leafHost && leafHost._tdLeafletMap &&
+        typeof leafHost._tdLeafletMap.invalidateSize === 'function') {
+      try { leafHost._tdLeafletMap.invalidateSize(); } catch (_) {}
+    }
+  }
 
   // Find the panel definition — try __atInspector first, then globalRightInspector, then window.
   var panel = null;

@@ -2782,7 +2782,14 @@
    */
   const GCONFIRM_CSS = [
     '.gconfirm-overlay {',
-    '  position: fixed; inset: 0; z-index: 20010;',
+    // Confirm dialogs must stack ABOVE every modal surface: the
+    // shared-modal stack (100040-100057) and floating tooltips (100080).
+    // The old 20010 predates the shared-modal stack and renders the
+    // confirm BEHIND an open modal (e.g. the gear edit dialog's discard
+    // confirm). 100090 sits above tooltips but below the celebration
+    // toast (200000) and loading overlay (1000000) per the layering
+    // convention in src/styles/styles/_tokens.css.
+    '  position: fixed; inset: 0; z-index: 100090;',
     '  background: rgba(0, 0, 0, 0.78);',
     '  backdrop-filter: blur(10px);',
     '  -webkit-backdrop-filter: blur(10px);',

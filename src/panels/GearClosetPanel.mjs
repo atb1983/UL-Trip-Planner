@@ -31,14 +31,35 @@
     } catch (_) { /* best-effort */ }
   }
 
+  // One-time heal on load (user request): legacy cached items that still
+  // carry duplicated / ';'-joined / category-label tags show the old blob
+  // everywhere until edited. Delegates to the canonical store heal
+  // (window.appDataStore.healGearTags — appDataStore.mjs loads before this
+  // panel in index-shell.html) and persists back ONLY when something
+  // changed (dirty-detection → existing data heals exactly once). Skipped
+  // in standalone/test contexts where the store is absent (fixtures pass
+  // clean cachedGearItems anyway).
+  function _healCachedTags(items) {
+    if (!items || typeof window.appDataStore !== 'object' ||
+        typeof window.appDataStore.healGearTags !== 'function') return items;
+    try {
+      if (window.appDataStore.healGearTags(items) && window.localStorage) {
+        window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
+        window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
+      }
+    } catch (_) { /* best-effort — never break the read */ }
+    return items;
+  }
+
   function _readItems() {
     if (typeof window === 'undefined') return [];
-    if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
+    if (Array.isArray(window.cachedGearItems)) return _healCachedTags(window.cachedGearItems);
     try {
       var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
       if (raw) {
         var p = JSON.parse(raw);
         if (Array.isArray(p)) {
+          _healCachedTags(p);
           window.cachedGearItems = p;
           return p;
         }
@@ -49,6 +70,7 @@
       if (repo && typeof repo.getAll === 'function') {
         var all = repo.getAll();
         if (Array.isArray(all)) {
+          _healCachedTags(all);
           window.cachedGearItems = all;
           return all;
         }
@@ -74,8 +96,50 @@
     'Essentials': '🧭',
     'Other': '📦'
   };
-  function _catIcon(cat) { var k = String(cat || '').trim(); return CAT_ICONS[k] || '📦'; }
+  // Resolve a category's emoji. Stored category labels often carry their own
+  // emoji (e.g. 'Clothing 🧥'), which would miss the bare-name CAT_ICONS map
+  // and fall through to the generic 📦 box. Normalize the label (strip emoji
+  // + punctuation, lowercase) and match against normalized keys so every
+  // category shows its own icon, never the box placeholder.
+  var CAT_ICON_KEYS = {
+    'clothing': '🧥', 'companion': '🐕', 'sleep': '🛌',
+    'nutrition': '🍳', 'essentials': '🧭', 'other': '📦'
+  };
+  function _catIcon(cat) {
+    var k = String(cat || '').trim();
+    if (CAT_ICONS[k]) return CAT_ICONS[k];
+    var n = k.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    return CAT_ICON_KEYS[n] || '📦';
+  }
   function _catLabel(cat) { var k = String(cat || '').trim(); return k; }
+
+  /** Normalize an item's tags to a clean array (for the search haystack).
+   *  Tags are stored as an array, or as a ';'/','-separated string (CSV
+   *  export). Falsy entries are filtered in BOTH shapes, so a stray ''
+   *  never pollutes the search string (mirrors the detail view's tag
+   *  normalization). */
+  function _itemTags(item) {
+    if (!item) return [];
+    if (Array.isArray(item.tags)) return item.tags.filter(Boolean);
+    if (typeof item.tags === 'string' && item.tags.trim()) {
+      return item.tags.split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+    return [];
+  }
+
+  /** Build the search haystack for a gear item — name · brand · category
+   *  label · tags, lowercased. Mirrors the legacy AllGearManager's
+   *  data-search contract (its searchStr also covers name/brand/category/
+   *  desc/tags) so the Gear Closet search behaves consistently: a tag match
+   *  (e.g. "rain" or "insulation") finds the item even though tags don't
+   *  render on the card itself. */
+  function _searchHaystack(item) {
+    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other')]
+      .concat(_itemTags(item))
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+  }
 
   // Detail-hero icon resolution: prefer the item's subcategory icon from the
   // canonical gear taxonomy (window.CONFIG.UNIFIED_GEAR_TAXONOMY — exposed by
@@ -122,6 +186,23 @@
     return '';
   }
 
+  // Card icon visual: prefer the item's real photo (http(s) imgUrl), else
+  // the canonical subcategory icon, else the detected element emoji, else the
+  // category emoji. Returns the full inner-HTML for .gc-card-ico-wrap. Mirrors
+  // the detail hero resolution (user request — image > subcategory > emoji).
+  function _cardVisual(item) {
+    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    if (img) {
+      // Single-quoted src so _escUrl's quote/backslash escaping applies
+      // (it escapes ' and \\ but NOT " — double-quoting here would let a
+      // crafted http(s) URL inject an onerror handler, AGENTS.md §3.6).
+      return '<img class="gc-card-ico-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" />';
+    }
+    return _subCatIcon(item)
+      || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
+      || _catIcon(item.category);
+  }
+
   // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
   // (GearEditDialog) pill values so the item detail panel shows the SAME
   // vocabulary the form uses.
@@ -143,6 +224,30 @@
     'cycling': '🚴 Cycling',
     'running': '🏃 Running'
   };
+
+  // Multi-value label resolver for best-for-temp / best-for-activity.
+  // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
+  // 'range8_12;range5_8' — GEAR_MULTI_SEP contract in GearEditDialog), so
+  // a bare TEMP_LABELS[value] lookup would miss the whole string. Split on
+  // ';', map each token through the dialog's vocabulary, and dedupe so a
+  // repeated selection never renders two identical chips. Falls back to the
+  // raw token when it isn't in the map (custom activities).
+  function _multiLabels(val, map) {
+    var out = [];
+    if (!val) return out;
+    var parts = String(val).split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+    // Mirror the dialog's globalJoinGearMultiValue normalization: 'any' is
+    // mutually exclusive with concrete values (picking a range clears ANY
+    // TEMP), so a legacy/corrupt 'any;range8_12' never renders contradictory
+    // chips — drop 'any' whenever concrete tokens exist.
+    var hasConcrete = parts.some(function (p) { return p !== 'any'; });
+    for (var i = 0; i < parts.length; i++) {
+      if (hasConcrete && parts[i] === 'any') continue;
+      var label = map[parts[i]] || parts[i];
+      if (out.indexOf(label) === -1) out.push(label);
+    }
+    return out;
+  }
 
   /* ── HTML builder ─────────────────────────────────────────────── */
   function _buildHtml() {
@@ -302,10 +407,6 @@
         + '</div>'
         + '</div>'
         + '<div class="gc-hero-actions">'
-        + '<div class="gc-view-seg" role="group" aria-label="Gear list view">'
-        + '<button type="button" class="gc-view-btn gc-view-btn--grid" aria-pressed="true" title="Grid view" data-gc-view="grid">▦ <span class="gc-view-lbl">Grid</span></button>'
-        + '<button type="button" class="gc-view-btn gc-view-btn--list" aria-pressed="false" title="List view" data-gc-view="table">☰ <span class="gc-view-lbl">List</span></button>'
-        + '</div>'
         + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
         + '<div class="ov-pos">'
         + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
@@ -333,25 +434,7 @@
         + '</div>'
         + '</div>';
 
-      // Search bar
-      html += '<div class="gc-search-wrap">'
-        + '<span class="gc-search-icon" aria-hidden="true">🔍</span>'
-        + '<input type="text" id="gc-panel-search" placeholder="Search gear by name, brand, or category…" />'
-        + '<button type="button" class="gc-search-clear" id="gc-search-clear" hidden>✕ Clear</button>'
-        + '</div>';
-
-      // Category chips
-      if (catList.length) {
-        html += '<div class="gc-chips" id="gc-cat-chips">'
-          + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
-        for (var k = 0; k < catList.length; k++) {
-          var cn = catList[k];
-          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_catLabel(cn)) + ' (' + categories[cn] + ')</button>';
-        }
-        html += '</div>';
-      }
-
-      // Analytics
+      // Analytics — directly below the hero banner (before search/chips).
       var ulBadge2 = packWeight < 4500
         ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
@@ -381,6 +464,24 @@
       }
       html += '</div></div>';
 
+      // Search bar
+      html += '<div class="gc-search-wrap">'
+        + '<span class="gc-search-icon" aria-hidden="true">🔍</span>'
+        + '<input type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" />'
+        + '<button type="button" class="gc-search-clear" id="gc-search-clear" hidden>✕ Clear</button>'
+        + '</div>';
+
+      // Category chips
+      if (catList.length) {
+        html += '<div class="gc-chips" id="gc-cat-chips">'
+          + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
+        for (var k = 0; k < catList.length; k++) {
+          var cn = catList[k];
+          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_catLabel(cn)) + ' (' + categories[cn] + ')</button>';
+        }
+        html += '</div>';
+      }
+
       // Bulk bar (hidden until items selected) - positioned above the grid/table views
       html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
         + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> Select All</label>'
@@ -401,10 +502,13 @@
         var gtype = gisW ? 'Worn' : (gisC ? 'Cons.' : 'Base');
         var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
         var brandCat = (git.brand || 'Gear') + ' · ' + _catLabel(git.category || 'Other');
-        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
+        // data-search = the full search haystack (name · brand · category ·
+        // tags, lowercased) so the filter can match tags that aren't
+        // rendered on the card body (see the Search filter handler below).
+        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '" data-search="' + _esc(_searchHaystack(git)) + '">'
           + '<div class="gc-card-top">'
           + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
-          + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
+          + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(git) + '</div>'
           + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
           + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
           + '</div>'
@@ -433,7 +537,7 @@
         var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
         var mtype = misW ? 'Worn' : (misC ? 'Cons.' : 'Base');
         var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
-        html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '">'
+        html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '" data-search="' + _esc(_searchHaystack(mit)) + '">'
           + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
           + '<td class="gc-td-name">' + _catIcon(mit.category) + ' ' + _esc(mit.name || mit.displayName || 'Item') + '</td>'
           + '<td class="gc-td-brand">' + _esc(mit.brand || '—') + '</td>'
@@ -661,30 +765,24 @@
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
     // ── View toggle (Grid / List) ──────────────────────────────
-    // Two surfaces drive the SAME view state: the visible segmented control
-    // in the hero actions (.gc-view-seg) and the ⋯ popover's Grid/Table
-    // choices. setView() updates both so aria state never drifts, and the
-    // persisted key stays the single source of truth (td_gc_view).
+    // The ⋯ popover's Grid/Table choices are the single surface that drives
+    // the view state. setView() updates the popover aria state + the grid/
+    // table containers, and the persisted key stays the single source of
+    // truth (td_gc_view). (The visible hero segmented control was removed.)
     var gridViewBtn = slotEl.querySelector('.gc-ov-view-grid');
     var tableViewBtn = slotEl.querySelector('.gc-ov-view-table');
-    var segGridBtn = slotEl.querySelector('.gc-view-btn--grid');
-    var segListBtn = slotEl.querySelector('.gc-view-btn--list');
     var gridEl = slotEl.querySelector('#gc-view-grid');
     var tableEl = slotEl.querySelector('#gc-view-table');
-    if ((gridViewBtn || segGridBtn) && gridEl && tableEl) {
+    if ((gridViewBtn || tableViewBtn) && gridEl && tableEl) {
       function setView(isGrid) {
         gridEl.style.display = isGrid ? 'grid' : 'none';
         tableEl.style.display = isGrid ? 'none' : 'block';
         if (gridViewBtn) gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
         if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isGrid ? 'false' : 'true');
-        if (segGridBtn) segGridBtn.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
-        if (segListBtn) segListBtn.setAttribute('aria-pressed', isGrid ? 'false' : 'true');
         try { window.localStorage.setItem('td_gc_view', isGrid ? 'grid' : 'table'); } catch (_) { }
       }
       if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setView(true); });
       if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setView(false); });
-      if (segGridBtn) segGridBtn.addEventListener('click', function () { setView(true); });
-      if (segListBtn) segListBtn.addEventListener('click', function () { setView(false); });
       try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) { }
     }
 
@@ -1009,13 +1107,24 @@
     if (searchInput) {
       searchInput.addEventListener('input', function () {
         var q = (searchInput.value || '').toLowerCase().trim();
+        // Haystack: prefer the builder's data-search (name · brand ·
+        // category · tags, lowercased at render time) so tag matches work
+        // even though tags aren't visible on the card; fall back to
+        // textContent for robustness with non-builder rows.
+        function matches(el) {
+          if (!el) return false;
+          var ds = (typeof el.getAttribute === 'function')
+            ? (el.getAttribute('data-search') || '') : '';
+          var hay = ds || (el.textContent || '').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        }
         var cards = slotEl.querySelectorAll('.gc-card');
         var rows = slotEl.querySelectorAll('.gc-table-row');
         for (var i = 0; i < cards.length; i++) {
-          cards[i].style.display = (!q || (cards[i].textContent || '').toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+          cards[i].style.display = (!q || matches(cards[i])) ? '' : 'none';
         }
         for (var j = 0; j < rows.length; j++) {
-          rows[j].style.display = (!q || (rows[j].textContent || '').toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+          rows[j].style.display = (!q || matches(rows[j])) ? '' : 'none';
         }
         var clearBtn = slotEl.querySelector('#gc-search-clear');
         if (clearBtn) clearBtn.hidden = !q;
@@ -1089,16 +1198,89 @@
     // _bindDocumentListeners) so remounts never stack duplicate handlers.
   }
 
+  // After an edit-save the OPEN read-only detail subpanel must show the new
+  // data (previously only the grid remounted, leaving stale HTML behind).
+  // The dialog's save callback delivers the edited item, so we merge it into
+  // the cache at the same index, remount the grid, and re-render the open
+  // gear-detail subpanel body in place (its actions are document-delegated,
+  // so no re-wiring is needed).
+  function _refreshDetailSubpanel(item, idx) {
+    var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (!insp || !item) return;
+    var c = insp.container || (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#shell-inspector') : null);
+    if (!c) return;
+    var overlay = c.querySelector('[data-subpanel="gear-detail"]');
+    if (!overlay) return;
+    var bodyEl = overlay.querySelector('.insp-subpanel-body');
+    if (!bodyEl) return;
+    var built = _buildDetailHtml(item, idx);
+    bodyEl.innerHTML = built.html;
+    var titleEl = overlay.querySelector('.insp-subpanel-title');
+    if (titleEl) titleEl.textContent = item.name || item.displayName || 'Gear Item';
+    var iconEl = overlay.querySelector('.insp-subpanel-icon');
+    if (iconEl && built.icon) iconEl.textContent = built.icon;
+  }
+
   function _openEditForm(item, idx, slotEl) {
     if (item && typeof window.globalShowEditGearModal === 'function') {
-      window.globalShowEditGearModal(item, function () { slotEl._gearFetched = false; mount(slotEl); });
+      window.globalShowEditGearModal(item, function (updatedItem) {
+        // Merge the dialog's edited values (its field vocabulary: item /
+        // imageUrl / description / markedAsWeightType) into the cached item
+        // so the re-render shows the new data immediately, even before the
+        // async server re-fetch lands.
+        if (updatedItem && typeof updatedItem === 'object') {
+          var items = _readItems();
+          var orig = items[idx] || {};
+          var merged = {};
+          for (var k in orig) merged[k] = orig[k];
+          // The dialog's working copy is authoritative and ALWAYS emits these
+          // keys (empty string when the user cleared a field) — assign
+          // unconditionally so clearing the photo/link/subcategory propagates
+          // instead of keeping the stale value.
+          merged.name = updatedItem.item || merged.name || '';
+          merged.displayName = updatedItem.item || merged.displayName || '';
+          merged.brand = updatedItem.brand || '';
+          merged.category = updatedItem.category || '';
+          merged.subcategory = updatedItem.subcategory || '';
+          merged.desc = updatedItem.description || '';
+          merged.description = updatedItem.description || '';
+          merged.imgUrl = updatedItem.imageUrl || '';
+          merged.url = updatedItem.url || '';
+          if (typeof updatedItem.weight === 'number' && isFinite(updatedItem.weight)) merged.weight = updatedItem.weight;
+          if (typeof updatedItem.markedAsWeightType === 'number') {
+            merged.markedAsWeightType = updatedItem.markedAsWeightType;
+            // Reconcile the legacy booleans so a weight-type flip (e.g. Worn
+            // → Base Pack) actually re-renders as the new type — stale
+            // isWorn:true would otherwise keep the old badge.
+            merged.isWorn = updatedItem.markedAsWeightType === 1;
+            merged.isConsumable = updatedItem.markedAsWeightType === 2;
+          }
+          merged.bestForTemp = updatedItem.bestForTemp || 'any';
+          merged.bestForActivity = updatedItem.bestForActivity || 'any';
+          if (Array.isArray(updatedItem.tags)) merged.tags = updatedItem.tags.slice();
+          if (typeof updatedItem.price !== 'undefined') merged.price = updatedItem.price;
+          if (typeof updatedItem.quantity === 'number' && isFinite(updatedItem.quantity)) merged.quantity = updatedItem.quantity;
+          if (updatedItem.unit) merged.unit = updatedItem.unit;
+          items[idx] = merged;
+          window.cachedGearItems = items;
+          try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
+        }
+        slotEl._gearFetched = false;
+        mount(slotEl);
+        // The open read-only detail must reflect the edit too (its HTML was
+        // built from the pre-edit item and never re-rendered before).
+        var fresh = _readItems()[idx] || item;
+        _refreshDetailSubpanel(fresh, idx);
+      });
     } else if (typeof window.globalShowAddGearModal === 'function') {
       window.globalShowAddGearModal(_refreshAfterAdd);
     }
   }
 
-  function _openDetailPanel(item, idx) {
-    if (!item) return;
+  // Detail HTML builder — shared by _openDetailPanel (initial open) and
+  // _refreshDetailSubpanel (post-edit re-render) so the read-only detail
+  // always reflects the latest saved item data. Returns { html, icon }.
+  function _buildDetailHtml(item, idx) {
     var itemW = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
@@ -1120,17 +1302,21 @@
     // and the href/text are escaped (AGENTS.md §3.6).
     var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     var hasImg = typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl);
-    // Best-for-temp / activity — same pill vocabulary as the dialog. Each
-    // spec card only renders when the field is set AND differs from the
-    // dialog default ('any') so a bare item shows no empty spec cards.
-    var tempVal = item.bestForTemp ? (TEMP_LABELS[item.bestForTemp] || item.bestForTemp) : '';
-    var actVal = item.bestForActivity ? (ACT_LABELS[item.bestForActivity] || item.bestForActivity) : '';
+    // Best-for-temp / activity — same pill vocabulary as the dialog. The
+    // values are multi-select (';'-joined), so each selected range renders
+    // its own badge chip (same chips the dialog shows when it opens). 'any'
+    // renders one chip so the detail always states the temperature/activity
+    // fit for every item.
+    // Dialog parity: an item without stored values IS 'any' (the Add dialog
+    // opens with ANY TEMP / ANY ACTIVITY active). Default empty/missing
+    // values so every item states its fit.
+    var tempBadges = _multiLabels(item.bestForTemp || 'any', TEMP_LABELS);
+    var actBadges = _multiLabels(item.bestForActivity || 'any', ACT_LABELS);
     // Tags: stored as an array, or as a ';'/','-separated string (CSV export).
     // Falsy entries are filtered in BOTH shapes so a stray '' never renders
-    // an empty chip.
-    var tagList = [];
-    if (Array.isArray(item.tags)) tagList = item.tags.filter(Boolean);
-    else if (typeof item.tags === 'string' && item.tags.trim()) tagList = item.tags.split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    // an empty chip (shared normalization — same helper the card/table
+    // builders use for their data-search haystack).
+    var tagList = _itemTags(item);
     // Notes & Specs (the dialog's desc field) + legacy separate notes.
     var descVal = item.desc || item.description || '';
     var notesVal = (item.notes && item.notes !== descVal) ? item.notes : '';
@@ -1148,31 +1334,44 @@
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
       + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>';
-    // Header: eyebrow (category) + name. NO brand sub line — brand lives only
-    // in the specs Brand card (mockup's header-sub is usage metadata like
-    // "Added 2 days ago", which gear items don't track; a brand sub would
-    // duplicate the specs card).
+    // Header: ONLY the ⋯ overflow button (right-aligned). The item name
+    // lives in the hero visual below (mockup's icon+name hero), and the
+    // category eyebrow is redundant with the specs Category card.
     var headerHtml = '<div class="sp-detail-header">'
-      + '<div class="sp-detail-header-meta">'
-      + '<div class="sp-detail-eyebrow">' + iconHtml + ' ' + _esc(_catLabel(catName)) + '</div>'
-      + '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
-      + '</div>'
       + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
       + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>'
       + '</div>';
 
-    // Hero visual: photo banner when present (zoom only — no category/type
-    // badges, both shown elsewhere), else the mockup's gradient hero panel
-    // with the big category icon (no type badge — it lives in the weight
-    // hero card, the single source).
+    // Hero visual: photo banner when present (name overlay + zoom only),
+    // else the mockup's gradient hero panel with the big category icon and
+    // the item name (mockup's sp-detail-hero: icon + name together). No
+    // category/type badges here — category is in the specs card, type in the
+    // weight hero card (single sources).
+    var itemName = _esc(item.name || item.displayName || 'Item');
+    // Badge row (hero): one chip per selected best-for-temp / best-for-
+    // activity value — same vocabulary the Add Gear dialog's pills show.
+    // Renders for every item ('any' included) so the fit is always stated.
+    var badgeChips = '';
+    for (var tb = 0; tb < tempBadges.length; tb++) {
+      badgeChips += '<span class="sp-detail-badge sp-detail-badge--temp" role="listitem">' + _esc(tempBadges[tb]) + '</span>';
+    }
+    for (var ab = 0; ab < actBadges.length; ab++) {
+      badgeChips += '<span class="sp-detail-badge sp-detail-badge--act" role="listitem">' + _esc(actBadges[ab]) + '</span>';
+    }
+    var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="Best for temperature and activity">' + badgeChips + '</div>' : '';
+
     var heroHtml = hasImg
       ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
         + '<div class="sp-detail-media-overlay">'
+        + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
+        + badgeHtml
         + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View Full Image">🔍 View Image</button>'
         + '</div>'
         + '</div>'
       : '<div class="sp-detail-hero-visual">'
         + '<div class="sp-detail-hero-ico" aria-hidden="true">' + iconHtml + '</div>'
+        + '<div class="sp-detail-hero-name">' + itemName + '</div>'
+        + badgeHtml
         + '</div>';
 
     // Weight hero card (mockup): ⚖️ tile + big value + type chip. The type
@@ -1187,28 +1386,41 @@
       + '</div>';
 
     // Specs grid (mockup 2-col cards). Cards only render when the field has
-    // a value — a bare item shows no empty Brand/Temp/Activity/Link/Photo.
+    // a value — a bare item shows no empty Brand/Link/Photo cards.
+    // Best-for-temp/activity live as BADGES in the hero (see badgeHtml),
+    // not spec cards — they are the item's fit summary, not a spec.
     var specCards = '';
     specCards += '<div class="sp-detail-spec">'
       + '<div class="sp-spec-ico" aria-hidden="true">🏷️</div>'
       + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
       + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
-    if (item.bestForTemp && item.bestForTemp !== 'any') {
-      specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🌡️</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Best For Temp</div>'
-        + '<div class="sp-spec-value">' + _esc(tempVal) + '</div></div></div>';
-    }
-    if (item.bestForActivity && item.bestForActivity !== 'any') {
-      specCards += '<div class="sp-detail-spec">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🏃</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Best For Activity</div>'
-        + '<div class="sp-spec-value">' + _esc(actVal) + '</div></div></div>';
-    }
     specCards += '<div class="sp-detail-spec">'
       + '<div class="sp-spec-ico" aria-hidden="true">📂</div>'
       + '<div class="sp-spec-info"><div class="sp-spec-label">Category</div>'
       + '<div class="sp-spec-value">' + _esc(_catLabel(catName)) + '</div></div></div>';
+    // Subcategory spec card (pairs with Category in the 2-col grid). Stored
+    // subcategory tokens are display-form ('Clothing 🧥>Active Layer' — parent
+    // label > sub label, ';'-joined for multiple); render the sub label(s),
+    // falling back to the raw token when it has no '>' separator. Only
+    // renders when the item actually has a subcategory.
+    var subLabel = '';
+    if (item.subcategory) {
+      var subTokens = Array.isArray(item.subcategory)
+        ? item.subcategory.map(function (s) { return String(s).trim(); }).filter(Boolean)
+        : String(item.subcategory).split(';').map(function (s) { return String(s).trim(); }).filter(Boolean);
+      var subParts = [];
+      for (var st = 0; st < subTokens.length; st++) {
+        var sp = subTokens[st].split('>');
+        subParts.push((sp.length > 1 ? sp.slice(1).join('>') : subTokens[st]).trim());
+      }
+      subLabel = subParts.filter(Boolean).join(', ');
+    }
+    if (subLabel) {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🗂️</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
+        + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
+    }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true">🔗</div>'
@@ -1244,14 +1456,20 @@
         + '<div class="sp-detail-tags">' + tagChips + '</div>';
     }
 
-    // Notes & Specs (desc) + legacy separate notes — mockup notes card.
-    var notesHtml = '';
+    // Notes & Specs — ALWAYS rendered, matching the Add Gear dialog which
+    // always shows its Notes & Specs textarea. desc (dialog parity) wins;
+    // a legacy separate notes value renders as a second card when it
+    // differs; a muted placeholder keeps the section present for empty
+    // items so the field is discoverable.
+    var notesHtml = '<div class="sp-detail-section-title">Notes &amp; Specs</div>';
     if (descVal) {
-      notesHtml = '<div class="sp-detail-section-title">Notes &amp; Specs</div>'
-        + '<div class="sp-detail-notes-card">' + _esc(descVal) + '</div>';
-    } else if (notesVal) {
-      notesHtml = '<div class="sp-detail-section-title">Notes</div>'
-        + '<div class="sp-detail-notes-card">' + _esc(notesVal) + '</div>';
+      notesHtml += '<div class="sp-detail-notes-card">' + _esc(descVal) + '</div>';
+    }
+    if (notesVal) {
+      notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--legacy">' + _esc(notesVal) + '</div>';
+    }
+    if (!descVal && !notesVal) {
+      notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">No notes added.</div>';
     }
 
     // Sticky actions (mockup): Edit (secondary) + Duplicate (primary) pinned
@@ -1269,10 +1487,16 @@
       + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '</div>'
       + '</div>';
+    return { html: html, icon: iconHtml };
+  }
+
+  function _openDetailPanel(item, idx) {
+    if (!item) return;
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      var built = _buildDetailHtml(item, idx);
       // The subpanel title icon reuses the SAME resolved icon as the hero so
       // the detail never shows two different glyphs for one item.
-      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: iconHtml, props: { html: html } });
+      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: built.icon, props: { html: built.html } });
     }
   }
 
@@ -1439,7 +1663,10 @@
 
     window.globalViewGearInOptimizerFromDetail = function (idx) {
       if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('optimizer');
+        // The Pack Optimizer panel is registered as 'gear-optimizer' (see
+        // index-shell.html + InspectorSlot aliases); the old 'optimizer' id
+        // matched no registered panel, so the action silently did nothing.
+        window.globalShowPanel('gear-optimizer');
       }
     };
   }

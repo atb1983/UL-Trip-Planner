@@ -292,6 +292,33 @@ function run() {
   }
 
   {
+    // Regression (user request): editing an EXISTING item must never be
+    // re-detected on blur. The name field is auto-focused on open, so
+    // clicking Save blurs it FIRST and the old code re-ran detection,
+    // clobbering manual overrides (Best For Temp → 'any' reverted to the
+    // detected range, or a cleared photo re-filled) right before the save
+    // read the hidden inputs — "we cannot override an item".
+    const { window, fakeDoc } = loadDialog();
+    const catPill = makeClickable();
+    window.globalAddEditGearTag = () => true;
+    window._editingGearItemData = { name: 'MSR Hubba Hubba 2 Tent', category: 'Sleep 🛌', bestForTemp: 'any' };
+    fakeDoc.getElementById = (id) => {
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
+      return { value: 'MSR Hubba Hubba 2 Tent' };
+    };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? catPill : null);
+    window._gearManualCategory = false;
+    window.globalMaybeAutoRecommendOnBlur();
+    assert.equal(catPill.clicked, 0, 'blur auto-fill suppressed for an existing-item edit');
+
+    // Prefilled ADD flow (_forceCreate) is a NEW item — blur auto-fill stays
+    // available to fill the remaining fields.
+    window._editingGearItemData = { name: 'MSR Hubba Hubba 2 Tent', _forceCreate: true };
+    window.globalMaybeAutoRecommendOnBlur();
+    assert.equal(catPill.clicked, 1, 'blur auto-fill still fires for a _forceCreate add');
+  }
+
+  {
     // Tag dedupe: already-present tags are not reported in the toast.
     const { window, fakeDoc } = loadDialog();
     const toasts = [];
@@ -354,6 +381,24 @@ function run() {
     window.globalShowEditGearModal({ name: 'Legacy Item', tags: 'sleep;Sleep;insulation;shelter;sleep;-' }, () => {});
     assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)),
       ['sleep', 'insulation', 'shelter'], 'open path normalizes + dedupes string tags');
+  }
+
+  {
+    // Regression (user request): an ARRAY element that still carries a
+    // ';'-joined blob (the sheets mirror writes tags ';'-joined; a one-sided
+    // comma split could surface the whole list as ONE element) must collapse
+    // into its parts — otherwise the dedupe below misses and the list
+    // doubles on the next Auto-Fill/save. The category label must also not
+    // survive as a tag (it is its own field, and the old repository push
+    // leaked 'Clothing 🧥'-style labels).
+    const { window } = loadDialog();
+    window.globalShowEditGearModal({
+      name: 'Blob Item', category: 'Clothing 🧥',
+      tags: ['clothing;insulation', 'Clothing 🧥', 'clothing'],
+    }, () => {});
+    assert.deepEqual(JSON.parse(JSON.stringify(window._editingGearItemData.tags)),
+      ['clothing', 'insulation'],
+      'open path splits blob array elements, dedupes, and drops the category label');
   }
 
   {

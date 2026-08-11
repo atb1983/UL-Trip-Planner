@@ -74,7 +74,7 @@
   var _panelState = {
     view: 'condensed',         // 'condensed' | 'full'
     activeTileId: 'osm',
-    activeOverlays: { trails: true, water: false, campsites: false, villages: false },
+    activeOverlays: {},
     waypoints: []              // { lat, lon, name, type: 'origin'|'waypt'|'dest' }
   };
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
@@ -101,6 +101,33 @@
     return [];
   }
   var OVERLAY_COUNTS = {};
+
+  function _persistOverlayState() {
+    try {
+      if (window.localStorage) window.localStorage.setItem('mp_activeOverlays', JSON.stringify(_panelState.activeOverlays));
+    } catch (_) {}
+  }
+
+  function _buildOverlayPopoverItemsHtml() {
+    var defs = _getOverlayDefs();
+    var h = '';
+    for (var i = 0; i < defs.length; i++) {
+      var def = defs[i];
+      var id = def.id || '';
+      var icon = def.icon || '';
+      var label = def.label || id;
+      var isActive = !!(_panelState.activeOverlays[id]);
+      var count = OVERLAY_COUNTS[id] || 0;
+      h += '<div class="mp-popover-item' + (isActive ? ' active' : '') + '" data-overlay-id="' + _escM(id) + '" role="menuitemcheckbox" aria-checked="' + (isActive ? 'true' : 'false') + '" tabindex="0">'
+        + '<span aria-hidden="true">' + _escM(icon) + '</span> ' + _escM(label)
+        + '<span class="mp-overlay-count" data-count-for="' + _escM(id) + '">' + (isActive && count > 0 ? '(' + count + ')' : '') + '</span>'
+        + '</div>';
+    }
+    if (!defs.length) {
+      h += '<div class="mp-popover-empty">No overlays configured</div>';
+    }
+    return h;
+  }
 
   /* ═══════════════════════════════════════════════════════════════
      HTML BUILDERS
@@ -159,6 +186,17 @@
     }
     h += '</div></div>'
 
+      // Overlays pill + popover
+      + '<div class="pp-relative" id="mp-overlay-wrap">'
+      + '<button type="button" class="mp-pill" id="mp-overlay-pill" aria-haspopup="true" aria-expanded="false" title="Toggle overlays">'
+      + '<span aria-hidden="true">🧩</span> Overlays ▾'
+      + '</button>'
+      + '<div class="mp-popover right" id="mp-overlay-popover" role="menu" hidden>'
+      + _buildOverlayPopoverItemsHtml()
+      + '<div class="mp-popover-separator" role="separator"></div>'
+      + '<div class="mp-popover-item" id="mp-overlay-refresh" role="menuitem" tabindex="0" title="Refresh overlays for current view">🔄 Refresh overlays</div>'
+      + '</div>'
+      + '</div>'
 
       // More (⋮) popover
       + '<div class="pp-relative" id="mp-more-wrap">'
@@ -737,6 +775,16 @@
         var savedTile = window.localStorage && window.localStorage.getItem('mp_activeTile');
         if (savedTile && TILE_LABELS[savedTile]) { _panelState.activeTileId = savedTile; }
       } catch (_) {}
+      // Restore persisted overlay preferences
+      try {
+        var savedOverlays = window.localStorage && window.localStorage.getItem('mp_activeOverlays');
+        if (savedOverlays) {
+          var parsed = JSON.parse(savedOverlays);
+          if (parsed && typeof parsed === 'object') {
+            _panelState.activeOverlays = parsed;
+          }
+        }
+      } catch (_) {}
     }
     // Load a saved route's waypoints + transport mode when opened from
     // SavedRoutesPanel (props.waypoints / props.transportMode). Replaces
@@ -1014,6 +1062,10 @@
             }
           }
           _routeLoadFromProps = false;
+          // Refresh any enabled overlays now that the map is ready
+          if (window.MapService && typeof window.MapService.refreshEnabledOverlays === 'function') {
+            window.MapService.refreshEnabledOverlays(null);
+          }
         }
       });
       // Only mark initialized when the boot actually fired (container was
@@ -1142,7 +1194,36 @@
       }
     }
 
-    // Overlays removed — feature hidden until Overpass discovery is stable
+    // Overlay popover
+    _bindPopover(slotEl, 'mp-overlay-wrap', 'mp-overlay-pill', 'mp-overlay-popover', '.mp-popover-item');
+    var overlayItems = slotEl.querySelectorAll('#mp-overlay-popover .mp-popover-item');
+    for (var oi = 0; oi < overlayItems.length; oi++) {
+      overlayItems[oi].addEventListener('click', function () {
+        if (this.id === 'mp-overlay-refresh') {
+          if (window.MapService && typeof window.MapService.refreshEnabledOverlays === 'function') {
+            window.MapService.refreshEnabledOverlays(null);
+          }
+          return;
+        }
+        var overlayId = this.getAttribute('data-overlay-id');
+        if (!overlayId) return;
+        var isActive = this.classList.contains('active');
+        var enable = !isActive;
+        this.classList.toggle('active', enable);
+        this.setAttribute('aria-checked', String(enable));
+        _panelState.activeOverlays[overlayId] = enable;
+        _persistOverlayState();
+        if (window.MapService && typeof window.MapService.toggleOverlay === 'function') {
+          window.MapService.toggleOverlay(overlayId, enable);
+        }
+        if (enable && window.MapService && typeof window.MapService.refreshEnabledOverlays === 'function') {
+          window.MapService.refreshEnabledOverlays(null);
+        }
+      });
+      overlayItems[oi].addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
+      });
+    }
 
     // More (⋮) popover
     _bindPopover(slotEl, 'mp-more-wrap', 'mp-more-btn', 'mp-more-popover', '.mp-popover-item');

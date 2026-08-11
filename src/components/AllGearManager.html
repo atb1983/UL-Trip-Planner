@@ -3204,10 +3204,15 @@
 
 <style>
   /* ── Custom Delete Confirm Modal (replaces native confirm()) ── */
+  /* z-index 100090: must stack above the shared-modal stack
+     (100040-100057) + floating tooltips (100080); the old 20000
+     predates the shared-modal stack and rendered this confirm
+     BEHIND the gear closet when opened as a shared-modal panel.
+     Below celebration toast (200000) / loading overlay (1000000). */
   .delete-confirm-overlay {
     position: fixed;
     inset: 0;
-    z-index: 20000;
+    z-index: 100090;
     background: rgba(0, 0, 0, 0.78);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);

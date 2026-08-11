@@ -169,14 +169,105 @@ var appDataStore = (function () {
     return preloadAppData();
   }
 
+  /**
+   * One-time heal: normalize tags on cached gear items AT LOAD (user
+   * request) — legacy items already saved with duplicated / ';'-joined /
+   * category-label tags show the old blob everywhere until edited. This
+   * cleans them without opening the edit dialog.
+   *
+   * Kept in lockstep with the gear dialog's save-path normalization
+   * (GearEditDialog.html _normalizeGearTags + the category-label drop) and
+   * the server's normalizeTags (server/rpc/gear-items.js):
+   *   - Flattens array elements AND strings that still carry ';'/','-joined
+   *     values (the sheet mirror writes ';'-joined; CSV imports use ',').
+   *   - Trims, lowercases, drops empty/'-' entries, dedupes.
+   *   - Drops the tag identical to the item's own category label (the old
+   *     GearRepository read path auto-pushed the category into tags — it is
+   *     its own first-class field, so the duplicate is redundant).
+   *
+   * Dirty-detecting: mutates items in place and returns true only when an
+   * item actually changed, so the caller persists once for existing data
+   * (effectively a one-time migration) and clean loads never rewrite
+   * storage — while still self-healing any future raw-write path.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item's tags changed
+   */
+  function healGearTags(items) {
+    if (!Array.isArray(items)) return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.tags) continue;
+      var tags = item.tags;
+      var parts = [];
+      var pushPart = function (t) {
+        var s = String(t == null ? '' : t);
+        if (s.indexOf(';') !== -1 || s.indexOf(',') !== -1) {
+          s.split(/[;,]/).forEach(function (p) { parts.push(p); });
+        } else {
+          parts.push(s);
+        }
+      };
+      if (Array.isArray(tags)) {
+        tags.forEach(pushPart);
+      } else if (typeof tags === 'string' && tags.trim()) {
+        pushPart(tags);
+      }
+      var seen = {};
+      var out = [];
+      parts.forEach(function (t) {
+        var clean = String(t == null ? '' : t).trim().toLowerCase();
+        if (!clean || clean === '-' || seen[clean]) return;
+        seen[clean] = true;
+        out.push(clean);
+      });
+      // Legacy auto-push pollution: a tag identical to the item's own
+      // category label is redundant (category is its own field) — same rule
+      // as the dialog's save heal.
+      var catTag = String(item.category || '').trim().toLowerCase();
+      if (catTag) {
+        out = out.filter(function (t) { return t !== catTag; });
+      }
+      if (JSON.stringify(tags) !== JSON.stringify(out)) {
+        item.tags = out;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Persist the gear cache to both storage keys (canonical + legacy
+   *  fallback stay in sync — mirrors GearClosetPanel's mutation pattern). */
+  function _persistGearCache(items) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
+      window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
+    } catch (_) { /* best-effort — never break the read */ }
+  }
+
   function getGearList() {
     try {
       if (typeof window !== 'undefined') {
-        if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
+        if (Array.isArray(window.cachedGearItems)) {
+          // Heal the in-memory cache too (a dirty array may have been set
+          // by another seam before the persisted cache was healed).
+          if (healGearTags(window.cachedGearItems)) {
+            _persistGearCache(window.cachedGearItems);
+          }
+          return window.cachedGearItems;
+        }
         var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (raw) {
           var p = JSON.parse(raw);
           if (Array.isArray(p)) {
+            // One-time heal on load: normalize legacy tags and persist back
+            // ONLY when something changed (dirty-detection — clean loads
+            // never rewrite storage).
+            if (healGearTags(p)) {
+              _persistGearCache(p);
+            }
             window.cachedGearItems = p;
             return p;
           }
@@ -261,6 +352,7 @@ var appDataStore = (function () {
     preloadAppData: preloadAppData,
     getFavourites: getFavourites,
     getGearList: getGearList,
+    healGearTags: healGearTags,
     getCrewMembers: getCrewMembers,
     setCrewMembers: setCrewMembers,
     getCrewCount: getCrewCount,

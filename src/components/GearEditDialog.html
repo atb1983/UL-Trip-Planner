@@ -396,12 +396,13 @@
     gap: 8px;
   }
 
-  /* Product Link is the right-most emc-spec-row column — right-align the
-     🔗 chip against the dialog edge (the popover already anchors right:0, so
-     it stays flush with that edge too). The field-group is a column-flex, so
-     align-self controls the horizontal (cross-axis) placement. */
+  /* Product Link is the right-most emc-spec-row column — left-align the 🔗
+     chip to the column's left edge (flush with the brand input above it)
+     per user request. The field-group is a column-flex, so align-self
+     controls the horizontal (cross-axis) placement; the popover still
+     anchors right:0 to the dialog edge and stays flush with it. */
   .edit-modal-card .emc-spec-row .field-group:has(.link-attach-chip) .popover-anchor {
-    align-self: flex-end;
+    align-self: flex-start;
   }
 
   /* The Product Link popover's "Visit product page ↗" action — shown only
@@ -1270,14 +1271,31 @@
    * regardless of casing ('Ultralight' vs 'ultralight') or legacy ';'-joined
    * strings (user request — duplicated tags are not allowed). The CSV
    * placeholder '-' is dropped like the suggestion pool does.
+   *
+   * ARRAY elements are split on ';'/',' too: the sheets mirror writes tags
+   * ';'-joined and a one-sided comma split on read (GearRepository) could
+   * surface the whole list as ONE element — if that element ever reaches the
+   * dialog, it must collapse into its parts here so the dedupe below can
+   * never miss, and the saved list can never double on the next Auto-Fill.
    */
   function _normalizeGearTags(raw) {
-    const list = Array.isArray(raw)
-      ? raw
-      : (typeof raw === 'string' && raw.trim() ? raw.split(/[;,]/) : []);
+    const parts = [];
+    const pushPart = (t) => {
+      const s = String(t == null ? '' : t);
+      if (s.indexOf(';') !== -1 || s.indexOf(',') !== -1) {
+        s.split(/[;,]/).forEach((p) => parts.push(p));
+      } else {
+        parts.push(s);
+      }
+    };
+    if (Array.isArray(raw)) {
+      raw.forEach(pushPart);
+    } else if (typeof raw === 'string' && raw.trim()) {
+      pushPart(raw);
+    }
     const seen = new Set();
     const out = [];
-    list.forEach((t) => {
+    parts.forEach((t) => {
       const clean = String(t == null ? '' : t).trim().toLowerCase();
       if (!clean || clean === '-' || seen.has(clean)) return;
       seen.add(clean);
@@ -1308,6 +1326,23 @@
    * named global so the gate is unit-testable (AGENTS.md §6.1).
    */
   window.globalMaybeAutoRecommendOnBlur = function () {
+    // Editing an EXISTING item: never re-detect on blur. The name field is
+    // auto-focused on open, so clicking Save (or any other control) blurs it
+    // FIRST — re-running detection here would clobber the user's manual
+    // overrides right before the save reads the hidden inputs: Best For
+    // Temp → 'any' reverted to the detected range, or a cleared photo
+    // re-filled from detection (user request: "we cannot override an item").
+    // Blur auto-fill stays a CREATE-flow convenience (type a name, tab out,
+    // fields fill); existing items are re-detected only via the explicit
+    // 🪄 Auto-Fill button (force=true). Prefilled ADD flows pass
+    // _forceCreate:true and keep blur auto-fill (new item, fields to fill).
+    // Edge note: a CREATE-flow equivalent (type name → blur fills → user
+    // overrides a field → refocus name → blur re-runs) is not gated here;
+    // the common create path blurs before any manual override, so it is a
+    // known acceptable gap rather than a blocker.
+    const editing = window._editingGearItemData || {};
+    const isExistingEdit = !!(editing.name || editing.item) && editing._forceCreate !== true;
+    if (isExistingEdit) return;
     if (!window._gearManualCategory) window.globalAutoRecommendGearFields();
   };
 
@@ -1696,6 +1731,19 @@
     // treats itemData as its working copy (add already pushes into it) and
     // the save path re-emits the normalized list.
     window._editingGearItemData.tags = _normalizeGearTags(window._editingGearItemData.tags);
+    // Legacy heal: the old GearRepository read path auto-pushed the item's
+    // category label ('Clothing 🧥') into tags. The category is its own
+    // first-class field (search covers it separately), so a tag identical to
+    // it is redundant — drop it here so already-polluted rows clean up on
+    // the next edit/save (user request — the category label is not a tag).
+    // Edge note: this runs once with the OPEN-time category; if the user
+    // then changes the category mid-edit, a stale label tag from the OLD
+    // category would not be stripped — negligible in practice (the old
+    // auto-push only ever added the item's own category).
+    const _categoryTagHeal = String((itemData && itemData.category) || '').trim().toLowerCase();
+    if (_categoryTagHeal) {
+      window._editingGearItemData.tags = window._editingGearItemData.tags.filter((t) => t !== _categoryTagHeal);
+    }
     window._onEditGearSaveCallback = onSaveCallback;
     window._gearFieldsTouched = false;
     // Reset the blur-autofill gate: a manual category pick in a PREVIOUS
@@ -2061,8 +2109,6 @@
                 </div>
               </div>
             </div>
-            <input type="hidden" id="edit-gear-url" value="${currentUrl}">
-            <input type="hidden" id="edit-gear-img" value="${currentImg}">
           </div>
           </div>
 
