@@ -877,7 +877,7 @@
 
     function _fetchLocationInfo(name) {
       if (!locationInfoEl || !locationInfoImg || !locationInfoTitle || !locationInfoSummary || !locationInfoLink) return;
-      if (!name || typeof window === 'undefined' || !window.WikiService || typeof window.WikiService.getSummary !== 'function') {
+      if (!name || typeof window === 'undefined' || !WikiService || typeof WikiService.getSummary !== 'function') {
         _hideLocationInfo();
         return;
       }
@@ -886,7 +886,7 @@
       locationInfoTitle.textContent = name;
       locationInfoSummary.textContent = 'Loading info…';
       locationInfoLink.href = '#';
-      window.WikiService.getSummary(name).then(function (data) {
+      WikiService.getSummary(name).then(function (data) {
         if (!data || !data.summary) {
           _hideLocationInfo();
           return;

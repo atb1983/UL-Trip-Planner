@@ -60,6 +60,6 @@ var HydrationService = {
   }
 };
 
-if (typeof window !== 'undefined') {
-  window.HydrationService = HydrationService;
-}
+export { HydrationService };
+
+

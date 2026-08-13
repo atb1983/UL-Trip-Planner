@@ -26,14 +26,14 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // Single source of truth: window.SkyDataService (loaded in index-shell's
-  // services module block before this panel's include). Every sky helper —
-  // incl. the no-home lat-40 fallback math — lives there so the inspector
-  // panel and the dashboard Skyline widget can never drift apart again.
-  // Resolved at call time (not module load) so a late-loaded service in a
-  // partial shell is still picked up.
+  // Single source of truth: SkyDataService (imported at the top of the shell
+  // module block from /js/services/SkyDataService.mjs — shared module scope).
+  // Every sky helper — incl. the no-home lat-40 fallback math — lives there
+  // so the inspector panel and the dashboard Skyline widget can never drift
+  // apart again. Resolved at call time (not module load) so a late-loaded
+  // service in a partial shell is still picked up.
   function _skySvc() {
-    return (typeof window !== 'undefined' && window.SkyDataService) || null;
+    return (typeof SkyDataService !== 'undefined' && SkyDataService) || null;
   }
 
   function _phaseToEmoji(phaseName) {

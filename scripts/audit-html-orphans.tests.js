@@ -366,20 +366,22 @@ test('include-missing: directive pointing at a nonexistent file is reported', ()
 // This is the exit-criterion regression guard from the audit (PR-A1). If it
 // had existed before, the stale `Tab_Briefing_v2` include in the now-deleted
 // TripMainView.html would have failed CI instead of passing silently.
-test('hydration-include: index shell names the canonical .mjs source explicitly', async () => {
+test('hydration-service: services are ESM imports, not inline scriptlet includes', async () => {
   const indexShell = await readFileP('src/views/index-shell.html', 'utf-8');
-  assert.match(indexShell, /include\(['"]src\/services\/HydrationService\.mjs['"]\)/,
-    'index shell should include the canonical HydrationService.mjs source');
-  assert.doesNotMatch(indexShell, /include\(['"]src\/services\/HydrationService['"]\)/,
-    'index shell should not rely on extensionless HydrationService resolution');
-  // Regression guard (raw-source leak): a BARE include inlines the .mjs
-  // source into the HTML body, where the browser renders it as visible
-  // text on the dashboard. The directive must live inside a script block
-  // — the same-line wrapper is the convention used by the other pure-JS
-  // includes in this file (<script><?!= include('...'); ?></script>).
-  assert.match(indexShell,
-    /<script>\s*<\?!= include\(['"]src\/services\/HydrationService\.mjs['"]\); \?><\/script>/,
-    'HydrationService.mjs include must be wrapped in a script block (bare include leaks raw source as dashboard text)');
+  // Services are plain ESM modules mirrored to /js/services/*.mjs and
+  // imported by consumers (AGENTS.md §8) — no scriptlet include, no
+  // window.ServiceName attachment. HydrationService is imported by the
+  // converted ESM DashboardController.
+  assert.doesNotMatch(indexShell, /include\(['"]src\/services\/HydrationService\.mjs['"]\)/,
+    'index shell must not inline HydrationService.mjs (it is an ESM import now)');
+  const dashboardController = await readFileP('src/controllers/DashboardController.html', 'utf-8');
+  assert.match(dashboardController, /import \{ HydrationService \} from '\/js\/services\/HydrationService\.mjs';/,
+    'DashboardController imports HydrationService from the /js/services mirror');
+  // The build mirrors src/services/*.mjs → public/js/services/ so the
+  // import resolves at runtime (same contract as /js/widgets/*).
+  const viteConfig = await readFileP('vite.config.mjs', 'utf-8');
+  assert.match(viteConfig, /public\/js\/services/,
+    'vite build mirrors src/services to public/js/services');
 });
 
 // -----------------------------------------------------------------------

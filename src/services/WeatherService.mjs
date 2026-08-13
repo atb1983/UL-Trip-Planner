@@ -473,30 +473,8 @@ export class WeatherService {
   }
 }
 
-// ─── P6.1 window-attach block ──────────────────────────────────────────────
-// Expose the DI class + provider constructors on window so non-ESM consumers
-// (TripDesignerView, ActiveTripView — GAS include-pipeline) can construct
-// provider instances without import statements.
-if (typeof window !== 'undefined') {
-  window.WeatherService = WeatherService;
-  window.OpenWeatherMapProvider = OpenWeatherMapProvider;
-  window.MockWeatherProvider = MockWeatherProvider;
-  // P6.1 cross-module seam: WeatherService instance created by TripDesignerView
-  // is stored here so ActiveTripView can read it without an ESM import.
-  // Default to WeatherInteractor so dashboard widgets (TodayWeatherFullWidget,
-  // ForecastWidget) can fetch real data without an explicit
-  // DI bootstrap. TripDesignerView overwrites this when it creates its own
-  // WeatherService instance with a provider.
-  window.__tdWeatherService = WeatherInteractor;
-  // Expose WeatherInteractor on window so non-ESM fallback paths
-  // (TripDesignerView catch/else blocks) can use it instead of null.
-  window.WeatherInteractor = WeatherInteractor;
-  // P6.1: expose EnvironmentUtils + LogisticsEvaluator on window so
-  // ActiveTripView's briefing cards (Lunar, Advisory) can call the
-  // canonical implementations without ESM imports.
-  window.EnvironmentUtils = EnvironmentUtils;
-  window.LogisticsEvaluator = LogisticsEvaluator;
-}
+// ─── Server-side mirror (MIGRATED_FILES exports already land on
+// globalThis via server.js — this block is the legacy explicit mirror).
 if (typeof globalThis !== 'undefined') {
   globalThis.WeatherService = WeatherService;
   globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;

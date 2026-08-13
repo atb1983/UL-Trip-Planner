@@ -496,6 +496,3 @@ export const AstroEventsService = {
 
 };
 
-if (typeof window !== 'undefined') {
-  window.AstroEventsService = AstroEventsService;
-}

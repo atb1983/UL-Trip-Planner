@@ -118,8 +118,8 @@
     // NEO designations are transient catalog identifiers, not Wikipedia page
     // titles. Skip the REST summary entirely to avoid guaranteed 404s such as
     // /page/summary/NEO:_2020_BK13, then use the image-search fallback.
-    if (!_isNeoName(name) && name && window.WikiService && typeof window.WikiService.getSummary === 'function') {
-      resolve = Promise.resolve(window.WikiService.getSummary(name))
+    if (!_isNeoName(name) && name && WikiService && typeof WikiService.getSummary === 'function') {
+      resolve = Promise.resolve(WikiService.getSummary(name))
         .then(function (wiki) {
           return wiki && _isUsableUrl(wiki.thumbnail) ? wiki.thumbnail : tryUnsplash();
         })

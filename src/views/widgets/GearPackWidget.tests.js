@@ -601,6 +601,61 @@ async function runTests() {
       'other still-missing recs keep their direct Pack action');
   });
 
+  await tester.group('Missing-row CHECKBOX packs the single item + subcategory caption (user: "the checkbox doesn\'t work")', (t) => {
+    // User report: tapping the checkbox on a NOT-IN-CLOSET row seemed dead.
+    // Root cause: the missing row carries data-gp-pack-cat (rowPackAttr —
+    // makes the whole row clickable to Pack), and the pack-all branch matched
+    // a bare [data-gp-pack-cat], so a checkbox/row click toggled the WHOLE
+    // category instead of packing the single item. Pack-all is now scoped to
+    // the header .gp-pack-btn button; the checkbox click falls through to the
+    // row's data-gp-pack-missing → ghost pack of just that item.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // 1. The missing row renders the subcategory caption like real rows.
+    const html = slot._innerHTML;
+    t.assert(/<span class="gp-sub"[^>]*>[^<]*Bottom layer · Legs[^<]*<\/span>/.test(html),
+      'missing row shows the subcategory caption (Bottom layer · Legs)');
+
+    // 2. Tapping the missing-row checkbox ghost-packs ONLY that item.
+    const card = slot._card;
+    const cbTarget = {
+      closest: function (sel) {
+        // Model the real DOM: the checkbox sits inside the .gp-item row,
+        // which carries data-gp-pack-missing + data-gp-pack-cat (rowPackAttr).
+        if (sel === '[data-gp-cb]') return null;
+        if (sel === '[data-gp-pack-missing]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-pack-missing') return 'Hiking Pants / Shorts';
+              if (a === 'data-gp-pack-cat') return 'Clothing';
+              if (a === 'data-gp-pack-wt') return '280';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: cbTarget });
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Hiking Pants / Shorts'] === true,
+      'checkbox ghost-packs the single missing item');
+    t.assert(checklist['Puffy Jacket'] !== true && checklist['Rain Shell'] !== true,
+      'other items in the category are NOT toggled (no whole-category pack)');
+    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ghostMap['Hiking Pants / Shorts'] && ghostMap['Hiking Pants / Shorts'].wt === 280,
+      'the item is recorded as a ghost pack with its weight');
+  });
+
   await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {
     // 1. Reload: mount again with ONLY the closet (no lastApiResult). The
     //    persisted ghost must be merged back into the list as a real row.
@@ -1510,6 +1565,54 @@ async function runTests() {
     sbD.sandbox.window.gearPackSurfaceDriftToasts(many);
     t.assert(toasts.length === 4, 'drift toasts capped at 3 + a summary toast');
     t.assert(toasts[3].title.indexOf('Gear closet changed') !== -1, 'summary toast reports remaining changes');
+  });
+
+  await tester.group('Demo/API-key notice renders when weather key is missing (canonical demo strategy)', (t) => {
+    // Scenario A: PluginKeyAvailability says weather is demo (no validated
+    // OpenWeather key) + a trip draft exists (so weather is shown) → the
+    // yellow DEMO notice renders and routes to API keys.
+    const sbA = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    sbA.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function (id) {
+        return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
+      },
+      getBadgeClickHandler: function () { return 'event.preventDefault();'; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountGearPackWidget(slotA);
+    t.assert(slotA._innerHTML.indexOf('gp-wx-demo') !== -1,
+      'renders the demo notice when weather is in demo mode');
+    t.assert(/DEMO data/.test(slotA._innerHTML) && /ADD API KEY/.test(slotA._innerHTML),
+      'demo notice tells the user the forecast is demo data + routes to API keys');
+    t.assert(/onclick="/.test(slotA._innerHTML),
+      'demo notice carries the canonical badge click handler (→ Preferences → API Keys)');
+
+    // Scenario B: key configured (demo:false) → NO demo notice.
+    const sbB = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    sbB.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function () { return { available: true, demo: false, keyName: 'openweather', reason: 'server-status' }; },
+      getBadgeClickHandler: function () { return 'event.preventDefault();'; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountGearPackWidget(slotB);
+    t.assert(slotB._innerHTML.indexOf('gp-wx-demo') === -1,
+      'does NOT render the demo notice when the weather key is configured');
+
+    // Scenario C: PluginKeyAvailability missing entirely → no crash, no notice.
+    const sbC = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountGearPackWidget(slotC);
+    t.assert(slotC._innerHTML.indexOf('gp-wx-demo') === -1,
+      'no demo notice (and no crash) when PluginKeyAvailability is absent');
   });
 
   return tester.report();

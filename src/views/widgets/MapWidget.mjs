@@ -15,6 +15,8 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
+import { WikiService } from '/js/services/WikiService.mjs';
+
   'use strict';
 
   var CACHE_KEY = 'user_location_info_cache';
@@ -158,8 +160,8 @@
   }
 
   function _fetchWikipedia(query) {
-    if (!query || typeof window === 'undefined' || !window.WikiService) return Promise.resolve(null);
-    return window.WikiService.getSummary(query);
+    if (!query || typeof window === 'undefined' || !WikiService) return Promise.resolve(null);
+    return WikiService.getSummary(query);
   }
 
   function _fetchUnsplash(query) {

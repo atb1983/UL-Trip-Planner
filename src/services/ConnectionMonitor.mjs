@@ -39,9 +39,14 @@
  *   const off = ConnectionMonitor.onChange(snap => render(snap.status));
  *   const snap = ConnectionMonitor.getSnapshot(); // { status, online, effectiveType, saveData, changedAt, lastError }
  *
- * Singleton: attaches to `window.ConnectionMonitor` when a window exists
- * (mirrors WindowNetworkMonitorService). Tests run the source in a vm sandbox
- * via the exported binding, so the ESM export is retained.
+ * Singleton: attaches to `window.ConnectionMonitor` when a window exists.
+ * This is the SINGLE sanctioned service window-bridge in the app (see
+ * AGENTS.md §8): the shell's module blocks share scope, so in-block
+ * consumers (ChromeMounts) and classic/pre-boot surfaces (DashboardController,
+ * js/offline-aware-fetch) reach the singleton through `window.ConnectionMonitor`.
+ * All other services are plain ESM exports — no window attachment. Tests run
+ * the source in a vm sandbox via the exported binding, so the ESM export is
+ * retained.
  */
 
 const STATUS = Object.freeze({ ONLINE: 'online', DEGRADED: 'degraded', OFFLINE: 'offline' });

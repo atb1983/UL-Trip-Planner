@@ -147,8 +147,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     if (tempLow == null) return false;
     // Parse the rule's temp range: e.g. "5–8°C" → { min: 5, max: 8 }
     var label = rule.temp || '';
-    var norm = (window.GearLogicCore && window.GearLogicCore.normalizeTempLabel)
-      ? window.GearLogicCore.normalizeTempLabel(label) : label.toLowerCase();
+    var norm = (GearLogicCore && GearLogicCore.normalizeTempLabel)
+      ? GearLogicCore.normalizeTempLabel(label) : label.toLowerCase();
     var parts = norm.split('_');
     if (label.indexOf('>18') >= 0) return tempLow > 18;
     if (label.indexOf('<0') >= 0) return tempLow < 0;
@@ -210,8 +210,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   // ═══ Filter / Sort / Group logic ════════════════════════════════════════
 
   function _normalizeTempForSort(label) {
-    var norm = (window.GearLogicCore && window.GearLogicCore.normalizeTempLabel)
-      ? window.GearLogicCore.normalizeTempLabel(label) : String(label || '').toLowerCase();
+    var norm = (GearLogicCore && GearLogicCore.normalizeTempLabel)
+      ? GearLogicCore.normalizeTempLabel(label) : String(label || '').toLowerCase();
     if (norm.indexOf('>18') >= 0) return 25;
     if (norm.indexOf('<0') >= 0) return -5;
     if (norm.indexOf('15') >= 0) return 16.5;
@@ -636,8 +636,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         var gr = groups[gk];
 
         if (gk) {
-          var gkIcon = (window.GearLogicCore && window.GearLogicCore.getTempIconFromLabel)
-            ? window.GearLogicCore.getTempIconFromLabel(gk) : '🌡️';
+          var gkIcon = (GearLogicCore && GearLogicCore.getTempIconFromLabel)
+            ? GearLogicCore.getTempIconFromLabel(gk) : '🌡️';
           html += '<div class="gop-group-hdr">' +
             '<span class="gop-gh-label">' + gkIcon + ' ' + _esc(gk) + '</span>' +
             '<span class="gop-gh-cnt">' + gr.length + ' rule' + (gr.length !== 1 ? 's' : '') + '</span>' +

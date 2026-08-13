@@ -230,11 +230,12 @@
    <?!= include('js/cached-rpc.mjs'); ?>
    <?!= include('js/elevation-profile.mjs'); ?>
    <?!= include('Utils/Cache.mjs'); ?>
-   <?!= include('src/services/GearLogicCore.mjs'); ?>
-   <?!= include('src/services/WikiService.mjs'); ?>
-   <?!= include('src/services/AstroEventsService.mjs'); ?>
-   <?!= include('src/services/SkyDataService.mjs'); ?>
-   <?!= include('src/services/MissionWindowService.mjs'); ?>
+   /* Services are ESM modules mirrored to /js/services/*.mjs (see
+      vite.config.mjs ul-static-files). They are NOT inlined here — each
+      consumer imports them, so there is a single module instance and no
+      window attachment. ConnectionMonitor is the one sanctioned exception:
+      it stays inlined so `window.ConnectionMonitor` (documented bridge,
+      AGENTS.md §8) is available to classic/pre-boot surfaces. */
    <?!= include('src/services/ConnectionMonitor.mjs'); ?>
    <?!= include('src/components/gear-detection.mjs'); ?>
   </script>
@@ -457,9 +458,8 @@
   <?!= include('src/utils/GearDataImporter'); ?>
   <?!= include('src/onboarding/Onboarding_Welcome'); ?>
   <?!= include('src/onboarding/Onboarding_Handler'); ?>
-  <!-- Pure-JS module: must stay wrapped in a classic script block or the
-       browser renders the raw source as visible dashboard text. -->
-  <script><?!= include('src/services/HydrationService.mjs'); ?></script>
+  <!-- HydrationService is imported by DashboardController (ESM) from
+       /js/services/HydrationService.mjs — no inline include, no window global. -->
   <!-- App Boot, State Hydration & Initializer Controller -->
   <?!= include('src/controllers/DashboardController'); ?>
   <?!= include('src/components/ImportDialog'); ?>
@@ -1272,6 +1272,12 @@
   <style id="right-config-css"><?!= include('src/panels/RightConfigPanel.css'); ?></style>
 
   <script type="module">
+  /* Services loaded as real ESM imports (single instances, no window
+     attachment). In-block consumers below reference the imported names
+     directly (shared module scope). */
+    import { WikiService } from '/js/services/WikiService.mjs';
+    import { SkyDataService } from '/js/services/SkyDataService.mjs';
+    import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
   <?!= include('src/shell/TripDialedBridge.mjs'); ?>
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/AppEventBus.mjs'); ?>

@@ -902,6 +902,40 @@
     return missing;
   }
 
+  // ── Demo / API-key notice (canonical demo strategy) ────────────────
+  // When the weather plugin has no validated API key, the forecast pills +
+  // advisory above are DEMO data, not the user's live conditions. Mirror
+  // the canonical strategy from TripCommonCard._renderDemoBadgeIfWeatherDemo
+  // and the fav-demo-banner: yellow DEMO notice that routes to
+  // Preferences → API Keys via PluginKeyAvailability.getBadgeClickHandler().
+  // Guarded like _isWeatherDemo (PKA exists? computeStatus exists? demo ===
+  // true?) so early boot / test contexts simply render no notice.
+  function _weatherDemoNotice() {
+    var isDemo = false;
+    try {
+      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA && typeof PKA.computeStatus === 'function') {
+        var st = PKA.computeStatus('weather');
+        isDemo = !!(st && st.demo === true);
+      }
+    } catch (_) { /* helper or DTO unavailable — treat as not demo */ }
+    if (!isDemo) return '';
+
+    var onClickAttr = '';
+    try {
+      var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
+        onClickAttr = ' onclick="' + String(PKA2.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+      }
+    } catch (_) {}
+
+    return '<div class="gp-wx-demo" data-gp-action="demo-api-keys" role="status"' + onClickAttr + '>' +
+      '<span aria-hidden="true">&#127983;</span> ' +
+      '<span><strong>DEMO data</strong> &middot; API key required for live forecast</span>' +
+      '<span class="gp-wx-demo-link" aria-hidden="true">&#128273; ADD API KEY &rarr;</span>' +
+      '</div>';
+  }
+
   function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather) {
     if (!ctx) return '';
     // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
@@ -1023,6 +1057,12 @@
         var rowPackAttr = match
           ? ' data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '"'
           : ' data-gp-pack-missing="' + _esc(m._name) + '" data-gp-pack-cat="' + _esc(m.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(mWt) || 0) + '"';
+        // Real category · subcategory caption (user: missing rows must show
+        // the same subcategory line as real item rows). Owned matches use the
+        // closet item's own subcategory; unowned recs have no taxonomy yet,
+        // so fall back to the layer label exactly like real rows do.
+        var mSubTxt = _subCaption(match || m, _catLabel(cn)) || (m._layer && m._layer.label) || '';
+        var mSubColor = _catColor(cn);
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
@@ -1036,6 +1076,7 @@
           '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
+            '<span class="gp-sub" style="color:' + mSubColor + ';">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#127894; Carry') + '</span>' +
           '<span class="gp-weight">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
@@ -1159,8 +1200,8 @@
   function _buildQuickAddBar() {
     return '<div class="gp-quick-add-bar">' +
       '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
-      '<input type="text" class="gp-qa-input" placeholder="Quick add from gear closet\u2026" autocomplete="off" />' +
-      '<button type="button" class="gp-qa-clear" hidden>\u2715</button>' +
+      '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Quick add from gear closet\u2026" autocomplete="off" aria-label="Quick add from gear closet" />' +
+      '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
@@ -1658,6 +1699,7 @@
     // Build HTML
     var body = '';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
+    if (hasWeather) body += _weatherDemoNotice();
     if (hasWeather) body += _forecastPills(wxCtx);
 
     body += '<div class="gp-progress-wrap">' +
@@ -1894,8 +1936,13 @@
         return;
       }
 
-      // Pack-all button
-      var packBtn = e.target.closest('[data-gp-pack-cat]');
+      // Pack-all button — ONLY the group-header button (.gp-pack-btn). The
+      // missing/owned-match rows ALSO carry data-gp-pack-cat (rowPackAttr,
+      // which makes the row + its checkbox pack the SINGLE item via the
+      // pack-closet / pack-missing branches below), so a bare
+      // [data-gp-pack-cat] match would hijack row and checkbox clicks into a
+      // whole-category toggle (user report: "the checkbox doesn't work").
+      var packBtn = e.target.closest('[data-gp-pack-cat].gp-pack-btn');
       if (packBtn) {
         var catName = packBtn.getAttribute('data-gp-pack-cat');
         if (!catName) return;
@@ -2223,19 +2270,22 @@
       '.gp-btn-balance:hover { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.4); color:var(--accent,#06b6d4); } ' +
       '.gp-quick-add-bar { position:relative; margin-bottom:14px; } ' +
       '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
-      // V3 parity: the mockup's quick-add input is a flex-bar child; the real
-      // input keeps a FIXED height + side paddings because the icon and clear
-      // button are absolutely positioned over it (padding:0/height:100% would
-      // overlap them). Audit-skipped selector (.quick-add-bar input).
-      // margin:0 + width:auto — neutralize the legacy unscoped
-      // `input, select, button { width:100%; margin-top:10px }` / `button {
-      // margin-top:25px }` from _forms.css which otherwise stretches the
-      // input to full width and pushes the Add button down (same pattern as
-      // .ul-cta in Styles.html).
-      '.gp-qa-input { width:100%; height:34px; padding:0 34px 0 32px; margin:0; border-radius:var(--radius-sm,8px); border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.22); color:var(--text-primary,#f8fafc); font-size:12px; font-family:inherit; transition:all 0.15s ease; box-sizing:border-box; } ' +
-      '.gp-qa-input:focus { outline:none; border-color:var(--accent,#06b6d4); background:rgba(0,0,0,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
-      '.gp-qa-input::placeholder { color:var(--text-tertiary,#64748b); } ' +
-      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:auto; margin:0; background:none; border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
+      // The quick-add input IS the canonical search input
+      // (.search-input-canonical from _shared-ui.css), so it matches every
+      // other search field in the app (icon left, clear right, focus ring).
+      // .gp-qa-input stays as the JS/audit hook; margin:0 here neutralizes
+      // the legacy unscoped `input, select, button { margin-top:10px }` from
+      // _forms.css (the canonical class doesn't set margin — panels scope
+      // the same neutralizer, e.g. .cel-full-toolbar input).
+      // Audit note: `.quick-add-bar input` remains skipped in
+      // audit-mockup-parity because the mockup renders the input as a
+      // transparent flex-bar child while the real impl is the boxed
+      // canonical input (deliberate technique deviation, same visual).
+      '.gp-quick-add-bar .search-input-canonical { margin:0; } ' +
+      // Clear button follows the canonical pill (mockup .qa-clear): subtle
+      // surface bg, hover lift, absolutely positioned over the input's right
+      // padding. Shown only while there is a search term (hidden attr).
+      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:auto; margin:0; background:rgba(255,255,255,0.06); border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
       '.gp-qa-clear:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); } ' +
       '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
       // display:flex above would override the `hidden` attribute (author CSS
@@ -2257,6 +2307,13 @@
       '.gp-qa-btn:hover { background:rgba(6,182,212,0.25); color:#fff; border-color:var(--accent,#06b6d4); } ' +
       '.gp-qa-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:10px 12px; } ' +
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
+      // Demo/API-key notice — canonical yellow treatment (mirrors the
+      // fav-demo-banner + mission-card-demo-badge): user sees it when the
+      // weather plugin has no validated key, and clicking routes to
+      // Preferences → API Keys (PluginKeyAvailability.getBadgeClickHandler).
+      '.gp-wx-demo { display:flex; align-items:center; gap:8px; margin:0 0 10px; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; text-transform:uppercase; letter-spacing:0.6px; cursor:pointer; user-select:none; transition:background 0.15s ease, transform 0.15s ease; } ' +
+      '.gp-wx-demo:hover { background:rgba(241,196,15,0.18); border-color:rgba(241,196,15,0.55); transform:translateX(2px); } ' +
+      '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +

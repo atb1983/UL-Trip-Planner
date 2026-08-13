@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-09T15:03:34.103Z",
+  "updated": "2026-08-13T17:31:52.635Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -17,6 +17,13 @@
     ],
     "js/cached-rpc.mjs": [
       "cachedRpc"
+    ],
+    "js/elevation-profile.mjs": [
+      "ElevationProfile"
+    ],
+    "js/focus-trap.mjs": [
+      "FocusTrap",
+      "__activeFocusTraps"
     ],
     "js/plugin-event-bus.mjs": [
       "PluginEventBus"
@@ -232,6 +239,7 @@
       "globalEscapeEditGearTag",
       "globalFilterEditGearTags",
       "globalHandleEditGearTagInput",
+      "globalJoinGearMultiValue",
       "globalMaybeAutoRecommendOnBlur",
       "globalQuickAutoRecommend",
       "globalRemoveEditGearTag",
@@ -241,9 +249,13 @@
       "globalSaveQuickGearEdit",
       "globalShowAddGearModal",
       "globalShowAddGearModalWithPrefilledCategory",
+      "globalShowAddGearModalWithPrefilledItem",
       "globalShowEditGearModal",
       "globalShowQuickEditGearModal",
+      "globalSplitGearMultiValue",
+      "globalSyncEditGearAdvBadges",
       "globalSyncUrlChipState",
+      "globalToggleGearMultiPill",
       "globalUpdateEditGearSaveButton",
       "globalUpdateQuickEditSaveButton",
       "globalValidProductUrl"
@@ -377,6 +389,7 @@
       "currentLogicIsAddMode",
       "globalCloseLogicTunerModal",
       "globalToggleTunerFullscreen",
+      "i18nDict",
       "openLogicTunerModal",
       "openLogicTunerModalLoading"
     ],
@@ -410,6 +423,7 @@
       "pluginList"
     ],
     "src/components/PluginsManager.html": [
+      "_seedDiscoveryFromInspiration",
       "currentUserTier",
       "globalApplyPlugins",
       "globalGetAllPlugins",
@@ -420,6 +434,9 @@
       "globalIsPluginEnabled",
       "globalSetUserTierPersist",
       "globalSyncUserPreferences"
+    ],
+    "src/components/PluginsManager.migration.tests.js": [
+      "_seedDiscoveryFromInspiration"
     ],
     "src/components/PreferencesCondensed.tests.js": [
       "UnitsPanel",
@@ -523,9 +540,6 @@
     "src/components/TripMapPreviewCard.mjs": [
       "TripMapPreviewCard"
     ],
-    "src/components/TripSummaryChips.mjs": [
-      "TripSummaryChips"
-    ],
     "src/components/TripRangePicker.mjs": [
       "_tripRangeDurationDays",
       "_tripRangeFormatShort",
@@ -534,6 +548,9 @@
       "globalDestroyTripRangePicker",
       "globalGetTripRangePickerHtml",
       "globalInitTripRangePicker"
+    ],
+    "src/components/TripSummaryChips.mjs": [
+      "TripSummaryChips"
     ],
     "src/components/TripTimePicker.mjs": [
       "_tripTimePickerHandAngle",
@@ -548,6 +565,7 @@
       "_tripWeightChips",
       "_tripWeightConvert",
       "_tripWeightFormat",
+      "_tripWeightPrefUnit",
       "globalDestroyTripWeightPicker",
       "globalGetTripWeightPickerHtml",
       "globalInitTripWeightPicker"
@@ -582,6 +600,9 @@
       "globalUpdateStatusBadges",
       "isMissionCompleted",
       "isMissionLocked",
+      "isProcessing",
+      "lastApiResult",
+      "missionReadyToastFired",
       "process",
       "startDashboardCountdown"
     ],
@@ -780,9 +801,11 @@
       "GearClosetPanel",
       "_gcDetailDelegated",
       "cachedGearItems",
+      "globalAddGearToTripFromDetail",
       "globalDeleteGearItemFromDetail",
       "globalDuplicateGearFromDetail",
-      "globalEditGearItemFromDetail"
+      "globalEditGearItemFromDetail",
+      "globalViewGearInOptimizerFromDetail"
     ],
     "src/panels/GearOptimizerPanel.mjs": [
       "GearOptimizerPanel",
@@ -877,9 +900,6 @@
     "src/repositories/UserStatsRepository.mjs": [
       "UserStatsRepository"
     ],
-    "src/services/AstroEventsService.mjs": [
-      "AstroEventsService"
-    ],
     "src/services/ConnectionMonitor.mjs": [
       "ConnectionMonitor"
     ],
@@ -887,36 +907,16 @@
       "globalUpdateStatusBadges"
     ],
     "src/services/HydrationService.mjs": [
-      "HydrationService",
       "customDurationHours",
       "customStartOffset",
       "customStartTs",
       "lastApiResult"
     ],
-    "src/services/LocationCoordinator.mjs": [
-      "LocationCoordinator"
-    ],
-    "src/services/MissionWindowService.mjs": [
-      "MissionWindowService"
-    ],
-    "src/services/WeatherProcessingService.mjs": [
-      "WeatherProcessingService"
-    ],
-    "src/services/WeatherService.mjs": [
-      "EnvironmentUtils",
-      "LogisticsEvaluator",
-      "MockWeatherProvider",
-      "OpenWeatherMapProvider",
-      "WeatherInteractor",
-      "WeatherService",
-      "__tdWeatherService"
-    ],
-    "src/services/WikiService.mjs": [
-      "WikiService"
-    ],
     "src/services/WindowNetworkMonitorService.mjs": [
-      "NetworkMonitor",
       "fetch"
+    ],
+    "src/services/WindowNetworkMonitorService.tests.js": [
+      "__testNetworkMonitor"
     ],
     "src/shared/EventImageHelper.mjs": [
       "EventImageHelper",
@@ -932,6 +932,7 @@
     ],
     "src/shell/shell.tests.js": [
       "GearRepository",
+      "__userIdentity",
       "document",
       "globalGetAllPlugins",
       "globalGetUserTier",
@@ -1093,9 +1094,11 @@
       "globalWeatherTooltip"
     ],
     "src/views/ActiveTripView.mjs": [
+      "AT_ACTIVE_TRIP_KEYS",
       "AT_BRIEFING_TEMPLATE",
       "AT_CANVAS_TEMPLATE",
       "AT_DRAFT_KEY",
+      "AT_FILTERS_BAR_TEMPLATE",
       "AT_HEADER_TEMPLATE",
       "AT_HERO_TEMPLATE",
       "AT_INSPECTOR_TEMPLATE",
@@ -1105,6 +1108,10 @@
       "AT_SECONDARY_GRID_TEMPLATE",
       "CURATED_LOCATIONS",
       "__atListenerRegistered",
+      "atAllMovableSlots",
+      "atApplyStepWidgetLayout",
+      "atArchiveCompletedTrip",
+      "atClearActiveTripState",
       "atComputeLunarPhase",
       "atComputeWeatherScore",
       "atDeriveAdvisories",
@@ -1125,10 +1132,15 @@
       "atReadJournalNotes",
       "atReadTripDraft",
       "atRenderLatestNote",
+      "atRunClosetDriftCheck",
       "atSetBind",
+      "atStepFocusSlots",
+      "atUpdateCanvasTools",
       "atWireCanvasHead",
       "atWireDeployBtn",
+      "atWireHeaderMore",
       "atWireOverviewToggles",
+      "atWireStepper",
       "atWriteJournalNotes",
       "globalActiveTripOnModeChange",
       "globalArrangeActiveTripWidgets",
@@ -1142,7 +1154,9 @@
       "globalShowPanel",
       "globalUnmountActiveTripView",
       "globalUpdateTripUI",
+      "isMissionCompleted",
       "isMissionLocked",
+      "lastApiResult",
       "tdParseFeel"
     ],
     "src/views/ActiveTripView.tests.js": [
@@ -1150,8 +1164,13 @@
       "atDeriveTripState",
       "atLoadConfirmState",
       "atReadTripDraft",
+      "gearPackCheckClosetDrift",
+      "gearPackSurfaceDriftToasts",
+      "globalDiscardActiveTrip",
       "globalRightInspector",
+      "globalShowPanel",
       "isMissionLocked",
+      "mountGearWeightWidget",
       "tdTripConfirmState"
     ],
     "src/views/AstroEventsDialog.html": [
@@ -1175,9 +1194,9 @@
       "__tdResumePending",
       "__tripDesignerState",
       "_applyWidgetOrderToGrid",
+      "_defaultWidgetState",
       "_globalRefreshDashboardViewImmediate",
       "_syncDashboardEmptyState",
-      "_welcomeDefaultWidgetState",
       "determineDashboardProfile",
       "globalArrangeDashboardWidgets",
       "globalClearShellHeader",
@@ -1189,15 +1208,19 @@
       "globalUpdateCanvasTools"
     ],
     "src/views/DashboardView.tests.js": [
+      "AT_ACTIVE_TRIP_KEYS",
       "WIDGET_FOCUS_MAP",
+      "atClearActiveTripState",
       "globalClickSelectFile",
       "globalGetWeatherEmoji",
       "globalHasOpenWeatherKey",
       "globalIsNight",
+      "globalMountTripDesignerView",
       "globalOpenPreferencesModal",
       "globalRenderScenarioBanners",
       "globalRightInspector",
       "globalShellMode",
+      "globalShowConfirmDialogV2",
       "globalShowPanel",
       "globalShowToast",
       "i18nDict",
@@ -1319,6 +1342,7 @@
       "__tdForecastFetchTime",
       "__tdForecastFetched",
       "__tdForecastOrigin",
+      "__tdInspirationDraft",
       "__tdIsMounted",
       "__tdLastWeatherData",
       "__tdOpenSurpriseModal",
@@ -1342,6 +1366,7 @@
       "L",
       "__tdForecastFetchTime",
       "__tdForecastOrigin",
+      "__tdInspirationDraft",
       "__tdLastWeatherData",
       "__tdOpenSurpriseModal",
       "__tdResumePending",
@@ -1450,8 +1475,15 @@
       "unmountGearPackFull"
     ],
     "src/views/widgets/GearPackWidget.mjs": [
+      "gearPackCheckClosetDrift",
+      "gearPackSurfaceDriftToasts",
+      "lastApiResult",
       "mountGearPackWidget",
       "unmountGearPackWidget"
+    ],
+    "src/views/widgets/GearPackWidget.tests.js": [
+      "globalShowAddGearModalWithPrefilledItem",
+      "globalShowToast"
     ],
     "src/views/widgets/GearWeightFullWidget.mjs": [
       "mountGearWeightFull",
@@ -1498,6 +1530,7 @@
       "unmountInspirationFull"
     ],
     "src/views/widgets/InspirationWidget.mjs": [
+      "__tdInspirationDraft",
       "mountInspirationWidget",
       "refreshInspirationWidget",
       "unmountInspirationWidget"
@@ -1605,6 +1638,7 @@
       "unmountScoreWidget"
     ],
     "src/views/widgets/ScoreWidget.tests.js": [
+      "__tdWeatherService",
       "atComputeWeatherScore"
     ],
     "src/views/widgets/SkylineFullWidget.mjs": [
@@ -1654,12 +1688,15 @@
       "unmountTipsFull"
     ],
     "src/views/widgets/TipsWidget.mjs": [
-      "mountTipsWidget",
-      "unmountTipsWidget",
-      "_tipsResolveText",
-      "_tipsResolveCount",
+      "_tipsFilterPool",
       "_tipsResolveContext",
-      "_tipsFilterPool"
+      "_tipsResolveCount",
+      "_tipsResolveText",
+      "mountTipsWidget",
+      "unmountTipsWidget"
+    ],
+    "src/views/widgets/TipsWidget.tests.js": [
+      "__apiKeyStatus"
     ],
     "src/views/widgets/TodayFullWidget.mjs": [
       "TodayFullTemplate",
@@ -1711,6 +1748,7 @@
       "WidgetRegistryConstructor"
     ],
     "src/views/widgets/WidgetRegistry.tests.js": [
+      "console",
       "document"
     ],
     "src/widgets/ids.mjs": [

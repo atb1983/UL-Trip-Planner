@@ -9,7 +9,7 @@
  * `_readSkyData()` that drifted apart — the panel always filled values via a
  * no-home lat-40 astronomical fallback, while the widget only fell back when
  * a home location existed, so the widget rendered "—" everywhere until a
- * home was set. Both surfaces now read `window.SkyDataService.readSkyData()`
+ * home was set. Both surfaces now read the same `SkyDataService.readSkyData()`
  * so every view of the same data always agrees (single source of truth).
  *
  * Data precedence (canonical, was SkytimePanel's implementation):
@@ -20,10 +20,10 @@
  *   5. Astronomical declination math     (ALWAYS fills — defaults to lat 40
  *      when no home location is set, so times exist on every surface)
  *
- * ESM module (AstroEventsService pattern) — included by index-shell in the
- * services module block; also sets `window.SkyDataService` so legacy
- * classic-script consumers can read the same payload. No `import`
- * statements (GAS include-pipeline gotcha).
+ * Plain ESM export — mirrored to public/js/services/SkyDataService.mjs and
+ * imported by the shell module block (SkytimePanel) and the Skyline widget.
+ * No window attachment, no `import` statements of its own (the AstroEvents
+ * source-1 branch above is a guarded legacy read that never fires).
  */
 
 'use strict';
@@ -345,6 +345,3 @@ export const SkyDataService = {
   formatTimeFromHours: formatTimeFromHours
 };
 
-if (typeof window !== 'undefined') {
-  window.SkyDataService = SkyDataService;
-}

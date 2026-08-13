@@ -371,7 +371,6 @@ const NetworkMonitor = {
 };
 
 if (typeof window !== 'undefined') {
-  window.NetworkMonitor = NetworkMonitor;
   // Boot on first JS tick (DOMContentLoaded works for classic-script
   // loaders; if the document is already past DOMContentLoaded — e.g.
   // the file is loaded after user interaction — start immediately).

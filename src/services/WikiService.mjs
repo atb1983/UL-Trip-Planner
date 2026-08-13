@@ -186,10 +186,6 @@ export const WikiService = {
   }
 };
 
-if (typeof window !== 'undefined') {
-  window.WikiService = WikiService;
-}
-
 function _parseSummary(data) {
   if (!data || data.type === 'disambiguation' || !data.extract) return null;
   return {

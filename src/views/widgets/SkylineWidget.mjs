@@ -8,6 +8,8 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
+import { SkyDataService } from '/js/services/SkyDataService.mjs';
+
   'use strict';
 
   function _esc(s) {
@@ -88,12 +90,13 @@
   }
 
   function _readSkyData() {
-    // Single source of truth: window.SkyDataService (index-shell loads it in
-    // the services module block). The widget no longer owns any sky
-    // computation — it reads the same canonical payload as SkytimePanel, so
-    // the collapsed and expanded views always agree — even with no home
-    // location (the service falls back to lat-40 astronomical math).
-    var svc = (typeof window !== 'undefined' && window.SkyDataService) || null;
+    // Single source of truth: SkyDataService (imported from
+    // /js/services/SkyDataService.mjs — same module instance the shell uses).
+    // The widget no longer owns any sky computation — it reads the same
+    // canonical payload as SkytimePanel, so the collapsed and expanded views
+    // always agree — even with no home location (the service falls back to
+    // lat-40 astronomical math).
+    var svc = SkyDataService || null;
     if (svc && typeof svc.readSkyData === 'function') {
       return svc.readSkyData();
     }

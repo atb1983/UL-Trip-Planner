@@ -173,11 +173,15 @@ const MOCKUP_MAP = {
       '.progress-section .count .total': '.gp-progress-total',
       // ── Quick add search ──
       '.quick-add-bar .qa-icon': '.gp-qa-icon',
-      '.quick-add-bar input': '.gp-qa-input',
-      '.quick-add-bar input::placeholder': '.gp-qa-input::placeholder',
+      // The quick-add input is the CANONICAL search input
+      // (.search-input-canonical from _shared-ui.css), so its focus +
+      // placeholder rules live on the canonical class (kept as the real
+      // selector for this mockup pair).
+      '.quick-add-bar input': '.search-input-canonical',
+      '.quick-add-bar input::placeholder': '.search-input-canonical::placeholder',
       '.quick-add-bar .qa-clear': '.gp-qa-clear',
       '.quick-add-bar .qa-clear:hover': '.gp-qa-clear:hover',
-      '.quick-add-bar:focus-within': '.gp-qa-input:focus',
+      '.quick-add-bar:focus-within': '.search-input-canonical:focus',
       '.quick-add-results': '.gp-qa-results',
       '.qa-result': '.gp-qa-result',
       '.qa-result:hover': '.gp-qa-result:hover',
@@ -302,10 +306,12 @@ const MOCKUP_MAP = {
       '.hero', '.hero-icon', '.hero-info', '.hero-info h1', '.hero-info .meta',
       '.hero-info .meta span', '.hero-steps', '.hero-step', '.hero-step.done', '.hero-step.active',
       '.layout',
-      // .quick-add-bar input — real keeps a FIXED 34px height + side paddings
-      // because the icon/clear buttons are absolutely positioned over it;
-      // the mockup's flex-bar child (height:100%; padding:0) would overlap
-      // them. Deliberate technique deviation, not a visual bug.
+      // .quick-add-bar input — the real input IS the canonical search input
+      // (.search-input-canonical) with the icon/clear absolutely positioned
+      // over its padding; the mockup renders a transparent flex-bar child
+      // (height:100%; padding:0). Deliberate technique deviation, same
+      // visual — skipped so the canonical class's own styling is what's
+      // compared via the input::placeholder / :focus-within renames above.
       '.quick-add-bar input',
       // .side-card — the real .at-side-card is SHARED card chrome (padding
       // 14px 16px) used by the briefing panel too; the gear weight/category
