@@ -541,6 +541,126 @@ async function runTests() {
       'cb-packed item renders green-checked');
   });
 
+  await tester.group('NOT IN CLOSET rows can be packed directly (speed path, ghost item)', (t) => {
+    // User request: "allow me to pack not in closet items… for speed, so the
+    // user is not stuck." A missing recommendation must offer a direct Pack
+    // action that packs a ghost item (typical weight) without forcing the
+    // user to create it in the closet first; the weight widget warns instead.
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    // 1. The missing row offers a DIRECT Pack action with the typical weight.
+    t.assert(html.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') !== -1,
+      'missing row renders a direct Pack action (data-gp-pack-missing)');
+    t.assert(html.indexOf('data-gp-pack-wt="150"') !== -1,
+      'Pack action carries the typical weight (150 g for the baselayer)');
+    t.assert(html.indexOf('+ Add to Closet') !== -1,
+      '+ Add to Closet stays as the secondary action');
+
+    // 2. Clicking the ghost Pack action packs the item without a closet entry.
+    const card = slot._card;
+    const ghostTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-pack-missing]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-pack-missing') return 'Active Baselayer / Sun Hoody';
+              if (a === 'data-gp-pack-cat') return 'Clothing';
+              if (a === 'data-gp-pack-wt') return '150';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: ghostTarget });
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Active Baselayer / Sun Hoody'] === true,
+      'ghost Pack marks the item packed in the checklist');
+    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ghostMap['Active Baselayer / Sun Hoody'] && ghostMap['Active Baselayer / Sun Hoody'].wt === 150,
+      'ghost item persisted to td_gear_packed_missing with its weight');
+    const packed = sb.sandbox.window.lastApiResult.totalList.filter(function (it) {
+      return (it.name || it.item) === 'Active Baselayer / Sun Hoody';
+    });
+    t.assert(packed.length === 1 && packed[0]._ghost === true,
+      'ghost item added to the pack list flagged _ghost');
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Active Baselayer / Sun Hoody"') !== -1,
+      'ghost item renders as a real packed row after the re-mount');
+    // The baselayer rec is resolved (it now exists in the pack) — other
+    // missing recs (pants/shoes/socks) legitimately still show Pack buttons.
+    t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
+      'the baselayer missing-rec row disappears once its ghost is packed');
+    t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Hiking Pants / Shorts"') !== -1,
+      'other still-missing recs keep their direct Pack action');
+  });
+
+  await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {
+    // 1. Reload: mount again with ONLY the closet (no lastApiResult). The
+    //    persisted ghost must be merged back into the list as a real row.
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Active Baselayer / Sun Hoody': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Active Baselayer / Sun Hoody"') !== -1,
+      'ghost merged back from storage renders as a real row after reload');
+    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
+      'reloaded ghost row renders packed');
+    t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
+      'reloaded ghost no longer shows its NOT IN CLOSET rec row');
+
+    // 2. + Add to Closet (inside a missing row) must STILL open the create
+    //    dialog, not be hijacked by the row-level data-gp-pack-missing attr.
+    const sb2 = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    let captured = null;
+    sb2.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts) { captured = opts; };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const card = slot2._card;
+    // The + Add span is a descendant of the missing row (which carries
+    // data-gp-pack-missing) — closest() from the span must resolve the span's
+    // own data-gp-action, not the ancestor's pack-missing attr.
+    const addTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-action="open-gear-closet"]') {
+          return {
+            getAttribute: function (a) { return a === 'data-gp-action' ? 'open-gear-closet' : null; },
+            closest: function (sel2) {
+              if (sel2 === '.gp-item-missing') {
+                return {
+                  getAttribute: function (a2) { return a2 === 'data-gp-missing' ? 'Hiking Pants / Shorts' : null; },
+                  closest: function () { return { getAttribute: function () { return 'Clothing'; } }; },
+                };
+              }
+              return null;
+            },
+          };
+        }
+        if (sel === '[data-gp-pack-missing]') return null; // NOT matched first
+        return null;
+      },
+    };
+    card.fire('click', { target: addTarget });
+    t.assert(captured && captured.name === 'Hiking Pants / Shorts',
+      '+ Add to Closet still opens the prefilled create dialog (not hijacked)');
+  });
+
   await tester.group('Three-tier badges: red MUST, yellow RECOMMENDED, purple NOT IN CLOSET + row tints', (t) => {
     // User spec: badges are tiered (MUST red / RECOMMENDED yellow / NOT IN
     // CLOSET purple), the row carries the matching tint + border, and every
@@ -704,13 +824,16 @@ async function runTests() {
       gear: [
         { name: 'Merino Base', category: 'Clothing', weight: 150, markedAsWeightType: 1 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320, weightType: 'worn' },
+        { name: 'Water Tablets', category: 'Nutrition', weight: 40, markedAsWeightType: 2 },
+        { name: 'Base Layer', category: 'Clothing', weight: 200, isWorn: true },
+        { name: 'Sun Screen', category: 'Essentials', weight: 60, isConsumable: true },
       ],
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let threw = false;
     try { sb.sandbox.window.mountGearPackWidget(slot); } catch (e) { threw = true; }
-    t.assert(!threw, 'mount does not throw on numeric markedAsWeightType items');
+    t.assert(!threw, 'mount does not throw on numeric/boolean weight-type items');
     const rowTag = (name) => {
       const m = slot._innerHTML.match(new RegExp('<div class="gp-item[^"]*"[^>]*data-gp-item="' + name + '"[^>]*>'));
       return m ? m[0] : '';
@@ -719,12 +842,20 @@ async function runTests() {
       'numeric-flag item renders as a real row');
     t.assert(rowTag('Rain Shell').indexOf('data-gp-item') !== -1,
       'string-weightType item renders as a real row');
-    // String 'worn' is still recognized; numeric 1 is treated as carry,
-    // matching the sibling gear widgets (no crash, no wrong worn flag).
+    t.assert(rowTag('Water Tablets').indexOf('data-gp-item') !== -1,
+      'consumable-flag item renders as a real row');
+    // String 'worn', numeric 1 (closet semantics) and boolean isWorn (plan
+    // shape) all mark the row worn; numeric 2 / isConsumable are carried.
     t.assert(rowTag('Rain Shell').indexOf('is-worn') !== -1,
       'string weightType "worn" still marks the row worn');
-    t.assert(rowTag('Merino Base').indexOf('is-worn') === -1,
-      'numeric markedAsWeightType 1 does not mislabel the row as worn (treated as carry)');
+    t.assert(rowTag('Merino Base').indexOf('is-worn') !== -1,
+      'numeric markedAsWeightType 1 marks the row worn (closet semantics)');
+    t.assert(rowTag('Base Layer').indexOf('is-worn') !== -1,
+      'boolean isWorn marks the row worn (MissionPlanner plan shape)');
+    t.assert(rowTag('Water Tablets').indexOf('is-worn') === -1,
+      'numeric markedAsWeightType 2 (consumable) is carried, not worn');
+    t.assert(rowTag('Sun Screen').indexOf('is-worn') === -1,
+      'boolean isConsumable is carried, not worn');
   });
 
   await tester.group('Dashboard trip list takes priority over the closet (no merge)', (t) => {
@@ -939,6 +1070,9 @@ async function runTests() {
     t.assert(/gp-swap-opt/.test(mjsSrc), 'swap option buttons rendered');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
+    t.assert(/gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle/.test(mjsSrc), 'packed rows strike the whole row (name+sub+weight+worn pill)');
+    t.assert(/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn weight keeps a strike (overrides worn dotted underline)');
+    t.assert(!/gp-item\.gp-checked \.gp-name \{ color:var\(--text-secondary\); text-decoration:line-through; \}/.test(mjsSrc), 'name-only strike removed');
     t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
     t.assert(/gp-pin-row--nw/.test(mjsSrc), 'no-weather pin row variant exists (scenario B)');
     t.assert(!/gp-tap/.test(mjsSrc), 'legacy single-tap info affordance removed');
@@ -1235,6 +1369,147 @@ async function runTests() {
     t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1, 'legacy category keeps raw header label');
     t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1 && html.indexOf('>Clothing<') !== -1, 'legacy + canonical groups both rendered');
     t.assert(html.indexOf('>Cook<') === -1, 'no misleading first-token merged header');
+  });
+
+  await tester.group('Item rows show the real category · subcategory (not the layer heuristic)', (t) => {
+    // User report: the gp-sub line showed the layer heuristic label
+    // ('Accessory · Detail') instead of the item's actual taxonomy. Stored
+    // subcategory tokens are display-form 'Parent>Sub' (';'-joined for
+    // multiple or an array) — the caption must render 'Category · Sub' and
+    // fall back to the layer label only when no subcategory exists.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, subcategory: 'Clothing 🧥>Active Layer' },
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180, subcategory: ['Clothing>Active Layer', 'Clothing>Sun Protection'] },
+        // No subcategory: keeps the layer-label fallback (not empty).
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      ],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    const rowOf = (name) => {
+      const start = html.indexOf('data-gp-item="' + name + '"');
+      return start === -1 ? '' : html.slice(start, start + 2600);
+    };
+    t.assert(rowOf('adidas t shirt blue').indexOf('Clothing · Active Layer') !== -1,
+      'row sub shows the real category · subcategory (emoji-suffixed token parsed)');
+    t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
+      'layer heuristic label no longer shown for an item with a subcategory');
+    t.assert(rowOf('adidas t shirt blue').indexOf('gp-sub" style="color:#38bdf8;"') !== -1,
+      'row sub caption carries the canonical Clothing category tint');
+    t.assert(rowOf('Sun Hoody').indexOf('Clothing · Active Layer · Sun Protection') !== -1,
+      'multiple subcategory tokens join with ·');
+    t.assert(rowOf('Puffy Jacket').indexOf('Insulation layer · Static') !== -1,
+      'no-subcategory item keeps the layer-label fallback caption');
+    // A parent-only subcategory token ('Clothing 🧥', no '>' separator) must
+    // NOT echo the category into a duplicated 'Clothing · Clothing 🧥' caption.
+    const sb2 = buildSandbox({
+      gear: [{ name: 'Beanie', category: 'Clothing 🧥', weight: 45, subcategory: 'Clothing 🧥' }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('Clothing · Clothing') === -1,
+      'parent-only subcategory token is skipped (no duplicated caption)');
+    t.assert(slot2._innerHTML.indexOf('gp-sub') !== -1,
+      'parent-only token falls back to the layer-label caption');
+    const meta = (() => {
+      const start = rowOf('adidas t shirt blue').indexOf('gp-dp-meta');
+      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 200);
+    })();
+    t.assert(meta.indexOf('Clothing · Active Layer') !== -1,
+      'detail popover meta also carries the real category · subcategory');
+  });
+
+  await tester.group('closet-drift toasts: weight edit / better fit / ghost now in closet', (t) => {
+    t.assert(/gp-item gp-qa-result/.test(mjsSrc),
+      'quick-add result rows carry the gp-item base class');
+    t.assert(/window\.gearPackCheckClosetDrift\s*=/.test(mjsSrc) &&
+      /window\.gearPackSurfaceDriftToasts\s*=/.test(mjsSrc),
+      'drift check + toast surface exported on window');
+
+    // ── Weight edit on a packed item ────────────────────────────────────
+    const sbA = buildSandbox({
+      storage: {
+        'td_gear_checklist': '{"Puffy Jacket":true}',
+        'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    // First call has no baseline: seeds silently, no drift.
+    const seedA = sbA.sandbox.window.gearPackCheckClosetDrift();
+    t.assert(seedA.weight.length === 0 && seedA.fit.length === 0 && seedA.ghosts.length === 0,
+      'first check seeds the baseline without toasting');
+    // Closet edit: 450 g → 500 g.
+    sbA.storage['td_gear_closet'] = JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 500 }]);
+    const driftA = sbA.sandbox.window.gearPackCheckClosetDrift();
+    t.assert(driftA.weight.length === 1, 'weight edit detected');
+    t.assert(driftA.weight[0].name === 'Puffy Jacket' && driftA.weight[0].oldWt === 450 && driftA.weight[0].newWt === 500,
+      'weight drift carries name + old + new');
+    const againA = sbA.sandbox.window.gearPackCheckClosetDrift();
+    t.assert(againA.weight.length === 0, 'baseline refreshed — change toasts exactly once');
+
+    // ── Better (lighter) fit appears in the closet ──────────────────────
+    const sbB = buildSandbox({
+      storage: {
+        'td_gear_checklist': '{"Puffy Jacket":true}',
+        'td_gear_closet': JSON.stringify([
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+          { name: 'Warm Fleece', category: 'Clothing', weight: 600 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.gearPackCheckClosetDrift(); // seed
+    sbB.storage['td_gear_closet'] = JSON.stringify([
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Warm Fleece', category: 'Clothing', weight: 600 },
+      { name: 'Lighter Down Vest', category: 'Clothing', weight: 300 },
+    ]);
+    const driftB = sbB.sandbox.window.gearPackCheckClosetDrift();
+    t.assert(driftB.fit.length === 1, 'better (lighter) fit detected');
+    t.assert(driftB.fit[0].alt === 'Lighter Down Vest' && driftB.fit[0].altWt === 300,
+      'fit drift names the lighter alternative');
+    t.assert(driftB.fit[0].packed === 'Puffy Jacket' && driftB.fit[0].packedWt === 450,
+      'fit drift references the currently packed item');
+
+    // ── Ghost-packed item now added to the closet ───────────────────────
+    const sbC = buildSandbox({
+      storage: {
+        'td_gear_packed_missing': JSON.stringify({ 'Alpine Ice Axe': { cat: 'Essentials', wt: 400 } }),
+        'td_gear_closet': JSON.stringify([]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    sbC.sandbox.window.gearPackCheckClosetDrift(); // seed
+    sbC.storage['td_gear_closet'] = JSON.stringify([{ name: 'Alpine Ice Axe', category: 'Essentials', weight: 400 }]);
+    const driftC = sbC.sandbox.window.gearPackCheckClosetDrift();
+    t.assert(driftC.ghosts.indexOf('Alpine Ice Axe') !== -1, 'ghost now in closet detected');
+    t.assert(JSON.parse(sbC.storage['td_gear_packed_missing'] || '{}')['Alpine Ice Axe'] === undefined,
+      'now-owned ghost entry cleared');
+
+    // ── Toast surface: title/body + cap with summary ────────────────────
+    const sbD = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const toasts = [];
+    sbD.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, body: opts && opts.message }); };
+    sbD.sandbox.window.gearPackSurfaceDriftToasts({
+      weight: [{ name: 'adidas t shirt blue', oldWt: 150, newWt: 210 }], fit: [], ghosts: [],
+    });
+    t.assert(toasts.length === 1 && toasts[0].title.indexOf('Weight updated') !== -1,
+      'weight drift surfaces a toast');
+    t.assert(toasts[0].body.indexOf('150 g') !== -1 && toasts[0].body.indexOf('210 g') !== -1,
+      'toast body shows old → new weights');
+    // Cap: 4 weight drifts → 3 detail toasts + 1 summary.
+    const many = { weight: [1, 2, 3, 4].map(function (i) { return { name: 'Item ' + i, oldWt: i * 100, newWt: i * 100 + 10 }; }), fit: [], ghosts: [] };
+    toasts.length = 0;
+    sbD.sandbox.window.gearPackSurfaceDriftToasts(many);
+    t.assert(toasts.length === 4, 'drift toasts capped at 3 + a summary toast');
+    t.assert(toasts[3].title.indexOf('Gear closet changed') !== -1, 'summary toast reports remaining changes');
   });
 
   return tester.report();

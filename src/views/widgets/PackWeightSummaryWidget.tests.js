@@ -146,6 +146,27 @@ async function runTests() {
     sb.sandbox.window.mountPackWeightSummaryWidget(slot);
     t.assert(slot._innerHTML.indexOf('1.9 kg') !== -1, 'total base weight 1.9 kg (1200+400+300 g)');
     t.assert(slot._innerHTML.indexOf('1.2 kg') !== -1, 'carry row shows 1.2 kg');
+
+    // Numeric closet semantics: markedAsWeightType 1 = worn, 2 = consumable
+    // (Gear Closet / server normalizeSheetWeightType). Previously the numeric
+    // flags fell through to carry, so a closet-worn item inflated the carried
+    // weight — aligned so it reads as worn instead.
+    const sbNum = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', weight: 1200, weightType: 'carry' },
+          { name: 'Baselayer', weight: 150, markedAsWeightType: 1 },
+          { name: 'Fuel', weight: 300, markedAsWeightType: 2 },
+          { name: 'Base Layer', weight: 200, isWorn: true },
+        ],
+        getPackedItems: function () { return { Tent: true, Baselayer: true, Fuel: true, 'Base Layer': true }; },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNum.sandbox);
+    const slotNum = buildMockSlot();
+    sbNum.sandbox.window.mountPackWeightSummaryWidget(slotNum);
+    t.assert(slotNum._innerHTML.indexOf('1.9 kg') !== -1, 'total base weight 1.9 kg (1200+150+300+200 g)');
+    t.assert(slotNum._innerHTML.indexOf('1.2 kg') !== -1, 'carry row shows 1.2 kg — numeric 1 AND isWorn booleans are NOT carried');
   });
 
   await tester.group('no items shows dash weight without crashing', (t) => {

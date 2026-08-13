@@ -2327,12 +2327,32 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
-  // Discard the in-progress trip before starting a fresh one. Defensive:
-  // only clears the canonical draft key (mirrors ActiveTripView reset).
+  // Discard the in-progress trip before starting a fresh one. Clears the
+  // FULL canonical trip-state set (draft + confirm state + journal + legacy
+  // mission flags + lastApiResult) via ActiveTripView's shared teardown so
+  // the next trip can never resurrect the previous one's data. The key
+  // list is consumed from ActiveTripView's exported AT_ACTIVE_TRIP_KEYS
+  // (single source of truth — no mirrored copy to drift). The minimal
+  // inline fallback only covers the load-order edge where the AT module
+  // hasn't evaluated yet; once it has, both the helper AND the key list
+  // are authoritative.
   function discardActiveTrip() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.removeItem('td_shell_designer_draft');
+        if (typeof window.atClearActiveTripState === 'function') {
+          // The canonical teardown already removes td_shell_designer_draft
+          // (it's the first key in AT_ACTIVE_TRIP_KEYS) — single call only.
+          window.atClearActiveTripState(false);
+        } else {
+          var keys = (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length)
+            ? window.AT_ACTIVE_TRIP_KEYS
+            : ['td_shell_designer_draft', 'td_active_trip_confirm_state',
+              'td_active_trip_journal', 'lastApiResult', 'is_mission_locked',
+              'is_mission_completed', 'mission_deployed_at'];
+          for (var ki = 0; ki < keys.length; ki++) {
+            try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
+          }
+        }
       }
     } catch (_) { /* best-effort */ }
   }

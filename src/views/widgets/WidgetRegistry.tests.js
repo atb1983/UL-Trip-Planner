@@ -509,6 +509,50 @@ async function runTests() {
     t.assert(slotScore.innerHTML === '', 'skipped slot cleared');
   });
 
+  await tester.group('WidgetRegistry: mountProfile error isolation — a throwing widget never breaks the profile', function (t) {
+    // Regression: the AT once logged
+    //   [WidgetRegistry] mountProfile "at-pre-deploy" widget "GearPack" threw:
+    //   (intermediate value).toLowerCase is not a function
+    // and the whole widget silently failed to render. The guard must REPORT
+    // the failure (errored list + console.warn) while every other widget in
+    // the profile still mounts — even when the thrower is FIRST in the slots.
+    var warns = [];
+    var spyConsole = {
+      warn: function () { warns.push(Array.prototype.slice.call(arguments).join(' ')); },
+      log: function () {}, error: function () {}, info: function () {}, debug: function () {},
+    };
+    var sb = buildSandbox({ console: spyConsole });
+    sb.console = spyConsole;          // bare `console` inside the vm (registry warn path)
+    sb.window.console = spyConsole;
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var calls = [];
+    wr.register('GearPack', { mount: function () { throw new Error('boom'); } });
+    wr.register('Insights', { mount: function () { calls.push('Insights'); } });
+    wr.register('Score', { mount: function () { calls.push('Score'); } });
+    wr.setProfile('at-pre-deploy', ['GearPack', 'Insights', 'Score']);
+
+    var slotGear = buildMockContainer('s1');
+    slotGear._dataWidget = 'GearPack';
+    var slotIns = buildMockContainer('s2');
+    slotIns._dataWidget = 'Insights';
+    var slotScore = buildMockContainer('s3');
+    slotScore._dataWidget = 'Score';
+    var parent = buildMockParent([slotGear, slotIns, slotScore]);
+
+    var result = wr.mountProfile(parent, 'at-pre-deploy');
+    t.assert(calls.length === 2 && calls[0] === 'Insights' && calls[1] === 'Score',
+      'Insights + Score still mount after GearPack throws (profile order preserved)');
+    t.assert(result.mounted.length === 2, 'mounted reports the 2 healthy widgets');
+    t.assert(result.errored.length === 1, 'errored reports exactly 1 widget');
+    t.assert(result.errored[0].name === 'GearPack', 'errored names GearPack');
+    t.assert(!!result.errored[0].err, 'errored carries the thrown error');
+    t.assert(warns.length >= 1 && warns[0].indexOf('[WidgetRegistry] mountProfile') !== -1 &&
+      warns[0].indexOf('GearPack') !== -1,
+      'mount failure reported via console.warn with the widget name');
+  });
+
   // ─── 13. mountProfile: unknown profile warns ────────────
   await tester.group('WidgetRegistry: mountProfile unknown profile returns empty result', function (t) {
     var sb = buildSandbox();

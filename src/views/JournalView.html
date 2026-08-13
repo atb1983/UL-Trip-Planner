@@ -1668,30 +1668,45 @@
       dogWeight: fullMissionDataForLog.dogWeight,
     };
 
-    // Persist strictly to Local Browser Storage
-    journalRepo.save(logEntry);
+    // ── SHARED archival + teardown (single source of truth) ────────────
+    // Reuses ActiveTripView's atArchiveCompletedTrip + atClearActiveTripState
+    // so the legacy JournalView completion path and the shell finish path
+    // can never diverge (same history stores, same canonical key list).
+    // atArchiveCompletedTrip accepts a pre-built log entry and persists it
+    // to BOTH mission_history_logs and trip_dialed_pastLogs_cache (single
+    // write path — no duplicates). atClearActiveTripState removes the full
+    // canonical trip-state set (draft, confirm state, journal, mission
+    // flags, lastApiResult…) so no stale data can ghost-resume.
+    if (typeof window.atArchiveCompletedTrip === 'function') {
+      try { window.atArchiveCompletedTrip(logEntry); } catch (_) {}
+    } else {
+      // Fallback (legacy standalone load order): the repository + key
+      // removals that atArchiveCompletedTrip/atClearActiveTripState own.
+      journalRepo.save(logEntry);
+      localStorage.removeItem('is_mission_locked');
+      window.isMissionLocked = false;
+      localStorage.removeItem('mission_deployed_at');
+      localStorage.removeItem('journal_draft');
+      localStorage.removeItem('journal_mode');
+    }
+    if (typeof window.atClearActiveTripState === 'function') {
+      try { window.atClearActiveTripState(false); } catch (_) {}
+    } else {
+      // Fallback: Storage.mjs defensive write + in-memory purge.
+      Storage?.mission?.clearLastApiResult?.();
+      lastApiResult = null;
+    }
 
-    // CLEANUP: Purge active session data from local storage now that it is archived.
-    // This prevents the "Ghost Resume" bug where the trip reloads automatically on restart.
-    // Phase 6a §10.5 — defensive write (see Storage.mjs).
-    Storage?.mission?.clearLastApiResult?.();
-    lastApiResult = null; // Purge global variable to signal mission inactivity
-    localStorage.removeItem('is_mission_locked');
-    window.isMissionLocked = false; // Reset global lock state
-    localStorage.removeItem('mission_deployed_at');
-    localStorage.removeItem('journal_draft');
-    localStorage.removeItem('journal_mode');
-    // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` removed — the
-    // legacy Onboarding_Home is unreachable; the new workspace shell
-    // mounts unconditionally on every reload.
-    // localStorage.setItem('show_dashboard_on_load', 'true'); // Ensure we land on Dashboard on reload
-
-    // MARK TRIP AS FINISHED
+    // MARK TRIP AS FINISHED (AFTER the shared teardown — the completed
+    // flag lives outside AT_ACTIVE_TRIP_KEYS's removal window, matching the
+    // shell finish path ordering).
     window.isMissionCompleted = true;
     localStorage.setItem('is_mission_completed', 'true');
 
-    // Update status in header (id="out-update-info") to reflect COMPLETED state immediately
-    if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(lastApiResult);
+    // Update status in header (id="out-update-info") to reflect COMPLETED state immediately.
+    // NOTE: atClearActiveTripState (shared teardown) nulls window.lastApiResult, so pass
+    // the payload captured BEFORE the teardown — never the live reference.
+    if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(fullMissionDataForLog);
 
     // PERSISTENCE: Save current tab so we open the "Done" view (Tab 5) automatically next time.
     localStorage.setItem('last_active_tab', 'completed');

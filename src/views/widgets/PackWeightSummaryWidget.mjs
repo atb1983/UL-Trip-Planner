@@ -118,6 +118,13 @@
       if (packed[name] !== true) continue;
       var wt = item.weight != null ? Number(item.weight) : 0;
       var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
+      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
+      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
+      // booleans are the MissionPlanner plan shape.
+      if (wtType === '1') wtType = 'worn';
+      else if (wtType === '2') wtType = 'consumable';
+      else if (!wtType && item.isWorn === true) wtType = 'worn';
+      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
       if (wtType === 'worn') wornWt += wt;
       else if (wtType === 'consumable') consWt += wt;
       else carryWt += wt;

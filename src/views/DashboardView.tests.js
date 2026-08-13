@@ -856,6 +856,101 @@ async function runTests() {
       'START here badge stays hidden while an active trip is in progress');
   });
 
+  // Group 7d — Plan New Trip with an active trip must discard the FULL
+  // canonical trip-state set (draft + confirm state + journal + legacy
+  // mission flags + lastApiResult) — regression for the "previous trip
+  // data reloads in the Active Trip" bug.
+  await tester.group('Plan New Trip confirm: discardActiveTrip clears the full canonical trip-state set', (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    const ls = sb.sandbox.window.localStorage;
+    // Seed an in-flight trip exactly as the shell would.
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }));
+    ls.setItem('td_active_trip_journal', JSON.stringify([{ text: 'note', createdAt: 1 }]));
+    ls.setItem('lastApiResult', JSON.stringify({ origin: 'Sierra' }));
+    ls.setItem('is_mission_locked', 'true');
+    ls.setItem('mission_deployed_at', String(Date.now()));
+    // Stub the canonical teardown + the confirm dialog (capture the callback).
+    // The stub mimics ActiveTripView's atClearActiveTripState so the test
+    // verifies BOTH the routing (flag set) and the clearing outcome.
+    let clearedActiveState = false;
+    sb.sandbox.window.atClearActiveTripState = function () {
+      clearedActiveState = true;
+      // Mirrors ActiveTripView's canonical teardown (which now also owns
+      // td_shell_designer_draft — the caller no longer removes it twice).
+      ['td_shell_designer_draft', 'td_active_trip_confirm_state', 'td_active_trip_journal',
+        'lastApiResult', 'is_mission_locked', 'is_mission_completed', 'mission_deployed_at',
+        'mission_completed_at', 'gear_checklist_state', 'last_active_tab']
+        .forEach(function (k) { ls.removeItem(k); });
+    };
+    let confirmCb = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (title, body, c, k, cb) { confirmCb = cb; };
+    let mountedDesigner = false;
+    sb.sandbox.window.globalMountTripDesignerView = function () { mountedDesigner = true; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    t.assert(planCta !== null, 'precondition: plan-new CTA mounted');
+    // Simulate the user clicking Plan New Trip (mock dispatchEvent fires the
+    // shared canvas._clickHandlers.click bus, same as the filter-pills tests).
+    const click = new sb.sandbox.window.Event('click', { bubbles: true });
+    planCta.dispatchEvent(click);
+    // Active draft present → confirm dialog is shown, callback captured.
+    const captured = typeof confirmCb === 'function';
+    t.assert(captured, 'active trip triggers the Start-a-new-trip confirm dialog');
+    // Simulate the user confirming.
+    if (captured) confirmCb();
+    t.assert(clearedActiveState === true,
+      'discardActiveTrip routes through the canonical atClearActiveTripState teardown');
+    t.assert(ls.getItem('td_shell_designer_draft') === null,
+      'draft removed after discard');
+    t.assert(ls.getItem('td_active_trip_confirm_state') === null,
+      'AT confirm-state removed after discard');
+    t.assert(ls.getItem('td_active_trip_journal') === null,
+      'AT journal removed after discard');
+    t.assert(ls.getItem('lastApiResult') === null,
+      'legacy lastApiResult removed after discard');
+    t.assert(ls.getItem('is_mission_locked') === null && ls.getItem('mission_deployed_at') === null,
+      'legacy mission flags removed after discard');
+    t.assert(mountedDesigner === true, 'startNewTrip proceeds to the designer after discard');
+  });
+
+  // Group 7e — Fallback path: when the AT helper hasn't loaded but the
+  // exported AT_ACTIVE_TRIP_KEYS is present, discardActiveTrip iterates the
+  // EXPORTED list (single source of truth — no mirrored copy to drift).
+  await tester.group('Plan New Trip discard: fallback iterates exported AT_ACTIVE_TRIP_KEYS', (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    const ls = sb.sandbox.window.localStorage;
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
+    ls.setItem('td_active_trip_journal', JSON.stringify([]));
+    ls.setItem('lastApiResult', JSON.stringify({ origin: 'Sierra' }));
+    ls.setItem('mission_completed_at', String(Date.now()));
+    ls.setItem('dest_location_coords', '1,2');
+    // Helper NOT loaded; exported key list IS (as in the real shell).
+    sb.sandbox.window.atClearActiveTripState = undefined;
+    sb.sandbox.window.AT_ACTIVE_TRIP_KEYS = ['td_shell_designer_draft', 'td_active_trip_confirm_state',
+      'td_active_trip_journal', 'lastApiResult', 'mission_completed_at', 'dest_location_coords'];
+    let confirmCb = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (a, b, c, k, cb) { confirmCb = cb; };
+    let mountedDesigner = false;
+    sb.sandbox.window.globalMountTripDesignerView = function () { mountedDesigner = true; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    planCta.dispatchEvent(new sb.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(typeof confirmCb === 'function', 'precondition: confirm dialog captured');
+    if (typeof confirmCb === 'function') confirmCb();
+    t.assert(ls.getItem('td_shell_designer_draft') === null && ls.getItem('lastApiResult') === null,
+      'exported-keys fallback removes draft + lastApiResult');
+    t.assert(ls.getItem('td_active_trip_confirm_state') === null && ls.getItem('td_active_trip_journal') === null,
+      'exported-keys fallback removes confirm state + journal');
+    t.assert(ls.getItem('mission_completed_at') === null && ls.getItem('dest_location_coords') === null,
+      'exported-keys fallback removes mission_completed_at + dest coords (no drift: full list consumed)');
+    t.assert(mountedDesigner === true, 'startNewTrip proceeds after fallback discard');
+  });
+
   // Group 8 — Unmount clears the canvas.
   await tester.group('globalUnmountDashboardView clears the canvas (slot reclaimable by P3/P4)', (t) => {
     const i18n = minimalI18nDict();

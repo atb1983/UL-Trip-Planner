@@ -35,6 +35,32 @@
 var AT_DRAFT_KEY = 'td_shell_designer_draft';
 var AT_JOURNAL_KEY = 'td_active_trip_journal';
 var AT_CONFIRM_STATE_KEY = 'td_active_trip_confirm_state';
+// Canonical set of persisted keys that constitute an in-flight (or
+// completed-but-unarchived) trip. Every flow that ends a trip — finish,
+// discard, or a fresh-trip reset from the dashboard — removes EXACTLY this
+// set (plus the journal archive below), so no stale trip state can leak
+// into the next trip (ghost-resume / previous-trip-data bug).
+// NOTE: the archived-history keys (`mission_history_logs` /
+// `trip_dialed_pastLogs_cache`) are deliberately NOT in this list — they
+// hold completed-trip history and must survive a trip teardown.
+var AT_ACTIVE_TRIP_KEYS = [
+  AT_DRAFT_KEY,              // shell designer draft (TripDesignerView / ActiveTripView)
+  AT_CONFIRM_STATE_KEY,      // confirmation state machine (weather/gear/tripState)
+  AT_JOURNAL_KEY,            // active-trip journal notes
+  'is_mission_locked',       // legacy mission lock flags (GlobalCore/JournalView)
+  'is_mission_completed',
+  'mission_deployed_at',
+  'mission_completed_at',
+  'lastApiResult',           // legacy trip cache (HydrationService boot source)
+  'journal_draft',
+  'journal_mode',
+  'last_active_tab',
+  'td_rail_active',
+  'gear_checklist_state',
+  'active_mission_photo_url',
+  'dest_location_coords',
+  'dest_location_name',
+];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
 // atWireOverviewToggles on every deployed-mode mount.
@@ -96,14 +122,17 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
-    <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
+    <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Mission score 0 of 100">
       <span class="ha-score-val" data-bind="at-ov-score-value">--</span>
+      <span class="ha-score-lbl">Mission Score</span>
     </div>
     <div class="at-trip-more">
-      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Share or export this trip">⋯</button>
+      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 Export PDF</button>
+        <span class="at-more-sep" aria-hidden="true"></span>
+        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑 Discard Trip</button>
       </div>
     </div>
   </div>
@@ -504,7 +533,7 @@ function atDeriveTripState() {
   }
   // Fallback: read from legacy window flags for backward compat.
   try {
-    var isComplete = window.isMissionComplete === true;
+    var isComplete = window.isMissionCompleted === true;
     var completedAt = window.localStorage && window.localStorage.getItem('mission_completed_at');
     if (isComplete || completedAt) return 'complete';
     var isLocked = window.isMissionLocked === true;
@@ -639,7 +668,7 @@ function atHydrateOverview(canvas, draft) {
     scoreRing.style.setProperty('--pct', score);
     var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     scoreRing.style.setProperty('--color', ringColor);
-    scoreRing.setAttribute('aria-label', 'Trip score ' + score + ' of 100');
+    scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
   }
   // Weather snapshot — read from the draft + intensity.
   var intensity = draft.intensity || 'mod';
@@ -1208,14 +1237,41 @@ function globalArrangeActiveTripWidgets() {
 // transitions need no re-mount (the arrange pass re-applies per-grid
 // order + visibility). Safe no-op when grids/slots are absent (dashboard
 // mode, tests without a DOM).
-var AT_GEAR_STEP_DEMOTED_SLOTS = ['slot-insights-at', 'slot-score-at', 'slot-pitch-at'];
 // Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
-// demoted slots to their template position when leaving the gear step.
+// demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-gearpack-at'
 ];
+// Secondary grid template order (AT_SECONDARY_GRID_TEMPLATE) — restored
+// slots re-enter Focus at their canonical position via AT_FOCUS_TEMPLATE_ORDER.
+var AT_SECONDARY_TEMPLATE_ORDER = [
+  'slot-weather-at', 'slot-lunar-at', 'slot-trends-at', 'slot-advice-at',
+  'slot-mission-tips-at'
+];
+// Step → widgets that belong in the FOCUS grid. The mockup's contract
+// ("Cards are moved between #ov-focus-grid and #ov-secondary-grid by JS per
+// trip phase. Focus = what to do right now") is implemented by physically
+// re-parenting the slot elements; moving a mounted slot carries its widget
+// DOM, so step transitions need no re-mount. The GEAR step keeps the
+// original atIsGearStep() rule (only GearPack in Focus). The WEATHER step
+// (user request: clicking the weather step shows the weather-focused
+// widgets) puts Weather + Insights + Score in Focus. Unknown steps and
+// the default fall back to the full pre-deploy set.
+var AT_STEP_FOCUS_SLOTS = {
+  'weather': ['slot-insights-at', 'slot-score-at', 'slot-weather-at'],
+  'gear': ['slot-gearpack-at'],
+  'start': null,   // default (all pre-deploy widgets)
+  'trail': null,   // default
+  'summary': null  // default
+};
+
+// Session-persisted step override — set by atWireStepper clicks so the
+// Focus layout follows the step the user is LOOKING at, independent of the
+// confirm-state machine. Cleared whenever the confirm state advances (the
+// layout then follows the canonical step again).
+var tdStepFocusOverride = null;
 
 // Single source of truth for the GEAR step — mirrors atHydrateStepper's
 // active-step rule (gear is the active step once weather is confirmed and
@@ -1226,42 +1282,64 @@ function atIsGearStep() {
   return !!(cs && cs.tripState === 'pre-deploy' && cs.weatherConfirmed && !cs.packedComplete);
 }
 
-function atApplyStepWidgetLayout(canvas) {
+// Resolve the slots that should be in Focus for a step. A step click
+// override (tdStepFocusOverride) wins so the user's current stepper
+// selection drives the layout; otherwise the confirm-state machine's
+// canonical gear step applies; anything else is the default full set.
+function atStepFocusSlots(step) {
+  var s = step || tdStepFocusOverride;
+  if (s === 'weather' || s === 'gear') {
+    var set = AT_STEP_FOCUS_SLOTS[s];
+    if (set && set.length) return set;
+  }
+  if (!s && atIsGearStep()) return AT_STEP_FOCUS_SLOTS['gear'];
+  return null; // default → nothing demoted
+}
+
+// The full set of movable slots (Focus template + secondary template).
+// Slots outside this set are never re-parented (e.g. dashboard-only slots).
+function atAllMovableSlots() {
+  return AT_FOCUS_TEMPLATE_ORDER.concat(AT_SECONDARY_TEMPLATE_ORDER);
+}
+
+// Convergent step layout: demote every movable slot not in the step's
+// Focus set to Everything Else, then restore Focus-set slots to their
+// canonical Focus position. Idempotent — safe to call repeatedly from
+// mount, confirm-state changes, and stepper clicks.
+function atApplyStepWidgetLayout(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var gearStep = atIsGearStep();
   var focusGrid = canvas.querySelector('#ov-focus-grid');
   var secGrid = canvas.querySelector('#ov-secondary-grid');
   if (!focusGrid || !secGrid) return;
-  // Restore must run in REVERSE template order so each slot finds its
-  // 'insert before' anchor already back in the Focus grid (slot-score-at
-  // anchors slot-insights-at, slot-today-at anchors slot-score-at, …).
-  var order = gearStep
-    ? AT_GEAR_STEP_DEMOTED_SLOTS
-    : AT_GEAR_STEP_DEMOTED_SLOTS.slice().reverse();
-  for (var i = 0; i < order.length; i++) {
-    var id = order[i];
+  var focusSet = atStepFocusSlots(step);
+  var movable = atAllMovableSlots();
+  for (var i = 0; i < movable.length; i++) {
+    var id = movable[i];
     var slot = canvas.querySelector('#' + id);
     if (!slot || !slot.parentNode) continue;
-    if (gearStep) {
-      // Demote to Everything Else — appendChild moves the node (with the
-      // mounted widget DOM inside it). Demote order = template order.
-      if (slot.parentNode !== secGrid && typeof secGrid.appendChild === 'function') {
-        secGrid.appendChild(slot);
-      }
-    } else {
-      // Restore to the Focus grid at its canonical template position
-      // (insert before the slot that follows it in AT_FOCUS_TEMPLATE_ORDER).
+    var shouldBeFocus = !focusSet || focusSet.indexOf(id) !== -1;
+    if (shouldBeFocus) {
+      // Restore to Focus at its canonical position (insert before the
+      // next Focus-template slot already present).
       if (slot.parentNode !== focusGrid) {
         var idx = AT_FOCUS_TEMPLATE_ORDER.indexOf(id);
         var nextId = (idx !== -1) ? AT_FOCUS_TEMPLATE_ORDER[idx + 1] : null;
-        var next = nextId && typeof focusGrid.querySelector === 'function'
-          ? focusGrid.querySelector('#' + nextId) : null;
+        var next = null;
+        for (var n = idx + 1; nextId && n < AT_FOCUS_TEMPLATE_ORDER.length; n++) {
+          nextId = AT_FOCUS_TEMPLATE_ORDER[n];
+          var cand = focusGrid.querySelector('#' + nextId);
+          if (cand) { next = cand; break; }
+        }
         if (next && typeof focusGrid.insertBefore === 'function') {
           focusGrid.insertBefore(slot, next);
         } else if (typeof focusGrid.appendChild === 'function') {
           focusGrid.appendChild(slot);
         }
       }
+    } else if (slot.parentNode !== secGrid && typeof secGrid.appendChild === 'function') {
+      // Demote to Everything Else — appendChild moves the node (with the
+      // mounted widget DOM inside it).
+      secGrid.appendChild(slot);
     }
   }
   // Re-apply per-grid order + visibility after the relocation.
@@ -1516,6 +1594,43 @@ function atWireHeaderMore(canvas) {
             window.Global_PDF_Service.exportPdf();
           }
         } catch (_) {}
+      } else if (action === 'discard') {
+        // Destructive: confirm through the shared dialog (ModalsController)
+        // so an accidental tap can't wipe the trip. The canonical teardown
+        // (globalDiscardActiveTrip → atClearActiveTripState + return to
+        // dashboard) runs ONLY on confirm.
+        var doDiscard = function () {
+          try {
+            if (typeof window.globalDiscardActiveTrip === 'function') {
+              window.globalDiscardActiveTrip();
+            }
+          } catch (_) {}
+        };
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: 'Discard this trip?',
+            message: 'Trip data, packing state and journal notes will be removed. This cannot be undone.',
+            confirmLabel: 'Discard Trip',
+            cancelLabel: 'Cancel',
+            iconHtml: '🗑️',
+            type: 'danger',
+            onConfirm: doDiscard,
+          });
+        } else if (typeof window.globalShowConfirmDialog === 'function') {
+          // Legacy alias (V2 not yet exposed — load-order edge).
+          window.globalShowConfirmDialog(
+            'Discard this trip?',
+            'Trip data, packing state and journal notes will be removed. This cannot be undone.',
+            'Discard Trip', 'Cancel', doDiscard);
+        } else {
+          // Fail-safe: no shared dialog available (early-boot/test edge).
+          // Do NOT discard without a confirm surface — a silent trip wipe
+          // is worse than a swallowed click (mirrors the other menu items'
+          // guard-and-no-op pattern).
+          if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+            console.warn('[ActiveTrip] Discard Trip needs globalShowConfirmDialogV2 — not available');
+          }
+        }
       }
       moreMenu.classList.remove('show');
       moreBtn.setAttribute('aria-expanded', 'false');
@@ -1655,16 +1770,30 @@ function atWireStepper(canvas) {
   var stepper = canvas.querySelector('#at-rm-stepper');
   if (!stepper || stepper.getAttribute('data-wired-stepper') !== null) return;
   stepper.setAttribute('data-wired-stepper', '');
-  // Delegate click on ha-step chip
+  // Delegate click on ha-step chip. Each click both opens the correct
+  // right panel AND re-lays-out the Focus section for that step (user
+  // request): the clicked step becomes the session layout override so the
+  // Focus grid shows that step's widgets until the confirm state advances.
   stepper.addEventListener('click', function (ev) {
     var rm = ev.target.closest('.ha-step[data-rm-step]');
     if (!rm) return;
     var step = rm.getAttribute('data-rm-step');
     try {
+      // Session layout override for the clicked step (weather/gear get a
+      // focused grid; start/trail/summary keep the default arrangement).
+      if (step === 'weather' || step === 'gear' || step === 'start' ||
+          step === 'trail' || step === 'summary') {
+        tdStepFocusOverride = step;
+        try { atApplyStepWidgetLayout(canvas, step); } catch (_) {}
+      }
       if (step === 'weather') {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
+        // Weather step → the 📋 Briefing right panel (user request: the
+        // step opens the briefing, which carries the weather briefing card).
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('briefing');
       } else if (step === 'gear') {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
+        // Gear step → the wrapped 🎒 Gear Pack right panel (weight +
+        // category + legend) — same routing as the Gear Pack rail tab.
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
       } else if (step === 'start') {
         var st = atDeriveTripState();
         var cs = tdTripConfirmState || atLoadConfirmState();
@@ -1689,7 +1818,7 @@ function atWireStepper(canvas) {
   // Rec 1): each label names the exact next action + prep step so the user
   // never has to guess what the CTA does.
   //   weatherConfirmed=false, warnings>0  → review  "ACKNOWLEDGE N WEATHER WARNINGS"
-  //   weatherConfirmed=false, warnings=0  → ready   "REVIEW FORECAST (STEP 1/2)"
+  //   weatherConfirmed=false, warnings=0  → ready   "CONFIRM FORECAST (STEP 1/2)"
   //   weatherConfirmed=true, packed=false → locked  "PACK GEAR LIST (STEP 2/2)"
   //   weatherConfirmed=true, packed=true  → ready   "START TRIP (DEPART)"
   // active  → "FINISH TRIP"
@@ -1739,12 +1868,13 @@ function atHydrateDeployBtn(canvas) {
       if (iconEl) iconEl.textContent = '\u26A0\uFE0F';
       btn.setAttribute('aria-label', 'Acknowledge weather warnings');
     } else if (!wxConfirmed) {
-      // Weather not confirmed, no warnings → step 1 of pre-flight: review
-      // the forecast (does NOT start the trip — explicit about the action).
+      // Weather not confirmed, no warnings → step 1 of pre-flight: confirm
+      // the forecast. The tap IS the confirmation (same as the warnings
+      // case) and advances to the gear step — no separate review step.
       btn.classList.add('ready');
-      if (label) label.textContent = 'REVIEW FORECAST (STEP 1/2)';
+      if (label) label.textContent = 'CONFIRM FORECAST (STEP 1/2)';
       if (iconEl) iconEl.textContent = '\uD83C\uDF24\uFE0F';
-      btn.setAttribute('aria-label', 'Review the weather forecast (step 1 of 2)');
+      btn.setAttribute('aria-label', 'Confirm the weather forecast (step 1 of 2)');
     } else if (!gearDone) {
       // Weather confirmed, gear not complete → step 2 of pre-flight: pack.
       btn.classList.add('locked');
@@ -1775,7 +1905,11 @@ function atWireDeployBtn(canvas) {
     if (state === 'active') {
       // Active → finish trip (require confirmation).
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        var _completeTrip = completeTrip;
+        var _completeTrip = function () {
+          if (typeof window.globalFinishMission === 'function') {
+            try { window.globalFinishMission(); } catch (_) {}
+          }
+        };
         window.globalShowDeleteConfirmModal({
           title: 'Complete Trip',
           message: 'Mark this trip as complete? You can review your trip log afterward.',
@@ -1816,13 +1950,19 @@ function atWireDeployBtn(canvas) {
           try { window.globalConfirmWeather(); } catch (_) {}
         }
       } else if (!cs.weatherConfirmed) {
-        // Weather not confirmed — do NOT auto-confirm. User must explicitly
-        // confirm via the weather focus card or briefing panel.
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
+        // Weather not confirmed (no warnings) → the CONFIRM FORECAST tap is
+        // the confirmation itself (user request: "confirm forecast and allow
+        // me to go next"): globalConfirmWeather sets weatherConfirmed=true,
+        // persists, advances the stepper (weather → ✓, gear → active) and
+        // the CTA (→ PACK GEAR LIST (STEP 2/2)), and shows the toast.
+        if (typeof window.globalConfirmWeather === 'function') {
+          try { window.globalConfirmWeather(); } catch (_) {}
+        }
       } else if (!cs.packedComplete) {
-        // Gear not complete → show gear panel.
+        // Gear not complete → show the 🎒 Gear Pack right panel (weight +
+        // category + legend), matching the rail tab + gear-step routing.
         if (typeof window.globalShowPanel === 'function') {
-          try { window.globalShowPanel('gear'); } catch (_) {}
+          try { window.globalShowPanel('gear-checklist'); } catch (_) {}
         }
       } else {
         // All ready → deploy!
@@ -2911,6 +3051,12 @@ function globalActiveTripOnModeChange(mode) {
     atMountGearSideWidgets();
     var glLegend = document.getElementById('at-side-gear-legend');
     if (glLegend) glLegend.classList.add('on'); // .at-side-legend.on → flex
+    // Closet-drift toasts: on return to an active trip, alert the user to
+    // gear-closet changes since the pack baseline (weight edits, lighter
+    // alternatives, ghost-packed items now in the closet). One-shot per
+    // mount — the widget refreshes its baseline so each change surfaces
+    // exactly once.
+    atRunClosetDriftCheck();
   }
 
   // AT-30: Register panels and show the default panel based on trip state.
@@ -3513,6 +3659,10 @@ function globalConfirmWeather() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.weatherConfirmed = true;
   atSaveConfirmState();
+  // The confirm state advanced past the weather step — drop any session
+  // stepper-click layout override so the Focus section follows the
+  // canonical step machine again (gear is now the active step).
+  tdStepFocusOverride = null;
   // Update all UI components that depend on confirm state.
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
@@ -3529,6 +3679,9 @@ function globalFinishPacking() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.packedComplete = true;
   atSaveConfirmState();
+  // Packing finished — clear the session stepper-click layout override so
+  // the canonical (depart) layout re-applies on the next UI sync.
+  tdStepFocusOverride = null;
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
@@ -3543,6 +3696,11 @@ function globalDeployMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.tripState = 'active';
   atSaveConfirmState();
+  // Deploying leaves the pre-deploy steps behind — clear the session
+  // stepper-click layout override so the active-state profile's full
+  // Focus arrangement applies (a stale 'gear' override would otherwise
+  // keep only GearPack in Focus for the whole trip).
+  tdStepFocusOverride = null;
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
@@ -3556,11 +3714,128 @@ function globalDeployMission() {
   }
 }
 
+// Archive the completed trip into BOTH history stores the UI reads:
+//  - `mission_history_logs` (legacy LocalJournalRepository / journalRepo —
+//    the Journal panel's canonical store)
+//  - `trip_dialed_pastLogs_cache` (shell history widgets: LastAdventure,
+//    TripHistory, HistoryPanel, rail badge)
+//
+// Accepted forms (both funnel to the SAME persistence so the shell finish
+// path and the legacy JournalView completion path can never diverge):
+//   atArchiveCompletedTrip(logEntry)          — pre-built rich entry (the
+//     legacy JournalView path: title/desc/ratings/notes already assembled).
+//   atArchiveCompletedTrip(draft, result)     — shell finish path; builds
+//     the standard entry (missionParams + timestamp + title + sort keys
+//     completedAt/endTs/startTs the history widgets read) from the draft /
+//     lastApiResult.
+// When a pre-built entry is passed it is used VERBATIM (timestamp and any
+// sort keys included); otherwise the standard entry is constructed.
+function atArchiveCompletedTrip(draftOrEntry, result) {
+  try {
+    var logEntry = null;
+    // A single object that already carries missionParams = pre-built
+    // JournalView log entry → use it VERBATIM so the legacy rich fields
+    // (title/desc/ratings/notes) and its timestamp survive. Two-arg calls
+    // (draft, result) and bare drafts WITHOUT missionParams = shell finish
+    // path → build the standard entry below.
+    var isPrebuiltEntry = arguments.length < 2 && !!(draftOrEntry && draftOrEntry.missionParams);
+    if (isPrebuiltEntry) {
+      logEntry = draftOrEntry;
+    }
+    if (!logEntry) {
+      var draft = draftOrEntry;
+      if (!draft && !result) return;
+      var now = Date.now();
+      var missionParams = result || draft || {};
+      var originName = (missionParams.origin != null && missionParams.origin !== '')
+        ? String(missionParams.origin) : (missionParams.cityInput || missionParams.activity || 'Trip');
+      logEntry = {
+        missionParams: missionParams,
+        timestamp: now,
+        completedAt: now,
+        endTs: now,
+        startTs: (missionParams.startDate ? new Date(missionParams.startDate).getTime() : now) || now,
+        title: String(originName),
+        origin: missionParams.origin || missionParams.cityInput || '',
+        activity: missionParams.activity || '',
+        totalList: missionParams.totalList || [],
+        weather: missionParams.weather || {},
+        briefing: missionParams.briefing || {},
+        ulTarget: missionParams.ulTarget,
+        sleepMode: missionParams.sleepMode,
+        dogComing: missionParams.dogComing,
+        durationDays: missionParams.durationDays,
+      };
+    }
+    // Legacy journal store (LocalJournalRepository — unshifts to top).
+    // Single write path: write the key directly so the entry is never
+    // double-appended (journalRepo.save reads the SAME key and would
+    // unshift it again → duplicate history entries). Notify the repo shim
+    // only when the direct path is unavailable (pre-load race, tests).
+    var wroteLegacy = false;
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('mission_history_logs');
+      var logs = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(logs)) logs = [];
+      logs.unshift(logEntry);
+      window.localStorage.setItem('mission_history_logs', JSON.stringify(logs));
+      wroteLegacy = true;
+    } catch (_) {}
+    if (!wroteLegacy && typeof window !== 'undefined' && window.journalRepo &&
+        typeof window.journalRepo.save === 'function') {
+      try { window.journalRepo.save(JSON.parse(JSON.stringify(logEntry))); } catch (_) {}
+    }
+    // Shell history-widget cache.
+    try {
+      var raw2 = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+      var logs2 = raw2 ? JSON.parse(raw2) : [];
+      if (!Array.isArray(logs2)) logs2 = [];
+      logs2.unshift(logEntry);
+      window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify(logs2.slice(0, 100)));
+    } catch (_) {}
+  } catch (_) { /* archival is best-effort — never block completion */ }
+}
+
+// Remove every persisted key that makes up an in-flight trip (see
+// AT_ACTIVE_TRIP_KEYS) and null the module + window trip state. Optional
+// `keepConfirmState` preserves the confirm-state marker (used by finish so
+// the UI still reads tripState='complete' for the summary view).
+function atClearActiveTripState(keepConfirmState) {
+  try {
+    var keys = AT_ACTIVE_TRIP_KEYS.slice();
+    if (keepConfirmState) {
+      var i = keys.indexOf(AT_CONFIRM_STATE_KEY);
+      if (i !== -1) keys.splice(i, 1);
+    }
+    for (var ki = 0; ki < keys.length; ki++) {
+      try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
+    }
+    // Null the in-memory legacy cache so HydrationService / lastApiResult
+    // consumers can't resurrect the previous trip after a teardown.
+    try { window.lastApiResult = null; } catch (_) {}
+  } catch (_) {}
+}
+
 // Finish the active mission. Transitions active → complete.
+// Archives the trip to history, marks the mission completed, and clears the
+// active-trip state so a completed trip is NOT resumable (it lives on in
+// History instead). The confirm-state marker is preserved with
+// tripState='complete' so the summary/debrief UI still renders.
 function globalFinishMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.tripState = 'complete';
   atSaveConfirmState();
+  // 1. Archive to history BEFORE clearing (the draft/result are the source).
+  atArchiveCompletedTrip(atReadTripDraft(), window.lastApiResult || null);
+  // 2. Clear active-trip state, keeping the confirm-state 'complete' marker.
+  atClearActiveTripState(true);
+  // 3. Mark completed AFTER the teardown (is_mission_completed is part of
+  //    AT_ACTIVE_TRIP_KEYS — set it last so it persists as the
+  //    completed-trip signal for atDeriveTripState + the dashboard status UI).
+  try {
+    window.isMissionCompleted = true;
+    window.localStorage.setItem('is_mission_completed', 'true');
+  } catch (_) {}
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
@@ -3582,12 +3857,10 @@ function globalFinishMission() {
  */
 function globalDiscardActiveTrip() {
   try {
-    var keysToRemove = [AT_DRAFT_KEY, AT_CONFIRM_STATE_KEY, AT_JOURNAL_KEY,
-      'is_mission_locked', 'mission_deployed_at', 'last_active_tab',
-      'td_rail_active', 'gear_checklist_state'];
-    for (var di = 0; di < keysToRemove.length; di++) {
-      try { window.localStorage.removeItem(keysToRemove[di]); } catch (_) {}
-    }
+    // Full canonical teardown: draft + confirm state + journal + legacy
+    // mission flags + lastApiResult — so nothing from this trip can leak
+    // into a freshly planned one.
+    atClearActiveTripState(false);
     tdTripConfirmState = null;
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('Trip discarded');
@@ -3746,6 +4019,39 @@ function atMountGearSideWidgets() {
       window.mountGearCategoryWidget(gcSlot);
     }
   } catch (_) {}
+}
+
+// Closet-drift toasts (one-shot per AT mount): delegate to the Gear Pack
+// widget's exported check + surface so the mount stays thin and the hook is
+// unit-testable. No-op when the widget module hasn't loaded yet.
+// `delayMs` defers the toasts past the mount transition (default 400ms;
+// tests pass 0 for synchronous assertions). Returns the drift payload.
+function atRunClosetDriftCheck(delayMs) {
+  var delay = (typeof delayMs === 'number') ? delayMs : 400;
+  try {
+    if (typeof window.gearPackCheckClosetDrift !== 'function') return null;
+    var _gpDrift = window.gearPackCheckClosetDrift();
+    var surface = function () {
+      try {
+        if (typeof window.gearPackSurfaceDriftToasts === 'function') {
+          window.gearPackSurfaceDriftToasts(_gpDrift);
+        }
+        // Ghost entries were cleared for items now in the closet: refresh
+        // the weight widget so its "packed but not in closet yet" warning
+        // drops the item instead of staying stale until the next refresh.
+        if (_gpDrift && _gpDrift.ghosts && _gpDrift.ghosts.length) {
+          var _wSlot = document.getElementById('at-side-weight-content');
+          if (_wSlot && typeof window.mountGearWeightWidget === 'function') {
+            _wSlot.innerHTML = '';
+            window.mountGearWeightWidget(_wSlot);
+          }
+        }
+      } catch (_) {}
+    };
+    if (delay > 0) { setTimeout(surface, delay); } else { surface(); }
+    return _gpDrift;
+  } catch (_) {}
+  return null;
 }
 
 function atRoutePanelToSideInspector(panelName) {
@@ -3965,6 +4271,9 @@ if (typeof window !== 'undefined') {
   window.globalDeployMission = globalDeployMission;
   window.globalFinishMission = globalFinishMission;
   window.globalDiscardActiveTrip = globalDiscardActiveTrip;
+  window.atClearActiveTripState = atClearActiveTripState;
+  window.atArchiveCompletedTrip = atArchiveCompletedTrip;
+  window.AT_ACTIVE_TRIP_KEYS = AT_ACTIVE_TRIP_KEYS;
   window.globalUpdateTripUI = globalUpdateTripUI;
   window.globalMountActiveTripView = globalMountActiveTripView;
   window.globalUnmountActiveTripView = globalUnmountActiveTripView;
@@ -3976,9 +4285,12 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atWireCanvasHead = atWireCanvasHead;
   window.atWireOverviewToggles = atWireOverviewToggles;
+  window.atWireHeaderMore = atWireHeaderMore;
   window.AT_OV_COLLAPSE_KEY = AT_OV_COLLAPSE_KEY;
   window.globalArrangeActiveTripWidgets = globalArrangeActiveTripWidgets;
   window.atApplyStepWidgetLayout = atApplyStepWidgetLayout;
+  window.atStepFocusSlots = atStepFocusSlots;
+  window.atAllMovableSlots = atAllMovableSlots;
   window.atUpdateCanvasTools = atUpdateCanvasTools;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;
@@ -3993,7 +4305,10 @@ if (typeof window !== 'undefined') {
   // drive the state machine (REVIEW N WARNINGS → CONTINUE → START TRIP).
   window.atHydrateDeployBtn = atHydrateDeployBtn;
   window.atHydrateStepper = atHydrateStepper;
+  window.atWireStepper = atWireStepper;
   window.atWireDeployBtn = atWireDeployBtn;
+  // Closet-drift toasts — exposed for tests + the AT mount hook.
+  window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;

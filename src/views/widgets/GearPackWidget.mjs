@@ -100,6 +100,225 @@
     return [];
   }
 
+  // Ghost-packed items: recommendations the user packed DIRECTLY without
+  // creating them in the closet first ("allow me to pack not-in-closet items"
+  // — done for speed so the user isn't stuck). Persisted as a name → {cat,wt}
+  // map so the row survives reloads (the weight widget warns about these).
+  function _getGhostPacked() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (raw) {
+        var g = JSON.parse(raw);
+        if (g && typeof g === 'object') return g;
+      }
+    } catch (_) {}
+    return {};
+  }
+  function _setGhostPacked(map) {
+    try { window.localStorage.setItem('td_gear_packed_missing', JSON.stringify(map)); } catch (_) {}
+  }
+
+  // ── Closet-drift alert (returning to an Active Trip) ─────────────────
+  // While a trip is active the user may edit the gear closet (change a
+  // weight, add a lighter alternative, or finally add a ghost-packed item).
+  // The next Active Trip mount surfaces that as toasts. Baseline snapshot
+  // `td_gear_pack_snapshot` records, at capture time, every packed item's
+  // closet weight + layer and the lightest closet alternative per layer;
+  // the check compares the CURRENT closet and refreshes the baseline, so a
+  // given change toasts exactly once.
+  var GP_SNAPSHOT_KEY = 'td_gear_pack_snapshot';
+
+  function _readPackSnapshot() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GP_SNAPSHOT_KEY);
+      if (!raw) return null;
+      var snap = JSON.parse(raw);
+      if (snap && typeof snap === 'object' && snap.items) return snap;
+    } catch (_) {}
+    return null;
+  }
+
+  function _writePackSnapshot(snap) {
+    try { window.localStorage.setItem(GP_SNAPSHOT_KEY, JSON.stringify(snap)); } catch (_) {}
+  }
+
+  function _closetByName() {
+    var owned = _getOwnedClosetItems();
+    var byName = {};
+    for (var i = 0; i < owned.length; i++) {
+      var o = owned[i];
+      var on = (o && (o.name || o.item)) || '';
+      if (on) byName[on] = o;
+    }
+    return byName;
+  }
+
+  // Lightest owned item satisfying a layer (the engine's notion of the best
+  // candidate for that requirement), excluding already-packed names.
+  function _bestAltForLayer(owned, layerCls, excludeNames) {
+    var best = null;
+    for (var i = 0; i < owned.length; i++) {
+      var o = owned[i];
+      var on = (o && (o.name || o.item)) || '';
+      if (!on || (excludeNames && excludeNames[on])) continue;
+      if (!_satisfiesLayer(o, layerCls)) continue;
+      var w = Number(o.weight || 0);
+      if (w <= 0) continue;
+      if (!best || w < best.wt) best = { name: on, wt: w };
+    }
+    return best;
+  }
+
+  // Set of currently packed item names (used to exclude packed items from
+  // the "lightest alternative" scan).
+  function _packedNameSet() {
+    var packed = _getPackedState();
+    var names = {};
+    for (var pn0 in packed) {
+      if (Object.prototype.hasOwnProperty.call(packed, pn0) && packed[pn0]) names[pn0] = true;
+    }
+    return names;
+  }
+
+  function _capturePackSnapshot() {
+    var packed = _getPackedState();
+    var owned = _getOwnedClosetItems();
+    var byName = _closetByName();
+    var exclude = _packedNameSet();
+    var items = {}, layers = {}, alts = {}, layerSeen = {};
+    for (var pn in packed) {
+      if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
+      var ow = byName[pn];
+      var lyr = ow ? (_layer(ow).cls || '') : '';
+      items[pn] = ow ? Number(ow.weight || 0) : 0;
+      layers[pn] = lyr;
+      if (lyr && !layerSeen[lyr]) {
+        layerSeen[lyr] = true;
+        var alt = _bestAltForLayer(owned, lyr, exclude);
+        alts[lyr] = alt ? { name: alt.name, wt: alt.wt } : null;
+      }
+    }
+    _writePackSnapshot({ v: 1, ts: Date.now(), items: items, layers: layers, alts: alts });
+  }
+
+  // Returns { weight:[{name,oldWt,newWt}], fit:[{layer,layerLabel,alt,
+  // altWt,packed,packedWt}], ghosts:[name] }. Refreshes the baseline after
+  // the check so each change toasts exactly once.
+  function gearPackCheckClosetDrift() {
+    var drift = { weight: [], fit: [], ghosts: [] };
+    try {
+      var snap = _readPackSnapshot();
+      var packed = _getPackedState();
+      var owned = _getOwnedClosetItems();
+      var byName = _closetByName();
+      var exclude = _packedNameSet();
+
+      if (snap && snap.items) {
+        // 1) Weight edits on packed items (closet weight != packed-at weight).
+        for (var pn in packed) {
+          if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
+          if (!Object.prototype.hasOwnProperty.call(snap.items, pn)) continue;
+          var cur = byName[pn];
+          if (!cur) continue;
+          var oldWt = Number(snap.items[pn] || 0);
+          var newWt = Number(cur.weight || 0);
+          if (oldWt > 0 && newWt > 0 && oldWt !== newWt) {
+            drift.weight.push({ name: pn, oldWt: oldWt, newWt: newWt });
+          }
+        }
+        // 2) Better (lighter) closet fit per packed layer — fires when the
+        //    lightest alternative changed vs the baseline (new lighter item
+        //    added, or the alternative's weight edited) AND it's lighter
+        //    than the item currently packed for that layer.
+        var snapAlts = snap.alts || {};
+        for (var lc in snapAlts) {
+          if (!Object.prototype.hasOwnProperty.call(snapAlts, lc)) continue;
+          var before = snapAlts[lc];
+          var best = _bestAltForLayer(owned, lc, exclude);
+          if (!best) continue;
+          var changed = !before || !before.name || before.name !== best.name || before.wt !== best.wt;
+          if (!changed) continue;
+          var packedName = '';
+          var packedWt = 0;
+          var snapLayers = snap.layers || {};
+          for (var pn2 in snapLayers) {
+            if (!Object.prototype.hasOwnProperty.call(snapLayers, pn2)) continue;
+            if (snapLayers[pn2] === lc && packed[pn2]) { packedName = pn2; break; }
+          }
+          if (packedName) {
+            var pw = byName[packedName];
+            packedWt = pw ? Number(pw.weight || 0) : 0;
+          }
+          if (packedWt > 0 && best.wt < packedWt) {
+            drift.fit.push({
+              layer: lc,
+              layerLabel: (LAYERS[lc] && LAYERS[lc].label) || lc,
+              alt: best.name,
+              altWt: best.wt,
+              packed: packedName,
+              packedWt: packedWt
+            });
+          }
+        }
+      }
+
+      // 3) Ghost-packed items the user has since added to the closet.
+      var ghosts = _getGhostPacked();
+      for (var gn in ghosts) {
+        if (Object.prototype.hasOwnProperty.call(ghosts, gn) && byName[gn]) drift.ghosts.push(gn);
+      }
+      if (drift.ghosts.length) {
+        var remaining = {};
+        for (var gn2 in ghosts) {
+          if (Object.prototype.hasOwnProperty.call(ghosts, gn2) && !byName[gn2]) remaining[gn2] = ghosts[gn2];
+        }
+        _setGhostPacked(remaining);
+      }
+    } catch (_) {
+      return { weight: [], fit: [], ghosts: [] };
+    }
+    // Always refresh the baseline (first visit seeds it silently; later
+    // visits re-baseline after surfacing any drift).
+    _capturePackSnapshot();
+    return drift;
+  }
+
+  // "Nice toast" surfacing: per-drift toasts (capped at 3) + a summary
+  // toast when more changes remain.
+  function gearPackSurfaceDriftToasts(drift) {
+    if (!drift || typeof window.globalShowToast !== 'function') return;
+    var w = drift.weight || [], f = drift.fit || [], g = drift.ghosts || [];
+    var total = w.length + f.length + g.length;
+    if (!total) return;
+    var shown = 0;
+    for (var wi = 0; wi < w.length && shown < 3; wi++, shown++) {
+      window.globalShowToast('\u2696\uFE0F Weight updated', {
+        message: w[wi].name + ' now weighs ' + _fmtWt(w[wi].newWt) + ' in your closet (was ' + _fmtWt(w[wi].oldWt) + ')',
+        variant: 'info'
+      });
+    }
+    for (var fi = 0; fi < f.length && shown < 3; fi++, shown++) {
+      window.globalShowToast('\uD83C\uDF90 Better fit found', {
+        message: f[fi].alt + ' (' + _fmtWt(f[fi].altWt) + ') is a lighter ' + f[fi].layerLabel +
+          ' than ' + f[fi].packed + ' (' + _fmtWt(f[fi].packedWt) + ')',
+        variant: 'success'
+      });
+    }
+    for (var gi = 0; gi < g.length && shown < 3; gi++, shown++) {
+      window.globalShowToast('\uD83C\uDF90 Now in your closet', {
+        message: g[gi] + ' was packed for speed and is now in your gear closet.',
+        variant: 'success'
+      });
+    }
+    if (total > shown) {
+      var rest = total - shown;
+      window.globalShowToast('\uD83E\uDDEA Gear closet changed', {
+        message: rest + ' more item' + (rest === 1 ? '' : 's') + ' changed \u2014 review the Gear Pack.',
+        variant: 'info'
+      });
+    }
+  }
+
   function _getPackedState() {
     // Authoritative packed state is the LIVE checklist (td_gear_checklist) —
     // the checkbox toggles write here. The key's PRESENCE wins even when it
@@ -363,13 +582,16 @@
   // the emoji-suffixed key ('Clothing 🧥') OR the bare key ('Clothing'), so
   // lookups normalize on the first token and fall back to the raw key for
   // legacy/unknown categories (e.g. 'Sleep System').
+  // Colors mirror the canonical CAT_COLORS used by the Gear Category
+  // widgets (GearCategoryWidget.mjs) so the category tint is consistent
+  // app-wide; the gp-sub caption carries the same tint (user request).
   var CATEGORY_LABELS = {
-    'Clothing':   { label: 'Clothing',   icon: '🧥' },
-    'Companion':  { label: 'Companion',  icon: '🐕' },
-    'Sleep':      { label: 'Sleep',      icon: '🛌' },
-    'Nutrition':  { label: 'Nutrition',  icon: '🍳' },
-    'Essentials': { label: 'Essentials', icon: '🧭' },
-    'Other':      { label: 'Other',      icon: '📦' }
+    'Clothing':   { label: 'Clothing',   icon: '🧥', color: '#38bdf8' },
+    'Companion':  { label: 'Companion',  icon: '🐕', color: '#f97316' },
+    'Sleep':      { label: 'Sleep',      icon: '🛌', color: '#a78bfa' },
+    'Nutrition':  { label: 'Nutrition',  icon: '🍳', color: '#10b981' },
+    'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b' },
+    'Other':      { label: 'Other',      icon: '📦', color: '#94a3b8' }
   };
 
   function _getWornState() {
@@ -389,6 +611,60 @@
   function _catIcon(cat) {
     var d = _catDef(cat);
     return (d && d.icon) || '📦';
+  }
+  function _catColor(cat) {
+    var d = _catDef(cat);
+    return (d && d.color) || '#94a3b8';
+  }
+
+  // Real category · subcategory caption for item rows (user: the gp-sub line
+  // showed the layer heuristic label like 'Accessory · Detail' instead of the
+  // item's actual taxonomy). Stored subcategory tokens are display-form
+  // ('Clothing 🧥>Active Layer' — parent label > sub label, ';'-joined for
+  // multiple, or an array). Returns 'Clothing · Active Layer' for the item's
+  // first matching sub-token (all sub-parts of every token, ';'-split,
+  // deduped, joined with ' · '), or '' when the item has no subcategory so
+  // the caller can fall back to the layer label. Never returns user text
+  // unescaped — callers _esc() the result.
+  function _subCaption(item, catLabel) {
+    if (!item) return '';
+    var raw = item.subcategory;
+    var tokens = Array.isArray(raw)
+      ? raw.map(function (s) { return String(s).trim(); }).filter(Boolean)
+      : (typeof raw === 'string' && raw.trim()
+          ? raw.split(';').map(function (s) { return String(s).trim(); }).filter(Boolean)
+          : []);
+    if (!tokens.length) return '';
+    var subs = [];
+    for (var ti = 0; ti < tokens.length; ti++) {
+      var parts = String(tokens[ti]).split('>');
+      // Skip parent-only tokens (no '>' separator) so a bare 'Clothing 🧥'
+      // never produces a duplicated 'Clothing · Clothing 🧥' caption — same
+      // rule GearClosetPanel._subCatIcon uses for icon lookups.
+      if (parts.length < 2) continue;
+      var sub = parts[parts.length - 1].trim();
+      if (sub && subs.indexOf(sub) === -1) subs.push(sub);
+    }
+    if (!subs.length) return '';
+    return (catLabel ? String(catLabel) + ' · ' : '') + subs.join(' · ');
+  }
+
+  // Canonical weight-type resolver (gear closet semantics). The same flag
+  // lives in three representations across the app:
+  //   1. weightType STRING ('worn'/'carry'/'consumable') — trip-designer items
+  //   2. markedAsWeightType NUMBER (0 = base, 1 = worn, 2 = consumable) —
+  //      closet items (GearClosetPanel + server normalizeSheetWeightType)
+  //   3. isWorn / isConsumable BOOLEANS — MissionPlanner plan output
+  // Normalize all three so numeric 1 / isWorn read as worn here instead of
+  // being lumped into carry (user request: align with the Gear Closet).
+  function _wtType(item) {
+    var t = ((item && (item.weightType || item.markedAsWeightType)) || '').toString().toLowerCase();
+    if (t === '1') return 'worn';
+    if (t === '2') return 'consumable';
+    if (t) return t;
+    if (item && item.isWorn === true) return 'worn';
+    if (item && item.isConsumable === true) return 'consumable';
+    return '';
   }
 
   // ── Build HTML ──────────────────────────────────────────────────────
@@ -720,7 +996,7 @@
         var mWornCls = WORN_LAYER_CLS[m._layer.cls] === 1;
         var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
         var mIsWorn = match
-          ? ((wornState[(match.name || match.item || '')] === true) || ((match.weightType || match.markedAsWeightType || '').toString().toLowerCase() === 'worn'))
+          ? ((wornState[(match.name || match.item || '')] === true) || (_wtType(match) === 'worn'))
           : mWornCls;
         var mTitle = match
           ? 'In your gear closet — not packed. Click Pack to add it.'
@@ -733,14 +1009,20 @@
         var badgeHtml = match
           ? '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; MUST</span>'
           : '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '">NOT IN CLOSET</span>';
+        // Speed path (user request): NOT-IN-CLOSET recommendations can be
+        // packed DIRECTLY without creating the item first — the row packs the
+        // ghost item (typical weight) and the weight widget warns. "+ Add to
+        // Closet" stays as the secondary action for users who want to create
+        // it properly.
         var actionHtml = match
           ? '<span class="gp-missing-act gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</span>'
-          : '<span class="gp-missing-act" data-gp-action="open-gear-closet">+ Add to Closet</span>';
-        // The whole in-closet row is clickable (Pack) so it is not a dead
-        // zone; the explicit Pack button is the labelled CTA for a11y.
+          : '<span class="gp-missing-act gp-act-pack" data-gp-pack-missing="' + _esc(m._name) + '" data-gp-pack-cat="' + _esc(m.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(mWt) || 0) + '">&#128229; Pack</span>' +
+            '<span class="gp-missing-act gp-missing-add" data-gp-action="open-gear-closet">+ Add to Closet</span>';
+        // The whole row is clickable (Pack) so it is not a dead zone; the
+        // explicit Pack button is the labelled CTA for a11y.
         var rowPackAttr = match
           ? ' data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '"'
-          : ' data-gp-action="open-gear-closet"';
+          : ' data-gp-pack-missing="' + _esc(m._name) + '" data-gp-pack-cat="' + _esc(m.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(mWt) || 0) + '"';
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
@@ -749,9 +1031,9 @@
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
           // once packed. No data-gp-cb here — the tap bubbles to the row's
-          // action (Pack the owned closet item / Add the missing one), the
+          // action (Pack the owned closet item / Pack the missing one), the
           // same path as clicking the row or its CTA button.
-          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Add ' + _esc(m._name) + ' to the pack') + ' — ' + _esc(m._reason) + '"></div>' +
+          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
           '</div>' +
@@ -777,12 +1059,19 @@
         else if (g._badge === 'auto') { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
         var thumb = _thumb(g);
         var lyr = _layer(g);
+        // Real category · subcategory caption (user): the item's own
+        // taxonomy beats the layer heuristic label (e.g. 'Clothing · Active
+        // Layer' instead of 'Accessory · Detail'); layer label is the
+        // fallback for items without a subcategory. Carries the category
+        // tint (same canonical color as the Gear Category widgets).
+        var subTxt = _subCaption(g, _catLabel(cn)) || lyr.label;
+        var subColor = _catColor(cn);
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
-        // .toString() mirrors the sibling gear widgets — a numeric flag must
-        // not crash the mount ((1).toLowerCase is not a function, seen when
-        // the AT surfaced the full closet: WidgetRegistry mountProfile threw).
-        var isWorn = (wornState[g._name] === true) || ((g.weightType || g.markedAsWeightType || '').toString().toLowerCase() === 'worn');
+        // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
+        // and never crashes on a non-string flag (seen: WidgetRegistry
+        // mountProfile threw on (1).toLowerCase).
+        var isWorn = (wornState[g._name] === true) || (_wtType(g) === 'worn');
         var isWearable = (cn.toLowerCase().indexOf('cloth') >= 0 || lyr.cls === 'shoes' || lyr.cls === 'socks' || lyr.cls === 'active' || lyr.cls === 'bottom');
 
         var wornBtnHtml = isWearable ?
@@ -798,7 +1087,7 @@
           '</div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
-            '<span class="gp-sub">' + lyr.label + '</span>' +
+            '<span class="gp-sub" style="color:' + subColor + ';">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +
           '<span class="gp-weight">' + wtStr + '</span>' +
@@ -811,7 +1100,7 @@
           '</span>' +
           '<div class="gp-detail-pop" hidden>' +
             '<div class="gp-dp-title">' + _esc(g._name) + badgeHtml + '</div>' +
-            '<div class="gp-dp-meta">' + thumb + ' ' + _esc(lyr.label) + '</div>' +
+            '<div class="gp-dp-meta">' + thumb + ' ' + _esc(subTxt) + '</div>' +
             '<div class="gp-dp-row"><span>Weight</span><strong>' + wtStr + '</strong></div>' +
             (g.brand ? '<div class="gp-dp-row"><span>Brand</span><strong>' + _esc(g.brand) + '</strong></div>' : '') +
             '<div class="gp-dp-row"><span>Category</span><strong>' + _esc(cn) + '</strong></div>' +
@@ -923,6 +1212,46 @@
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
     if (window.globalShowToast) window.globalShowToast('\u2713 Added to Pack', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
+  }
+
+  // Speed path: pack a NOT-IN-CLOSET recommendation directly. The item is
+  // added to the pack with its typical weight and flagged in the ghost map
+  // (td_gear_packed_missing) so it survives reloads AND the Gear Weight
+  // widget can warn "packed but not in closet yet". No closet creation is
+  // forced — the user isn't stuck waiting on a dialog.
+  function _addGhostItemToPack(slotEl, props, name, cat, wt, seedItems) {
+    if (!name) return;
+    _closeSwapDrawer(slotEl);
+    try {
+      if (!window.lastApiResult) window.lastApiResult = {};
+      if (!Array.isArray(window.lastApiResult.totalList)) {
+        window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
+      }
+      var dup = false;
+      for (var dgi = 0; dgi < window.lastApiResult.totalList.length; dgi++) {
+        var dgx = window.lastApiResult.totalList[dgi];
+        if (dgx && (dgx.name || dgx.item || '') === name) { dup = true; break; }
+      }
+      if (!dup) {
+        window.lastApiResult.totalList.push({
+          name: name, item: name, category: cat || 'Essentials',
+          weight: Number(wt) || 0, packed: true, _ghost: true
+        });
+      }
+    } catch (_) {}
+    try {
+      var curPackState = _getPackedState();
+      curPackState[name] = true;
+      window.localStorage.setItem('td_gear_checklist', JSON.stringify(curPackState));
+    } catch (_) {}
+    try {
+      var ghostMap = _getGhostPacked();
+      ghostMap[name] = { cat: cat || 'Essentials', wt: Number(wt) || 0 };
+      _setGhostPacked(ghostMap);
+    } catch (_) {}
+    mountGearPackWidget(slotEl, props);
+    _refreshSideWidgets();
+    if (window.globalShowToast) window.globalShowToast('\u2713 Packed (not in closet yet)', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
   }
 
   function _getSwapAlternatives(sourceItem, excludeNames) {
@@ -1095,6 +1424,12 @@
       delete p[srcName];
       window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
     } catch (_) {}
+    // A swapped-out GHOST leaves a stale ghost-map entry behind — clear it so
+    // the weight widget stops warning about a name the pack no longer holds.
+    try {
+      var gms = _getGhostPacked();
+      if (gms[srcName]) { delete gms[srcName]; _setGhostPacked(gms); }
+    } catch (_) {}
     try {
       var w = _getWornState();
       if (w[srcName] === true) w[newName] = true;
@@ -1142,6 +1477,13 @@
       var w = _getWornState();
       delete w[name];
       window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
+    } catch (_) {}
+    // Ghost cleanup: a packed-but-not-in-closet item that's removed from the
+    // pack must leave the ghost map too, or the weight widget would keep
+    // warning about an item that's no longer packed.
+    try {
+      var gm = _getGhostPacked();
+      if (gm[name]) { delete gm[name]; _setGhostPacked(gm); }
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
@@ -1212,6 +1554,24 @@
     var wxCtx = _getWeather(draft);
     var allItems = _getGearItems();
     var packed = _getPackedState();
+
+    // Merge ghost-packed items back into the list so a recommendation packed
+    // without creating it in the closet renders as a real packed row after
+    // reloads (and satisfies the missing-detection so its rec row disappears).
+    var ghosts = _getGhostPacked();
+    for (var gk in ghosts) {
+      if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
+      var dup = false;
+      for (var gi2 = 0; gi2 < allItems.length; gi2++) {
+        if (allItems[gi2] && (allItems[gi2].name || allItems[gi2].item || '') === gk) { dup = true; break; }
+      }
+      if (dup) continue;
+      var gd = ghosts[gk];
+      allItems.push({
+        name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
+        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true
+      });
+    }
 
     // Detect missing mandatory gear
     var missingItems = _detectMissingMandatory(allItems, wxCtx);
@@ -1286,7 +1646,7 @@
     for (var iw = 0; iw < filtered.length; iw++) {
       var itw = filtered[iw];
       if (!itw || packed[itw._name] !== true) continue;
-      var itwType = (itw.weightType || itw.markedAsWeightType || '').toString().toLowerCase();
+      var itwType = _wtType(itw);
       if ((wornState[itw._name] === true) || itwType === 'worn') continue;
       carryWt += Number(itw.weight || 0);
     }
@@ -1398,6 +1758,7 @@
             window.lastApiResult.totalList.forEach(function(it) { it.packed = false; });
           }
         } catch (_) {}
+        _capturePackSnapshot();
         mountGearPackWidget(slotEl, props);
         _refreshSideWidgets();
         if (window.globalShowToast) window.globalShowToast('\u21BA Checklist cleared', 'All items unmarked.');
@@ -1422,6 +1783,7 @@
         }
         try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(autoState)); } catch (_) {}
         try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(autoWorn)); } catch (_) {}
+        _capturePackSnapshot();
         mountGearPackWidget(slotEl, props);
         _refreshSideWidgets();
         if (window.globalShowToast) window.globalShowToast('\u2696 Auto-balanced', 'Mandatory items packed & clothes marked worn.');
@@ -1505,6 +1867,15 @@
         try {
           window.localStorage.setItem('td_gear_checklist', JSON.stringify(state));
         } catch (_) {}
+        // Unpacking a ghost (packed-not-in-closet item) removes it from the
+        // ghost map too, or it would re-merge as an unchecked row on every
+        // reload until deleted (reviewer nit).
+        if (state[itemName] !== true) {
+          try {
+            var gm2 = _getGhostPacked();
+            if (gm2[itemName]) { delete gm2[itemName]; _setGhostPacked(gm2); }
+          } catch (_) {}
+        }
         // Also update lastApiResult if available
         try {
           if (window.lastApiResult && window.lastApiResult.totalList) {
@@ -1654,6 +2025,22 @@
         return;
       }
 
+      // Pack a NOT-IN-CLOSET recommendation DIRECTLY (speed path, user
+      // request): adds a ghost item (typical weight, flagged for the weight
+      // widget warning) without forcing the user to create it in the closet
+      // first — they're never stuck. Runs AFTER the open-gear-closet check
+      // above so the "+ Add to Closet" span (inside the same row) still
+      // opens the dialog instead of matching the row's pack-missing attr.
+      var missPackBtn = e.target.closest('[data-gp-pack-missing]');
+      if (missPackBtn) {
+        _addGhostItemToPack(slotEl, props,
+          missPackBtn.getAttribute('data-gp-pack-missing'),
+          missPackBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
+          Number(missPackBtn.getAttribute('data-gp-pack-wt') || 100),
+          allItems);
+        return;
+      }
+
       // UX audit Rec 4: Confirm Gear Packed
       if (e.target.closest('[data-gp-confirm]')) {
         if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
@@ -1666,6 +2053,8 @@
             }
           } catch (_) {}
         }
+        // Baseline the pack for the closet-drift toasts on the next return.
+        _capturePackSnapshot();
         mountGearPackWidget(slotEl, props);
         return;
       }
@@ -1761,7 +2150,7 @@
           var mName = m.name || m.item || '';
           var mCat = _catLabel(m.category || 'Essentials');
           var mWt = Number(m.weight || 0);
-          rHtml += '<div class="gp-qa-result">' +
+          rHtml += '<div class="gp-item gp-qa-result">' +
             '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
             '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mCat) + '</span></div>' +
             '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
@@ -1853,7 +2242,10 @@
       // beats the UA [hidden] rule), leaving a permanently visible blank box
       // before the user types. Explicit guard keeps `hidden` authoritative.
       '.gp-qa-results[hidden] { display:none; } ' +
-      '.gp-qa-result { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.02); transition:background 0.12s; } ' +
+      // gp-item provides the row layout (flex, centered, gap, padding,
+      // hover/active); gp-qa-result keeps only its dropdown-specific
+      // surface props (user request: all rows share the gp-item contract).
+      '.gp-qa-result { border-radius:8px; background:rgba(255,255,255,0.02); transition:background 0.12s; } ' +
       '.gp-qa-result > * { margin-top:0; margin-bottom:0; } ' +
       '.gp-qa-result:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-qa-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; } ' +
@@ -1925,13 +2317,20 @@
       // flex:0 1 auto (not flex:1) so the badge stays INLINE right after
       // the name (mockup parity) instead of being pinned to the far right.
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gp-item.gp-checked .gp-name { color:var(--text-secondary); text-decoration:line-through; } ' +
+      // Packed rows strike the WHOLE row (user): name + sub + weight + the
+      // worn pill all get the line-through (ordered AFTER the is-worn rule
+      // below so packed wins over the worn dotted-underline). The checkbox,
+      // thumb and row-action buttons stay clean — the green check remains
+      // vivid (V3 parity: no row-level opacity dim).
+      '.gp-item.gp-checked { color:var(--text-secondary); } ' +
+      '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle { text-decoration:line-through; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       '.gp-worn-toggle { font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
+      '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-weight { font-family:ui-monospace,monospace; font-size:10px; color:var(--text-tertiary); flex-shrink:0; } ' +
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
       // Badges that carry a reason tooltip (recommendation MUST badges) get
@@ -2037,6 +2436,9 @@
   if (typeof window !== 'undefined') {
     window.mountGearPackWidget = mountGearPackWidget;
     window.unmountGearPackWidget = unmountGearPackWidget;
+    // Closet-drift alert surface (Active Trip mount calls both).
+    window.gearPackCheckClosetDrift = gearPackCheckClosetDrift;
+    window.gearPackSurfaceDriftToasts = gearPackSurfaceDriftToasts;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('GearPack', {
         mount: mountGearPackWidget,
