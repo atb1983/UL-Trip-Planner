@@ -96,6 +96,14 @@
       var cat = item.category || 'Other';
       var wt = item.weight != null ? Number(item.weight) : 0;
       var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
+      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
+      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
+      // booleans are the MissionPlanner plan shape. Map all so closet-worn
+      // and plan-worn items read as worn here instead of carry.
+      if (wtType === '1') wtType = 'worn';
+      else if (wtType === '2') wtType = 'consumable';
+      else if (!wtType && item.isWorn === true) wtType = 'worn';
+      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
 
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, weight: 0 };
       cats[cat].total++;

@@ -636,11 +636,24 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'summary line stays on one line');
   tester.assert(/\.ha-wx \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
     'warning chips render in a flex row');
-  // The score ring stretches to the weather block height and stays round.
+  // The score tile stretches to the weather block height and stays square.
   tester.assert(/\.ha-score \{[\s\S]*?align-self: stretch;[\s\S]*?aspect-ratio: 1;/.test(cssSrc),
-    'score ring stretches to the weather block height');
+    'score tile stretches to the weather block height');
   tester.assert(/\.ha-score-val \{[\s\S]*?font-size: 18px;/.test(cssSrc),
-    'score value scales up with the ring');
+    'score value scales up with the tile');
+  // User request: the score is a SQUARE tile (not a circle) labeled
+  // "Mission Score" so users know what the number means.
+  tester.assert(!/\.ha-score \{[^}]*?border-radius: 50%;/.test(cssSrc) && /\.ha-score \{[^}]*?border-radius: 10px;/.test(cssSrc),
+    'score tile is square (border-radius 10px, not a circle)');
+  tester.assert(/\.ha-score::before \{[\s\S]*?border-radius: 7px;/.test(cssSrc),
+    'score tile inner fill matches the square shape (rounded 7px)');
+  tester.assert(/\.ha-score-lbl \{[\s\S]*?text-transform: uppercase;/.test(cssSrc),
+    'score tile has a caption style (uppercase micro-label)');
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/ha-score-lbl/.test(mjsSrc) && /Mission Score/.test(mjsSrc),
+    'score tile markup carries the Mission Score caption');
+  tester.assert(/aria-label="Mission score /.test(mjsSrc),
+    'score tile aria-label says Mission score');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
@@ -1504,6 +1517,64 @@ tester.group('Group 24-D — review-state deploy tap confirms weather and advanc
   tester.assertEq(persisted && persisted.tripState, 'pre-deploy',
     'still pre-deploy — the tap advances to gear, it does NOT start the trip');
 });
+// ─── Group 24-E: CONFIRM FORECAST (no warnings) labels + confirms + advances ──
+// User request: the no-warnings step-1 CTA said "REVIEW FORECAST (STEP 1/2)"
+// and only opened the weather panel — it should say "CONFIRM FORECAST" and
+// the tap must confirm the forecast (weatherConfirmed=true) and advance to
+// the gear step, exactly like the ACKNOWLEDGE N WEATHER WARNINGS path.
+tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances (no warnings)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  // 1. Label: unconfirmed + zero warnings → CONFIRM FORECAST (STEP 1/2).
+  //    atHydrateDeployBtn reads the draft from localStorage (module scope,
+  //    not window stubs) — seed a mild, summer, solo, short draft so the
+  //    fallback heuristics yield only severity:'low' advisories (0 warnings).
+  const labels = [];
+  const btn = {
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) { labels.push(v); } };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
+  sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
+  sandbox.window.atHydrateDeployBtn({ querySelector: function () { return btn; } });
+  tester.assert(labels.length > 0 && /CONFIRM\s*FORECAST\s*\(STEP\s*1\/2\)/.test(labels[labels.length - 1]),
+    'step-1 CTA label = CONFIRM FORECAST (STEP 1/2): got "' + labels[labels.length - 1] + '"');
+  tester.assert(!/REVIEW FORECAST/.test(labels.join('|')),
+    'no REVIEW FORECAST label remains');
+
+  // 2. Tap: unconfirmed + no warnings → confirms weather (persists
+  //    weatherConfirmed=true) and stays pre-deploy (advances to gear, does
+  //    NOT start the trip).
+  sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
+  const wireBtn = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-deploy') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') clicks2.push(fn); },
+  };
+  const clicks2 = [];
+  const canvas2 = { querySelector: function (sel) { if (sel === '#at-deploy-btn') return wireBtn; return null; } };
+  sandbox.window.atWireDeployBtn(canvas2);
+  tester.assert(clicks2.length >= 1, 'deploy click handler attached');
+  clicks2[0]();
+  const persistedRaw2 = sandbox.window.localStorage.getItem('td_active_trip_confirm_state');
+  const persisted2 = persistedRaw2 ? JSON.parse(persistedRaw2) : null;
+  tester.assertEq(persisted2 && persisted2.weatherConfirmed, true,
+    'CONFIRM FORECAST tap persists weatherConfirmed = true');
+  tester.assertEq(persisted2 && persisted2.tripState, 'pre-deploy',
+    'still pre-deploy — confirms and advances to gear, does NOT start the trip');
+});
 // ─── Group 24-C: pre-deploy mount pulses the active Weather step ──────────
 // Handoff UX (doc Task 2): landing in the pre-deploy workspace should
 // gently pulse the active stepper step once so the first checklist action
@@ -2045,6 +2116,149 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
     'weather step: pre-deploy widgets stay in Focus');
 });
 
+tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Focus grid per step', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null,
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      insertBefore: function (el, ref) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        const ri = ref ? this._children.indexOf(ref) : -1;
+        if (ri === -1) this._children.push(el); else this._children.splice(ri, 0, el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < this._children.length; i++) if (this._children[i].id === m[1]) return this._children[i];
+        return null;
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const allIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
+    'slot-debrief-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-lunar-at',
+    'slot-trends-at', 'slot-advice-at', 'slot-mission-tips-at'];
+  const slots = {};
+  allIds.forEach(function (id) {
+    const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
+    slots[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      if (!m) return null;
+      return focusGrid.querySelector(sel) || secGrid.querySelector(sel);
+    },
+  };
+  // Stepper mock with a delegated click bus + closest() resolution.
+  let stepClickHandler = null;
+  const stepper = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) { if (type === 'click') stepClickHandler = fn; },
+  };
+  canvas.querySelector = (function (orig) {
+    return function (sel) {
+      if (sel === '#at-rm-stepper') return stepper;
+      return orig(sel);
+    };
+  })(canvas.querySelector);
+  function clickStep(step) {
+    const chip = {
+      getAttribute: function (n) { return n === 'data-rm-step' ? step : null; },
+      closest: function () { return chip; },
+    };
+    stepClickHandler({ target: chip });
+  }
+  const shownPanels = [];
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'shell-canvas') return canvas;
+      return (id === 'ov-focus-grid') ? focusGrid : (id === 'ov-secondary-grid' ? secGrid : null);
+    },
+    querySelector: function () { return null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  // The module's own globalShowPanel export wins during eval; the stepper
+  // handler reads window.globalShowPanel at CLICK time, so patch the stub
+  // after eval to capture which panels each step opens.
+  sandbox.window.globalShowPanel = function (p) { shownPanels.push(p); };
+  sandbox.window.atWireStepper(canvas);
+
+  function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
+  function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
+
+  // WEATHER step: weather/insights/score in Focus; gear + others demoted.
+  clickStep('weather');
+  tester.assert(shownPanels[shownPanels.length - 1] === 'briefing',
+    'weather click opens the briefing right panel');
+  var wf = focusIds();
+  tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.indexOf('slot-insights-at') !== -1
+    && wf.indexOf('slot-score-at') !== -1,
+    'weather step: Weather + Insights + Score in Focus');
+  tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1
+    && wf.indexOf('slot-today-at') === -1,
+    'weather step: gear/pitch/today demoted to Everything Else');
+  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
+
+  // GEAR step: only GearPack in Focus; weather-focused restored to secondary.
+  clickStep('gear');
+  tester.assert(shownPanels[shownPanels.length - 1] === 'gear-checklist',
+    'gear click opens the Gear Pack right panel (weight + category + legend)');
+  var gf = focusIds();
+  tester.assert(gf.indexOf('slot-gearpack-at') !== -1 && gf.length === 1,
+    'gear step: ONLY GearPack stays in Focus');
+  tester.assert(secIds().indexOf('slot-weather-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1,
+    'gear step: weather/insights demoted back to secondary');
+
+  // TRAIL step: default layout restored (all movable slots back in Focus).
+  clickStep('trail');
+  tester.assert(shownPanels[shownPanels.length - 1] === 'map',
+    'trail click opens the map panel');
+  var tf = focusIds();
+  tester.assert(tf.indexOf('slot-insights-at') !== -1 && tf.indexOf('slot-gearpack-at') !== -1
+    && tf.indexOf('slot-weather-at') !== -1 && tf.length === allIds.length,
+    'trail step: default layout restored (all movable slots back in Focus)');
+
+  // Confirm-state advance clears the session override: after a weather
+  // click (override='weather'), globalConfirmWeather resets it so the
+  // canonical gear-step layout re-takes control (state machine wins).
+  clickStep('weather');
+  sandbox.window.globalConfirmWeather();
+  tester.assert(sandbox.tdStepFocusOverride === null || sandbox.window.tdStepFocusOverride === null,
+    'globalConfirmWeather clears the session step override');
+  var wf2 = focusIds();
+  tester.assert(wf2.indexOf('slot-gearpack-at') !== -1 && wf2.indexOf('slot-weather-at') === -1,
+    'after weather confirm: GearPack back in Focus, weather demoted (canonical gear step)');
+});
+
 // ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
 // The weight/category/legend side cards are wrapped in ONE .at-side-panel
 // (id="at-side-gear-panel") and revealed when the Gear Pack rail tab
@@ -2390,6 +2604,379 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
     'more-menu never uses absolute positioning');
   tester.assert(/\.at-trip-more-menu \{[^}]*position: fixed; z-index: 9999/.test(cssSrc),
     'more-menu is fixed with a high z-index');
+});
+
+tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the shared dialog', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  // Source: the menu declares the destructive action with the danger styling,
+  // and the button label covers the full menu.
+  var src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/data-at-action="discard"/.test(src),
+    'menu declares the discard action');
+  tester.assert(/at-trip-more-item danger/.test(src),
+    'discard item uses the danger styling');
+  tester.assert(/aria-label="Trip options"/.test(src),
+    '⋯ button aria-label updated to Trip options');
+  var cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-trip-more-item\.danger \{[\s\S]*?color: #ef4444;/.test(cssSrc),
+    'CSS has the danger item variant');
+
+  // Runtime: clicking Discard shows the shared confirm dialog; the trip is
+  // NOT discarded until the user confirms (no accidental-tap wipes).
+  var confirmOpts = null;
+  var discarded = 0;
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    globalShowConfirmDialogV2: function (opts) { confirmOpts = opts; },
+    globalDiscardActiveTrip: function () { discarded++; },
+    globalReturnToDashboard: function () {},
+  };
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+
+  // Menu stubs: button + menu + three items; capture per-item click handlers.
+  var itemHandlers = {};
+  var itemStubs = {};
+  ['share', 'export-pdf', 'discard'].forEach(function (a) {
+    itemStubs[a] = {
+      getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
+      addEventListener: function (t, fn) { itemHandlers[a] = fn; },
+    };
+  });
+  var btn = {
+    _aria: 'false',
+    getAttribute: function (n) { return n === 'data-wired-more' ? null : (n === 'aria-expanded' ? btn._aria : null); },
+    setAttribute: function (n, v) { if (n === 'data-wired-more') btn._wired = true; if (n === 'aria-expanded') btn._aria = v; },
+    addEventListener: function () {},
+    getBoundingClientRect: function () { return { top: 0, right: 100, bottom: 30, left: 70, width: 30, height: 30 }; },
+    contains: function () { return false; },
+  };
+  var menu = {
+    _show: false,
+    style: {},
+    classList: {
+      contains: function (c) { return c === 'show' && menu._show; },
+      toggle: function (c) { if (c === 'show') menu._show = !menu._show; },
+      remove: function (c) { if (c === 'show') menu._show = false; },
+    },
+    addEventListener: function () {},
+    contains: function () { return false; },
+    querySelectorAll: function (sel) {
+      if (sel === '.at-trip-more-item[data-at-action]') {
+        return ['share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+      }
+      return [];
+    },
+  };
+  var canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-trip-more-btn') return btn;
+      if (sel === '#at-trip-more-menu') return menu;
+      return null;
+    },
+  };
+  var sb = runOrchestratorInSandbox(sbWindow);
+  // The module exports its own globalDiscardActiveTrip (overwriting the
+  // stub at eval time) — patch the counter AFTER eval; the click handler
+  // reads window.globalDiscardActiveTrip at click time.
+  sb.window.globalDiscardActiveTrip = function () { discarded++; };
+  sb.window.atWireHeaderMore(canvas);
+
+  // Click the discard item → shared dialog, trip untouched.
+  itemHandlers.discard.call(itemStubs.discard, { stopPropagation: function () {} });
+  tester.assert(confirmOpts !== null, 'discard opens the shared confirm dialog');
+  tester.assert(confirmOpts && confirmOpts.title === 'Discard this trip?', 'confirm title is Discard this trip?');
+  tester.assert(confirmOpts && confirmOpts.type === 'danger', 'confirm uses the danger treatment');
+  tester.assert(discarded === 0, 'trip NOT discarded before confirmation');
+  tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after opening the dialog');
+  // Confirm → canonical teardown runs.
+  confirmOpts.onConfirm();
+  tester.assert(discarded === 1, 'confirming discards the trip (globalDiscardActiveTrip)');
+});
+
+tester.group('Group 36 — globalFinishMission archives to history, marks completed, and is NOT resumable', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  var src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  // (a) Source: archive helper + canonical key list exist and finish calls them.
+  tester.assert(/window\.AT_ACTIVE_TRIP_KEYS\s*=\s*AT_ACTIVE_TRIP_KEYS/.test(src),
+    'AT_ACTIVE_TRIP_KEYS exported on window (DashboardView fallback consumes it — no mirrored copy)');
+  tester.assert(/function atArchiveCompletedTrip\s*\(/.test(src),
+    'atArchiveCompletedTrip(draft, result) exists for history archival');
+  tester.assert(/function atClearActiveTripState\s*\(/.test(src),
+    'atClearActiveTripState(keepConfirmState) exists for canonical teardown');
+  tester.assert(/AT_ACTIVE_TRIP_KEYS\s*=\s*\[/.test(src),
+    'AT_ACTIVE_TRIP_KEYS canonical list declared');
+  tester.assert(/trip_dialed_pastLogs_cache/.test(src) && /mission_history_logs/.test(src),
+    'archive writes BOTH history stores (shell cache + legacy journal repo)');
+  tester.assert(/window\.isMissionCompleted\s*=\s*true/.test(src) && /setItem\(\s*['"]is_mission_completed['"]\s*,\s*['"]true['"]/.test(src),
+    'finish marks the trip completed (window flag + localStorage)');
+  tester.assert(/atClearActiveTripState\(true\)/.test(src),
+    'finish clears active state but KEEPS the confirm-state marker');
+  tester.assert(!/var _completeTrip = completeTrip;/.test(src),
+    'the undefined completeTrip reference in atWireDeployBtn is gone');
+  tester.assert(/window\.isMissionCompleted\s*===\s*true/.test(src),
+    'atDeriveTripState fallback reads the correct isMissionCompleted flag (typo fixed)');
+
+  // (b) Runtime: run the orchestrator, seed a draft + result, finish the trip.
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var journalLogs = [];
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: { origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00' },
+    journalRepo: { save: function (entry) { journalLogs.unshift(entry); } },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  // Seed an in-flight trip exactly as the shell would.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00', durationDays: 2 }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+  var sb = runOrchestratorInSandbox(sbWindow);
+
+  sb.window.globalFinishMission();
+
+  // Archived to the legacy journal store. Single write path: the entry is
+  // written DIRECTLY to mission_history_logs (journalRepo.save reads the
+  // same key — double-appending would create duplicate history rows, so it
+  // is only used when the direct write is unavailable).
+  tester.assert(journalLogs.length === 0,
+    'journalRepo.save is NOT called when the direct mission_history_logs write succeeds (no double-write)');
+  var legacyRaw = ls.getItem('mission_history_logs');
+  var legacyLogs = legacyRaw ? JSON.parse(legacyRaw) : [];
+  tester.assert(Array.isArray(legacyLogs) && legacyLogs.length === 1 && legacyLogs[0].title === 'Sierra',
+    'mission_history_logs holds exactly one entry (no double-write duplicate)');
+  tester.assert(legacyLogs[0].missionParams && legacyLogs[0].missionParams.activity === 'Hike',
+    'archived entry carries missionParams (draft/result payload)');
+  // Archived to the shell history cache.
+  var cacheRaw = ls.getItem('trip_dialed_pastLogs_cache');
+  var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
+  tester.assert(Array.isArray(cache) && cache.length === 1 && cache[0].title === 'Sierra',
+    'finish writes the shell history cache (trip_dialed_pastLogs_cache)');
+  // Marked completed.
+  tester.assert(ls.getItem('is_mission_completed') === 'true' && sb.window.isMissionCompleted === true,
+    'finish sets is_mission_completed=true in localStorage + window');
+  // Active state cleared (not resumable) but confirm-state marker preserved.
+  tester.assert(ls.getItem('td_shell_designer_draft') === null, 'draft cleared after finish');
+  tester.assert(ls.getItem('is_mission_locked') === null, 'mission lock cleared after finish');
+  tester.assert(ls.getItem('mission_deployed_at') === null, 'deploy timestamp cleared after finish');
+  tester.assert(ls.getItem('lastApiResult') === null, 'legacy lastApiResult cache cleared after finish');
+  tester.assert(sb.window.lastApiResult === null, 'window.lastApiResult nulled after finish');
+  var confirmState = JSON.parse(ls.getItem('td_active_trip_confirm_state') || 'null');
+  tester.assert(confirmState && confirmState.tripState === 'complete',
+    'confirm-state marker preserved with tripState=complete (summary UI still renders)');
+  tester.assert(sb.window.atDeriveTripState() === 'complete',
+    'atDeriveTripState returns complete after finish');
+  // History keys survive the teardown (they are NOT in the active key list).
+  tester.assert(ls.getItem('trip_dialed_pastLogs_cache') !== null && ls.getItem('mission_history_logs') !== null,
+    'history stores survive trip teardown (archived trips stay visible)');
+});
+
+tester.group('Group 36b — atArchiveCompletedTrip accepts a pre-built legacy log entry (JournalView shared path)', function () {
+  // JournalView.globalSaveCurrentTripLog builds a RICH entry (title, desc,
+  // ratings, notes…) and hands it to atArchiveCompletedTrip as a single
+  // object carrying missionParams. The helper must use it VERBATIM (no
+  // re-derivation), write exactly one row to both history stores, and not
+  // double-write through journalRepo.save.
+  var fs = require('fs');
+  var vm = require('vm');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var journalLogs = [];
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: { origin: 'Sierra' },
+    journalRepo: { save: function (entry) { journalLogs.unshift(entry); } },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  // (a) Source: the legacy JournalView completion path reuses the shared
+  // helpers (no divergent hand-rolled archive/teardown can sneak back in).
+  var journalSrc = fs.readFileSync(__dirname + '/../views/JournalView.html', 'utf8');
+  tester.assert(/atArchiveCompletedTrip\(logEntry\)/.test(journalSrc),
+    'JournalView.globalSaveCurrentTripLog archives through atArchiveCompletedTrip');
+  tester.assert(/atClearActiveTripState\(false\)/.test(journalSrc),
+    'JournalView teardown runs through atClearActiveTripState(false)');
+  tester.assert(/journalRepo\.save\(logEntry\)/.test(journalSrc),
+    'journalRepo.save survives ONLY as the guarded legacy fallback (helper absent)');
+
+  var sb = runOrchestratorInSandbox(sbWindow);
+
+  // A pre-built JournalView-style entry (single arg + missionParams).
+  var legacyEntry = {
+    missionParams: { origin: 'Sierra', activity: 'Hike', cityInput: 'Sierra Nevada' },
+    timestamp: 1234567890,
+    title: 'My Journal Title',
+    desc: 'Amazing trip',
+    tripVibe: 'epic',
+    comfortLevel: 4,
+    notes: 'Bring more sunblock',
+    totalList: [{ name: 'Tent', w: 1500 }],
+    weather: { temp: 20 },
+    briefing: { summary: 'Sunny' },
+  };
+  sb.window.atArchiveCompletedTrip(legacyEntry);
+
+  tester.assert(journalLogs.length === 0,
+    'legacy path does NOT double-write through journalRepo.save');
+  var legacyRaw = ls.getItem('mission_history_logs');
+  var legacyLogs = legacyRaw ? JSON.parse(legacyRaw) : [];
+  tester.assert(Array.isArray(legacyLogs) && legacyLogs.length === 1 &&
+    legacyLogs[0].title === 'My Journal Title' && legacyLogs[0].desc === 'Amazing trip',
+    'pre-built entry used verbatim (title/desc survive — no re-derivation)');
+  tester.assert(legacyLogs[0].tripVibe === 'epic' && legacyLogs[0].comfortLevel === 4 &&
+    legacyLogs[0].notes === 'Bring more sunblock',
+    'legacy rich fields (vibe/ratings/notes) survive verbatim');
+  tester.assert(legacyLogs[0].timestamp === 1234567890,
+    'entry timestamp preserved (not replaced by Date.now())');
+  var cacheRaw = ls.getItem('trip_dialed_pastLogs_cache');
+  var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
+  tester.assert(Array.isArray(cache) && cache.length === 1 && cache[0].title === 'My Journal Title',
+    'legacy entry also written to the shell history cache (one row)');
+
+  // Teardown through the shared helper clears the canonical active keys.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra' }));
+  ls.setItem('is_mission_locked', 'true');
+  sb.window.atClearActiveTripState(false);
+  tester.assert(ls.getItem('td_shell_designer_draft') === null && ls.getItem('is_mission_locked') === null,
+    'atClearActiveTripState(false) clears canonical keys from the legacy path too');
+  tester.assert(sb.window.lastApiResult === null, 'window.lastApiResult nulled by shared teardown');
+});
+
+tester.group('Group 37 — globalDiscardActiveTrip clears the full canonical state, keeps history', function () {
+  var fs = require('fs');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var returned = false;
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: { set: function () {} },
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: { origin: 'Old Trip' },
+    globalReturnToDashboard: function () { returned = true; },
+    globalShowToast: function () {},
+  };
+  // Seed every canonical active-trip key + a history entry.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Old Trip', activity: 'Hike' }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }));
+  ls.setItem('td_active_trip_journal', JSON.stringify([{ text: 'note', createdAt: Date.now() }]));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+  ls.setItem('lastApiResult', JSON.stringify({ origin: 'Old Trip' }));
+  ls.setItem('gear_checklist_state', '{}');
+  ls.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{ title: 'Past Trip', timestamp: 1 }]));
+  var sb = runOrchestratorInSandbox(sbWindow);
+
+  sb.window.globalDiscardActiveTrip();
+
+  tester.assert(ls.getItem('td_shell_designer_draft') === null, 'discard removes the draft');
+  tester.assert(ls.getItem('td_active_trip_confirm_state') === null, 'discard removes the confirm state');
+  tester.assert(ls.getItem('td_active_trip_journal') === null, 'discard removes the journal notes');
+  tester.assert(ls.getItem('is_mission_locked') === null && ls.getItem('mission_deployed_at') === null,
+    'discard removes legacy mission flags');
+  tester.assert(ls.getItem('lastApiResult') === null && sb.window.lastApiResult === null,
+    'discard nulls the legacy lastApiResult cache (no ghost resume)');
+  tester.assert(ls.getItem('gear_checklist_state') === null, 'discard removes the gear checklist state');
+  var hist = JSON.parse(ls.getItem('trip_dialed_pastLogs_cache') || '[]');
+  tester.assert(Array.isArray(hist) && hist.length === 1 && hist[0].title === 'Past Trip',
+    'discard KEEPS the archived history (past trips stay visible)');
+  tester.assert(returned === true, 'discard navigates back to the dashboard');
+});
+
+// ─── Group 24-F: closet-drift toast hook (returning to an active trip) ──
+// The AT mount delegates to the Gear Pack widget's exported check + toast
+// surface via atRunClosetDriftCheck — one-shot per mount, payload flows
+// through unchanged, and a missing widget module is a silent no-op.
+
+tester.group('Group 24-F — atRunClosetDriftCheck delegates to the Gear Pack drift surface', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  tester.assert(typeof sb.window.atRunClosetDriftCheck === 'function',
+    'atRunClosetDriftCheck exported on window');
+  const calls = [];
+  sb.window.gearPackCheckClosetDrift = function () {
+    return { weight: [{ name: 'adidas t shirt blue', oldWt: 150, newWt: 210 }], fit: [], ghosts: [] };
+  };
+  sb.window.gearPackSurfaceDriftToasts = function (drift) { calls.push(drift); };
+  sb.window.atRunClosetDriftCheck(0); // delay 0 → synchronous in tests
+  tester.assert(calls.length === 1, 'AT mount hook surfaces the drift toasts once');
+  tester.assert(calls[0] && calls[0].weight && calls[0].weight.length === 1 && calls[0].weight[0].newWt === 210,
+    'drift payload flows through to the toast surface');
+
+  // Missing widget module → silent no-op (no crash on early boot).
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  delete sb2.window.gearPackCheckClosetDrift;
+  let threw2 = false;
+  try { sb2.window.atRunClosetDriftCheck(0); } catch (_) { threw2 = true; }
+  tester.assert(!threw2, 'missing gearPackCheckClosetDrift is a silent no-op');
+
+  // Ghost-clear refreshes the weight widget so its "packed but not in
+  // closet" warning drops the now-owned item instead of going stale.
+  const win3 = makeDefaultSandboxWindow();
+  const wSlot3 = { innerHTML: 'stale' };
+  win3.__document__ = {
+    getElementById: function (id) { return id === 'at-side-weight-content' ? wSlot3 : null; },
+    querySelector: function () { return null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sb3 = runOrchestratorInSandbox(win3);
+  let weightMounts = 0;
+  sb3.window.gearPackCheckClosetDrift = function () {
+    return { weight: [], fit: [], ghosts: ['Alpine Ice Axe'] };
+  };
+  sb3.window.gearPackSurfaceDriftToasts = function () {};
+  sb3.window.mountGearWeightWidget = function (slot) { weightMounts++; slot.innerHTML = 'fresh'; };
+  sb3.window.atRunClosetDriftCheck(0);
+  tester.assert(weightMounts === 1 && wSlot3.innerHTML === 'fresh',
+    'ghost clear re-mounts the weight widget (stale warning refreshed)');
 });
 
 const out = tester.report();

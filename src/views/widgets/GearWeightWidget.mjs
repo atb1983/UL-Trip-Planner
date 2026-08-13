@@ -81,6 +81,61 @@
     return {};
   }
 
+  // Items packed DIRECTLY from a NOT-IN-CLOSET recommendation (speed path in
+  // the Gear Pack widget — "allow me to pack not-in-closet items"). The
+  // widget warns about these so the user knows the pack contains items that
+  // don't exist in the closet yet.
+  function _getGhostPacked() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (raw) {
+        var g = JSON.parse(raw);
+        if (g && typeof g === 'object') return g;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Warning banner for ghost-packed items (packed but not in the closet yet).
+  // Returns '' when nothing is ghost-packed so the card renders unchanged.
+  function _ghostWarnHtml(items, packed) {
+    var ghostMap = _getGhostPacked();
+    var ghosts = [];
+    // A ghost name is only "resolved" when a NON-ghost row backs it (the
+    // user later added the item to the pack properly / created it in the
+    // closet). The ghost itself is pushed into totalList with _ghost:true, so
+    // a plain name check would suppress the warning for freshly-packed ghosts
+    // (reviewer catch: the warning never fired in the real flow).
+    var real = {};
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it && it._ghost !== true) real[(it.name || it.item || '')] = true;
+    }
+    for (var gk in ghostMap) {
+      if (!Object.prototype.hasOwnProperty.call(ghostMap, gk)) continue;
+      // Only warn for ghosts the user actually has packed (checklist true) and
+      // that aren't backed by a real row (i.e. they still only exist as ghosts).
+      if (packed[gk] !== true) continue;
+      if (real[gk]) continue;
+      ghosts.push(gk);
+    }
+    if (!ghosts.length) return '';
+    var names = ghosts.slice(0, 3).map(function (n) { return '<strong>' + _esc(n) + '</strong>'; }).join(', ');
+    var more = ghosts.length > 3 ? ' +' + (ghosts.length - 3) + ' more' : '';
+    return '<div class="gw-ghost-warn" role="status">' +
+      '<span class="gw-ghost-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+      '<span class="gw-ghost-txt">' +
+        '<strong>' + ghosts.length + ' packed item' + (ghosts.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong> ' +
+        names + more + ' — packed for speed; add ' + (ghosts.length > 1 ? 'them' : 'it') + ' to your closet when you get a chance.' +
+      '</span>' +
+    '</div>';
+  }
+
   function mountGearWeightWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -100,6 +155,13 @@
       if (!isPacked) continue;
       var wt = item.weight != null ? Number(item.weight) : 0;
       var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
+      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
+      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
+      // booleans are the MissionPlanner plan shape.
+      if (wtType === '1') wtType = 'worn';
+      else if (wtType === '2') wtType = 'consumable';
+      else if (!wtType && item.isWorn === true) wtType = 'worn';
+      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
       var isWorn = (wornState[name] === true) || (wtType === 'worn');
 
       if (isWorn) wornWt += wt;
@@ -119,6 +181,10 @@
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
         '<span class="gw-total">' + _fmtKg(totalPackWt) + ' Pack</span>' +
       '</div>' +
+
+      // Ghost-packed warning (user request): items packed directly from a
+      // NOT-IN-CLOSET recommendation exist only in the pack, not the closet.
+      _ghostWarnHtml(items, packed) +
 
       '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:var(--accent,#06b6d4);"></span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
       '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:var(--warning,#f59e0b);"></span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
@@ -175,7 +241,11 @@
       '.gw-scale { height:6px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; margin:8px 0 4px; } ' +
       '.gw-scale-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981) 0%,#34d399 100%); transition:width 0.4s ease; } ' +
       '.gw-labels { display:flex; justify-content:space-between; font-size:7px; color:var(--text-tertiary); font-weight:800; letter-spacing:0.3px; } ' +
-      '.gw-tip { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.04); border:1px solid rgba(6,182,212,0.08); font-size:10px; line-height:1.5; display:flex; gap:8px; } ';
+      '.gw-tip { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.04); border:1px solid rgba(6,182,212,0.08); font-size:10px; line-height:1.5; display:flex; gap:8px; } ' +
+      // Ghost-packed warning (packed but not in closet yet — user request).
+      '.gw-ghost-warn { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.25); font-size:10px; line-height:1.5; display:flex; gap:8px; align-items:flex-start; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-ghost-ico { font-size:12px; flex-shrink:0; line-height:1.3; } ' +
+      '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ';
 
     document.head.appendChild(style);
   }

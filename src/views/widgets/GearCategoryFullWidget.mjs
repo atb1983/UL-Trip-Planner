@@ -143,7 +143,9 @@
         name: name,
         weight: item.weight,
         packed: packed[name] === true,
-        wtType: (item.weightType || item.markedAsWeightType || '')
+        wtType: (item.weightType || item.markedAsWeightType || ''),
+        isWorn: item.isWorn === true,
+        isConsumable: item.isConsumable === true
       });
     }
 
@@ -174,6 +176,13 @@
         for (var li = 0; li < c.list.length; li++) {
           var it = c.list[li];
           var t = (it.wtType || '').toString().toLowerCase();
+          // Canonical weight-type semantics: numeric markedAsWeightType 1 =
+          // worn, 2 = consumable; isWorn/isConsumable booleans are the
+          // MissionPlanner plan shape.
+          if (t === '1') t = 'worn';
+          else if (t === '2') t = 'consumable';
+          else if (!t && it.isWorn) t = 'worn';
+          else if (!t && it.isConsumable) t = 'consumable';
           var tag = t === 'worn' ? 'Worn' : t === 'consumable' ? 'Cons' : '';
           var tagKey = t === 'worn' ? 'widget.gearCategoryFull.typeWorn' : t === 'consumable' ? 'widget.gearCategoryFull.typeCons' : '';
           listHtml +=
