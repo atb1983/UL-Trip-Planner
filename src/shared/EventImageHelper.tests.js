@@ -36,6 +36,10 @@ function loadHelper(options) {
     }
   };
   const sandbox = { window, Promise, console };
+  // EventImageHelper reads WikiService as a bare module binding (imported in
+  // the shell module block); the vm sandbox strips the import, so expose the
+  // stub on the context's global object (not just window).
+  sandbox.WikiService = window.WikiService;
   vm.createContext(sandbox);
   vm.runInContext(helperSrc, sandbox);
   return { helper: window.EventImageHelper, wikiCalls, unsplashCalls, storage, options };

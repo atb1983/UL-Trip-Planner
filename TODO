@@ -7,4 +7,3 @@ and let´s have way more tips and relevant ones .perhaps about the app options i
 Services are ES modules (.mjs) that export a named object (e.g., LocationCoordinator, WikiService, WarningService)
 They also attach to window.ServiceName for legacy consumers the app is not in production so we don´t need or have legacy consumers
 
-sidebar butto´s tooltip shows offset and withot bg

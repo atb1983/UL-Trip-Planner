@@ -305,6 +305,24 @@ const staticFilesPlugin = {
         fs.copyFileSync(path.join(widgetsSrc, wf), path.join(publicWidgetsDir, wf));
       }
     }
+    // Services: src/services/*.mjs → public/js/services/.
+    // Services are real ESM modules imported by consumers via
+    // `/js/services/<Name>.mjs` (root-absolute, same runtime contract as
+    // `/js/widgets/*`). Consumers in the shell module blocks and the widgets
+    // dedupe on this single URL, so there is exactly one module instance and
+    // no window.ServiceName attachment (AGENTS.md §8). Mirroring here keeps
+    // services out of the inline include pipeline, whose shared module scope
+    // cannot express real imports. `ul-dev-url-resolve` + `fs.allow` already
+    // map `/js/*` → `public/js/*` in dev.
+    const servicesSrc = path.join(projectRoot, 'src', 'services');
+    if (fs.existsSync(servicesSrc)) {
+      const publicServicesDir = path.join(PUBLIC_DIR, 'js', 'services');
+      fs.mkdirSync(publicServicesDir, { recursive: true });
+      for (const sf of fs.readdirSync(servicesSrc)) {
+        if (!sf.endsWith('.mjs') || sf.endsWith('.tests.js')) continue;
+        fs.copyFileSync(path.join(servicesSrc, sf), path.join(publicServicesDir, sf));
+      }
+    }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
     // while generating its classic-script payload from the canonical ESM
     // source. This mirrors the legacy pipeline's source-to-public transform.

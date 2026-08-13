@@ -8,13 +8,11 @@
  * NO template literals. This is a data layer — the UI panel calls these
  * functions and handles its own rendering.
  *
- * Exposed on globalThis so both the Node server (via MIGRATED_FILES import)
- * and browser scripts (via <?!= include() ?>) can reach the same functions.
+ * Pure module: consumers import { GearLogicCore } — no window/globalThis
+ * attachment (the app has no legacy consumers).
  *
  * Located in:
  *   - src/services/GearLogicCore.mjs
- * Included in:
- *   - src/views/index-shell.html
  */
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -184,9 +182,3 @@ export const GearLogicCore = {
   sortSleepRules: sortSleepRules,
 };
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Expose on globalThis for cross-context access (browser window + Node global)
-// ═══════════════════════════════════════════════════════════════════════════
-if (typeof globalThis !== 'undefined') {
-  globalThis.GearLogicCore = GearLogicCore;
-}

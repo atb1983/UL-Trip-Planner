@@ -162,6 +162,16 @@
       background: #1a1a1a !important; /* Solid background for visibility */
       border: 1px solid rgba(255,255,255,0.25) !important;
       box-shadow: 0 20px 60px rgba(0,0,0,0.9) !important;
+      /* Floating tooltips are positioned purely by JS (inline top/left on
+         document.body), so neutralize the inline-tooltip base rule's
+         positioning props. Without this, .custom-tooltip's
+         `transform: translateX(-50%)` double-shifts the JS-centered position
+         (offset tooltips — very visible on compact-mode rail tabs near the
+         screen edge), and its `bottom: 115%` combined with the inline `top`
+         collapses the used box height (border-box sizing) so the solid
+         background never paints — only the overflowing text shows. */
+      bottom: auto !important;
+      transform: none !important;
     }
     .floating-tooltip.visible {
       opacity: 1 !important;

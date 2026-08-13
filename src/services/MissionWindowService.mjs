@@ -350,6 +350,3 @@ export const MissionWindowService = {
     }
 };
 
-if (typeof window !== 'undefined') {
-  window.MissionWindowService = MissionWindowService;
-}

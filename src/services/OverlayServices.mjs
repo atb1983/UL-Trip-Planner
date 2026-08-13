@@ -401,9 +401,6 @@ var OverlayServices = {
 };
 
 export { OverlayServices };
-if (typeof window !== 'undefined') {
-  window.OverlayServices = OverlayServices;
-}
 
 function _haversineM(lat1, lon1, lat2, lon2) {
   var R = 6371000;

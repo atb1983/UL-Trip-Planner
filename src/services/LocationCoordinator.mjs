@@ -11,7 +11,6 @@
  * - ES module (import/export allowed — service .mjs, not an inlined panel).
  * - Wraps GlobalLocationStore for backwards compatibility (one release cycle).
  * - Uses createTtlCache for internal caches (reverseGeocode, enrich).
- * - Exposes on window.LocationCoordinator (service pattern).
  *
  * Tests: src/services/LocationCoordinator.tests.js (to be added)
  */
@@ -291,6 +290,3 @@ const LocationCoordinator = {
 };
 
 export { LocationCoordinator };
-if (typeof window !== 'undefined') {
-  window.LocationCoordinator = LocationCoordinator;
-}

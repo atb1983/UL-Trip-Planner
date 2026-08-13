@@ -1,4 +1,11 @@
-<script>
+<script type="module">
+// ESM conversion: HydrationService is imported from /js/services (no window
+// attachment). Other cross-file globals (t, globalShowToast, Storage, …)
+// resolve via the global environment exactly as they did in the classic
+// script; only free-identifier WRITES are explicitly window-qualified below
+// so the strict-mode module can still create/sync window data globals.
+import { HydrationService } from '/js/services/HydrationService.mjs';
+
 /**
  * DashboardController.html
  * =========================
@@ -307,7 +314,7 @@ window.addEventListener('load', function() {
 
   if (cachedResult) {
     globalThis._Logger?.info("> [SYSTEM] Instant-Resume: Drawing cached state...");
-    lastApiResult = cachedResult;
+    window.lastApiResult = cachedResult;
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
       if (typeof window.globalEnterTripMode === 'function') {
@@ -316,7 +323,7 @@ window.addEventListener('load', function() {
     }    // closes inner `if (window.isMissionLocked)`
   }      // closes outer `if (cachedResult)`
 
-  if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
+  if (window.isMissionLocked) window.missionReadyToastFired = true; // Suppress automatic success modal on reload
 
   if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
   window.API.rpc('getLastMissionState')
@@ -483,8 +490,8 @@ window.addEventListener('load', function() {
         //   is called right after the RPC lands). Reject the stub
         //   and keep `r = null` so the dashboard correctly shows the
         //   idle state instead of painting the empty card.
-        var r = (typeof window.HydrationService === 'object' && typeof window.HydrationService.hydrateCachedTrip === 'function')
-          ? window.HydrationService.hydrateCachedTrip(state)
+        var r = (typeof HydrationService === 'object' && typeof HydrationService.hydrateCachedTrip === 'function')
+          ? HydrationService.hydrateCachedTrip(state)
           : (localResult || (state && state.result && state.result.timestamp ? state.result : null));
 
         // 2. Render Step 3 components AFTER data is restored
@@ -538,7 +545,7 @@ window.addEventListener('load', function() {
 
         if (r) {
           const ageMs = Date.now() - (r.timestamp || 0);
-          lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
+          window.lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
 
           if (window.isMissionLocked) {
             // Determine the target tab based on persisted state or defaults
@@ -548,8 +555,8 @@ window.addEventListener('load', function() {
               initialTargetTab = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
             }
 
-            lastApiResult = r;
-            if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
+            window.lastApiResult = r;
+            if (state.deployedAt) window.lastApiResult.deployedAt = state.deployedAt;
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
             if (window.isMissionCompleted) {
               // Phase 105 PR-N — HYDRATE FIRST, reveal LAST (see the
@@ -871,10 +878,10 @@ window.globalConfirmDeleteActiveTrip = function() {
     if (key.startsWith('journal-section-')) localStorage.removeItem(key);
   });
 
-  lastApiResult = null;
+  window.lastApiResult = null;
   try {
     globalThis._Logger?.info("> [SYSTEM-DEL] Post-delete verification:", {
-      lexical: !!lastApiResult,
+      lexical: !!window.lastApiResult,
       // Phase 6a §10.5 — defensive read (see Storage.mjs).
       localStorage: !!Storage?.mission?.getLastApiResult?.(),
       isMissionLocked: localStorage.getItem('is_mission_locked')
@@ -938,7 +945,7 @@ window.globalConfirmStartFreshTrip = function() {
     if (typeof destIn.syncComponentUI === 'function') destIn.syncComponentUI();
   }
 
-  missionReadyToastFired = false; // Reset introductory gear dialog flag
+  window.missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
   // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed.
@@ -953,7 +960,7 @@ window.globalConfirmStartFreshTrip = function() {
 
   // Phase 6a §10.5 — defensive write (see Storage.mjs).
   Storage?.mission?.clearLastApiResult?.();
-  lastApiResult = null;
+  window.lastApiResult = null;
 
   // Clear persistent journal section states for a fresh trip more efficiently.
   // JOURNAL_SECTIONS_CONFIG is defined in src/views/JournalView.html and accessible here.
@@ -994,7 +1001,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     // the legacy Onboarding_Home is unreachable; the new workspace
     // shell mounts unconditionally on every reload.
 
-    isProcessing = true;
+    window.isProcessing = true;
     const setupView = document.getElementById('setup-view');
 
     // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
@@ -1073,7 +1080,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       localStorage.removeItem('is_mission_locked');
       localStorage.removeItem('journal_draft'); // New plan, new journal
       window.completedTabConfettiFired = false; // Reset confetti flag
-      missionReadyToastFired = false; // Reset introductory gear dialog flag
+      window.missionReadyToastFired = false; // Reset introductory gear dialog flag
   } else {
     // Subtle UI feedback for loadout change
     const miniLoader = document.getElementById('loadout-mini-loader');
@@ -1130,7 +1137,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   try {
     window.API.rpc('getGearData', { activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours })
       .then(r => {
-        isProcessing = false;
+        window.isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
         // The modern shell owns trip rendering; enter the deployed mode once
         // the RPC result is available, then let ActiveTripView hydrate its

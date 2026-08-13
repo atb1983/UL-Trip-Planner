@@ -763,8 +763,9 @@
   }[c]));
 
   // Phase 53d: defensive helper for the i18n bridge. Dialog.html ships the
-  // bridge inside a deferred <script type="module"> (loaded AFTER all classic
-  // scripts, so when Onboarding_Welcome.html's <script> parses, window.globalT
+  // bridge inside a deferred module script (loaded AFTER all classic
+  // scripts, so when Onboarding_Welcome.html's classic block parses,
+  // window.globalT
   // may not yet be defined). The dialog opener functions (showWelcomeBackDialog,
   // showImportSampleDataDialog) are only called later from a
   // DOMContentLoaded → requestIdleCallback handler in Dialog.html, by which point

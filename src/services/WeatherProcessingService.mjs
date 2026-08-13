@@ -436,5 +436,3 @@ export const WeatherProcessingService = {
   }
 };
 
-// Expose on window for runtime access (ActiveTripView overview score ring).
-if (typeof window !== 'undefined') window.WeatherProcessingService = WeatherProcessingService;

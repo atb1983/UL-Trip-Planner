@@ -274,7 +274,7 @@ function buildPanelSandbox(mockWindow) {
  *   have the component globals available at load time.
  * @returns {object} the populated window
  */
-function loadPanel(file, mockWindow, preloadFiles) {
+function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
   const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
   const mock = buildPanelSandbox(mockWindow);
   const sandbox = {
@@ -299,7 +299,11 @@ function loadPanel(file, mockWindow, preloadFiles) {
     const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
     vm.runInContext(stripEsm(compSrc), sandbox);
   });
-  vm.runInContext(stripEsm(src), sandbox);
+  let script = stripEsm(src);
+  // Services are plain ESM exports now (no window attachment); expose the
+  // module binding onto the sandbox window for tests that probe it.
+  (exposeNames || []).forEach((n) => { script += '\nwindow.__test' + n + ' = ' + n + ';'; });
+  vm.runInContext(script, sandbox);
   return sandbox.window;
 }
 
@@ -636,10 +640,12 @@ async function runTests() {
   // location while the panel filled values via lat-40 math). Lock: the
   // service alone fills every field with no home and no API payload.
   await tester.group('SkyDataService: fills skyline values without home data', (t) => {
-    const win = loadPanel('../services/SkyDataService.mjs');
-    const svc = win.SkyDataService;
+    // SkyDataService is a plain ESM export (no window attachment) — the
+    // expose param binds it onto the sandbox window for the assertions.
+    const win = loadPanel('../services/SkyDataService.mjs', undefined, undefined, ['SkyDataService']);
+    const svc = win.__testSkyDataService;
     t.assert(svc && typeof svc.readSkyData === 'function',
-      'SkyDataService bridges to window (loadPanel preload / index-shell include)');
+      'SkyDataService exports readSkyData (loadPanel expose binding)');
     const sky = svc.readSkyData();
     t.assert(sky.sunrise !== '—' && sky.sunset !== '—',
       'no-home fallback fills sunrise/sunset (' + sky.sunrise + ' → ' + sky.sunset + ')');

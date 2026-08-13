@@ -152,6 +152,11 @@ function buildSandbox(opts) {
     window: win,
     Date: Date,
   };
+  // MapWidget imports WikiService as a real ESM module; the vm sandbox
+  // strips that import, so expose the stub as a bare global (classic-script
+  // bare identifiers resolve against the context's global object, i.e. `sb`,
+  // not `sb.window`).
+  sb.WikiService = win.WikiService;
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -160,7 +165,7 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('MapWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/import \{ WikiService \} from '\/js\/services\/WikiService\.mjs'/.test(mjsSrc), 'imports WikiService from /js/services');
     t.assert(/window\.mountMapWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountMapWidget\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/window\.refreshMapWidget\s*=/.test(mjsSrc), 'refresh attached');
