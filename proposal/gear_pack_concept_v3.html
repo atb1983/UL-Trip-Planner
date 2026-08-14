@@ -171,6 +171,34 @@
     }
     .main-header .action-btn:hover { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.2); color: var(--accent); }
 
+    /* Pack-strategy menu (⋯) — replaces the confusing "Auto-balance" button
+       with a mode picker: ⚖️ Balanced / 🪶 Ultralight / 📋 Manual. */
+    .strategy-wrap { position: relative; }
+    .strategy-trigger { font-size: 14px; letter-spacing: 1px; padding: 2px 10px; line-height: 1.6; }
+    .strategy-menu {
+      position: absolute; right: 0; top: calc(100% + 6px);
+      min-width: 230px; max-width: calc(100vw - 16px); z-index: 120;
+      background: #131d2f; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; padding: 6px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    }
+    .strategy-menu[hidden] { display: none; }
+    .strategy-item {
+      display: flex; align-items: center; gap: 9px;
+      width: 100%; padding: 8px 9px; border-radius: 8px; cursor: pointer;
+      background: none; border: none; text-align: left;
+      font-family: inherit; color: inherit;
+      transition: background 0.15s;
+    }
+    .strategy-item:hover { background: rgba(255,255,255,0.06); }
+    .strategy-item.active { background: rgba(16,185,129,0.08); }
+    .strategy-item .s-ico { font-size: 14px; flex-shrink: 0; }
+    .strategy-item .s-txt { flex: 1; min-width: 0; }
+    .strategy-item .s-txt strong { display: block; font-size: 11px; font-weight: 800; color: var(--text); }
+    .strategy-item .s-desc { font-size: 9.5px; color: var(--text-tertiary); line-height: 1.4; }
+    .strategy-item .s-check { font-size: 12px; font-weight: 900; color: var(--success); opacity: 0; flex-shrink: 0; }
+    .strategy-item.active .s-check { opacity: 1; }
+
     /* ── Unified Weather Widget ─────────────────── */
     .unified-weather {
       background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(15,23,42,0.6) 100%);
@@ -323,6 +351,7 @@
       transition: background 0.15s;
     }
     .qa-result:hover { background: rgba(255,255,255,0.06); }
+    .qa-result.active { background: rgba(6,182,212,0.14); }
     .qa-result .qa-ico {
       width: 30px; height: 30px; border-radius: 8px;
       background: rgba(255,255,255,0.04);
@@ -367,6 +396,24 @@
       border-color: rgba(6,182,212,0.35);
       color: #67e8f9;
     }
+    .qa-result .qa-info strong .badge {
+      display: inline-block;
+      margin-left: 5px;
+      vertical-align: 1px;
+    }
+    .qa-result .qa-btn.swap {
+      background: rgba(245,158,11,0.10);
+      border-color: rgba(245,158,11,0.25);
+      color: #fbbf24;
+    }
+    .qa-result .qa-btn.swap:hover {
+      background: rgba(245,158,11,0.20);
+      border-color: rgba(245,158,11,0.40);
+      color: #fcd34d;
+    }
+    .qa-result .qa-delta { font-weight: 800; }
+    .qa-result .qa-delta.good { color: #34d399; }
+    .qa-result .qa-delta.bad { color: #fbbf24; }
     .qa-empty {
       padding: 10px 12px;
       font-size: 11px;
@@ -402,6 +449,33 @@
       border-radius: var(--radius);
       border-bottom: none;
     }
+    /* Main category grouping tint (user): each category group header AND its
+       rows get a soft tint + accent edge so the grouping reads at a glance.
+       Plain rows take the category tint; tier rows (tier-must / tier-rec /
+       tier-missing) keep their own red/yellow/purple tint — the tier rules
+       later in the file tie in specificity and win the cascade. */
+    .gear-group[data-cat="clothing"] .group-header { background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(6,182,212,0.02)); border-left: 3px solid rgba(6,182,212,0.55); }
+    .gear-group[data-cat="sleep"][data-subcat="shelter"] .group-header { background: linear-gradient(135deg, rgba(96,165,250,0.10), rgba(96,165,250,0.02)); border-left: 3px solid rgba(96,165,250,0.55); }
+    .gear-group[data-cat="sleep"] .group-header { background: linear-gradient(135deg, rgba(167,139,250,0.10), rgba(167,139,250,0.02)); border-left: 3px solid rgba(167,139,250,0.55); }
+    .gear-group[data-cat="cook"] .group-header { background: linear-gradient(135deg, rgba(244,114,182,0.10), rgba(244,114,182,0.02)); border-left: 3px solid rgba(244,114,182,0.55); }
+    .gear-group[data-cat="companion"] .group-header { background: linear-gradient(135deg, rgba(52,211,153,0.10), rgba(52,211,153,0.02)); border-left: 3px solid rgba(52,211,153,0.55); }
+    .gear-group[data-cat="essentials"] .group-header { background: linear-gradient(135deg, rgba(245,158,11,0.10), rgba(245,158,11,0.02)); border-left: 3px solid rgba(245,158,11,0.55); }
+    .gear-group[data-cat="other"] .group-header { background: linear-gradient(135deg, rgba(148,163,184,0.10), rgba(148,163,184,0.02)); border-left: 3px solid rgba(148,163,184,0.55); }
+
+    .gear-group[data-cat="clothing"] .gear-item { background: rgba(6,182,212,0.03); }
+    .gear-group[data-cat="clothing"] .gear-item:hover { background: rgba(6,182,212,0.06); }
+    .gear-group[data-cat="sleep"][data-subcat="shelter"] .gear-item { background: rgba(96,165,250,0.03); }
+    .gear-group[data-cat="sleep"][data-subcat="shelter"] .gear-item:hover { background: rgba(96,165,250,0.06); }
+    .gear-group[data-cat="sleep"] .gear-item { background: rgba(167,139,250,0.03); }
+    .gear-group[data-cat="sleep"] .gear-item:hover { background: rgba(167,139,250,0.06); }
+    .gear-group[data-cat="cook"] .gear-item { background: rgba(244,114,182,0.03); }
+    .gear-group[data-cat="cook"] .gear-item:hover { background: rgba(244,114,182,0.06); }
+    .gear-group[data-cat="companion"] .gear-item { background: rgba(52,211,153,0.03); }
+    .gear-group[data-cat="companion"] .gear-item:hover { background: rgba(52,211,153,0.06); }
+    .gear-group[data-cat="essentials"] .gear-item { background: rgba(245,158,11,0.03); }
+    .gear-group[data-cat="essentials"] .gear-item:hover { background: rgba(245,158,11,0.06); }
+    .gear-group[data-cat="other"] .gear-item { background: rgba(148,163,184,0.03); }
+    .gear-group[data-cat="other"] .gear-item:hover { background: rgba(148,163,184,0.06); }
     .group-header:hover { background: rgba(255,255,255,0.03); }
     .group-header .label {
       font-family: 'Outfit', sans-serif;
@@ -423,6 +497,7 @@
       background: rgba(255,255,255,0.03); color: var(--text-tertiary);
       cursor: pointer; transition: all 0.15s;
       border: 1px solid rgba(255,255,255,0.04);
+      font-family: inherit; line-height: 1.4;
     }
     .group-header .right .pack-btn:hover { background: rgba(16,185,129,0.10); color: var(--success); border-color: rgba(16,185,129,0.15); }
     .group-header .right .add-icon {
@@ -430,6 +505,7 @@
       cursor: pointer; transition: all 0.15s;
       width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
       border-radius: 5px;
+      background: none; border: none; padding: 0; font-family: inherit; line-height: 1;
     }
     .group-header .right .add-icon:hover { color: var(--accent); background: rgba(6,182,212,0.08); }
     .group-header .right .chevron {
@@ -443,23 +519,59 @@
     .gear-group.collapsed .group-body { display: none; }
 
     /* ── Individual item ────────────────────────── */
+    /* Fixed-column grid (user): strip | thumb | checkbox | name/sub
+       (flexible) | worn | weight | actions | CTA. Rows that lack a column
+       (non-wearable items have no worn pill) keep the track empty via
+       explicit grid-column, so names, pills, weights and actions line up
+       vertically across the whole pack. */
     .gear-item {
-      display: flex;
+      display: grid;
+      grid-template-columns: 3px 28px 20px minmax(0,1fr) 56px 46px 86px auto;
       align-items: center;
-      gap: 10px;
+      column-gap: 10px;
+      row-gap: 4px;
       padding: 7px 12px;
+      min-height: 38px;
       margin: 1px 4px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       transition: all 0.15s ease;
       position: relative;
     }
+    .gear-item .layer-strip { grid-column: 1; }
+    .gear-item .thumb { grid-column: 2; }
+    .gear-item .cb { grid-column: 3; }
+    .gear-item .info { grid-column: 4; min-width: 0; }
+    .gear-item .worn-toggle { grid-column: 5; width: 100%; display: inline-flex; align-items: center; justify-content: center; }
+    .gear-item .weight { grid-column: 6; justify-self: end; }
+    .gear-item .detail-hover { position: absolute; }
+    .gear-item .row-more {
+      grid-column: 8; justify-self: end; align-self: center;
+      width: 26px; height: 26px; border-radius: 7px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: var(--text-tertiary);
+      font-size: 13px; font-weight: 800; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; opacity: 0.55;
+      transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .gear-item:hover .row-more,
+    .gear-item .row-more:focus-visible { opacity: 1; color: var(--text-secondary); border-color: rgba(255,255,255,0.22); }
+    .gear-item .row-more:hover { background: rgba(6,182,212,0.12); color: var(--accent); border-color: rgba(6,182,212,0.30); }
+    .gear-item.popover-open .row-more { opacity: 1; background: rgba(6,182,212,0.16); color: var(--accent); border-color: rgba(6,182,212,0.4); }
+    .gear-item.popover-open .detail-hover { display: block; }
+    @media (max-width: 520px) {
+      .gear-item { grid-template-columns: 3px 28px 20px minmax(0,1fr) 52px 42px 80px auto; column-gap: 7px; padding: 7px 8px; }
+    }
     .gear-item:hover {
       background: rgba(6,182,212,0.04);
     }
     .gear-item:active {
       background: rgba(6,182,212,0.06);
-      transform: scale(0.995);
+      /* No transform here: scaling the row mid-press shifts the hover popover
+         ~1px out from under the cursor, so mouseup misses the button and the
+         click is lost (or lands on the row and toggles the checkbox). */
     }
 
     /* Left color strip */
@@ -481,6 +593,21 @@
     .layer-strip.tent { background: #d8b4fe; }
     .layer-strip.accessory { background: #7dd3fc; }
     .layer-strip.cook { background: #f472b6; }
+    .layer-strip.companion { background: #5eead4; }
+    /* Sub label takes the subcategory (layer) color — the strip and its text
+       share the same hue so each subcategory reads at a glance. */
+    .gear-item .layer-strip.active ~ .info .sub { color: #fdba74; }
+    .gear-item .layer-strip.insulation ~ .info .sub { color: #fca5a5; }
+    .gear-item .layer-strip.shell ~ .info .sub { color: #93c5fd; }
+    .gear-item .layer-strip.bottom ~ .info .sub { color: #6ee7b7; }
+    .gear-item .layer-strip.shoes ~ .info .sub { color: #fcd34d; }
+    .gear-item .layer-strip.socks ~ .info .sub { color: #c4b5fd; }
+    .gear-item .layer-strip.pad ~ .info .sub { color: #67e8f9; }
+    .gear-item .layer-strip.bag ~ .info .sub { color: #fdba74; }
+    .gear-item .layer-strip.tent ~ .info .sub { color: #d8b4fe; }
+    .gear-item .layer-strip.accessory ~ .info .sub { color: #7dd3fc; }
+    .gear-item .layer-strip.cook ~ .info .sub { color: #f472b6; }
+    .gear-item .layer-strip.companion ~ .info .sub { color: #5eead4; }
 
     /* Item thumbnail/icon */
     .gear-item .thumb {
@@ -580,45 +707,30 @@
       color: #94a3b8;
     }
 
-    /* Row action buttons */
-    .gear-item .row-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      opacity: 0;
-      transition: opacity 0.15s;
-      flex-shrink: 0;
-    }
-    .gear-item:hover .row-actions,
-    .gear-item:focus-within .row-actions { opacity: 1; }
-
-    @media (hover: none) {
-      .gear-item .row-actions { opacity: 0.75; }
-    }
-
-    .gear-item .row-actions button {
-      width: 26px; height: 26px; border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.06);
-      background: rgba(255,255,255,0.04);
-      color: var(--text-tertiary);
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px;
-      transition: all 0.15s;
-    }
-    .gear-item .row-actions button:hover { background: rgba(255,255,255,0.1); color: var(--text); }
-    .gear-item .row-actions .ra-detail:hover { background: rgba(6,182,212,0.12); color: var(--accent); border-color: rgba(6,182,212,0.2); }
-    .gear-item .row-actions .ra-swap:hover { background: rgba(245,158,11,0.12); color: var(--warning); border-color: rgba(245,158,11,0.2); }
-    .gear-item .row-actions .ra-delete:hover { background: rgba(239,68,68,0.10); color: #fca5a5; border-color: rgba(239,68,68,0.15); }
-
     /* Badge */
     .badge {
       font-size: 7.5px; font-weight: 800; letter-spacing: 0.3px;
       padding: 2px 6px; border-radius: 4px;
       flex-shrink: 0;
     }
+    /* Three-tier badges + row tints (real-app parity): red ⚠ MUST, yellow
+       ✦ RECOMMENDED, purple NOT IN CLOSET. Each row carries the same tint +
+       border as its badge. NOT-IN-CLOSET rows are dashed; they render as
+       recommendations at the TOP of their category group. */
     .badge.must { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.15); }
-    .badge.auto { background: rgba(6,182,212,0.10); color: #67e8f9; border: 1px solid rgba(6,182,212,0.12); }
+    .badge.rec { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.25); }
+    .badge.missing { background: rgba(168,85,247,0.15); color: #c4b5fd; border: 1px solid rgba(168,85,247,0.35); }
+
+    .gear-group .gear-item.tier-must { background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--radius-sm); }
+    .gear-group .gear-item.tier-must:hover { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.45); }
+    .gear-group .gear-item.tier-rec { background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius-sm); }
+    .gear-group .gear-item.tier-rec:hover { background: rgba(245,158,11,0.10); border-color: rgba(245,158,11,0.45); }
+    .gear-group .gear-item.tier-missing { background: rgba(168,85,247,0.06); border: 1px dashed rgba(168,85,247,0.35); border-radius: var(--radius-sm); }
+    .gear-group .gear-item.tier-missing:hover { background: rgba(168,85,247,0.12); border-color: rgba(168,85,247,0.55); }
+
+    /* NOT-IN-CLOSET rows: static worn hint only; Swap / Add to Closet live
+       in the hover popover. The checkbox packs the ghost directly. */
+    .gear-item .worn-hint { cursor: default; pointer-events: none; }
 
     /* Pin row */
     .pin-row {
@@ -638,25 +750,28 @@
     .detail-hover {
       display: none;
       position: absolute;
-      right: 10px;
-      top: 100%;
+      right: 4px;
+      /* Overlap the row's bottom edge (top: 100% would leave a dead band
+         where :hover dies before the cursor reaches the popover). The popover
+         is a descendant, so hovering it keeps .gear-item:hover alive. */
+      top: calc(100% - 12px);
       width: 250px;
-      background: #131d2f;
-      border: 1px solid rgba(255,255,255,0.12);
+      max-width: min(250px, calc(100vw - 24px));
+      background: #0f172a; /* solid — no translucency, no backdrop blur */
+      border: 1px solid rgba(255,255,255,0.18);
       border-radius: var(--radius);
       padding: 12px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.7), 0 0 16px rgba(6,182,212,0.15);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.7);
       z-index: 999;
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
     }
-    .gear-item:hover .detail-hover { display: block; }
+    .gear-item:hover .detail-hover,
+    .gear-item:focus-within .detail-hover { display: block; }
     .detail-hover .dt { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
     .detail-hover .dm { font-size: 10px; color: var(--text-secondary); line-height: 1.5; }
     .detail-hover .dla { display: flex; gap: 6px; margin-top: 8px; }
     .detail-hover .dla button {
-      flex: 1; padding: 5px 8px; border-radius: 6px;
-      font-size: 8.5px; font-weight: 800; text-transform: uppercase;
+      flex: 1; padding: 7px 8px; border-radius: 6px;
+      font-size: 9px; font-weight: 800; text-transform: uppercase;
       letter-spacing: 0.3px; cursor: pointer; border: none;
       transition: filter 0.15s;
     }
@@ -664,70 +779,152 @@
     .detail-hover .dla .swap:hover { filter: brightness(1.3); }
     .detail-hover .dla .unpin { background: rgba(239,68,68,0.08); color: #fca5a5; }
     .detail-hover .dla .unpin:hover { filter: brightness(1.3); }
+    .detail-hover .dla .add { background: rgba(52,211,153,0.10); color: #6ee7b7; }
+    .detail-hover .dla .add:hover { filter: brightness(1.3); }
+    .detail-hover .dla .edit { background: rgba(96,165,250,0.10); color: #93c5fd; }
+    .detail-hover .dla .edit:hover { filter: brightness(1.3); }
 
-    /* ── Fast Swap Floating Drawer ──────────────── */
-    .swap-drawer-overlay {
+    /* ═══════════ Gear Picker — Swap mode (card overlay) ═══════════
+       One component, three modes: 🔄 Swap (this overlay) · ➕ Add (quick-add
+       bar) · ⚙️ Tune (shared picker in the Gear Logic Manager). The table is
+       the Logic-Tuner UX (search, sort, temp badges, 🪶 lightest, ✨ magic)
+       plus the Swap-Drawer Delta column — computed live vs the packed item. */
+    .gp-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.6);
+      background: rgba(4,7,13,0.66);
       backdrop-filter: blur(6px);
       z-index: 2000;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 18px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease;
     }
-    .swap-drawer-overlay.active {
+    .gp-overlay.active {
       opacity: 1;
       pointer-events: auto;
     }
-    .swap-drawer {
-      background: #0f1629;
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: var(--radius-lg);
-      padding: 18px;
-      max-width: 420px;
-      width: 90%;
+    .gp-picker {
+      width: min(720px, 100%);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(160deg, #181c2e, #111420);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
       box-shadow: 0 24px 60px rgba(0,0,0,0.8), 0 0 30px rgba(6,182,212,0.15);
+      overflow: hidden;
     }
-    .swap-drawer .sd-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
+    .gp-picker .gp-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px 12px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(155,89,182,0.07));
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
     }
-    .swap-drawer .sd-header h3 {
-      font-family: 'Outfit', sans-serif;
-      font-size: 14px;
-      font-weight: 850;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
+    .gp-picker .gp-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .gp-head-ico { width: 40px; height: 40px; flex-shrink: 0; border-radius: 11px; background: rgba(6,182,212,0.16); border: 1px solid rgba(6,182,212,0.32); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .gp-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase; }
+    .gp-title-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap; }
+    .gp-pill { background: linear-gradient(135deg, var(--accent), hsl(220, 80%, 65%)); color: #fff; font-size: 8.5px; font-weight: 900; letter-spacing: 1px; padding: 2px 8px; border-radius: 100px; text-transform: uppercase; }
+    .gp-pill.ghost { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--text-secondary); }
+    .gp-close { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #9aa7bd; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+    .gp-close:hover { background: rgba(231,76,60,0.2); border-color: rgba(231,76,60,0.4); color: #ff7675; }
+
+    .gp-body { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+
+    .gp-compare { display: grid; grid-template-columns: 1fr 58px 1fr; align-items: stretch; gap: 8px; }
+    .gp-cc { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .gp-cc.picked { border-color: rgba(16,185,129,0.55); box-shadow: 0 0 0 1px rgba(16,185,129,0.25), 0 0 16px rgba(16,185,129,0.12); }
+    .gp-cc-ico { width: 34px; height: 34px; flex-shrink: 0; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+    .gp-cc-txt { min-width: 0; }
+    .gp-cc-lbl { font-size: 8.5px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: var(--text-tertiary); }
+    .gp-cc-val { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .gp-cc-val.ph { color: var(--text-tertiary); font-weight: 500; font-style: italic; }
+    .gp-cc-meta { font-size: 9px; color: var(--text-tertiary); margin-top: 2px; }
+    .gp-delta {
+      align-self: center; justify-self: center; text-align: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+      padding: 5px 8px; border-radius: 8px; white-space: nowrap; line-height: 1.2;
     }
-    .swap-drawer .sd-close {
-      background: none; border: none; color: var(--text-tertiary); font-size: 16px; cursor: pointer;
+    .gp-delta .d-sub { display: block; font-size: 7.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 2px; }
+    .gp-delta.saved { color: var(--success); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); }
+    .gp-delta.heavier { color: var(--warning); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); }
+    .gp-delta.neutral { color: var(--text-tertiary); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
+
+    .gp-search { display: flex; gap: 8px; align-items: center; }
+    .gp-search-wrap { flex: 1; position: relative; }
+    .gp-search-ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13px; pointer-events: none; opacity: 0.75; }
+    .gp-search-input {
+      width: 100%; height: 38px; box-sizing: border-box; padding: 0 84px 0 33px; margin: 0;
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+      color: var(--text); font-family: 'Inter', sans-serif; font-size: 12px; outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .swap-option {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: rgba(255,255,255,0.02);
-      border: 1px solid rgba(255,255,255,0.05);
-      margin-bottom: 8px;
-      cursor: pointer;
-      transition: all 0.15s;
+    .gp-search-input::placeholder { color: var(--text-tertiary); }
+    .gp-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--cyan-glow); }
+
+    /* ── Keyboard focus ring (a11y) ─────────────── */
+    :focus-visible {
+      outline: 2px solid rgba(6,182,212,0.85);
+      outline-offset: 2px;
+      border-radius: 4px;
     }
-    .swap-option:hover {
-      background: rgba(6,182,212,0.08);
-      border-color: rgba(6,182,212,0.25);
-    }
-    .swap-option .so-name { font-size: 12px; font-weight: 600; }
-    .swap-option .so-delta { font-size: 10px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
-    .swap-option .so-delta.saved { color: var(--success); }
-    .swap-option .so-delta.heavier { color: var(--warning); }
+    .gp-clear { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.07); border: none; color: var(--text-tertiary); cursor: pointer; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; font-family: inherit; }
+    .gp-clear:hover { color: var(--text); background: rgba(255,255,255,0.14); }
+    .gp-magic { width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; font-size: 14px; cursor: pointer; border: 1px solid rgba(245,158,11,0.35); background: rgba(245,158,11,0.12); color: var(--warning); display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+    .gp-magic:hover { background: rgba(245,158,11,0.22); transform: translateY(-1px); }
+
+    .gp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .gp-chip { font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 100px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: var(--text-secondary); font-family: inherit; transition: all 0.13s; }
+    .gp-chip:hover { border-color: rgba(255,255,255,0.22); color: var(--text); }
+    .gp-chip.on { background: var(--cyan-soft); border-color: rgba(6,182,212,0.45); color: var(--accent); }
+
+    .gp-list { max-height: 240px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; background: rgba(8,12,20,0.35); }
+    .gp-table { width: 100%; border-collapse: collapse; }
+    .gp-table thead th { position: sticky; top: 0; z-index: 2; background: #141a2c; text-align: left; font-size: 8.5px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: var(--text-tertiary); padding: 8px 11px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .gp-table thead th .gp-sort { background: none; border: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; padding: 0; text-transform: inherit; }
+    .gp-table thead th .gp-sort:hover { color: var(--text-secondary); }
+    .gp-sort-ind { opacity: 0.55; font-size: 8px; }
+    .gp-row { cursor: pointer; transition: background 0.12s ease; }
+    .gp-row:hover { background: rgba(6,182,212,0.06); }
+    .gp-row.picked { background: rgba(16,185,129,0.10); box-shadow: inset 3px 0 0 var(--success); }
+    .gp-row.dim { opacity: 0.45; }
+    .gp-row td { padding: 7px 11px; border-bottom: 1px solid rgba(255,255,255,0.045); vertical-align: middle; }
+    .gp-row:last-child td { border-bottom: none; }
+    .gp-cell-item { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .gp-cell-item .thumb { width: 28px; height: 28px; flex-shrink: 0; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+    .gp-cell-item .nm { min-width: 0; }
+    .gp-cell-item .brand { font-size: 8.5px; color: var(--text-tertiary); font-weight: 600; }
+    .gp-cell-item .name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+    .gp-micro { font-size: 7px; font-weight: 800; letter-spacing: 0.3px; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
+    .gp-micro.packed { background: rgba(6,182,212,0.14); color: var(--accent); border: 1px solid rgba(6,182,212,0.3); }
+    .gp-micro.best { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.35); }
+    .gp-cell-cat { font-size: 10px; color: var(--text-secondary); text-transform: capitalize; white-space: nowrap; }
+    .gp-cell-temp { text-align: center; }
+    .gp-temp { font-size: 8.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; white-space: nowrap; display: inline-block; }
+    .gp-cell-wt { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+    .gp-cell-wt .feather { margin-right: 3px; font-size: 10px; }
+    .gp-cell-delta { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; white-space: nowrap; }
+    .gp-cell-delta.saved { color: var(--success); }
+    .gp-cell-delta.heavier { color: var(--warning); }
+    .gp-cell-delta.neutral { color: var(--text-tertiary); }
+    .gp-cell-delta .d-arrow { font-size: 8px; }
+    .gp-empty { padding: 22px 14px; text-align: center; font-size: 11px; color: var(--text-tertiary); }
+
+    .gp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    .gp-foot-hint { font-size: 9.5px; color: var(--text-tertiary); }
+    .gp-btn { padding: 8px 16px; border-radius: 9px; font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease; text-transform: uppercase; }
+    .gp-btn.cancel { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); color: var(--text-secondary); }
+    .gp-btn.cancel:hover { background: rgba(255,255,255,0.11); color: var(--text); }
+    .gp-btn.primary { background: linear-gradient(135deg, #10b981, #059669); border-color: rgba(16,185,129,0.5); color: #fff; box-shadow: 0 0 16px rgba(16,185,129,0.25); }
+    .gp-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 0 22px rgba(16,185,129,0.4); }
+    .gp-btn.primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+
 
     /* ═══════════ SIDE PANEL (Sticky) ═══════════ */
     .side-panel {
@@ -786,7 +983,19 @@
       font-size: 10px; line-height: 1.5; display: flex; gap: 8px;
     }
 
-    /* ── Category weight distribution ───────────── */
+    /* Ghost-packed warning in the Weight Breakdown card — NOT-IN-CLOSET items
+       packed via their checkbox exist only in the pack, not the closet. */
+    .ghost-warn {
+      margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.30);
+      font-size: 10px; line-height: 1.5; display: flex; gap: 8px; align-items: flex-start;
+      color: var(--text-secondary);
+    }
+    .ghost-warn .ghost-warn-ico { font-size: 12px; flex-shrink: 0; line-height: 1.3; }
+    .ghost-warn strong { color: var(--warning); font-weight: 800; }
+
+    /* ── Category weight distribution (reskin: bar = weight share, matches
+          the % next to it; packed progress lives in the cs-count chip) ── */
     .cat-summary {
       display: flex; flex-direction: column; gap: 10px;
     }
@@ -797,17 +1006,29 @@
       display: flex; align-items: center; justify-content: space-between; font-size: 10px;
     }
     .cat-summary .cs-row-meta .cs-cat-name { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
-    .cat-summary .cs-row-meta .cs-cat-wt { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text-secondary); }
-    .cat-summary .cs-row .cs-bar {
-      height: 5px;
-      background: rgba(255,255,255,0.03);
+    .cat-summary .cs-row-meta .cs-count {
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.3px; color: var(--text-tertiary);
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06);
+      padding: 1px 7px; border-radius: 99px;
+    }
+    .cat-summary .cs-row-meta .cs-count.done { color: var(--success); background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.22); }
+    .cat-summary .cs-bar-wrap {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .cat-summary .cs-bar-wrap .cs-bar {
+      flex: 1; height: 6px;
+      background: rgba(255,255,255,0.04);
       border-radius: 99px;
       position: relative; overflow: hidden;
     }
-    .cat-summary .cs-row .cs-bar .cs-fill {
+    .cat-summary .cs-bar-wrap .cs-bar .cs-fill {
       position: absolute; left: 0; top: 0; height: 100%;
       border-radius: 99px;
       transition: width 0.3s ease;
+    }
+    .cat-summary .cs-bar-wrap .cs-cat-wt {
+      font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700;
+      color: var(--text-secondary); flex-shrink: 0; min-width: 70px; text-align: right;
     }
 
     .legend {
@@ -879,36 +1100,87 @@
 </head>
 <body>
 
-<!-- Fast Swap Modal Overlay -->
-<div class="swap-drawer-overlay" id="swapModal">
-  <div class="swap-drawer">
-    <div class="sd-header">
-      <h3>🔄 Swap Item Alternative</h3>
-      <button class="sd-close" id="swapClose">✕</button>
-    </div>
-    <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:12px;">
-      Replace <strong id="swapSourceItem" style="color:var(--text);">Tarptent ProTrail (820g)</strong> with closet gear:
-    </div>
-    <div class="swap-option" data-swap-name="DCF Flat Tarp + Bivy" data-swap-wt="280g">
-      <div>
-        <div class="so-name">DCF Flat Tarp + Bivy</div>
-        <div style="font-size:9.5px;color:var(--text-tertiary);">Shelter · Ultralight modular</div>
+<!-- ═══════ Gear Picker — Swap mode (card overlay) ═══════
+     One component, three modes: 🔄 Swap (this overlay) · ➕ Add (quick-add bar)
+     · ⚙️ Tune (shared picker in the Gear Logic Manager). The table is the
+     Logic-Tuner UX (search, sort, temp badges, 🪶 lightest, ✨ magic) plus the
+     Swap-Drawer Delta column, computed live against the packed item. -->
+<div class="gp-overlay" id="swapModal" role="dialog" aria-modal="true" aria-labelledby="gpTitle">
+  <div class="gp-picker">
+    <div class="gp-head">
+      <div class="gp-head-left">
+        <span class="gp-head-ico">🔄</span>
+        <div>
+          <div class="gp-title" id="gpTitle">Swap Item</div>
+          <div class="gp-title-sub">
+            <span class="gp-pill" id="gpModePill">GEAR PICKER · SWAP</span>
+            <span class="gp-pill ghost" id="gpContextPill">SAME CATEGORY · 0–5°C · HIKING</span>
+          </div>
+        </div>
       </div>
-      <div class="so-delta saved">-540g saved</div>
+      <button class="gp-close" id="swapClose" aria-label="Close">✕</button>
     </div>
-    <div class="swap-option" data-swap-name="Durston X-Mid Pro 1" data-swap-wt="495g">
-      <div>
-        <div class="so-name">Durston X-Mid Pro 1</div>
-        <div style="font-size:9.5px;color:var(--text-tertiary);">Shelter · Full double wall</div>
+
+    <div class="gp-body">
+      <!-- Compare: Current → delta → Selected -->
+      <div class="gp-compare">
+        <div class="gp-cc">
+          <span class="gp-cc-ico" id="curIco">⛺</span>
+          <div class="gp-cc-txt">
+            <div class="gp-cc-lbl">Current</div>
+            <div class="gp-cc-val" id="curVal">Tarptent ProTrail</div>
+            <div class="gp-cc-meta" id="curMeta">820 g · Packed</div>
+          </div>
+        </div>
+        <div class="gp-delta neutral" id="deltaBadge"><span class="d-sub">Delta</span><span id="deltaVal">—</span></div>
+        <div class="gp-cc picked" id="selCard">
+          <span class="gp-cc-ico" id="selIco">🤔</span>
+          <div class="gp-cc-txt">
+            <div class="gp-cc-lbl">Selected</div>
+            <div class="gp-cc-val ph" id="selVal">—</div>
+            <div class="gp-cc-meta" id="selMeta">Pick an item below…</div>
+          </div>
+        </div>
       </div>
-      <div class="so-delta saved">-325g saved</div>
-    </div>
-    <div class="swap-option" data-swap-name="MSR Hubba Hubba 2P" data-swap-wt="1300g">
-      <div>
-        <div class="so-name">MSR Hubba Hubba 2P</div>
-        <div style="font-size:9.5px;color:var(--text-tertiary);">Shelter · Freestanding comfort</div>
+
+      <!-- Search (same matcher as the quick-add bar) + magic -->
+      <div class="gp-search">
+        <div class="gp-search-wrap">
+          <span class="gp-search-ico">🔍</span>
+          <input type="text" class="gp-search-input" id="gpSearch" placeholder="Search your gear closet — name, brand, category…" autocomplete="off" />
+          <button class="gp-clear" id="gpClear" hidden>✕ Clear</button>
+        </div>
+        <button class="gp-magic" id="gpMagic" title="Auto-select lightest item" aria-label="Auto-select lightest item">✨</button>
       </div>
-      <div class="so-delta heavier">+480g heavier</div>
+
+      <div class="gp-chips">
+        <button class="gp-chip on" id="chipCat">📦 Same category</button>
+        <button class="gp-chip" id="chipPacked">🔎 Show already-packed</button>
+      </div>
+
+      <div class="gp-list">
+        <table class="gp-table">
+          <thead>
+            <tr>
+              <th style="width:auto;"><button class="gp-sort" data-sort="name">Item <span class="gp-sort-ind">⇅</span></button></th>
+              <th style="width:96px;"><button class="gp-sort" data-sort="category">Category <span class="gp-sort-ind">⇅</span></button></th>
+              <th style="width:98px; text-align:center;">Temp</th>
+              <th style="width:84px; text-align:right;"><button class="gp-sort" data-sort="weight">Weight <span class="gp-sort-ind">⇅</span></button></th>
+              <th style="width:96px; text-align:right;"><button class="gp-sort" data-sort="delta">Delta <span class="gp-sort-ind">⇅</span></button></th>
+            </tr>
+          </thead>
+          <tbody id="gpTbody"></tbody>
+        </table>
+        <div class="gp-empty" id="gpEmpty" hidden>No matches — keep typing, or the item isn't in your closet.</div>
+      </div>
+
+      <div class="gp-foot">
+        <div class="gp-foot-hint" id="gpBest">🪶 = lightest · best swap saves the most weight</div>
+        <div>
+          <button class="gp-btn cancel" id="gpCancel">Cancel</button>
+          <button class="gp-btn primary" id="gpApply" disabled>Replace item</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -944,11 +1216,29 @@
         <div class="main-header">
           <div class="left">
             <h2>🎒 Gear Pack</h2>
-            <span class="packed-badge" id="packedBadgeA">9 / 14 packed</span>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="action-btn btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
-            <button class="action-btn btn-auto-balance">⚖ Auto-balance</button>
+            <div class="strategy-wrap">
+              <button class="action-btn strategy-trigger" title="Pack strategy" aria-haspopup="true" aria-expanded="false">⋯</button>
+              <div class="strategy-menu" role="menu" hidden>
+                <button type="button" class="strategy-item active" role="menuitemradio" aria-checked="true" data-strategy="balanced">
+                  <span class="s-ico">⚖️</span>
+                  <span class="s-txt"><strong>Balanced</strong><span class="s-desc">Pack must + recommended gear</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+                <button type="button" class="strategy-item" role="menuitemradio" aria-checked="false" data-strategy="ultralight">
+                  <span class="s-ico">🪶</span>
+                  <span class="s-txt"><strong>Ultralight</strong><span class="s-desc">Pack &amp; swap to the lightest alternatives</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+                <button type="button" class="strategy-item" role="menuitemradio" aria-checked="false" data-strategy="manual">
+                  <span class="s-ico">📋</span>
+                  <span class="s-txt"><strong>Manual (none)</strong><span class="s-desc">No auto-packing — you decide</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -973,126 +1263,101 @@
         <!-- Progress -->
         <div class="progress-section">
           <div class="track">
-            <div class="fill" id="progressFillA" style="width:64%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+            <div class="fill" id="progressFillA" style="width:63%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
           </div>
-          <div class="count" id="progressCountA">9<span class="sep">/</span><span class="total">14</span></div>
+          <div class="count" id="progressCountA">17<span class="sep">/</span><span class="total">27</span></div>
         </div>
 
         <!-- Quick Add Search -->
         <div class="quick-add-bar" id="quickAddBar">
           <span class="qa-icon" aria-hidden="true">🔍</span>
-          <input type="text" id="quickAddInput" placeholder="Quick add from gear closet…" autocomplete="off" />
+          <input type="text" id="quickAddInput" placeholder="Quick add from gear closet…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="quickAddResults" aria-autocomplete="list" />
           <button type="button" class="qa-clear" id="quickAddClear" hidden>✕</button>
-          <div class="quick-add-results" id="quickAddResults" hidden>
-            <div class="qa-result" data-qa-name="Down jacket" data-qa-cat="Clothing · Insulation" data-qa-wt="280g" data-qa-icon="🧥">
-              <span class="qa-ico" aria-hidden="true">🧥</span>
-              <span class="qa-info"><strong>Down jacket</strong><span class="qa-cat">Clothing · Insulation</span></span>
-              <span class="qa-wt">280g</span>
-              <button type="button" class="qa-btn">＋ Add</button>
-            </div>
-            <div class="qa-result" data-qa-name="Trekking poles" data-qa-cat="Accessory · Hiking" data-qa-wt="420g" data-qa-icon="🦯">
-              <span class="qa-ico" aria-hidden="true">🦯</span>
-              <span class="qa-info"><strong>Trekking poles</strong><span class="qa-cat">Accessory · Hiking</span></span>
-              <span class="qa-wt">420g</span>
-              <button type="button" class="qa-btn">＋ Add</button>
-            </div>
-            <div class="qa-result" data-qa-name="Water filter" data-qa-cat="Cook & Hydration · Water" data-qa-wt="45g" data-qa-icon="🧪">
-              <span class="qa-ico" aria-hidden="true">🧪</span>
-              <span class="qa-info"><strong>Water filter</strong><span class="qa-cat">Cook & Hydration · Water</span></span>
-              <span class="qa-wt">45g</span>
-              <button type="button" class="qa-btn">＋ Add</button>
-            </div>
-            <div class="qa-result" data-qa-name="Headlamp" data-qa-cat="Electronics · Light" data-qa-wt="72g" data-qa-icon="🔦">
-              <span class="qa-ico" aria-hidden="true">🔦</span>
-              <span class="qa-info"><strong>Headlamp</strong><span class="qa-cat">Electronics · Light</span></span>
-              <span class="qa-wt">72g</span>
-              <button type="button" class="qa-btn">＋ Add</button>
-            </div>
-            <div class="qa-result" data-qa-name="First aid kit" data-qa-cat="Safety · Medical" data-qa-wt="110g" data-qa-icon="🩹">
-              <span class="qa-ico" aria-hidden="true">🩹</span>
-              <span class="qa-info"><strong>First aid kit</strong><span class="qa-cat">Safety · Medical</span></span>
-              <span class="qa-wt">110g</span>
-              <button type="button" class="qa-btn">＋ Add</button>
-            </div>
+          <div class="quick-add-results" id="quickAddResults" role="listbox" aria-label="Gear closet results" hidden>
+            <!-- Rows are rendered by JS from the shared GP_CLOSET catalog:
+                 empty focus → recommended-for-trip items (✦ RECOMMENDED badge);
+                 already-packed items are never repeated; if the item's
+                 subcategory is already in the pack → 🔄 Swap + live delta. -->
             <div class="qa-empty" hidden>No matching items in your gear closet.</div>
           </div>
         </div>
 
         <!-- ── 🧥 Clothing ── -->
         <div class="gear-group" data-cat="clothing">
-          <div class="group-header">
-            <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">6 items</span></span>
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">8 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
           <div class="group-body">
+            <!-- Subcategories in canonical order: Active → Insulation → Shell
+                 → Bottom → Socks → Footwear → Gloves/Beanie (-4°C recs). -->
             <div class="gear-item checked is-worn">
               <span class="layer-strip active"></span>
               <span class="thumb">👕</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Sun hoody</span>
-                <span class="sub">Active layer · Baselayer</span>
+                <span class="sub">Active layer</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
               <span class="weight">150g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
               <div class="detail-hover">
                 <div class="dt">Sun hoody</div>
-                <div class="dm">🧥 Active layer · Baselayer<br>⚖️ 150g · 🏷️ Patagonia Capilene</div>
+                <div class="dm">⚖️ 150g · 🏷️ Patagonia Capilene</div>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
-                  <button class="unpin">✕ Unpin</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
                 </div>
               </div>
             </div>
 
-            <div class="gear-item checked">
+            <div class="gear-item checked tier-must">
               <span class="layer-strip insulation"></span>
               <span class="thumb">🧥</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Puffy — Patagonia DAS <span class="badge must">⚠ MUST</span></span>
-                <span class="sub">Insulation layer · Static</span>
+                <span class="sub">Insulation</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
               <span class="weight">285g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
               <div class="detail-hover">
                 <div class="dt">Patagonia DAS</div>
-                <div class="dm">🧥 Insulation · Static layer<br>⚖️ 285g · 🏷️ Patagonia<br>🌡️ Auto-flagged for -4°C</div>
+                <div class="dm">⚖️ 285g · 🏷️ Patagonia<br>🌡️ Auto-flagged for -4°C</div>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
-                  <button class="unpin">✕ Unpin</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
                 </div>
               </div>
             </div>
 
-            <div class="gear-item checked">
+            <div class="gear-item checked tier-rec">
               <span class="layer-strip shell"></span>
               <span class="thumb">🧥</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
-                <span class="name">Rain shell <span class="badge auto">⚡ AUTO</span></span>
-                <span class="sub">Shell layer · Weather protection</span>
+                <span class="name">Rain shell <span class="badge rec">✦ RECOMMENDED</span></span>
+                <span class="sub">Shell</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
               <span class="weight">180g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
+
+              <div class="detail-hover">
+                <div class="dt">Rain shell</div>
+                <div class="dm">⚖️ 180g<br>🌡️ Auto-flagged for -4°C</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
+                </div>
               </div>
             </div>
 
@@ -1102,32 +1367,11 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Hiking pants</span>
-                <span class="sub">Bottom layer · Legs</span>
+                <span class="sub">Bottom</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
               <span class="weight">220g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
-            </div>
 
-            <div class="gear-item">
-              <span class="layer-strip shoes"></span>
-              <span class="thumb">🥾</span>
-              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
-              <div class="info">
-                <span class="name">Microspikes <span class="badge auto">⚡ AUTO</span></span>
-                <span class="sub">Footwear · Traction</span>
-              </div>
-              <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
-              <span class="weight">220g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
             </div>
 
             <div class="gear-item is-worn">
@@ -1136,14 +1380,145 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Merino socks</span>
-                <span class="sub">Socks · Feet</span>
+                <span class="sub">Socks</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
               <span class="weight">65g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
+
+            </div>
+
+            <div class="gear-item tier-rec">
+              <span class="layer-strip shoes"></span>
+              <span class="thumb">🥾</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Microspikes <span class="badge rec">✦ RECOMMENDED</span></span>
+                <span class="sub">Footwear</span>
+              </div>
+              <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
+              <span class="weight">220g</span>
+
+              <div class="detail-hover">
+                <div class="dt">Microspikes</div>
+                <div class="dm">⚖️ 220g · 🏷️ Kahtoola<br>❄️ Traction — snow/ice flagged</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- NOT-IN-CLOSET recs (real-app parity): -4°C triggers gloves +
+                 beanie. Unowned → purple dashed row, ghost-pack checkbox,
+                 worn hint, 🔄 swap, + Add to Closet. -->
+            <div class="gear-item tier-missing" data-gp-missing="Gloves (liner / mitts)">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🧤</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0" title="Pack Gloves — not in closet"></div>
+              <div class="info">
+                <span class="name">Gloves (liner / mitts) <span class="badge missing">NOT IN CLOSET</span></span>
+                <span class="sub">Gloves</span>
+              </div>
+              <span class="worn-toggle is-worn worn-hint" title="Worn on body" aria-hidden="true">👕 Worn</span>
+              <span class="weight">~60g</span>
+
+              <div class="detail-hover">
+                <div class="dt">Gloves (liner / mitts)</div>
+                <div class="dm">⚖️ ~60g typical<br>Not in your closet</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="add">➕ Add to Closet</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="gear-item tier-missing" data-gp-missing="Warm hat / beanie">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🧢</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0" title="Pack Warm hat — not in closet"></div>
+              <div class="info">
+                <span class="name">Warm hat / beanie <span class="badge missing">NOT IN CLOSET</span></span>
+                <span class="sub">Beanie</span>
+              </div>
+              <span class="worn-toggle is-worn worn-hint" title="Worn on body" aria-hidden="true">👕 Worn</span>
+              <span class="weight">~50g</span>
+
+              <div class="detail-hover">
+                <div class="dt">Warm hat / beanie</div>
+                <div class="dm">⚖️ ~50g typical<br>Not in your closet</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="add">➕ Add to Closet</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 🐕 Companion ── -->
+        <div class="gear-group" data-cat="companion">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🐕</span>Companion<span class="g-count">4 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🦴</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Dog food (3 days)</span>
+                <span class="sub">Food</span>
+              </div>
+              <span class="weight">900g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🥣</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Collapsible bowl</span>
+                <span class="sub">Bowl</span>
+              </div>
+              <span class="weight">45g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🛏️</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Dog sleeping pad</span>
+                <span class="sub">Sleep</span>
+              </div>
+              <span class="weight">120g</span>
+
+            </div>
+            <div class="gear-item tier-rec">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🧥</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Dog jacket <span class="badge rec">✦ RECOMMENDED</span></span>
+                <span class="sub">Insulation</span>
+              </div>
+              <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
+              <span class="weight">180g</span>
+
+              <div class="detail-hover">
+                <div class="dt">Dog jacket</div>
+                <div class="dm">⚖️ 180g<br>🐕 Companion · flagged for -4°C</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1151,11 +1526,11 @@
 
         <!-- ── 🛌 Sleep (3 items, 2 packed) ── -->
         <div class="gear-group" data-cat="sleep">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">🛌</span>Sleep<span class="g-count">3 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1166,35 +1541,28 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">NeoAir XLite NXT</span>
-                <span class="sub">Sleep pad · Insulation</span>
+                <span class="sub">Pad</span>
               </div>
               <span class="weight">354g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
-            <div class="gear-item checked">
+            <div class="gear-item checked tier-must">
               <span class="layer-strip bag"></span>
               <span class="thumb">🛌</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Aegismax 20°F quilt <span class="badge must">⚠ MUST</span></span>
-                <span class="sub">Sleeping bag · Warmth (for -4°C)</span>
+                <span class="sub">Quilt</span>
               </div>
               <span class="weight">540g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
               <div class="detail-hover">
                 <div class="dt">Aegismax 20°F quilt</div>
-                <div class="dm">🛌 Sleeping bag · Warmth<br>⚖️ 540g · 🏷️ Aegismax<br>🌡️ Auto-flagged for -4°C</div>
+                <div class="dm">⚖️ 540g · 🏷️ Aegismax<br>🌡️ Auto-flagged for -4°C</div>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
-                  <button class="unpin">✕ Unpin</button>
+                  <button class="edit">✏️ Edit</button>
+                  <button class="unpin">✕ Remove</button>
                 </div>
               </div>
             </div>
@@ -1205,25 +1573,21 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Inflatable ultralight pillow</span>
-                <span class="sub">Sleep · Comfort</span>
+                <span class="sub">Comfort</span>
               </div>
               <span class="weight">55g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
           </div>
         </div>
 
         <!-- ── ⛺ Sleep — Shelter subgroup ── -->
         <div class="gear-group" data-cat="sleep" data-subcat="shelter">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">⛺</span>Shelter<span class="g-count">3 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1234,14 +1598,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Tarptent ProTrail</span>
-                <span class="sub">Shelter · Ultralight structure</span>
+                <span class="sub">Tent</span>
               </div>
               <span class="weight">820g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item checked">
               <span class="layer-strip accessory"></span>
@@ -1249,14 +1609,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Polycro groundsheet</span>
-                <span class="sub">Accessory · Floor protection</span>
+                <span class="sub">Footprint</span>
               </div>
               <span class="weight">85g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item checked">
               <span class="layer-strip accessory"></span>
@@ -1264,25 +1620,21 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">6x MSR Groundhog stakes</span>
-                <span class="sub">Accessory · Anchoring</span>
+                <span class="sub">Stakes</span>
               </div>
               <span class="weight">120g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
           </div>
         </div>
 
         <!-- ── 🍳 4. Cook & Hydration (2 items, 1 packed) ── -->
         <div class="gear-group" data-cat="cook">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">🍳</span>Cook & Hydration<span class="g-count">2 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1293,14 +1645,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">BRS-3000T titanium stove</span>
-                <span class="sub">Cook · Micro burner</span>
+                <span class="sub">Stove</span>
               </div>
               <span class="weight">25g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item">
               <span class="layer-strip cook"></span>
@@ -1308,14 +1656,115 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Toaks 550ml titanium pot</span>
-                <span class="sub">Cook · Ultralight cookware</span>
+                <span class="sub">Pot</span>
               </div>
               <span class="weight">65g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 🧰 Essentials ── -->
+        <div class="gear-group" data-cat="essentials">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🧰</span>Essentials<span class="g-count">4 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🩹</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">First aid kit</span>
+                <span class="sub">Medical</span>
               </div>
+              <span class="weight">110g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🔦</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Headlamp</span>
+                <span class="sub">Light</span>
+              </div>
+              <span class="weight">72g</span>
+
+            </div>
+            <div class="gear-item">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🧴</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Sunscreen SPF50</span>
+                <span class="sub">Skin</span>
+              </div>
+              <span class="weight">85g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🗺️</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Map & compass</span>
+                <span class="sub">Navigation</span>
+              </div>
+              <span class="weight">60g</span>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 📦 Other ── -->
+        <div class="gear-group" data-cat="other">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">📦</span>Other<span class="g-count">3 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🎒</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Pack liner</span>
+                <span class="sub">Dry bag</span>
+              </div>
+              <span class="weight">60g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🧵</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Repair kit</span>
+                <span class="sub">Repair</span>
+              </div>
+              <span class="weight">50g</span>
+
+            </div>
+            <div class="gear-item">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🔋</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Power bank 10k</span>
+                <span class="sub">Power</span>
+              </div>
+              <span class="weight">210g</span>
+
             </div>
           </div>
         </div>
@@ -1364,49 +1813,87 @@
         </div>
       </div>
 
-      <!-- 📊 Category Weight Distribution -->
+      <!-- 📊 Category Weight Distribution (reskin: bar = weight share, chip
+           = packed count — mirrors the real GearCategoryWidget) -->
       <div class="side-card" style="border-top-color:var(--warning);">
         <div class="sh">
           <span class="sl"><span class="e">📊</span>Category Weights</span>
+          <span class="total-weight" id="catTotalA">5.2 kg</span>
         </div>
         <div class="cat-summary" id="catSummaryA">
           <div class="cs-row" data-cat-row="clothing">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🧥</span> Clothing</span>
-              <span class="cs-cat-wt">1,165g · 34%</span>
+              <span class="cs-count">3/8</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#e67e22;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:24%;background:linear-gradient(90deg,#e67e22,#e67e22cc);box-shadow:0 0 8px #e67e2244;"></div></div>
+              <span class="cs-cat-wt">1,230g · 24%</span>
+            </div>
           </div>
-          <div class="cs-row" data-cat-row="sleep">
+          <div class="cs-row" data-cat-row="companion">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>⛺</span> Sleep — Shelter</span>
-              <span class="cs-cat-wt">1,025g · 30%</span>
+              <span class="cs-cat-name"><span>🐕</span> Companion</span>
+              <span class="cs-count">3/4</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:100%;background:#10b981;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:24%;background:linear-gradient(90deg,#34d399,#34d399cc);box-shadow:0 0 8px #34d39944;"></div></div>
+              <span class="cs-cat-wt">1,245g · 24%</span>
+            </div>
           </div>
           <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🛌</span> Sleep</span>
-              <span class="cs-cat-wt">949g · 28%</span>
+              <span class="cs-count">2/3</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:67%;background:#8b5cf6;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:18%;background:linear-gradient(90deg,#8b5cf6,#8b5cf6cc);box-shadow:0 0 8px #8b5cf644;"></div></div>
+              <span class="cs-cat-wt">949g · 18%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="shelter">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>⛺</span> Shelter</span>
+              <span class="cs-count done">3/3 ✓</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:20%;background:linear-gradient(90deg,#10b981,#10b981cc);box-shadow:0 0 8px #10b98144;"></div></div>
+              <span class="cs-cat-wt">1,025g · 20%</span>
+            </div>
           </div>
           <div class="cs-row" data-cat-row="cook">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🍳</span> Cook & Hydration</span>
-              <span class="cs-cat-wt">90g · 8%</span>
+              <span class="cs-count">1/2</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#f472b6;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:2%;background:linear-gradient(90deg,#f472b6,#f472b6cc);box-shadow:0 0 8px #f472b644;"></div></div>
+              <span class="cs-cat-wt">90g · 2%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="essentials">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>🧭</span> Essentials</span>
+              <span class="cs-count">3/4</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:6%;background:linear-gradient(90deg,#f59e0b,#f59e0bcc);box-shadow:0 0 8px #f59e0b44;"></div></div>
+              <span class="cs-cat-wt">327g · 6%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="other">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>📦</span> Other</span>
+              <span class="cs-count">2/3</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:6%;background:linear-gradient(90deg,#94a3b8,#94a3b8cc);box-shadow:0 0 8px #94a3b844;"></div></div>
+              <span class="cs-cat-wt">320g · 6%</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Legend -->
-      <div class="legend">
-        <span><span class="dot" style="background:#ff7675;"></span> Must-pack</span>
-        <span><span class="dot" style="background:#67e8f9;"></span> Auto</span>
-        <span style="font-size:7px;opacity:0.6;">Tap 🔄 to swap items</span>
-      </div>
     </div>
   </div>
 </div>
@@ -1447,11 +1934,30 @@
         <div class="main-header">
           <div class="left">
             <h2>🎒 Gear Pack</h2>
-            <span class="packed-badge" id="packedBadgeB">9 / 14 packed</span>
+            <span class="packed-badge" id="packedBadgeB">14 / 22 packed</span>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="action-btn btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
-            <button class="action-btn btn-auto-balance">⚖ Auto-balance</button>
+            <div class="strategy-wrap">
+              <button class="action-btn strategy-trigger" title="Pack strategy" aria-haspopup="true" aria-expanded="false">⋯</button>
+              <div class="strategy-menu" role="menu" hidden>
+                <button type="button" class="strategy-item active" role="menuitemradio" aria-checked="true" data-strategy="balanced">
+                  <span class="s-ico">⚖️</span>
+                  <span class="s-txt"><strong>Balanced</strong><span class="s-desc">Pack must + recommended gear</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+                <button type="button" class="strategy-item" role="menuitemradio" aria-checked="false" data-strategy="ultralight">
+                  <span class="s-ico">🪶</span>
+                  <span class="s-txt"><strong>Ultralight</strong><span class="s-desc">Pack &amp; swap to the lightest alternatives</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+                <button type="button" class="strategy-item" role="menuitemradio" aria-checked="false" data-strategy="manual">
+                  <span class="s-ico">📋</span>
+                  <span class="s-txt"><strong>Manual (none)</strong><span class="s-desc">No auto-packing — you decide</span></span>
+                  <span class="s-check">✓</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1470,29 +1976,41 @@
           <div class="track">
             <div class="fill" id="progressFillB" style="width:64%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
           </div>
-          <div class="count" id="progressCountB">9<span class="sep">/</span><span class="total">14</span></div>
+          <div class="count" id="progressCountB">14<span class="sep">/</span><span class="total">22</span></div>
         </div>
 
         <!-- ── 🧥 Clothing ── -->
         <div class="gear-group" data-cat="clothing">
-          <div class="group-header">
-            <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">6 items</span></span>
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">7 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
           <div class="group-body">
-            <div class="gear-item missing-item" style="background:rgba(245,158,11,0.06);border:1px dashed rgba(245,158,11,0.35);border-radius:8px;margin:3px 4px;">
-              <span class="layer-strip active" style="background:#fdba74;"></span>
+            <!-- NOT-IN-CLOSET recommendation (real-app parity: purple dashed
+                 row, ghost-pack checkbox, worn hint, 🔄 swap, Add to Closet) -->
+            <div class="gear-item tier-missing" data-gp-missing="Active Baselayer / Sun Hoody">
+              <span class="layer-strip active"></span>
               <span class="thumb">👕</span>
-              <div class="cb" role="checkbox" aria-checked="false" tabindex="0" style="border:2px dashed rgba(245,158,11,0.5);display:flex;align-items:center;justify-content:center;color:#fbbf24;font-weight:900;font-size:11px;" title="Missing from closet">!</div>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0" title="Pack Active Baselayer — not in closet"></div>
               <div class="info">
-                <span class="name">Active Baselayer / Sun Hoody <span class="badge" style="background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);font-weight:800;">⚠️ NOT IN CLOSET</span></span>
-                <span class="sub" style="color:#fbbf24;font-weight:600;">Mandatory Essential · You need to wear this</span>
+                <span class="name">Active Baselayer / Sun Hoody <span class="badge missing">NOT IN CLOSET</span></span>
+                <span class="sub">Active layer</span>
               </div>
-              <button class="missing-act-btn" style="font-size:9px;font-weight:800;color:var(--accent,#06b6d4);padding:3px 8px;border-radius:5px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.25);cursor:pointer;white-space:nowrap;">+ Add to Closet</button>
+              <span class="worn-toggle is-worn worn-hint" title="Worn on body" aria-hidden="true">👕 Worn</span>
+              <span class="weight">~150g</span>
+
+              <div class="detail-hover">
+                <div class="dt">Active Baselayer / Sun Hoody</div>
+                <div class="dm">⚖️ ~150g typical<br>Not in your closet</div>
+                <div class="dla">
+                  <button class="swap">🔄 Swap</button>
+                  <button class="add">➕ Add to Closet</button>
+                </div>
+              </div>
             </div>
 
             <div class="gear-item checked">
@@ -1501,15 +2019,11 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Puffy — Patagonia DAS</span>
-                <span class="sub">Insulation layer · Static</span>
+                <span class="sub">Insulation</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
               <span class="weight">285g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
 
             <div class="gear-item checked">
@@ -1518,15 +2032,11 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Rain shell</span>
-                <span class="sub">Shell layer · Weather protection</span>
+                <span class="sub">Shell</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
               <span class="weight">180g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
 
             <div class="gear-item is-worn">
@@ -1535,32 +2045,11 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Hiking pants</span>
-                <span class="sub">Bottom layer · Legs</span>
+                <span class="sub">Bottom</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
               <span class="weight">220g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
-            </div>
 
-            <div class="gear-item">
-              <span class="layer-strip shoes"></span>
-              <span class="thumb">🥾</span>
-              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
-              <div class="info">
-                <span class="name">Microspikes</span>
-                <span class="sub">Footwear · Traction</span>
-              </div>
-              <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
-              <span class="weight">220g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
             </div>
 
             <div class="gear-item is-worn">
@@ -1569,26 +2058,82 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Merino socks</span>
-                <span class="sub">Socks · Feet</span>
+                <span class="sub">Socks</span>
               </div>
               <span class="worn-toggle" title="Toggle Worn / Packed status">👕 Worn</span>
               <span class="weight">65g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
+
+            </div>
+
+            <div class="gear-item">
+              <span class="layer-strip shoes"></span>
+              <span class="thumb">🥾</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Microspikes</span>
+                <span class="sub">Footwear</span>
               </div>
+              <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
+              <span class="weight">220g</span>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 🐕 Companion ── -->
+        <div class="gear-group" data-cat="companion">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🐕</span>Companion<span class="g-count">3 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🦴</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Dog food (3 days)</span>
+                <span class="sub">Food</span>
+              </div>
+              <span class="weight">900g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🥣</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Collapsible bowl</span>
+                <span class="sub">Bowl</span>
+              </div>
+              <span class="weight">45g</span>
+
+            </div>
+            <div class="gear-item">
+              <span class="layer-strip companion"></span>
+              <span class="thumb">🛏️</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Dog sleeping pad</span>
+                <span class="sub">Sleep</span>
+              </div>
+              <span class="weight">120g</span>
+
             </div>
           </div>
         </div>
 
         <!-- ── 🛌 Sleep System ── -->
         <div class="gear-group" data-cat="sleep">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">🛌</span>Sleep System<span class="g-count">3 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1599,14 +2144,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">NeoAir XLite NXT</span>
-                <span class="sub">Sleep pad · Insulation</span>
+                <span class="sub">Pad</span>
               </div>
               <span class="weight">354g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item checked">
               <span class="layer-strip bag"></span>
@@ -1614,14 +2155,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Aegismax 20°F quilt</span>
-                <span class="sub">Sleeping bag · Warmth</span>
+                <span class="sub">Quilt</span>
               </div>
               <span class="weight">540g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item">
               <span class="layer-strip accessory"></span>
@@ -1629,25 +2166,21 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Inflatable ultralight pillow</span>
-                <span class="sub">Sleep · Comfort</span>
+                <span class="sub">Comfort</span>
               </div>
               <span class="weight">55g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
           </div>
         </div>
 
         <!-- ── ⛺ Shelter ── -->
         <div class="gear-group" data-cat="shelter">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">⛺</span>Shelter<span class="g-count">3 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1658,14 +2191,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Tarptent ProTrail</span>
-                <span class="sub">Shelter · Main structure</span>
+                <span class="sub">Tent</span>
               </div>
               <span class="weight">820g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item checked">
               <span class="layer-strip accessory"></span>
@@ -1673,14 +2202,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Polycro groundsheet</span>
-                <span class="sub">Accessory · Floor protection</span>
+                <span class="sub">Footprint</span>
               </div>
               <span class="weight">85g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item checked">
               <span class="layer-strip accessory"></span>
@@ -1688,25 +2213,21 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">6x MSR Groundhog stakes</span>
-                <span class="sub">Accessory · Anchoring</span>
+                <span class="sub">Stakes</span>
               </div>
               <span class="weight">120g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
           </div>
         </div>
 
         <!-- ── 🍳 Cook & Hydration ── -->
         <div class="gear-group" data-cat="cook">
-          <div class="group-header">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">🍳</span>Cook & Hydration<span class="g-count">2 items</span></span>
             <div class="right">
-              <span class="pack-btn">📦 Pack all</span>
-              <span class="add-icon" title="Add item">✚</span>
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
               <span class="chevron open">▶</span>
             </div>
           </div>
@@ -1717,14 +2238,10 @@
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">BRS-3000T titanium stove</span>
-                <span class="sub">Cook · Micro burner</span>
+                <span class="sub">Stove</span>
               </div>
               <span class="weight">25g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
-              </div>
+
             </div>
             <div class="gear-item">
               <span class="layer-strip cook"></span>
@@ -1732,14 +2249,93 @@
               <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
               <div class="info">
                 <span class="name">Toaks 550ml titanium pot</span>
-                <span class="sub">Cook · Ultralight cookware</span>
+                <span class="sub">Pot</span>
               </div>
               <span class="weight">65g</span>
-              <div class="row-actions">
-                <button class="ra-detail" title="View details">ⓘ</button>
-                <button class="ra-swap" title="Swap item">🔄</button>
-                <button class="ra-delete" title="Remove from pack">✕</button>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 🧰 Essentials ── -->
+        <div class="gear-group" data-cat="essentials">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">🧰</span>Essentials<span class="g-count">3 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🩹</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">First aid kit</span>
+                <span class="sub">Medical</span>
               </div>
+              <span class="weight">110g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🔦</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Headlamp</span>
+                <span class="sub">Light</span>
+              </div>
+              <span class="weight">72g</span>
+
+            </div>
+            <div class="gear-item">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🗺️</span>
+              <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Map & compass</span>
+                <span class="sub">Navigation</span>
+              </div>
+              <span class="weight">60g</span>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 📦 Other ── -->
+        <div class="gear-group" data-cat="other">
+          <div class="group-header" role="button" tabindex="0" aria-expanded="true">
+            <span class="label"><span class="g-icon">📦</span>Other<span class="g-count">2 items</span></span>
+            <div class="right">
+              <button type="button" class="pack-btn">📦 Pack all</button>
+              <button type="button" class="add-icon" title="Add item" aria-label="Add item">✚</button>
+              <span class="chevron open">▶</span>
+            </div>
+          </div>
+          <div class="group-body">
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🎒</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Pack liner</span>
+                <span class="sub">Dry bag</span>
+              </div>
+              <span class="weight">60g</span>
+
+            </div>
+            <div class="gear-item checked">
+              <span class="layer-strip accessory"></span>
+              <span class="thumb">🧵</span>
+              <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+              <div class="info">
+                <span class="name">Repair kit</span>
+                <span class="sub">Repair</span>
+              </div>
+              <span class="weight">50g</span>
+
             </div>
           </div>
         </div>
@@ -1788,39 +2384,83 @@
         </div>
       </div>
 
-      <!-- 📊 Category Weight Distribution -->
+      <!-- 📊 Category Weight Distribution (reskin: bar = weight share, chip
+           = packed count — mirrors the real GearCategoryWidget) -->
       <div class="side-card" style="border-top-color:var(--text-tertiary);">
         <div class="sh">
           <span class="sl"><span class="e">📊</span>Category Weights</span>
+          <span class="total-weight" id="catTotalB">4.6 kg</span>
         </div>
         <div class="cat-summary" id="catSummaryB">
           <div class="cs-row" data-cat-row="clothing">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🧥</span> Clothing</span>
-              <span class="cs-cat-wt">1,165g · 34%</span>
+              <span class="cs-count">2/6</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#94a3b8;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:24%;background:linear-gradient(90deg,#94a3b8,#94a3b8cc);box-shadow:0 0 8px #94a3b844;"></div></div>
+              <span class="cs-cat-wt">1,120g · 24%</span>
+            </div>
           </div>
-          <div class="cs-row" data-cat-row="sleep">
+          <div class="cs-row" data-cat-row="companion">
             <div class="cs-row-meta">
-              <span class="cs-cat-name"><span>⛺</span> Sleep — Shelter</span>
-              <span class="cs-cat-wt">1,025g · 30%</span>
+              <span class="cs-cat-name"><span>🐕</span> Companion</span>
+              <span class="cs-count">2/3</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:100%;background:#94a3b8;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:23%;background:linear-gradient(90deg,#34d399,#34d399cc);box-shadow:0 0 8px #34d39944;"></div></div>
+              <span class="cs-cat-wt">1,065g · 23%</span>
+            </div>
           </div>
           <div class="cs-row" data-cat-row="sleep">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🛌</span> Sleep</span>
-              <span class="cs-cat-wt">949g · 28%</span>
+              <span class="cs-count">2/3</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:67%;background:#94a3b8;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:21%;background:linear-gradient(90deg,#8b5cf6,#8b5cf6cc);box-shadow:0 0 8px #8b5cf644;"></div></div>
+              <span class="cs-cat-wt">949g · 21%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="shelter">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>⛺</span> Shelter</span>
+              <span class="cs-count done">3/3 ✓</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:22%;background:linear-gradient(90deg,#10b981,#10b981cc);box-shadow:0 0 8px #10b98144;"></div></div>
+              <span class="cs-cat-wt">1,025g · 22%</span>
+            </div>
           </div>
           <div class="cs-row" data-cat-row="cook">
             <div class="cs-row-meta">
               <span class="cs-cat-name"><span>🍳</span> Cook & Hydration</span>
-              <span class="cs-cat-wt">90g · 8%</span>
+              <span class="cs-count">1/2</span>
             </div>
-            <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#94a3b8;"></div></div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:2%;background:linear-gradient(90deg,#f472b6,#f472b6cc);box-shadow:0 0 8px #f472b644;"></div></div>
+              <span class="cs-cat-wt">90g · 2%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="essentials">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>🧭</span> Essentials</span>
+              <span class="cs-count">2/3</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:5%;background:linear-gradient(90deg,#f59e0b,#f59e0bcc);box-shadow:0 0 8px #f59e0b44;"></div></div>
+              <span class="cs-cat-wt">242g · 5%</span>
+            </div>
+          </div>
+          <div class="cs-row" data-cat-row="other">
+            <div class="cs-row-meta">
+              <span class="cs-cat-name"><span>📦</span> Other</span>
+              <span class="cs-count done">2/2 ✓</span>
+            </div>
+            <div class="cs-bar-wrap">
+              <div class="cs-bar"><div class="cs-fill" style="width:2%;background:linear-gradient(90deg,#94a3b8,#94a3b8cc);box-shadow:0 0 8px #94a3b844;"></div></div>
+              <span class="cs-cat-wt">110g · 2%</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1894,7 +2534,9 @@
         var g = parseGrams(wtStr);
         var isWorn = item.classList.contains('is-worn');
         var group = item.closest('.gear-group');
-        var cat = group ? group.getAttribute('data-cat') : 'other';
+        // Same key as the summary lookup (subcat wins so shelter/sleep don't
+        // share a bucket): keeps per-category weights + bars accurate.
+        var cat = group ? (group.getAttribute('data-subcat') || group.getAttribute('data-cat')) : 'other';
 
         if (!categoryWeights[cat]) categoryWeights[cat] = 0;
         categoryWeights[cat] += g;
@@ -1929,6 +2571,36 @@
         scaleFill.style.width = scalePct + '%';
       }
 
+      // Ghost-packed warning in the Weight Breakdown card: NOT-IN-CLOSET rows
+      // checked via their checkbox are packed placeholders — surface them so
+      // the breakdown doesn't silently count items that don't exist yet.
+      var ghostRows = scenarioEl.querySelectorAll('.gear-item.tier-missing.checked');
+      var ghostCard = document.getElementById('bpwHeader' + suffix);
+      var ghostBox = ghostCard ? ghostCard.closest('.side-card') : null;
+      var ghostBanner = ghostBox ? ghostBox.querySelector('.ghost-warn') : null;
+      if (ghostRows.length > 0 && ghostBox) {
+        var gNames = [];
+        ghostRows.forEach(function (gr) {
+          var gn = ((gr.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          if (gn) gNames.push(gn);
+        });
+        var gShown = gNames.slice(0, 2).map(function (n) { return '<strong>' + n + '</strong>'; }).join(', ');
+        var gMore = gNames.length > 2 ? ' +' + (gNames.length - 2) + ' more' : '';
+        if (!ghostBanner) {
+          ghostBanner = document.createElement('div');
+          ghostBanner.className = 'ghost-warn';
+          ghostBanner.setAttribute('role', 'status');
+          var firstRow = ghostBox.querySelector('.wr');
+          ghostBox.insertBefore(ghostBanner, firstRow || ghostBox.querySelector('.sh').nextSibling);
+        }
+        ghostBanner.innerHTML =
+          '<span class="ghost-warn-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+          '<span class="ghost-warn-txt"><strong>' + gNames.length + ' packed item' + (gNames.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong> ' +
+          gShown + gMore + ' — packed for speed; add ' + (gNames.length > 1 ? 'them' : 'it') + ' to your closet when you get a chance.</span>';
+      } else if (ghostBanner) {
+        ghostBanner.remove();
+      }
+
       // Update mobile sticky footer
       if (isScenarioA) {
         var mobBpw = document.getElementById('mobileBpw');
@@ -1937,42 +2609,223 @@
         if (mobPacked) mobPacked.textContent = packedItems + '/' + totalItems + ' Packed';
       }
 
-      // Update category breakdown and weight share
+      // Update category breakdown and weight share. Reskin: the bar IS the
+      // weight share (cWeightPct — matches the label next to it); packed
+      // progress lives in the cs-count chip. Shelter groups key by their
+      // data-subcat so sleep/shelter don't collide in the summary card.
       var grandTotalG = (totalBaseG + totalWornG) || 1;
       var groups = scenarioEl.querySelectorAll('.gear-group');
       groups.forEach(function(group) {
-        var cat = group.getAttribute('data-cat');
+        var cat = group.getAttribute('data-subcat') || group.getAttribute('data-cat');
         var gTotal = group.querySelectorAll('.gear-item').length;
         var gPacked = group.querySelectorAll('.gear-item.checked').length;
-        var gPercent = gTotal > 0 ? Math.round((gPacked / gTotal) * 100) : 0;
+        var allPacked = gTotal > 0 && gPacked === gTotal;
         var cWeight = categoryWeights[cat] || 0;
         var cWeightPct = Math.round((cWeight / grandTotalG) * 100);
 
         var headerCount = group.querySelector('.g-count');
         if (headerCount) headerCount.textContent = gTotal + ' items';
 
+        var packBtnEl = group.querySelector('.pack-btn');
+        if (packBtnEl) packBtnEl.textContent = allPacked ? '📦 Unpack all' : '📦 Pack all';
+
         var summaryRow = scenarioEl.querySelector('.cat-summary [data-cat-row="' + cat + '"]');
         if (summaryRow) {
           var fill = summaryRow.querySelector('.cs-fill');
           var wtLabel = summaryRow.querySelector('.cs-cat-wt');
-          if (fill) fill.style.width = gPercent + '%';
+          var chip = summaryRow.querySelector('.cs-count');
+          if (fill) fill.style.width = cWeightPct + '%';
           if (wtLabel) wtLabel.textContent = (cWeight >= 1000 ? (cWeight/1000).toFixed(2) + 'kg' : cWeight + 'g') + ' · ' + cWeightPct + '%';
+          if (chip) {
+            chip.textContent = gPacked + '/' + gTotal + (allPacked ? ' ✓' : '');
+            chip.classList.toggle('done', allPacked);
+          }
         }
       });
+
+      // Category card header total (all item weights — matches the bars).
+      var catTotalEl = document.getElementById('catTotal' + suffix);
+      if (catTotalEl) catTotalEl.textContent = formatKg(totalBaseG + totalWornG);
     }
 
     // Attach click and keyboard listeners
+    // Toast region — aria-live="polite" so screen readers announce pack /
+    // ghost-pack / strategy events (a11y).
+    var toastRegion = document.createElement('div');
+    toastRegion.id = 'toastRegion';
+    toastRegion.setAttribute('role', 'status');
+    toastRegion.setAttribute('aria-live', 'polite');
+    toastRegion.setAttribute('aria-atomic', 'true');
+    toastRegion.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:5000;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;';
+    document.body.appendChild(toastRegion);
+
+    function showToast(msg, variant) {
+      var t = document.createElement('div');
+      t.textContent = msg;
+      var isWarn = variant === 'warn';
+      t.style.cssText = 'background:#131d2f;color:#e2e8f0;border:1px solid ' + (isWarn ? 'rgba(245,158,11,0.55)' : 'rgba(110,231,183,0.4)') + ';padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s';
+      toastRegion.appendChild(t);
+      setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 260); }, 1800);
+    }
+
+    // ── Row decoration (a11y + click/tap-driven popover) ──────────────
+    // Every row gets a visible ⋯ trigger so the detail popover opens on
+    // click/tap (not hover-only): touch + keyboard users reach Swap / Edit /
+    // Remove / Add-to-Closet. Rows created later by quick-add get the same
+    // treatment, and interactive worn-toggles become real toggle buttons.
+    function decorateRow(item) {
+      if (!item || item.classList.contains('decorated')) return;
+      item.classList.add('decorated');
+      if (!item.querySelector('.row-more')) {
+        var rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'row-more';
+        rb.setAttribute('aria-label', 'Item actions');
+        rb.setAttribute('aria-haspopup', 'true');
+        rb.setAttribute('aria-expanded', 'false');
+        rb.textContent = '⋯';
+        item.appendChild(rb);
+      }
+      if (!item.querySelector('.detail-hover')) {
+        var nm = ((item.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+        var wt = ((item.querySelector('.weight') || {}).textContent || '').trim();
+        var sub = ((item.querySelector('.sub') || {}).textContent || '').trim();
+        var dv = document.createElement('div');
+        dv.className = 'detail-hover';
+        dv.innerHTML = '<div class="dt"></div><div class="dm"></div>' +
+          '<div class="dla"><button type="button" class="swap">🔄 Swap</button>' +
+          '<button type="button" class="edit">✏️ Edit</button>' +
+          '<button type="button" class="unpin">✕ Remove</button></div>';
+        dv.querySelector('.dt').textContent = nm;
+        dv.querySelector('.dm').textContent = '⚖️ ' + (wt || '—') + (sub ? ' · ' + sub : '');
+        item.appendChild(dv);
+      }
+      var worn = item.querySelector('.worn-toggle:not(.worn-hint)');
+      if (worn && !worn.hasAttribute('tabindex')) {
+        worn.setAttribute('role', 'button');
+        worn.setAttribute('tabindex', '0');
+        worn.setAttribute('aria-pressed', worn.classList.contains('is-worn') ? 'true' : 'false');
+      }
+    }
+    function openPopover(item) {
+      document.querySelectorAll('.gear-item.popover-open').forEach(function (o) {
+        if (o !== item) { o.classList.remove('popover-open'); var ob = o.querySelector('.row-more'); if (ob) ob.setAttribute('aria-expanded', 'false'); }
+      });
+      item.classList.add('popover-open');
+      var mb = item.querySelector('.row-more');
+      if (mb) mb.setAttribute('aria-expanded', 'true');
+    }
+    function closePopovers() {
+      document.querySelectorAll('.gear-item.popover-open').forEach(function (o) {
+        o.classList.remove('popover-open');
+        var ob = o.querySelector('.row-more');
+        if (ob) ob.setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    // ── Swap modal: focus trap + focus restore (a11y) ─────────────────
+    // On open we remember the trigger; Tab cycles inside the dialog; on
+    // close (✕ / Cancel / overlay / Apply / Escape) focus returns to the
+    // trigger. Also used by the quick-add swap handoff.
+    var gpLastFocus = null;
+    function openSwapModal() {
+      var modal = document.getElementById('swapModal');
+      if (!modal) return;
+      gpLastFocus = document.activeElement;
+      modal.classList.add('active');
+      var sInp = document.getElementById('gpSearch');
+      if (sInp) sInp.focus();
+    }
+    function closeSwapModal() {
+      var modal = document.getElementById('swapModal');
+      if (!modal) return;
+      modal.classList.remove('active');
+      if (gpLastFocus && document.body.contains(gpLastFocus)) gpLastFocus.focus();
+      gpLastFocus = null;
+    }
+    (function () {
+      var modal = document.getElementById('swapModal');
+      if (!modal) return;
+      modal.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab') return;
+        var focusables = modal.querySelectorAll('button, input, [tabindex]');
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    })();
+
+    // Clicking outside any row closes an open popover (Blocker 1).
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.gear-item')) closePopovers();
+    });
+
+    // Global Escape: close open popover → strategy menu → swap modal.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var openRow = document.querySelector('.gear-item.popover-open');
+      if (openRow) { closePopovers(); return; }
+      var openMenu = document.querySelector('.strategy-menu:not([hidden])');
+      if (openMenu) {
+        document.querySelectorAll('.strategy-menu').forEach(function (mm) { mm.hidden = true; });
+        document.querySelectorAll('.strategy-trigger').forEach(function (tg) { tg.setAttribute('aria-expanded', 'false'); });
+        return;
+      }
+      var modal = document.getElementById('swapModal');
+      if (modal && modal.classList.contains('active')) closeSwapModal();
+    });
+
     document.querySelectorAll('.scenario-wrapper').forEach(function(scenarioEl) {
       scenarioEl.addEventListener('click', function(e) {
-        // Delete
-        var deleteBtn = e.target.closest('.ra-delete');
+        // ⋯ row trigger — click/tap toggles the detail popover (Blocker 1:
+        // actions were hover-only; now reachable on touch + keyboard).
+        var moreBtn = e.target.closest('.row-more');
+        if (moreBtn) {
+          e.stopPropagation();
+          var mRow = moreBtn.closest('.gear-item');
+          if (mRow.classList.contains('popover-open')) closePopovers();
+          else openPopover(mRow);
+          return;
+        }
+
+        // Delete (with confirmation — user: delete needs confirmation).
+        // The row buttons are gone; ✕ Remove lives in the hover popover.
+        var deleteBtn = e.target.closest('.ra-delete, .dla .unpin');
         if (deleteBtn) {
           e.stopPropagation();
           var item = deleteBtn.closest('.gear-item');
           if (item) {
-            item.remove();
-            updateScenarioCounts(scenarioEl);
+            var delName = (item.querySelector('.name') || {}).textContent || '';
+            delName = delName.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+            if (confirm('Remove "' + delName + '" from the pack?')) {
+              item.remove();
+              updateScenarioCounts(scenarioEl);
+            }
           }
+          return;
+        }
+
+        // Add to Closet (popover button — only present on NOT-IN-CLOSET rows)
+        var addBtn = e.target.closest('.dla .add');
+        if (addBtn) {
+          e.stopPropagation();
+          var addItem = addBtn.closest('.gear-item');
+          var addName = addItem ? ((addItem.querySelector('.name') || {}).textContent || '') : '';
+          addName = addName.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          showToast('➕ Added "' + addName + '" to your closet');
+          return;
+        }
+
+        // Edit item (popover button — real in-closet rows)
+        var editBtn = e.target.closest('.dla .edit');
+        if (editBtn) {
+          e.stopPropagation();
+          var editItem = editBtn.closest('.gear-item');
+          var editName = editItem ? ((editItem.querySelector('.name') || {}).textContent || '') : '';
+          editName = editName.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          showToast('✏️ Editing "' + editName + '" — gear closet form');
           return;
         }
 
@@ -1983,11 +2836,27 @@
           var it = swapBtn.closest('.gear-item');
           if (it) {
             activeSwapTarget = it;
-            var itemName = it.querySelector('.name').textContent.replace(/⚠ MUST|⚡ AUTO/g, '').trim();
-            var srcLabel = document.getElementById('swapSourceItem');
-            if (srcLabel) srcLabel.textContent = itemName;
-            var modal = document.getElementById('swapModal');
-            if (modal) modal.classList.add('active');
+            var itemName = it.querySelector('.name').textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+            // Gear Picker (swap mode): seed the Current card + live deltas.
+            gpSourceWt = parseGrams((it.querySelector('.weight') || {}).textContent || '0g');
+            var grpEl = it.closest('.gear-group');
+            var grpCatRaw = grpEl ? (grpEl.getAttribute('data-subcat') || grpEl.getAttribute('data-cat')) : '';
+            gpSourceCat = grpCatRaw === 'shelter' ? 'Shelter' : (grpCatRaw.charAt(0).toUpperCase() + grpCatRaw.slice(1));
+            var curVal = document.getElementById('curVal');
+            var curMeta = document.getElementById('curMeta');
+            var curIco = document.getElementById('curIco');
+            var thumbEl = it.querySelector('.thumb');
+            if (curVal) curVal.textContent = itemName;
+            if (curMeta) curMeta.textContent = (gpSourceWt >= 1000 ? (gpSourceWt / 1000).toFixed(2) + ' kg' : gpSourceWt + ' g') + ' · Packed';
+            if (curIco && thumbEl) curIco.textContent = thumbEl.textContent || '🎒';
+            gpPicked = null;
+            gpQuery = '';
+            var sInp = document.getElementById('gpSearch');
+            if (sInp) sInp.value = '';
+            document.getElementById('gpClear').hidden = true;
+            gpRender();
+            gpUpdateSelected();
+            openSwapModal();
           }
           return;
         }
@@ -2000,6 +2869,7 @@
           it.classList.toggle('is-worn');
           var isWorn = it.classList.contains('is-worn');
           wornBtn.textContent = isWorn ? '👕 Worn' : '🎒 Pack';
+          if (wornBtn.hasAttribute('aria-pressed')) wornBtn.setAttribute('aria-pressed', isWorn ? 'true' : 'false');
           updateScenarioCounts(scenarioEl);
           return;
         }
@@ -2013,10 +2883,15 @@
           if (packAllBtn) {
             e.stopPropagation();
             var items = group.querySelectorAll('.gear-item');
+            // Toggle: if every row is already packed, unpack all; otherwise
+            // pack all (user: "Pack all → Unpack all and vice versa").
+            var anyUnpacked = false;
+            items.forEach(function(it) { if (!it.classList.contains('checked')) anyUnpacked = true; });
             items.forEach(function(it) {
-              it.classList.add('checked');
+              if (anyUnpacked) { it.classList.add('checked'); }
+              else { it.classList.remove('checked'); }
               var cb = it.querySelector('.cb');
-              if (cb) cb.setAttribute('aria-checked', 'true');
+              if (cb) cb.setAttribute('aria-checked', anyUnpacked ? 'true' : 'false');
             });
             updateScenarioCounts(scenarioEl);
             return;
@@ -2031,21 +2906,34 @@
           group.classList.toggle('collapsed');
           var chevron = header.querySelector('.chevron');
           if (chevron) chevron.classList.toggle('open', !group.classList.contains('collapsed'));
+          if (header.hasAttribute('aria-expanded')) header.setAttribute('aria-expanded', String(!group.classList.contains('collapsed')));
           return;
         }
 
-        // Toggle checked on item click
+        // Toggle checked on item click (⋯ trigger handled above; popover
+        // buttons stop propagation in their own branches).
         var item = e.target.closest('.gear-item');
-        if (item && !e.target.closest('.row-actions') && !e.target.closest('.detail-hover')) {
+        if (item && !e.target.closest('.row-actions') && !e.target.closest('.detail-hover') && !e.target.closest('.row-more')) {
+          var wasPacked = item.classList.contains('checked');
           item.classList.toggle('checked');
           var isChecked = item.classList.contains('checked');
           var cb = item.querySelector('.cb');
           if (cb) cb.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+          // NOT-IN-CLOSET row packed → placeholder; warn the user (they're
+          // packing something that doesn't exist in the closet yet).
+          if (isChecked && !wasPacked && item.classList.contains('tier-missing')) {
+            var missName = (item.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+            showToast('⚠ Packed — not in your closet: "' + missName + '" isn\u2019t in your gear closet. Add it there to track it properly.', 'warn');
+          }
           updateScenarioCounts(scenarioEl);
         }
       });
 
-      // Keyboard Accessibility
+      // Keyboard Accessibility (Blocker 2): Enter/Space on checkbox, ⋯
+      // trigger, worn-toggle and group-header all work. Note: the ⋯ and
+      // header are real <button>/role=button elements, so browsers already
+      // fire their click on Enter/Space — we only need the checkbox + worn
+      // toggle, which are divs/spans.
       scenarioEl.addEventListener('keydown', function(e) {
         if (e.key === ' ' || e.key === 'Enter') {
           var cb = e.target.closest('.cb');
@@ -2053,11 +2941,40 @@
             e.preventDefault();
             var item = cb.closest('.gear-item');
             if (item) {
+              var kWasPacked = item.classList.contains('checked');
               item.classList.toggle('checked');
-              var isChecked = item.classList.contains('checked');
-              cb.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+              var kIsChecked = item.classList.contains('checked');
+              cb.setAttribute('aria-checked', kIsChecked ? 'true' : 'false');
+              if (kIsChecked && !kWasPacked && item.classList.contains('tier-missing')) {
+                var kName = (item.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+                showToast('⚠ Packed — not in your closet: "' + kName + '" isn\u2019t in your gear closet. Add it there to track it properly.', 'warn');
+              }
               updateScenarioCounts(scenarioEl);
             }
+            return;
+          }
+          // Worn toggle (interactive rows only — hint pills are aria-hidden)
+          var wornK = e.target.closest('.worn-toggle:not(.worn-hint)');
+          if (wornK) {
+            e.preventDefault();
+            wornK.click();
+            return;
+          }
+          // Group header collapse (role=button div — Enter/Space; skip when
+          // focus is on the nested pack-all / add buttons, which handle
+          // themselves).
+          var hdrK = e.target.closest('.group-header');
+          if (hdrK && !e.target.closest('.pack-btn') && !e.target.closest('.add-icon')) {
+            e.preventDefault();
+            hdrK.click();
+            return;
+          }
+        }
+        // Escape closes an open popover (Blocker 2)
+        if (e.key === 'Escape') {
+          var escRow = e.target.closest('.gear-item');
+          if (escRow && escRow.classList.contains('popover-open')) {
+            closePopovers();
           }
         }
       });
@@ -2075,134 +2992,556 @@
         });
       }
 
-      // Auto balance
-      var balanceBtn = scenarioEl.querySelector('.btn-auto-balance');
-      if (balanceBtn) {
-        balanceBtn.addEventListener('click', function() {
-          balanceBtn.textContent = '✓ Balanced!';
-          balanceBtn.style.color = '#34d399';
-          setTimeout(function() {
-            balanceBtn.textContent = '⚖ Auto-balance';
-            balanceBtn.style.color = '';
-          }, 1500);
+      // Pack-strategy menu (⋯ — user: "Auto-balance is confusing"). Modes:
+      //   ⚖️ Balanced   → pack must + recommended rows
+      //   🪶 Ultralight → pack them + swap each packed row to the lightest
+      //                   closet alternative (GP_CLOSET) in the same category
+      //   📋 Manual     → no auto-packing (clears the checklist)
+      var strategyWrap = scenarioEl.querySelector('.strategy-wrap');
+      if (strategyWrap) {
+        var stratTrigger = strategyWrap.querySelector('.strategy-trigger');
+        var stratMenu = strategyWrap.querySelector('.strategy-menu');
+        stratTrigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var opening = stratMenu.hidden;
+          document.querySelectorAll('.strategy-menu').forEach(function (mm) { mm.hidden = true; });
+          document.querySelectorAll('.strategy-trigger').forEach(function (tg) { tg.setAttribute('aria-expanded', 'false'); });
+          stratMenu.hidden = !opening;
+          stratTrigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+        stratMenu.addEventListener('click', function (e) {
+          var item = e.target.closest('.strategy-item');
+          if (!item) return;
+          stratMenu.querySelectorAll('.strategy-item').forEach(function (si) {
+            var on = si === item;
+            si.classList.toggle('active', on);
+            si.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+          stratMenu.hidden = true;
+          stratTrigger.setAttribute('aria-expanded', 'false');
+          applyStrategy(scenarioEl, item.getAttribute('data-strategy') || 'balanced');
         });
       }
     });
 
-    // Swap Modal Execution
-    var swapModal = document.getElementById('swapModal');
-    var swapClose = document.getElementById('swapClose');
-    if (swapClose && swapModal) {
-      swapClose.addEventListener('click', function() {
-        swapModal.classList.remove('active');
+    // Pack-strategy executor (shared by both scenarios).
+    function applyStrategy(scenarioEl, mode) {
+      if (!scenarioEl) return;
+      var rows = scenarioEl.querySelectorAll('.gear-item');
+      if (mode === 'manual') {
+        rows.forEach(function (it) {
+          it.classList.remove('checked');
+          var cb = it.querySelector('.cb');
+          if (cb) cb.setAttribute('aria-checked', 'false');
+        });
+        showToast('📋 Manual — auto-packing off. The checklist is yours.');
+        updateScenarioCounts(scenarioEl);
+        return;
+      }
+      var packed = 0;
+      rows.forEach(function (it) {
+        if (it.classList.contains('tier-must') || it.classList.contains('tier-rec')) {
+          it.classList.add('checked');
+          var cb = it.querySelector('.cb');
+          if (cb) cb.setAttribute('aria-checked', 'true');
+          packed++;
+        }
       });
-      swapModal.addEventListener('click', function(e) {
-        if (e.target === swapModal) swapModal.classList.remove('active');
-      });
+      var swapped = 0, saved = 0;
+      if (mode === 'ultralight') {
+        var groupMap = { clothing: 'Clothing', shelter: 'Shelter', sleep: 'Sleep', cook: 'Cook', companion: 'Companion', essentials: 'Essentials', other: 'Other' };
+        var usedNames = {}; // avoid two rows landing on the same candidate
+        rows.forEach(function (it) {
+          if (!it.classList.contains('checked') || it.classList.contains('tier-missing')) return;
+          var grp = it.closest('.gear-group');
+          var cat = grp ? (groupMap[grp.getAttribute('data-subcat') || grp.getAttribute('data-cat')] || '') : '';
+          if (!cat) return;
+          var curName = ((it.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          var curWt = parseGrams((it.querySelector('.weight') || {}).textContent || '0g');
+          var best = null;
+          GP_CLOSET.forEach(function (c) {
+            if (c.cat !== cat || c.name === curName || usedNames[c.name]) return;
+            if (!best || c.wt < best.wt) best = c;
+          });
+          if (best) usedNames[best.name] = true;
+          if (!best || best.wt >= curWt) return;
+          var nameEl = it.querySelector('.name');
+          var wtEl = it.querySelector('.weight');
+          if (nameEl) nameEl.textContent = best.name;
+          if (wtEl) wtEl.textContent = best.wt >= 1000 ? (best.wt / 1000).toFixed(2) + ' kg' : best.wt + ' g';
+          it.style.background = 'rgba(52,211,153,0.18)';
+          setTimeout(function () { it.style.background = ''; }, 700);
+          swapped++; saved += curWt - best.wt;
+        });
+      }
+      showToast(mode === 'ultralight'
+        ? '🪶 Ultralight — packed ' + packed + ', swapped ' + swapped + ' · saved ' + (saved >= 1000 ? (saved / 1000).toFixed(2) + ' kg' : saved + ' g')
+        : '⚖️ Balanced — packed ' + packed + ' must + recommended items');
+      updateScenarioCounts(scenarioEl);
     }
 
-    document.querySelectorAll('.swap-option').forEach(function(opt) {
-      opt.addEventListener('click', function() {
-        if (!activeSwapTarget) return;
-        var newName = opt.getAttribute('data-swap-name');
-        var newWt = opt.getAttribute('data-swap-wt');
-        var nameEl = activeSwapTarget.querySelector('.name');
-        var wtEl = activeSwapTarget.querySelector('.weight');
-        if (nameEl) nameEl.textContent = newName;
-        if (wtEl) wtEl.textContent = newWt;
-        if (swapModal) swapModal.classList.remove('active');
-
-        // Flash highlight & recalculate
-        activeSwapTarget.style.background = 'rgba(6,182,212,0.18)';
-        setTimeout(function() { activeSwapTarget.style.background = ''; }, 600);
-        var parentScenario = activeSwapTarget.closest('.scenario-wrapper');
-        if (parentScenario) updateScenarioCounts(parentScenario);
-      });
+    // Close any open strategy menu when clicking elsewhere.
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.strategy-wrap')) {
+        document.querySelectorAll('.strategy-menu').forEach(function (mm) { mm.hidden = true; });
+        document.querySelectorAll('.strategy-trigger').forEach(function (tg) { tg.setAttribute('aria-expanded', 'false'); });
+      }
     });
 
-    // Quick Add Search Logic
+    // Swap Modal Execution
+    // ═══════════ Gear Picker — Swap mode wiring ═══════════
+    // One component, three modes: 🔄 Swap (this overlay) · ➕ Add (quick-add
+    // bar) · ⚙️ Tune (shared picker in the Gear Logic Manager). Same search
+    // matcher, same table; deltas computed live against the packed item.
+    var GP_CLOSET = [
+      { name: 'DCF Flat Tarp + Bivy', brand: 'Zpacks',        cat: 'Shelter',  icon: '⛺', wt: 280,  temp: 'Any' },
+      { name: 'Durston X-Mid Pro 1',  brand: 'Durston',      cat: 'Shelter',  icon: '⛺', wt: 495,  temp: 'Any' },
+      { name: 'Zpacks Duplex',        brand: 'Zpacks',       cat: 'Shelter',  icon: '⛺', wt: 540,  temp: 'Any' },
+      { name: 'Nemo Hornet 1P',       brand: 'Nemo',         cat: 'Shelter',  icon: '⛺', wt: 900,  temp: 'Any' },
+      { name: 'Big Agnes Copper Spur',brand: 'Big Agnes',    cat: 'Shelter',  icon: '⛺', wt: 1050, temp: 'Any' },
+      { name: 'MSR Hubba Hubba 2P',   brand: 'MSR',          cat: 'Shelter',  icon: '⛺', wt: 1300, temp: 'Any' },
+      { name: 'Ghost Whisperer',      brand: 'Mountain Hardwear', cat: 'Clothing', icon: '🧥', wt: 280, temp: '0–5°C' },
+      { name: 'Nano Puff Hoody',      brand: 'Patagonia',    cat: 'Clothing', icon: '🧥', wt: 320, temp: '0–10°C' },
+      { name: 'Decathlon Trek 100',   brand: 'Decathlon',    cat: 'Clothing', icon: '🧥', wt: 265, temp: '-5–5°C' },
+      { name: 'Uniqlo Packable Down', brand: 'Uniqlo',       cat: 'Clothing', icon: '🧥', wt: 210, temp: '5–15°C' },
+      { name: 'Helium Rain Shell',    brand: 'Outdoor Research', cat: 'Clothing', icon: '🧥', wt: 180, temp: 'Any' },
+      { name: 'Microlight Alpine',    brand: 'Rab',          cat: 'Clothing', icon: '🧥', wt: 470, temp: '-10–0°C' },
+      { name: 'XTherm Pad',           brand: 'Therm-a-Rest', cat: 'Sleep',    icon: '🛏️', wt: 430, temp: 'Any' },
+      { name: 'Flex 22 Quilt',        brand: 'Katabatic',    cat: 'Sleep',    icon: '🛌', wt: 580, temp: '-5–5°C' },
+      { name: 'DCF Tarp 8x10',        brand: 'Zpacks',       cat: 'Sleep',    icon: '⛺', wt: 210, temp: 'Any' },
+      { name: 'NeoAir UberLite',      brand: 'Therm-a-Rest', cat: 'Sleep',    icon: '🛏️', wt: 250, temp: 'Any' },
+      { name: 'Titanium Pot 750',     brand: 'Toaks',        cat: 'Cook',     icon: '🍳', wt: 95,  temp: 'Any' },
+      { name: 'Pocket Rocket Stove',  brand: 'MSR',          cat: 'Cook',     icon: '🔥', wt: 73,  temp: 'Any' },
+      /* Quick-add catalog — also searchable as picker candidates */
+      { name: 'Down jacket',      brand: 'Rab',                cat: 'Clothing', icon: '🧥', wt: 280, temp: '0–5°C' },
+      { name: 'Fleece midlayer',  brand: 'Patagonia',          cat: 'Clothing', icon: '🧥', wt: 220, temp: '0–10°C' },
+      { name: 'Trekking poles',   brand: 'Black Diamond',      cat: 'Accessory', icon: '🦯', wt: 420, temp: 'Any' },
+      { name: 'Water filter',     brand: 'Sawyer',             cat: 'Cook & Hydration', icon: '🧪', wt: 45,  temp: 'Any' },
+      { name: 'Headlamp',         brand: 'Petzl',              cat: 'Electronics', icon: '🔦', wt: 72,  temp: 'Any' },
+      { name: 'First aid kit',    brand: 'Adventure Medical',  cat: 'Safety', icon: '🩹', wt: 110, temp: 'Any' },
+      { name: 'Sunscreen SPF50',  brand: 'Sun Bum',            cat: 'Toiletries', icon: '🧴', wt: 85,  temp: 'Any' },
+      { name: 'Power bank 10k',   brand: 'Anker',              cat: 'Electronics', icon: '🔋', wt: 210, temp: 'Any' },
+      { name: 'Camp towel',       brand: 'Sea to Summit',      cat: 'Accessory', icon: '🧻', wt: 120, temp: 'Any' },
+      { name: 'Stove',            brand: 'MSR',                cat: 'Cook & Hydration', icon: '🍳', wt: 230, temp: 'Any' }
+    ];
+
+    var swapModal = document.getElementById('swapModal');
+    var swapClose = document.getElementById('swapClose');
+    var gpSourceWt = 0;
+    var gpSourceCat = '';
+    var gpQuery = '';
+    var gpChipCat = true;
+    var gpChipPacked = false;
+    var gpSort = 'weight';
+    var gpSortAsc = true;
+    var gpPicked = null;
+
+    function gpTempStyle(t) {
+      if (!t || t === 'Any') return { bg: 'rgba(148,163,184,0.10)', bd: 'rgba(148,163,184,0.25)', tx: '#94a3b8' };
+      if (t.indexOf('-') >= 0) return { bg: 'rgba(96,165,250,0.12)', bd: 'rgba(96,165,250,0.35)', tx: '#93c5fd' };
+      if (t.indexOf('15') >= 0 || t.indexOf('10') >= 0) return { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.35)', tx: '#fbbf24' };
+      return { bg: 'rgba(16,185,129,0.12)', bd: 'rgba(16,185,129,0.35)', tx: '#6ee7b7' };
+    }
+    function gpTempIco(t) {
+      if (!t || t === 'Any') return '🌤️';
+      if (t.indexOf('-') >= 0) return '❄️';
+      if (t.indexOf('15') >= 0 || t.indexOf('10') >= 0) return '🌞';
+      return '🌡️';
+    }
+    function gpDelta(it) { return it.wt - gpSourceWt; }
+    function gpDeltaLabel(d) {
+      if (!d) return '±0 g';
+      var abs = Math.abs(d);
+      var lab = abs >= 1000 ? (abs / 1000).toFixed(2) + ' kg' : abs + ' g';
+      return (d < 0 ? '−' : '+') + lab;
+    }
+    function gpInPack(name) {
+      var found = false;
+      document.querySelectorAll('#scenarioA .gear-item .name').forEach(function (el) {
+        var txt = (el.textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+        if (txt === name) found = true;
+      });
+      return found;
+    }
+    function gpVisible() {
+      var q = gpQuery.toLowerCase().trim();
+      var curName = (document.getElementById('curVal').textContent || '').trim();
+      return GP_CLOSET.filter(function (it) {
+        if (it.name === curName) return false;
+        if (gpChipCat && gpSourceCat && it.cat.toLowerCase() !== gpSourceCat.toLowerCase()) return false;
+        if (!gpChipPacked && gpInPack(it.name)) return false;
+        if (q) {
+          var hay = (it.name + ' ' + it.brand + ' ' + it.cat).toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+    }
+    function gpSortRows(list) {
+      var sorted = list.slice();
+      sorted.sort(function (a, b) {
+        var va, vb;
+        if (gpSort === 'name') { va = a.name.toLowerCase(); vb = b.name.toLowerCase(); }
+        else if (gpSort === 'category') { va = a.cat; vb = b.cat; }
+        else if (gpSort === 'delta') { va = gpDelta(a); vb = gpDelta(b); }
+        else { va = a.wt; vb = b.wt; }
+        if (va < vb) return gpSortAsc ? -1 : 1;
+        if (va > vb) return gpSortAsc ? 1 : -1;
+        return 0;
+      });
+      return sorted;
+    }
+    function gpRender() {
+      var list = gpSortRows(gpVisible());
+      var tbody = document.getElementById('gpTbody');
+      var empty = document.getElementById('gpEmpty');
+      tbody.innerHTML = '';
+      if (!list.length) { empty.hidden = false; return; }
+      empty.hidden = true;
+
+      var lightest = list[0];
+      list.forEach(function (it) { if (it.wt < lightest.wt) lightest = it; });
+
+      list.forEach(function (it) {
+        var d = gpDelta(it);
+        var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
+        var dArrow = d < 0 ? '▼' : (d > 0 ? '▲' : '•');
+        var st = gpTempStyle(it.temp);
+        var micros = '';
+        if (gpInPack(it.name)) micros += '<span class="gp-micro packed">IN PACK</span>';
+        if (it === lightest) micros += '<span class="gp-micro best">🪶 LIGHTEST</span>';
+
+        var tr = document.createElement('tr');
+        tr.className = 'gp-row' + (gpInPack(it.name) ? ' dim' : '') + (gpPicked === it ? ' picked' : '');
+        tr.innerHTML =
+          '<td><div class="gp-cell-item"><span class="thumb">' + it.icon + '</span>' +
+            '<span class="nm"><span class="brand">' + it.brand + '</span><span class="name">' + it.name + ' ' + micros + '</span></span></div></td>' +
+          '<td class="gp-cell-cat">' + it.cat + '</td>' +
+          '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + st.bg + ';border:1px solid ' + st.bd + ';color:' + st.tx + ';">' + gpTempIco(it.temp) + ' ' + it.temp + '</span></td>' +
+          '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather">🪶</span>' : '') + (it.wt >= 1000 ? (it.wt / 1000).toFixed(2) + ' kg' : it.wt + ' g') + '</td>' +
+          '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + gpDeltaLabel(d) + '</td>';
+        tr.addEventListener('click', function () {
+          gpPicked = it;
+          gpUpdateSelected();
+          gpRender();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+    function gpUpdateSelected() {
+      var selVal = document.getElementById('selVal');
+      var selMeta = document.getElementById('selMeta');
+      var selIco = document.getElementById('selIco');
+      var badge = document.getElementById('deltaBadge');
+      var val = document.getElementById('deltaVal');
+      var applyBtn = document.getElementById('gpApply');
+      if (!gpPicked) {
+        selVal.textContent = '—';
+        selVal.className = 'gp-cc-val ph';
+        selMeta.textContent = 'Pick an item below…';
+        selIco.textContent = '🤔';
+        badge.className = 'gp-delta neutral';
+        val.textContent = '—';
+        applyBtn.disabled = true;
+        return;
+      }
+      selVal.textContent = gpPicked.name;
+      selVal.className = 'gp-cc-val';
+      selMeta.textContent = gpPicked.brand + ' · ' + (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g') + ' · ' + gpPicked.temp;
+      selIco.textContent = gpPicked.icon;
+      var d = gpDelta(gpPicked);
+      var cls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
+      badge.className = 'gp-delta ' + cls;
+      val.textContent = gpDeltaLabel(d) + (d === 0 ? '' : (d < 0 ? ' saved' : ' heavier'));
+      applyBtn.disabled = false;
+    }
+
+    if (swapClose && swapModal) {
+      swapClose.addEventListener('click', function() {
+        closeSwapModal();
+      });
+      swapModal.addEventListener('click', function(e) {
+        if (e.target === swapModal) closeSwapModal();
+      });
+    }
+    document.getElementById('gpCancel').addEventListener('click', function () { closeSwapModal(); });
+    document.getElementById('gpSearch').addEventListener('input', function () {
+      gpQuery = this.value;
+      document.getElementById('gpClear').hidden = !gpQuery;
+      gpRender();
+    });
+    document.getElementById('gpClear').addEventListener('click', function () {
+      var inp = document.getElementById('gpSearch');
+      inp.value = ''; gpQuery = ''; this.hidden = true; gpRender(); inp.focus();
+    });
+    document.getElementById('chipCat').addEventListener('click', function () {
+      gpChipCat = !gpChipCat; this.classList.toggle('on', gpChipCat); gpRender();
+    });
+    document.getElementById('chipPacked').addEventListener('click', function () {
+      gpChipPacked = !gpChipPacked; this.classList.toggle('on', gpChipPacked); gpRender();
+    });
+    document.getElementById('gpMagic').addEventListener('click', function () {
+      var list = gpVisible();
+      if (!list.length) return;
+      var lightest = list[0];
+      list.forEach(function (it) { if (it.wt < lightest.wt) lightest = it; });
+      gpPicked = lightest;
+      gpUpdateSelected();
+      gpRender();
+    });
+    document.querySelectorAll('.gp-sort').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var f = btn.getAttribute('data-sort');
+        if (gpSort === f) gpSortAsc = !gpSortAsc; else { gpSort = f; gpSortAsc = true; }
+        gpRender();
+      });
+    });
+    document.getElementById('gpApply').addEventListener('click', function () {
+      if (!gpPicked || !activeSwapTarget) return;
+      var nameEl = activeSwapTarget.querySelector('.name');
+      var wtEl = activeSwapTarget.querySelector('.weight');
+      var subEl = activeSwapTarget.querySelector('.sub');
+      if (nameEl) nameEl.textContent = gpPicked.name;
+      if (wtEl) wtEl.textContent = (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g');
+      if (subEl) subEl.textContent = gpPicked.cat + (gpPicked.temp !== 'Any' ? ' · ' + gpPicked.temp : '');
+      closeSwapModal();
+      activeSwapTarget.style.background = 'rgba(6,182,212,0.18)';
+      setTimeout(function() { activeSwapTarget.style.background = ''; }, 600);
+      var parentScenario = activeSwapTarget.closest('.scenario-wrapper');
+      if (parentScenario) updateScenarioCounts(parentScenario);
+      gpPicked = null;
+    });
+
+    // Quick Add Search Logic — one catalog (GP_CLOSET), subcategory-aware:
+    // · empty focus → recommended-for-trip items, each badged ✦ RECOMMENDED
+    // · already-packed items never repeat
+    // · subcategory already in the pack → 🔄 Swap + live delta vs the packed
+    //   item (clicking opens the Gear Picker pre-seeded with that candidate)
     var input = document.getElementById('quickAddInput');
     var results = document.getElementById('quickAddResults');
     var clearBtn = document.getElementById('quickAddClear');
     if (!input || !results) return;
 
-    var allItems = results.querySelectorAll('.qa-result');
+    var QA_SUBS = {
+      'Down jacket': 'Insulation', 'Fleece midlayer': 'Insulation',
+      'Trekking poles': 'Hiking', 'Water filter': 'Water', 'Headlamp': 'Light',
+      'First aid kit': 'Medical', 'Sunscreen SPF50': 'Skin',
+      'Power bank 10k': 'Power', 'Camp towel': 'Towel', 'Stove': 'Cook'
+    };
+    var QA_RECS = ['Down jacket', 'Trekking poles', 'Water filter', 'Headlamp', 'First aid kit'];
+    var QA_GROUP_MAP = {
+      'Clothing': 'clothing', 'Cook & Hydration': 'cook',
+      'Electronics': 'essentials', 'Safety': 'essentials', 'Toiletries': 'essentials',
+      'Accessory': 'other'
+    };
 
-    function filterItems(q) {
-      var term = q.trim().toLowerCase();
-      var visible = 0;
-      allItems.forEach(function(el) {
-        var name = el.getAttribute('data-qa-name') || '';
-        var cat = (el.querySelector('.qa-cat') || {}).textContent || '';
-        var match = !term || name.toLowerCase().includes(term) || cat.toLowerCase().includes(term);
-        el.style.display = match ? '' : 'none';
-        if (match) visible++;
-      });
-      var empty = results.querySelector('.qa-empty');
-      if (empty) empty.hidden = visible > 0;
-      results.hidden = visible === 0 && term.length === 0;
-      if (clearBtn) clearBtn.hidden = !q;
+    function qaCatalog() {
+      return GP_CLOSET.filter(function (it) { return QA_SUBS[it.name]; })
+        .map(function (it) {
+          return { name: it.name, brand: it.brand, cat: it.cat, icon: it.icon, wt: it.wt,
+                   temp: it.temp, sub: QA_SUBS[it.name], rec: QA_RECS.indexOf(it.name) >= 0 };
+        });
     }
 
-    input.addEventListener('input', function() { filterItems(input.value); });
-    input.addEventListener('focus', function() { results.hidden = false; filterItems(input.value); });
+    function qaPackedState() {
+      var names = {}, subs = {};
+      document.querySelectorAll('#scenarioA .gear-item.checked').forEach(function (el) {
+        var nameEl = el.querySelector('.name');
+        var txt = nameEl ? (nameEl.textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim() : '';
+        var subEl = el.querySelector('.sub');
+        var sub = subEl ? (subEl.textContent || '').trim() : '';
+        if (txt) names[txt] = true;
+        if (sub && !subs[sub]) {
+          var wtEl = el.querySelector('.weight');
+          subs[sub] = { name: txt, wt: parseGrams(wtEl ? wtEl.textContent : '0g') };
+        }
+      });
+      return { names: names, subs: subs };
+    }
+
+    function qaDeltaLabel(d) {
+      if (!d) return '<span class="qa-delta">±0 g</span>';
+      var abs = Math.abs(d);
+      var lab = abs >= 1000 ? (abs / 1000).toFixed(2) + ' kg' : abs + ' g';
+      var cls = d < 0 ? 'good' : 'bad';
+      return '<span class="qa-delta ' + cls + '">' + (d < 0 ? '▼ −' : '▲ +') + lab +
+             (d < 0 ? ' saved' : ' heavier') + '</span>';
+    }
+
+    function fmtGrams(g) {
+      return g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : g + ' g';
+    }
+
+    function qaRender(q) {
+      var term = (q || '').trim().toLowerCase();
+      var packed = qaPackedState();
+      var items = qaCatalog().filter(function (it) {
+        if (!term && !it.rec) return false;          // empty focus → recommended only
+        if (packed.names[it.name]) return false;     // never repeat what's packed
+        if (term) {
+          var hay = (it.name + ' ' + it.brand + ' ' + it.cat + ' ' + it.sub).toLowerCase();
+          if (hay.indexOf(term) < 0) return false;
+        }
+        return true;
+      });
+
+      results.querySelectorAll('.qa-result').forEach(function (el) { el.remove(); });
+      var empty = results.querySelector('.qa-empty');
+
+      items.forEach(function (it, qaIdx) {
+        var conflict = packed.subs[it.sub];
+        var badge = it.rec ? '<span class="badge rec qa-badge">✦ RECOMMENDED</span>' : '';
+        var btn;
+        if (conflict) {
+          btn = '<button type="button" class="qa-btn swap">🔄 Swap ' + qaDeltaLabel(it.wt - conflict.wt) + '</button>';
+        } else {
+          btn = '<button type="button" class="qa-btn">＋ Add</button>';
+        }
+        var row = document.createElement('div');
+        row.id = 'qa-opt-' + qaIdx;
+        row.className = 'qa-result';
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', 'false');
+        row.setAttribute('data-qa-name', it.name);
+        row.setAttribute('data-qa-sub', it.sub);
+        row.setAttribute('data-qa-wt', String(it.wt));
+        row.setAttribute('data-qa-icon', it.icon);
+        row.innerHTML =
+          '<span class="qa-ico" aria-hidden="true">' + it.icon + '</span>' +
+          '<span class="qa-info"><strong>' + it.name + badge + '</strong>' +
+          '<span class="qa-cat">' + it.cat + ' · ' + it.sub + '</span></span>' +
+          '<span class="qa-wt">' + fmtGrams(it.wt) + '</span>' +
+          btn;
+        results.insertBefore(row, empty);
+      });
+
+      if (empty) empty.hidden = items.length > 0;
+      results.hidden = items.length === 0 && !term;
+      if (clearBtn) clearBtn.hidden = !q;
+      input.setAttribute('aria-expanded', results.hidden ? 'false' : 'true');
+      if (qaActiveRow && qaActiveRow.parentNode) { qaActiveRow.classList.remove('active'); qaActiveRow = null; }
+      input.removeAttribute('aria-activedescendant');
+    }
+
+    // Arrow-key navigation over the results (listbox semantics).
+    var qaActiveRow = null;
+    function qaMove(step) {
+      var rows = Array.prototype.slice.call(results.querySelectorAll('.qa-result'));
+      if (!rows.length) return;
+      var idx = qaActiveRow ? rows.indexOf(qaActiveRow) : -1;
+      var next = (idx + step + rows.length) % rows.length;
+      if (qaActiveRow) qaActiveRow.classList.remove('active');
+      qaActiveRow = rows[next];
+      qaActiveRow.classList.add('active');
+      qaActiveRow.setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', qaActiveRow.id);
+    }
+
+    input.addEventListener('input', function () { qaRender(input.value); });
+    input.addEventListener('focus', function () { results.hidden = false; qaRender(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); qaMove(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); qaMove(-1); }
+      else if (e.key === 'Enter' && qaActiveRow) {
+        e.preventDefault();
+        var ab = qaActiveRow.querySelector('.qa-btn');
+        if (ab) ab.click();
+      }
+    });
 
     if (clearBtn) {
-      clearBtn.addEventListener('click', function() {
+      clearBtn.addEventListener('click', function () {
         input.value = '';
-        filterItems('');
+        qaRender('');
         input.focus();
       });
     }
 
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
       if (!e.target.closest('#quickAddBar')) {
         results.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
       }
     });
 
-    results.addEventListener('click', function(e) {
+    results.addEventListener('click', function (e) {
       var btn = e.target.closest('.qa-btn');
       if (!btn) return;
       var row = btn.closest('.qa-result');
       if (!row) return;
+      results.querySelectorAll('.qa-result').forEach(function (r) {
+        r.setAttribute('aria-selected', r === row ? 'true' : 'false');
+      });
       var name = row.getAttribute('data-qa-name') || 'Item';
-      var catText = row.getAttribute('data-qa-cat') || 'Gear';
-      var wt = row.getAttribute('data-qa-wt') || '100g';
+      var sub = row.getAttribute('data-qa-sub') || 'Gear';
+      var wt = parseInt(row.getAttribute('data-qa-wt') || '100', 10) || 100;
       var icon = row.getAttribute('data-qa-icon') || '🎒';
+      var item = null;
+      GP_CLOSET.forEach(function (it) { if (it.name === name) item = it; });
 
+      if (btn.classList.contains('swap')) {
+        // Subcategory already packed → hand off to the Gear Picker (swap mode),
+        // pre-seeded with the packed row as Current and this candidate selected.
+        var packedRow = null;
+        document.querySelectorAll('#scenarioA .gear-item.checked').forEach(function (el) {
+          var sEl = el.querySelector('.sub');
+          if (sEl && (sEl.textContent || '').trim() === sub) packedRow = el;
+        });
+        if (packedRow && item) {
+          activeSwapTarget = packedRow;
+          gpSourceWt = parseGrams((packedRow.querySelector('.weight') || {}).textContent || '0g');
+          gpSourceCat = item.cat;
+          var curName = (packedRow.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          var curVal = document.getElementById('curVal');
+          var curMeta = document.getElementById('curMeta');
+          var curIco = document.getElementById('curIco');
+          var thumbEl = packedRow.querySelector('.thumb');
+          if (curVal) curVal.textContent = curName;
+          if (curMeta) curMeta.textContent = fmtGrams(gpSourceWt) + ' · Packed';
+          if (curIco && thumbEl) curIco.textContent = thumbEl.textContent || '🎒';
+          gpQuery = name;
+          var sInp = document.getElementById('gpSearch');
+          if (sInp) sInp.value = name;
+          var clr = document.getElementById('gpClear');
+          if (clr) clr.hidden = false;
+          gpPicked = item;
+          gpRender();
+          gpUpdateSelected();
+          openSwapModal();
+          results.hidden = true;
+          input.setAttribute('aria-expanded', 'false');
+        }
+        return;
+      }
+
+      // ADD — append to the matching group, packed by default
       btn.textContent = '✓ Added';
       btn.style.background = 'rgba(16,185,129,0.18)';
       btn.style.borderColor = 'rgba(16,185,129,0.35)';
       btn.style.color = '#34d399';
       btn.disabled = true;
 
-      var targetGroup = document.querySelector('#scenarioA .gear-group');
-      if (targetGroup) {
-        var body = targetGroup.querySelector('.group-body');
+      var group = document.querySelector('#scenarioA .gear-group[data-cat="' + (QA_GROUP_MAP[item && item.cat] || 'clothing') + '"]')
+        || document.querySelector('#scenarioA .gear-group');
+      if (group) {
+        var body = group.querySelector('.group-body');
         var newItem = document.createElement('div');
-        newItem.className = 'gear-item';
-        newItem.innerHTML = `
-          <span class="layer-strip accessory"></span>
-          <span class="thumb">${icon}</span>
-          <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
-          <div class="info">
-            <span class="name">${name}</span>
-            <span class="sub">${catText}</span>
-          </div>
-          <span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>
-          <span class="weight">${wt}</span>
-          <div class="row-actions">
-            <button class="ra-detail" title="View details">ⓘ</button>
-            <button class="ra-swap" title="Swap item">🔄</button>
-            <button class="ra-delete" title="Remove from pack">✕</button>
-          </div>
-        `;
+        newItem.className = 'gear-item checked';
+        newItem.innerHTML =
+          '<span class="layer-strip accessory"></span>' +
+          '<span class="thumb">' + icon + '</span>' +
+          '<div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>' +
+          '<div class="info"><span class="name">' + name + '</span>' +
+          '<span class="sub">' + sub + '</span></div>' +
+          '<span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>' +
+          '<span class="weight">' + fmtGrams(wt) + '</span>';
         body.appendChild(newItem);
+        decorateRow(newItem);
+        showToast('➕ Added "' + name + '" to the pack');
         updateScenarioCounts(document.getElementById('scenarioA'));
       }
 
-      setTimeout(function() {
+      setTimeout(function () {
         btn.textContent = '＋ Add';
         btn.style.background = '';
         btn.style.borderColor = '';
@@ -2210,6 +3549,12 @@
         btn.disabled = false;
       }, 1200);
     });
+
+    // Initial paint: sync the pack-all labels (and everything else) so groups
+    // that start fully packed read "📦 Unpack all" before any interaction.
+    document.querySelectorAll('.gear-item').forEach(decorateRow);
+    updateScenarioCounts(document.getElementById('scenarioA'));
+    updateScenarioCounts(document.getElementById('scenarioB'));
   })();
 </script>
 

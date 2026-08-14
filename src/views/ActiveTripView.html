@@ -5326,9 +5326,12 @@
      surface. */
   .at-side-gear {
     border-top: 3px solid var(--success, #10b981);
+    /* User request: the panel read too flat/dark. A stronger emerald chroma
+       wash (fades deeper down the card) + a slightly lifted base so the gear
+       surface reads as tinted, not near-black. */
     background:
-      linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(16, 185, 129, 0) 30%),
-      rgba(7, 10, 19, 0.9);
+      linear-gradient(180deg, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0) 45%),
+      rgba(10, 17, 30, 0.92);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5337,6 +5340,15 @@
     /* The wrapped cards no longer carry their own top margin (the panel
        gap handles spacing); keep the accent top-borders from the template. */
     margin-top: 0;
+  }
+  /* The two wrapped cards each pick up a faint wash in their own accent hue
+     (cyan = weight, amber = category) so the panel has color where the eyes
+     scan, while the shared .at-side-card glass stays intact. */
+  #at-side-gear-weight {
+    background: linear-gradient(160deg, rgba(6, 182, 212, 0.08), rgba(7, 10, 19, 0.82));
+  }
+  #at-side-gear-category {
+    background: linear-gradient(160deg, rgba(245, 158, 11, 0.08), rgba(7, 10, 19, 0.82));
   }
   .at-side-gear .at-side-legend {
     /* Legend sits flush with the cards inside the panel (its own margin

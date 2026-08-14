@@ -147,6 +147,58 @@ async function runTests() {
       'renders forecast pills strip');
   });
 
+  await tester.group('forecast section is collapsible/expandable', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Collapsible wrapper + header with the pills inside (expanded default).
+    t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') !== -1,
+      'forecast renders inside a collapsible wrapper');
+    t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle="1"') !== -1,
+      'forecast header is the toggle');
+    t.assert(slot._innerHTML.indexOf('gp-fc-summary') !== -1,
+      'collapsed summary line rendered in the header');
+    t.assert(/aria-expanded="true"/.test(slot._innerHTML),
+      'expanded by default (aria-expanded=true)');
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
+      'forecast pills still rendered inside the wrapper');
+
+    // Click the header → collapses (gp-fc-closed + aria-expanded=false).
+    const wrap = {
+      _klass: '',
+      classList: {
+        contains(c) { return wrap._klass.split(/\s+/).indexOf(c) !== -1; },
+        toggle(c, force) {
+          const has = wrap.classList.contains(c);
+          const on = force === undefined ? !has : !!force;
+          wrap._klass = on ? (wrap._klass + ' ' + c).trim() : wrap._klass.split(/\s+/).filter((k) => k !== c).join(' ');
+          return on;
+        },
+      },
+    };
+    const toggleEl = {
+      _expanded: 'true',
+      setAttribute(a, v) { if (a === 'aria-expanded') toggleEl._expanded = v; },
+      closest(sel) { return sel === '[data-gp-fc]' ? wrap : null; },
+    };
+    slot._card.fire('click', {
+      target: { closest(sel) { return sel === '[data-gp-fc-toggle]' ? toggleEl : null; } },
+    });
+    t.assert(wrap.classList.contains('gp-fc-closed'),
+      'clicking the header collapses the forecast');
+    t.assert(toggleEl._expanded === 'false',
+      'aria-expanded flips to false when collapsed');
+
+    // Re-mount preserves the fold (module-scope state, no storage key).
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gp-fc-closed') !== -1,
+      'collapse state survives re-mount');
+    t.assert(/aria-expanded="false"/.test(slot._innerHTML),
+      're-render keeps aria-expanded=false');
+  });
+
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
     const sb = buildSandbox({
       storage: {
@@ -543,9 +595,12 @@ async function runTests() {
 
   await tester.group('NOT IN CLOSET rows can be packed directly (speed path, ghost item)', (t) => {
     // User request: "allow me to pack not in closet items… for speed, so the
-    // user is not stuck." A missing recommendation must offer a direct Pack
-    // action that packs a ghost item (typical weight) without forcing the
-    // user to create it in the closet first; the weight widget warns instead.
+    // user is not stuck." A missing recommendation packs a ghost item
+    // (typical weight) without forcing the user to create it in the closet
+    // first; the weight widget warns instead. The visible action on the row
+    // is ONLY '+ Add to Closet' — the redundant '📥 Pack' span was removed
+    // (user: "remove <span …>📥 Pack</span>") — packing happens through the
+    // row/checkbox which still carry data-gp-pack-missing.
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
@@ -554,15 +609,22 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    // 1. The missing row offers a DIRECT Pack action with the typical weight.
+    // 1. The row still carries the pack data (row/checkbox can pack directly)
+    //    but the redundant '📥 Pack' button is gone.
     t.assert(html.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') !== -1,
-      'missing row renders a direct Pack action (data-gp-pack-missing)');
+      'missing row carries data-gp-pack-missing for row/checkbox packing');
     t.assert(html.indexOf('data-gp-pack-wt="150"') !== -1,
-      'Pack action carries the typical weight (150 g for the baselayer)');
+      'row pack attr carries the typical weight (150 g for the baselayer)');
+    t.assert(html.indexOf('gp-act-pack') === -1,
+      'no standalone 📥 Pack button on NOT-IN-CLOSET rows (user: remove it)');
     t.assert(html.indexOf('+ Add to Closet') !== -1,
-      '+ Add to Closet stays as the secondary action');
+      '+ Add to Closet stays as the row action');
 
-    // 2. Clicking the ghost Pack action packs the item without a closet entry.
+    // 2. Clicking the row (data-gp-pack-missing) packs a ghost without a
+    //    closet entry and surfaces a WARNING toast (user: "packing something
+    //    that doesn't exist — the user should know").
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, body: opts && opts.message, variant: opts && opts.variant }); };
     const card = slot._card;
     const ghostTarget = {
       closest: function (sel) {
@@ -582,7 +644,7 @@ async function runTests() {
     card.fire('click', { target: ghostTarget });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(checklist['Active Baselayer / Sun Hoody'] === true,
-      'ghost Pack marks the item packed in the checklist');
+      'ghost pack marks the item packed in the checklist');
     const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
     t.assert(ghostMap['Active Baselayer / Sun Hoody'] && ghostMap['Active Baselayer / Sun Hoody'].wt === 150,
       'ghost item persisted to td_gear_packed_missing with its weight');
@@ -593,12 +655,16 @@ async function runTests() {
       'ghost item added to the pack list flagged _ghost');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Active Baselayer / Sun Hoody"') !== -1,
       'ghost item renders as a real packed row after the re-mount');
+    t.assert(toasts.length === 1 && toasts[0].variant === 'warn' && toasts[0].title.indexOf('not in your closet') !== -1,
+      'ghost pack surfaces a WARNING toast that the item is not in the closet');
+    t.assert(toasts[0].body.indexOf('Add it there') !== -1,
+      'warning toast points to Add to Closet to track the item properly');
     // The baselayer rec is resolved (it now exists in the pack) — other
-    // missing recs (pants/shoes/socks) legitimately still show Pack buttons.
+    // missing recs (pants/shoes/socks) legitimately still carry the pack attr.
     t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
       'the baselayer missing-rec row disappears once its ghost is packed');
     t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Hiking Pants / Shorts"') !== -1,
-      'other still-missing recs keep their direct Pack action');
+      'other still-missing recs keep their pack capability');
   });
 
   await tester.group('Missing-row CHECKBOX packs the single item + subcategory caption (user: "the checkbox doesn\'t work")', (t) => {
@@ -625,7 +691,10 @@ async function runTests() {
     t.assert(/<span class="gp-sub"[^>]*>[^<]*Bottom layer · Legs[^<]*<\/span>/.test(html),
       'missing row shows the subcategory caption (Bottom layer · Legs)');
 
-    // 2. Tapping the missing-row checkbox ghost-packs ONLY that item.
+    // 2. Tapping the missing-row checkbox ghost-packs ONLY that item and
+    //    warns the user they packed something that doesn't exist yet.
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, body: opts && opts.message, variant: opts && opts.variant }); };
     const card = slot._card;
     const cbTarget = {
       closest: function (sel) {
@@ -654,6 +723,18 @@ async function runTests() {
     const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
     t.assert(ghostMap['Hiking Pants / Shorts'] && ghostMap['Hiking Pants / Shorts'].wt === 280,
       'the item is recorded as a ghost pack with its weight');
+    t.assert(toasts.length === 1 && toasts[0].variant === 'warn' && toasts[0].title.indexOf('not in your closet') !== -1,
+      'CHECKBOX pack of a not-in-closet item surfaces a warning toast');
+    // 3. The pack order is preserved: the packed ghost stays at the TOP of
+    //    its category (where its missing row rendered) instead of jumping to
+    //    the end of the list (user: "packing a not in closet element changes
+    //    the order — don't").
+    const after = slot._innerHTML;
+    const idx = (name) => after.indexOf('data-gp-item="' + name + '"');
+    const ghostIdx = idx('Hiking Pants / Shorts');
+    t.assert(ghostIdx !== -1, 'packed ghost renders as a real row after the re-mount');
+    t.assert(ghostIdx !== -1 && ghostIdx < idx('Puffy Jacket') && ghostIdx < idx('Rain Shell'),
+      'packed ghost stays BEFORE the other items of its category (order preserved)');
   });
 
   await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {
@@ -1405,15 +1486,22 @@ async function runTests() {
       'canonical group order preserved (Clothing before Companion)');
   });
 
-  await tester.group('V3 parity: legacy category keys keep their raw header label', (t) => {
-    // Non-canonical categories must NOT be first-token normalized into a
-    // misleading merged group. Legacy items only render when badge'd (the
-    // widget shows Clothing/Sleep/Nutrition + auto-flagged gear), so use a
-    // rain shell (auto badge) in a legacy category to force the header out.
+  await tester.group('Every gear category renders (no allowlist drop) + legacy keys keep raw header label', (t) => {
+    // Regression (user report: "GearPackWidget is missing more main
+    // categories"): the mount used a canonical-6 allowlist and silently
+    // dropped any item whose category wasn't one of the 6 keys unless
+    // weather-flagged — real trip gear categories like 'Footwear', 'Packs',
+    // 'Hydration & Cooking' and 'Shelter & Sleep' vanished entirely. Now
+    // EVERY named item renders, grouped by its own category. Non-canonical
+    // categories must NOT be first-token normalized into a misleading merged
+    // group — they keep their raw header label.
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
       gear: [
-        { name: 'Rain Shell', category: 'Cook & Hydration', weight: 180 },
+        // Legacy category WITHOUT any weather badge must still render.
+        { name: 'Trail Runners', category: 'Footwear', weight: 420 },
+        { name: 'Daypack', category: 'Packs', weight: 850 },
+        // Emoji-suffixed canonical key normalizes to the canonical header.
         { name: 'Microspikes', category: 'Clothing 🧥', weight: 220 },
       ],
     });
@@ -1421,17 +1509,56 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1, 'legacy category keeps raw header label');
-    t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1 && html.indexOf('>Clothing<') !== -1, 'legacy + canonical groups both rendered');
-    t.assert(html.indexOf('>Cook<') === -1, 'no misleading first-token merged header');
+    t.assert(html.indexOf('>Footwear<') !== -1, 'Footwear group renders (no longer allowlist-dropped)');
+    t.assert(html.indexOf('>Packs<') !== -1, 'Packs group renders (no longer allowlist-dropped)');
+    t.assert(html.indexOf('data-gp-item="Trail Runners"') !== -1 && html.indexOf('data-gp-item="Daypack"') !== -1,
+      'gear in non-canonical categories renders as real rows without a weather badge');
+    t.assert(html.indexOf('>Clothing<') !== -1, 'emoji-suffixed canonical key still normalizes to the canonical header');
+    // Non-canonical categories keep their raw label (no misleading merge).
+    const sb2 = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
+      gear: [
+        { name: 'Rain Shell', category: 'Cook & Hydration', weight: 180 },
+        { name: 'Microspikes', category: 'Clothing 🧥', weight: 220 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('>Cook &amp; Hydration<') !== -1, 'legacy category keeps raw header label');
+    t.assert(html2.indexOf('>Cook<') === -1, 'no misleading first-token merged header');
   });
 
-  await tester.group('Item rows show the real category · subcategory (not the layer heuristic)', (t) => {
-    // User report: the gp-sub line showed the layer heuristic label
-    // ('Accessory · Detail') instead of the item's actual taxonomy. Stored
-    // subcategory tokens are display-form 'Parent>Sub' (';'-joined for
-    // multiple or an array) — the caption must render 'Category · Sub' and
-    // fall back to the layer label only when no subcategory exists.
+  await tester.group('Gear with NO category still renders (BASE_GEAR items are not dropped)', (t) => {
+    // Real trip gear from MissionPlanner BASE_GEAR carries no category field
+    // at all — the old allowlist gate dropped those items entirely (only the
+    // auto-generated missing-recommendation rows survived). They must now
+    // render under the fallback 'Other' group.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Backpack', weight: 850 },
+        { name: 'Headlamp', weight: 45 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Backpack"') !== -1 && html.indexOf('data-gp-item="Headlamp"') !== -1,
+      'uncategorized gear items render as real rows');
+    t.assert(html.indexOf('data-gp-cat="Other"') !== -1,
+      'uncategorized gear lands in the Other group (not silently dropped)');
+  });
+
+  await tester.group('Item rows show the real subcategory (no category prefix)', (t) => {
+    // User reports (in order): the gp-sub line showed the layer heuristic
+    // label ('Accessory · Detail') instead of the item's actual taxonomy, so
+    // stored subcategory tokens ('Parent>Sub', ';'-joined or array) became
+    // the caption; then the category prefix was dropped because the group
+    // header already labels it ("the sub labels shouldn't show the
+    // category"). Caption = sub-parts only ('Active Layer'), layer-label
+    // fallback when no subcategory exists.
     const sb = buildSandbox({
       gear: [
         { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, subcategory: 'Clothing 🧥>Active Layer' },
@@ -1449,14 +1576,14 @@ async function runTests() {
       const start = html.indexOf('data-gp-item="' + name + '"');
       return start === -1 ? '' : html.slice(start, start + 2600);
     };
-    t.assert(rowOf('adidas t shirt blue').indexOf('Clothing · Active Layer') !== -1,
-      'row sub shows the real category · subcategory (emoji-suffixed token parsed)');
+    t.assert(rowOf('adidas t shirt blue').indexOf('Active Layer') !== -1 && rowOf('adidas t shirt blue').indexOf('Clothing · Active Layer') === -1,
+      'row sub shows the subcategory WITHOUT the category prefix (emoji-suffixed token parsed)');
     t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
       'layer heuristic label no longer shown for an item with a subcategory');
     t.assert(rowOf('adidas t shirt blue').indexOf('gp-sub" style="color:#38bdf8;"') !== -1,
       'row sub caption carries the canonical Clothing category tint');
-    t.assert(rowOf('Sun Hoody').indexOf('Clothing · Active Layer · Sun Protection') !== -1,
-      'multiple subcategory tokens join with ·');
+    t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
+      'multiple subcategory tokens join with · (no category prefix)');
     t.assert(rowOf('Puffy Jacket').indexOf('Insulation layer · Static') !== -1,
       'no-subcategory item keeps the layer-label fallback caption');
     // A parent-only subcategory token ('Clothing 🧥', no '>' separator) must
@@ -1476,8 +1603,8 @@ async function runTests() {
       const start = rowOf('adidas t shirt blue').indexOf('gp-dp-meta');
       return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 200);
     })();
-    t.assert(meta.indexOf('Clothing · Active Layer') !== -1,
-      'detail popover meta also carries the real category · subcategory');
+    t.assert(meta.indexOf('Active Layer') !== -1 && meta.indexOf('Clothing · Active Layer') === -1,
+      'detail popover meta also carries the subcategory without the category');
   });
 
   await tester.group('closet-drift toasts: weight edit / better fit / ghost now in closet', (t) => {

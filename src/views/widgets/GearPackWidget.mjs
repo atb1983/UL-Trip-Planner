@@ -22,6 +22,11 @@
 
   'use strict';
 
+  // Collapsed state for the collapsible forecast section. Module scope (not
+  // persisted) so it survives the widget's re-mounts on pack interactions
+  // without adding a storage key; resets to expanded on page reload.
+  var _fcCollapsed = false;
+
   // ── Helpers ──────────────────────────────────────────────────────────
 
   function _esc(s) {
@@ -604,6 +609,25 @@
 
   function _catKey(cat) { return String(cat || '').trim().split(' ')[0]; }
   function _catDef(cat) { return CATEGORY_LABELS[_catKey(cat)]; }
+
+  // Insert an entry at the START of its category so a packed ghost lands
+  // where its missing row rendered (missing rows render first in the
+  // category) instead of jumping to the end of the list (user: "packing a
+  // not-in-closet element changes the order — don't"). Category matching
+  // mirrors the categorize pass (_catDef → first-token key).
+  function _insertAtCategoryStart(list, entry, cat) {
+    var key = _catKey(cat || 'Essentials');
+    for (var ci = 0; ci < list.length; ci++) {
+      var cit = list[ci];
+      if (!cit || !cit.category) continue;
+      var citKey = _catDef(cit.category) ? _catKey(cit.category) : (cit.category || 'Other');
+      if (citKey === key) {
+        list.splice(ci, 0, entry);
+        return;
+      }
+    }
+    list.push(entry);
+  }
   function _catLabel(cat) {
     var d = _catDef(cat);
     return (d && d.label) || String(cat || '');
@@ -617,16 +641,18 @@
     return (d && d.color) || '#94a3b8';
   }
 
-  // Real category · subcategory caption for item rows (user: the gp-sub line
-  // showed the layer heuristic label like 'Accessory · Detail' instead of the
-  // item's actual taxonomy). Stored subcategory tokens are display-form
+  // Subcategory caption for item rows (user: the gp-sub line showed the
+  // layer heuristic label like 'Accessory · Detail' instead of the item's
+  // actual taxonomy). Stored subcategory tokens are display-form
   // ('Clothing 🧥>Active Layer' — parent label > sub label, ';'-joined for
-  // multiple, or an array). Returns 'Clothing · Active Layer' for the item's
-  // first matching sub-token (all sub-parts of every token, ';'-split,
-  // deduped, joined with ' · '), or '' when the item has no subcategory so
-  // the caller can fall back to the layer label. Never returns user text
+  // multiple, or an array). Returns the sub-parts of every token (';'-split,
+  // deduped, joined with ' · ' — e.g. 'Active Layer'), or '' when the item
+  // has no subcategory so the caller can fall back to the layer label. The
+  // category name is NOT included: the group header already labels it, so a
+  // sub of 'Clothing · Active Layer' would just repeat the header (user:
+  // "the sub labels shouldn't show the category"). Never returns user text
   // unescaped — callers _esc() the result.
-  function _subCaption(item, catLabel) {
+  function _subCaption(item) {
     if (!item) return '';
     var raw = item.subcategory;
     var tokens = Array.isArray(raw)
@@ -646,7 +672,7 @@
       if (sub && subs.indexOf(sub) === -1) subs.push(sub);
     }
     if (!subs.length) return '';
-    return (catLabel ? String(catLabel) + ' · ' : '') + subs.join(' · ');
+    return subs.join(' · ');
   }
 
   // Canonical weight-type resolver (gear closet semantics). The same flag
@@ -668,6 +694,17 @@
   }
 
   // ── Build HTML ──────────────────────────────────────────────────────
+
+  // One-line summary for the collapsed forecast header — keeps the essentials
+  // visible (temps, precip, wind) without the 5-pill grid.
+  function _forecastSummary(ctx) {
+    var parts = [];
+    if (ctx && ctx.dayTemp) parts.push('&#9650; ' + _esc(ctx.dayTemp));
+    if (ctx && ctx.nightTemp) parts.push('&#9660; ' + _esc(ctx.nightTemp));
+    if (ctx && ctx.precip) parts.push('&#127783; ' + _esc(ctx.precip));
+    if (ctx && ctx.wind) parts.push('&#128168; ' + _esc(ctx.wind));
+    return parts.length ? parts.join(' &middot; ') : 'Forecast';
+  }
 
   function _forecastPills(ctx) {
     var nc = '', pv = ctx.nightTemp, pn = parseFloat(pv);
@@ -1050,8 +1087,7 @@
         // it properly.
         var actionHtml = match
           ? '<span class="gp-missing-act gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</span>'
-          : '<span class="gp-missing-act gp-act-pack" data-gp-pack-missing="' + _esc(m._name) + '" data-gp-pack-cat="' + _esc(m.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(mWt) || 0) + '">&#128229; Pack</span>' +
-            '<span class="gp-missing-act gp-missing-add" data-gp-action="open-gear-closet">+ Add to Closet</span>';
+          : '<span class="gp-missing-act gp-missing-add" data-gp-action="open-gear-closet">+ Add to Closet</span>';
         // The whole row is clickable (Pack) so it is not a dead zone; the
         // explicit Pack button is the labelled CTA for a11y.
         var rowPackAttr = match
@@ -1061,7 +1097,7 @@
         // the same subcategory line as real item rows). Owned matches use the
         // closet item's own subcategory; unowned recs have no taxonomy yet,
         // so fall back to the layer label exactly like real rows do.
-        var mSubTxt = _subCaption(match || m, _catLabel(cn)) || (m._layer && m._layer.label) || '';
+        var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
         var mSubColor = _catColor(cn);
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
@@ -1105,7 +1141,7 @@
         // Layer' instead of 'Accessory · Detail'); layer label is the
         // fallback for items without a subcategory. Carries the category
         // tint (same canonical color as the Gear Category widgets).
-        var subTxt = _subCaption(g, _catLabel(cn)) || lyr.label;
+        var subTxt = _subCaption(g) || lyr.label;
         var subColor = _catColor(cn);
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
@@ -1239,10 +1275,10 @@
         if (dix && (dix.name || dix.item || '') === name) { dup = true; break; }
       }
       if (!dup) {
-        window.lastApiResult.totalList.push({
+        _insertAtCategoryStart(window.lastApiResult.totalList, {
           name: name, item: name, category: cat || 'Essentials',
           weight: Number(wt) || 0, packed: true
-        });
+        }, cat);
       }
     } catch (_) {}
     try {
@@ -1274,10 +1310,10 @@
         if (dgx && (dgx.name || dgx.item || '') === name) { dup = true; break; }
       }
       if (!dup) {
-        window.lastApiResult.totalList.push({
+        _insertAtCategoryStart(window.lastApiResult.totalList, {
           name: name, item: name, category: cat || 'Essentials',
           weight: Number(wt) || 0, packed: true, _ghost: true
-        });
+        }, cat);
       }
     } catch (_) {}
     try {
@@ -1292,7 +1328,16 @@
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    if (window.globalShowToast) window.globalShowToast('\u2713 Packed (not in closet yet)', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
+    // User: "packing something that doesn't exist — the user should know."
+    // A NOT-IN-CLOSET pack is a placeholder, so surface a WARNING toast (not
+    // the success-styled one) that names the item and points to Add to
+    // Closet.
+    if (window.globalShowToast) {
+      window.globalShowToast('\u26A0 Packed \u2014 not in your closet', {
+        message: name + ' isn\u2019t in your gear closet (' + _fmtWt(Number(wt) || 0) + '). Add it there to track it properly.',
+        variant: 'warn'
+      });
+    }
   }
 
   function _getSwapAlternatives(sourceItem, excludeNames) {
@@ -1608,28 +1653,27 @@
       }
       if (dup) continue;
       var gd = ghosts[gk];
-      allItems.push({
+      _insertAtCategoryStart(allItems, {
         name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
         weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true
-      });
+      }, (gd && gd.cat) || 'Essentials');
     }
 
     // Detect missing mandatory gear
     var missingItems = _detectMissingMandatory(allItems, wxCtx);
 
-    // Normalize names and filter to the CANONICAL main categories — every
-    // group the gear closet taxonomy defines (Clothing, Companion, Sleep,
-    // Nutrition, Essentials, Other) renders so the pack list mirrors the
-    // closet. The old weather-relevant-only allowlist (Clothing + Sleep +
-    // overnight Nutrition) hid whole groups on day trips (user report:
-    // "gp-group Clothing is shown but I don't see the rest of groups").
-    // Legacy/unknown categories are still excluded UNLESS weather auto-
-    // flags an item (V3 parity: those only render when badge'd).
-    var relevantCats = {};
-    for (var rc in CATEGORY_LABELS) {
-      if (Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, rc)) relevantCats[rc] = true;
-    }
-
+    // Normalize names and keep EVERY gear item — the pack list must mirror
+    // the user's closet/trip gear, so no category is ever silently dropped.
+    // The old weather-relevant-only allowlist (Clothing + Sleep + overnight
+    // Nutrition) and the later canonical-6 gate (Clothing, Companion, Sleep,
+    // Nutrition, Essentials, Other) both hid whole groups: real trip gear
+    // carries categories like 'Footwear', 'Packs', 'Hydration & Cooking' and
+    // 'Shelter & Sleep' (gear-weight-estimates) plus items with NO category
+    // at all (BASE_GEAR), and those were filtered out entirely (user report:
+    // "GearPackWidget is missing more main categories"). The categorize pass
+    // below normalizes the 6 canonical keys and keeps raw labels for
+    // everything else, so including every item never produces a misleading
+    // merged group.
     var filtered = [];
     for (var i = 0; i < allItems.length; i++) {
       var item = allItems[i];
@@ -1638,15 +1682,7 @@
       if (!name) continue;
       item._name = name;
       item._badge = _tagItem(item, wxCtx);
-
-      var cat = item.category || '';
-      // Match canonical groups by first-token key too: closet/dialog items
-      // carry emoji-suffixed keys ('Clothing 🧥') and quick-added items
-      // inherit them — the raw-key check alone dropped those items entirely
-      // (user report: quick-add / closet gear never appeared in the pack).
-      if (relevantCats[cat] || relevantCats[_catKey(cat)] || item._badge) {
-        filtered.push(item);
-      }
+      filtered.push(item);
     }
 
     // Categorize — normalize ONLY canonical categories so emoji-suffixed item
@@ -1700,7 +1736,18 @@
     var body = '';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
     if (hasWeather) body += _weatherDemoNotice();
-    if (hasWeather) body += _forecastPills(wxCtx);
+    // Forecast is collapsible (user request): the 5 pills fold under a
+    // one-line summary; the fold survives re-mounts via _fcCollapsed.
+    if (hasWeather) {
+      body += '<div class="gp-fc' + (_fcCollapsed ? ' gp-fc-closed' : '') + '" data-gp-fc="1">' +
+        '<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="' + (_fcCollapsed ? 'false' : 'true') + '" aria-controls="gp-fc-body" title="Toggle forecast details">' +
+          '<span class="gp-fc-title"><span class="gp-fc-ico">&#127777;</span>Forecast</span>' +
+          '<span class="gp-fc-summary">' + _forecastSummary(wxCtx) + '</span>' +
+          '<span class="gp-fc-chev">&#9654;</span>' +
+        '</div>' +
+        '<div class="gp-fc-body" id="gp-fc-body">' + _forecastPills(wxCtx) + '</div>' +
+      '</div>';
+    }
 
     body += '<div class="gp-progress-wrap">' +
       '<div class="gp-progress-track"><div class="gp-progress-fill" style="width:' + pct + '%;"></div></div>' +
@@ -1879,6 +1926,19 @@
           } catch (_) {}
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
+        }
+        return;
+      }
+
+      // Forecast collapsible toggle (user request). Mirrors the group
+      // accordion; module-scope _fcCollapsed keeps it folded across re-mounts.
+      var fcToggle = e.target.closest('[data-gp-fc-toggle]');
+      if (fcToggle) {
+        var fcWrap = fcToggle.closest('[data-gp-fc]');
+        if (fcWrap) {
+          _fcCollapsed = !fcWrap.classList.contains('gp-fc-closed');
+          fcWrap.classList.toggle('gp-fc-closed', _fcCollapsed);
+          fcToggle.setAttribute('aria-expanded', _fcCollapsed ? 'false' : 'true');
         }
         return;
       }
@@ -2218,6 +2278,8 @@
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
       if (e.key === 'Enter' || e.key === ' ') {
+        var fcHeadK = e.target.closest('[data-gp-fc-toggle]');
+        if (fcHeadK) { e.preventDefault(); fcHeadK.click(); return; }
         var cb = e.target.closest('[data-gp-cb]');
         // Recommendation-row pack checkboxes (data-gp-cb-pack) behave like
         // the real ones: Enter/Space clicks them, and the click bubbles to
@@ -2322,6 +2384,17 @@
       '.gp-hl-cold { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
+      '.gp-fc { margin:0 0 14px; } ' +
+      '.gp-fc-head { display:flex; align-items:center; gap:8px; padding:8px 12px; background:rgba(6,182,212,0.06); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius-sm,8px); cursor:pointer; user-select:none; transition:background 0.15s ease; } ' +
+      '.gp-fc-head:hover { background:rgba(6,182,212,0.10); } ' +
+      '.gp-fc-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gp-fc-title { display:flex; align-items:center; gap:6px; font-size:9px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-fc-ico { font-size:12px; } ' +
+      '.gp-fc-summary { flex:1; text-align:right; font-family:Outfit,sans-serif; font-weight:800; font-size:11px; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gp-fc-chev { font-size:9px; color:var(--text-tertiary,#64748b); transform:rotate(90deg); transition:transform 0.15s ease; } ' +
+      '.gp-fc.gp-fc-closed .gp-fc-chev { transform:rotate(0deg); } ' +
+      '.gp-fc.gp-fc-closed .gp-fc-body { display:none; } ' +
+      '.gp-fc .gp-fc-strip { margin-bottom:0; } ' +
       '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
       '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.05); border-radius:var(--radius-sm,8px); } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.25); background:rgba(0,0,0,0.3); } ' +
@@ -2354,9 +2427,25 @@
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:4px 0; } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      '.gp-item { display:flex; align-items:center; gap:10px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
+      // Fixed-column grid (user): every row shares the same column tracks so
+      // names, worn pills, weights and actions line up vertically across the
+      // whole pack — far easier to scan than content-sized flex columns that
+      // drift row to row. Columns: strip | thumb | checkbox | name/sub
+      // (flexible) | worn | weight | actions | action-CTA. Rows that lack a
+      // column (e.g. non-wearable items have no worn pill) leave the track
+      // empty via explicit grid-column placement, so nothing shifts.
+      '.gp-item { display:grid; grid-template-columns:3px 28px 20px minmax(0,1fr) 56px 46px 86px auto; align-items:center; column-gap:10px; row-gap:4px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
+      '.gp-layer-strip { grid-column:1; } ' +
+      '.gp-thumb { grid-column:2; } ' +
+      '.gp-cb { grid-column:3; } ' +
+      '.gp-info { grid-column:4; } ' +
+      '.gp-worn-toggle,.gp-worn-hint { grid-column:5; width:100%; justify-content:center; } ' +
+      '.gp-weight { grid-column:6; justify-self:end; } ' +
+      '.gp-row-actions { grid-column:7; } ' +
+      '.gp-missing-act { grid-column:8; justify-self:end; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.06); transform:scale(0.995); } ' +
+      '@media (max-width:520px) { .gp-item { grid-template-columns:3px 28px 20px minmax(0,1fr) 52px 42px 80px auto; column-gap:7px; padding:7px 8px; } } ' +
       // V3 parity: NO row-level opacity dim on checked rows — the mockup keeps
       // the green check vivid and only mutes the name (color + strikethrough
       // below); the old opacity:0.7 washed out the pack checkbox.
