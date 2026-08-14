@@ -456,7 +456,7 @@
       box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
     }
 
-    /* Metric Grid (4 columns or 2 columns) */
+    /* Metric Grids */
     .stats-4col {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -593,6 +593,71 @@
       transform: translateY(-1px);
     }
 
+    /* Generic Media & Links Section */
+    .generic-links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .generic-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+    }
+    .link-type-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .link-url-text {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .link-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .link-del-btn:hover { color: var(--accent-red); }
+
+    .add-link-form {
+      display: grid;
+      grid-template-columns: 140px 1fr auto;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    @media (max-width: 600px) {
+      .add-link-form { grid-template-columns: 1fr; }
+    }
+    .link-select {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 8px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+
     /* Tag Cloud */
     .tags-container {
       display: flex;
@@ -623,34 +688,6 @@
       opacity: 0.7;
     }
     .jtag .x:hover { opacity: 1; color: var(--accent-red); }
-
-    /* External Links Grid */
-    .links-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-    .link-card {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: var(--radius-md);
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .link-card-head {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--text-secondary);
-    }
-    .link-card input {
-      font-size: 11px;
-      padding: 6px 8px;
-    }
 
     /* ── 2. SIDE COMPANION CARD ────────────────────────────── */
     .companion-panel {
@@ -803,10 +840,10 @@
     <div class="mockup-header">
       <div class="mockup-header-left">
         <h1>Trip Journal Canvas & Companion — Comprehensive Architecture</h1>
-        <p>Full 10-section Canvas Journal with editable Trip Title, Companions, Activity, Hydration, Gear Actuals, Photos & GPS Integrations</p>
+        <p>Full 10-section Canvas Journal with editable Trip Title, Companions, Activity, Hydration, Gear Actuals, Extensible Links/Photos</p>
       </div>
       <div class="mockup-badge-group">
-        <span class="mockup-badge">Stage 2 Proposal</span>
+        <span class="mockup-badge">Stage 2 Finalized</span>
       </div>
     </div>
 
@@ -1089,29 +1126,44 @@
             </div>
           </div>
 
-          <!-- 9. External GPS, Strava & Photo Links (sec-purple) -->
+          <!-- 9. Extensible Photos, Strava & Multi-Provider Activity Links (sec-purple) -->
           <div class="j-section sec-purple" id="sec-links">
             <div class="j-section-head" onclick="toggleSection('sec-links')">
               <div class="j-section-title-left">
                 <span class="sec-ico">🔗</span>
-                <span>9. Photos, Strava & GPS Sync</span>
+                <span>9. Photos, GPS & External Activity Links</span>
+                <span class="sec-badge" id="badge-links-count">2 Links</span>
               </div>
               <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
-              <div class="links-grid">
-                <div class="link-card">
-                  <div class="link-card-head"><span>🏃</span> Strava URL</div>
-                  <input type="text" class="j-input" placeholder="https://strava.com/activities/..." value="https://strava.com/activities/849201" />
+              <div class="generic-links-list" id="links-container">
+                <div class="generic-link-row">
+                  <span class="link-type-badge">🏃 Strava</span>
+                  <span class="link-url-text">https://strava.com/activities/849201</span>
+                  <button class="link-del-btn" onclick="deleteLink(0)">✕</button>
                 </div>
-                <div class="link-card">
-                  <div class="link-card-head"><span>⌚</span> Garmin Connect</div>
-                  <input type="text" class="j-input" placeholder="https://connect.garmin.com/..." />
+                <div class="generic-link-row">
+                  <span class="link-type-badge">📷 Google Photos</span>
+                  <span class="link-url-text">https://photos.app.goo.gl/whitney-day0</span>
+                  <button class="link-del-btn" onclick="deleteLink(1)">✕</button>
                 </div>
-                <div class="link-card">
-                  <div class="link-card-head"><span>📷</span> Photo Album URL</div>
-                  <input type="text" class="j-input" placeholder="iCloud / Google Photos link..." value="https://photos.app.goo.gl/whitney-day0" />
-                </div>
+              </div>
+
+              <!-- Generic Link Adder Form -->
+              <div class="add-link-form">
+                <select class="link-select" id="new-link-provider">
+                  <option value="🏃 Strava">🏃 Strava</option>
+                  <option value="⌚ Garmin Connect">⌚ Garmin Connect</option>
+                  <option value="🗺️ AllTrails">🗺️ AllTrails</option>
+                  <option value="🧭 Komoot">🧭 Komoot</option>
+                  <option value="📍 Gaia GPS">📍 Gaia GPS</option>
+                  <option value="📷 Google Photos">📷 Google Photos</option>
+                  <option value="🍎 Apple iCloud">🍎 Apple iCloud</option>
+                  <option value="🌐 Other / Web">🌐 Other / Web</option>
+                </select>
+                <input type="text" class="j-input" id="new-link-url" placeholder="Paste link URL (https://...)" onkeydown="if(event.key==='Enter') addLink()" />
+                <button type="button" class="add-btn-primary" onclick="addLink()">+ Add Link</button>
               </div>
             </div>
           </div>
@@ -1247,6 +1299,10 @@
             { icon: '🏔️', text: 'First glimpse of Mt Whitney summit pyramid', time: '06:45' },
             { icon: '☕', text: 'Trailhead aeropress coffee stop with crew', time: '07:20' },
             { icon: '🐐', text: 'Mountain goat crossing at 10,200ft switchback', time: '09:15' }
+          ],
+          links: [
+            { provider: '🏃 Strava', url: 'https://strava.com/activities/849201' },
+            { provider: '📷 Google Photos', url: 'https://photos.app.goo.gl/whitney-day0' }
           ]
         }
       }
@@ -1261,7 +1317,7 @@
     }
 
     function syncTripName(val) {
-      // Syncs trip name
+      // Live syncs trip name
     }
 
     function syncTitle(val) {
@@ -1342,6 +1398,36 @@
       });
     }
 
+    function addLink() {
+      var select = document.getElementById('new-link-provider');
+      var input = document.getElementById('new-link-url');
+      var url = input.value.trim();
+      if (!url) return;
+      var provider = select.value;
+      if (!journalData.days[journalData.activeDay].links) journalData.days[journalData.activeDay].links = [];
+      journalData.days[journalData.activeDay].links.push({ provider: provider, url: url });
+      input.value = '';
+      renderLinks();
+    }
+
+    function deleteLink(idx) {
+      journalData.days[journalData.activeDay].links.splice(idx, 1);
+      renderLinks();
+    }
+
+    function renderLinks() {
+      var links = journalData.days[journalData.activeDay].links || [];
+      var container = document.getElementById('links-container');
+      container.innerHTML = '';
+      document.getElementById('badge-links-count').textContent = links.length + ' Links';
+      links.forEach(function(l, i) {
+        var row = document.createElement('div');
+        row.className = 'generic-link-row';
+        row.innerHTML = '<span class="link-type-badge">' + l.provider + '</span><span class="link-url-text">' + l.url + '</span><button class="link-del-btn" onclick="deleteLink(' + i + ')">✕</button>';
+        container.appendChild(row);
+      });
+    }
+
     function addTag() {
       var input = document.getElementById('tag-input');
       var val = input.value.trim().replace(/^#/, '');
@@ -1369,7 +1455,8 @@
           energy: '90%',
           notes: '',
           tags: [],
-          moments: []
+          moments: [],
+          links: []
         };
       }
       document.querySelectorAll('.day-btn').forEach(function(b) {
@@ -1380,6 +1467,7 @@
       document.getElementById('c-hero-title').textContent = journalData.days[dayKey].title;
       document.getElementById('c-active-day').textContent = 'Day ' + dayKey.replace('D', '');
       renderMoments();
+      renderLinks();
     }
 
     function addDay() {

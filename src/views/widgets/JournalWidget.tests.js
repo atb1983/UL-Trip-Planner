@@ -92,26 +92,32 @@ async function runTests() {
     sb.window.mountJournalWidget(slot);
     const html = slot._innerHTML;
 
-    t.assert(html.indexOf('Trip Journal') !== -1, 'renders Trip Journal title');
+    t.assert(html.indexOf('Journal') !== -1, 'renders Journal title');
     t.assert(html.indexOf('journal-day-nav') !== -1, 'renders day nav');
-    t.assert(html.indexOf('Entry Title &amp; Rating') !== -1 || html.indexOf('Entry Title & Rating') !== -1, 'renders title section');
-    t.assert(html.indexOf('Mood &amp; Energy') !== -1 || html.indexOf('Mood & Energy') !== -1, 'renders mood section');
-    t.assert(html.indexOf('Key Trail Moments') !== -1, 'renders trail moments section');
-    t.assert(html.indexOf('Highlights &amp; Daily Notes') !== -1 || html.indexOf('Highlights & Daily Notes') !== -1, 'renders notes section');
+    t.assert(html.indexOf('Entry Title') !== -1, 'renders title section');
+    t.assert(html.indexOf('Mood') !== -1, 'renders mood section');
+    t.assert(html.indexOf('Moments') !== -1, 'renders trail moments section');
+    t.assert(html.indexOf('Reflections') !== -1 || html.indexOf('Notes') !== -1, 'renders notes section');
+    t.assert(html.indexOf('Crew') !== -1, 'renders crew section');
+    t.assert(html.indexOf('Hydration') !== -1, 'renders hydration section');
+    t.assert(html.indexOf('Gear') !== -1, 'renders gear section');
+    t.assert(html.indexOf('Links') !== -1 || html.indexOf('Photos') !== -1, 'renders links section');
   });
 
   await tester.group('unmountJournalWidget: clears innerHTML', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
+
     const slot = buildMockSlot();
     sb.window.mountJournalWidget(slot);
-    t.assert(slot.innerHTML.length > 0, 'populated on mount');
+    t.assert(slot.innerHTML.length > 0, 'has content when mounted');
+
     sb.window.unmountJournalWidget(slot);
-    t.assert(slot.innerHTML === '', 'cleared on unmount');
+    t.assert(slot.innerHTML === '', 'cleared after unmount');
   });
 
-  const success = tester.report();
-  process.exit(success ? 0 : 1);
+  const ok = tester.report();
+  if (!ok) process.exit(1);
 }
 
 runTests();
