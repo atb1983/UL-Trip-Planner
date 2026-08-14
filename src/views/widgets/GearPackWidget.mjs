@@ -34,6 +34,29 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Only allow http/https product URLs (no javascript: / data: schemes).
+  function _safeUrl(value) {
+    var url = String(value || '').trim();
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+
+  // Render real gear tags as dh-tag chips, falling back to the subcategory
+  // caption when the item has no tags. Handles array and comma-separated
+  // string tag shapes (GearRepository stores a joined cell).
+  function _tagChips(item, fallback) {
+    var tags = (item && item.tags) || [];
+    if (typeof tags === 'string') {
+      tags = tags.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+    if (!Array.isArray(tags)) tags = [];
+    if (!tags.length) return '<span class="dh-tag">' + _esc(fallback) + '</span>';
+    var out = '';
+    for (var ti = 0; ti < tags.length && ti < 4; ti++) {
+      out += '<span class="dh-tag">' + _esc(tags[ti]) + '</span>';
+    }
+    return out;
+  }
+
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
     if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
@@ -1164,7 +1187,8 @@
           '<div class="gp-detail-pop detail-hover" hidden>' +
             '<div class="dh-head"><div class="dt">' + _esc(match ? (match.name || match.item) : m._name) + ' ' + badgeHtml + '</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button></div>' +
             '<div class="dh-photo" aria-hidden="true">' + (match ? _thumb(match) : m._thumb) + '</div>' +
-            '<div class="dh-tags"><span class="dh-tag">' + (match ? 'In Closet' : 'Recommendation') + '</span><span class="dh-tag">' + _esc(mSubTxt) + '</span></div>' +
+            (match && _safeUrl(match.url) ? '<a class="dh-link" href="' + _esc(_safeUrl(match.url)) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>' : '') +
+            '<div class="dh-tags">' + (match ? _tagChips(match, 'In Closet') : '<span class="dh-tag">Recommendation</span><span class="dh-tag">' + _esc(mSubTxt) + '</span>') + '</div>' +
             '<div class="dh-meta dm gp-dp-meta">&#9878;&#65039; ' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '<br>' + _esc(mSubTxt) + ' &middot; ' + _esc(m._reason || 'Auto-flagged') + '</div>' +
             '<div class="dla gp-dp-actions">' +
               '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
@@ -1209,7 +1233,7 @@
 
         html += '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
           '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
-          '<span class="gp-thumb">' + thumb + '</span>' +
+          '<span class="gp-thumb">' + (g.photo ? '<img src="' + _esc(g.photo) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />' : thumb) + '</span>' +
           '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
@@ -1223,8 +1247,8 @@
           '<div class="gp-detail-pop detail-hover" hidden>' +
             '<div class="dh-head"><div class="dt">' + _esc(g._name) + ' ' + badgeHtml + '</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button></div>' +
             '<div class="dh-photo" aria-hidden="true">' + thumb + '</div>' +
-            '<a class="dh-link" href="#" target="_blank" rel="noopener noreferrer" onclick="return false;">&#128279; View product</a>' +
-            '<div class="dh-tags"><span class="dh-tag">UL</span><span class="dh-tag">' + _esc(subTxt) + '</span></div>' +
+            (g.url ? '<a class="dh-link" href="' + _esc(_safeUrl(g.url)) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>' : '') +
+            '<div class="dh-tags">' + _tagChips(g, subTxt) + '</div>' +
             '<div class="dh-meta dm gp-dp-meta">&#9878;&#65039; ' + wtStr + (g.brand ? ' &middot; &#127991;&#65039; ' + _esc(g.brand) : '') + '<br>' + _esc(subTxt) + '</div>' +
             '<button type="button" class="dh-detail-btn" data-gp-action="open-gear-closet">&#128203; Full Details</button>' +
             '<div class="dla gp-dp-actions">' +
@@ -1416,12 +1440,20 @@
       if (!Array.isArray(window.lastApiResult.totalList)) {
         window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
       }
-      var dup = false;
+      var found = false;
       for (var di = 0; di < window.lastApiResult.totalList.length; di++) {
         var dix = window.lastApiResult.totalList[di];
-        if (dix && (dix.name || dix.item || '') === name) { dup = true; break; }
+        if (dix && (dix.name || dix.item || '') === name) {
+          found = true;
+          if (dix.packed !== true) {
+            dix.packed = true;
+            dix.weight = Number(wt) || dix.weight;
+            if (sub) dix.subcategory = sub;
+          }
+          break;
+        }
       }
-      if (!dup) {
+      if (!found) {
         _insertAtCategorySub(window.lastApiResult.totalList, {
           name: name, item: name, category: cat || 'Essentials', subcategory: sub || '',
           weight: Number(wt) || 0, packed: true
@@ -1453,12 +1485,20 @@
       if (!Array.isArray(window.lastApiResult.totalList)) {
         window.lastApiResult.totalList = (Array.isArray(seedItems) && seedItems.length) ? seedItems.slice() : [];
       }
-      var dup = false;
+      var found = false;
       for (var dgi = 0; dgi < window.lastApiResult.totalList.length; dgi++) {
         var dgx = window.lastApiResult.totalList[dgi];
-        if (dgx && (dgx.name || dgx.item || '') === name) { dup = true; break; }
+        if (dgx && (dgx.name || dgx.item || '') === name) {
+          found = true;
+          if (dgx.packed !== true) {
+            dgx.packed = true;
+            dgx.weight = Number(wt) || dgx.weight;
+            dgx._ghost = true;
+          }
+          break;
+        }
       }
-      if (!dup) {
+      if (!found) {
         _insertAtCategoryStart(window.lastApiResult.totalList, {
           name: name, item: name, category: cat || 'Essentials',
           weight: Number(wt) || 0, packed: true, _ghost: true
@@ -1701,9 +1741,9 @@
       delete w[srcName];
       window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
     } catch (_) {}
+    _closeSwapDrawer(slotEl);
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    _closeSwapDrawer(slotEl);
     if (window.globalShowToast) window.globalShowToast('\uD83D\uDD04 Swapped', newName + ' (' + _fmtWt(newWt) + ')');
     if (isTempWarn && window.globalShowToast) {
       setTimeout(function () {
@@ -2065,6 +2105,15 @@
                 '<span class="s-ico">&#128203;</span>' +
                 '<div class="s-txt"><strong>Manual Checklist</strong><span class="s-desc">Custom packing without auto-adjustments</span></div>' +
                 '<span class="s-check">&#10003;</span>' +
+              '</button>' +
+              '<div class="gp-strategy-divider"></div>' +
+              '<button type="button" class="gp-strategy-action" data-gp-action="open-gear-closet">' +
+                '<span class="s-ico">&#128718;</span>' +
+                '<div class="s-txt"><strong>Gear Closet</strong><span class="s-desc">Open your full gear closet</span></div>' +
+              '</button>' +
+              '<button type="button" class="gp-strategy-action" data-gp-action="open-gear-optimizer">' +
+                '<span class="s-ico">&#9881;&#65039;</span>' +
+                '<div class="s-txt"><strong>Gear Optimizer</strong><span class="s-desc">Open gear logic tuner</span></div>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -2934,6 +2983,13 @@
       '.strategy-item .s-desc { font-size:9.5px; color:var(--text-tertiary,#64748b); line-height:1.4; } ' +
       '.strategy-item .s-check { font-size:12px; font-weight:900; color:var(--success,#34d399); opacity:0; flex-shrink:0; } ' +
       '.strategy-item.active .s-check { opacity:1; } ' +
+      '.gp-strategy-divider { height:1px; background:rgba(255,255,255,0.06); margin:4px 0; } ' +
+      '.gp-strategy-action { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
+      '.gp-strategy-action:hover { background:rgba(255,255,255,0.06); } ' +
+      '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
+      '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
+      '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
       '.gp-quick-add-bar { position:relative; margin-bottom:14px; } ' +
       '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
       // The quick-add input IS the canonical search input
