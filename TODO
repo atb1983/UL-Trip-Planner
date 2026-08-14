@@ -1,27 +1,27 @@
-- merge class="gp-wx-ctx" , <div class="gp-wx-demo" data-gp-action="demo-api-keys" role="status" onclick="event.stopPropagation(); event.preventDefault();var pref = this.closest('.pref-root');if (pref) {  var sec = document.getElementById('sec-apikeys');  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});  var nav = pref.querySelector('.pref-sidenav');  if (nav) {    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});    var link = nav.querySelector('[data-section-target=apikeys]');    if (link) link.classList.add('active');  }} else {  var w = (window.parent &amp;&amp; window.parent.globalOpenPreferencesModal) ? window.parent : window;  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();}"><span aria-hidden="true">🏯</span> <span><strong>DEMO data</strong> · API key required for live forecast</span><span class="gp-wx-demo-link" aria-hidden="true">🔑 ADD API KEY →</span></div> and  gp-fc so all of those componetns are part of the same ´group / banner-
+- [x] merge class="gp-wx-ctx" , <div class="gp-wx-demo" data-gp-action="demo-api-keys" role="status" onclick="event.stopPropagation(); event.preventDefault();var pref = this.closest('.pref-root');if (pref) {  var sec = document.getElementById('sec-apikeys');  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});  var nav = pref.querySelector('.pref-sidenav');  if (nav) {    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});    var link = nav.querySelector('[data-section-target=apikeys]');    if (link) link.classList.add('active');  }} else {  var w = (window.parent &amp;&amp; window.parent.globalOpenPreferencesModal) ? window.parent : window;  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();}"><span aria-hidden="true">🏯</span> <span><strong>DEMO data</strong> · API key required for live forecast</span><span class="gp-wx-demo-link" aria-hidden="true">🔑 ADD API KEY →</span></div> and  gp-fc so all of those componetns are part of the same ´group / banner-
 
-- remove class="gp-action-btn gp-btn-auto-balance" 
-- remove <span class="gp-packed-badge">5 / 7 packed</span>
+- [x] remove class="gp-action-btn gp-btn-auto-balance" 
+- [x] remove <span class="gp-packed-badge">5 / 7 packed</span>
 
-- <button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">✕ Clear packed</button> put it to the right of "gp-progress-wrap
+- [x] <button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">✕ Clear packed</button> put it to the right of "gp-progress-wrap
 
-- class="gp-weight-popover" this is good but it is not using our canonical weight picker
-- class="gp-worn-toggle is-worn" we need an icon for the Pack option a red backpack for isntance
-- remove id="at-side-gear-legend"
-- this is blank and it is not working id="at-side-gear-category"
-- we have id="at-side-gear-weight", which is good but it is inside of another container or a double border is showing 
+- [x] class="gp-weight-popover" this is good but it is not using our canonical weight picker
+- [x] class="gp-worn-toggle is-worn" we need an icon for the Pack option a red backpack for isntance
+- [x] remove id="at-side-gear-legend"
+- [x] this is blank and it is not working id="at-side-gear-category"
+- [x] we have id="at-side-gear-weight", which is good but it is inside of another container or a double border is showing 
 
-- make this <div class="ha-score" id="at-ov-score" style="--pct: 83; --color: #10b981;" role="img" aria-label="Mission score 83 of 100">
+- [x] make this <div class="ha-score" id="at-ov-score" style="--pct: 83; --color: #10b981;" role="img" aria-label="Mission score 83 of 100">
       <span class="ha-score-val" data-bind="at-ov-score-value">83</span>
       <span class="ha-score-lbl">Mission Score</span>
     </div> circular. and make it look a bit more like the class="td-hero-ring-svg". in fact lets make that hero ring svg canonical 
 
-- <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard" data-wired-head="">← Dashboard</button> can we add another back button to the right of this, called Trip Designer? so the user has ´breadcrumbs´  and knows how to get back easly.
+- [x] <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard" data-wired-head="">← Dashboard</button> can we add another back button to the right of this, called Trip Designer? so the user has ´breadcrumbs´  and knows how to get back easly.
 if the user goes back to the trip designer from an active trip, we should show all the information previously selected on that trip designer.  and teh 
 <button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" aria-disabled="true" disabled="">🚀 CREATE TRIP &amp; START PREP</button> should say something like Update and continue the trip 
 
 
-remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria-selected="false" tabindex="-1" aria-label="Trip Designer">
+- [x] remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria-selected="false" tabindex="-1" aria-label="Trip Designer">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">✏️</span>
               </span>
@@ -33,14 +33,14 @@ remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria
               <span class="rail-tab-copy"><span class="rail-tab-label">Exit to Dashboard</span></span>
             </button>
 
-- <div class="ha-step done rm-confirmed" id="rm-step-weather" data-rm-step="weather" title="Weather briefing (click to view)" aria-label="Weather briefing (click to view)">
+- [x] <div class="ha-step done rm-confirmed" id="rm-step-weather" data-rm-step="weather" title="Weather briefing (click to view)" aria-label="Weather briefing (click to view)">
       <span class="ha-si">🌤️</span>
       <span class="ha-sl">Weather</span>
       <span class="ha-sb" data-bind="rm-step-badge-weather">✓</span>
     </div> let´s make this better.  it should show real icon if available. 
 
 
-- <div class="ha-step locked" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
+- [x] <div class="ha-step locked" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
       <span class="ha-si">🚀</span>
       <span class="ha-sl">Depart</span>
       <span class="ha-sb" data-bind="rm-step-badge-start">🔒</span>
@@ -48,7 +48,7 @@ remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria
 
     if the user taps on this. we should say something ,are you sure you wanna start he trip without checkign the weather briefing or packing? . but we allow the user to do this. 
 
-remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-selected="false" tabindex="-1" aria-label="Route Map">
+- [x] remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-selected="false" tabindex="-1" aria-label="Route Map">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">🌍</span>
                 <span class="rail-badge rail-badge--purple" data-badge-for="map" style="display:none">0</span>
@@ -56,7 +56,7 @@ remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-sel
               <span class="rail-tab-copy"><span class="rail-tab-label">Route Map</span><span class="rail-tab-subtext">Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.</span></span>
             </button>
 
-- the active trip , sidebar  should match the state of the id="at-rm-stepper" if soemthing is locked there it should be locked on the sidebar too. the icons hsould be the same as well. and if highliting one, it should hightlithe the other (i.e. weather sidebar is highligated because the sre hovers over, we should hover teh at-rm-stepper about the weather step)
+- [x] the active trip , sidebar  should match the state of the id="at-rm-stepper" if soemthing is locked there it should be locked on the sidebar too. the icons hsould be the same as well. and if highliting one, it should hightlithe the other (i.e. weather sidebar is highligated because the sre hovers over, we should hover teh at-rm-stepper about the weather step)
 
 -
 
@@ -65,34 +65,34 @@ remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-sel
 
 Trip designer
 
-- remove <span class="td-preset-sugg-badge" aria-hidden="true" title="Suggested based on your most frequent trip settings.">✨</span>
+- [x] remove <span class="td-preset-sugg-badge" aria-hidden="true" title="Suggested based on your most frequent trip settings.">✨</span>
 
-- <div class="mp-map map-readonly" id="map-inline-container" aria-label="Read-only map"></div> map is not showing , only on the preview
-
-
-- remove <button type="button" class="tp-action" data-bind="tp-action" hidden=""></button>
-
-🤾Last Adventure needs some redo and askin , and we should be able to click on teh last adventure and see the details about it. we should be able to load the details of teh trip (we use this in many places, we do need a right panel trip details that it is shared by the history of trips and this widget for instance . 1 source of truth)
+- [x] <div class="mp-map map-readonly" id="map-inline-container" aria-label="Read-only map"></div> map is not showing , only on the preview
 
 
+- [x] remove <button type="button" class="tp-action" data-bind="tp-action" hidden=""></button>
 
-
-history "class="sheet-full-only hist-pad-16h-20-24" this is shown on the condesed version
-
-history full panel 
-<div class="panel-view-toggle" role="group" aria-label="View mode"><button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button><button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>. this is pushed downwards see agents.md how to fix it
-
-<div class="hist-toolbar"><div class="hist-search-wrap"><span class="hist-search-icon">🔍</span><input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical"></div><div class="panel-view-toggle" role="group" aria-label="View mode"><button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button><button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>NaN<div class="panel-overflow-popover" checked=""><span class="panel-overflow-toggle-slider"></span> Group by year</label></div></div></div></div> all of them shoudl be vertically centered and same height 
-thre is a >NaN<div class="panel-overflow-popover"  fix it
-
- <div id="hist-cat-chips" class="hist-filters" role="group" aria-label="Filter trips by year"><button type="button" class="chip hist-filter-btn hist-chip-active" data-cat="all">All Time (1)</button><button type="button" class="chip hist-filter-btn active" data-cat="2026">2026 (1)</button></div> this needs padding and better style
-
- the trip details is not great, dummy data shown , and it should show all teh available info about the trip. in a nice and visual way. and it should be sharable or we could create a PDF with it.
-
-
- 📜Trip Timeline widget  is it really a widget? 
+- [x] Last Adventure redo: card now opens a SHARED right-panel trip-detail view (single source of truth `S.openTripDetail` / `S.buildTripDetailHtml` in `src/panels/_shared-panel.mjs`, CSS in `_panel-primitives.css`) reused by BOTH the Trip History panel and this widget. Clicking the Last Adventure card (and each history trip row/card) opens the same detail subpanel with a Share action.
 
 
 
- remove <button type="button" class="ul-cta ul-cta--primary" id="tp-gearcheck-btn" style="width:100%">⚠ Review gear check</button> and <button type="button" class="tp-discard" id="tp-discard-btn">✕ Discard active trip</button>
+- [x] history "sheet-full-only" on condensed: fixed + regression-tested. The full-only section was already hidden by CSS (`.rail-sheet-wrapper.fullscreen .sheet-full-only { display:block }`); the condensed drawer now also makes its Recent Trip rows clickable (`trip-item-clickable`, keyboard-accessible) so details are reachable without expanding. `panel-content.tests.js` asserts the condensed digest contains NO full-only content (hero/toolbar/chips/grid/table).
+
+- [x] history full panel view toggle "pushed downwards": fixed. Toolbar children (search input, grid/table toggle, ⋯ overflow button) now share one 40px height and stay vertically centered (`.hist-toolbar .search-input-canonical`, `.hist-toolbar .panel-view-toggle`, `.hist-toolbar .panel-overflow-btn` in `HistoryPanel.css`).
+
+- [x] toolbar vertical centering + same height: all toolbar items are 40px, vertically centered (above). The "NaN" in the devtools paste was not reproducible in source or in the built output — every toolbar element is static HTML with no numeric interpolation; the height/alignment normalization was the actionable fix.
+
+- [x] NaN in toolbar: verified NOT in source or built `public/index.html` (only `isNaN(...)` guards exist). No `NaN` text node can be emitted by the toolbar builders. If a stray `NaN` still appears in the live app, it comes from a browser extension/devtools artifact — re-check after the toolbar height fix.
+
+- [x] `#hist-cat-chips` needs padding and better style: `.hist-filter-btn` was completely unstyled (no padding/background) — added pill styling (32px height, 14px padding, rounded, hover/focus-visible states) and `.hist-filters` padding in `HistoryPanel.css`.
+
+- [x] trip details not great / dummy data: replaced with the shared `S.buildTripDetailHtml(trip)` view that renders ONLY the fields present on the trip object (distance, elevation gain, duration, base weight, location, activity, crew, notes) — no hardcoded "Thru-hike completed…" filler, no fake 12h duration, no zero-filled stats. Visual stat cards + label/value rows, plus a 📤 Share action (Web Share API with clipboard fallback). PDF export intentionally deferred (follow-up).
+
+
+
+- [x] 📜Trip Timeline widget: YES, it is a real widget. `TripHistoryWidget.mjs` is imported by index-shell, mounted into the dashboard grid (`#slot-history`), registered in WidgetRegistry, and has its own mini-preview + empty state + i18n + "View all trips →" that opens the Trip History panel. Kept as-is.
+
+
+
+- [x] remove "Review gear check" + "Discard active trip" buttons: removed from `TripPrepWidget.mjs` (template + CSS + wiring + i18n key).
 

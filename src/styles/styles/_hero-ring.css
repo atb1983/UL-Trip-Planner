@@ -1,0 +1,102 @@
+/* _hero-ring.css — canonical HeroRing (src/components/HeroRing.mjs) styles.
+   Single source of truth for the circular completion/mission ring used by
+   the Trip Designer hero (#td-hero-ring) and the Active Trip mission score
+   (#at-ov-score). Size is themed via --hr-size, accent via --hr-color
+   (defaults: 88px / --accent). Surfaces that need a different size set
+   --hr-size on their own .hr-ring (see ActiveTripView.html). */
+
+.hr-ring {
+  --hr-size: 88px;
+  position: relative;
+  width: var(--hr-size);
+  height: var(--hr-size);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hr-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hr-svg circle:first-child {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.hr-fill {
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hr-color, var(--accent, #06b6d4)) 45%, transparent));
+}
+
+.hr-complete .hr-fill {
+  stroke: var(--hr-color, var(--success, #10b981));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--success, #10b981) 55%, transparent));
+}
+
+.hr-num {
+  position: relative;
+  z-index: 1;
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  font-size: calc(var(--hr-size) * 0.34);
+  color: var(--text-primary, #f8fafc);
+  line-height: 1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hr-num::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--hr-size) * 0.61);
+  height: calc(var(--hr-size) * 0.61);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: -1;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.3);
+}
+
+.hr-total {
+  font-size: 0.5em;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  text-shadow: 0 0 8px rgba(148, 163, 184, 0.2);
+}
+
+.hr-label {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.hr-complete .hr-label {
+  color: var(--success, #10b981);
+  border-color: color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  background: rgba(6, 24, 15, 0.6);
+}

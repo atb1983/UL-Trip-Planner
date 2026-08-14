@@ -184,6 +184,14 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/RailMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },
+  syncDeployedRailState: {
+    owner: 'src/shell/chrome/RailMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  deployedRailTabForStep: {
+    owner: 'src/shell/chrome/RailMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
   RAIL_TABS: {
     owner: 'src/shell/chrome/RailMounts.mjs',
     removal: 'R4.x — migrate to module exports',

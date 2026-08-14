@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-13T17:42:34.719Z
+  Generated: 2026-08-14T14:35:33.571Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -2531,6 +2531,112 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     background: var(--accent);
     transition: width 0.3s ease;
   }
+</style>
+
+<!-- ── hero-ring ──────────────────────────────────── -->
+<style>
+/* _hero-ring.css — canonical HeroRing (src/components/HeroRing.mjs) styles.
+   Single source of truth for the circular completion/mission ring used by
+   the Trip Designer hero (#td-hero-ring) and the Active Trip mission score
+   (#at-ov-score). Size is themed via --hr-size, accent via --hr-color
+   (defaults: 88px / --accent). Surfaces that need a different size set
+   --hr-size on their own .hr-ring (see ActiveTripView.html). */
+
+.hr-ring {
+  --hr-size: 88px;
+  position: relative;
+  width: var(--hr-size);
+  height: var(--hr-size);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hr-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hr-svg circle:first-child {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.hr-fill {
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hr-color, var(--accent, #06b6d4)) 45%, transparent));
+}
+
+.hr-complete .hr-fill {
+  stroke: var(--hr-color, var(--success, #10b981));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--success, #10b981) 55%, transparent));
+}
+
+.hr-num {
+  position: relative;
+  z-index: 1;
+  font-family: 'Sora', sans-serif;
+  font-weight: 850;
+  font-size: calc(var(--hr-size) * 0.34);
+  color: var(--text-primary, #f8fafc);
+  line-height: 1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hr-num::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--hr-size) * 0.61);
+  height: calc(var(--hr-size) * 0.61);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: -1;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.3);
+}
+
+.hr-total {
+  font-size: 0.5em;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  text-shadow: 0 0 8px rgba(148, 163, 184, 0.2);
+}
+
+.hr-label {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.hr-complete .hr-label {
+  color: var(--success, #10b981);
+  border-color: color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  background: rgba(6, 24, 15, 0.6);
+}
 </style>
 
 <!-- ── mission-card ──────────────────────────────────── -->
@@ -9069,6 +9175,33 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .pp-mb12 { margin-bottom: 12px; }
 .pp-pad10 { padding: 10px; }
 .pp-flex-center { display: flex; align-items: center; }
+
+/* ── Shared trip-detail subpanel view ──────────────────────────────
+   Used by HistoryPanel + LastAdventureWidget via
+   window._sharedPanel.openTripDetail(trip) / buildTripDetailHtml(trip).
+   Rendered inside the generic insp-subpanel-body overlay. */
+.trip-detail-wrap { display: flex; flex-direction: column; gap: 16px; padding: 4px; font-family: 'Inter', sans-serif; color: var(--text-primary, #f8fafc); }
+.trip-detail-hero { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); }
+.trip-detail-ico { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.3); flex-shrink: 0; }
+.trip-detail-info { flex: 1; min-width: 0; }
+.trip-detail-trip-name { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); line-height: 1.25; }
+.trip-detail-trip-meta { font-size: 12px; color: var(--accent, #06b6d4); font-weight: 700; margin-top: 3px; }
+.trip-detail-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.trip-detail-stat-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 10px; text-align: center; }
+.trip-detail-stat-v { font-family: 'Outfit', sans-serif; font-size: 17px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; }
+.trip-detail-stat-v--accent { color: var(--accent, #06b6d4); }
+.trip-detail-stat-v--warn { color: var(--warning, #f59e0b); }
+.trip-detail-stat-v--success { color: var(--success, #10b981); }
+.trip-detail-stat-l { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+.trip-detail-body { display: flex; flex-direction: column; gap: 10px; }
+.trip-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; font-size: 12.5px; line-height: 1.45; }
+.trip-detail-row-l { color: var(--text-secondary, #94a3b8); font-weight: 600; flex-shrink: 0; }
+.trip-detail-row-v { color: var(--text-primary, #f8fafc); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.trip-detail-notes { padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; }
+.trip-detail-notes-l { font-size: 10px; font-weight: 700; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.trip-detail-notes-v { font-size: 12.5px; line-height: 1.6; color: var(--text-primary, #f8fafc); white-space: pre-wrap; overflow-wrap: anywhere; }
+.trip-detail-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); padding-top: 14px; }
+.trip-detail-actions .trip-detail-share { height: 36px; }
 </style>
 
 <!-- ── shared-ui ──────────────────────────────────── -->

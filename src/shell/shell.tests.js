@@ -2135,14 +2135,19 @@ async function runTests() {
     t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    // P5.0-refresh: DEPLOYED_PINNED_TOP (td-back) + DEPLOYED_TABS (6) +
-    // DEPLOYED_PINNED_BOTTOM (preferences + exit-dashboard) = 9 rail tabs
-    // total (user request: Preferences reachable from the Active Trip rail).
-    t.assert(tabRoleMatches.length === 9,
-      `rail renders exactly 9 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'map', 'active', 'journal', 'summary', 'preferences', 'exit-dashboard']) {
+    // Rail cleanup (user requests): pinned nav (td-back / exit-dashboard)
+    // moved to the Active Trip canvas-head breadcrumbs, and the Route Map
+    // tab was removed (map stays reachable as a panel). Deployed rail =
+    // 5 middle tabs + Preferences bottom = 6 rail tabs.
+    t.assert(tabRoleMatches.length === 6,
+      `rail renders exactly 6 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
+    }
+    for (const goneId of ['td-back', 'exit-dashboard', 'map']) {
+      t.assert(html.indexOf('data-tab="' + goneId + '"') === -1,
+        `removed rail tab data-tab="${goneId}" is gone`);
     }
     // Default active = briefing per DEFAULT_ACTIVE_TAB.
     t.assert(html.includes('data-tab="briefing"') && html.includes('aria-selected="true"'),
@@ -2203,8 +2208,8 @@ async function runTests() {
       'RailMounts preserves the window.globalShowPanel contract so deployed tabs route through the inspector panel system');
     t.assert(showLog.length === 0,
       'after mounting, no clicks have happened yet (showLog should be empty)');
-    t.assert(container._innerHTML.includes('data-tab="map"'),
-      'deployed rail includes the Route Map tab');
+    t.assert(container._innerHTML.indexOf('data-tab="map"') === -1,
+      'deployed rail no longer includes the Route Map tab (removed — map stays a panel)');
     // User request: the deployed (Active Trip) rail also carries the ⋯
     // options row + a Preferences entry, matching the dashboard sidebar.
     t.assert(container._innerHTML.includes('rail-options-row')
@@ -2212,6 +2217,128 @@ async function runTests() {
       'deployed rail renders the ⋯ customize-sidebar options row');
     t.assert(container._innerHTML.includes('data-tab="preferences"'),
       'deployed rail includes the Preferences tab (bottom pinned)');
+  });
+
+  // ─── 24a. globalMountRail: deployed rail ⇄ stepper parity (user request) ──
+  // The Active Trip sidebar mirrors the mission stepper: locked stepper
+  // steps lock the matching rail tab (rail-locked + aria-disabled + skipped
+  // by arrow-key nav), icons match the stepper glyphs, and
+  // deployedRailTabForStep gives the AT view its step→tab map.
+  await tester.group('globalMountRail: deployed rail mirrors the mission stepper (icons, lock sync, step→tab map)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const showLog = [];
+    sb.window.globalShowPanel = function (p) { showLog.push(p); };
+    vm.runInContext(
+      '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('deployed');
+    }
+
+    // Step→tab map (registered global, used by the AT view's hover mirror).
+    t.assert(sb.window.deployedRailTabForStep('weather') === 'briefing'
+      && sb.window.deployedRailTabForStep('gear') === 'gear-checklist'
+      && sb.window.deployedRailTabForStep('depart') === 'active'
+      && sb.window.deployedRailTabForStep('trail') === 'journal'
+      && sb.window.deployedRailTabForStep('summary') === 'summary',
+      'deployedRailTabForStep maps every stepper step to its rail tab');
+    t.assert(sb.window.deployedRailTabForStep('start') === null,
+      'deployedRailTabForStep has no raw "start" step (AT view remaps start → depart)');
+    t.assert(sb.window.deployedRailTabForStep('nope') === null,
+      'deployedRailTabForStep returns null for unknown steps');
+
+    // Icon parity: the deployed middle tabs carry the stepper glyphs.
+    const iconByTab = {};
+    for (const tab of (sb.window.RAIL_TABS || [])) iconByTab[tab.id] = tab.icon;
+    t.assert(iconByTab['briefing'] === '🌤️' && iconByTab['active'] === '🚀'
+      && iconByTab['journal'] === '🥾' && iconByTab['gear-checklist'] === '🎒'
+      && iconByTab['summary'] === '📊',
+      'deployed rail icons match the mission stepper glyphs (weather/rocket/boot/pack/chart)');
+
+    // syncDeployedRailState locks/unlocks the matching buttons. The mock
+    // container's querySelector only handles #id lookups, so override it to
+    // resolve .rail-tab[data-tab="X"] against real stub buttons (the mount
+    // then wires its click handlers onto them too), and override
+    // querySelectorAll('.rail-tab') so setActiveTab/badge helpers mutate the
+    // same stub buttons instead of the inert mock nodes.
+    const buttons = {};
+    function makeBtn(id) {
+      const cls = new Set();
+      const attrs = {};
+      const handlers = {};
+      return {
+        dataset: { tab: id },
+        classList: {
+          add: (n) => cls.add(n),
+          remove: (n) => cls.delete(n),
+          contains: (n) => cls.has(n),
+        },
+        getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
+        setAttribute: (n, v) => { attrs[n] = String(v); },
+        removeAttribute: (n) => { delete attrs[n]; },
+        addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); },
+        fire: (type, ev) => (handlers[type] || []).forEach((fn) => fn(ev)),
+      };
+    }
+    for (const id of ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences']) {
+      buttons[id] = makeBtn(id);
+    }
+    const railBtns = ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences'].map((id) => buttons[id]);
+    const container = buildMockContainer('shell-rail');
+    const origQuery = container.querySelector.bind(container);
+    const origQSA = container.querySelectorAll.bind(container);
+    container.querySelector = function (sel) {
+      const m = /\.rail-tab\[data-tab="([^"]+)"\]/.exec(sel || '');
+      if (m && buttons[m[1]]) return buttons[m[1]];
+      return origQuery(sel);
+    };
+    container.querySelectorAll = function (sel) {
+      if (sel === '.rail-tab') return railBtns.slice();
+      return origQSA(sel);
+    };
+    sb.globalMountRail(container);
+
+    // Fresh mount → all tabs interactive.
+    t.assert(buttons['gear-checklist'].getAttribute('aria-disabled') === null,
+      'fresh deployed mount leaves all tabs interactive (no aria-disabled)');
+
+    // Pre-deploy, unprepared → gear locked, weather done, active/current, journal open.
+    sb.window.syncDeployedRailState({
+      weather: 'done', gear: 'locked', depart: 'active', trail: '', summary: 'locked',
+    });
+    t.assert(buttons['gear-checklist'].classList.contains('rail-locked')
+      && buttons['gear-checklist'].getAttribute('aria-disabled') === 'true'
+      && buttons['gear-checklist'].getAttribute('tabindex') === '-1',
+      'locked stepper step → matching rail tab gets rail-locked + aria-disabled + tabindex=-1');
+    t.assert(!buttons['briefing'].classList.contains('rail-locked')
+      && buttons['briefing'].classList.contains('rail-done'),
+      'done stepper step → matching rail tab mirrors the done state');
+    t.assert(buttons['active'].classList.contains('rail-active')
+      && buttons['active'].getAttribute('aria-disabled') === null,
+      'active stepper step → matching rail tab mirrors active and stays clickable');
+    t.assert(buttons['journal'].getAttribute('aria-disabled') === null,
+      'open stepper step → matching rail tab stays interactive');
+
+    // A locked tab refuses clicks (mirrors the stepper's locked state).
+    buttons['gear-checklist'].fire('click');
+    t.assert(showLog.length === 0,
+      'clicking a locked rail tab does NOT open its panel (mirrors stepper lock)');
+    // Unlocked tab still navigates (sanity that the wiring itself works).
+    buttons['active'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'active',
+      'clicking an unlocked rail tab still routes to its panel');
+
+    // A later sync can unlock a tab (weather confirm advances the stepper).
+    sb.window.syncDeployedRailState({ weather: 'done', gear: 'done', depart: 'active', trail: 'locked', summary: 'locked' });
+    t.assert(buttons['gear-checklist'].getAttribute('aria-disabled') === null
+      && !buttons['gear-checklist'].classList.contains('rail-locked'),
+      'state push can unlock a previously locked rail tab');
+    buttons['gear-checklist'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'gear-checklist',
+      'after unlock, the gear tab navigates again');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
@@ -2233,7 +2360,11 @@ async function runTests() {
     // (a) Source-level: RAIL_PANEL_IDS declared with the right panel IDs.
     t.assert(/const\s+RAIL_PANEL_IDS\s*=\s*\[/.test(railMountsSrc),
       'RailMounts.mjs declares RAIL_PANEL_IDS array (panel-aware click dispatch)');
-    const expectedPanelIds = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences'];
+    // Dashboard rail tabs that route to mountPanel. 'map' is intentionally
+    // absent: it was never a dashboard rail tab (the Route Map rail tab was
+    // removed in the rail cleanup; the map stays reachable as an inspector
+    // panel via globalShowPanel elsewhere).
+    const expectedPanelIds = ['favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences'];
     for (const id of expectedPanelIds) {
       t.assert(railMountsSrc.indexOf("'" + id + "'") !== -1 || railMountsSrc.indexOf('"' + id + '"') !== -1,
         `RAIL_PANEL_IDS contains panel id "${id}"`);

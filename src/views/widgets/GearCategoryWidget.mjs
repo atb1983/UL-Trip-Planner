@@ -64,6 +64,49 @@
     return (g / 1000).toFixed(1) + ' kg';
   }
 
+  // Packed-state lookup — mirrors GearWeightWidget's implementation. The
+  // canonical source is the td_gear_checklist object ({name:true}); legacy
+  // ARRAY-shaped checklists are healed to an object so renders + toggles
+  // behave. This was missing from the widget, which made mount throw a
+  // ReferenceError and left the side card blank (swallowed by
+  // atMountGearSideWidgets' try/catch).
+  function _getPacked() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (raw !== null && raw !== undefined) {
+        var packedLive = JSON.parse(raw);
+        if (Array.isArray(packedLive)) {
+          var packedLiveMap = {};
+          for (var pli = 0; pli < packedLive.length; pli++) {
+            if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
+          }
+          return packedLiveMap;
+        }
+        if (packedLive && typeof packedLive === 'object') return packedLive;
+      }
+    } catch (_) {}
+    try {
+      if (window.lastApiResult && typeof window.lastApiResult.getPackedItems === 'function') {
+        var packedFnResult = window.lastApiResult.getPackedItems();
+        if (packedFnResult && typeof packedFnResult === 'object') return packedFnResult;
+      }
+    } catch (_) {}
+    try {
+      if (window.lastApiResult && window.lastApiResult.packedItems) {
+        var packedList = window.lastApiResult.packedItems;
+        if (Array.isArray(packedList)) {
+          var packedLookup = {};
+          for (var pki = 0; pki < packedList.length; pki++) {
+            if (packedList[pki]) packedLookup[packedList[pki]] = true;
+          }
+          return packedLookup;
+        }
+        if (packedList && typeof packedList === 'object') return packedList;
+      }
+    } catch (_) {}
+    return {};
+  }
+
   function mountGearCategoryWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;

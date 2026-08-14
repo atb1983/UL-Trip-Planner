@@ -1,0 +1,173 @@
+/**
+ * GearCategoryWidget.tests.js — Per-Category Summary side card tests.
+ *
+ * Coverage:
+ *   1. Static source check (no imports, window attach, registry register).
+ *   2. Regression: _getPacked exists — mount previously threw a
+ *      ReferenceError (calling an undefined _getPacked), which
+ *      atMountGearSideWidgets swallowed and left the side card blank.
+ *   3. Mount renders the card + per-category rows with packed counts.
+ *   4. Packed counts read from td_gear_checklist.
+ *   5. No-crash mount with no storage / no gear data (empty state).
+ *
+ * Run:    node src/views/widgets/GearCategoryWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearCategoryWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  return {
+    _innerHTML: '',
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const lastApiResult = opts.lastApiResult || null;
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem() {},
+      removeItem() {},
+    },
+    lastApiResult: lastApiResult,
+    console: console,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {
+      createElement() { return { id: '', textContent: '', appendChild() {} }; },
+      getElementById() { return null; },
+      querySelector() { return null; },
+      head: { appendChild() {} },
+    },
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('GearCategoryWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'has NO `import ...;` statements');
+    t.assert(/window\.mountGearCategoryWidget\s*=/.test(mjsSrc), 'mount attached to window');
+    t.assert(/window\.unmountGearCategoryWidget\s*=/.test(mjsSrc), 'unmount attached to window');
+    t.assert(/WidgetRegistry\.register\('GearCategory'/.test(mjsSrc), 'registry registration');
+  });
+
+  await tester.group('regression: _getPacked exists so mount does not throw (blank-card fix)', (t) => {
+    t.assert(/function _getPacked\(/.test(mjsSrc),
+      '_getPacked helper is defined (mount previously threw ReferenceError)');
+    t.assert(/td_gear_checklist/.test(mjsSrc),
+      '_getPacked reads the canonical checklist key');
+    // The mount must not throw with real-ish gear + checklist data.
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+          { name: 'Puffy Jacket', category: 'Clothing 🧥', weight: 450, weightType: 'worn' },
+          { name: 'Stove', category: 'Cook', weight: 300, weightType: 'carry' },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }) },
+    });
+    let threw = false;
+    try {
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearCategoryWidget(slot);
+    } catch (err) {
+      threw = true;
+      t.assert(false, 'mount threw: ' + err.message);
+    }
+    t.assert(!threw, 'mount completes without throwing');
+  });
+
+  await tester.group('mount renders card + per-category rows with packed counts', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+          { name: 'Quilt', category: 'Sleep', weight: 580, weightType: 'carry' },
+          { name: 'Puffy Jacket', category: 'Clothing 🧥', weight: 450, weightType: 'worn' },
+          { name: 'Stove', category: 'Cook', weight: 300, weightType: 'carry' },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Category Distribution') !== -1, 'renders the card title');
+    t.assert(html.indexOf('gc-card') !== -1, 'renders the gc-card wrapper');
+    t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('Cook') !== -1, 'renders category rows');
+    t.assert(html.indexOf('1/2') !== -1, 'Sleep shows 1 of 2 packed (Tent packed)');
+    t.assert(html.indexOf('1/1') !== -1, 'Clothing shows 1 of 1 packed');
+    t.assert(html.indexOf('0/1') !== -1, 'Cook shows 0 of 1 packed');
+  });
+
+  await tester.group('mount is a no-crash empty state without gear data', (t) => {
+    const sb = buildSandbox();
+    let threw = false;
+    try {
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearCategoryWidget(slot);
+      t.assert(slot._innerHTML.indexOf('No gear data') !== -1, 'renders the empty state');
+    } catch (err) {
+      threw = true;
+      t.assert(false, 'mount threw on empty data: ' + err.message);
+    }
+    t.assert(!threw, 'mount completes without throwing on empty data');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

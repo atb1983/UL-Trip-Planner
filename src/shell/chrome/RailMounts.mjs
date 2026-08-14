@@ -230,33 +230,54 @@ const _ICON_FOR_TAB = {
 // The rail column is collapsed to 0 via CSS (.shell-mode-designing).
 const DESIGNING_TABS = [];
 
-// Deployed (active trip) sidebar — 3 sections:
-//   Top pinned:   Trip Designer (navigates back to designing mode)
+// Empty — the top pinned slot was retired with the pinned navigation tabs
+// (Trip Designer / back-to-dashboard). The breadcrumb badges in the Active
+// Trip canvas head replaced them; the deployed pinned-top div is only
+// rendered when this array is non-empty (see renderRailIfChanged).
+const DEPLOYED_PINNED_TOP = [];
+
+// Deployed (active trip) sidebar — 2 sections:
 //   Middle:       5 content tabs (Briefing, Gearlist, Active, Journal, Summary)
-//   Bottom pinned: Exit to Dashboard
-const DEPLOYED_PINNED_TOP = [
-  { id: 'td-back', icon: '✏️', label: 'Trip Designer', cmd: 'back-to-designer' },
-];
+//   Bottom pinned: Preferences
+// User requests: the pinned navigation tabs (Trip Designer / Exit to
+// Dashboard) were REMOVED — the Active Trip canvas head now carries the
+// breadcrumb badges (← Dashboard / ← Trip Designer) instead, and the
+// Route Map rail tab was removed (the map stays reachable as a panel).
+// The middle tab ICONS mirror the Active Trip mission stepper steps
+// (#at-rm-stepper) 1:1 so both surfaces show the same glyphs (user
+// request: the sidebar should match the stepper).
 const DEPLOYED_TABS = [
-  { id: 'briefing',        icon: '📋', label: 'Briefing'             },
+  { id: 'briefing',        icon: '🌤️', label: 'Briefing'             },
   { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
-  { id: 'map',             icon: '🌍', label: 'Route Map'             },
-  { id: 'active',          icon: '🌍', label: 'Active'              },
-  { id: 'journal',         icon: '📓', label: 'Journal'              },
+  { id: 'active',          icon: '🚀', label: 'Active'              },
+  { id: 'journal',         icon: '🥾', label: 'Journal'              },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
   // User request: Preferences is reachable from the Active Trip sidebar too
-  // (deployed rail), pinned next to the escape hatch. Wired to
-  // globalShowPanel('preferences') by the deployed click handler.
+  // (deployed rail). Wired to globalShowPanel('preferences') by the
+  // deployed click handler.
   { id: 'preferences', icon: '⚙️', label: 'Preferences' },
-  { id: 'exit-dashboard', icon: '🚪', label: 'Exit to Dashboard', cmd: 'back-to-dashboard' },
 ];
+
+// Stepper-parity map: each deployed middle rail tab corresponds to one
+// step in the Active Trip roadmap stepper (#at-rm-stepper). Lock state,
+// icons, and hover highlight all mirror the stepper (user request). The
+// reverse map lets the Active Trip view find its rail tab by step key.
+const DEPLOYED_TAB_TO_STEP = {
+  'briefing': 'weather',
+  'gear-checklist': 'gear',
+  'active': 'depart',
+  'journal': 'trail',
+  'summary': 'summary',
+};
+const DEPLOYED_STEP_TO_TAB = {};
+for (const _t in DEPLOYED_TAB_TO_STEP) {
+  DEPLOYED_STEP_TO_TAB[DEPLOYED_TAB_TO_STEP[_t]] = _t;
+}
 
 // Backward-compat alias — deployed middle tabs are the canonical
 // RAIL_TABS that legacy consumers (window.RAIL_TABS) expect.
-// Pinned navigation items (td-back, exit-dashboard) are excluded
-// because they don't open content panels.
 const RAIL_TABS = DEPLOYED_TABS;
 
 // Canonical panel registry — single source of truth for every panel
@@ -380,6 +401,82 @@ function removeRailTabTooltips(container) {
   }
 }
 
+// ── Deployed rail ⇄ Active Trip stepper parity (user request) ───────
+// The Active Trip sidebar mirrors the mission stepper: locked steps lock
+// the matching rail tab, icons match (DEPLOYED_TABS), and hovering either
+// highlights the other. ActiveTripView pushes step states after each
+// stepper hydrate via syncDeployedRailState; the rail drives stepper
+// hover highlighting from its own tab hover events, and the Active Trip
+// view mirrors its step hovers back onto the rail tabs.
+let _deployedStepStates = null;
+let _mountedRailContainer = null;
+
+function _findRailContainer() {
+  if (_mountedRailContainer) return _mountedRailContainer;
+  if (typeof document === 'undefined') return null;
+  return document.getElementById('shell-rail');
+}
+
+function _stepperStepEl(stepKey) {
+  if (typeof document === 'undefined') return null;
+  return document.querySelector('#at-rm-stepper .ha-step[data-rm-step="' + stepKey + '"]');
+}
+
+// Rail tab hover → highlight the matching stepper chip. Idempotent per
+// button (buttons are recreated on rail re-render, so the guard prevents
+// stacking on the same button across repeated state syncs).
+function _wireRailStepHover(container, btn, tabId) {
+  if (!btn || btn.getAttribute('data-step-hover-wired') !== null) return;
+  btn.setAttribute('data-step-hover-wired', '');
+  const stepKey = DEPLOYED_TAB_TO_STEP[tabId];
+  if (!stepKey) return;
+  btn.addEventListener('mouseenter', function () {
+    const el = _stepperStepEl(stepKey);
+    if (el && el.classList) el.classList.add('rm-hover-mirror');
+  });
+  btn.addEventListener('mouseleave', function () {
+    const el = _stepperStepEl(stepKey);
+    if (el && el.classList) el.classList.remove('rm-hover-mirror');
+  });
+}
+
+// Apply the last-pushed stepper states to the deployed rail tabs:
+// locked ↔ aria-disabled + .rail-locked, done/active mirrored as classes.
+function _applyDeployedStepStates() {
+  if (!_deployedStepStates) return;
+  const container = _findRailContainer();
+  if (!container || typeof container.querySelector !== 'function') return;
+  for (const tabId in DEPLOYED_TAB_TO_STEP) {
+    const stepKey = DEPLOYED_TAB_TO_STEP[tabId];
+    const btn = container.querySelector('.rail-tab[data-tab="' + tabId + '"]');
+    if (!btn) continue;
+    const state = _deployedStepStates[stepKey] || '';
+    btn.classList.remove('rail-locked', 'rail-done', 'rail-active');
+    if (state === 'locked') {
+      btn.classList.add('rail-locked');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('tabindex', '-1');
+    } else {
+      btn.removeAttribute('aria-disabled');
+      if (state === 'done') btn.classList.add('rail-done');
+      if (state === 'active') btn.classList.add('rail-active');
+    }
+    _wireRailStepHover(container, btn, tabId);
+  }
+}
+
+// Push from ActiveTripView: { weather, gear, depart, trail, summary } →
+// 'locked' | 'done' | 'active' | '' per stepper step.
+function syncDeployedRailState(states) {
+  _deployedStepStates = states || {};
+  _applyDeployedStepStates();
+}
+
+// Reverse lookup for the Active Trip view: stepper step key → rail tab id.
+function deployedRailTabForStep(stepKey) {
+  return DEPLOYED_STEP_TO_TAB[stepKey] || null;
+}
+
   /**
    * Rail mount: renders mode-appropriate tabs.
    *   - deployed:  Briefing / Gear / Journal / Ready (trip-level actions)
@@ -389,6 +486,7 @@ function removeRailTabTooltips(container) {
    */
 function globalMountRail(container) {
   if (!container) return;
+  _mountedRailContainer = container;
 
   // ── Mode-aware rail visibility + content ────────────────────────────
 
@@ -427,7 +525,6 @@ function globalMountRail(container) {
     var _BADGE_TONE_BY_TAB = {
       gear: 'rail-badge--green',
       'gear-optimizer': 'rail-badge--amber',
-      map: 'rail-badge--purple',
       'saved-routes': 'rail-badge--purple',
       favourites: 'rail-badge--purple',
       discovery: 'rail-badge--cyan',
@@ -570,9 +667,11 @@ function globalMountRail(container) {
         + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
-        // Build pinned top (Trip Designer)
-        pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
-          return `<li>
+        // Pinned top (Trip Designer) was removed — the canvas-head
+        // breadcrumbs (← Dashboard / ← Trip Designer) replace rail nav.
+        pinnedTopHtml = (DEPLOYED_PINNED_TOP && DEPLOYED_PINNED_TOP.length)
+          ? DEPLOYED_PINNED_TOP.map(function (tab) {
+              return `<li>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
@@ -580,7 +679,8 @@ function globalMountRail(container) {
               ${railTabCopyHtml(tab)}
             </button>
           </li>`;
-        }).join('');
+            }).join('')
+          : '';
         // Build scrollable middle (5 content tabs)
         scrollHtml = DEPLOYED_TABS.map(function (tab) {
           var badgeCls = 'rail-badge';
@@ -627,11 +727,12 @@ function globalMountRail(container) {
         <li class="rail-separator" role="separator" aria-orientation="horizontal"></li>
         ${scrollHtml}
       </ul>` : isDeployed ? `
+      ${pinnedTopHtml ? `
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Trip workspace">
           ${pinnedTopHtml}
         </ul>
-      </div>
+      </div>` : ''}
       <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="Trip sections">
         ${scrollHtml}
       </ul>` : `
@@ -757,8 +858,10 @@ function globalMountRail(container) {
         var tab = _allDeployedTabs[_di];
         var btn = container.querySelector('.rail-tab[data-tab="' + tab.id + '"]');
         if (!btn) continue;
-        btn.addEventListener('click', function (t) {
+        btn.addEventListener('click', function (t, btn) {
           return function () {
+            // Locked tabs mirror the stepper's locked steps — no navigation.
+            if (btn && btn.getAttribute('aria-disabled') === 'true') return;
             if (t.cmd === 'back-to-dashboard') {
               if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
                   && typeof window.globalShellMode.set === 'function') {
@@ -781,7 +884,7 @@ function globalMountRail(container) {
               }
             }
           };
-        }(tab));
+        }(tab, btn));
       }
 
       // ⋯ top trigger — same customize-sidebar popover as dashboard mode
@@ -877,7 +980,10 @@ function globalMountRail(container) {
 
   // Initial render + badge refresh.
   const mode = railMode();
-  renderRailIfChanged(tabsForMode(mode), mode);
+  if (renderRailIfChanged(tabsForMode(mode), mode)) {
+    // Deployed rail rebuilt → re-apply stepper parity (locks/icons/hover).
+    if (mode === 'deployed') _applyDeployedStepStates();
+  }
   refreshAllBadges();
   // Phase 1 (reactive badge system): subscribe the badge system to
   // app event bus announcements + store keyed notifications so badges
@@ -899,6 +1005,7 @@ function globalMountRail(container) {
     try {
       window.globalShellMode.onChange(function (newMode) {
         renderRailIfChanged(tabsForMode(newMode), newMode);
+        if (newMode === 'deployed') _applyDeployedStepStates();
         setTimeout(refreshAllBadges, 0);
         // Header height can change per mode (trip card vs. empty) — re-apply
         // the sidebar state so the auto-hide overlay re-anchors to the new
@@ -977,20 +1084,27 @@ function globalMountRail(container) {
 function wireDeployedKeyboardNav(container, tabList) {
   const tablist = container.querySelector('.rail-tablist-scroll');
   if (!tablist) return;
+  function isLocked(tab) {
+    const btn = container.querySelector('.rail-tab[data-tab="' + tab.id + '"]');
+    return !!(btn && btn.getAttribute('aria-disabled') === 'true');
+  }
+  // Locked tabs mirror the stepper's locked steps — skip them in the
+  // arrow-key cycle so focus never lands on a tab that can't navigate.
+  const enabled = tabList.filter(function (t) { return !isLocked(t); });
   tablist.addEventListener('keydown', (event) => {
     const currentTab = resolveActiveTab();
-    const currentIdx = tabList.findIndex(t => t.id === currentTab);
+    const currentIdx = enabled.findIndex(t => t.id === currentTab);
     let nextIdx = currentIdx;
     switch (event.key) {
-      case 'ArrowDown': nextIdx = (currentIdx + 1) % tabList.length; break;
-      case 'ArrowUp':   nextIdx = (currentIdx - 1 + tabList.length) % tabList.length; break;
+      case 'ArrowDown': nextIdx = (currentIdx + 1) % enabled.length; break;
+      case 'ArrowUp':   nextIdx = (currentIdx - 1 + enabled.length) % enabled.length; break;
       case 'Home':      nextIdx = 0; break;
-      case 'End':       nextIdx = tabList.length - 1; break;
+      case 'End':       nextIdx = enabled.length - 1; break;
       default: return;
     }
     event.preventDefault();
-    const nextTabId = tabList[nextIdx].id;
-    for (const t of tabList) {
+    const nextTabId = enabled[nextIdx].id;
+    for (const t of enabled) {
       const btn = container.querySelector('.rail-tab[data-tab="' + t.id + '"]');
       if (btn) btn.setAttribute('tabindex', t.id === nextTabId ? '0' : '-1');
     }
@@ -1299,6 +1413,11 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalMountRail', globalMountRail);
   TripDialed.register('globalUpdateSidebarBadge', updateBadge);
   TripDialed.register('globalRefreshSidebarBadges', refreshAllBadges);
+  // Active Trip stepper parity (user request): the AT view pushes stepper
+  // states after each hydrate and mirrors hover onto the rail; the rail
+  // mirrors hover back onto the stepper.
+  TripDialed.register('syncDeployedRailState', syncDeployedRailState);
+  TripDialed.register('deployedRailTabForStep', deployedRailTabForStep);
   // Expose the tab catalogue so canvas-mount phases (P2.1 / P3.1 / P4.1)
   // can iterate the same source of truth without re-declaring it.
   TripDialed.register('RAIL_TABS', RAIL_TABS);

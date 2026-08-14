@@ -2,12 +2,14 @@
  * LastAdventureWidget.tests.js — D.11 PR-N — tests for the dashboard
  * Last Adventure widget (most recent trip card + empty state CTA).
  *
- * Coverage (5 groups):
+ * Coverage (6 groups):
  *   1. Source check — no ESM, window-attached.
  *   2. Mount populated state — trip data populates name/meta/stats.
  *   3. Mount empty state — no items → "Plan trip" CTA wired.
  *   4. Locale folding — en vs es.
- *   5. Unmount clears slot.
+ *   5. Populated card click → shared trip-detail subpanel (single source
+ *      of truth shared with the Trip History panel).
+ *   6. Unmount clears slot.
  *
  * Run:    node src/views/widgets/LastAdventureWidget.tests.js
  */
@@ -54,6 +56,7 @@ function buildMockSlot() {
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    _attrsByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     addEventListener(type, fn) {
@@ -73,6 +76,12 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf(fp) === -1) return null;
         return this._mkNode(fp);
       }
+      const classMatch = /^\.([a-z0-9-]+)$/i.exec(selector);
+      if (classMatch) {
+        const fp = 'class="widget ' + classMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
       return null;
     },
     _mkNode(fp) {
@@ -81,6 +90,9 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         _fingerprint: fp,
         _clickHandlers: self._clickHandlers,
+        _attrs: self._attrsByFingerprint[fp] || (self._attrsByFingerprint[fp] = {}),
+        setAttribute(name, value) { this._attrs[name] = String(value); },
+        getAttribute(name) { return this._attrs[name]; },
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
@@ -105,6 +117,33 @@ function buildSandbox(opts) {
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
+    // Minimal BaseWidget stub — mirrors src/views/widgets/BaseWidget.mjs
+    // header()/container() output (incl. i18nDict title translation) so
+    // the widget templates build and translate in the sandbox (the real
+    // module is not loaded here).
+    BaseWidget: {
+      header: function (emoji, title, meta, opts) {
+        var o = opts || {};
+        var displayTitle = title;
+        if (o.i18nKey && win.i18nDict && win.i18nDict[o.i18nKey]) {
+          var entry = win.i18nDict[o.i18nKey];
+          var lang = String(win.navigator && win.navigator.language || 'en').slice(0, 2);
+          if (entry && (entry[lang] || entry.en)) displayTitle = entry[lang] || entry.en;
+        }
+        return '<div class="w-h"><span class="w-emoji" aria-hidden="true">' + emoji + '</span>' +
+          '<span class="w-title"' + (o.titleId ? ' id="' + o.titleId + '"' : '') + '>' + displayTitle + '</span>' +
+          '<span class="w-meta">' + (meta != null ? meta : '') + '</span></div>';
+      },
+      container: function (body, extraClass, opts) {
+        var cls = 'widget' + (extraClass ? ' ' + extraClass : '');
+        return '<div class="' + cls + '">' + body + '</div>';
+      },
+    },
+    // Shared trip-detail right-panel view (single source of truth shared
+    // with the Trip History panel). Stubbed so tests can capture the trip.
+    _sharedPanel: (opts.overrides && opts.overrides.sharedPanel)
+      ? opts.overrides.sharedPanel
+      : { openTripDetail() {} },
     addEventListener() {},
     console: console,
   };
@@ -121,7 +160,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.lastAdventure.title':  { en: 'Last Adventure',              es: 'Última Aventura' },
+    'widget.title.lastAdventure': { en: 'Last Adventure',       es: 'Última Aventura' },
     'dashboard.widget.lastAdventure.empty':  { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
     'dashboard.widget.lastAdventure.emptyCta': { en: '🚀 Plan Trip →',             es: '🚀 Planear Viaje →' },
   };
@@ -206,6 +245,31 @@ async function runTests() {
       'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.indexOf('Last Adventure') === -1,
       'locale=es does NOT leak English title');
+  });
+
+  await tester.group('populated card click opens the SHARED trip-detail subpanel', (t) => {
+    const i18n = minimalI18nDict();
+    const opened = [];
+    const sb = buildSandbox({
+      overrides: {
+        i18nDict: i18n,
+        sharedPanel: { openTripDetail: function (trip) { opened.push(trip); } },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const trip = { activity: 'Hiking', locationName: 'Mt. Whitney', distance: 35, elevation: 6200, completedAt: Date.now() };
+    sb.sandbox.window.mountLastAdventureWidget(slot, { items: [trip] });
+    const card = slot.querySelector('.last-adventure-widget');
+    t.assert(card !== null, 'populated widget container is found');
+    t.assert(card.getAttribute('tabindex') === '0', 'card is a keyboard focus target');
+    const clickHandlers = slot._clickHandlers.click || [];
+    t.assert(clickHandlers.length > 0, 'card has a click handler (opens trip details)');
+    if (clickHandlers.length > 0) clickHandlers[clickHandlers.length - 1]({ type: 'click' });
+    t.assert(opened.length === 1 && opened[0] === trip,
+      'click calls the SHARED _sharedPanel.openTripDetail with the trip object');
+    const keyHandlers = slot._clickHandlers.keydown || [];
+    t.assert(keyHandlers.length > 0, 'card has a keydown handler (Enter/Space activation)');
   });
 
   await tester.group('unmountLastAdventureWidget clears the slot', (t) => {

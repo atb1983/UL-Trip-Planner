@@ -299,10 +299,11 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-side-panel at-side-briefing', 'Briefing panel carries the .at-side-briefing token class');
   tester.assert(!/border-top:3px solid #06b6d4/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'no hardcoded hex top-border on the briefing panel');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="at-side-badge active"', 'Briefing badge uses the accent .active treatment');
-  // TODO batch: gear legend raw-string leak — class-based colors/layout.
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'gp-legend-dot must', 'legend dots use class-based colors (no inline background)');
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="legend-hint"', 'legend hint has its own class');
-  tester.assert(!/style="font-size:7px/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'legend no longer uses the 7px raw inline style');
+  // TODO batch: gear legend removed — the Must/Auto legend chip row no longer
+  // renders in the side panel (the panel surface stays clean).
+  tester.assert(sandbox.window.AT_CANVAS_TEMPLATE.indexOf('gp-legend-dot') === -1,
+    'gear legend dots removed from the side panel');
+  tester.assert(!/style="font-size:7px/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'no legacy 7px raw inline style in the canvas');
 });
 
 // ─── Group 2: Mode-change handler — 'deployed' branch ────────────────────────
@@ -611,6 +612,7 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning chip
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 32 km/h', 'summary includes wind');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'feels 14°C', 'summary includes feels-like');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
+  tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
   const warnHtml = bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
   tester.assertContains(warnHtml, 'Wind', 'wind chip rendered from live wind>=30');
   tester.assertContains(warnHtml, 'UV', 'UV chip rendered from live uvi>=8');
@@ -636,24 +638,29 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'summary line stays on one line');
   tester.assert(/\.ha-wx \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
     'warning chips render in a flex row');
-  // The score tile stretches to the weather block height and stays square.
-  tester.assert(/\.ha-score \{[\s\S]*?align-self: stretch;[\s\S]*?aspect-ratio: 1;/.test(cssSrc),
-    'score tile stretches to the weather block height');
-  tester.assert(/\.ha-score-val \{[\s\S]*?font-size: 18px;/.test(cssSrc),
-    'score value scales up with the tile');
-  // User request: the score is a SQUARE tile (not a circle) labeled
-  // "Mission Score" so users know what the number means.
-  tester.assert(!/\.ha-score \{[^}]*?border-radius: 50%;/.test(cssSrc) && /\.ha-score \{[^}]*?border-radius: 10px;/.test(cssSrc),
-    'score tile is square (border-radius 10px, not a circle)');
-  tester.assert(/\.ha-score::before \{[\s\S]*?border-radius: 7px;/.test(cssSrc),
-    'score tile inner fill matches the square shape (rounded 7px)');
-  tester.assert(/\.ha-score-lbl \{[\s\S]*?text-transform: uppercase;/.test(cssSrc),
-    'score tile has a caption style (uppercase micro-label)');
+  // Mission score — canonical circular HeroRing (user request): the SAME
+  // SVG ring as the Trip Designer hero, sized down for the AT hero row-1.
+  tester.assert(/\.ha-row1 \.hr-ring \{[\s\S]*?--hr-size: 62px;/.test(cssSrc),
+    'AT mission ring is the canonical .hr-ring sized to 62px for the hero row');
+  // The canonical .hr-* rules (circle + number + uppercase label) live in
+  // the shared _hero-ring.css partial, rebuilt into Styles.html.
+  const stylesSrc = fs.readFileSync(__dirname + '/../styles/Styles.html', 'utf8');
+  tester.assert(/\.hr-ring \{/.test(stylesSrc) && /\.hr-num \{/.test(stylesSrc) &&
+    /\.hr-num::before \{[\s\S]*?border-radius: 50%;/.test(stylesSrc),
+    'canonical ring is a CIRCLE (hr-num inner disc is border-radius 50%)');
+  tester.assert(/\.hr-label \{[\s\S]*?text-transform: uppercase;/.test(stylesSrc),
+    'canonical ring label is the uppercase micro-caption (hr-label)');
+  // The mission score markup embeds the canonical ring and keeps the
+  // bind/aria contract atHydrateOverview drives.
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/ha-score-lbl/.test(mjsSrc) && /Mission Score/.test(mjsSrc),
-    'score tile markup carries the Mission Score caption');
+  tester.assert(/HeroRing\.html\(/.test(mjsSrc) && /idPrefix: 'at-ov-score'/.test(mjsSrc),
+    'mission score markup comes from the canonical HeroRing.html');
+  tester.assert(/data-bind="at-ov-score-value"/.test(mjsSrc) && /Mission Score/.test(mjsSrc),
+    'mission ring keeps the value bind hook + Mission Score caption');
+  tester.assert(/window\.HeroRing\.sync\(/.test(mjsSrc),
+    'mission score hydrates through HeroRing.sync');
   tester.assert(/aria-label="Mission score /.test(mjsSrc),
-    'score tile aria-label says Mission score');
+    'score ring aria-label says Mission score');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
@@ -1000,12 +1007,12 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assertContains(ct, 'at-card-grid', 'canvas has card grid');
   tester.assertContains(ct, 'at-canvas-side', 'canvas has side panel');
   tester.assertContains(ct, 'at-side-briefing-content', 'canvas has briefing side content');
-  // Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) mirror the
-  // Trip Designer's back button so the user can always navigate back.
+  // Canvas-head breadcrumb navigation badges (← Dashboard / ← Trip
+  // Designer) mirror the Trip Designer's back button so the user can
+  // always navigate back. The designer badge is the edit-flow entry: it
+  // returns to the Trip Designer with the deployed draft restored.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
-  // User request: the ✏️ Trip Designer head badge was removed — the ←
-  // Dashboard badge is the only canvas-head navigation.
-  tester.assert(!/at-btn-back-designer/.test(ct), '✏️ Trip Designer badge removed from canvas head');
+  tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ← Trip Designer breadcrumb badge');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');
@@ -1114,7 +1121,7 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const modeCalls = [];
-  const btnState = { dashHandlers: [] };
+  const btnState = { dashHandlers: [], designerHandlers: [] };
   // Non-deployed check() so the module-load mount does NOT wire the buttons
   // — the explicit atWireCanvasHead call below is the code under test.
   sandboxWindow.globalShellMode = {
@@ -1124,17 +1131,24 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
     check: function () { return 'dashboard'; },
   };
   const doc = makeDefaultDocumentStub();
-  // Give the canvas a real-ish button that captures click handlers. The
-  // ✏️ Trip Designer badge was removed (user request) — only ← Dashboard.
+  // Breadcrumb badges: ← Dashboard returns home, ← Trip Designer opens the
+  // designer in edit mode (sets __tdEditActivePending before the flip).
   const btnDash = {
     _wired: null,
     getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
     setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
     addEventListener: function (type, fn) { if (type === 'click') btnState.dashHandlers.push(fn); },
   };
+  const btnDesigner = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') btnState.designerHandlers.push(fn); },
+  };
   const origQs = doc.querySelector;
   doc.querySelector = function (sel) {
     if (sel === '#at-btn-back-dashboard') return btnDash;
+    if (sel === '#at-btn-back-designer') return btnDesigner;
     return origQs.call(doc, sel);
   };
   sandboxWindow.__document__ = doc;
@@ -1143,6 +1157,12 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
   tester.assert(btnState.dashHandlers.length >= 1, '← Dashboard click handler attached');
   btnState.dashHandlers[0]();
   tester.assertEq(modeCalls[modeCalls.length - 1], 'dashboard', '← Dashboard flips shellMode to dashboard');
+  tester.assert(btnState.designerHandlers.length >= 1, '← Trip Designer click handler attached');
+  delete sandboxWindow.__tdEditActivePending;
+  btnState.designerHandlers[0]();
+  tester.assertEq(modeCalls[modeCalls.length - 1], 'designing', '← Trip Designer flips shellMode to designing');
+  tester.assert(sandboxWindow.__tdEditActivePending === true,
+    '← Trip Designer sets __tdEditActivePending before flipping (edit flow)');
 });
 
 tester.group('Group 15 — every widget slot carries id + data-widget (hide-key source of truth)', function () {
@@ -1675,6 +1695,140 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
   sbActive.window.atHydrateStepper(activeCanvas);
   tester.assert(!activeStep.classList._cls['rm-attention'],
     'fresh deployed canvas does NOT pulse the step');
+});
+
+// ─── Group 24-D: stepper → deployed rail parity (user request) ───────────
+// The Active Trip sidebar mirrors the mission stepper. Each stepper hydrate
+// pushes { weather, gear, depart, trail, summary } states to the rail via
+// window.syncDeployedRailState (with the 'start' step remapped to 'depart'),
+// and hovering a step chip highlights its matching rail tab.
+tester.group('Group 24-D — stepper hydrate syncs the deployed rail + mirrors hover onto rail tabs', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+
+  const activeStep = {
+    classList: {
+      _cls: {},
+      contains: function (c) { return !!this._cls[c]; },
+      add: function (c) { this._cls[c] = true; },
+      remove: function (c) { delete this._cls[c]; },
+    },
+    addEventListener: function (type, fn) { this._onEnd = fn; },
+  };
+  const makeStepMock = function () {
+    const cls = {};
+    return {
+      className: '',
+      _badge: '',
+      _attrs: {},
+      _cls: cls,
+      classList: {
+        contains: function (c) { return !!cls[c]; },
+        add: function (c) { cls[c] = true; },
+        remove: function (c) { delete cls[c]; },
+      },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function () { return null; },
+    };
+  };
+  const steps = {
+    weather: makeStepMock(),
+    gear:    makeStepMock(),
+    start:   makeStepMock(),
+    trail:   makeStepMock(),
+    summary: makeStepMock(),
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return activeStep;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-badge-') === 0) {
+        return { set textContent(v) {} };
+      }
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+
+  // Hover mirror target: the deployed rail's briefing tab button.
+  const railBtnCls = {};
+  const railBtn = {
+    _cls: railBtnCls,
+    classList: {
+      contains: function (c) { return !!railBtnCls[c]; },
+      add: function (c) { railBtnCls[c] = true; },
+      remove: function (c) { delete railBtnCls[c]; },
+    },
+  };
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return id === 'shell-canvas' ? canvas : null; },
+    querySelector: function (sel) {
+      const m = /\.rail-tab\[data-tab="([^"]+)"\]/.exec(sel || '');
+      if (m) return railBtn;
+      return null;
+    },
+    addEventListener: function () {},
+    body: {},
+    head: {},
+  };
+
+  // Capture the state pushes (the real rail wires up syncDeployedRailState;
+  // in the AT sandbox we observe the contract instead).
+  const syncPayloads = [];
+  sandboxWindow.syncDeployedRailState = function (states) { syncPayloads.push(states); };
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
+
+  sandbox.window.atHydrateStepper(canvas);
+
+  // 1) Sync payload: every rail step mirrored 1:1, 'start' remapped to 'depart'.
+  const last = syncPayloads[syncPayloads.length - 1] || {};
+  tester.assert(last['weather'] !== undefined && last['gear'] !== undefined
+    && last['depart'] !== undefined && last['trail'] !== undefined
+    && last['summary'] !== undefined,
+    'hydrate pushes a state for every rail step (weather/gear/depart/trail/summary)');
+  tester.assert(last['depart'] === 'locked' && last['trail'] === 'locked'
+    && last['summary'] === 'locked',
+    'pre-deploy, unprepared: depart/trail/summary push locked to the rail');
+  tester.assert(last['weather'] === 'active',
+    'pre-deploy, unprepared: weather pushes active (it is the current step)');
+  tester.assert(last['gear'] === '',
+    'pre-deploy, unprepared: gear pushes the open (empty) state');
+  tester.assert(Object.keys(last).indexOf('start') === -1,
+    'stepper "start" key is remapped to the rail "depart" step (no raw start key)');
+
+  // 2) Hover mirror: hovering the weather chip highlights the briefing rail
+  // tab, leaving clears it.
+  let stepClickHandler = null;
+  const hoverHandlers = {};
+  const stepper = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) {
+      if (type === 'click') stepClickHandler = fn;
+      else hoverHandlers[type] = fn;
+    },
+  };
+  canvas.querySelector = (function (orig) {
+    return function (sel) {
+      if (sel === '#at-rm-stepper') return stepper;
+      return orig(sel);
+    };
+  })(canvas.querySelector);
+  sandbox.window.atWireStepper(canvas);
+  const weatherChip = {
+    getAttribute: function (n) { return n === 'data-rm-step' ? 'weather' : null; },
+    closest: function () { return weatherChip; },
+  };
+  hoverHandlers['mouseover']({ target: weatherChip });
+  tester.assert(railBtn.classList.contains('rail-hover-mirror'),
+    'hovering the weather step adds rail-hover-mirror to the briefing rail tab');
+  hoverHandlers['mouseout']({ target: weatherChip, relatedTarget: { closest: function () { return null; } } });
+  tester.assert(!railBtn.classList.contains('rail-hover-mirror'),
+    'leaving the weather step removes the rail-hover-mirror class');
 });
 
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
@@ -2247,6 +2401,46 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     && tf.indexOf('slot-weather-at') !== -1 && tf.length === allIds.length,
     'trail step: default layout restored (all movable slots back in Focus)');
 
+  // START step (prep NOT complete): tapping Depart before the weather
+  // briefing / gear packing were confirmed asks first (user request) but
+  // still allows starting. No dialog stub exists yet → the handler falls
+  // back to launching directly, so install a globalShowConfirmDialogV2
+  // stub and confirm-state to capture the real branch.
+  const deployLog = [];
+  sandbox.window.globalDeployMission = function () { deployLog.push('deploy'); };
+  const dialogOpts = [];
+  sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts.push(opts); };
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  clickStep('start');
+  tester.assert(dialogOpts.length === 1,
+    'unprepared start tap shows the confirm dialog (got ' + dialogOpts.length + ')');
+  tester.assert(deployLog.length === 0,
+    'unprepared start tap does NOT deploy before the user confirms');
+  const dlg = dialogOpts[0] || {};
+  tester.assertEq(dlg.type, 'warning', 'depart confirm dialog uses the warning type');
+  tester.assert(/weather/i.test(dlg.message) && /pack/i.test(dlg.message),
+    'depart confirm message mentions the unconfirmed weather briefing + packing');
+  dlg.onConfirm && dlg.onConfirm();
+  tester.assert(deployLog.length === 1,
+    'confirming the depart dialog starts the trip (user is allowed to proceed)');
+
+  // START step (prep COMPLETE): weather + gear confirmed → launch directly,
+  // no dialog. Reset the module's cached confirm state first so the fresh
+  // localStorage value is picked up.
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  clickStep('start');
+  tester.assert(dialogOpts.length === 1,
+    'prepared start tap skips the dialog');
+  tester.assert(deployLog.length === 2,
+    'prepared start tap deploys immediately');
+  sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
+  // Restore a fresh confirm state so the group's later confirm-state checks
+  // start from the same pre-deploy baseline they assumed before this block.
+  sandbox.window.atClearActiveTripState();
+
   // Confirm-state advance clears the session override: after a weather
   // click (override='weather'), globalConfirmWeather resets it so the
   // canonical gear-step layout re-takes control (state machine wins).
@@ -2260,12 +2454,12 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
 });
 
 // ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
-// The weight/category/legend side cards are wrapped in ONE .at-side-panel
+// The weight/category side cards are wrapped in ONE .at-side-panel
 // (id="at-side-gear-panel") and revealed when the Gear Pack rail tab
 // (gear-checklist) is selected; any other panel hides it again.
 
 tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from the rail tab', function () {
-  // Template: the 3 gear side elements are wrapped inside ONE gear panel.
+  // Template: the 2 gear side elements are wrapped inside ONE gear panel.
   const sandboxTpl = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const ct = sandboxTpl.window.AT_CANVAS_TEMPLATE;
   tester.assertContains(ct, 'id="at-side-gear-panel"', 'gear panel wrapper exists');
@@ -2274,9 +2468,10 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   const gp = ct.indexOf('at-side-gear-panel');
   const wIdx = ct.indexOf('id="at-side-gear-weight"');
   const cIdx = ct.indexOf('id="at-side-gear-category"');
-  const lIdx = ct.indexOf('id="at-side-gear-legend"');
-  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && lIdx > gp && wIdx < cIdx && cIdx < lIdx,
-    'weight/category/legend are wrapped inside the gear panel in order');
+  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && wIdx < cIdx,
+    'weight/category are wrapped inside the gear panel in order');
+  tester.assert(ct.indexOf('at-side-gear-legend') === -1 && ct.indexOf('gp-legend-dot') === -1,
+    'gear legend removed from the panel');
 
   // Routing: gear-checklist reveals the gear panel, hides briefing, mounts
   // the weight + category widgets; any other panel hides it + restores.

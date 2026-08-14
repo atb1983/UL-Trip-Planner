@@ -2,7 +2,7 @@
  * TipsWidget.mjs — dashboard "Today's Tips" widget.
  * =================================================
  * Shows ONE contextual tip at a time (Trail Tips pattern):
- *   - Big emoji + title + body + optional action button (deep-link)
+ *   - Big emoji + title + body
  *   - Dot indicators + counter ("3 / 12")
  *   - Auto-rotate every 8s with pause on hover
  *   - Mini (collapsed) preview shows the current tip
@@ -136,9 +136,6 @@
     + '.tp-body{flex:1;min-width:0}'
     + '.tp-title{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
     + '.tp-text{font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45}'
-    + '.tp-action{margin-top:8px;display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.28);border-radius:6px;padding:3px 8px;cursor:pointer;transition:background 0.15s ease,transform 0.15s ease}'
-    + '.tp-action:hover{background:rgba(6,182,212,0.18);transform:translateY(-1px)}'
-    + '.tp-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tp-dots{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px}'
     + '.tp-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.15);transition:background 0.2s}'
     + '.tp-dot.is-active{background:var(--accent,#06b6d4)}'
@@ -161,10 +158,9 @@
       '</div>' +
       '<div class="tp-card" data-bind="tp-card">' +
         '<span class="tp-emoji" data-bind="tp-emoji" aria-hidden="true">👑</span>' +
-        '<div class="tp-body">' +
+          '<div class="tp-body">' +
           '<div class="tp-title" data-bind="tp-title">Go Pro</div>' +
           '<div class="tp-text" data-bind="tp-text">Body</div>' +
-          '<button type="button" class="tp-action" data-bind="tp-action" hidden></button>' +
         '</div>' +
       '</div>' +
       '<div class="tp-dots" data-bind="tp-dots"></div>',
@@ -293,23 +289,6 @@
     return a;
   }
 
-  function _openPreferences(section) {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal(section);
-        return;
-      }
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences', { section: section });
-        return;
-      }
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences');
-      }
-    } catch (_) {}
-  }
-
   function mountTipsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -340,7 +319,6 @@
     var dotsEl = slotEl.querySelector('[data-bind="tp-dots"]');
     var metaEl = slotEl.querySelector('[data-bind="tips-meta"]');
     var cardEl = slotEl.querySelector('[data-bind="tp-card"]');
-    var actionEl = slotEl.querySelector('[data-bind="tp-action"]');
     var miniIcoEl = slotEl.querySelector('[data-bind="tips-mini-ico"]');
     var miniTxtEl = slotEl.querySelector('[data-bind="tips-mini-txt"]');
     var miniNumEl = slotEl.querySelector('[data-bind="tips-mini-num"]');
@@ -357,14 +335,6 @@
       if (miniIcoEl) miniIcoEl.textContent = tip.emoji;
       if (miniTxtEl) miniTxtEl.textContent = txt.title;
       if (miniNumEl) miniNumEl.textContent = (idx + 1) + '/' + tips.length;
-      if (actionEl) {
-        if (tip.actionSection) {
-          actionEl.hidden = false;
-          actionEl.textContent = txt.action || 'Open';
-        } else {
-          actionEl.hidden = true;
-        }
-      }
       if (dotsEl) {
         var dotsHtml = '';
         for (var d = 0; d < tips.length; d++) {
@@ -376,14 +346,6 @@
 
     function nextTip() {
       if (!paused) showTip(currentIdx + 1);
-    }
-
-    // Action deep-link (delegated once — no inline handlers).
-    if (actionEl) {
-      actionEl.addEventListener('click', function () {
-        var tip = tips[currentIdx];
-        if (tip && tip.actionSection) _openPreferences(tip.actionSection);
-      });
     }
 
     showTip(0);

@@ -196,39 +196,14 @@ function _historyPanelReadTrips() {
   return trips;
 }
 
-/** Open detail subpanel overlay for a selected trip log. */
+/** Open the shared trip-detail subpanel for a selected trip log. */
 function _openTripDetailSubpanel(tripObj) {
   if (!tripObj) return;
-  var f = _historyPanelTripFields(tripObj);
-  var title = f.name;
-
-  var detailHtml = '<div class="hist-detail-wrap">'
-    + '<div class="hist-detail-hero">'
-    +   '<div class="hist-detail-ico">📚</div>'
-    +   '<div class="hist-detail-info">'
-    +     '<div class="hist-detail-trip-name">' + _escH(f.name) + '</div>'
-    +     '<div class="hist-detail-trip-meta">📅 ' + _escH(f.month + ' ' + f.day) + ' · ' + _escH(f.sub) + '</div>'
-    +   '</div>'
-    + '</div>'
-    + '<div class="hist-detail-stats">'
-    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v">' + (tripObj.km || 0) + ' km</div><div class="hist-detail-stat-l">Distance</div></div>'
-    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v hist-stat-v--accent">' + (tripObj.elevationGain || 0) + ' m</div><div class="hist-detail-stat-l">Elevation Gain</div></div>'
-    + '</div>'
-    + '<div class="hist-detail-body">'
-    +   '<p><strong class="hist-detail-label">Route Notes:</strong> ' + _escH(tripObj.notes || 'Thru-hike completed with dialed ultralight gear system.') + '</p>'
-    +   '<p><strong class="hist-detail-label">Duration:</strong> ' + (tripObj.durationHrs || 12) + ' hours total trail time.</p>'
-    + '</div>'
-    + '</div>';
-
-  if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-    window.globalRightInspector.openSubPanel('trip-detail', {
-      title: title,
-      icon: '📚',
-      props: { html: detailHtml, trip: tripObj }
-    });
-  } else {
-    console.warn('[HistoryPanel] Inspector subpanel unavailable:', title, f.sub, f.stats);
+  if (S && typeof S.openTripDetail === 'function') {
+    S.openTripDetail(tripObj);
+    return;
   }
+  console.warn('[HistoryPanel] Shared trip-detail view unavailable');
 }
 
 /**
@@ -281,7 +256,7 @@ function _historyPanelBuildBodyHtml(props) {
   html += '<div class="mini-section hist-pad-0-20"><div class="hist-mini-h"><span>Recent Trips</span></div><div class="hist-mini-list">';
   for (var i = 0; i < Math.min(trips.length, 3); i++) {
     var rc = _historyPanelTripFields(trips[i]);
-    html += '<div class="hist-trip-row" data-idx="' + i + '" data-trip-idx="' + i + '">'
+    html += '<div class="hist-trip-row trip-item-clickable" data-idx="' + i + '" data-trip-idx="' + i + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rc.name) + '">'
       + '<div class="hist-trip-day">' + _escH(rc.day) + '</div>'
       + '<div class="hist-trip-body">'
       + '<div class="hist-trip-name">' + _escH(rc.name) + '</div>'

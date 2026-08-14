@@ -1473,6 +1473,13 @@
         its CHIP_TEMPLATE at module-eval time (same include contract as
         TripMapPreviewCard above). */
    <?!= include('src/components/TripSummaryChips.mjs'); ?>
+   /* Canonical completion/mission ring (HeroRing.mjs) — the single
+        circular progress ring (SVG + dashoffset + .hr-* styles from
+        _hero-ring.css) shared by the Trip Designer hero (#td-hero-ring)
+        and the Active Trip mission score (#at-ov-score). Exposes
+        window.HeroRing; MUST load BEFORE the views that interpolate
+        HeroRing.html() at module-eval time. */
+   <?!= include('src/components/HeroRing.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

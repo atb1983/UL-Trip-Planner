@@ -246,6 +246,14 @@ function buildPanelSandbox(mockWindow) {
       wireEditFormActions: () => {},
       wireSearch: () => {},
       wireSelectAll: () => {},
+      // HistoryPanel mounts its full view with trips → the toolbar calls
+      // buildViewToggle; mirror the real _shared-panel.mjs builder so the
+      // panel renders (matches the src/panels/_shared-panel.mjs impl).
+      buildViewToggle: (label1, label2, activeView) => '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
+        '<button class="panel-view-chip' + (activeView === 'grid' ? ' active' : '') + '" data-view="grid" type="button">' + label1 + '</button>' +
+        '<button class="panel-view-chip' + (activeView === 'table' ? ' active' : '') + '" data-view="table" type="button">' + label2 + '</button>' +
+        '</div>',
+      wireViewToggle: () => {},
     },
   };
   return {
@@ -3102,6 +3110,47 @@ async function runTests() {
       'Space Invaders animated 8-bit backdrop is defined in BACKDROP_SECTIONS and BACKDROP_MODES');
     t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
+  });
+
+  // ─── HistoryPanel condensed/full separation + clickable rows ──────
+  // The condensed drawer must only carry the digest (mini-stats, distance
+  // bars, recent trips, open-full CTA). All full-panel chrome (hero,
+  // toolbar, year chips, grid/table) lives in the .sheet-full-only section
+  // the shell hides until .fullscreen applies. Recent-trip rows in the
+  // condensed drawer must be clickable (trip-item-clickable) so a user can
+  // open the shared trip-detail view without expanding the panel.
+  await tester.group('HistoryPanel: condensed digest excludes full-only content + rows are clickable', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, notes: 'Clear ridge line', date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, crew: 'solo', date: '2025-09-01' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const condStart = html.indexOf('class="sheet-condensed');
+    const fullStart = html.indexOf('class="sheet-full-only');
+    t.assert(condStart !== -1 && fullStart !== -1 && fullStart > condStart,
+      'condensed section is emitted before the full-only section');
+    const condHtml = html.slice(condStart, fullStart);
+    const fullHtml = html.slice(fullStart);
+
+    t.assert(condHtml.indexOf('hist-hero') === -1, 'condensed drawer has no hero banner');
+    t.assert(condHtml.indexOf('hist-toolbar') === -1, 'condensed drawer has no toolbar (search/toggle/⋯)');
+    t.assert(condHtml.indexOf('hist-grid-cont') === -1 && condHtml.indexOf('hist-table-wrap') === -1,
+      'condensed drawer has no grid/table view');
+    t.assert(condHtml.indexOf('hist-filters') === -1, 'condensed drawer has no year-filter chips');
+
+    t.assert(fullHtml.indexOf('hist-hero') !== -1, 'full section keeps the hero banner');
+    t.assert(fullHtml.indexOf('hist-toolbar') !== -1, 'full section keeps the toolbar');
+    t.assert(fullHtml.indexOf('hist-filters') !== -1, 'full section keeps the year-filter chips');
+
+    const condRows = condHtml.match(/class="hist-trip-row[^"]*trip-item-clickable"/g) || [];
+    t.assert(condRows.length === Math.min(trips.length, 3),
+      'every condensed recent-trip row is clickable (got ' + condRows.length + ')');
   });
 
   const ok = tester.report();

@@ -64,6 +64,28 @@ var TD_HERO_CHIPS_MARKUP =
       '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>';
 
+// Canonical hero completion ring: the shared HeroRing component (SVG +
+// dashoffset, .hr-* styles from _hero-ring.css). HeroRing.mjs must load
+// BEFORE this view (index-shell include contract); the static fallback
+// below keeps the sandbox / a broken include order from crashing the
+// designer (identical structure, same #td-hero-ring* ids, so the legacy
+// tdRefreshCompletion sync still works). idPrefix keeps the ids the tests
+// and sync code rely on.
+var TD_HERO_RING_MARKUP =
+  (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
+    ? window.HeroRing.html({
+        idPrefix: 'td-hero-ring', value: 0, total: 5, label: 'required',
+        ariaLabel: 'Completion progress', title: '0 of 5 required fields complete'
+      })
+    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" title="0 of 5 required fields complete" data-hr-ring="1">' +
+        '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
+          '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
+          '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />' +
+        '</svg>' +
+        '<div class="hr-num" id="td-hero-ring-num">0<span class="hr-total">/5</span></div>' +
+        '<div class="hr-label">required</div>' +
+      '</div>';
+
 // Designer card header — title + quick-actions + status strip + presets.
 // The status strip chips carry `data-field` so the mount() can flip
 // `.complete`/`.incomplete` as the form fills. `td-progress` width is set
@@ -82,16 +104,7 @@ var HEADER_TEMPLATE = `
         ${TD_HERO_CHIPS_MARKUP}
       </div>
     </div>
-    <div class="td-hero-ring" id="td-hero-ring" aria-label="Completion progress" title="0 of 5 required fields complete">
-      <svg viewBox="0 0 100 100" class="td-hero-ring-svg" aria-hidden="true">
-        <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />
-        <circle cx="50" cy="50" r="40" fill="none" stroke="var(--td-accent)" stroke-width="7" stroke-linecap="round"
-          stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345"
-          class="td-hero-ring-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />
-      </svg>
-      <div class="td-hero-ring-num" id="td-hero-ring-num">0<span class="td-hero-ring-total">/5</span></div>
-      <div class="td-hero-ring-label">required</div>
-    </div>
+    ${TD_HERO_RING_MARKUP}
   </div>
 </section>
 `;
@@ -1952,13 +1965,7 @@ function tdRenderSuggestedPresets(canvasEl) {
     homeOrigin = userLoc.locationName || userLoc.name || 'My Location';
   }
 
-  // Build and append each suggestion chip. When the chip was actually
-  // personalized from the user's history (top activity / saved routes /
-  // favourite places / personal crew / tuned duration), mark it with a
-  // small ✨ badge + tooltip so the user can tell a history-based
-  // suggestion from a generic archetype (handoff UX doc Task 4).
-  var personalized = !!(history && (history.topActivity || history.topCrew ||
-    (typeof history.avgDuration === 'number' && history.avgDuration > 0)));
+  // Build and append each suggestion chip.
   for (var i = 0; i < suggestions.length; i++) {
     var s = suggestions[i];
     var btn = document.createElement('button');
@@ -1966,35 +1973,18 @@ function tdRenderSuggestedPresets(canvasEl) {
     btn.className = 'td-preset td-suggested-preset';
     btn.setAttribute('data-suggested', s.id);
 
-    var iconSpan = document.createElement('span');
-    iconSpan.className = 'pi';
-    iconSpan.setAttribute('aria-hidden', 'true');
-    iconSpan.textContent = s.icon;
-    btn.appendChild(iconSpan);
+  var iconSpan = document.createElement('span');
+  iconSpan.className = 'pi';
+  iconSpan.setAttribute('aria-hidden', 'true');
+  iconSpan.textContent = s.icon;
+  btn.appendChild(iconSpan);
 
-    var nameSpan = document.createElement('span');
-    nameSpan.className = 'pn';
-    nameSpan.textContent = s.name;
-    btn.appendChild(nameSpan);
+  var nameSpan = document.createElement('span');
+  nameSpan.className = 'pn';
+  nameSpan.textContent = s.name;
+  btn.appendChild(nameSpan);
 
-    if (personalized) {
-      var badgeSpan = document.createElement('span');
-      badgeSpan.className = 'td-preset-sugg-badge';
-      badgeSpan.textContent = '✨';
-      badgeSpan.setAttribute('aria-hidden', 'true');
-      badgeSpan.title = tdResolveBadgeText('designer.preset.suggested.tip',
-        'Suggested based on your most frequent trip settings.');
-      btn.appendChild(badgeSpan);
-      // Screen-reader note (aria-hidden above means the ✨ glyph itself is
-      // skipped — this text carries the meaning).
-      var srNote = document.createElement('span');
-      srNote.className = 'td-preset-sugg-sr';
-      srNote.textContent = tdResolveBadgeText('designer.preset.suggested.sr',
-        'Suggested based on your most frequent trip settings');
-      btn.appendChild(srNote);
-    }
-
-    var descSpan = document.createElement('span');
+  var descSpan = document.createElement('span');
     descSpan.className = 'pd';
     descSpan.textContent = s.desc;
     btn.appendChild(descSpan);
@@ -2668,6 +2658,7 @@ function globalMountTripDesignerView(canvasEl, props) {
     // previous trip can never re-expand the roadmap.
     var resumePending = false;
     var inspirationPending = false;
+    var editActivePending = false;
     if (typeof window !== 'undefined') {
       resumePending = !!window.__tdResumePending;
       window.__tdResumePending = false;
@@ -2677,6 +2668,11 @@ function globalMountTripDesignerView(canvasEl, props) {
       // (same pattern as __tdResumePending).
       inspirationPending = !!window.__tdInspirationDraft;
       window.__tdInspirationDraft = false;
+      // Active Trip → "← Trip Designer" edit flow: the AT view sets this
+      // before flipping to 'designing'. Consumed here so a later NEW-trip
+      // mount never restores an old draft (same pattern as resume).
+      editActivePending = !!window.__tdEditActivePending;
+      window.__tdEditActivePending = false;
     }
     if (!resumePending) {
       try { tdStateStore.reset(); } catch (_) {}
@@ -2712,6 +2708,9 @@ function globalMountTripDesignerView(canvasEl, props) {
   if (reqTotal !== 5) {
     localized = localized
       .replace('0 of 5 required fields complete', '0 of ' + reqTotal + ' required fields complete')
+      // Hero ring initial paint (canonical HeroRing uses .hr-total; the
+      // legacy fallback markup kept .td-hero-ring-total — cover both).
+      .replace('>0<span class="hr-total">/5</span>', '>0<span class="hr-total">/' + reqTotal + '</span>')
       .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')
       .replace('0/5 required', '0/' + reqTotal + ' required');
   }
@@ -2833,6 +2832,13 @@ function globalMountTripDesignerView(canvasEl, props) {
   // What-fresh clear so the restored activity survives the mount.
   if (inspirationPending) {
     try { tdHydrateInspirationDraft(canvasEl); } catch (_) {}
+  }
+  // Active Trip → "← Trip Designer" edit flow: restore the full deployed
+  // draft — INCLUDING the What selection — and swap the deploy CTA to an
+  // update action. Runs after the What-fresh clear so the restored
+  // activity survives the mount (same pattern as the inspiration prefill).
+  if (editActivePending) {
+    try { tdHydrateEditDraft(canvasEl); } catch (_) {}
   }
   // No activity-opt aria sync needed here: activity is always blank after
   // the clear, so every option starts aria-checked="false" in the template
@@ -6679,18 +6685,32 @@ function tdRefreshCompletion(canvasEl, state) {
   if (bar) bar.style.width = pct + '%';
 
   // ── Hero completion ring ──────────────────────────────────────
-  var ringFill = canvasEl.querySelector('#td-hero-ring-fill');
-  var ringNum = canvasEl.querySelector('#td-hero-ring-num');
+  // Canonical: HeroRing.sync owns the SVG dashoffset + number text. The
+  // inline fallback mirrors it for sandbox/pre-wire states (tests run the
+  // designer without HeroRing loaded).
   var ring = canvasEl.querySelector('#td-hero-ring');
-  if (ringFill && ringNum) {
-    var circumference = 251.32741228718345; // 2*PI*40
-    var offset = circumference - (complete / total) * circumference;
-    ringFill.style.strokeDashoffset = offset;
-    ringNum.innerHTML = String(complete) + '<span class="td-hero-ring-total">/' + String(total) + '</span>';
-  }
   if (ring) {
-    ring.title = String(complete) + ' of ' + String(total) + ' required fields complete';
-    ring.classList.toggle('complete', allDone);
+    var ringAria = 'Completion progress';
+    var ringTitle = String(complete) + ' of ' + String(total) + ' required fields complete';
+    if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+      window.HeroRing.sync(ring, complete, {
+        total: total,
+        ariaLabel: ringAria,
+        title: ringTitle,
+        completeClass: true
+      });
+    } else {
+      var ringFill = canvasEl.querySelector('#td-hero-ring-fill');
+      var ringNum = canvasEl.querySelector('#td-hero-ring-num');
+      if (ringFill && ringNum) {
+        var circumference = 251.32741228718345; // 2*PI*40
+        var offset = circumference - (complete / total) * circumference;
+        ringFill.style.strokeDashoffset = offset;
+        ringNum.innerHTML = String(complete) + '<span class="td-hero-ring-total">/' + String(total) + '</span>';
+      }
+      ring.title = ringTitle;
+      ring.classList.toggle('complete', complete >= total);
+    }
   }
 
   // ── Hero context chips ─────────────────────────────────────────
@@ -8297,8 +8317,23 @@ function _resolveDestCoords(state) {
 
 function tdTryInitLeafletMap(rootEl, state) {
   if (!rootEl || typeof window === "undefined") return;
-  // Need Leaflet + origin with coordinates.
-  if (!window.L || !state || !state.origin) return;
+  // Need origin with coordinates.
+  if (!state || !state.origin) return;
+  // Lazy-load Leaflet via the shared mapLeaflet loader: window.L is only
+  // set after a map surface boots, so without this the canvas preview
+  // stayed a decorative placeholder until the user opened the fullscreen
+  // map (which loaded Leaflet itself). ensureLeaflet is idempotent; on
+  // resolve the re-entrant call runs the normal first-init path. State is
+  // re-read at resolve time so a stale captured snapshot can't pin old
+  // coordinates.
+  if (!window.L) {
+    if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
+      window.mapLeaflet.ensureLeaflet()
+        .then(function () { tdTryInitLeafletMap(rootEl, tdGetState()); })
+        .catch(function () { /* offline — keep the placeholder */ });
+    }
+    return;
+  }
   // Parse coordinates from origin ("lat, lon" or "lat,lon" format).
   var coordMatch = state.origin.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);
   if (!coordMatch) return;
@@ -8987,6 +9022,114 @@ function tdHydrateInspirationDraft(canvasEl) {
   // Preset-first: a prefilled trip is in-progress work — expand the
   // roadmap sections so the form is visible.
   tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+}
+
+/**
+ * Active Trip → "← Trip Designer" edit flow: the AT view sets
+ * window.__tdEditActivePending before flipping to 'designing'. Restores
+ * the FULL deployed draft — INCLUDING the What/activity selection —
+ * because the user is editing an existing trip, not planning a new one
+ * (Resume keeps What fresh by design). Runs after the mount's What-fresh
+ * clear so the restored activity survives. Also swaps the deploy CTA to
+ * an update action so CREATE TRIP reads as "Update and continue the trip".
+ */
+function tdHydrateEditDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
+  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+  if (!raw) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('No active trip found. Create a new trip to begin!', 'info');
+    }
+    return;
+  }
+  var draft;
+  try { draft = JSON.parse(raw); } catch (_) { return; }
+  if (!draft || typeof draft !== 'object') return;
+  var st = tdGetState();
+
+  // Where — origin/destination pills (same helpers as the draft resume).
+  if (draft.origin) {
+    st.origin = draft.origin;
+    tdSetField(canvasEl, 'origin', st.origin);
+    // tdSetField clobbers originName to the raw value for a plain name —
+    // restore the draft's display name so the round-trip preserves it.
+    st.originName = draft.originName || st.origin;
+  }
+  if (draft.destination) {
+    st.destination = draft.destination;
+    tdSetField(canvasEl, 'destination', st.destination);
+    st.destinationName = draft.destinationName || st.destination;
+  }
+  // Loaded-route reference rides along so a re-save preserves it and the
+  // active-trip map attribution survives an edit round-trip.
+  st.destinations = draft.destinations || [];
+  st.routeId = draft.routeId || '';
+  st.routeName = draft.routeName || '';
+
+  // What — the deployed draft stores CANONICAL designer activity ids (the
+  // designer's own createHandler writes state.activity), so restore
+  // directly; intensity follows the canonical mapping when absent.
+  if (draft.activity) {
+    st.activity = draft.activity;
+    st.intensity = draft.intensity || tdIntensityFor(draft.activity);
+    st.customActivityName = draft.customActivityName || '';
+    st.customIntensity = draft.customIntensity || '';
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
+  }
+
+  // Who — crew sidecar.
+  st.crew = draft.crew || '';
+  tdRenderCrewMembers(canvasEl);
+
+  // When — duration + start date (canonical pickers re-seed on open).
+  if (typeof draft.durationDays === 'number') {
+    tdSetDuration(canvasEl, draft.durationDays);
+  }
+  st.startDate = draft.startDate || '';
+
+  // Details — distance + trip name + notes.
+  if (typeof draft.distance === 'number' && draft.distance > 0) {
+    st.distance = draft.distance;
+    tdSetDistanceValue(canvasEl, st.distance);
+  }
+  if (draft.tripName) {
+    st.tripName = draft.tripName;
+    var nameInput = canvasEl.querySelector('#td-trip-name');
+    if (nameInput) nameInput.value = draft.tripName;
+  }
+  if (draft.notes) {
+    st.notes = draft.notes;
+    var notesInput = canvasEl.querySelector('#td-notes');
+    if (notesInput) notesInput.value = draft.notes;
+  }
+
+  // Weather — always LIVE.
+  st.forecastSource = 'live';
+  tdSetWeatherService('live');
+
+  // Deploy CTA becomes an update action for an existing trip.
+  var deployBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (deployBtn) {
+    deployBtn.textContent = tdResolveBadgeText('designer.action.updateAndContinue',
+      '📝 UPDATE AND CONTINUE TRIP');
+    deployBtn.setAttribute('data-i18n', 'designer.action.updateAndContinue');
+  }
+
+  // Completion refresh. Suppress the amber flash — an edit prefill is not
+  // a manual edit (same as the draft resume path).
+  tdSuppressFlash = true;
+  tdRefreshCompletion(canvasEl, st);
+  tdSuppressFlash = false;
+  tdScheduleInspectorRefresh(canvasEl);
+  // Preset-first: an edited trip is in-progress work — expand the roadmap
+  // sections so the form is visible.
+  tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+
+  if (typeof window.globalShowToast === 'function') {
+    var editName = draft.tripName || draft.originName || draft.origin || 'your trip';
+    window.globalShowToast('Editing: ' + editName + ' — update and continue', 'success');
+  }
 }
 
 /** Map an Inspiration display-name activity to a designer canonical id. */

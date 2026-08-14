@@ -19,6 +19,8 @@
     S.buildEditFormLayout(opts)
     S.buildOpenFullBtn(btnId, label, icon)
     S.buildPanelHeader(opts)
+    S.buildTripDetailHtml(trip)
+    S.openTripDetail(trip)
 
     // Wiring (attach event listeners)
     S.wireViewToggle(container, onChange)
@@ -1019,6 +1021,186 @@
   var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
   var ALL_CATS = ['All'].concat(SORTED_CATS);
 
+  // ═══════════════════════════════════════════════════════════════════
+  // Shared trip-detail view (single source of truth)
+  // Used by HistoryPanel and the LastAdventureWidget (and any future
+  // consumer) so every trip card opens the SAME right-panel detail.
+  // Renders only the fields present on the trip object — no dummy data.
+  // ═══════════════════════════════════════════════════════════════════
+
+  var TRIP_DETAIL_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  var TRIP_DETAIL_EMOJI = {
+    hike: '🥾', hiking: '🥾', walk: '🚶', walking: '🚶', run: '🏃', running: '🏃',
+    cycle: '🚴', cycling: '🚴', bike: '🚴', climb: '🧗', climbing: '🧗',
+    camp: '🏕️', camping: '🏕️', backpack: '🎒', backpacking: '🎒',
+    paddle: '🚣', kayak: '🚣', canoe: '🛶', ski: '⛷️', snow: '❄️',
+    fish: '🎣', fishing: '🎣', explore: '🧭', road: '🚗', drive: '🚗'
+  };
+
+  function _tripDetailNum(trip, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = trip[keys[i]];
+      if (typeof v === 'number' && isFinite(v)) return v;
+    }
+    return null;
+  }
+
+  function _tripDetailTs(trip) {
+    var ts = trip.endTs || trip.startTs || trip.completedAt || trip.date || trip.timestamp;
+    if (typeof ts !== 'number') {
+      ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
+    }
+    if (!ts || !isFinite(ts)) return null;
+    return ts > 1e11 ? ts : ts * 1000;
+  }
+
+  function _tripDetailDateLabel(trip) {
+    var ts = _tripDetailTs(trip);
+    if (ts === null) return '';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return TRIP_DETAIL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  function _tripDetailActivityEmoji(trip) {
+    var a = trip.activity;
+    if (typeof a !== 'string' || !a) return '🏔️';
+    var key = a.toLowerCase().trim();
+    if (TRIP_DETAIL_EMOJI[key]) return TRIP_DETAIL_EMOJI[key];
+    for (var k in TRIP_DETAIL_EMOJI) {
+      if (key.indexOf(k) !== -1) return TRIP_DETAIL_EMOJI[k];
+    }
+    return '🏔️';
+  }
+
+  function _tripDetailCrew(trip) {
+    var crew = trip.crew || trip.companions || trip.partners;
+    if (typeof crew === 'number') return crew === 1 ? 'Solo' : (crew + ' people');
+    if (Array.isArray(crew)) return crew.join(', ');
+    return (typeof crew === 'string' && crew) ? crew : '';
+  }
+
+  /** Build the shared trip-detail HTML. Returns '' when trip is missing. */
+  function buildTripDetailHtml(trip) {
+    if (!trip || typeof trip !== 'object') return '';
+    var name = trip.name || trip.activity || trip.locationName || 'Trip';
+    var dateLabel = _tripDetailDateLabel(trip);
+    var location = trip.locationName || trip.location || trip.region || '';
+    var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
+    var crew = _tripDetailCrew(trip);
+
+    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
+    var hrs = _tripDetailNum(trip, ['durationHrs', 'hours']);
+    if (hrs === null) {
+      var days = _tripDetailNum(trip, ['durationDays']);
+      if (days !== null) hrs = days * 24;
+    }
+    var bw = _tripDetailNum(trip, ['baseWeight', 'packWeight']);
+    if (bw === null && trip.missionParams && typeof trip.missionParams === 'object') {
+      bw = _tripDetailNum(trip.missionParams, ['baseWeight', 'packWeight']);
+    }
+    var notes = (typeof trip.notes === 'string' && trip.notes.trim()) ? trip.notes.trim() : '';
+
+    var html = '<div class="trip-detail-wrap">';
+    html += '<div class="trip-detail-hero">'
+      + '<div class="trip-detail-ico">' + _tripDetailActivityEmoji(trip) + '</div>'
+      + '<div class="trip-detail-info">'
+      +   '<div class="trip-detail-trip-name">' + _esc(name) + '</div>'
+      +   '<div class="trip-detail-trip-meta">' + _esc(dateLabel)
+      +     (location ? ' · ' + _esc(location) : '') + '</div>'
+      + '</div>'
+      + '</div>';
+
+    var cards = [];
+    if (km !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v">' + Math.round(km).toLocaleString() + ' km</div><div class="trip-detail-stat-l">Distance</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + Math.round(elev).toLocaleString() + ' m</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
+    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
+    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
+    if (cards.length) {
+      html += '<div class="trip-detail-stats">' + cards.join('') + '</div>';
+    }
+
+    var rows = [];
+    if (activity) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Activity</span><span class="trip-detail-row-v">' + _esc(activity) + '</span></p>');
+    if (location) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Location</span><span class="trip-detail-row-v">' + _esc(location) + '</span></p>');
+    if (crew) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Crew</span><span class="trip-detail-row-v">' + _esc(crew) + '</span></p>');
+    if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">Notes</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
+    if (rows.length) {
+      html += '<div class="trip-detail-body">' + rows.join('') + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  /** Build a short shareable text summary of the trip. */
+  function _tripDetailShareText(trip) {
+    var bits = [];
+    var name = trip.name || trip.activity || trip.locationName || 'Trip';
+    bits.push(name);
+    var dateLabel = _tripDetailDateLabel(trip);
+    if (dateLabel) bits.push(dateLabel);
+    var location = trip.locationName || trip.location || trip.region || '';
+    if (location) bits.push(location);
+    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
+    var stats = [];
+    if (km !== null) stats.push(Math.round(km).toLocaleString() + ' km');
+    if (elev !== null) stats.push(Math.round(elev).toLocaleString() + ' m elevation');
+    if (stats.length) bits.push(stats.join(' · '));
+    return 'Trip: ' + bits.join(' — ');
+  }
+
+  function _tripDetailShare(trip) {
+    var text = _tripDetailShareText(trip);
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        navigator.share({ title: (trip.name || 'Trip'), text: text }).catch(function () {});
+        return;
+      } catch (_) { /* fall through to copy */ }
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        navigator.clipboard.writeText(text).catch(function () {});
+        if (typeof window !== 'undefined' && window.globalShowToast) {
+          try { window.globalShowToast('Trip summary copied to clipboard'); } catch (_) {}
+        }
+        return;
+      } catch (_) { /* no clipboard */ }
+    }
+    if (typeof window !== 'undefined' && window.globalShowToast) {
+      try { window.globalShowToast('Sharing not supported on this device'); } catch (_) {}
+    }
+  }
+
+  /**
+   * Open the shared trip-detail subpanel for a trip object.
+   * No-op (returns null) when globalRightInspector is unavailable.
+   */
+  function openTripDetail(trip) {
+    if (!trip || typeof window === 'undefined') return null;
+    var html = buildTripDetailHtml(trip);
+    if (!html) return null;
+    html += '<div class="trip-detail-actions">'
+      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 Share</button>'
+      + '</div>';
+    var inspector = window.globalRightInspector;
+    if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
+    var overlay = inspector.openSubPanel('trip-detail', {
+      title: trip.name || trip.activity || trip.locationName || 'Trip',
+      icon: '📚',
+      props: { html: html, trip: trip }
+    });
+    if (overlay) {
+      var shareBtn = overlay.querySelector('.trip-detail-share');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', function () { _tripDetailShare(trip); });
+      }
+    }
+    return overlay;
+  }
+
   window._sharedPanel = {
     // Existing (backward-compatible)
     injectSharedCss: injectSharedCss,
@@ -1065,6 +1247,10 @@
     // ── i18n helpers ──
     t: t,
     applyI18n: applyI18n,
+
+    // ── Shared trip-detail view (HistoryPanel + LastAdventureWidget) ──
+    buildTripDetailHtml: buildTripDetailHtml,
+    openTripDetail: openTripDetail,
   };
 })();
 </script>

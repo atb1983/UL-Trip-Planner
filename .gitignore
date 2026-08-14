@@ -50,3 +50,4 @@ desktop/dist/
 # Mobile wrapper (mobile/ module — separate dependency tree, see AGENTS.md §1.1)
 mobile/node_modules/
 mobile/dist/
+.aider*

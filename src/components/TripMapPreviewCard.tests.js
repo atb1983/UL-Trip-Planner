@@ -454,4 +454,60 @@ tester.group('window.TripMapPreviewCard API surface', (t) => {
   }
 });
 
+tester.group('initRouteMap — lazy-loads Leaflet when window.L is absent', (t) => {
+  // User request: the designer canvas map preview stays a decorative
+  // placeholder until the user opens the fullscreen map (which booted
+  // Leaflet itself). A coordinate route must render a real tile map as
+  // soon as it is applied — initRouteMap kicks off the shared
+  // mapLeaflet.ensureLeaflet() lazy load and re-inits on resolve.
+  let ensureCalls = 0;
+  const win = {
+    L: null,
+    console: console,
+    mapLeaflet: {
+      ensureLeaflet() {
+        ensureCalls++;
+        return { then: function (fn) { ensureThen = fn; return this; }, catch: function () { return this; } };
+      },
+    },
+  };
+  let ensureThen = null;
+  const sb = { window: win, document: { createElement: function () { return makeEl('created'); } }, console: console };
+  vm.createContext(sb);
+  vm.runInContext(MODULE_SRC, sb);
+  const { canvas, bySel } = buildCardTree();
+  const route = {
+    id: 'r1', name: 'Sierra Loop', activity: 'hiking',
+    waypoints: [
+      { name: 'Waypoint 1', lat: 40.1, lon: -3.1 },
+      { name: 'Waypoint 2', lat: 40.2, lon: -3.0 },
+    ],
+  };
+  // First call: no Leaflet → SVG fallback + a lazy-load request recorded.
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === false,
+    'no Leaflet → initRouteMap returns false (SVG fallback)');
+  t.assert(ensureCalls === 1,
+    'missing Leaflet triggers the shared ensureLeaflet lazy load');
+  // Teardown path (no route / <2 coord waypoints) must NOT trigger a load.
+  const beforeTeardown = ensureCalls;
+  win.TripMapPreviewCard.initRouteMap(canvas, { waypoints: [{ name: 'Only' }] });
+  t.assert(ensureCalls === beforeTeardown,
+    'no-route teardown does not lazy-load Leaflet');
+  // Resolve the lazy load → the retry draws the live map (fake window.L).
+  const realL = win.L;
+  win.L = {
+    map: function () { return { fitBounds: function () {}, remove: function () {} }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () {}, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () {}, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  ensureThen();
+  t.assert(bySel['#td-canvas-leaflet-host'].hidden === false
+    && bySel['#td-canvas-leaflet-host']._tdLeafletMap,
+    'after Leaflet resolves, the retry renders the live host map');
+  win.L = realL;
+});
+
 tester.report();

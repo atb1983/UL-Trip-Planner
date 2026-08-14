@@ -93,6 +93,9 @@
     var css =
       '.jf-panel { font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;padding:12px; }' +
       '.jf-card { background:var(--glass-strong,rgba(7,10,19,0.75));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-lg,16px);padding:14px 16px;box-shadow:var(--shadow-card,0 8px 32px rgba(0,0,0,0.3));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px); }' +
+      '.jf-quick-card { border-left:3px solid var(--accent,#06b6d4); }' +
+      '.jf-log-card { border-left:3px solid var(--success,#10b981); }' +
+      '.jf-prev-card { border-left:3px solid var(--text-tertiary,#64748b); }' +
       '.jf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }' +
       '.jf-head-l { display:flex;align-items:center;gap:8px; }' +
       '.jf-head-icon { font-size:16px; }' +
@@ -125,7 +128,13 @@
       '.jf-entry-text strong { color:var(--text-primary,#f8fafc); }' +
       '.jf-empty { font-size:11px;color:var(--text-tertiary,#64748b);padding:10px 0;text-align:center; }' +
       '.jf-empty strong { color:var(--text-secondary,#94a3b8); }' +
-      // Trip Log (structured ratings)
+      // Moments
+      '.jf-moments { display:flex;flex-direction:column;gap:6px;margin:6px 0; }' +
+      '.jf-moment-card { display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);border-radius:8px; }' +
+      '.jf-moment-emoji { font-size:14px;flex-shrink:0; }' +
+      '.jf-moment-desc { flex:1;font-size:10px;color:var(--text-primary,#f8fafc);font-weight:600;line-height:1.4; }' +
+      '.jf-moment-time { font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap; }' +
+      // Trip Log
       '.jf-log-fields { display:flex;flex-direction:column;gap:6px;margin-bottom:10px; }' +
       '.jf-log-row { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px; }' +
       '.jf-log-label { font-size:8.5px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px; }' +
@@ -138,7 +147,50 @@
       '.jf-rating { display:inline-flex;align-items:center;gap:4px;font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;text-transform:uppercase; }' +
       '.jf-rating-dots { display:inline-flex;gap:2px; }' +
       '.jf-rating-dots i { width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.15); }' +
-      '.jf-rating-dots i.on { background:var(--accent,#06b6d4); }';
+      '.jf-rating-dots i.on { background:var(--accent,#06b6d4); }' +
+      // Collapsible section helpers
+      '.jf-collapsible { overflow:hidden;transition:max-height 0.3s ease,opacity 0.25s ease; }' +
+      '.jf-collapsible.collapsed { max-height:0;opacity:0; }' +
+      '.jf-section-toggle { width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text-tertiary,#64748b);transition:transform 0.25s ease;cursor:pointer; }' +
+      '.jf-collapsible.collapsed + .jf-section-toggle, .jf-section-toggle.rotated { transform:rotate(-90deg); }' +
+      '.jf-section-title { display:flex;align-items:center;justify-content:space-between;padding:6px 0;cursor:pointer;user-select:none; }' +
+      '.jf-section-title:hover { opacity:0.8; }' +
+      '.jf-section-left { display:flex;align-items:center;gap:6px; }' +
+      '.jf-section-icon { font-size:13px;width:18px;text-align:center; }' +
+      '.jf-section-label { font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px; }' +
+      '.jf-section-badge { font-size:8px;font-weight:800;padding:1px 5px;border-radius:3px;background:rgba(16,185,129,0.15);color:var(--success,#10b981);letter-spacing:0.3px; }' +
+      // Stat grid inside entries
+      '.jf-stat-grid { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0; }' +
+      '.jf-stat-card { padding:6px 8px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.04);border-radius:8px;text-align:center; }' +
+      '.jf-stat-label { font-size:7px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px; }' +
+      '.jf-stat-value { font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-top:2px; }' +
+      '.jf-stat-value.accent { color:var(--accent,#06b6d4); }' +
+      '.jf-stat-value.success { color:var(--success,#10b981); }' +
+      '.jf-stat-row { display:flex;gap:6px;margin:6px 0; }' +
+      '.jf-stat-item { flex:1;text-align:center;padding:6px;background:rgba(0,0,0,0.2);border-radius:8px; }' +
+      '.jf-stat-item-label { font-size:7px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px; }' +
+      '.jf-stat-item-value { font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:2px; }' +
+      '.jf-stat-item-value.accent { color:var(--accent,#06b6d4); }' +
+      '.jf-stat-item-value.success { color:var(--success,#10b981); }' +
+      '.jf-meta-row { display:flex;align-items:center;justify-content:space-between;margin-top:4px; }' +
+      '.jf-meta-label { font-size:8px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px; }' +
+      '.jf-meta-value { font-size:8px;color:var(--text-secondary,#94a3b8); }' +
+      // Condition chips
+      '.jf-condition-row { display:flex;gap:4px;flex-wrap:wrap;margin-top:6px; }' +
+      '.jf-condition-btn { flex:1;min-width:50px;padding:6px 4px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit; }' +
+      '.jf-condition-btn:hover { background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.2); }' +
+      '.jf-condition-btn.active { background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4);box-shadow:0 0 0 1px rgba(6,182,212,0.3); }' +
+      '.jf-condition-btn .cond-emoji { font-size:14px; }' +
+      '.jf-condition-btn .cond-label { font-size:8px;text-transform:uppercase;letter-spacing:0.3px; }' +
+      // Intensity chips
+      '.jf-intensity-row { display:flex;gap:4px;margin-top:6px; }' +
+      '.jf-intensity-btn { flex:1;padding:6px 4px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit; }' +
+      '.jf-intensity-btn:hover { background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.2); }' +
+      '.jf-intensity-btn.active { background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4);box-shadow:0 0 0 1px rgba(6,182,212,0.3); }' +
+      '.jf-intensity-btn .int-emoji { font-size:14px; }' +
+      '.jf-intensity-btn .int-label { font-size:8px;text-transform:uppercase;letter-spacing:0.3px; }' +
+      // Separator
+      '.jf-sep { height:1px;background:rgba(255,255,255,0.05);margin:6px 0; }';
 
     var styleEl = document.createElement('style');
     styleEl.textContent = css;
@@ -148,19 +200,20 @@
 
   // ── Build entries HTML ───────────────────────────────────────────────────
 
-  var MOODS = ['🤩', '😊', '😐', '😴', '😤'];
+   var MOODS = ['🤩', '😊', '😐', '😴', '😤'];
 
-  // Trip Log structured fields (mirrors JournalService's trip-log shape:
-  // vibe, comfort, forecast accuracy, gear, terrain, navigation). Each
-  // entry can carry an optional `ratings` object { key: 1..5 }.
-  var LOG_FIELDS = [
-    { key: 'vibe',     label: 'Vibe' },
-    { key: 'comfort',  label: 'Comfort' },
-    { key: 'forecast', label: 'Forecast' },
-    { key: 'gear',     label: 'Gear' },
-    { key: 'terrain',  label: 'Terrain' },
-    { key: 'nav',      label: 'Nav' }
-  ];
+   var INTENSITY = ['🧘', '🥾', '🔥', '💀'];
+
+   var CONDITIONS = ['☀️', '⛅', '🌧️', '❄️'];
+
+   var LOG_FIELDS = [
+     { key: 'vibe',     label: 'Vibe' },
+     { key: 'comfort',  label: 'Comfort' },
+     { key: 'forecast', label: 'Forecast' },
+     { key: 'gear',     label: 'Gear' },
+     { key: 'terrain',  label: 'Terrain' },
+     { key: 'nav',      label: 'Nav' }
+   ];
 
   function _ratingDots(v) {
     var s = '';
@@ -185,15 +238,48 @@
     return out;
   }
 
-  function _buildEntryHtml(note) {
+  function _extractMoments(text) {
+    if (!text) return [];
+    var moments = [];
+    var lines = text.split(/\n+/);
+    for (var li = 0; li < lines.length; li++) {
+      var line = lines[li].trim();
+      if (!line) continue;
+      var emojiMatch = line.match(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})+/u);
+      var emoji = emojiMatch ? emojiMatch[0] : '📍';
+      var desc = line.replace(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})+\s*/u, '').trim();
+      if (desc.length > 0) {
+        moments.push({ emoji: emoji, desc: desc });
+      }
+    }
+    return moments.slice(0, 5);
+  }
+
+  function _buildEntryHtml(note, index) {
     var mood = note.mood || '😊';
-    return '<div class="jf-entry">' +
-      '<div class="jf-entry-head">' +
+    var moments = _extractMoments(note.text);
+    var momentsHtml = '';
+    for (var mi = 0; mi < moments.length; mi++) {
+      var m = moments[mi];
+      momentsHtml += '<div class="jf-moment-card">' +
+        '<span class="jf-moment-emoji">' + m.emoji + '</span>' +
+        '<span class="jf-moment-desc">' + _esc(m.desc) + '</span>' +
+        '<span class="jf-moment-time">' + _esc(_formatTime(note.createdAt)) + '</span>' +
+      '</div>';
+    }
+    var ratingsHtml = _buildRatingsStrip(note);
+    var collapsibleId = 'jf-entry-' + (index || 0);
+    return '<div class="jf-entry jf-entry-collapsible">' +
+      '<div class="jf-entry-head" data-jf-toggle="' + collapsibleId + '" role="button" tabindex="0" aria-expanded="true">' +
         '<span class="jf-entry-mood">' + mood + '</span>' +
         '<span class="jf-entry-time">' + _esc(_formatTime(note.createdAt)) + '</span>' +
+        '<span class="jf-section-toggle" style="margin-left:auto;">▾</span>' +
       '</div>' +
-      _buildRatingsStrip(note) +
-      '<div class="jf-entry-text">' + _esc(note.text || '') + '</div>' +
+      '<div class="jf-collapsible" id="' + collapsibleId + '">' +
+        (momentsHtml ? '<div class="jf-moments">' + momentsHtml + '</div>' : '') +
+        ratingsHtml +
+        '<div class="jf-entry-text">' + _esc(note.text || '') + '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -212,7 +298,7 @@
     var rows = '';
     for (var i = 0; i < LOG_FIELDS.length; i++) rows += _buildLogRow(LOG_FIELDS[i]);
     return '' +
-      '<div class="jf-card" id="jf-log-card">' +
+      '<div class="jf-card jf-log-card">' +
         '<div class="jf-head">' +
           '<div class="jf-head-l">' +
             '<span class="jf-head-icon">📊</span>' +
@@ -249,7 +335,7 @@
     });
     var html = '';
     for (var j = 0; j < filtered.length; j++) {
-      html += _buildEntryHtml(filtered[j]);
+      html += _buildEntryHtml(filtered[j], j);
     }
     return html;
   }
@@ -291,13 +377,13 @@
 
     var template =
       // ── Quick Note ─────────────────────────────────
-      '<div class="jf-card">' +
+      '<div class="jf-card jf-quick-card">' +
         '<div class="jf-head">' +
           '<div class="jf-head-l">' +
             '<span class="jf-head-icon">📝</span>' +
             '<span class="jf-head-title">Quick Note</span>' +
           '</div>' +
-          '<span class="jf-ic" data-bind="jf-source">local</span>' +
+          '<span class="jf-chip" data-bind="jf-source">local</span>' +
         '</div>' +
 
         '<div class="jf-mood" id="jf-mood-row" role="radiogroup" aria-label="Current mood">' +
@@ -318,7 +404,7 @@
         '</div>' +
       '</div>' +
 
-      // ── Trip Log (structured ratings) ──────────────
+      // ── Trip Log (compact inline ratings) ──────────
       _buildLogCardHtml() +
 
       // ── Today's Notes ──────────────────────────────
@@ -336,7 +422,7 @@
 
       // ── Previous Day ───────────────────────────────
       (yesterdayCount > 0 || olderNotes.length > 0 ?
-        '<div class="jf-card" id="jf-prev-card">' +
+        '<div class="jf-card jf-prev-card">' +
           '<div class="jf-head">' +
             '<div class="jf-head-l">' +
               '<span class="jf-head-icon">📖</span>' +
@@ -486,8 +572,30 @@
           moodTarget.click();
           return;
         }
+        var toggleTarget = e.target.closest('[data-jf-toggle]');
+        if (toggleTarget) {
+          e.preventDefault();
+          toggleTarget.click();
+          return;
+        }
       }
     });
+
+    // Collapsible entry toggles
+    var toggles = panel.querySelectorAll('[data-jf-toggle]');
+    for (var ti = 0; ti < toggles.length; ti++) {
+      (function (toggle) {
+        toggle.addEventListener('click', function () {
+          var targetId = toggle.getAttribute('data-jf-toggle');
+          var target = document.getElementById(targetId);
+          var arrow = toggle.querySelector('.jf-section-toggle');
+          if (!target) return;
+          var isCollapsed = target.classList.toggle('collapsed');
+          if (arrow) arrow.classList.toggle('rotated', isCollapsed);
+          toggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        });
+      })(toggles[ti]);
+    }
   }
 
   function unmountJournalFull(slotEl) {
@@ -497,7 +605,7 @@
   // ── Register ─────────────────────────────────────────────────────────────
 
   if (typeof window !== 'undefined') {
-    window.JournalFullTemplate = null;
+    window.JournalFullTemplate = '<div id="at-insp-journal"></div>';
     window.mountJournalFull = mountJournalFull;
     window.unmountJournalFull = unmountJournalFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

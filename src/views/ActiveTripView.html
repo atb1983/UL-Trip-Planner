@@ -4976,51 +4976,15 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-  /* Inline mission score tile — SQUARE (user request), not a circle. */
-  .ha-score {
-    --pct: 0;
-    --color: var(--accent, #06b6d4);
-    /* Stretch to the row height (= the rich weather block height) so the
-       tile lines up with the trip-weather; aspect-ratio keeps it square. */
-    align-self: stretch;
-    aspect-ratio: 1;
-    min-height: 56px;
-    border-radius: 10px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    background: conic-gradient(var(--color) calc(var(--pct) * 1%), rgba(255,255,255,0.04) 0);
-    filter: drop-shadow(0 0 8px rgba(6,182,212,0.12));
-    position: relative;
-  }
-  .ha-score::before {
-    content: '';
-    position: absolute;
-    inset: 3px;
-    border-radius: 7px;
-    background: rgba(10,15,26,0.9);
-    border: 1px solid rgba(255,255,255,0.04);
-  }
-  .ha-score-val {
-    position: relative; z-index: 1;
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 18px;
-    color: #67e8f9;
-    line-height: 1;
-  }
-  .ha-score-lbl {
-    position: relative; z-index: 1;
-    font-size: 7px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    color: var(--text-tertiary, #64748b);
-    line-height: 1;
-    white-space: nowrap;
+  /* Mission score — canonical circular HeroRing (user request): same SVG
+     ring as the Trip Designer hero, shared via src/components/HeroRing.mjs
+     + the .hr-* rules in _hero-ring.css (rebuilt via npm run sync:styles).
+     Sized down from the 88px designer default so it sits inside the hero
+     row-1 next to the weather block; the score-driven stroke color is set
+     inline by atHydrateOverview (HeroRing.sync). */
+  .ha-row1 .hr-ring {
+    --hr-size: 62px;
+    align-self: center;
   }
 
   /* ── Row 2: Subtitle pills ───────────────────────────────── */
@@ -5063,6 +5027,13 @@
   .ha-step:hover {
     background: rgba(6,182,212,0.04);
     border-color: rgba(6,182,212,0.1);
+  }
+  /* Rail⇄stepper parity (user request): hovering the matching rail tab
+     highlights this chip — a stronger wash than the plain hover. */
+  .ha-step.rm-hover-mirror {
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.28);
+    box-shadow: 0 0 10px rgba(6,182,212,0.10);
   }
   .ha-step.active {
     background: rgba(6,182,212,0.06);
@@ -5319,11 +5290,10 @@
     -webkit-backdrop-filter: blur(16px);
   }
   /* Gear Pack right panel — the Gear checklist's wrapped side surface
-     (user request): weight + category cards and the legend live inside ONE
-     .at-side-panel with a 🎒 Gear Pack head, revealed by the Gear Pack rail
-     tab. The panel chrome matches the briefing panel (shared .at-side-*),
-     with an emerald chroma wash under the border so it reads as the gear
-     surface. */
+     (user request): weight + category cards live inside ONE .at-side-panel
+     with a 🎒 Gear Pack head, revealed by the Gear Pack rail tab. The panel
+     chrome matches the briefing panel (shared .at-side-*), with an emerald
+     chroma wash under the border so it reads as the gear surface. */
   .at-side-gear {
     border-top: 3px solid var(--success, #10b981);
     /* User request: the panel read too flat/dark. A stronger emerald chroma
@@ -5350,10 +5320,20 @@
   #at-side-gear-category {
     background: linear-gradient(160deg, rgba(245, 158, 11, 0.08), rgba(7, 10, 19, 0.82));
   }
-  .at-side-gear .at-side-legend {
-    /* Legend sits flush with the cards inside the panel (its own margin
-       was tuned for the standalone side column). */
-    margin-top: 0;
+  /* The weight/category widgets mount their own .gw-card / .gc-card inside
+     these wrappers; the outer .at-side-card already supplies the glass,
+     radius, padding, and accent top-border, so the widget card chrome would
+     stack a second border (double-border fix). Neutralize the inner card
+     chrome inside the gear panel only — the widget cards keep their chrome
+     everywhere else (full widgets, closets). */
+  .at-side-gear .at-side-card .gw-card,
+  .at-side-gear .at-side-card .gc-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-top: none;
+    border-radius: 0;
+    padding: 0;
   }
   .at-side-head {
     display: flex;
@@ -5424,43 +5404,75 @@
     .at-side-badge.active .dot { animation: none; }
   }
 
-  /* Gear legend — TODO-item fix: previously rendered as an unstyled raw
-     string run ("Must-packAutoTap ⓘ…"). Now a proper chip row; hidden by
-     default and shown via the .on class (atMount flips it when the
-     GearPack widget is in the active profile). */
-  .at-side-legend {
-    display: none;
-    flex-wrap: wrap;
+  /* ── Journal side panel (mockup-matched header) ───────────────────── */
+
+  .at-side-journal {
+    border-top: 3px solid var(--accent, #06b6d4);
+    background:
+      linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
+      rgba(7, 10, 19, 0.9);
+  }
+
+  .at-side-journal .journal-panel-header {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    margin-top: 12px;
-    padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 10px;
-    font-size: 9.5px;
-    font-weight: 700;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .at-side-journal .journal-panel-header .h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .at-side-journal .journal-panel-header .emoji {
+    font-size: 16px;
+  }
+
+  .at-side-journal .journal-panel-header .title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
   }
-  .at-side-legend.on { display: flex; }
-  .at-side-legend .legend-hint {
-    margin-left: auto;
-    font-size: 8.5px;
-    font-weight: 600;
-    color: var(--text-tertiary, #64748b);
-    opacity: 0.85;
+
+  .at-side-journal .journal-day-nav {
+    display: flex;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .gp-legend-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 3px;
-    margin-right: 5px;
-    vertical-align: middle;
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.12);
+
+  .at-side-journal .journal-day-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
   }
-  .gp-legend-dot.must { background: #fca5a5; }
-  .gp-legend-dot.auto { background: #67e8f9; }
+
+  .at-side-journal .journal-day-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .at-side-journal .journal-day-btn.active {
+    background: rgba(6, 182, 212, 0.15);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.3);
+  }
 
   /* Responsive collapse */
   @media (max-width: 1080px) {

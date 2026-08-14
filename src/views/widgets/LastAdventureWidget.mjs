@@ -79,7 +79,7 @@
         '</div>'+
       '</div>',
       'last-adventure-widget',
-      { labelledBy: 'last-adventure-widget-title', style: 'cursor:pointer;', onclick: "window.globalShowPanel && window.globalShowPanel('journal')" }
+      { labelledBy: 'last-adventure-widget-title', style: 'cursor:pointer;' }
     );
   })();
 
@@ -206,6 +206,27 @@
     if (bw !== null) statsParts.push('<span><strong>' + bw.toFixed(1) + ' kg</strong></span>');
     var statsEl = slotEl.querySelector('[data-bind="last-adventure-stats"]');
     if (statsEl) statsEl.innerHTML = statsParts.join('');
+
+    // Clicking the Last Adventure card opens the SHARED trip-detail right
+    // panel (same single source of truth as the Trip History panel).
+    var card = slotEl.querySelector('.last-adventure-widget');
+    if (card) {
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', 'View details for ' + name);
+      function openDetails() {
+        try {
+          if (typeof window !== 'undefined' && window._sharedPanel &&
+              typeof window._sharedPanel.openTripDetail === 'function') {
+            window._sharedPanel.openTripDetail(trip);
+          }
+        } catch (_) { /* best-effort */ }
+      }
+      card.addEventListener('click', openDetails);
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(); }
+      });
+    }
 
     // Mini-preview (collapsed state) — emoji + name + compact stat line
     var miniNameEl = slotEl.querySelector('[data-bind="last-adventure-mini-name"]');

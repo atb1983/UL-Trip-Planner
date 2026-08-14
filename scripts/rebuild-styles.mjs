@@ -44,6 +44,7 @@ const IMPORT_ORDER = [
   '_animations.css',     // @keyframes (pulse, shimmer, confetti, etc.)
   '_weather.css',      // .daylight-bar, .weather-summary
   '_stepper.css',      // .mission-stepper progress
+  '_hero-ring.css',    // canonical HeroRing (hr-ring/hr-svg/hr-fill/hr-num)
   '_mission-card.css',  // .active-mission-bg, .mission-card-* variants
   '_dashboard-widgets.css', // trip history, dashboard hero, widgets
   '_widgets.css',          // .widget card chrome, w-h, w-title, w-meta, accent bar, collapse preview

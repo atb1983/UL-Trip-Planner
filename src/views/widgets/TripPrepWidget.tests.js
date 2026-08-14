@@ -157,7 +157,6 @@ function buildSandbox(opts) {
       'dashboard.widget.tripPrep.trailhead': { en: 'Trailhead',               es: 'Inicio del sendero' },
       'dashboard.widget.tripPrep.milestone': { en: 'Milestone',               es: 'Hito' },
       'dashboard.widget.tripPrep.gearCheck': { en: 'Gear Check',              es: 'Revisión de equipo' },
-      'dashboard.widget.tripPrep.reviewCta': { en: '⚠ Review gear check',     es: '⚠ Revisar equipo' },
       'dashboard.widget.tripPrep.idleTitle':     { en: 'Trip Preparation',       es: 'Preparación del Viaje' },
       'dashboard.widget.tripPrep.idleSubtitle':  { en: 'No active trip — plan one to get started.', es: 'Sin viaje activo — planifica uno para empezar.' },
     };
