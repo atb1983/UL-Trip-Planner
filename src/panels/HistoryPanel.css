@@ -72,12 +72,20 @@
 .hist-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); padding-bottom:12px; }
 .hist-search-wrap { position:relative; flex:1; min-width:180px; }
 .hist-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text-tertiary,#64748b); pointer-events:none; z-index:1; }
+/* Toolbar children share one height + stay vertically centered
+   (search input, grid/table toggle, and ⋯ overflow button all 40px). */
+.hist-toolbar .search-input-canonical { height:40px; padding:0 40px 0 36px; box-sizing:border-box; }
+.hist-toolbar .panel-view-toggle { height:40px; box-sizing:border-box; align-items:center; }
+.hist-toolbar .panel-overflow-btn { height:40px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; }
 
 /* ── Overflow menu in toolbar — uses canonical .panel-overflow-* from _panel-primitives.css ── */
 .hist-toolbar .panel-overflow-wrap { flex-shrink:0; }
 
 /* ── Year filter chips ─────────────────────────────────────────── */
-.hist-filters { display:flex; flex-direction:row; gap:6px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:4px; align-items:center; }
+.hist-filters { display:flex; flex-direction:row; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:2px 2px 8px; align-items:center; }
+.hist-filter-btn { height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--border-mockup,rgba(255,255,255,0.10)); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap; flex-shrink:0; transition:border-color .15s ease,background .15s ease,color .15s ease; }
+.hist-filter-btn:hover { border-color:rgba(6,182,212,0.35); color:var(--text-primary,#f8fafc); }
+.hist-filter-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }
 
 /* ── Grid view cards ───────────────────────────────────────────── */
 .hist-grid-cont { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }

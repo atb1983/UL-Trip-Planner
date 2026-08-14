@@ -69,6 +69,9 @@ function stripEsm(src) {
 const VIEW_DIR = __dirname;
 const htmlSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.html'), 'utf8');
 const mjsSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.mjs'), 'utf8');
+// Active Trip source — static lock-ins for the ← Trip Designer edit-flow
+// breadcrumb (wired in ActiveTripView, consumed by the designer mount).
+const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8');
 // Shared Trip Map Preview card — the designer delegates to it (extracted
 // for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the
 // designer source: MAP_PREVIEW_CANVAS_PLACEHOLDER reads
@@ -589,6 +592,7 @@ function minimalI18nDict() {
     'designer.header.sub':      { en: 'Tell us where, when, and how', es: 'Dinos dónde, cuándo y cómo' },
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
     'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
+    'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
     'designer.action.nextStepsHint': { en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' },
     'designer.steps.plan':   { en: 'Plan',   es: 'Plan' },
     'designer.steps.prep':   { en: 'Weather & Pack', es: 'Tiempo y Equipo' },
@@ -2408,20 +2412,20 @@ async function runTests() {
     const challenge = byId['challenge'];
     t.assert(challenge, 'challenge chip rendered');
     if (challenge) {
-      // Children with the history badge: [icon, name, badge, srNote, desc].
-      const desc = challenge._children && challenge._children[4] && challenge._children[4]._text;
+      // Children: [icon, name, desc] — the history ✨ badge was removed
+      // (user request) so the description sits at index 2.
+      const desc = challenge._children && challenge._children[2] && challenge._children[2]._text;
       t.assert(desc === 'Hike · 2d · 40km',
         'challenge chip: desc regenerated from tuned duration + route distance (got: ' + desc + ')');
-      t.assert(challenge._children[2] && challenge._children[2].className === 'td-preset-sugg-badge',
-        'challenge chip: history-based chips carry the ✨ suggestion badge (Task 4)');
-      t.assert(challenge._children[3] && challenge._children[3].className === 'td-preset-sugg-sr' &&
-        challenge._children[3]._text.indexOf('frequent trip settings') !== -1,
-        'challenge chip: SR note carries the localized suggestion label');
+      t.assert(!(challenge._children || []).some(function (c) {
+        return c.className === 'td-preset-sugg-badge' || c.className === 'td-preset-sugg-sr';
+      }),
+        'challenge chip: the history ✨ suggestion badge + SR note are removed');
     }
     // scenic (chip 1): route 'Ridge Ramble' 28km → 30; duration tuned 4d.
     const scenic = byId['scenic'];
     if (scenic) {
-      const desc = scenic._children && scenic._children[4] && scenic._children[4]._text;
+      const desc = scenic._children && scenic._children[2] && scenic._children[2]._text;
       t.assert(desc === 'Hike · 4d · 30km',
         'scenic chip: second route distance applied (got: ' + desc + ')');
     }
@@ -2429,7 +2433,7 @@ async function runTests() {
     // distance scaled from the archetype pace (50km/5d = 10 → 6d = 60km).
     const expedition = byId['expedition'];
     if (expedition) {
-      const desc = expedition._children && expedition._children[4] && expedition._children[4]._text;
+      const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
       t.assert(desc === 'Hike · 6d · 60km',
         'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
     }
@@ -2438,7 +2442,7 @@ async function runTests() {
     const relax = byId['relax'];
     t.assert(relax, 'relax chip rendered');
     if (relax) {
-      const desc = relax._children && relax._children[4] && relax._children[4]._text;
+      const desc = relax._children && relax._children[2] && relax._children[2]._text;
       t.assert(desc === 'Walk · 3d · 10km',
         'relax chip: desc regenerated from tuned duration (got: ' + desc + ')');
       // Click applies the personalized values to the form. Picking a
@@ -2591,6 +2595,87 @@ async function runTests() {
     const where = sb.canvas.querySelector('#td-sec-where');
     t.assert(where && !where.classList.contains('collapsed'),
       'inspiration prefill: roadmap expanded (Where not collapsed)');
+  });
+
+  // Group 23b3 — static lock-ins for the Active Trip → Trip Designer
+  // edit seam: the helper must exist, the mount must consume the flag,
+  // and the deploy CTA must swap to an update label.
+  await tester.group('active-trip edit flow static contract', (t) => {
+    t.assert(/function tdHydrateEditDraft\(canvasEl\)/.test(mjsSrc),
+      'edit: tdHydrateEditDraft helper exists');
+    t.assert(/editActivePending = !!window\.__tdEditActivePending/.test(mjsSrc),
+      'edit: mount reads the __tdEditActivePending flag');
+    t.assert(/window\.__tdEditActivePending = false/.test(mjsSrc),
+      'edit: mount consumes + clears the flag');
+    t.assert(/if \(editActivePending\) \{[\s\S]*?tdHydrateEditDraft\(canvasEl\)/.test(mjsSrc),
+      'edit: mount hydrates from the draft when flagged');
+    t.assert(/designer\.action\.updateAndContinue\': \{ en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' \}/.test(htmlSrc),
+      'edit: updateAndContinue i18n key has EN + ES entries');
+    t.assert(/at-btn-back-designer/.test(atSrc),
+      'edit: ActiveTripView renders the ← Trip Designer breadcrumb button');
+    t.assert(/at-btn-back-designer/.test(atSrc) && /__tdEditActivePending = true/.test(atSrc),
+      'edit: AT wires the designer button to set __tdEditActivePending');
+  });
+
+  // Group 23b4 — Active Trip → Trip Designer edit flow (user request):
+  // the AT breadcrumb sets __tdEditActivePending, and the designer mount
+  // restores the FULL deployed draft — INCLUDING the What selection —
+  // then swaps the deploy CTA to "Update and continue the trip".
+  await tester.group('active-trip edit restores the full draft and swaps the deploy CTA', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', originName: 'Madrid, Spain',
+      destination: 'Sierra Loop', destinationName: 'Sierra de Guadarrama',
+      routeId: 'r-42', routeName: 'Sierra Loop',
+      activity: 'hike', intensity: 'mod',
+      crew: 'solo', startDate: '2026-09-01', durationDays: 3,
+      tripName: 'Sierra Loop', notes: 'Pack light', distance: 42,
+    }));
+    sb.sandbox.window.__tdEditActivePending = true;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && st.activity === 'hike',
+      'edit: activity restored from the deployed draft (got: ' + (st && st.activity) + ')');
+    t.assert(st && st.intensity === 'mod',
+      'edit: intensity restored from the draft (got: ' + (st && st.intensity) + ')');
+    t.assert(st && st.origin === 'Madrid' && st.originName === 'Madrid, Spain',
+      'edit: origin + originName restored');
+    t.assert(st && st.destination === 'Sierra Loop',
+      'edit: destination restored');
+    t.assert(st && st.routeId === 'r-42' && st.routeName === 'Sierra Loop',
+      'edit: loaded-route reference rides along for re-save');
+    t.assert(st && st.crew === 'solo',
+      'edit: crew restored');
+    t.assert(st && st.startDate === '2026-09-01',
+      'edit: startDate restored');
+    t.assert(st && st.durationDays === 3,
+      'edit: durationDays restored (got: ' + (st && st.durationDays) + ')');
+    t.assert(st && st.tripName === 'Sierra Loop',
+      'edit: tripName restored');
+    t.assert(st && st.notes === 'Pack light',
+      'edit: notes restored');
+    t.assert(st && st.distance === 42,
+      'edit: distance restored (got: ' + (st && st.distance) + ')');
+    const deployBtn = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    t.assert(deployBtn && deployBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
+      'edit: deploy CTA shows "Update and continue the trip" (got: ' +
+        (deployBtn ? deployBtn.textContent : 'no button') + ')');
+    t.assert(deployBtn && deployBtn.getAttribute('data-i18n') === 'designer.action.updateAndContinue',
+      'edit: deploy CTA data-i18n swapped to updateAndContinue');
+    t.assert(!sb.sandbox.window.__tdEditActivePending,
+      'edit: __tdEditActivePending consumed by the mount');
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('collapsed'),
+      'edit: roadmap expanded (Where not collapsed)');
+    // A NEW trip mount after the edit must NOT inherit the restored draft
+    // (fresh-entry guarantee — the flag is consumed and state resets).
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st2 = sb.sandbox.window.__tripDesignerState;
+    t.assert(st2 && st2.activity === '' && st2.origin === '',
+      'edit: a subsequent fresh mount starts blank again (activity=' +
+        (st2 && st2.activity) + ', origin=' + (st2 && st2.origin) + ')');
   });
 
   // Group 23c — Preset-first flow A: a fresh plan keeps the compact roadmap
@@ -5931,6 +6016,14 @@ async function runTests() {
     t.assert(/TripMapPreviewCard\.refresh/.test(mjsSrc)
       && /TripMapPreviewCard\.initRouteMap/.test(mjsSrc),
       'designer delegates the map preview to the shared module (live Leaflet preferred, SVG fallback)');
+    // User request: the canvas map preview stayed a decorative placeholder
+    // until the user opened the fullscreen map — Leaflet (window.L) is
+    // lazy-loaded by mapLeaflet and the designer never requested it.
+    // Lock-in: tdTryInitLeafletMap must kick off mapLeaflet.ensureLeaflet()
+    // when window.L is missing and retry init on resolve, so a coordinate
+    // origin renders tiles immediately.
+    t.assert(/function tdTryInitLeafletMap\([\s\S]*?if \(!window\.L\) \{[\s\S]*?mapLeaflet\.ensureLeaflet\(\)[\s\S]*?\.then\(function \(\) \{ tdTryInitLeafletMap\(rootEl, tdGetState\(\)\); \}\)/.test(mjsSrc),
+      'tdTryInitLeafletMap lazy-loads Leaflet (ensureLeaflet → retry) when window.L is absent');
     t.assert(/if \(routeSvg\) routeSvg\.hidden = true;/.test(mapCardSrc),
       'shared module hides the SVG layer when the live Leaflet map renders');
     t.assert(/function tdTryInitCanvasRouteMap\(canvasEl, route\)/.test(mjsSrc)

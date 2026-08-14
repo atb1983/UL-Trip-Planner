@@ -1190,7 +1190,7 @@ async function runTests() {
 
     // 1. Toolbar actions render
     t.assert(slot._innerHTML.indexOf('data-gp-clear-all') !== -1, 'renders Clear packed button');
-    t.assert(slot._innerHTML.indexOf('data-gp-auto-balance') !== -1, 'renders Auto-balance button');
+    t.assert(slot._innerHTML.indexOf('data-gp-auto-balance') === -1, 'Auto-balance button removed (strategy menu only)');
 
     // 2. Quick add search bar renders
     t.assert(slot._innerHTML.indexOf('gp-quick-add-bar') !== -1, 'renders quick add search bar');
@@ -1199,14 +1199,20 @@ async function runTests() {
     // 3. Overnight categories render
     t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
 
-    // 4. Auto-balance click packs items and sets worn state
+    // 4. Balanced strategy (strategy menu) packs items and sets worn state
     const card = slot._card;
-    const balanceBtn = { closest: function (sel) { return sel === '[data-gp-auto-balance]' ? { getAttribute() { return '1'; } } : null; } };
+    const balanceBtn = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]'
+          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'balanced' : null; } }
+          : null;
+      },
+    };
     card.fire('click', { target: balanceBtn });
     const packedState = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(packedState['Sun Hoody'] === true, 'auto-balance packs Sun Hoody');
+    t.assert(packedState['Sun Hoody'] === true, 'balanced strategy packs Sun Hoody');
     const wornState = JSON.parse(sb.storage['td_gear_worn_state']);
-    t.assert(wornState['Sun Hoody'] === true, 'auto-balance marks Sun Hoody as worn');
+    t.assert(wornState['Sun Hoody'] === true, 'balanced strategy marks Sun Hoody as worn');
 
     // 5. Clear all button resets checklist
     const clearBtn = { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute() { return '1'; } } : null; } };

@@ -1181,7 +1181,7 @@
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub" style="color:' + mSubColor + ';">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#128085; Carry') + '</span>' +
+          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#128146; Carry') + '</span>' +
           '<span class="gp-weight">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover" hidden>' +
@@ -1227,8 +1227,8 @@
         var isWearable = (cn.toLowerCase().indexOf('cloth') >= 0 || lyr.cls === 'shoes' || lyr.cls === 'socks' || lyr.cls === 'active' || lyr.cls === 'bottom');
 
         var wornBtnHtml = isWearable ?
-          '<span class="gp-worn-toggle' + (isWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(g._name) + '" title="Toggle Worn / Packed status">' +
-            (isWorn ? '&#128085; Worn' : '&#128085; Pack') +
+          '<span class="gp-worn-toggle' + (isWorn ? ' is-worn' : ' gp-worn-toggle--pack') + '" data-gp-worn="' + _esc(g._name) + '" title="Toggle Worn / Packed status">' +
+            (isWorn ? '&#128085; Worn' : '&#128146; Pack') +
           '</span>' : '';
 
         html += '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
@@ -1870,6 +1870,49 @@
   // ── Inline weight picker (V3 parity) ────────────────────────────────
   var _weightActiveName = null;
   var _weightTriggerEl = null;
+  var _weightPickerApi = null;
+  var _lastMountProps = {};
+
+  // The picker's DOM ids come from a prefix baked into the HTML at mount
+  // time and reused at open/close, so every widget instance (AT slot +
+  // secondary slot) owns distinct ids. Test VMs never load TripWeightPicker,
+  // so _weightPickerBodyHtml falls back to the bespoke slider markup.
+  function _weightPickerPrefix(slotEl) {
+    return 'gpw' + (slotEl && slotEl.id ? '-' + String(slotEl.id).replace(/[^a-zA-Z0-9_-]/g, '') : 'main');
+  }
+
+  function _weightPickerBodyHtml(slotEl) {
+    var prefix = _weightPickerPrefix(slotEl);
+    if (typeof window !== 'undefined' && typeof window.globalGetTripWeightPickerHtml === 'function') {
+      try {
+        var h = window.globalGetTripWeightPickerHtml({
+          prefix: prefix,
+          unitSystem: 'g',
+          value: 0,
+          min: 0,
+          max: 5000,
+          hideLabel: true,
+          showTicks: true,
+          hideFooter: false,
+          hidePresets: true
+        });
+        if (h) return h;
+      } catch (_) {}
+    }
+    // Bespoke fallback (test VMs / pre-boot): same slider + steppers + num
+    // contract, wired through data-gp-weight-* selectors.
+    return '<div class="gwp-display"><span class="gwp-value" data-gp-weight-val>0 g</span></div>' +
+      '<div class="gwp-row">' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="Decrease 10 grams">-10</button>' +
+        '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="Item weight">' +
+        '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="Increase 10 grams">+10</button>' +
+      '</div>' +
+      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
+      '<div class="gwp-footer">' +
+        '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>Cancel</button>' +
+        '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>Confirm</button>' +
+      '</div>';
+  }
 
   function _setWeightPopoverValue(slotEl, grams) {
     var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
@@ -1890,6 +1933,31 @@
     try { _weightTriggerEl = document.activeElement || null; } catch (_) { _weightTriggerEl = null; }
     _setWeightPopoverValue(slotEl, grams);
     ov.hidden = false;
+    // Canonical picker: init the instance so its slider/ticks show the item's
+    // current weight and its own footer wires Cancel/Confirm to our handlers.
+    var prefix = _weightPickerPrefix(slotEl);
+    if (typeof window !== 'undefined' && typeof window.globalInitTripWeightPicker === 'function') {
+      try {
+        if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') _weightPickerApi.destroy();
+        _weightPickerApi = window.globalInitTripWeightPicker(prefix, {
+          onCancel: function () { _closeWeightPicker(slotEl); },
+          onConfirm: function (g) {
+            var wName = _weightActiveName;
+            if (wName) {
+              var wOver = _getWeightOverrides();
+              wOver[wName] = Math.max(0, Math.round(g) || 0);
+              _setWeightOverrides(wOver);
+            }
+            _closeWeightPicker(slotEl);
+            mountGearPackWidget(slotEl, _lastMountProps);
+            _refreshSideWidgets();
+          }
+        }, { initial: Math.max(0, Math.round(grams) || 0), unitSystem: 'g', doc: ov.ownerDocument || document });
+        var range = ov.querySelector ? ov.querySelector('#' + prefix + '-root .twt-slider') : null;
+        if (range && range.focus) range.focus();
+        return;
+      } catch (_) { /* fall through to bespoke focus below */ }
+    }
     var num = ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
     if (num && num.focus) num.focus();
   }
@@ -1897,6 +1965,10 @@
   function _closeWeightPicker(slotEl) {
     var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
     if (ov) ov.hidden = true;
+    if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
+      try { _weightPickerApi.destroy(); } catch (_) {}
+    }
+    _weightPickerApi = null;
     _weightActiveName = null;
     if (_weightTriggerEl && _weightTriggerEl.focus) { try { _weightTriggerEl.focus(); } catch (_) {} }
     _weightTriggerEl = null;
@@ -1905,6 +1977,14 @@
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    _lastMountProps = props;
+    // A stale picker instance (open during a re-mount) would keep listeners
+    // on detached DOM; destroy it up front. The overlay markup is rebuilt
+    // below, so a fresh instance is inited on next open.
+    if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
+      try { _weightPickerApi.destroy(); } catch (_) {}
+    }
+    _weightPickerApi = null;
     var showConfirm = props.showConfirm === true
       || (slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at')
       || (slotEl && typeof slotEl.closest === 'function' && !!slotEl.closest('#at-canvas-grid, #at-inspector-panels'));
@@ -2019,11 +2099,17 @@
 
     // Build HTML
     var body = '';
+    // Weather banner (V3 parity — mockup .unified-weather): the advisory,
+    // the yellow demo/API-key notice, and the collapsible forecast fold into
+    // ONE banner so the weather surface reads as a single unit instead of
+    // three stacked boxes. No-weather Scenario B keeps the standalone amber
+    // banner (gp-wx-banner--nw carries the amber chrome).
+    body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + '">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
-    if (hasWeather) body += _weatherDemoNotice();
     // Forecast is collapsible (user request): the 5 pills fold under a
     // one-line summary; the fold survives re-mounts via _fcCollapsed.
     if (hasWeather) {
+      body += _weatherDemoNotice();
       body += '<div class="gp-fc' + (_fcCollapsed ? ' gp-fc-closed' : '') + '" data-gp-fc="1">' +
         '<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="' + (_fcCollapsed ? 'false' : 'true') + '" aria-controls="gp-fc-body" title="Toggle forecast details">' +
           '<span class="gp-fc-title"><span class="gp-fc-ico">&#127777;</span>Forecast</span>' +
@@ -2033,10 +2119,12 @@
         '<div class="gp-fc-body" id="gp-fc-body">' + _forecastPills(wxCtx) + '</div>' +
       '</div>';
     }
+    body += '</div>';
 
     body += '<div class="gp-progress-wrap">' +
       '<div class="gp-progress-track"><div class="gp-progress-fill" style="width:' + pct + '%;"></div></div>' +
       '<span class="gp-progress-count">' + packedCount + '<span class="gp-progress-sep">/</span><span class="gp-progress-total">' + totalItems + '</span></span>' +
+      '<button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">\u2715 Clear packed</button>' +
       '</div>';
 
     // Quick Add Search
@@ -2083,11 +2171,8 @@
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
-          '<span class="gp-packed-badge">' + packedCount + ' / ' + totalItems + ' packed</span>' +
         '</div>' +
         '<div class="gp-main-actions">' +
-          '<button type="button" class="gp-action-btn gp-btn-auto-balance" data-gp-auto-balance="1" data-gp-strategy="balanced" title="Auto-balance pack">&#9878; Auto-balance</button>' +
-          '<button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">\u2715 Clear packed</button>' +
           '<div class="gp-strategy-wrap strategy-wrap">' +
             '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy">&#8943;</button>' +
             '<div class="strategy-menu gp-strategy-menu" hidden data-gp-strategy-menu="1">' +
@@ -2142,21 +2227,13 @@
       '</div>' +
       // Inline weight picker overlay (V3 parity) — card-scoped so it closes
       // cleanly on re-mount; edits persist via the weight-override map.
+      // The popover body is the canonical TripWeightPicker when loaded
+      // (per-instance prefix), else the bespoke slider+stepper fallback.
       '<div class="gp-weight-overlay" hidden data-gp-weight-overlay>' +
         '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="Edit item weight">' +
           '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; Item Weight</span>' +
             '<button type="button" class="gwp-close" data-gp-weight-cancel aria-label="Close">&#10005;</button></div>' +
-          '<div class="gwp-display"><span class="gwp-value" data-gp-weight-val>0 g</span></div>' +
-          '<div class="gwp-row">' +
-            '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="Decrease 10 grams">-10</button>' +
-            '<input type="range" class="gwp-slider" data-gp-weight-slider min="0" max="3000" step="10" aria-label="Item weight">' +
-            '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="Increase 10 grams">+10</button>' +
-          '</div>' +
-          '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
-          '<div class="gwp-footer">' +
-            '<button type="button" class="gwp-btn gwp-cancel" data-gp-weight-cancel>Cancel</button>' +
-            '<button type="button" class="gwp-btn gwp-confirm" data-gp-weight-confirm>Confirm</button>' +
-          '</div>' +
+          _weightPickerBodyHtml(slotEl) +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2232,30 +2309,6 @@
       // Weight picker backdrop click (outside the popover card)
       if (e.target.closest && e.target.closest('[data-gp-weight-overlay]') && !e.target.closest('.gp-weight-popover')) {
         _closeWeightPicker(slotEl);
-        return;
-      }
-
-      // Auto-balance packed button
-      if (e.target.closest('[data-gp-auto-balance]')) {
-        var autoState = _getPackedState();
-        var autoWorn = _getWornState();
-        for (var abi = 0; abi < filtered.length; abi++) {
-          var abItem = filtered[abi];
-          if (!abItem || !abItem._name) continue;
-          autoState[abItem._name] = true;
-          var abLyr = _layer(abItem);
-          if (abLyr.cls === 'active' || abLyr.cls === 'bottom' || abLyr.cls === 'shoes' || abLyr.cls === 'socks') {
-            autoWorn[abItem._name] = true;
-            abItem.weightType = 'worn';
-          }
-          if (abItem.packed !== undefined) abItem.packed = true;
-        }
-        try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(autoState)); } catch (_) {}
-        try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(autoWorn)); } catch (_) {}
-        _capturePackSnapshot();
-        mountGearPackWidget(slotEl, props);
-        _refreshSideWidgets();
-        if (window.globalShowToast) window.globalShowToast('\u2696 Balanced Pack', 'Recommended gear packed and worn layers set.');
         return;
       }
 
@@ -2948,7 +3001,6 @@
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
       '.gp-main-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
-      '.gp-packed-badge { font-size:9px; font-weight:800; letter-spacing:0.4px; padding:3px 8px; border-radius:99px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.2); color:#34d399; flex-shrink:0; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also
       // sets margin-left:auto — neutralize it in this header scope, or the
@@ -3030,12 +3082,16 @@
       '.gp-qa-empty { font-size:11px; color:var(--text-tertiary,#64748b); text-align:center; padding:10px 12px; } ' +
       '.gp-qa-add-new { display:block; width:100%; margin:4px 0 0; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; background:rgba(168,85,247,0.12); border:1px dashed rgba(168,85,247,0.4); color:#c4b5fd; font-family:inherit; transition:all 0.15s; } ' +
       '.gp-qa-add-new:hover { background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.6); color:#ddd6fe; } ' +
-      '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-bottom:14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
+      '.gp-wx-banner { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
+      '.gp-wx-banner--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
+      // Inside the unified banner the advisory is a plain text row (the
+      // banner owns the box chrome); it only needs flex spacing here.
+      '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
       // Demo/API-key notice — canonical yellow treatment (mirrors the
       // fav-demo-banner + mission-card-demo-badge): user sees it when the
       // weather plugin has no validated key, and clicking routes to
       // Preferences → API Keys (PluginKeyAvailability.getBadgeClickHandler).
-      '.gp-wx-demo { display:flex; align-items:center; gap:8px; margin:0 0 10px; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; text-transform:uppercase; letter-spacing:0.6px; cursor:pointer; user-select:none; transition:background 0.15s ease, transform 0.15s ease; } ' +
+      '.gp-wx-demo { display:flex; align-items:center; gap:8px; margin:0; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; text-transform:uppercase; letter-spacing:0.6px; cursor:pointer; user-select:none; transition:background 0.15s ease, transform 0.15s ease; } ' +
       '.gp-wx-demo:hover { background:rgba(241,196,15,0.18); border-color:rgba(241,196,15,0.55); transform:translateX(2px); } ' +
       '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
@@ -3046,7 +3102,7 @@
       '.gp-hl-cold { color:#67e8f9; font-weight:700; } ' +
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
-      '.gp-fc { margin:0 0 14px; } ' +
+      '.gp-fc { margin:0; } ' +
       '.gp-fc-head { display:flex; align-items:center; gap:8px; padding:8px 12px; background:rgba(6,182,212,0.06); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius-sm,8px); cursor:pointer; user-select:none; transition:background 0.15s ease; } ' +
       '.gp-fc-head:hover { background:rgba(6,182,212,0.10); } ' +
       '.gp-fc-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
@@ -3118,6 +3174,11 @@
       '.gp-worn-toggle { width:56px; font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
+      // V3 parity: the Carry state shows a red backpack — the toggle reads as
+      // "this goes in the pack" (red) vs "worn on body" (gray). Declared
+      // after the generic hover so the red treatment wins the cascade.
+      '.gp-worn-toggle--pack { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.32); color:#f87171; } ' +
+      '.gp-worn-toggle--pack:hover { background:rgba(239,68,68,0.2); border-color:rgba(239,68,68,0.5); color:#fca5a5; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +
@@ -3241,7 +3302,6 @@
       '.gwp-confirm { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.35); color:var(--accent,#06b6d4); } ' +
       '.gwp-confirm:hover { background:rgba(6,182,212,0.28); } ' +
       '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); transition:background 0.4s ease; } ' +
-      '.gp-wx-ctx--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
       '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
       '.gp-pin-row--nw { border-color:rgba(245,158,11,0.1); background:linear-gradient(135deg,rgba(245,158,11,0.03),transparent 100%); } ' +
       '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +

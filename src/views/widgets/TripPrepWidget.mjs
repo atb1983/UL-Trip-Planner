@@ -63,11 +63,8 @@
     + '.tp-mini .tp-mini-emoji{font-size:18px;line-height:1}'
     + '.tp-mini .tp-mini-departs{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tp-mini .tp-mini-pct{margin-left:auto;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4)}'
-    // Discard — text-only destructive link (no border-bordered destructive button visual).
-    + '.tp-discard{width:100%;margin-top:6px;padding:6px;border:none;background:none;color:var(--critical,#ef4444);font-size:11px;font-weight:700;cursor:pointer;opacity:.6;transition:opacity 0.15s;font-family:inherit}'
-    + '.tp-discard:hover,.tp-discard:focus-visible{opacity:1}'
     // Reduced-motion: kill decorative animation + hover transform.
-    + '@media (prefers-reduced-motion:reduce){.tp-bar i::after{animation:none!important}.tp-cell,.tp-discard,.tp-bar i{transition:none!important;transform:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.tp-bar i::after{animation:none!important}.tp-cell,.tp-bar i{transition:none!important;transform:none!important}}';
 
   var ACTIVE_TEMPLATE = (function () {
     var h = window.BaseWidget.header('🚀', 'Active Trip', null,
@@ -95,9 +92,7 @@
         '<div class="tp-cell tp-trailhead"><div class="k" data-i18n="dashboard.widget.tripPrep.trailhead">Trailhead</div><div class="v" data-bind="tp-trailhead">—</div></div>' +
         '<div class="tp-cell tp-milestone"><div class="k" data-i18n="dashboard.widget.tripPrep.milestone">Next Milestone</div><div class="v" data-bind="tp-milestone">—</div></div>' +
         '<div class="tp-cell tp-gearstatus" id="tp-gearcell"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck">Gear Status</div><div class="v" data-bind="tp-gearcheck">—</div></div>' +
-      '</div>' +
-      '<button type="button" class="ul-cta ul-cta--primary" id="tp-gearcheck-btn" data-i18n="dashboard.widget.tripPrep.reviewCta" style="width:100%">Review Packing Checklist</button>' +
-      '<button type="button" class="tp-discard" id="tp-discard-btn">✕ Discard active trip</button>',
+      '</div>',
       'featured trip-prep-widget tp-widget-shell',
       { labelledBy: 'tp-title' }
     );
@@ -261,28 +256,6 @@
     if (needsAttention > 0) {
       var gearCell = slotEl.querySelector('#tp-gearcell');
       if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
-    }
-
-    // CTA → jump back into the active trip workspace.
-    var cta = slotEl.querySelector('#tp-gearcheck-btn');
-    if (cta && typeof cta.addEventListener === 'function') {
-      cta.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && window.globalShellMode &&
-            typeof window.globalShellMode.set === 'function') {
-          try { window.globalShellMode.set('deployed'); } catch (_) {}
-        }
-      });
-    }
-
-    // Discard trip button — reuses the existing globalDeleteActiveTrip dialog + cleanup.
-    var discardBtn = slotEl.querySelector('#tp-discard-btn');
-    if (discardBtn && typeof discardBtn.addEventListener === 'function') {
-      discardBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (typeof window !== 'undefined' && typeof window.globalDeleteActiveTrip === 'function') {
-          try { window.globalDeleteActiveTrip(ev); } catch (_) {}
-        }
-      });
     }
   }
 

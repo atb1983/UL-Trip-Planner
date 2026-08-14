@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-14T10:00:36.822Z",
+  "updated": "2026-08-14T12:04:24.626Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -302,6 +302,9 @@
       "globalDetectGearDuplicates",
       "globalParseCSV",
       "globalValidateGearCSVHeaders"
+    ],
+    "src/components/HeroRing.mjs": [
+      "HeroRing"
     ],
     "src/components/ImportDialog.html": [
       "_dbDupCount",
@@ -1499,6 +1502,9 @@
     "src/views/widgets/GearWeightWidget.mjs": [
       "mountGearWeightWidget",
       "unmountGearWeightWidget"
+    ],
+    "src/views/widgets/GearWeightWidget.tests.js": [
+      "globalShowToast"
     ],
     "src/views/widgets/GearWidget.mjs": [
       "mountGearWidget",

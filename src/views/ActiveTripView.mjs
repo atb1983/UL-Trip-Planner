@@ -104,6 +104,28 @@ var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryC
   + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCC5</span><span class="trip-chip-txt"></span></span>'
   + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">\u23F1</span><span class="trip-chip-txt"></span></span>';
 
+// Canonical mission-score ring: the shared HeroRing component (same SVG +
+// dashoffset as the Trip Designer hero ring — one source of truth, user
+// request). HeroRing.mjs must load BEFORE this view (index-shell include
+// contract); the static fallback below keeps the sandbox/tests working when
+// the component isn't wired (identical .hr-* structure, same ids + bind
+// hook, so atSetBind / atHydrateOverview still drive it).
+var AT_OV_SCORE_MARKUP =
+  (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
+    ? window.HeroRing.html({
+        idPrefix: 'at-ov-score', value: 0, total: 100, label: 'Mission Score',
+        ariaLabel: 'Mission score 0 of 100', title: 'Mission score 0 of 100',
+        valueBind: 'at-ov-score-value'
+      })
+    : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="Mission score 0 of 100" title="Mission score 0 of 100" data-hr-ring="1">' +
+        '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
+          '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
+          '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="at-ov-score-fill" transform="rotate(-90 50 50)" />' +
+        '</svg>' +
+        '<div class="hr-num" data-bind="at-ov-score-value">0<span class="hr-total">/100</span></div>' +
+        '<div class="hr-label">Mission Score</div>' +
+      '</div>';
+
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
   <!-- Row 1: Icon + Title + Weather block + Chips + Score ring + Menu -->
@@ -122,10 +144,10 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
-    <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Mission score 0 of 100">
-      <span class="ha-score-val" data-bind="at-ov-score-value">--</span>
-      <span class="ha-score-lbl">Mission Score</span>
-    </div>
+    <!-- Mission score: canonical circular HeroRing (same ring as the Trip
+         Designer hero — shared SVG + dashoffset). Score-driven color is
+         applied inline by atHydrateOverview. -->
+    ${AT_OV_SCORE_MARKUP}
     <div class="at-trip-more">
       <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
@@ -154,7 +176,7 @@ var AT_HERO_TEMPLATE = `
   <!-- Row 3: Flat roadmap chips (icon + label + badge, no card body) -->
   <div class="ha-roadmap" id="at-rm-stepper">
     <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
-      <span class="ha-si">🌤️</span>
+      <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
       <span class="ha-sl">Weather</span>
       <span class="ha-sb" data-bind="rm-step-badge-weather">--</span>
     </div>
@@ -217,7 +239,7 @@ var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -304,15 +326,17 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
 
 // 2-column grid: hero full-width above, card grid + side panel below.
 var AT_CANVAS_TEMPLATE =
-  // Canvas head carries the back-navigation badge: ← Dashboard returns to
-  // the dashboard (flips globalShellMode so the owning view re-mounts). The
-  // ✏️ Trip Designer badge was removed (user request).
+  // Canvas head carries the breadcrumb navigation badges: ← Dashboard
+  // returns to the dashboard, ← Trip Designer reopens the designer in edit
+  // mode with the deployed draft restored (both flip globalShellMode so the
+  // owning view re-mounts).
   // TODO-item: the ⚙️ Customize canvas-tools bar is reused here — the SAME
   // .ul-cta button + globalOpenDashboardCustomize popover the dashboard
   // uses (generalized to resolve the ov-* grids when deployed). Wiring in
   // atWireCanvasHead; arrangement applied by globalArrangeActiveTripWidgets.
   '<div class="at-canvas-head">' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
     '<h2 class="at-canvas-title">Active Trip</h2>' +
   '</div>' +
   AT_HERO_TEMPLATE +
@@ -343,6 +367,23 @@ var AT_CANVAS_TEMPLATE =
         '</div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
+      // Journal side panel — matches mockup journal-panel-header with day-nav.
+      '<div class="at-side-panel at-side-journal" id="at-side-journal-panel" style="display:none;">' +
+        '<div class="journal-panel-header">' +
+          '<div class="h">' +
+            '<span class="emoji">📓</span>' +
+            '<span class="title">Trip Journal</span>' +
+          '</div>' +
+          '<div class="journal-day-nav">' +
+            '<button class="journal-day-btn active" type="button">D0</button>' +
+            '<button class="journal-day-btn" type="button">D1</button>' +
+            '<button class="journal-day-btn" type="button">D2</button>' +
+            '<button class="journal-day-btn" type="button">D3</button>' +
+            '<button class="journal-day-btn" type="button">+</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="at-canvas-inspector-journal"></div>' +
+      '</div>' +
       // Shared Trip Map Preview card (window.TripMapPreviewCard — loaded
       // before this module in index-shell.html). Same surface as the Trip
       // Designer's canvas-side card; atRefreshTripMapPreview hydrates it
@@ -354,12 +395,10 @@ var AT_CANVAS_TEMPLATE =
       (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
         ? window.TripMapPreviewCard.TEMPLATE : '') +
       // Gear Pack right panel — the Gear checklist's side surface (user
-      // request): wraps the weight breakdown, category breakdown, and legend
-      // into ONE chrome panel with its own head. Hidden by default; shown
-      // when the Gear Pack rail tab (gear-checklist) is selected via
-      // globalShowPanel routing (atRoutePanelToSideInspector). The legend's
-      // .on class is still flipped at mount when the GearPack widget is in
-      // the active profile.
+      // request): wraps the weight breakdown and category breakdown into ONE
+      // chrome panel with its own head. Hidden by default; shown when the
+      // Gear Pack rail tab (gear-checklist) is selected via globalShowPanel
+      // routing (atRoutePanelToSideInspector).
       '<div class="at-side-panel at-side-gear" id="at-side-gear-panel" style="display:none;">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
@@ -370,15 +409,6 @@ var AT_CANVAS_TEMPLATE =
         '</div>' +
         '<div class="at-side-card" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
           '<div id="at-side-category-content"></div>' +
-        '</div>' +
-        // Gear legend — TODO-item fix: this used to render as an unstyled
-        // raw-string run ("Must-packAutoTap ⓘ…"). Colors + layout now live
-        // in .at-side-legend / .gp-legend-dot CSS; hidden via the .on class
-        // (atMount flips it when the GearPack widget is in the profile).
-        '<div class="at-side-legend" id="at-side-gear-legend">' +
-          '<span><span class="gp-legend-dot must" aria-hidden="true"></span> Must-pack</span>' +
-          '<span><span class="gp-legend-dot auto" aria-hidden="true"></span> Auto</span>' +
-          '<span class="legend-hint">ⓘ detail &middot; &#128260; swap &middot; &#10005; remove</span>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -683,10 +713,22 @@ function atHydrateOverview(canvas, draft) {
   atSetBind(canvas, 'at-ov-score-value', score);
   var scoreRing = canvas.querySelector('#at-ov-score');
   if (scoreRing) {
-    scoreRing.style.setProperty('--pct', score);
     var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
-    scoreRing.style.setProperty('--color', ringColor);
-    scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
+    if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+      // Canonical ring: fill + number + stroke color from the score.
+      window.HeroRing.sync(scoreRing, score, {
+        total: 100,
+        color: ringColor,
+        ariaLabel: 'Mission score ' + score + ' of 100',
+        title: 'Mission score ' + score + ' of 100',
+        completeClass: false
+      });
+    } else {
+      // Legacy fallback (sandbox / pre-wire): drive the old conic tile.
+      scoreRing.style.setProperty('--pct', score);
+      scoreRing.style.setProperty('--color', ringColor);
+      scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
+    }
   }
   // Weather snapshot — read from the draft + intensity.
   var intensity = draft.intensity || 'mod';
@@ -1124,11 +1166,14 @@ function atWireJournalSidebar() {
 // atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
 // (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
 // CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
-// ── Canvas-head navigation badge (← Dashboard) ──
+// ── Canvas-head navigation badge (← Dashboard / ← Trip Designer) ──
 // Mirrors TripDesignerView's td-btn-back wiring: clicking flips
 // globalShellMode so the owning view re-mounts. Guarded against double
-// wiring on mode transitions (same pattern as atWireHeaderMore). The
-// ✏️ Trip Designer badge was removed (user request).
+// wiring on mode transitions (same pattern as atWireHeaderMore).
+// ← Trip Designer is the edit flow: it sets window.__tdEditActivePending
+// before flipping, so the designer mounts with the full deployed draft
+// restored (incl. activity) and its deploy CTA becomes "Update and
+// continue the trip".
 function atWireCanvasHead(canvas) {
   if (!canvas) return;
   var dashBtn = canvas.querySelector('#at-btn-back-dashboard');
@@ -1139,6 +1184,19 @@ function atWireCanvasHead(canvas) {
       try {
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('dashboard');
+        }
+      } catch (_) { /* defensive — never break nav on shellMode absence */ }
+    });
+  }
+  var designerBtn = canvas.querySelector('#at-btn-back-designer');
+  if (designerBtn && designerBtn.getAttribute('data-wired-head') === null &&
+      typeof designerBtn.addEventListener === 'function') {
+    designerBtn.setAttribute('data-wired-head', '');
+    designerBtn.addEventListener('click', function () {
+      try {
+        if (typeof window !== 'undefined') { window.__tdEditActivePending = true; }
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
         }
       } catch (_) { /* defensive — never break nav on shellMode absence */ }
     });
@@ -1735,6 +1793,20 @@ function atHydrateStepper(canvas) {
   for (var j = 0; j < steps.length; j++) next[steps[j].key] = steps[j].badge === '✓';
   atPrevStepConfirmed = next;
 
+  // Rail⇄stepper parity (user request): push the step states to the
+  // deployed rail so locked/done/active tabs mirror the stepper 1:1.
+  // The stepper step key 'start' maps to the rail's 'depart' step.
+  if (typeof window !== 'undefined' && typeof window.syncDeployedRailState === 'function') {
+    try {
+      var stepStates = {};
+      for (var s = 0; s < steps.length; s++) {
+        var stKey = steps[s].key === 'start' ? 'depart' : steps[s].key;
+        stepStates[stKey] = steps[s].cls || '';
+      }
+      window.syncDeployedRailState(stepStates);
+    } catch (_) { /* best-effort — the rail is optional */ }
+  }
+
   // Handoff UX (doc Task 2): on the FIRST hydrate of a fresh pre-deploy
   // canvas, gently pulse the active step (Weather) once so the user's eye
   // lands on the first checklist action immediately after the CREATE TRIP
@@ -1788,6 +1860,49 @@ function atWireStepper(canvas) {
   var stepper = canvas.querySelector('#at-rm-stepper');
   if (!stepper || stepper.getAttribute('data-wired-stepper') !== null) return;
   stepper.setAttribute('data-wired-stepper', '');
+
+  // Rail⇄stepper parity (user request): hovering a stepper chip highlights
+  // its matching deployed rail tab (and vice versa — the rail mirrors
+  // hover back onto the stepper via .rm-hover-mirror). Uses the rail's
+  // canonical step→tab map; falls back to a local map when the shell
+  // global is unavailable (test sandboxes).
+  var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'active', trail: 'journal', summary: 'summary' };
+  function atRailTabIdForStep(stepKey) {
+    if (stepKey === 'start') stepKey = 'depart';
+    if (typeof window !== 'undefined' && typeof window.deployedRailTabForStep === 'function') {
+      return window.deployedRailTabForStep(stepKey);
+    }
+    return AT_STEP_TO_TAB[stepKey] || null;
+  }
+  function atMirrorRailStep(stepKey, on) {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    var tabId = atRailTabIdForStep(stepKey);
+    if (!tabId) return;
+    var railBtn = document.querySelector('#shell-rail .rail-tab[data-tab="' + tabId + '"]');
+    if (!railBtn || !railBtn.classList) return;
+    if (on) railBtn.classList.add('rail-hover-mirror');
+    else railBtn.classList.remove('rail-hover-mirror');
+  }
+  function atStepKeyOf(el) {
+    if (!el || typeof el.getAttribute !== 'function') return null;
+    return el.getAttribute('data-rm-step');
+  }
+  stepper.addEventListener('mouseover', function (ev) {
+    var el = ev.target;
+    var chip = (typeof el.closest === 'function') ? el.closest('.ha-step[data-rm-step]') : null;
+    if (!chip) return;
+    atMirrorRailStep(atStepKeyOf(chip), true);
+  });
+  stepper.addEventListener('mouseout', function (ev) {
+    var el = ev.target;
+    var chip = (typeof el.closest === 'function') ? el.closest('.ha-step[data-rm-step]') : null;
+    if (!chip) return;
+    var related = ev.relatedTarget;
+    var stillInside = related && typeof related.closest === 'function'
+      && related.closest('.ha-step[data-rm-step]') === chip;
+    if (!stillInside) atMirrorRailStep(atStepKeyOf(chip), false);
+  });
+
   // Delegate click on ha-step chip. Each click both opens the correct
   // right panel AND re-lays-out the Focus section for that step (user
   // request): the clicked step becomes the session layout override so the
@@ -1817,8 +1932,40 @@ function atWireStepper(canvas) {
         var cs = tdTripConfirmState || atLoadConfirmState();
         var wxConfirmed = cs && cs.weatherConfirmed;
         var gearDone = cs && cs.packedComplete;
-        if (wxConfirmed && gearDone) {
+        var launchTrip = function () {
           if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+        };
+        if (wxConfirmed && gearDone) {
+          // Pre-flight complete → start straight away.
+          launchTrip();
+        } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          // Depart tapped before the weather briefing / gear packing were
+          // confirmed — ask first, but still allow starting (user request).
+          var locale = 'en';
+          if (typeof window !== 'undefined') {
+            locale = window.__tripDesignerLocale ||
+              (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale()) ||
+              'en';
+          }
+          var t = function (key, enVal) {
+            if (window.i18nDict && window.i18nDict[key]) {
+              return window.i18nDict[key][locale] || window.i18nDict[key].en || enVal;
+            }
+            return enVal;
+          };
+          window.globalShowConfirmDialogV2({
+            title: t('dashboard.canvas.departConfirm.title', 'Start the trip?'),
+            message: t('dashboard.canvas.departConfirm.message', 'You have not confirmed the weather briefing and packed your gear yet. Are you sure you want to start the trip?'),
+            confirmLabel: t('dashboard.canvas.departConfirm.confirm', 'Start trip'),
+            cancelLabel: t('dashboard.canvas.departConfirm.cancel', 'Not yet'),
+            iconHtml: '\uD83D\uDE80',
+            type: 'warning',
+            onConfirm: launchTrip
+          });
+        } else {
+          // Shared dialog unavailable (test env / early boot) — keep the
+          // prior behavior and let the user start directly.
+          launchTrip();
         }
       } else if (step === 'trail') {
         if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
@@ -3057,18 +3204,15 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
 
   // ── Populate the Gear Pack right panel when GearPack is in the active
-  // profile (user request: the weight/category/legend cards are wrapped in
-  // ONE .at-side-gear panel, revealed by the Gear Pack rail tab). The
-  // panel chrome + visibility is owned by globalShowPanel routing; here we
-  // only mount the widgets and flip the legend .on state so the panel is
-  // ready when opened.
+  // profile (user request: the weight/category cards are wrapped in ONE
+  // .at-side-gear panel, revealed by the Gear Pack rail tab). The panel
+  // chrome + visibility is owned by globalShowPanel routing; here we only
+  // mount the widgets so the panel is ready when opened.
   var gearPackSlot = canvas.querySelector && canvas.querySelector('#slot-gearpack-at');
   var gearPackVisible = gearPackSlot && gearPackSlot.children.length > 0 &&
     gearPackSlot.querySelector('.at-card');
   if (gearPackVisible) {
     atMountGearSideWidgets();
-    var glLegend = document.getElementById('at-side-gear-legend');
-    if (glLegend) glLegend.classList.add('on'); // .at-side-legend.on → flex
     // Closet-drift toasts: on return to an active trip, alert the user to
     // gear-closet changes since the pack baseline (weight edits, lighter
     // alternatives, ghost-packed items now in the closet). One-shot per
@@ -3293,6 +3437,10 @@ function atHydrateHeroWeather(canvas, draft) {
   atSetBind(canvas, 'at-header-wx-temp', temp);
   atSetBind(canvas, 'at-header-wx-lo', lo);
   atSetBind(canvas, 'at-header-wx-desc', desc);
+  // Roadmap weather step: mirror the live-condition icon (same source as
+  // the header) so the stepper chip shows the real condition when
+  // available, not the static template emoji.
+  atSetBind(canvas, 'rm-step-icon-weather', icon);
   var warnEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-warn') : null;
   if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
     // Chip markup is built from hard-coded strings only — no user input.
@@ -3670,6 +3818,116 @@ function atSyncMissionLockState(mode) {
 // and globalUpdateTripUI() :3246. Manages weather acknowledge, gear
 // packing, and deploy/active/complete state transitions.
 // All functions use tdTripConfirmState for persistence.
+
+// AT-190: globalPrimaryAction() — replaces direct 'globalConfirmWeather' with unified action
+// This matches mockup: deploy-mission-btn onClick calls globalPrimaryAction()
+function globalPrimaryAction() {
+  if (typeof window.globalShowToast !== 'function') return;
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var wxConfirmed = cs && cs.weatherConfirmed;
+  var gearDone = cs && cs.packedComplete;
+  if (!wxConfirmed && cs.weatherWarnings && cs.weatherWarnings.length) {
+    // Weather not confirmed + warnings -> one-tap acknowledge (REVIEW state)
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('\u26A0\uFE0F ' + cs.weatherWarnings.length + ' warnings require confirmation.', 'Tap ACKNOWLEDGE to review and confirm forecast.'); } catch (_) {}
+    }
+    if (typeof window.globalConfirmWeather === 'function') {
+      try { window.globalConfirmWeather(); } catch (_) {}
+      return;
+    }
+  } else if (!wxConfirmed) {
+    // Weather not confirmed, no warnings -> CONFIRM FORECAST (STEP 1/2)
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('\uD83C\uDF24\uFE0F Step 1/2: Confirm forecast.', 'Tap CONFIRM to proceed to gear packing.'); } catch (_) {}
+    }
+    if (typeof window.globalConfirmWeather === 'function') {
+      try { window.globalConfirmWeather(); } catch (_) {}
+      return;
+    }
+  } else if (!gearDone) {
+    // Weather confirmed, gear not complete -> PACK GEAR LIST (STEP 2/2)
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('\uD83C\uDF92 Pack gear.', 'Ready gear confirmed. Pack remaining items and start the trip.'); } catch (_) {}
+    }
+    if (typeof window.globalFinishPacking === 'function') {
+      try { window.globalFinishPacking(); } catch (_) {}
+      return;
+    }
+  } else {
+    // Weather confirmed + gear done -> START TRIP (DEPART)
+    if (typeof window.globalDeployMission === 'function') {
+      try { window.globalDeployMission(); } catch (_) {}
+    }
+    return;
+  }
+}
+
+// AT-191: globalOpenBriefing() — ported from mockup globalOpenBriefing(cardId)
+function globalOpenBriefing(cardId) {
+  // Redirect to globalOpenBriefingDetail with cardId, matching mockup flow
+  if (typeof window.globalOpenBriefingDetail === 'function') {
+    window.globalOpenBriefingDetail(cardId);
+  }
+}
+
+// AT-192: globalOpenBriefingDetail() — ported from mockup globalOpenBriefingDetail(cardId)
+function globalOpenBriefingDetail(cardId) {
+  // AT implementation: open briefing panel via showPanel
+  if (typeof window.globalShowPanel === 'function') {
+    window.globalShowPanel(cardId);
+  }
+}
+
+// AT-194: Supporting stub functions for mockup compatibility
+// These functions are used by the mockup and provide behavior for AT
+
+// Scroll to the Insights card (trip insights/warnings section)
+function globalScrollToInsights() {
+  var insightsCard = document.getElementById('ov-insights-card');
+  if (insightsCard) {
+    insightsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    insightsCard.style.transition = 'box-shadow 0.3s ease';
+    insightsCard.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.5)';
+    setTimeout(function () { insightsCard.style.boxShadow = ''; }, 1200);
+  }
+}
+
+// Scroll to the Trip Score card
+function globalScrollToScore() {
+  var scoreCard = document.getElementById('ov-score-card');
+  if (scoreCard) {
+    scoreCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scoreCard.style.transition = 'box-shadow 0.3s ease';
+    scoreCard.style.boxShadow = '0 0 0 2px rgba(241, 196, 15, 0.6)';
+    setTimeout(function () { scoreCard.style.boxShadow = ''; }, 1200);
+  }
+}
+
+// Show a toast notification (same as globalShowToast for compatibility)
+function globalShowToast(message, sub) {
+  // Use the existing globalShowToast implementation
+  if (typeof window.globalShowToast === 'function') {
+    window.globalShowToast(message, sub);
+  }
+}
+
+// Update current confirm state (used by globalConfirmWeather and gear packing)
+function globalUpdateTripUI(canvas) {
+  if (typeof window.globalUpdateTripUI === 'function') {
+    window.globalUpdateTripUI(canvas);
+  }
+}
+
+// AT-193: globalReopenMission() — matches mockup for "Reopen trip"
+function globalReopenMission() {
+  if (typeof window.globalDiscardActiveTrip === 'function') {
+    // Show a toast for feedback (like mockup does)
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('\u2699 Trip reset', 'Your trip has been discarded and you are back at the dashboard.'); } catch (_) {}
+    }
+    window.globalDiscardActiveTrip();
+  }
+}
 
 // Acknowledge the weather forecast. Sets weatherConfirmed=true, persists,
 // and updates the UI (badge, stepper, deploy button).
@@ -4078,37 +4336,50 @@ function atRunClosetDriftCheck(delayMs) {
 
 function atRoutePanelToSideInspector(panelName) {
   if (typeof window === 'undefined') return false;
-  var target = document.getElementById('at-canvas-inspector');
-  if (!target) return false;
+  var gearPanel = document.getElementById('at-side-gear-panel');
+  var briefPanel = document.querySelector('.at-side-briefing');
+  var journalPanel = document.getElementById('at-side-journal-panel');
+  var mapCard = document.getElementById('td-canvas-map-card');
+
+  // Journal rail tab → dedicated journal side panel (mockup-matched header
+  // with day-nav). Hide briefing + gear, show journal, mount into its own
+  // inspector slot so the generic at-side-head does not render.
+  if (panelName === 'journal') {
+    if (journalPanel && journalPanel.style) journalPanel.style.display = '';
+    if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+    if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
+    if (mapCard && mapCard.style) mapCard.style.display = '';
+    var journalTarget = document.getElementById('at-canvas-inspector-journal');
+    if (journalTarget) {
+      journalTarget.innerHTML = '';
+      try {
+        if (typeof window.mountJournalFull === 'function') {
+          window.mountJournalFull(journalTarget, {});
+        }
+      } catch (_) {}
+    }
+    return true;
+  }
 
   // Gear Pack tab → the wrapped gear right panel (weight + category +
   // legend). Not a routed inspector panel: it has its own chrome in the
   // side column, so reveal it here and hide the briefing panel while it's
   // active. Any other panel name hides it again (handled below).
-  var gearPanel = document.getElementById('at-side-gear-panel');
-  var briefPanel = document.querySelector('.at-side-briefing');
-  // Shared Trip Map Preview card (sibling of the gear panel in the side
-  // column). User request: with the Gear Pack right panel showing, the map
-  // is hidden — the gear checklist owns the side column. Restored whenever
-  // any other panel is selected. Guarded: the card may be absent when
-  // TripMapPreviewCard isn't wired (test sandbox, early boot).
-  var mapCard = document.getElementById('td-canvas-map-card');
   if (panelName === 'gear-checklist') {
     if (gearPanel && gearPanel.style) {
       gearPanel.style.display = '';
       if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+      if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
       if (mapCard && mapCard.style) mapCard.style.display = 'none';
       atMountGearSideWidgets();
       return true;
     }
   }
-  // Any non-gear panel: restore the briefing panel, hide the gear panel,
-  // and bring the Trip Map Preview card back. (The globalShowPanel
-  // InspectorSlot/legacy fallbacks don't hide the gear panel — those only
-  // run when #at-canvas-inspector is absent, i.e. NOT the AT deployed side
-  // column, so the gear panel can't exist there.)
+  // Any non-gear, non-journal panel: restore the briefing panel, hide the
+  // gear + journal panels, and bring the Trip Map Preview card back.
   if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
   if (briefPanel && briefPanel.style) briefPanel.style.display = '';
+  if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
   if (mapCard && mapCard.style) {
     mapCard.style.display = '';
     // The Leaflet host may have initialized (or re-sized) while the card
@@ -4123,6 +4394,9 @@ function atRoutePanelToSideInspector(panelName) {
       try { leafHost._tdLeafletMap.invalidateSize(); } catch (_) {}
     }
   }
+
+  var target = document.getElementById('at-canvas-inspector');
+  if (!target) return false;
 
   // Find the panel definition — try __atInspector first, then globalRightInspector, then window.
   var panel = null;
@@ -4293,6 +4567,10 @@ if (typeof window !== 'undefined') {
   window.globalDeployMission = globalDeployMission;
   window.globalFinishMission = globalFinishMission;
   window.globalDiscardActiveTrip = globalDiscardActiveTrip;
+  window.globalPrimaryAction = globalPrimaryAction;
+  window.globalOpenBriefing = globalOpenBriefing;
+  window.globalOpenBriefingDetail = globalOpenBriefingDetail;
+  window.globalReopenMission = globalReopenMission;
   window.atClearActiveTripState = atClearActiveTripState;
   window.atArchiveCompletedTrip = atArchiveCompletedTrip;
   window.AT_ACTIVE_TRIP_KEYS = AT_ACTIVE_TRIP_KEYS;
@@ -4318,6 +4596,19 @@ if (typeof window !== 'undefined') {
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
   window.atDeriveAdvisories = atDeriveAdvisories;
+
+  // Helper: access to tdTripConfirmState for button binding
+  // AT uses tdTripConfirmState for the pre-deploy button logic
+  // The hero mockup button (deploy-mission-btn) calls globalPrimaryAction()
+  // so we keep that mapping.
+  window.globalPrimaryAction = globalPrimaryAction;
+
+  // Add audit/testing hooks for mockup → AT alignment
+  // This allows the template’s mockup testing to run against the real AT.
+  window.globalPrimaryAction = globalPrimaryAction;
+  window.globalOpenBriefing = globalOpenBriefing;
+  window.globalOpenBriefingDetail = globalOpenBriefingDetail;
+  window.globalReopenMission = globalReopenMission;
   window.atDerivePitches = atDerivePitches;
   window.atSetBind = atSetBind;
   window.atReadTripDraft = atReadTripDraft;

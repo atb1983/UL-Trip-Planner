@@ -819,28 +819,6 @@
     outline-offset: 2px;
   }
 
-  /* History-based suggestion badge (Task 4) — a small ✨ prefix on chips
-     personalized from the user's trip history. Positioned before the desc
-     so it reads icon → name → badge → desc. The SR note is visually
-     hidden (clipped) so sighted users see only the glyph + tooltip. */
-  .td-suggested .td-suggested-preset .td-preset-sugg-badge {
-    margin-left: 2px;
-    font-size: 11px;
-    line-height: 1;
-    filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.35));
-    cursor: help;
-  }
-  .td-suggested .td-suggested-preset .td-preset-sugg-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
   .td-suggested .td-suggested-preset .pn {
     color: #34d399;
   }
@@ -917,100 +895,12 @@
   }
 
   /* ── Hero completion ring ──────────────────────────────────── */
-  .td-hero-ring {
-    position: relative;
-    width: 88px;
-    height: 88px;
-    flex-shrink: 0;
+  /* Canonical markup + styles: src/components/HeroRing.mjs + the shared
+     .hr-* rules in _hero-ring.css (rebuilt via npm run sync:styles). The
+     only designer-specific bit is pushing the ring to the right edge of
+     row1. */
+  .designer-card .row1 .hr-ring {
     margin-left: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .td-hero-ring-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-
-   .td-hero-ring-svg circle:first-child {
-     stroke: rgba(255, 255, 255, 0.14);
-   }
-
-   .td-hero-ring-fill {
-     transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent));
-   }
-
-  .td-hero-ring.complete .td-hero-ring-fill {
-    stroke: var(--td-success);
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-success, #10b981) 55%, transparent));
-  }
-
-  .td-hero-ring-num {
-    position: relative;
-    z-index: 1;
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 30px;
-    color: var(--td-text-primary);
-    line-height: 1;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .td-hero-ring-num::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 54px;
-    height: 54px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    z-index: -1;
-    box-shadow: 0 0 24px rgba(0, 0, 0, 0.3);
-  }
-
-  .td-hero-ring-total {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--td-text-secondary, #94a3b8);
-    text-shadow: 0 0 8px rgba(148, 163, 184, 0.2);
-  }
-
-  /* ── Hero ring label (tiny, below the number) ──────────────── */
-  .td-hero-ring-label {
-    position: absolute;
-    bottom: 2px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    color: var(--td-text-secondary, #94a3b8);
-    white-space: nowrap;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.45);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  }
-  .td-hero-ring.complete .td-hero-ring-label {
-    color: var(--td-success, #10b981);
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-    background: rgba(6, 24, 15, 0.6);
   }
 
   .designer-card .quick-acts {
@@ -6536,6 +6426,9 @@
     // form vanished". The caption is a static strip under the button;
     // the dynamic .td-sticky-hint below stays for field-count status.
     'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
+    // Active Trip → Trip Designer edit flow: the deploy CTA swaps to an
+    // update action when editing an existing deployed trip.
+    'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
     'designer.action.nextStepsHint': { en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' },
     // Pre-flight breadcrumbs above the Trip Summary card (Task 1): a
     // compact Plan → Weather & Pack → Depart indicator. aria-hidden on the
@@ -6543,10 +6436,6 @@
     'designer.steps.plan':   { en: 'Plan',           es: 'Plan' },
     'designer.steps.prep':   { en: 'Weather & Pack', es: 'Tiempo y Equipo' },
     'designer.steps.depart': { en: 'Depart',         es: 'Salida' },
-    // History-based suggested-preset badge (Task 4): tooltip + SR note on
-    // chips that were personalized from the user's trip history.
-    'designer.preset.suggested.tip': { en: 'Suggested based on your most frequent trip settings.', es: 'Sugerido según la configuración más frecuente de tus viajes.' },
-    'designer.preset.suggested.sr': { en: 'Suggested based on your most frequent trip settings', es: 'Sugerido según la configuración más frecuente de tus viajes' },
     // Header label of the sticky deploy bar. Deliberately NOT "Create
     // your trip" — that would echo the 🚀 CREATE TRIP button right below
     // it (user-reported duplication). "Your trip" names the bar's

@@ -307,7 +307,7 @@
 
   /** Best-effort Leaflet host init/teardown for the loaded-route polyline. */
   function initRouteMap(rootEl, route) {
-    if (!rootEl || typeof window === 'undefined' || !window.L) return false;
+    if (!rootEl || typeof window === 'undefined') return false;
     var cont = rootEl.querySelector('#td-canvas-map-card .td-insp-map');
     if (!cont) return false;
     // Teardown — nothing to preview (no route, <2 coordinate waypoints).
@@ -330,6 +330,19 @@
           staleHost._tdLeafletMarkers = null;
         }
         staleHost.hidden = true;
+      }
+      return false;
+    }
+    // Lazy-load Leaflet via the shared mapLeaflet loader: a coordinate
+    // route should render a real tile map as soon as it is applied, even
+    // when no map panel has booted yet (otherwise the preview stays on the
+    // SVG fallback until the user opens the fullscreen map). ensureLeaflet
+    // is idempotent; on resolve, re-init in place.
+    if (!window.L) {
+      if (window.mapLeaflet && typeof window.mapLeaflet.ensureLeaflet === 'function') {
+        window.mapLeaflet.ensureLeaflet()
+          .then(function () { initRouteMap(rootEl, route); })
+          .catch(function () { /* offline — keep the SVG fallback */ });
       }
       return false;
     }
