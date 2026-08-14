@@ -320,12 +320,15 @@
       }
 
       var collapsedGroups = window.__wgSort.collapsedGroups;
-      var html = '';
+      var html = '<thead><tr>'
+        + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
+        + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
+        + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+        + '<th class="wg-th-on">' + S.t('widget.gallery.on', 'On') + '</th>'
+        + '</tr></thead><tbody>';
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        // Grouped rows render exactly 4 cells (icon, name, category, on —
-        // no plugin column inside groups), so the head spans 4, not 5.
         html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="4">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
@@ -336,6 +339,7 @@
           html += '<tr data-widget-id="' + w.id + '" class="wg-group-row' + (collapsed ? ' hidden' : '') + '" data-group-row="' + grp.cat + '">' + _buildTableRows([w], visState, true) + '</tr>';
         });
       });
+      html += '</tbody>';
       return '<div class="wg-table-wrap"><table class="wg-table">' + html + '</table></div>';
     }
 

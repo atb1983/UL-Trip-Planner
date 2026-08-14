@@ -5050,9 +5050,87 @@
     border-color: color-mix(in srgb, var(--success, #10b981) 38%, transparent);
     box-shadow: 0 0 12px color-mix(in srgb, var(--success, #10b981) 14%, transparent);
   }
+  .ha-step[data-rm-step="start"].done {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #3b82f6 12%, transparent) 0%,
+      color-mix(in srgb, #3b82f6 4%, transparent) 100%);
+    border-color: color-mix(in srgb, #3b82f6 38%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, #3b82f6 14%, transparent);
+  }
+  .ha-step[data-rm-step="start"].done .ha-sl { color: #3b82f6; }
+  .ha-step[data-rm-step="start"].done .ha-si {
+    filter: drop-shadow(0 0 5px color-mix(in srgb, #3b82f6 55%, transparent));
+  }
+  .ha-step[data-rm-step="trail"].active {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #a78bfa 12%, transparent) 0%,
+      color-mix(in srgb, #a78bfa 4%, transparent) 100%);
+    border-color: color-mix(in srgb, #a78bfa 38%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, #a78bfa 14%, transparent);
+  }
+  .ha-step[data-rm-step="trail"].active .ha-sl { color: #a78bfa; }
+  .ha-step[data-rm-step="summary"].active {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #f59e0b 12%, transparent) 0%,
+      color-mix(in srgb, #f59e0b 4%, transparent) 100%);
+    border-color: color-mix(in srgb, #f59e0b 38%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, #f59e0b 14%, transparent);
+  }
+  .ha-step[data-rm-step="summary"].active .ha-sl { color: #f59e0b; }
   .ha-step.locked { opacity: 0.4; }
   .ha-step:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
   .ha-step:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  .ha-state-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+    font-family: 'Sora', sans-serif;
+  }
+  .ha-state-badge.pre-deploy {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary, #94a3b8);
+  }
+  .ha-state-badge.active {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--success, #10b981);
+  }
+  .ha-state-badge.active::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    animation: at-pulse 2s infinite ease-in-out;
+  }
+  .ha-state-badge.complete {
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: var(--warning, #f59e0b);
+  }
+  .ha-timer {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    flex-shrink: 0;
+    letter-spacing: 0.3px;
+  }
+  .ha-timer-sub {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
   /* Mount-time attention pulse (handoff UX doc Task 2): on landing in the
      pre-deploy workspace, the active step (Weather) gently glows once to
      guide the eye to the first checklist action. One-shot; the class is

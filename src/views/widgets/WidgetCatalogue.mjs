@@ -79,6 +79,13 @@
     pluginId: 'history'
   });
 
+  WR.registerMeta('Journal', {
+    label: 'Trip Journal', icon: '📓', accent: '#06b6d4',
+    category: 'activity', type: 'grid',
+    desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.',
+    pluginId: 'journal'
+  });
+
   WR.registerMeta('LunarPhase', {
     label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6',
     category: 'activity', type: 'grid',

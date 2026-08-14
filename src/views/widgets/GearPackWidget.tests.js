@@ -1043,10 +1043,14 @@ async function runTests() {
     // window.GearRepository (ESM class, not always bridged), so _getGearItems()
     // returned [] and only the clothing recommendations rendered. It must fall
     // back to the localStorage closet so every canonical category group (Sleep,
-    // Companion, Nutrition, Essentials) shows when the user owns gear there.
+    // Companion, Nutrition, Essentials) shows when the user owns gear there and conditions are met.
     const sb = buildSandbox({
       noLastApiResult: true,
       storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', duration: 'overnight', durationDays: 2, dogComing: true }),
+        'plugin_adventureTeam': 'true',
+        'plugin_nutrition': 'true',
+        'plugin_hydration': 'true',
         'td_gear_closet': JSON.stringify([
           { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150 },
           { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
@@ -1290,7 +1294,12 @@ async function runTests() {
   await tester.group('V3 parity: swap opens drawer and replaces the item', (t) => {
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true },
-      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280 }
+        ]),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -1346,7 +1355,14 @@ async function runTests() {
   });
 
   await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {
-    const sb = buildSandbox();
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280 },
+          { name: 'Trekking poles', category: 'Essentials', weight: 420 },
+        ]),
+      },
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     // Mock the quick-add search box so the mount wires its listeners.
@@ -1505,6 +1521,9 @@ async function runTests() {
         { name: 'Puffy Jacket', category: 'Clothing 🧥', weight: 450 },
         { name: 'Quilt', category: 'Sleep 🛌', weight: 540 },
       ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', duration: 'overnight', durationDays: 2 }),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -1516,13 +1535,10 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1, 'group data-gp-cat normalized to canonical key');
   });
 
-  await tester.group('All canonical main categories render on a DAY trip (no overnight)', (t) => {
-    // Regression (user report): the pack list used a weather-relevant-only
-    // allowlist (Clothing + Sleep + overnight Nutrition) so day trips hid
-    // whole groups. Every canonical CATEGORY_LABELS group must render its
-    // header whenever it has items — regardless of trip duration.
-    const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ duration: 1, tripType: 'day' }) },
+  await tester.group('Category visibility gating: Companion, Sleep, and Cook & Hydration rules', (t) => {
+    // 1. DAY trip without companion pet -> Sleep and Companion groups are hidden
+    const sbDay = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ duration: 1, tripType: 'day', dogComing: false }) },
       gear: [
         { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
         { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
@@ -1532,18 +1548,80 @@ async function runTests() {
         { name: 'Whistle', category: 'Other', weight: 10 },
       ],
     });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot);
-    const html = slot._innerHTML;
-    ['Clothing', 'Companion', 'Sleep', 'Cook & Hydration', 'Essentials', 'Other'].forEach(function (cat) {
-      t.assert(html.indexOf('data-gp-cat="' + cat.replace(/&/g, '&amp;') + '"') !== -1,
-        'day trip renders the ' + cat + ' group (no longer weather-filtered out)');
+    vm.runInContext(stripEsm(mjsSrc), sbDay.sandbox);
+    const slotDay = buildMockSlot();
+    sbDay.sandbox.window.mountGearPackWidget(slotDay);
+    const htmlDay = slotDay._innerHTML;
+    t.assert(htmlDay.indexOf('data-gp-cat="Sleep"') === -1, 'day trip hides the Sleep group');
+    t.assert(htmlDay.indexOf('data-gp-cat="Companion"') === -1, 'trip without companion pet hides Companion group');
+    t.assert(htmlDay.indexOf('data-gp-cat="Clothing"') !== -1, 'Clothing group renders on day trip');
+    t.assert(htmlDay.indexOf('data-gp-cat="Essentials"') !== -1, 'Essentials group renders on day trip');
+
+    // 2. OVERNIGHT trip + Companion pet + AdventureTeam ON -> Sleep & Companion render
+    const sbOvernight = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 2, durationDays: 2, tripType: 'overnight', dogComing: true }),
+        'plugin_adventureTeam': 'true',
+        'plugin_nutrition': 'true',
+        'plugin_hydration': 'true',
+      },
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+        { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+        { name: 'Trail Snacks', category: 'Nutrition', weight: 300 },
+        { name: 'Headlamp', category: 'Essentials', weight: 90 },
+      ],
     });
-    // Group order follows the canonical taxonomy ordering (Clothing first).
-    const firstGroupIdx = html.indexOf('data-gp-cat="Clothing"');
-    t.assert(firstGroupIdx !== -1 && html.indexOf('data-gp-cat="Companion"') > firstGroupIdx,
-      'canonical group order preserved (Clothing before Companion)');
+    vm.runInContext(stripEsm(mjsSrc), sbOvernight.sandbox);
+    const slotOvernight = buildMockSlot();
+    sbOvernight.sandbox.window.mountGearPackWidget(slotOvernight);
+    const htmlOvernight = slotOvernight._innerHTML;
+    t.assert(htmlOvernight.indexOf('data-gp-cat="Sleep"') !== -1, 'overnight trip renders the Sleep group');
+    t.assert(htmlOvernight.indexOf('data-gp-cat="Companion"') !== -1, 'trip with companion pet and adventureTeam plugin renders Companion group');
+
+    // 3. Companion pet present but AdventureTeam plugin OFF -> Companion group hidden
+    const sbNoPlug = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 2, dogComing: true }),
+        'plugin_adventureTeam': 'false',
+      },
+      gear: [
+        { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoPlug.sandbox);
+    const slotNoPlug = buildMockSlot();
+    sbNoPlug.sandbox.window.mountGearPackWidget(slotNoPlug);
+    t.assert(slotNoPlug._innerHTML.indexOf('data-gp-cat="Companion"') === -1, 'Companion group hidden when adventureTeam plugin is false');
+
+    // 4. Cook & Hydration plugin OFF -> Cook & Hydration group hidden
+    const sbNoCook = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 1 }),
+        'plugin_nutrition': 'false',
+      },
+      gear: [
+        { name: 'Trail Snacks', category: 'Nutrition', weight: 300 },
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoCook.sandbox);
+    const slotNoCook = buildMockSlot();
+    sbNoCook.sandbox.window.mountGearPackWidget(slotNoCook);
+    t.assert(slotNoCook._innerHTML.indexOf('data-gp-cat="Cook &amp; Hydration"') === -1, 'Cook & Hydration group hidden when nutrition plugin is false');
+
+    // 5. Dummy data removed: empty trip & empty closet renders empty message
+    const sbEmpty = buildSandbox({
+      gear: [],
+      storage: {},
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty);
+    t.assert(slotEmpty._innerHTML.indexOf('Sun hoody') === -1, 'dummy data not present when closet is empty');
+    t.assert(slotEmpty._innerHTML.indexOf('BRS-3000T') === -1, 'dummy stove not present');
   });
 
   await tester.group('Every gear category renders (no allowlist drop) + legacy keys keep raw header label', (t) => {

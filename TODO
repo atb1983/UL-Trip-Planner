@@ -1,98 +1,69 @@
-- [x] merge class="gp-wx-ctx" , <div class="gp-wx-demo" data-gp-action="demo-api-keys" role="status" onclick="event.stopPropagation(); event.preventDefault();var pref = this.closest('.pref-root');if (pref) {  var sec = document.getElementById('sec-apikeys');  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});  var nav = pref.querySelector('.pref-sidenav');  if (nav) {    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});    var link = nav.querySelector('[data-section-target=apikeys]');    if (link) link.classList.add('active');  }} else {  var w = (window.parent &amp;&amp; window.parent.globalOpenPreferencesModal) ? window.parent : window;  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();}"><span aria-hidden="true">🏯</span> <span><strong>DEMO data</strong> · API key required for live forecast</span><span class="gp-wx-demo-link" aria-hidden="true">🔑 ADD API KEY →</span></div> and  gp-fc so all of those componetns are part of the same ´group / banner-
+- active trip´s hero , we need a badge that tell us if the user is in preparation/active/finish. and if it´s active we need to show the counter of how many days/hour/minutes .  if the trip is in the future, we need to say how many days/hour/minutes  until then
 
-- [x] remove class="gp-action-btn gp-btn-auto-balance" 
-- [x] remove <span class="gp-packed-badge">5 / 7 packed</span>
+- below the depart with have start trip button. show it always and allow the user to start the trip at any point, if there are some steps that hasn´t done yet, we need a summary of those and the user needs jsut to confirm that it is ok to start.   ie. weather hasn´t been confirm yet, or pack wasn´t packed etc, or the trip starts tomorrow but the user wnats to start it right away etc.
 
-- [x] <button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">✕ Clear packed</button> put it to the right of "gp-progress-wrap
+depart and trail´s steps should have a different tint. not just green
+summary should have a different one too.
 
-- [x] class="gp-weight-popover" this is good but it is not using our canonical weight picker
-- [x] class="gp-worn-toggle is-worn" we need an icon for the Pack option a red backpack for isntance
-- [x] remove id="at-side-gear-legend"
-- [x] this is blank and it is not working id="at-side-gear-category"
-- [x] we have id="at-side-gear-weight", which is good but it is inside of another container or a double border is showing 
+Widget galleryr
+<div class="wg-grid" id="wg-grid"><div class="wg-empty"><span class="wg-empty-icon">🔍</span><h3 class="wg-empty-title">No matches for "jo"</h3><p class="wg-empty-sub">Try a different search term or clear the filter.</p><button type="button" class="wg-empty-action" id="wg-empty-action">✕ Clear search</button></div></div> if no matches, it should show horizontally centred, 
 
-- [x] make this <div class="ha-score" id="at-ov-score" style="--pct: 83; --color: #10b981;" role="img" aria-label="Mission score 83 of 100">
-      <span class="ha-score-val" data-bind="at-ov-score-value">83</span>
-      <span class="ha-score-lbl">Mission Score</span>
-    </div> circular. and make it look a bit more like the class="td-hero-ring-svg". in fact lets make that hero ring svg canonical 
+<input type="text" class="search-input-canonical" id="wg-search" placeholder="Filter widgets…" value="" autocomplete="off"> it is missing the clear button
 
-- [x] <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard" data-wired-head="">← Dashboard</button> can we add another back button to the right of this, called Trip Designer? so the user has ´breadcrumbs´  and knows how to get back easly.
-if the user goes back to the trip designer from an active trip, we should show all the information previously selected on that trip designer.  and teh 
-<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" aria-disabled="true" disabled="">🚀 CREATE TRIP &amp; START PREP</button> should say something like Update and continue the trip 
+widget gallery, the table view collapse / expand is doesnt ´work as expected. and the header´ width should be the whole available width and the toggle should show justify right . we are missing the oclumn names for some of hte columns and we should be able to sort by <tr class="wg-group-head" data-group="lastAdventure"><td colspan="4"><span class="wg-group-ico">🏔️</span><span class="wg-group-label">lastAdventure</span><span class="wg-group-cnt">1</span><span class="wg-sec-chevron" aria-hidden="true">▾</span></td></tr> 
 
+- Gear closet is emtpy widget mode, remove the <div style="display:flex;flex-direction:column;gap:6px;"><button type="button" class="ul-cta ul-cta--success" id="gc-add-item-btn" style="width:100%;">➕ Add New Item</button><div style="display:flex;gap:6px;"><button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="gc-import-csv-btn" style="flex:1;">📥 Import CSV</button><button type="button" class="ul-cta ul-cta--warning ul-cta--sm" id="gc-load-defaults-btn" style="flex:1;">✨ Defaults</button></div></div>
 
-- [x] remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria-selected="false" tabindex="-1" aria-label="Trip Designer">
-              <span class="rail-icon-wrap">
-                <span aria-hidden="true">✏️</span>
-              </span>
-              <span class="rail-tab-copy"><span class="rail-tab-label">Trip Designer</span></span>
-            </button> and <button type="button" role="tab" class="rail-tab" data-tab="exit-dashboard" aria-selected="false" tabindex="-1" aria-label="Exit to Dashboard">
-              <span class="rail-icon-wrap">
-                <span aria-hidden="true">🚪</span>
-              </span>
-              <span class="rail-tab-copy"><span class="rail-tab-label">Exit to Dashboard</span></span>
-            </button>
+- Gear closet  show a open closet button so we can do the operations with the gear closet planet
 
-- [x] <div class="ha-step done rm-confirmed" id="rm-step-weather" data-rm-step="weather" title="Weather briefing (click to view)" aria-label="Weather briefing (click to view)">
-      <span class="ha-si">🌤️</span>
-      <span class="ha-sl">Weather</span>
-      <span class="ha-sb" data-bind="rm-step-badge-weather">✓</span>
-    </div> let´s make this better.  it should show real icon if available. 
+- inspiration widget
 
+ <div class="insp-error" role="status" aria-live="polite"><p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p><button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry" data-insp-retry-wired="true">Try again</button></div> it should show vertically those 2 elements, and we need to know what we can´t laod inspirations, is it because of the lack of set location?  api missing ?
 
-- [x] <div class="ha-step locked" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
-      <span class="ha-si">🚀</span>
-      <span class="ha-sl">Depart</span>
-      <span class="ha-sb" data-bind="rm-step-badge-start">🔒</span>
-    </div>
+ ElevationProfileFull need a better name for the ElevationProfileFull´s condesed panel, maybe ´Elevation Profile´
+<span class="sheet-title-text">ElevationProfileFull</span>
 
-    if the user taps on this. we should say something ,are you sure you wanna start he trip without checkign the weather briefing or packing? . but we allow the user to do this. 
+<div class="disc-condensed-home-prompt"><div class="disc-condensed-prompt-icon" aria-hidden="true">📍</div><div class="disc-condensed-prompt-copy"><strong>Start with a home base</strong><span>We’ll surface peaks, lakes and camps nearby.</span></div><button class="panel-btn panel-btn-warning panel-btn-sm" id="disc-set-home-condensed" type="button">Set location</button></div> the set location button takes the whoel width, see agents.md how to fix it
 
-- [x] remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-selected="false" tabindex="-1" aria-label="Route Map">
-              <span class="rail-icon-wrap">
-                <span aria-hidden="true">🌍</span>
-                <span class="rail-badge rail-badge--purple" data-badge-for="map" style="display:none">0</span>
-              </span>
-              <span class="rail-tab-copy"><span class="rail-tab-label">Route Map</span><span class="rail-tab-subtext">Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.</span></span>
-            </button>
+saved routes 
 
-- [x] the active trip , sidebar  should match the state of the id="at-rm-stepper" if soemthing is locked there it should be locked on the sidebar too. the icons hsould be the same as well. and if highliting one, it should hightlithe the other (i.e. weather sidebar is highligated because the sre hovers over, we should hover teh at-rm-stepper about the weather step)
+ <div class="disc-condensed-home-prompt"><div class="disc-condensed-prompt-icon" aria-hidden="true">📍</div><div class="disc-condensed-prompt-copy"><strong>Start with a home base</strong><span>We’ll surface peaks, lakes and camps nearby.</span></div><button class="panel-btn panel-btn-warning panel-btn-sm" id="disc-set-home-condensed" type="button">Set location</button></div> if No saved routes yet
+Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure! don´t show this button
 
--
+save routes map shows blank (mabye becuse api is not avaiable? can we show the error instead of just showint it blank ?)
+
+hide <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen" hidden="">
+                <span class="fs-ico">⛶</span>
+                <span class="fs-enter-label">Full screen</span>
+                <span class="fs-exit-label">Exit</span>
+              </button> if we are showing <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back to Routes" title="Back to Routes">←</button>
+
+- active trip´s the everything else section should have a badget counter
+
+- <button type="button" class="ov-open-link" id="ov-today-expand" data-wired-today="">Open today's plan <span class="arw" aria-hidden="true">→</span></button> the butto nis not canonocial 
 
 
+- ⏱️ Trip Timer widget
+I think it is showign dummy data. and 
+
+Day 1
+🕒
+--:--
+Mission in progress. I don´t see the timer (if starts in a few days we need the remaning time)
+
+ - remove the collapse/expanded option here .<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="true" aria-controls="gp-fc-body" title="Toggle forecast details"><span class="gp-fc-title"><span class="gp-fc-ico">🌡</span>Forecast</span><span class="gp-fc-summary">▲ 15°C · ▼ 5°C · 🌧 0% · 💨 --</span><span class="gp-fc-chev">▶</span></div> 
 
 
-Trip designer
+-🌊 Gear Pack widget it should show main categories even if we don´t have items that belong to them, ie. essentials, others, shelter etc.
 
-- [x] remove <span class="td-preset-sugg-badge" aria-hidden="true" title="Suggested based on your most frequent trip settings.">✨</span>
+- make this ring also canonical this is the ring without text 
+<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct: 83; --sc-color: #10b981;"><div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">83</b><div class="den">/ 100</div></div></div>
 
-- [x] <div class="mp-map map-readonly" id="map-inline-container" aria-label="Read-only map"></div> map is not showing , only on the preview
+- don´t alaways show ""Long days, big ambitions. Plan your next summit."" we need more phrases
 
-
-- [x] remove <button type="button" class="tp-action" data-bind="tp-action" hidden=""></button>
-
-- [x] Last Adventure redo: card now opens a SHARED right-panel trip-detail view (single source of truth `S.openTripDetail` / `S.buildTripDetailHtml` in `src/panels/_shared-panel.mjs`, CSS in `_panel-primitives.css`) reused by BOTH the Trip History panel and this widget. Clicking the Last Adventure card (and each history trip row/card) opens the same detail subpanel with a Share action.
-
-
-
-- [x] history "sheet-full-only" on condensed: fixed + regression-tested. The full-only section was already hidden by CSS (`.rail-sheet-wrapper.fullscreen .sheet-full-only { display:block }`); the condensed drawer now also makes its Recent Trip rows clickable (`trip-item-clickable`, keyboard-accessible) so details are reachable without expanding. `panel-content.tests.js` asserts the condensed digest contains NO full-only content (hero/toolbar/chips/grid/table).
-
-- [x] history full panel view toggle "pushed downwards": fixed. Toolbar children (search input, grid/table toggle, ⋯ overflow button) now share one 40px height and stay vertically centered (`.hist-toolbar .search-input-canonical`, `.hist-toolbar .panel-view-toggle`, `.hist-toolbar .panel-overflow-btn` in `HistoryPanel.css`).
-
-- [x] toolbar vertical centering + same height: all toolbar items are 40px, vertically centered (above). The "NaN" in the devtools paste was not reproducible in source or in the built output — every toolbar element is static HTML with no numeric interpolation; the height/alignment normalization was the actionable fix.
-
-- [x] NaN in toolbar: verified NOT in source or built `public/index.html` (only `isNaN(...)` guards exist). No `NaN` text node can be emitted by the toolbar builders. If a stray `NaN` still appears in the live app, it comes from a browser extension/devtools artifact — re-check after the toolbar height fix.
-
-- [x] `#hist-cat-chips` needs padding and better style: `.hist-filter-btn` was completely unstyled (no padding/background) — added pill styling (32px height, 14px padding, rounded, hover/focus-visible states) and `.hist-filters` padding in `HistoryPanel.css`.
-
-- [x] trip details not great / dummy data: replaced with the shared `S.buildTripDetailHtml(trip)` view that renders ONLY the fields present on the trip object (distance, elevation gain, duration, base weight, location, activity, crew, notes) — no hardcoded "Thru-hike completed…" filler, no fake 12h duration, no zero-filled stats. Visual stat cards + label/value rows, plus a 📤 Share action (Web Share API with clipboard fallback). PDF export intentionally deferred (follow-up).
-
-
-
-- [x] 📜Trip Timeline widget: YES, it is a real widget. `TripHistoryWidget.mjs` is imported by index-shell, mounted into the dashboard grid (`#slot-history`), registered in WidgetRegistry, and has its own mini-preview + empty state + i18n + "View all trips →" that opens the Trip History panel. Kept as-is.
-
-
-
-- [x] remove "Review gear check" + "Discard active trip" buttons: removed from `TripPrepWidget.mjs` (template + CSS + wiring + i18n key).
+- f not available , we shouldn´t show fake dta in this case <div class="wx-main">
+        <div class="wx-temp"><span data-bind="at-header-wx-temp">21</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">15</span>°C</span></div>
+        <div class="wx-desc" data-bind="at-header-wx-desc">Weather data unavailable</div>
+        <div class="wx-warn" id="at-hero-wx-warn"></div>
+      </div>
 

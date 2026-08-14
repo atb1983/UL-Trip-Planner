@@ -65,6 +65,28 @@
         "showReuseMessage": true,
         "clear": false
       }
-    }
+    },
+    {
+      "label": "Run Freebuff",
+      "type": "shell",
+      "command": "freebuff",
+      "problemMatcher": [],
+      "presentation": {
+          "reveal": "always",
+          "panel": "new",
+          "focus": true
+      }
+  },
+  {
+      "label": "Run OpenCode",
+      "type": "shell",
+      "command": "opencode",
+      "problemMatcher": [],
+      "presentation": {
+          "reveal": "always",
+          "panel": "new",
+          "focus": true
+      }
+  }
   ]
 }

@@ -400,6 +400,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
 
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
+      <div id="slot-journal" data-widget="Journal" class="grid-span-2" data-widget-cat="trips" data-widget-tint="cyan"></div>
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-pack-weight" data-widget="PackWeightSummary" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
@@ -436,7 +437,7 @@ var WIDGET_GRID_TEMPLATE = `
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
-  'slot-history',
+  'slot-history', 'slot-journal',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
@@ -455,10 +456,10 @@ var WIDGET_PLUGIN_MAP = {
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
-  // The Inspiration widget moved under the Discovery plugin (2026-08).
   'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
   'slot-history': 'history',
+  'slot-journal': 'journal',
   'slot-support': 'system',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'achievements',
@@ -482,6 +483,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Inspiration': 'discovery',
   'Tips': 'tips',
   'TripHistory': 'history',
+  'Journal': 'journal',
   'Support': 'system',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
@@ -509,6 +511,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'TripPrep': 'slot-trip-prep',
 
   'TripHistory': 'slot-history',
+  'Journal': 'slot-journal',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
   'GearPack': 'slot-gearpack',

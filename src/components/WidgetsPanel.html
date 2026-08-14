@@ -1018,6 +1018,8 @@
     vertical-align: middle;
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    width: 100%;
   }
 
   .wg-group-head td:hover {
@@ -1039,10 +1041,8 @@
     border-radius: 10px;
     min-width: 20px;
     text-align: center;
-    margin-left: auto;
     letter-spacing: 0;
     vertical-align: middle;
-    margin-right: 6px;
     flex-shrink: 0;
     box-sizing: border-box;
   }
@@ -1062,6 +1062,7 @@
     border: 1px solid rgba(6, 182, 212, 0.3);
     vertical-align: middle;
     line-height: 1;
+    flex-shrink: 0;
   }
 
   .wg-group-head:hover .wg-sec-chevron {
@@ -1107,6 +1108,7 @@
     align-items: center;
     justify-content: center;
     min-height: 220px;
+    grid-column: 1 / -1;
   }
 
   .wg-empty-icon {
@@ -2910,7 +2912,7 @@
           head.classList.toggle('collapsed');
           _collapsedGroups[groupCat] = head.classList.contains('collapsed');
           _saveCollapsePref();
-          var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
+          var rows = container.querySelectorAll('[data-group-row="' + groupCat + '"]');
           rows.forEach(function (row) { row.classList.toggle('hidden'); });
         });
         if (_collapsedGroups[groupCat]) head.classList.add('collapsed');
@@ -2954,7 +2956,7 @@
     function _applyCollapsedState(container) {
       Object.keys(_collapsedGroups).forEach(function (groupCat) {
         if (!_collapsedGroups[groupCat]) return;
-        var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
+        var rows = container.querySelectorAll('[data-group-row="' + groupCat + '"]');
         rows.forEach(function (row) { row.classList.add('hidden'); });
         var head = container.querySelector('.wg-group-head[data-group="' + groupCat + '"]');
         if (head) head.classList.add('collapsed');

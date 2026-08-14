@@ -28,6 +28,10 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
       return { ok: false, error: 'Captcha token is required. Please complete the human verification check.' };
     }
 
+    if (process.env.NODE_ENV !== 'production' && typeof token === 'string' && token.startsWith('XXXX.')) {
+      return { ok: true, skipped: true };
+    }
+
     try {
       const remoteIp = (req.headers['cf-connecting-ip'] || req.ip || req.connection?.remoteAddress || '').toString();
       const formBody = new URLSearchParams();

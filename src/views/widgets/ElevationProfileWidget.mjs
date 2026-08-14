@@ -143,7 +143,23 @@
     if (!slotEl) return;
 
     var routes = _loadRoutes();
-    var route = routes.length > 0 ? routes[0] : null;
+    var route = null;
+    var draft = props.draft || (typeof window !== 'undefined' && window.localStorage && (function () {
+      try {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    })());
+    var targetRouteId = props.routeId || (draft && draft.routeId);
+    if (targetRouteId && routes.length > 0) {
+      for (var r = 0; r < routes.length; r++) {
+        if (routes[r].id === targetRouteId || routes[r]._id === targetRouteId) {
+          route = routes[r];
+          break;
+        }
+      }
+    }
+    if (!route && routes.length > 0) route = routes[0];
 
     var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 

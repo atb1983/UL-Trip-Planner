@@ -101,18 +101,14 @@ async function handleFirstRun() {
   let hasCompletedWelcome = false;
   let signedInOnce = false;
   try {
-    // PR-N fix: the welcome-completion flag is scoped per signed-in
-    // account (window.getWelcomeSeenKey, defined in
-    // Onboarding_Welcome.html). Previously it was a browser-global key,
-    // so a NEW user registering on a browser where another account had
-    // completed the welcome (or imported gear) inherited 'true' and the
-    // dialog was silently skipped. Fall back to the legacy key only if
-    // the helper hasn't loaded yet (early boot / test envs).
+    const userEmail = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+      ? (window.__userIdentity.email || window.__userIdentity.username || '')
+      : '';
     const welcomeSeenKey = (typeof window.getWelcomeSeenKey === 'function')
       ? window.getWelcomeSeenKey()
-      : 'has_seen_welcome_message';
+      : (userEmail ? ('has_seen_welcome_message_' + String(userEmail).replace(/[^a-zA-Z0-9@._-]/g, '_')) : 'has_seen_welcome_message');
     hasCompletedWelcome = localStorage.getItem(welcomeSeenKey) === 'true';
-    signedInOnce = localStorage.getItem('td_signed_in_once') === 'true';
+    signedInOnce = (localStorage.getItem('td_signed_in_once') === 'true') || Boolean(userEmail);
   } catch (e) { /* localStorage may be unavailable */ }
 
   // Reusable helper: hide the boot loader once a branch decides not to
