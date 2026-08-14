@@ -78,6 +78,11 @@
     return Math.round(g) + ' g';
   }
 
+  function _fmtKg(g) {
+    if (g == null || isNaN(g)) return '--';
+    return (g / 1000).toFixed(1) + ' kg';
+  }
+
   function mountGearCategoryWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -85,9 +90,13 @@
     var items = _getItems();
     var packed = _getPacked();
 
-    // Categorize and compute weights
+    // Categorize and compute weights. The distribution is by TOTAL weight
+    // (carry + worn + consumables) so the shares always sum to 100% — the
+    // bar IS the percentage shown next to it (reskin: the old card showed
+    // packed-progress bars next to weight-share labels — two mismatched
+    // semantics that read as broken). Packed progress moved to a chip.
     var cats = {};
-    var totalCarry = 0;
+    var totalWeight = 0;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item) continue;
@@ -95,25 +104,18 @@
       if (!name) continue;
       var cat = item.category || 'Other';
       var wt = item.weight != null ? Number(item.weight) : 0;
-      var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
-      // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
-      // 2 = consumable (server normalizeSheetWeightType); isWorn/isConsumable
-      // booleans are the MissionPlanner plan shape. Map all so closet-worn
-      // and plan-worn items read as worn here instead of carry.
-      if (wtType === '1') wtType = 'worn';
-      else if (wtType === '2') wtType = 'consumable';
-      else if (!wtType && item.isWorn === true) wtType = 'worn';
-      else if (!wtType && item.isConsumable === true) wtType = 'consumable';
-
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, weight: 0 };
       cats[cat].total++;
       cats[cat].weight += wt;
-      if (wtType !== 'worn') totalCarry += wt;
+      totalWeight += wt;
       if (packed[name] === true) cats[cat].packed++;
     }
 
     var html = '<div class="gc-card">' +
-      '<div class="gc-head"><span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span></div>' +
+      '<div class="gc-head">' +
+        '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
+        '<span class="gc-total">' + _fmtKg(totalWeight) + '</span>' +
+      '</div>' +
       '<div class="gc-list">';
 
     var catNames = Object.keys(cats).sort(function (a, b) {
@@ -123,8 +125,7 @@
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
       var c = cats[cn];
-      var pct = c.total > 0 ? Math.round((c.packed / c.total) * 100) : 0;
-      var sharePct = totalCarry > 0 ? Math.round((c.weight / totalCarry) * 100) : 0;
+      var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
       var icon = CAT_ICONS[cn] || '📦';
       var color = CAT_COLORS[cn] || '#94a3b8';
       var done = c.packed === c.total && c.total > 0;
@@ -132,11 +133,11 @@
       html += '<div class="gc-row">' +
         '<div class="gc-row-meta">' +
           '<span class="gc-name"><span class="gc-icon">' + icon + '</span>' + _esc(cn) + '</span>' +
-          '<span class="gc-weight-share">' + _fmtWt(c.weight) + (sharePct > 0 ? ' · ' + sharePct + '%' : '') + '</span>' +
+          '<span class="gc-count-chip' + (done ? ' done' : '') + '">' + c.packed + '/' + c.total + (done ? ' &#10003;' : '') + '</span>' +
         '</div>' +
         '<div class="gc-bar-wrap">' +
-          '<div class="gc-bar"><div class="gc-fill" style="width:' + pct + '%;background:' + color + ';"></div></div>' +
-          '<span class="gc-count">' + c.packed + '/' + c.total + (done ? ' ✓' : '') + '</span>' +
+          '<div class="gc-bar"><div class="gc-fill" style="width:' + sharePct + '%;background:linear-gradient(90deg,' + color + ',' + color + 'cc);box-shadow:0 0 8px ' + color + '44;"></div></div>' +
+          '<span class="gc-weight-share">' + _fmtWt(c.weight) + (sharePct > 0 ? ' &middot; ' + sharePct + '%' : '') + '</span>' +
         '</div>' +
       '</div>';
     }
@@ -164,19 +165,21 @@
     style.id = 'gc-styles';
     style.textContent =
       '.gc-card { } ' +
-      '.gc-head { display:flex; align-items:center; margin-bottom:10px; } ' +
+      '.gc-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; } ' +
       '.gc-title { display:flex; align-items:center; gap:7px; font-family:Outfit,sans-serif; font-weight:800; font-size:10px; letter-spacing:1.2px; text-transform:uppercase; } ' +
       '.gc-emoji { font-size:14px; } ' +
+      '.gc-total { font-family:Outfit,sans-serif; font-weight:850; font-size:13px; color:var(--accent,#06b6d4); } ' +
       '.gc-list { display:flex; flex-direction:column; gap:9px; } ' +
       '.gc-row { display:flex; flex-direction:column; gap:4px; } ' +
       '.gc-row-meta { display:flex; align-items:center; justify-content:space-between; font-size:10px; } ' +
       '.gc-name { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--text-primary,#f8fafc); } ' +
       '.gc-icon { font-size:12px; } ' +
-      '.gc-weight-share { font-family:ui-monospace,monospace; font-size:9.5px; font-weight:600; color:var(--text-tertiary,#64748b); } ' +
-      '.gc-bar-wrap { display:flex; align-items:center; gap:8px; } ' +
-      '.gc-bar { flex:1; height:5px; background:rgba(255,255,255,0.03); border-radius:99px; position:relative; overflow:hidden; } ' +
+      '.gc-count-chip { font-size:8.5px; font-weight:800; letter-spacing:0.3px; color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.06); padding:1px 7px; border-radius:99px; } ' +
+      '.gc-count-chip.done { color:var(--success,#10b981); background:rgba(16,185,129,0.10); border-color:rgba(16,185,129,0.22); } ' +
+      '.gc-bar-wrap { display:flex; align-items:center; gap:10px; } ' +
+      '.gc-bar { flex:1; height:6px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; } ' +
       '.gc-fill { position:absolute; left:0; top:0; height:100%; border-radius:99px; transition:width 0.4s ease; } ' +
-      '.gc-count { font-size:9px; font-weight:700; color:var(--text-tertiary,#64748b); width:34px; text-align:right; flex-shrink:0; } ';
+      '.gc-weight-share { font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; color:var(--text-secondary,#94a3b8); flex-shrink:0; min-width:70px; text-align:right; } ';
 
     document.head.appendChild(style);
   }
