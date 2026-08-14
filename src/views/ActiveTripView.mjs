@@ -528,6 +528,23 @@ function atDeriveTripState() {
   if (!tdTripConfirmState) {
     tdTripConfirmState = atLoadConfirmState();
   }
+  var draft = atReadTripDraft();
+  if (draft && tdTripConfirmState && tdTripConfirmState.tripState === 'complete') {
+    // A fresh draft exists (new trip created after completing a prior one) —
+    // reset the confirm state machine and clear stale completed flags.
+    tdTripConfirmState.tripState = 'pre-deploy';
+    tdTripConfirmState.weatherConfirmed = false;
+    tdTripConfirmState.packedComplete = false;
+    atSaveConfirmState();
+    try {
+      window.isMissionCompleted = false;
+      if (window.localStorage) {
+        window.localStorage.removeItem('is_mission_completed');
+        window.localStorage.removeItem('mission_completed_at');
+      }
+    } catch (_) {}
+    return 'pre-deploy';
+  }
   if (tdTripConfirmState && tdTripConfirmState.tripState) {
     return tdTripConfirmState.tripState;
   }
@@ -535,11 +552,12 @@ function atDeriveTripState() {
   try {
     var isComplete = window.isMissionCompleted === true;
     var completedAt = window.localStorage && window.localStorage.getItem('mission_completed_at');
-    if (isComplete || completedAt) return 'complete';
+    if ((isComplete || completedAt) && !draft) return 'complete';
     var isLocked = window.isMissionLocked === true;
     var deployedAt = window.localStorage && window.localStorage.getItem('mission_deployed_at');
     if (isLocked || deployedAt) return 'active';
   } catch (_) {}
+  if (!tdTripConfirmState) tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
   tdTripConfirmState.tripState = 'pre-deploy';
   atSaveConfirmState();
   return 'pre-deploy';
@@ -3806,6 +3824,10 @@ function atClearActiveTripState(keepConfirmState) {
     if (keepConfirmState) {
       var i = keys.indexOf(AT_CONFIRM_STATE_KEY);
       if (i !== -1) keys.splice(i, 1);
+    } else {
+      tdTripConfirmState = null;
+      window.isMissionCompleted = false;
+      window.isMissionLocked = false;
     }
     for (var ki = 0; ki < keys.length; ki++) {
       try { window.localStorage.removeItem(keys[ki]); } catch (_) {}

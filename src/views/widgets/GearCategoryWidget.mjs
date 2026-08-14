@@ -13,64 +13,49 @@
 
   function _getItems() {
     try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
         return window.lastApiResult.totalList.slice();
+      }
+    } catch (_) {}
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length > 0) return all.slice();
+      }
+    } catch (_) {}
+    try {
+      var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+      if (raw) {
+        var closet = JSON.parse(raw);
+        if (Array.isArray(closet) && closet.length > 0) return closet;
       }
     } catch (_) {}
     return [];
   }
 
-  function _getPacked() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
-      if (raw !== null && raw !== undefined) {
-        var packedLive = JSON.parse(raw);
-        // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw
-        // array; JSON.stringify drops string-keyed props). Normalize to
-        // {name:true} so renders + toggles behave; next toggle writes an object.
-        if (Array.isArray(packedLive)) {
-          var packedLiveMap = {};
-          for (var pli = 0; pli < packedLive.length; pli++) {
-            if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
-          }
-          return packedLiveMap;
-        }
-        if (packedLive && typeof packedLive === 'object') return packedLive;
-      }
-    } catch (_) {}
-    try {
-      if (window.lastApiResult && typeof window.lastApiResult.getPackedItems === 'function') {
-        var packedFnResult = window.lastApiResult.getPackedItems();
-        if (packedFnResult && typeof packedFnResult === 'object') return packedFnResult;
-      }
-    } catch (_) {}
-    try {
-      if (window.lastApiResult && window.lastApiResult.packedItems) {
-        var packedList = window.lastApiResult.packedItems;
-        if (Array.isArray(packedList)) {
-          var packedLookup = {};
-          for (var pki = 0; pki < packedList.length; pki++) {
-            if (packedList[pki]) packedLookup[packedList[pki]] = true;
-          }
-          return packedLookup;
-        }
-        if (packedList && typeof packedList === 'object') return packedList;
-      }
-    } catch (_) {}
-    return {};
+  function _normalizeCat(c) {
+    var raw = String(c || '').trim();
+    if (/^cloth/i.test(raw)) return 'Clothing';
+    if (/^comp/i.test(raw) || /^dog/i.test(raw) || /^pet/i.test(raw)) return 'Companion';
+    if (/^shelter/i.test(raw) || /^tent/i.test(raw)) return 'Shelter';
+    if (/^sleep/i.test(raw)) return 'Sleep';
+    if (/^cook/i.test(raw) || /^nutr/i.test(raw) || /^food/i.test(raw) || /^hydr/i.test(raw)) return 'Cook & Hydration';
+    if (/^essent/i.test(raw) || /^gear/i.test(raw) || /^med/i.test(raw)) return 'Essentials';
+    if (/^other/i.test(raw)) return 'Other';
+    return raw.split(' ')[0] || 'Other';
   }
 
   var CAT_ICONS = {
-    Clothing: '🧥', Companion: '🐕', Sleep: '🛌',
-    Nutrition: '🍳', Essentials: '🧭', Other: '📦'
+    'Clothing': '🧥', 'Companion': '🐕', 'Sleep': '🛌', 'Shelter': '⛺',
+    'Cook & Hydration': '🍳', 'Cook': '🍳', 'Nutrition': '🍳', 'Essentials': '🧰', 'Other': '📦'
   };
 
   var CAT_COLORS = {
-    Clothing: '#38bdf8', Companion: '#f97316', Sleep: '#a78bfa',
-    Nutrition: '#10b981', Essentials: '#f59e0b', Other: '#94a3b8'
+    'Clothing': '#38bdf8', 'Companion': '#52d399', 'Sleep': '#a78bfa', 'Shelter': '#60a5fa',
+    'Cook & Hydration': '#f472b6', 'Cook': '#f472b6', 'Nutrition': '#f472b6', 'Essentials': '#f59e0b', 'Other': '#94a3b8'
   };
 
-  var CAT_ORDER = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
+  var CAT_ORDER = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Cook', 'Nutrition', 'Essentials', 'Other'];
 
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
@@ -102,7 +87,7 @@
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      var cat = item.category || 'Other';
+      var cat = _normalizeCat(item.category || 'Other');
       var wt = item.weight != null ? Number(item.weight) : 0;
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, weight: 0 };
       cats[cat].total++;

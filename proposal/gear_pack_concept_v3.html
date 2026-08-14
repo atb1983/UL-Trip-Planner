@@ -349,7 +349,36 @@
     .gp-picker.flip-up { transform: translateY(-100%) translateY(-18px); }
 
     /* ── Bidirectional category highlight ──────────── */
-    .cat-summary .cs-row.highlighted { background: rgba(6,182,212,0.10); transform: translateX(2px); }
+    .cat-summary .cs-row.highlighted {
+      background: rgba(6,182,212,0.10);
+      transform: translateX(3px);
+      box-shadow: 0 0 16px rgba(6,182,212,0.18), inset 0 0 0 1px rgba(6,182,212,0.25);
+    }
+    .gear-group.group-highlight {
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 24px rgba(6,182,212,0.25), inset 0 0 0 1px rgba(6,182,212,0.3);
+      border-radius: var(--radius-sm);
+      background: rgba(6,182,212,0.04);
+      animation: groupGlow 1.2s ease-in-out infinite;
+    }
+    .gear-group.group-highlight .group-header {
+      background: rgba(6,182,212,0.08);
+    }
+    @keyframes catPulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(6,182,212,0.15); }
+      50% { box-shadow: 0 0 24px rgba(6,182,212,0.35); }
+    }
+    @keyframes groupGlow {
+      0%, 100% { box-shadow: 0 0 16px rgba(6,182,212,0.2), inset 0 0 0 1px rgba(6,182,212,0.25); }
+      50% { box-shadow: 0 0 32px rgba(6,182,212,0.45), inset 0 0 0 1px rgba(6,182,212,0.45); }
+    }
+    @keyframes ghostPulse {
+      0%, 100% { border-color: rgba(168,85,247,0.35); box-shadow: 0 0 8px rgba(168,85,247,0.08); }
+      50% { border-color: rgba(168,85,247,0.55); box-shadow: 0 0 16px rgba(168,85,247,0.2); }
+    }
+    .cat-summary .cs-row.highlighted {
+      animation: catPulse 1.6s ease-in-out infinite;
+    }
 
     /* ── Quick Add Search ─────────────────────────── */
     .quick-add-bar {
@@ -818,10 +847,108 @@
       font-size: 10px;
       color: var(--text-tertiary);
       flex-shrink: 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.15);
+      cursor: pointer;
+      transition: all 0.15s;
+      padding-bottom: 1px;
+    }
+    .gear-item .weight:hover {
+      border-bottom-color: var(--accent);
+      color: var(--text);
     }
     .gear-item.is-worn .weight {
       color: #94a3b8;
     }
+
+    /* Canonical inline weight picker popover */
+    .gp-weight-popover {
+      position: fixed;
+      z-index: 2000;
+      background: #131d2f;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 20px 48px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.06);
+      width: 260px;
+    }
+    .gp-weight-popover .gwp-display {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .gp-weight-popover .gwp-value {
+      font-family: 'Outfit', 'Inter', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff 0%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .gp-weight-popover .gwp-unit {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    .gp-weight-popover .gwp-slider {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.08);
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .gp-weight-popover .gwp-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(245,158,11,0.3);
+      border: 2px solid #fff;
+    }
+    .gp-weight-popover .gwp-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(245,158,11,0.3);
+      border: 2px solid #fff;
+    }
+    .gp-weight-popover .gwp-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+    .gp-weight-popover .gwp-btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .gp-weight-popover .gwp-cancel {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.1);
+      color: var(--text-secondary);
+    }
+    .gp-weight-popover .gwp-cancel:hover { background: rgba(255,255,255,0.11); color: var(--text); }
+    .gp-weight-popover .gwp-confirm {
+      background: rgba(6,182,212,0.15);
+      border-color: rgba(6,182,212,0.35);
+      color: var(--accent);
+    }
+    .gp-weight-popover .gwp-confirm:hover { background: rgba(6,182,212,0.28); }
 
     /* Badge */
     .badge {
@@ -841,7 +968,7 @@
     .gear-group .gear-item.tier-must:hover { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.45); }
     .gear-group .gear-item.tier-rec { background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.25); border-radius: var(--radius-sm); }
     .gear-group .gear-item.tier-rec:hover { background: rgba(245,158,11,0.10); border-color: rgba(245,158,11,0.45); }
-    .gear-group .gear-item.tier-missing { background: rgba(168,85,247,0.06); border: 1px dashed rgba(168,85,247,0.35); border-radius: var(--radius-sm); }
+    .gear-group .gear-item.tier-missing { background: rgba(168,85,247,0.06); border: 1px dashed rgba(168,85,247,0.35); border-radius: var(--radius-sm); animation: ghostPulse 2.5s ease-in-out infinite; }
     .gear-group .gear-item.tier-missing:hover { background: rgba(168,85,247,0.12); border-color: rgba(168,85,247,0.55); }
 
     /* NOT-IN-CLOSET rows: static worn hint only; Swap / Add to Closet live
@@ -1267,17 +1394,17 @@
     .wr.total .wv { color: #34d399; font-size: 14px; font-weight: 800; text-shadow: 0 0 10px rgba(16,185,129,0.3); }
 
     .wr.target {
-      padding: 8px 10px;
+      padding: 10px;
       margin-top: 8px;
       background: rgba(255,255,255,0.03);
       border: 1px solid rgba(255,255,255,0.08);
       border-radius: 10px;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
     }
-    .wr.target .wl { color: var(--text-tertiary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+    .wr.target .wl { color: var(--text-tertiary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3; }
     .wr.target .wv {
-      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
-      letter-spacing: 0.3px; text-transform: uppercase;
+      font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 6px;
+      letter-spacing: 0.3px; text-transform: uppercase; align-self: flex-start;
     }
     .wr.target .wv.under {
       color: #34d399; background: rgba(16,185,129,0.15);
@@ -1317,7 +1444,19 @@
     .weight-scale .fill-worn {
       height: 100%;
       background: linear-gradient(90deg, #64748b, #94a3b8);
-      transition: width 0.3s ease;
+      transition: width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .weight-scale.celebrate {
+      animation: scaleCelebrate 0.6s ease-out;
+    }
+    .weight-scale.celebrate .fill-base {
+      box-shadow: 0 0 18px rgba(16,185,129,0.6);
+    }
+    @keyframes scaleCelebrate {
+      0% { transform: scaleY(1); }
+      30% { transform: scaleY(1.8); }
+      60% { transform: scaleY(0.9); }
+      100% { transform: scaleY(1); }
     }
     .weight-scale .target-pin {
       position: absolute;
@@ -2959,10 +3098,12 @@
     }
 
     // Dynamic recalculation helper for each scenario
+    var bpwTargetState = {};
     function updateScenarioCounts(scenarioEl) {
       if (!scenarioEl) return;
       var isScenarioA = scenarioEl.id === 'scenarioA';
       var suffix = isScenarioA ? 'A' : 'B';
+      var prevUnder = bpwTargetState[suffix];
 
       var badge = document.getElementById('packedBadge' + suffix) || scenarioEl.querySelector('.packed-badge');
       var progressFill = document.getElementById('progressFill' + suffix) || scenarioEl.querySelector('.progress-section .fill');
@@ -3034,6 +3175,18 @@
           targetBadge.className = 'wv over';
           targetBadge.textContent = '▲ +' + (diffG / 1000).toFixed(1) + ' kg over · Heavy';
         }
+        var isUnder = diffG <= 0;
+        if (prevUnder !== undefined && !prevUnder && isUnder) {
+          var scale = scenarioEl.querySelector('.weight-scale');
+          if (scale) {
+            scale.classList.remove('celebrate');
+            void scale.offsetWidth; // reflow
+            scale.classList.add('celebrate');
+            setTimeout(function() { scale.classList.remove('celebrate'); }, 700);
+          }
+          showToast('🎯 BPW under 4.5 kg — Dialed!');
+        }
+        bpwTargetState[suffix] = isUnder;
       }
 
       // Update multi-segment stacked scale bar (0 to 9kg scale)
@@ -3350,6 +3503,11 @@
       }
       var modal = document.getElementById('swapModal');
       if (modal && modal.classList.contains('active')) closeSwapModal();
+      var gwp = document.getElementById('gwpOverlay');
+      if (gwp && gwp.classList.contains('active')) {
+        gwp.classList.remove('active');
+        return;
+      }
     });
 
     document.querySelectorAll('.scenario-wrapper').forEach(function(scenarioEl) {
@@ -3654,38 +3812,62 @@
     });
 
     // Bidirectional category highlight: group header ↔ side panel row.
+    function highlightCategory(cat, scenario, duration) {
+      if (!cat || !scenario) return;
+      var summaryRow = scenario.querySelector('.cat-summary [data-cat-row="' + cat + '"]');
+      var targetGroup = scenario.querySelector('.gear-group[data-subcat="' + cat + '"]') || scenario.querySelector('.gear-group[data-cat="' + cat + '"]');
+      if (summaryRow) {
+        document.querySelectorAll('.cat-summary .cs-row.highlighted').forEach(function (r) { r.classList.remove('highlighted'); });
+        summaryRow.classList.add('highlighted');
+        summaryRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (targetGroup) {
+        document.querySelectorAll('.gear-group.group-highlight').forEach(function (g) { g.classList.remove('group-highlight'); });
+        targetGroup.classList.add('group-highlight');
+        targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (duration && duration > 0) {
+        setTimeout(function () {
+          if (summaryRow) summaryRow.classList.remove('highlighted');
+          if (targetGroup) targetGroup.classList.remove('group-highlight');
+        }, duration);
+      }
+    }
+    function clearCategoryHighlight(scenario) {
+      if (!scenario) return;
+      scenario.querySelectorAll('.cat-summary .cs-row.highlighted').forEach(function (r) { r.classList.remove('highlighted'); });
+      scenario.querySelectorAll('.gear-group.group-highlight').forEach(function (g) { g.classList.remove('group-highlight'); });
+    }
     document.querySelectorAll('.group-header').forEach(function (header) {
+      var group = header.closest('.gear-group');
+      if (!group) return;
+      var cat = group.getAttribute('data-subcat') || group.getAttribute('data-cat');
+      var scenario = group.closest('.scenario-wrapper');
+      header.addEventListener('mouseenter', function () { highlightCategory(cat, scenario, 0); });
+      header.addEventListener('mouseleave', function () { clearCategoryHighlight(scenario); });
       header.addEventListener('click', function (e) {
         if (e.target.closest('.pack-btn') || e.target.closest('.add-icon')) return;
-        var group = header.closest('.gear-group');
-        if (!group) return;
-        var cat = group.getAttribute('data-subcat') || group.getAttribute('data-cat');
-        if (!cat) return;
-        var scenario = group.closest('.scenario-wrapper');
-        if (!scenario) return;
-        var summaryRow = scenario.querySelector('.cat-summary [data-cat-row="' + cat + '"]');
-        if (summaryRow) {
-          document.querySelectorAll('.cat-summary .cs-row.highlighted').forEach(function (r) { r.classList.remove('highlighted'); });
-          summaryRow.classList.add('highlighted');
-          summaryRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
+        highlightCategory(cat, scenario, 1500);
       });
     });
     document.querySelectorAll('.cat-summary').forEach(function (summary) {
+      var scenario = summary.closest('.scenario-wrapper');
+      summary.addEventListener('mouseover', function (e) {
+        var row = e.target.closest('.cs-row');
+        if (!row) return;
+        var cat = row.getAttribute('data-cat-row');
+        highlightCategory(cat, scenario, 0);
+      });
+      summary.addEventListener('mouseout', function (e) {
+        var row = e.target.closest('.cs-row');
+        if (!row) return;
+        clearCategoryHighlight(scenario);
+      });
       summary.addEventListener('click', function (e) {
         var row = e.target.closest('.cs-row');
         if (!row) return;
         var cat = row.getAttribute('data-cat-row');
-        if (!cat) return;
-        var scenario = row.closest('.scenario-wrapper');
-        if (!scenario) return;
-        document.querySelectorAll('.gear-group.group-highlight').forEach(function (g) { g.classList.remove('group-highlight'); });
-        var targetGroup = scenario.querySelector('.gear-group[data-subcat="' + cat + '"]') || scenario.querySelector('.gear-group[data-cat="' + cat + '"]');
-        if (targetGroup) {
-          targetGroup.classList.add('group-highlight');
-          targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(function() { targetGroup.classList.remove('group-highlight'); }, 1200);
-        }
+        highlightCategory(cat, scenario, 1500);
       });
     });
 
@@ -4341,6 +4523,72 @@
     updateScenarioCounts(document.getElementById('scenarioA'));
     updateScenarioCounts(document.getElementById('scenarioB'));
   })();
+
+  // Canonical inline weight picker: shared popover that mounts TripWeightPicker
+  // when a .weight cell is clicked. The picker uses 'g' mode (0–10000 g range)
+  // and follows the user's preference for g/oz display.
+  var gwpOverlay = document.createElement('div');
+  gwpOverlay.id = 'gwpOverlay';
+  gwpOverlay.className = 'confirm-overlay';
+  gwpOverlay.innerHTML = '<div class="gp-weight-popover" id="gwpPopover"></div>';
+  document.body.appendChild(gwpOverlay);
+
+  function openWeightPicker(wtEl, initialGrams) {
+    var popover = document.getElementById('gwpPopover');
+    if (!popover) return;
+    var rect = wtEl.getBoundingClientRect();
+    var left = Math.min(rect.left, window.innerWidth - 280);
+    var top = Math.min(rect.bottom + 6, window.innerHeight - 220);
+    popover.style.left = left + 'px';
+    popover.style.top = top + 'px';
+    popover.innerHTML = '<div class="gwp-display"><span class="gwp-value" id="gwpVal">' + (initialGrams >= 1000 ? (initialGrams/1000).toFixed(2) + ' kg' : initialGrams + ' g') + '</span><span class="gwp-unit" id="gwpUnit">g</span></div><input type="range" class="gwp-slider" id="gwpSlider" min="0" max="10000" step="1" value="' + initialGrams + '" aria-label="Item weight"><div class="gwp-footer"><button type="button" class="gwp-btn gwp-cancel" id="gwpCancel">Cancel</button><button type="button" class="gwp-btn gwp-confirm" id="gwpConfirm">Confirm</button></div>';
+    gwpOverlay.classList.add('active');
+    var slider = document.getElementById('gwpSlider');
+    var valEl = document.getElementById('gwpVal');
+    var unitEl = document.getElementById('gwpUnit');
+    var activeWtEl = wtEl;
+    function syncGwp() {
+      var v = parseInt(slider.value, 10);
+      if (valEl) valEl.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
+    }
+    if (slider) slider.addEventListener('input', syncGwp);
+    function confirmGwp() {
+      var v = parseInt(slider.value, 10);
+      if (activeWtEl) {
+        activeWtEl.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
+        var item = activeWtEl.closest('.gear-item');
+        if (item) {
+          var scenario = item.closest('.scenario-wrapper');
+          if (scenario) updateScenarioCounts(scenario);
+        }
+      }
+      closeWeightPicker();
+    }
+    function cancelGwp() { closeWeightPicker(); }
+    function closeWeightPicker() {
+      gwpOverlay.classList.remove('active');
+      if (slider) slider.removeEventListener('input', syncGwp);
+      var cancelBtn = document.getElementById('gwpCancel');
+      var confirmBtn = document.getElementById('gwpConfirm');
+      if (cancelBtn) cancelBtn.removeEventListener('click', cancelGwp);
+      if (confirmBtn) confirmBtn.removeEventListener('click', confirmGwp);
+    }
+    var cancelBtn = document.getElementById('gwpCancel');
+    var confirmBtn = document.getElementById('gwpConfirm');
+    if (cancelBtn) cancelBtn.addEventListener('click', cancelGwp);
+    if (confirmBtn) confirmBtn.addEventListener('click', confirmGwp);
+    gwpOverlay.addEventListener('click', function (e) { if (e.target === gwpOverlay) cancelGwp(); });
+    if (slider) slider.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var wtEl = e.target.closest('.gear-item .weight');
+    if (wtEl && !e.target.closest('.gp-weight-popover') && !e.target.closest('#gwpOverlay')) {
+      e.stopPropagation();
+      var g = parseGrams(wtEl.textContent.trim());
+      openWeightPicker(wtEl, g > 0 ? g : 0);
+    }
+  });
 </script>
 
 </body>

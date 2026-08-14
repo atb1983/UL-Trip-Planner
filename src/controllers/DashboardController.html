@@ -1075,10 +1075,18 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       }
     }, 200);
 
-      // New calculations clear any existing deployment locks
+      // New calculations clear any existing deployment locks and completed state
       window.isMissionLocked = false;
+      window.isMissionCompleted = false;
       localStorage.removeItem('is_mission_locked');
+      localStorage.removeItem('is_mission_completed');
+      localStorage.removeItem('mission_deployed_at');
+      localStorage.removeItem('mission_completed_at');
       localStorage.removeItem('journal_draft'); // New plan, new journal
+      localStorage.removeItem('td_active_trip_confirm_state');
+      if (typeof window.atClearActiveTripState === 'function') {
+        try { window.atClearActiveTripState(false); } catch (_) {}
+      }
       window.completedTabConfettiFired = false; // Reset confetti flag
       window.missionReadyToastFired = false; // Reset introductory gear dialog flag
   } else {
