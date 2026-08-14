@@ -31,9 +31,13 @@
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">Current</div>
             <div class="ltm-compare-value" id="tuner-current-item">—</div>
+            <div class="ltm-compare-meta" id="tuner-current-meta"></div>
           </div>
         </div>
-        <div class="ltm-compare-arrow">→</div>
+        <div class="ltm-compare-mid">
+          <div class="ltm-compare-arrow">→</div>
+          <div class="ltm-compare-delta" id="tuner-compare-delta" style="display: none;"></div>
+        </div>
         <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
           <div style="position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 10;">
             <span class="ltm-block-edit ltm-pencil-icon" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event, 'tuner-new-preview')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editGearElement(document.getElementById('tuner-new-preview').textContent,event,'tuner-new-preview')}" title="Edit new override item" role="button" tabindex="0" aria-label="Edit new override item">✏️</span>
@@ -48,6 +52,7 @@
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">New Override</div>
             <div class="ltm-compare-value ltm-compare-value-new" id="tuner-new-preview">—</div>
+            <div class="ltm-compare-meta" id="tuner-new-meta"></div>
           </div>
         </div>
       </div>
@@ -385,6 +390,16 @@
       const currentBrand = enrichedCurrent.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${enrichedCurrent.brand}</span>` : '';
       curEl.setAttribute('data-raw-val', currentItem || '');
       curEl.innerHTML = `${currentBrand}${enrichedCurrent.name}`;
+
+      const curMetaEl = document.getElementById('tuner-current-meta');
+      if (curMetaEl) {
+        var curParts = [];
+        if (enrichedCurrent.weight && enrichedCurrent.weight < 999999) curParts.push(enrichedCurrent.weight + ' g');
+        if (enrichedCurrent.category) curParts.push(enrichedCurrent.category);
+        if (enrichedCurrent.tempRange) curParts.push(enrichedCurrent.tempRange);
+        curMetaEl.textContent = curParts.join(' · ');
+        curMetaEl.setAttribute('data-weight', enrichedCurrent.weight < 999999 ? enrichedCurrent.weight : '');
+      }
     }
 
     document.getElementById('tuner-search-input').value = '';
@@ -454,10 +469,14 @@
 
   function updateNewPreview(val) {
     const el = document.getElementById('tuner-new-preview');
+    const metaEl = document.getElementById('tuner-new-meta');
+    const deltaEl = document.getElementById('tuner-compare-delta');
     el.setAttribute('data-raw-val', val || '');
     if (!val || val === '—' || val === '-') {
       el.innerHTML = val || '—';
       document.getElementById('tuner-new-preview-icon').textContent = '';
+      if (metaEl) metaEl.textContent = '';
+      if (deltaEl) deltaEl.style.display = 'none';
       return;
     }
     const enriched = enrichItem(val);
@@ -465,6 +484,39 @@
     el.innerHTML = `${brandSpan}${enriched.name}`;
     const iconFn = window.globalGetGearIcon || (() => '');
     document.getElementById('tuner-new-preview-icon').textContent = enriched.icon || iconFn(val, currentLogicType);
+
+    if (metaEl) {
+      var newParts = [];
+      if (enriched.weight && enriched.weight < 999999) newParts.push(enriched.weight + ' g');
+      if (enriched.category) newParts.push(enriched.category);
+      if (enriched.tempRange) newParts.push(enriched.tempRange);
+      metaEl.textContent = newParts.join(' · ');
+    }
+
+    if (deltaEl) {
+      const curMetaEl = document.getElementById('tuner-current-meta');
+      const curWt = curMetaEl ? parseFloat(curMetaEl.getAttribute('data-weight') || '') : null;
+      if (curWt != null && !isNaN(curWt) && enriched.weight && enriched.weight < 999999) {
+        const diff = enriched.weight - curWt;
+        const absDiff = Math.abs(diff);
+        const diffStr = absDiff >= 1000 ? (absDiff / 1000).toFixed(2) + ' kg' : Math.round(absDiff) + ' g';
+        if (diff < 0) {
+          deltaEl.textContent = '−' + diffStr + ' saved';
+          deltaEl.className = 'ltm-compare-delta saved';
+          deltaEl.style.display = 'inline-block';
+        } else if (diff > 0) {
+          deltaEl.textContent = '+' + diffStr + ' heavier';
+          deltaEl.className = 'ltm-compare-delta heavier';
+          deltaEl.style.display = 'inline-block';
+        } else {
+          deltaEl.textContent = '±0 g';
+          deltaEl.className = 'ltm-compare-delta';
+          deltaEl.style.display = 'inline-block';
+        }
+      } else {
+        deltaEl.style.display = 'none';
+      }
+    }
   }
 
   function calculateRelevanceScore(item) {
@@ -1126,31 +1178,32 @@
 
   /* ── Compare Row ── */
   .ltm-compare-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-shrink: 0;
   }
 
   .ltm-compare-block {
-    flex: 1;
     border-radius: 12px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
+    overflow: hidden;
   }
   .ltm-compare-icon {
-    font-size: 26px;
+    font-size: 24px;
     line-height: 1;
     margin-bottom: 2px;
-    min-height: 28px;
+    min-height: 26px;
   }
-  .ltm-compare-text { min-width: 0; width: 100%; }
+  .ltm-compare-text { min-width: 0; width: 100%; overflow: hidden; }
 
   .ltm-compare-current {
     background: rgba(255, 255, 255, 0.03);
@@ -1162,31 +1215,71 @@
   }
 
   .ltm-compare-label {
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 1px;
     color: var(--text-tertiary);
-    margin-bottom: 3px;
+    margin-bottom: 2px;
   }
 
   .ltm-compare-value {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    display: block;
+    width: 100%;
   }
 
   .ltm-compare-value-new {
     color: var(--accent);
   }
 
+  .ltm-compare-meta {
+    font-size: 9.5px;
+    color: var(--text-tertiary, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+    font-family: ui-monospace, monospace;
+    font-weight: 600;
+  }
+
+  .ltm-compare-mid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
   .ltm-compare-arrow {
-    font-size: 18px;
+    font-size: 16px;
     color: var(--text-tertiary);
     flex-shrink: 0;
+  }
+
+  .ltm-compare-delta {
+    font-size: 9px;
+    font-weight: 800;
+    font-family: ui-monospace, monospace;
+    padding: 2px 6px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .ltm-compare-delta.saved {
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+  }
+  .ltm-compare-delta.heavier {
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
   }
 
   .ltm-pencil-icon:hover,

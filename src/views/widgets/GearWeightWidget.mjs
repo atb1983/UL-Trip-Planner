@@ -174,7 +174,10 @@
     var targetUl = 4500; // 4.5 kg UL Base Pack Weight target
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
-    var pct = Math.min(100, Math.round((carryWt / 8000) * 100));
+    var maxScaleG = 9000;
+    var basePct = Math.min(100, Math.round((carryWt / maxScaleG) * 100));
+    var consPct = Math.min(100, Math.round((consWt / maxScaleG) * 100));
+    var wornPct = Math.min(100, Math.round((wornWt / maxScaleG) * 100));
 
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
@@ -186,27 +189,55 @@
       // NOT-IN-CLOSET recommendation exist only in the pack, not the closet.
       _ghostWarnHtml(items, packed) +
 
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:var(--accent,#06b6d4);"></span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:var(--warning,#f59e0b);"></span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#94a3b8;"></span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
-      '<div class="gw-row gw-total"><span class="gw-lbl"><span class="gw-dot" style="background:var(--success,#10b981);"></span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#06b6d4;color:#06b6d4;"></span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#f59e0b;color:#f59e0b;"></span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#94a3b8;color:#94a3b8;"></span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
+      '<div class="gw-row gw-total"><span class="gw-lbl"><span class="gw-dot" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
 
       '<div class="gw-row gw-target">' +
         '<span class="gw-lbl">&#127919; UL Target (BPW &le; 4.5 kg)</span>' +
         '<span class="gw-val' + (over ? ' gw-over' : ' gw-under') + '">' +
-          (over ? '+' + _fmtKg(delta) + ' over' : '-' + _fmtKg(Math.abs(delta)) + ' under (Dialed)') +
+          (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed') +
         '</span>' +
       '</div>' +
 
-      '<div class="gw-scale"><div class="gw-scale-fill" style="width:' + pct + '%;"></div></div>' +
-      '<div class="gw-labels"><span>0 kg</span><span style="color:var(--success);">' + (carryWt > 0 ? (carryWt/1000).toFixed(1) : '3.4') + ' (BPW)</span><span style="color:var(--warning);">4.5 (UL Target)</span><span style="color:var(--critical);">8+ kg</span></div>';
+      '<div class="gw-scale" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">' +
+        '<div class="gw-scale-base" style="width:' + basePct + '%;"></div>' +
+        '<div class="gw-scale-cons" style="width:' + consPct + '%;"></div>' +
+        '<div class="gw-scale-worn" style="width:' + wornPct + '%;"></div>' +
+        '<div class="gw-target-pin" style="left:50%;" title="4.5 kg UL Limit"></div>' +
+      '</div>' +
+      '<div class="gw-labels"><span>0 kg</span><span style="color:#06b6d4;">' + (carryWt > 0 ? (carryWt/1000).toFixed(1) + ' BPW' : 'BPW') + '</span><span style="color:#f43f5e;">4.5 UL Target</span><span>9.0 kg</span></div>';
 
-    // Optimization tip
-    if (over && carryWt > 0) {
-      html += '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over UL target.</strong> Review your carry items — every gram counts on long approaches.</span></div>';
-    } else if (carryWt > 0) {
-      html += '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--accent,#06b6d4);">UL Dialed:</strong> Base pack weight is within target. High mobility secured.</span></div>';
+    // Dynamic optimization tip: re-evaluates specific pack composition
+    var tipHtml = '';
+    if (carryWt === 0) {
+      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Pack is empty.</strong> Mark items as packed to evaluate base weight against the 4.5 kg UL target.</span></div>';
+    } else if (over) {
+      // Find the heaviest carried item to suggest optimization
+      var heaviest = null;
+      for (var hi = 0; hi < items.length; hi++) {
+        var hItem = items[hi];
+        if (!hItem) continue;
+        var hName = hItem.name || hItem.item || '';
+        if (packed[hName] !== true) continue;
+        var hType = (hItem.weightType || hItem.markedAsWeightType || '').toString().toLowerCase();
+        if (hType === '1' || hType === 'worn' || (wornState[hName] === true) || hItem.isWorn === true) continue;
+        if (hType === '2' || hType === 'consumable' || hItem.isConsumable === true) continue;
+        var hWt = hItem.weight != null ? Number(hItem.weight) : 0;
+        if (!heaviest || hWt > heaviest.wt) {
+          heaviest = { name: hName, wt: hWt };
+        }
+      }
+      if (heaviest && heaviest.wt >= 400) {
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over UL target (+ ' + _fmtKg(delta) + ').</strong> Heaviest carry: <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
+      } else {
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over UL target (+ ' + _fmtKg(delta) + ').</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
+      }
+    } else {
+      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--accent,#06b6d4);">UL Dialed (' + _fmtKg(carryWt) + ' BPW):</strong> ' + _fmtKg(Math.abs(delta)) + ' under the 4.5 kg threshold. High mobility secured.</span></div>';
     }
+    html += tipHtml;
 
     html += '</div>';
 
@@ -222,27 +253,31 @@
     var style = document.createElement('style');
     style.id = 'gw-styles';
     style.textContent =
-      '.gw-card { } ' +
-      '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; } ' +
-      '.gw-title { display:flex; align-items:center; gap:7px; font-family:Outfit,sans-serif; font-weight:800; font-size:10px; letter-spacing:1.2px; text-transform:uppercase; } ' +
+      '.gw-card { background:linear-gradient(170deg,rgba(20,26,46,0.92) 0%,rgba(13,17,32,0.96) 100%); border:1px solid rgba(255,255,255,0.10); border-radius:var(--radius-lg,16px); padding:16px 18px; box-shadow:0 16px 36px rgba(0,0,0,0.45); border-top:3px solid var(--accent,#06b6d4); position:relative; overflow:hidden; } ' +
+      '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
+      '.gw-title { display:flex; align-items:center; gap:8px; font-family:Outfit,sans-serif; font-weight:850; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:14px; } ' +
-      '.gw-total { font-family:Outfit,sans-serif; font-weight:850; font-size:16px; color:var(--accent,#06b6d4); } ' +
-      '.gw-row { display:flex; align-items:center; justify-content:space-between; padding:5px 0; border-bottom:1px dashed rgba(255,255,255,0.04); font-size:11px; } ' +
+      '.gw-total { font-family:Outfit,sans-serif; font-weight:900; font-size:16px; color:#67e8f9; text-shadow:0 0 16px rgba(6,182,212,0.4); } ' +
+      '.gw-row { display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px dashed rgba(255,255,255,0.05); font-size:11.5px; } ' +
       '.gw-row:last-of-type { border-bottom:none; } ' +
-      '.gw-lbl { display:flex; align-items:center; gap:7px; color:var(--text-secondary,#94a3b8); } ' +
-      '.gw-dot { width:8px; height:8px; border-radius:99px; flex-shrink:0; } ' +
-      '.gw-val { font-family:Outfit,sans-serif; font-weight:850; color:var(--text-primary); font-size:12px; } ' +
-      '.gw-total { padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); border-bottom:none; margin-top:2px; } ' +
-      '.gw-total .gw-val { color:var(--accent,#06b6d4); font-size:14px; } ' +
-      '.gw-target { padding-top:8px; margin-top:6px; border-top:1px dashed rgba(255,255,255,0.06); border-bottom:none; } ' +
-      '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-weight:600; } ' +
-      '.gw-over { color:var(--warning,#f59e0b) !important; } ' +
-      '.gw-under { color:var(--success,#10b981) !important; } ' +
-      '.gw-scale { height:6px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; margin:8px 0 4px; } ' +
-      '.gw-scale-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981) 0%,#34d399 100%); transition:width 0.4s ease; } ' +
-      '.gw-labels { display:flex; justify-content:space-between; font-size:7px; color:var(--text-tertiary); font-weight:800; letter-spacing:0.3px; } ' +
-      '.gw-tip { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.04); border:1px solid rgba(6,182,212,0.08); font-size:10px; line-height:1.5; display:flex; gap:8px; } ' +
-      // Ghost-packed warning (packed but not in closet yet — user request).
+      '.gw-lbl { display:flex; align-items:center; gap:8px; color:var(--text-secondary,#94a3b8); font-weight:500; } ' +
+      '.gw-dot { width:9px; height:9px; border-radius:99px; flex-shrink:0; box-shadow:0 0 6px currentColor; } ' +
+      '.gw-val { font-family:ui-monospace,monospace; font-weight:700; color:var(--text-primary,#f8fafc); font-size:12px; } ' +
+      '.gw-total { padding:10px 10px 8px; margin:6px -4px 0; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.18); border-radius:10px; } ' +
+      '.gw-total .gw-lbl { font-weight:700; color:#6ee7b7; } ' +
+      '.gw-total .gw-val { color:#34d399; font-size:14px; font-weight:800; text-shadow:0 0 10px rgba(16,185,129,0.3); } ' +
+      '.gw-target { padding:8px 10px; margin-top:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; border-bottom:none; } ' +
+      '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; } ' +
+      '.gw-target .gw-val { font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:0.3px; text-transform:uppercase; } ' +
+      '.gw-over { color:#fbbf24 !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
+      '.gw-under { color:#34d399 !important; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
+      '.gw-scale { height:10px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; margin:10px 0 6px; display:flex; box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.06); } ' +
+      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#06b6d4,#3b82f6); box-shadow:0 0 12px rgba(6,182,212,0.4); transition:width 0.3s ease; } ' +
+      '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.3); transition:width 0.3s ease; } ' +
+      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#64748b,#94a3b8); transition:width 0.3s ease; } ' +
+      '.gw-target-pin { position:absolute; top:0; bottom:0; width:2px; background:#f43f5e; box-shadow:0 0 8px #f43f5e; z-index:2; } ' +
+      '.gw-labels { display:flex; justify-content:space-between; font-size:7.5px; color:var(--text-tertiary); font-family:ui-monospace,monospace; font-weight:700; letter-spacing:0.3px; } ' +
+      '.gw-tip { margin-top:12px; padding:10px 12px; border-radius:var(--radius-sm,8px); background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(155,89,182,0.04)); border:1px solid rgba(6,182,212,0.15); font-size:10.5px; line-height:1.5; display:flex; gap:8px; } ' +
       '.gw-ghost-warn { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.25); font-size:10px; line-height:1.5; display:flex; gap:8px; align-items:flex-start; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-ghost-ico { font-size:12px; flex-shrink:0; line-height:1.3; } ' +
       '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ';

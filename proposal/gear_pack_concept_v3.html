@@ -245,6 +245,18 @@
     .fc-pill .v.wet { color: #93c5fd; }
     .fc-pill .v.warm { color: #fdba74; }
 
+    /* ── Forecast collapse ────────────────────────── */
+    .forecast-strip { transition: max-height 0.25s ease, opacity 0.2s ease; overflow: hidden; }
+    .unified-weather.collapsed .forecast-strip { max-height: 0; opacity: 0; margin: 0; }
+    .uw-toggle {
+      margin-left: auto; flex-shrink: 0; width: 22px; height: 22px; border-radius: 6px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10);
+      color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 10px; transition: all 0.15s; padding: 0; line-height: 1;
+    }
+    .uw-toggle:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+    .unified-weather.collapsed .uw-toggle { transform: rotate(-90deg); }
+
     /* ── Progress ───────────────────────────────── */
     .progress-section {
       display: flex;
@@ -272,6 +284,72 @@
     }
     .progress-section .count .sep { color: var(--text-tertiary); font-weight: 400; }
     .progress-section .count .total { color: var(--text-tertiary); }
+    .progress-section .btn-clear-packed {
+      margin-left: auto; flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
+      padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all 0.15s;
+      background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.18); color: #fca5a5;
+    }
+    .progress-section .btn-clear-packed:hover { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+    .gp-confirm-btn {
+      margin-top: 10px; width: 100%; padding: 9px 12px; border-radius: 8px;
+      background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.06));
+      border: 1px solid rgba(16,185,129,0.25); color: #6ee7b7; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+      transition: all 0.15s; text-transform: none;
+    }
+    .gp-confirm-btn:hover { background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(16,185,129,0.10)); border-color: rgba(16,185,129,0.45); color: #34d399; }
+    .gp-confirm-btn.confirmed {
+      background: linear-gradient(135deg, rgba(16,185,129,0.18), rgba(16,185,129,0.10));
+      border-color: rgba(16,185,129,0.45); color: #34d399; cursor: default;
+    }
+
+    /* ── Collapsible progress banner ──────────────── */
+    .gp-progress-banner {
+      background: linear-gradient(135deg, rgba(15,23,42,0.6), rgba(15,23,42,0.4));
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius);
+      margin-bottom: 14px; overflow: hidden;
+      transition: border-color 0.2s ease;
+    }
+    .gp-progress-banner.collapsed { border-color: rgba(255,255,255,0.04); }
+    .gp-progress-banner .gp-banner-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; cursor: pointer; user-select: none;
+    }
+    .gp-progress-banner .gp-banner-head .gp-banner-title { font-size: 10px; font-weight: 700; color: var(--text-secondary); }
+    .gp-progress-banner .gp-banner-toggle {
+      width: 20px; height: 20px; border-radius: 6px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10); color: var(--text-secondary); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; font-size: 9px; transition: all 0.15s; padding: 0; flex-shrink: 0;
+    }
+    .gp-progress-banner .gp-banner-toggle:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+    .gp-progress-banner.collapsed .gp-banner-toggle { transform: rotate(-90deg); }
+    .gp-progress-banner .gp-banner-body { padding: 0 14px 12px; transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.25s ease; max-height: 200px; opacity: 1; }
+    .gp-progress-banner.collapsed .gp-banner-body { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+    .gp-progress-banner .gp-banner-mini { display: none; padding: 6px 0; font-size: 10px; color: var(--text-secondary); }
+    .gp-progress-banner.collapsed .gp-banner-mini { display: flex; align-items: center; gap: 8px; }
+    .gp-progress-banner .gp-banner-mini .mini-track { flex: 1; height: 4px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; }
+    .gp-progress-banner .gp-banner-mini .mini-fill { height: 100%; border-radius: 99px; background: var(--success); transition: width 0.3s ease; }
+    .gp-progress-banner .gp-banner-mini .mini-count { font-family: 'Outfit',sans-serif; font-weight: 850; font-size: 11px; white-space: nowrap; }
+    .gp-progress-banner .gp-banner-body .gp-confirm-btn { margin-top: 8px; }
+
+    /* ── Undo toast ───────────────────────────────── */
+    .toast-undo {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px;
+      background: #131d2f; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      font: 600 12px Inter,sans-serif; color: var(--text);
+    }
+    .toast-undo button {
+      padding: 3px 8px; border-radius: 5px; font-size: 9px; font-weight: 800; cursor: pointer;
+      background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: var(--accent); font-family: inherit;
+    }
+    .toast-undo button:hover { background: rgba(6,182,212,0.28); }
+
+    /* ── Viewport-aware dropdown positioning ───────── */
+    .quick-add-results.flip-up { top: auto; bottom: calc(100% + 6px); }
+    .gp-picker.flip-up { transform: translateY(-100%) translateY(-18px); }
+
+    /* ── Bidirectional category highlight ──────────── */
+    .cat-summary .cs-row.highlighted { background: rgba(6,182,212,0.10); transform: translateX(2px); }
 
     /* ── Quick Add Search ─────────────────────────── */
     .quick-add-bar {
@@ -422,6 +500,19 @@
       border-color: rgba(255,255,255,0.25);
       color: var(--text);
     }
+    .quick-add-actions {
+      display: flex; gap: 6px; flex-shrink: 0; align-items: center;
+    }
+    .quick-add-actions .qa-action-btn {
+      height: 28px; padding: 0 10px; border-radius: 6px; font-size: 9.5px; font-weight: 800;
+      letter-spacing: 0.3px; cursor: pointer; border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04); color: var(--text-secondary); font-family: inherit;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .quick-add-actions .qa-action-btn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.18); color: var(--text); }
+    .quick-add-actions .qa-action-btn.primary { border-color: rgba(6,182,212,0.25); color: var(--accent); background: rgba(6,182,212,0.08); }
+    .quick-add-actions .qa-action-btn.primary:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.40); }
+
     .gp-temp-warn {
       font-size: 7.5px;
       font-weight: 800;
@@ -548,11 +639,9 @@
        explicit grid-column, so names, pills, weights and actions line up
        vertically across the whole pack. */
     .gear-item {
-      display: grid;
-      grid-template-columns: 3px 28px 20px minmax(0,1fr) 56px 48px 26px;
+      display: flex;
       align-items: center;
-      column-gap: 8px;
-      row-gap: 4px;
+      gap: 8px;
       padding: 7px 12px;
       min-height: 38px;
       margin: 1px 4px;
@@ -561,16 +650,15 @@
       transition: all 0.15s ease;
       position: relative;
     }
-    .gear-item .layer-strip { grid-column: 1; }
-    .gear-item .thumb { grid-column: 2; }
-    .gear-item .cb { grid-column: 3; }
-    .gear-item .info { grid-column: 4; min-width: 0; }
-    .gear-item .worn-toggle { grid-column: 5; width: 100%; display: inline-flex; align-items: center; justify-content: center; }
-    .gear-item .weight { grid-column: 6; justify-self: end; }
+    .gear-item .cb { width: 20px; height: 20px; flex-shrink: 0; }
+    .gear-item .layer-strip { width: 3px; height: 28px; flex-shrink: 0; opacity: 0.6; }
+    .gear-item .thumb { width: 28px; height: 28px; flex-shrink: 0; }
+    .gear-item .info { flex: 1; min-width: 0; }
+    .gear-item .worn-toggle { width: 56px; flex-shrink: 0; }
+    .gear-item .weight { width: 48px; flex-shrink: 0; text-align: right; }
     .gear-item .detail-hover { position: absolute; }
     .gear-item .row-more {
-      grid-column: 7; justify-self: end; align-self: center;
-      width: 26px; height: 26px; border-radius: 7px;
+      width: 26px; height: 26px; flex-shrink: 0;
       background: rgba(255,255,255,0.04);
       border: 1px solid rgba(255,255,255,0.10);
       color: var(--text-tertiary);
@@ -579,14 +667,17 @@
       cursor: pointer; opacity: 0.55;
       transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
     }
+    @media (max-width: 520px) {
+      .gear-item { gap: 6px; padding: 7px 8px; }
+      .gear-item .worn-toggle { width: 50px; }
+      .gear-item .weight { width: 42px; }
+      .gear-item .row-more { width: 24px; height: 24px; }
+    }
     .gear-item:hover .row-more,
     .gear-item .row-more:focus-visible { opacity: 1; color: var(--text-secondary); border-color: rgba(255,255,255,0.22); }
     .gear-item .row-more:hover { background: rgba(6,182,212,0.12); color: var(--accent); border-color: rgba(6,182,212,0.30); }
     .gear-item.popover-open .row-more { opacity: 1; background: rgba(6,182,212,0.16); color: var(--accent); border-color: rgba(6,182,212,0.4); }
     .gear-item.popover-open .detail-hover { display: block; }
-    @media (max-width: 520px) {
-      .gear-item { grid-template-columns: 3px 28px 20px minmax(0,1fr) 50px 42px 24px; column-gap: 6px; padding: 7px 8px; }
-    }
     .gear-item:hover {
       background: rgba(6,182,212,0.04);
     }
@@ -600,10 +691,11 @@
     /* Left color strip */
     .gear-item .layer-strip {
       width: 3px;
-      height: 24px;
+      height: 28px;
       border-radius: 99px;
       flex-shrink: 0;
       opacity: 0.6;
+      align-self: center;
     }
     .layer-strip.active { background: #fdba74; }
     .layer-strip.insulation { background: #fca5a5; }
@@ -640,7 +732,9 @@
       flex-shrink: 0;
       background: rgba(255,255,255,0.03);
       border: 1px solid rgba(255,255,255,0.04);
+      overflow: hidden;
     }
+    .gear-item .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
 
     /* Checkbox */
     .gear-item .cb {
@@ -726,7 +820,6 @@
       flex-shrink: 0;
     }
     .gear-item.is-worn .weight {
-      text-decoration: underline dotted;
       color: #94a3b8;
     }
 
@@ -754,6 +847,7 @@
     /* NOT-IN-CLOSET rows: static worn hint only; Swap / Add to Closet live
        in the hover popover. The checkbox packs the ghost directly. */
     .gear-item .worn-hint { cursor: default; pointer-events: none; }
+    .gear-item.tier-missing .row-more { pointer-events: none; opacity: 0.35; }
 
     /* Pin row */
     .pin-row {
@@ -785,8 +879,7 @@
       z-index: 1000;
       opacity: 1 !important;
     }
-    .gear-item:hover .detail-hover,
-    .gear-item:focus-within .detail-hover { display: block; }
+    .gear-item.popover-open .detail-hover { display: block; }
     .detail-hover .dh-head {
       display: flex;
       align-items: flex-start;
@@ -842,6 +935,52 @@
     .detail-hover .dla .add:hover { filter: brightness(1.3); }
     .detail-hover .dla .edit { background: rgba(96,165,250,0.10); color: #93c5fd; }
     .detail-hover .dla .edit:hover { filter: brightness(1.3); }
+
+    /* Improved popover details */
+    .detail-hover .dh-photo {
+      width: 100%; height: 120px; border-radius: 8px; object-fit: cover;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 28px; color: var(--text-tertiary);
+    }
+    .detail-hover .dh-link {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700;
+      color: var(--accent); text-decoration: none; margin-bottom: 6px;
+    }
+    .detail-hover .dh-link:hover { text-decoration: underline; }
+    .detail-hover .dh-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+    .detail-hover .dh-tag {
+      font-size: 7.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); color: var(--text-secondary);
+    }
+    .detail-hover .dh-detail-btn {
+      width: 100%; padding: 7px 10px; border-radius: 6px; font-size: 9px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.3px; cursor: pointer; margin-top: 6px;
+      background: rgba(96,165,250,0.10); border: 1px solid rgba(96,165,250,0.25); color: #93c5fd;
+    }
+    .detail-hover .dh-detail-btn:hover { background: rgba(96,165,250,0.20); }
+
+    /* ── Confirmation dialog (replaces native confirm) ── */
+    .confirm-overlay {
+      position: fixed; inset: 0; background: rgba(4,7,13,0.7); backdrop-filter: blur(4px);
+      z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 18px;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .confirm-overlay.active { opacity: 1; pointer-events: auto; }
+    .confirm-dialog {
+      background: linear-gradient(160deg, #181c2e, #111420); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 18px; max-width: 380px; width: 100%; box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+    }
+    .confirm-dialog .cd-title { font-family: 'Outfit',sans-serif; font-weight: 850; font-size: 13px; margin-bottom: 6px; }
+    .confirm-dialog .cd-msg { font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 14px; }
+    .confirm-dialog .cd-actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .confirm-dialog .cd-btn {
+      padding: 7px 14px; border-radius: 8px; font-size: 10.5px; font-weight: 800; cursor: pointer; border: 1px solid transparent; font-family: inherit; transition: all 0.15s;
+    }
+    .confirm-dialog .cd-btn.cancel { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); color: var(--text-secondary); }
+    .confirm-dialog .cd-btn.cancel:hover { background: rgba(255,255,255,0.11); color: var(--text); }
+    .confirm-dialog .cd-btn.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+    .confirm-dialog .cd-btn.danger:hover { background: rgba(239,68,68,0.28); }
 
     /* ═══════════ Gear Picker — Swap mode (card overlay) ═══════════
        One component, three modes: 🔄 Swap (this overlay) · ➕ Add (quick-add
@@ -1342,8 +1481,20 @@
 <!-- ═══════ Gear Picker — Swap mode (card overlay) ═══════
      One component, three modes: 🔄 Swap (this overlay) · ➕ Add (quick-add bar)
      · ⚙️ Tune (shared picker in the Gear Logic Manager). The table is the
-     Logic-Tuner UX (search, sort, temp badges, 🪶 lightest, ✨ magic) plus the
-     Swap-Drawer Delta column, computed live against the packed item. -->
+      Logic-Tuner UX (search, sort, temp badges, 🪶 lightest, ✨ magic) plus the
+      Swap-Drawer Delta column, computed live against the packed item. -->
+
+<div class="confirm-overlay" id="confirmOverlay" role="dialog" aria-modal="true">
+  <div class="confirm-dialog">
+    <div class="cd-title" id="confirmTitle">Confirm</div>
+    <div class="cd-msg" id="confirmMsg">Are you sure?</div>
+    <div class="cd-actions">
+      <button type="button" class="cd-btn cancel" id="confirmCancel">Cancel</button>
+      <button type="button" class="cd-btn danger" id="confirmOk">Remove</button>
+    </div>
+  </div>
+</div>
+
 <div class="gp-overlay" id="swapModal" role="dialog" aria-modal="true" aria-labelledby="gpTitle">
   <div class="gp-picker">
     <div class="gp-head">
@@ -1458,7 +1609,6 @@
             <h2>🎒 Gear Pack</h2>
           </div>
           <div style="display:flex;gap:8px;">
-            <button class="action-btn btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
             <div class="strategy-wrap">
               <button class="action-btn strategy-trigger" title="Pack strategy" aria-haspopup="true" aria-expanded="false">⋯</button>
               <div class="strategy-menu" role="menu" hidden>
@@ -1477,35 +1627,58 @@
                   <span class="s-txt"><strong>Manual (none)</strong><span class="s-desc">No auto-packing — you decide</span></span>
                   <span class="s-check">✓</span>
                 </button>
+                <div style="height:1px;background:rgba(255,255,255,0.06);margin:4px 0;"></div>
+                <button type="button" class="strategy-item" data-action="gear-closet" role="menuitem">
+                  <span class="s-ico">🎒</span>
+                  <span class="s-txt"><strong>Gear Closet</strong><span class="s-desc">Open your full gear closet</span></span>
+                </button>
+                <button type="button" class="strategy-item" data-action="gear-optimizer" role="menuitem">
+                  <span class="s-ico">⚙️</span>
+                  <span class="s-txt"><strong>Gear Optimizer</strong><span class="s-desc">Open gear logic tuner</span></span>
+                </button>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Unified Weather Banner -->
-        <div class="unified-weather">
+        <div class="unified-weather" id="weatherBannerA">
           <div class="uw-top">
             <span class="uw-icon">🌡️</span>
             <div class="uw-text">
               <strong>Packing Advisory</strong> · Min temp <strong class="highlight">-4°C</strong> triggers sub-zero rules:
               <span class="must">2 items auto-flagged</span> for overnight warmth & rain protection.
             </div>
+            <button type="button" class="uw-toggle" id="weatherToggleA" aria-label="Collapse forecast" title="Collapse forecast">▼</button>
           </div>
-          <div class="forecast-strip">
+          <div class="forecast-strip" id="forecastStripA">
             <div class="fc-pill"><span class="l">▲ Max Temp</span><span class="v warm">8°C</span></div>
             <div class="fc-pill"><span class="l">▼ Min Temp</span><span class="v cold">-4°C</span></div>
             <div class="fc-pill"><span class="l">💨 Wind</span><span class="v">25 km/h</span></div>
             <div class="fc-pill"><span class="l">🌧 Precip</span><span class="v wet">10%</span></div>
-            <div class="fc-pill"><span class="l">☁️ Sky</span><span class="v">⛅</span></div>
           </div>
         </div>
 
-        <!-- Progress -->
-        <div class="progress-section">
-          <div class="track">
-            <div class="fill" id="progressFillA" style="width:63%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+        <!-- Progress banner (collapsible) -->
+        <div class="gp-progress-banner" id="progressBannerA">
+          <div class="gp-banner-head" data-gp-toggle-banner="A">
+            <span class="gp-banner-title">Progress</span>
+            <div class="gp-banner-mini">
+              <div class="mini-track"><div class="mini-fill" id="miniFillA" style="width:63%;"></div></div>
+              <span class="mini-count" id="miniCountA">17/27 packed</span>
+            </div>
+            <button type="button" class="gp-banner-toggle" aria-label="Collapse progress" title="Collapse">▼</button>
           </div>
-          <div class="count" id="progressCountA">17<span class="sep">/</span><span class="total">27</span></div>
+          <div class="gp-banner-body">
+            <div class="progress-section">
+              <div class="track">
+                <div class="fill" id="progressFillA" style="width:63%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+              </div>
+              <div class="count" id="progressCountA">17<span class="sep">/</span><span class="total">27</span></div>
+              <button type="button" class="btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
+            </div>
+            <button type="button" class="gp-confirm-btn" data-gp-confirm="1">✓ Confirm Gear Packed (1/3)</button>
+          </div>
         </div>
 
         <!-- Quick Add Search -->
@@ -1537,7 +1710,7 @@
                  → Bottom → Socks → Footwear → Gloves/Beanie (-4°C recs). -->
             <div class="gear-item checked is-worn">
               <span class="layer-strip active"></span>
-              <span class="thumb">👕</span>
+              <span class="thumb" data-photo="https://picsum.photos/seed/sunhoody/28/28">👕</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Sun hoody</span>
@@ -1547,8 +1720,12 @@
               <span class="weight">150g</span>
 
               <div class="detail-hover">
-                <div class="dt">Sun hoody</div>
+                <div class="dh-head"><div class="dt">Sun hoody</div><button type="button" class="dh-close" aria-label="Close details">✕</button></div>
+                <div class="dh-photo" aria-hidden="true">📷</div>
+                <a class="dh-link" href="#" target="_blank" rel="noopener noreferrer">🔗 View product</a>
+                <div class="dh-tags"><span class="dh-tag">UL</span><span class="dh-tag">Active layer</span></div>
                 <div class="dm">⚖️ 150g · 🏷️ Patagonia Capilene</div>
+                <button type="button" class="dh-detail-btn">📋 Full Details</button>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
                   <button class="edit">✏️ Edit</button>
@@ -1559,7 +1736,7 @@
 
             <div class="gear-item checked tier-must">
               <span class="layer-strip insulation"></span>
-              <span class="thumb">🧥</span>
+              <span class="thumb" data-photo="https://picsum.photos/seed/puffydas/28/28">🧥</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Puffy — Patagonia DAS <span class="badge must">⚠ MUST</span></span>
@@ -1569,8 +1746,12 @@
               <span class="weight">285g</span>
 
               <div class="detail-hover">
-                <div class="dt">Patagonia DAS</div>
+                <div class="dh-head"><div class="dt">Patagonia DAS</div><button type="button" class="dh-close" aria-label="Close details">✕</button></div>
+                <div class="dh-photo" aria-hidden="true">📷</div>
+                <a class="dh-link" href="#" target="_blank" rel="noopener noreferrer">🔗 View product</a>
+                <div class="dh-tags"><span class="dh-tag">UL</span><span class="dh-tag">Insulation</span></div>
                 <div class="dm">⚖️ 285g · 🏷️ Patagonia<br>🌡️ Auto-flagged for -4°C</div>
+                <button type="button" class="dh-detail-btn">📋 Full Details</button>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
                   <button class="edit">✏️ Edit</button>
@@ -1581,7 +1762,7 @@
 
             <div class="gear-item checked tier-rec">
               <span class="layer-strip shell"></span>
-              <span class="thumb">🧥</span>
+              <span class="thumb" data-photo="https://picsum.photos/seed/rainshell/28/28">🧥</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Rain shell <span class="badge rec">✦ RECOMMENDED</span></span>
@@ -1591,8 +1772,12 @@
               <span class="weight">180g</span>
 
               <div class="detail-hover">
-                <div class="dt">Rain shell</div>
+                <div class="dh-head"><div class="dt">Rain shell</div><button type="button" class="dh-close" aria-label="Close details">✕</button></div>
+                <div class="dh-photo" aria-hidden="true">📷</div>
+                <a class="dh-link" href="#" target="_blank" rel="noopener noreferrer">🔗 View product</a>
+                <div class="dh-tags"><span class="dh-tag">UL</span><span class="dh-tag">Shell</span></div>
                 <div class="dm">⚖️ 180g<br>🌡️ Auto-flagged for -4°C</div>
+                <button type="button" class="dh-detail-btn">📋 Full Details</button>
                 <div class="dla">
                   <button class="swap">🔄 Swap</button>
                   <button class="edit">✏️ Edit</button>
@@ -1834,7 +2019,7 @@
           <div class="group-body">
             <div class="gear-item checked">
               <span class="layer-strip tent"></span>
-              <span class="thumb">⛺</span>
+              <span class="thumb" data-photo="https://picsum.photos/seed/tarptent/28/28">⛺</span>
               <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
               <div class="info">
                 <span class="name">Tarptent ProTrail</span>
@@ -2180,7 +2365,6 @@
             <span class="packed-badge" id="packedBadgeB">14 / 22 packed</span>
           </div>
           <div style="display:flex;gap:8px;">
-            <button class="action-btn btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
             <div class="strategy-wrap">
               <button class="action-btn strategy-trigger" title="Pack strategy" aria-haspopup="true" aria-expanded="false">⋯</button>
               <div class="strategy-menu" role="menu" hidden>
@@ -2199,6 +2383,15 @@
                   <span class="s-txt"><strong>Manual (none)</strong><span class="s-desc">No auto-packing — you decide</span></span>
                   <span class="s-check">✓</span>
                 </button>
+                <div style="height:1px;background:rgba(255,255,255,0.06);margin:4px 0;"></div>
+                <button type="button" class="strategy-item" data-action="gear-closet" role="menuitem">
+                  <span class="s-ico">🎒</span>
+                  <span class="s-txt"><strong>Gear Closet</strong><span class="s-desc">Open your full gear closet</span></span>
+                </button>
+                <button type="button" class="strategy-item" data-action="gear-optimizer" role="menuitem">
+                  <span class="s-ico">⚙️</span>
+                  <span class="s-txt"><strong>Gear Optimizer</strong><span class="s-desc">Open gear logic tuner</span></span>
+                </button>
               </div>
             </div>
           </div>
@@ -2214,12 +2407,26 @@
           </div>
         </div>
 
-        <!-- Progress -->
-        <div class="progress-section">
-          <div class="track">
-            <div class="fill" id="progressFillB" style="width:64%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+        <!-- Progress banner (collapsible) -->
+        <div class="gp-progress-banner" id="progressBannerB">
+          <div class="gp-banner-head" data-gp-toggle-banner="B">
+            <span class="gp-banner-title">Progress</span>
+            <div class="gp-banner-mini">
+              <div class="mini-track"><div class="mini-fill" id="miniFillB" style="width:64%;"></div></div>
+              <span class="mini-count" id="miniCountB">14/22 packed</span>
+            </div>
+            <button type="button" class="gp-banner-toggle" aria-label="Collapse progress" title="Collapse">▼</button>
           </div>
-          <div class="count" id="progressCountB">14<span class="sep">/</span><span class="total">22</span></div>
+          <div class="gp-banner-body">
+            <div class="progress-section">
+              <div class="track">
+                <div class="fill" id="progressFillB" style="width:64%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+              </div>
+              <div class="count" id="progressCountB">14<span class="sep">/</span><span class="total">22</span></div>
+              <button type="button" class="btn-clear-packed" style="color:#fca5a5;border-color:rgba(239,68,68,0.15);">✕ Clear packed</button>
+            </div>
+            <button type="button" class="gp-confirm-btn" data-gp-confirm="1">✓ Confirm Gear Packed (1/3)</button>
+          </div>
         </div>
 
         <!-- ── 🧥 Clothing ── -->
@@ -2418,7 +2625,7 @@
         </div>
 
         <!-- ── ⛺ Shelter ── -->
-        <div class="gear-group" data-cat="shelter">
+        <div class="gear-group" data-cat="sleep" data-subcat="shelter">
           <div class="group-header" role="button" tabindex="0" aria-expanded="true">
             <span class="label"><span class="g-icon">⛺</span>Shelter<span class="g-count">3 items</span></span>
             <div class="right">
@@ -2770,6 +2977,12 @@
       if (progressFill) progressFill.style.width = percent + '%';
       if (progressCount) progressCount.innerHTML = packedItems + '<span class="sep">/</span><span class="total">' + totalItems + '</span>';
 
+      // Update mini progress bar (visible in collapsed state).
+      var miniFill = document.getElementById('miniFill' + suffix);
+      var miniCount = document.getElementById('miniCount' + suffix);
+      if (miniFill) miniFill.style.width = percent + '%';
+      if (miniCount) miniCount.textContent = packedItems + '/' + totalItems + ' packed';
+
       // Calculate weights dynamically
       var totalBaseG = 0;
       var totalWornG = 0;
@@ -2907,6 +3120,30 @@
       // Category card header total (all item weights — matches the bars).
       var catTotalEl = document.getElementById('catTotal' + suffix);
       if (catTotalEl) catTotalEl.textContent = formatKg(totalBaseG + totalWornG);
+
+      // Dynamic opt-tip: re-evaluate best swap when pack changes.
+      var optTipEl = scenarioEl.querySelector('.opt-tip');
+      if (optTipEl) {
+        var bestSave = 0;
+        var bestSwap = null;
+        GP_CLOSET.forEach(function (c) {
+          var packRow = null;
+          scenarioEl.querySelectorAll('.gear-item.checked').forEach(function (r) {
+            var rSub = ((r.querySelector('.sub') || {}).textContent || '').trim();
+            if (rSub && rSub.toLowerCase() === (c.sub || '').toLowerCase()) packRow = r;
+          });
+          if (!packRow) return;
+          var curWt = parseGrams((packRow.querySelector('.weight') || {}).textContent || '0g');
+          var save = curWt - c.wt;
+          if (save > bestSave) { bestSave = save; bestSwap = c; }
+        });
+        var tipTxt = optTipEl.querySelector('.opt-tip-txt') || optTipEl;
+        if (bestSwap && bestSave > 50) {
+          tipTxt.innerHTML = '<span>💡</span> <span><strong style="color:var(--accent);">Save ' + formatKg(bestSave) + ':</strong> Swap ' + ((packRow ? packRow.querySelector('.name').textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim() : 'current') || 'current') + ' for ' + bestSwap.name + ' (' + (packRow ? formatKg(parseGrams((packRow.querySelector('.weight') || {}).textContent || '0g')) : '?') + ' → ' + formatKg(bestSwap.wt) + ').</span>';
+        } else {
+          tipTxt.innerHTML = '<span>💡</span> <span><strong style="color:var(--success);">Pack looks solid.</strong> No obvious weight saves right now.</span>';
+        }
+      }
     }
 
     // Attach click and keyboard listeners
@@ -2920,13 +3157,48 @@
     toastRegion.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:5000;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;';
     document.body.appendChild(toastRegion);
 
-    function showToast(msg, variant) {
+    function showToast(msg, variant, undoFn) {
       var t = document.createElement('div');
-      t.textContent = msg;
-      var isWarn = variant === 'warn';
-      t.style.cssText = 'background:#131d2f;color:#e2e8f0;border:1px solid ' + (isWarn ? 'rgba(245,158,11,0.55)' : 'rgba(110,231,183,0.4)') + ';padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s';
+      t.className = variant === 'warn' ? 'toast-undo' : 'toast-undo';
+      t.style.cssText = variant === 'warn'
+        ? 'background:#131d2f;color:#fbbf24;border:1px solid rgba(245,158,11,0.55);padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s'
+        : 'background:#131d2f;color:#e2e8f0;border:1px solid rgba(110,231,183,0.4);padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s';
+      if (undoFn) {
+        var ub = document.createElement('button');
+        ub.type = 'button';
+        ub.textContent = 'Undo';
+        ub.addEventListener('click', function () { undoFn(); t.remove(); });
+        t.appendChild(document.createTextNode(msg + ' '));
+        t.appendChild(ub);
+      } else {
+        t.textContent = msg;
+      }
       toastRegion.appendChild(t);
-      setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 260); }, 1800);
+      setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 260); }, undoFn ? 3000 : 1800);
+    }
+
+    function showConfirmDialog(title, msg, cb) {
+      var overlay = document.getElementById('confirmOverlay');
+      var tEl = overlay ? overlay.querySelector('.cd-title') : null;
+      var mEl = overlay ? overlay.querySelector('.cd-msg') : null;
+      var okBtn = overlay ? overlay.querySelector('#confirmOk') : null;
+      var cancelBtn = overlay ? overlay.querySelector('#confirmCancel') : null;
+      if (tEl) tEl.textContent = title || 'Confirm';
+      if (mEl) mEl.textContent = msg || 'Are you sure?';
+      if (overlay) overlay.classList.add('active');
+      var handler = function (ok) {
+        if (overlay) overlay.classList.remove('active');
+        if (typeof cb === 'function') cb(ok);
+        cleanup();
+      };
+      var cleanup = function () {
+        if (okBtn) okBtn.removeEventListener('click', okHandler);
+        if (cancelBtn) cancelBtn.removeEventListener('click', cancelHandler);
+      };
+      var okHandler = function () { handler(true); };
+      var cancelHandler = function () { handler(false); };
+      if (okBtn) okBtn.addEventListener('click', okHandler);
+      if (cancelBtn) cancelBtn.addEventListener('click', cancelHandler);
     }
 
     // ── Row decoration (a11y + click/tap-driven popover) ──────────────
@@ -2947,6 +3219,18 @@
         rb.textContent = '⋯';
         item.appendChild(rb);
       }
+      var thumb = item.querySelector('.thumb');
+      if (thumb && !thumb.querySelector('img')) {
+        var photoUrl = thumb.getAttribute('data-photo');
+        if (photoUrl) {
+          var img = document.createElement('img');
+          img.src = photoUrl;
+          img.alt = '';
+          img.loading = 'lazy';
+          thumb.innerHTML = '';
+          thumb.appendChild(img);
+        }
+      }
       var pop = item.querySelector('.detail-hover');
       if (!pop) {
         var nm = ((item.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
@@ -2956,7 +3240,11 @@
         pop.className = 'detail-hover';
         pop.innerHTML =
           '<div class="dh-head"><div class="dt"></div><button type="button" class="dh-close" aria-label="Close details">✕</button></div>' +
+          '<div class="dh-photo" aria-hidden="true">📷</div>' +
+          '<a class="dh-link" href="#" target="_blank" rel="noopener noreferrer">🔗 View product</a>' +
+          '<div class="dh-tags"><span class="dh-tag">UL</span><span class="dh-tag">' + (sub || 'Gear') + '</span></div>' +
           '<div class="dm"></div>' +
+          '<button type="button" class="dh-detail-btn">📋 Full Details</button>' +
           '<div class="dla"><button type="button" class="swap">🔄 Swap</button>' +
           '<button type="button" class="edit">✏️ Edit</button>' +
           '<button type="button" class="unpin">✕ Remove</button></div>';
@@ -3013,6 +3301,13 @@
       if (!modal) return;
       gpLastFocus = document.activeElement;
       modal.classList.add('active');
+      var picker = modal.querySelector('.gp-picker');
+      if (picker) {
+        var rect = picker.getBoundingClientRect();
+        var viewH = window.innerHeight || document.documentElement.clientHeight;
+        if (rect.bottom > viewH - 20) picker.classList.add('flip-up');
+        else picker.classList.remove('flip-up');
+      }
       var sInp = document.getElementById('gpSearch');
       if (sInp) sInp.focus();
     }
@@ -3087,10 +3382,9 @@
           if (item) {
             var delName = (item.querySelector('.name') || {}).textContent || '';
             delName = delName.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
-            if (confirm('Remove "' + delName + '" from the pack?')) {
-              item.remove();
-              updateScenarioCounts(scenarioEl);
-            }
+            showConfirmDialog('Remove item', 'Remove "' + delName + '" from the pack?', function (ok) {
+              if (ok) { item.remove(); updateScenarioCounts(scenarioEl); }
+            });
           }
           return;
         }
@@ -3122,6 +3416,10 @@
         if (swapBtn) {
           e.stopPropagation();
           var it = swapBtn.closest('.gear-item');
+          if (it && it.classList.contains('tier-missing')) {
+            showToast('⚠ Swap unavailable for ghost items — add to closet first', 'warn');
+            return;
+          }
           if (it) {
             activeSwapTarget = it;
             var itemName = it.querySelector('.name').textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
@@ -3303,6 +3601,19 @@
         stratMenu.addEventListener('click', function (e) {
           var item = e.target.closest('.strategy-item');
           if (!item) return;
+          var action = item.getAttribute('data-action');
+          if (action === 'gear-closet') {
+            stratMenu.hidden = true;
+            stratTrigger.setAttribute('aria-expanded', 'false');
+            showToast('🎒 Opening Gear Closet…');
+            return;
+          }
+          if (action === 'gear-optimizer') {
+            stratMenu.hidden = true;
+            stratTrigger.setAttribute('aria-expanded', 'false');
+            showToast('⚙️ Opening Gear Optimizer…');
+            return;
+          }
           stratMenu.querySelectorAll('.strategy-item').forEach(function (si) {
             var on = si === item;
             si.classList.toggle('active', on);
@@ -3313,6 +3624,69 @@
           applyStrategy(scenarioEl, item.getAttribute('data-strategy') || 'balanced');
         });
       }
+    });
+
+    // Forecast collapse toggle (Scenario A only — Scenario B has no forecast strip).
+    var weatherToggleA = document.getElementById('weatherToggleA');
+    var weatherBannerA = document.getElementById('weatherBannerA');
+    if (weatherToggleA && weatherBannerA) {
+      weatherToggleA.addEventListener('click', function () {
+        weatherBannerA.classList.toggle('collapsed');
+        var collapsed = weatherBannerA.classList.contains('collapsed');
+        weatherToggleA.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        weatherToggleA.setAttribute('aria-label', collapsed ? 'Expand forecast' : 'Collapse forecast');
+        weatherToggleA.title = collapsed ? 'Expand forecast' : 'Collapse forecast';
+      });
+    }
+
+    // Collapsible progress banner toggle (both scenarios).
+    document.querySelectorAll('.gp-banner-head').forEach(function (head) {
+      head.addEventListener('click', function () {
+        var banner = head.closest('.gp-progress-banner');
+        if (!banner) return;
+        banner.classList.toggle('collapsed');
+        var toggle = head.querySelector('.gp-banner-toggle');
+        if (toggle) {
+          toggle.setAttribute('aria-label', banner.classList.contains('collapsed') ? 'Expand progress' : 'Collapse progress');
+          toggle.title = banner.classList.contains('collapsed') ? 'Expand progress' : 'Collapse progress';
+        }
+      });
+    });
+
+    // Bidirectional category highlight: group header ↔ side panel row.
+    document.querySelectorAll('.group-header').forEach(function (header) {
+      header.addEventListener('click', function (e) {
+        if (e.target.closest('.pack-btn') || e.target.closest('.add-icon')) return;
+        var group = header.closest('.gear-group');
+        if (!group) return;
+        var cat = group.getAttribute('data-subcat') || group.getAttribute('data-cat');
+        if (!cat) return;
+        var scenario = group.closest('.scenario-wrapper');
+        if (!scenario) return;
+        var summaryRow = scenario.querySelector('.cat-summary [data-cat-row="' + cat + '"]');
+        if (summaryRow) {
+          document.querySelectorAll('.cat-summary .cs-row.highlighted').forEach(function (r) { r.classList.remove('highlighted'); });
+          summaryRow.classList.add('highlighted');
+          summaryRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    });
+    document.querySelectorAll('.cat-summary').forEach(function (summary) {
+      summary.addEventListener('click', function (e) {
+        var row = e.target.closest('.cs-row');
+        if (!row) return;
+        var cat = row.getAttribute('data-cat-row');
+        if (!cat) return;
+        var scenario = row.closest('.scenario-wrapper');
+        if (!scenario) return;
+        document.querySelectorAll('.gear-group.group-highlight').forEach(function (g) { g.classList.remove('group-highlight'); });
+        var targetGroup = scenario.querySelector('.gear-group[data-subcat="' + cat + '"]') || scenario.querySelector('.gear-group[data-cat="' + cat + '"]');
+        if (targetGroup) {
+          targetGroup.classList.add('group-highlight');
+          targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(function() { targetGroup.classList.remove('group-highlight'); }, 1200);
+        }
+      });
     });
 
     // Pack-strategy executor (shared by both scenarios).
@@ -3338,10 +3712,11 @@
           packed++;
         }
       });
-      var swapped = 0, saved = 0;
+      var swapped = 0, saved = 0, skipped = 0;
       if (mode === 'ultralight') {
         var groupMap = { clothing: 'Clothing', shelter: 'Shelter', sleep: 'Sleep', cook: 'Cook', companion: 'Companion', essentials: 'Essentials', other: 'Other' };
         var usedNames = {}; // avoid two rows landing on the same candidate
+        var tripMinTemp = -4; // mockup trip min temp; real app reads from draft
         rows.forEach(function (it) {
           if (!it.classList.contains('checked') || it.classList.contains('tier-missing')) return;
           var grp = it.closest('.gear-group');
@@ -3354,8 +3729,16 @@
             if (c.cat !== cat || c.name === curName || usedNames[c.name]) return;
             if (!best || c.wt < best.wt) best = c;
           });
-          if (best) usedNames[best.name] = true;
           if (!best || best.wt >= curWt) return;
+          // Temp-rating guard: skip candidates that don't cover trip min temp.
+          if (best.temp !== 'Any') {
+            var low = parseInt(best.temp, 10);
+            if (!isNaN(low) && low > tripMinTemp) {
+              skipped++;
+              return;
+            }
+          }
+          if (best) usedNames[best.name] = true;
           var nameEl = it.querySelector('.name');
           var wtEl = it.querySelector('.weight');
           if (nameEl) nameEl.textContent = best.name;
@@ -3365,9 +3748,11 @@
           swapped++; saved += curWt - best.wt;
         });
       }
-      showToast(mode === 'ultralight'
+      var msg = mode === 'ultralight'
         ? '🪶 Ultralight — packed ' + packed + ', swapped ' + swapped + ' · saved ' + (saved >= 1000 ? (saved / 1000).toFixed(2) + ' kg' : saved + ' g')
-        : '⚖️ Balanced — packed ' + packed + ' must + recommended items');
+        : '⚖️ Balanced — packed ' + packed + ' must + recommended items';
+      if (skipped > 0) msg += ' ⚠ ' + skipped + ' warmer item' + (skipped > 1 ? 's' : '') + ' skipped (temp guard)';
+      showToast(msg);
       updateScenarioCounts(scenarioEl);
     }
 
@@ -3454,10 +3839,14 @@
     }
     function gpInPack(name) {
       var found = false;
-      document.querySelectorAll('#scenarioA .gear-item .name').forEach(function (el) {
-        var txt = (el.textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
-        if (txt === name) found = true;
-      });
+      var target = activeSwapTarget ? activeSwapTarget.closest('.scenario-wrapper') : document.querySelector('#scenarioA');
+      if (!target) target = document.querySelector('.scenario-wrapper');
+      if (target) {
+        target.querySelectorAll('.gear-item .name').forEach(function (el) {
+          var txt = (el.textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+          if (txt === name) found = true;
+        });
+      }
       return found;
     }
     function gpVisible() {
@@ -3604,6 +3993,9 @@
     });
     document.getElementById('gpApply').addEventListener('click', function () {
       if (!gpPicked || !activeSwapTarget) return;
+      var prevName = ((activeSwapTarget.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+      var prevWt = (activeSwapTarget.querySelector('.weight') || {}).textContent || '';
+      var prevSub = (activeSwapTarget.querySelector('.sub') || {}).textContent || '';
       var nameEl = activeSwapTarget.querySelector('.name');
       var wtEl = activeSwapTarget.querySelector('.weight');
       var subEl = activeSwapTarget.querySelector('.sub');
@@ -3615,6 +4007,12 @@
       setTimeout(function() { activeSwapTarget.style.background = ''; }, 600);
       var parentScenario = activeSwapTarget.closest('.scenario-wrapper');
       if (parentScenario) updateScenarioCounts(parentScenario);
+      showToast('🔄 Swapped to ' + gpPicked.name, undefined, function () {
+        if (nameEl) nameEl.textContent = prevName;
+        if (wtEl) wtEl.textContent = prevWt;
+        if (subEl) subEl.textContent = prevSub;
+        if (parentScenario) updateScenarioCounts(parentScenario);
+      });
       gpPicked = null;
     });
 
@@ -3652,7 +4050,11 @@
 
     function qaPackedState() {
       var names = {}, subs = {};
-      document.querySelectorAll('#scenarioA .gear-item.checked').forEach(function (el) {
+      var bar = document.getElementById('quickAddBar');
+      var scenario = bar ? bar.closest('.scenario-wrapper') : document.querySelector('#scenarioA');
+      if (!scenario) scenario = document.querySelector('.scenario-wrapper');
+      if (!scenario) return { names: names, subs: subs };
+      scenario.querySelectorAll('.gear-item.checked').forEach(function (el) {
         var nameEl = el.querySelector('.name');
         var txt = nameEl ? (nameEl.textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim() : '';
         var subEl = el.querySelector('.sub');
@@ -3731,6 +4133,12 @@
       input.setAttribute('aria-expanded', results.hidden ? 'false' : 'true');
       if (qaActiveRow && qaActiveRow.parentNode) { qaActiveRow.classList.remove('active'); qaActiveRow = null; }
       input.removeAttribute('aria-activedescendant');
+
+      // Viewport-aware: flip results upward if near bottom of viewport.
+      var barRect = input.getBoundingClientRect();
+      var viewH = window.innerHeight || document.documentElement.clientHeight;
+      if (barRect.bottom + 280 > viewH) results.classList.add('flip-up');
+      else results.classList.remove('flip-up');
     }
 
     // Arrow-key navigation over the results (listbox semantics).
@@ -3808,11 +4216,16 @@
       if (btn.classList.contains('swap')) {
         // Subcategory already packed → hand off to the Gear Picker (swap mode),
         // pre-seeded with the packed row as Current and this candidate selected.
+        var bar = document.getElementById('quickAddBar');
+        var scenario = bar ? bar.closest('.scenario-wrapper') : document.querySelector('#scenarioA');
+        if (!scenario) scenario = document.querySelector('.scenario-wrapper');
         var packedRow = null;
-        document.querySelectorAll('#scenarioA .gear-item.checked').forEach(function (el) {
-          var sEl = el.querySelector('.sub');
-          if (sEl && (sEl.textContent || '').trim() === sub) packedRow = el;
-        });
+        if (scenario) {
+          scenario.querySelectorAll('.gear-item.checked').forEach(function (el) {
+            var sEl = el.querySelector('.sub');
+            if (sEl && (sEl.textContent || '').trim() === sub) packedRow = el;
+          });
+        }
         if (packedRow && item) {
           activeSwapTarget = packedRow;
           gpSourceWt = parseGrams((packedRow.querySelector('.weight') || {}).textContent || '0g');
@@ -3848,8 +4261,10 @@
       btn.style.color = '#34d399';
       btn.disabled = true;
 
-      var group = document.querySelector('#scenarioA .gear-group[data-cat="' + (QA_GROUP_MAP[item && item.cat] || 'clothing') + '"]')
-        || document.querySelector('#scenarioA .gear-group');
+      var bar = document.getElementById('quickAddBar');
+      var scenario = bar ? bar.closest('.scenario-wrapper') : document.querySelector('#scenarioA');
+      if (!scenario) scenario = document.querySelector('.scenario-wrapper');
+      var group = scenario ? scenario.querySelector('.gear-group[data-cat="' + (QA_GROUP_MAP[item && item.cat] || 'clothing') + '"]') || scenario.querySelector('.gear-group') : null;
       if (group) {
         var body = group.querySelector('.group-body');
         var newItem = document.createElement('div');
@@ -3885,8 +4300,12 @@
         }
 
         decorateRow(newItem);
-        showToast('➕ Added "' + name + '" to the pack');
-        updateScenarioCounts(document.getElementById('scenarioA'));
+        var prevCount = scenario.querySelectorAll('.gear-item.checked').length - 1;
+        showToast('➕ Added "' + name + '" to the pack', undefined, function () {
+          newItem.remove();
+          updateScenarioCounts(scenario);
+        });
+        updateScenarioCounts(scenario);
       }
 
       setTimeout(function () {
