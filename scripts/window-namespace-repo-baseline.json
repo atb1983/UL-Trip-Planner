@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-13T17:31:52.635Z",
+  "updated": "2026-08-14T10:00:36.822Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -906,6 +906,12 @@
     "src/services/ConnectionMonitor.tests.js": [
       "globalUpdateStatusBadges"
     ],
+    "src/services/GearTaxonomy.mjs": [
+      "GearTaxonomy"
+    ],
+    "src/services/GearTaxonomy.tests.js": [
+      "window"
+    ],
     "src/services/HydrationService.mjs": [
       "customDurationHours",
       "customStartOffset",
@@ -1482,6 +1488,7 @@
       "unmountGearPackWidget"
     ],
     "src/views/widgets/GearPackWidget.tests.js": [
+      "PluginKeyAvailability",
       "globalShowAddGearModalWithPrefilledItem",
       "globalShowToast"
     ],

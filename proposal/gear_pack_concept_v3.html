@@ -353,6 +353,7 @@
       background: rgba(6,182,212,0.10);
       transform: translateX(3px);
       box-shadow: 0 0 16px rgba(6,182,212,0.18), inset 0 0 0 1px rgba(6,182,212,0.25);
+      animation: catPulse 1.6s ease-in-out infinite;
     }
     .gear-group.group-highlight {
       outline: 2px solid var(--accent);
@@ -376,10 +377,6 @@
       0%, 100% { border-color: rgba(168,85,247,0.35); box-shadow: 0 0 8px rgba(168,85,247,0.08); }
       50% { border-color: rgba(168,85,247,0.55); box-shadow: 0 0 16px rgba(168,85,247,0.2); }
     }
-    .cat-summary .cs-row.highlighted {
-      animation: catPulse 1.6s ease-in-out infinite;
-    }
-
     /* ── Quick Add Search ─────────────────────────── */
     .quick-add-bar {
       position: relative;
@@ -437,14 +434,12 @@
       left: 0;
       right: 0;
       top: calc(100% + 6px);
-      background: rgba(15,23,42,0.98);
+      background: #0f172a; /* solid — no frosted-glass transparency */
       border: 1px solid rgba(255,255,255,0.14);
       border-radius: 12px;
       padding: 6px;
       z-index: 100;
       box-shadow: 0 16px 48px rgba(0,0,0,0.75), 0 0 20px rgba(6,182,212,0.12);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       max-height: 280px;
       overflow-y: auto;
     }
@@ -563,6 +558,26 @@
       color: var(--text-tertiary);
       text-align: center;
     }
+    .qa-add-new {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background: rgba(168,85,247,0.12);
+      border: 1px dashed rgba(168,85,247,0.4);
+      color: #c4b5fd;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .qa-add-new:hover {
+      background: rgba(168,85,247,0.22);
+      border-color: rgba(168,85,247,0.6);
+      color: #ddd6fe;
+    }
 
     /* ── Gear category ──────────────────────────── */
     .gear-group {
@@ -662,11 +677,11 @@
     .gear-group.collapsed .group-body { display: none; }
 
     /* ── Individual item ────────────────────────── */
-    /* Fixed-column grid (user): strip | thumb | checkbox | name/sub
-       (flexible) | worn | weight | actions | CTA. Rows that lack a column
-       (non-wearable items have no worn pill) keep the track empty via
-       explicit grid-column, so names, pills, weights and actions line up
-       vertically across the whole pack. */
+    /* Fixed-column grid (user): checkbox | strip | thumb | name/sub
+       (flexible) | worn | weight | actions | CTA. The pack/unpack checkbox
+       leads every row; rows that lack a column (non-wearable items have no
+       worn pill) keep the track empty via explicit grid-column, so names,
+       pills, weights and actions line up vertically across the whole pack. */
     .gear-item {
       display: flex;
       align-items: center;
@@ -767,6 +782,7 @@
 
     /* Checkbox */
     .gear-item .cb {
+      order: -1; /* pack/unpack checkbox leads the row */
       width: 20px; height: 20px; border-radius: 6px;
       border: 2px solid rgba(255,255,255,0.12);
       display: flex; align-items: center; justify-content: center;
@@ -891,15 +907,36 @@
       font-weight: 700;
       margin-left: 4px;
     }
+    .gp-weight-popover .gwp-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .gp-weight-popover .gwp-step {
+      width: 36px;
+      height: 26px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .gp-weight-popover .gwp-step:hover { background: rgba(255,255,255,0.12); color: var(--text); }
     .gp-weight-popover .gwp-slider {
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       -webkit-appearance: none;
       appearance: none;
       height: 6px;
       border-radius: 3px;
       background: rgba(255,255,255,0.08);
       outline: none;
-      margin-bottom: 10px;
     }
     .gp-weight-popover .gwp-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
@@ -920,6 +957,34 @@
       cursor: pointer;
       box-shadow: 0 0 10px rgba(245,158,11,0.3);
       border: 2px solid #fff;
+    }
+    .gp-weight-popover .gwp-num-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .gp-weight-popover .gwp-num {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      box-sizing: border-box;
+    }
+    .gp-weight-popover .gwp-num:focus { border-color: rgba(6,182,212,0.45); }
+    .gp-weight-popover .gwp-num-unit {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
     }
     .gp-weight-popover .gwp-footer {
       display: flex;
@@ -1705,7 +1770,7 @@
       </div>
 
       <div class="gp-foot">
-        <div class="gp-foot-hint" id="gpBest">🪶 = lightest · best swap saves the most weight</div>
+        <div class="gp-foot-hint" id="gpBest">🪶 = lightest option · ▼ = lighter · ▲ = heavier than current</div>
         <div>
           <button class="gp-btn cancel" id="gpCancel">Cancel</button>
           <button class="gp-btn primary" id="gpApply" disabled>Replace item</button>
@@ -3080,6 +3145,7 @@
   (function() {
     var activeSwapTarget = null;
     var CONSUMABLES_G = 1400; // 1.4 kg consumables
+    var TRIP_MIN_TEMP_C = -4; // mockup trip min temp; real app reads from draft
 
     // Parse weight in grams from string like "150g", "1.2kg", etc.
     function parseGrams(str) {
@@ -3317,6 +3383,7 @@
         ? 'background:#131d2f;color:#fbbf24;border:1px solid rgba(245,158,11,0.55);padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s'
         : 'background:#131d2f;color:#e2e8f0;border:1px solid rgba(110,231,183,0.4);padding:10px 16px;border-radius:10px;font:600 12.5px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.6);transition:opacity .25s';
       if (undoFn) {
+        t.style.pointerEvents = 'auto'; // region is pointer-events:none — undo toasts must stay clickable
         var ub = document.createElement('button');
         ub.type = 'button';
         ub.textContent = 'Undo';
@@ -3603,6 +3670,7 @@
             document.getElementById('gpClear').hidden = true;
             gpRender();
             gpUpdateSelected();
+            gpUpdateContextPill();
             openSwapModal();
           }
           return;
@@ -3815,17 +3883,20 @@
     // Bidirectional category highlight: group header ↔ side panel row.
     function highlightCategory(cat, scenario, duration) {
       if (!cat || !scenario) return;
+      // Hover (duration 0) highlights without scrolling; click (duration > 0)
+      // also scrolls the linked summary row / group into view.
+      var shouldScroll = duration && duration > 0;
       var summaryRow = scenario.querySelector('.cat-summary [data-cat-row="' + cat + '"]');
       var targetGroup = scenario.querySelector('.gear-group[data-subcat="' + cat + '"]') || scenario.querySelector('.gear-group[data-cat="' + cat + '"]');
       if (summaryRow) {
         document.querySelectorAll('.cat-summary .cs-row.highlighted').forEach(function (r) { r.classList.remove('highlighted'); });
         summaryRow.classList.add('highlighted');
-        summaryRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (shouldScroll) summaryRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
       if (targetGroup) {
         document.querySelectorAll('.gear-group.group-highlight').forEach(function (g) { g.classList.remove('group-highlight'); });
         targetGroup.classList.add('group-highlight');
-        targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (shouldScroll) targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       if (duration && duration > 0) {
         setTimeout(function () {
@@ -3899,7 +3970,6 @@
       if (mode === 'ultralight') {
         var groupMap = { clothing: 'Clothing', shelter: 'Shelter', sleep: 'Sleep', cook: 'Cook', companion: 'Companion', essentials: 'Essentials', other: 'Other' };
         var usedNames = {}; // avoid two rows landing on the same candidate
-        var tripMinTemp = -4; // mockup trip min temp; real app reads from draft
         rows.forEach(function (it) {
           if (!it.classList.contains('checked') || it.classList.contains('tier-missing')) return;
           var grp = it.closest('.gear-group');
@@ -3916,16 +3986,13 @@
           // Temp-rating guard: skip candidates that don't cover trip min temp.
           if (best.temp !== 'Any') {
             var low = parseInt(best.temp, 10);
-            if (!isNaN(low) && low > tripMinTemp) {
+            if (!isNaN(low) && low > TRIP_MIN_TEMP_C) {
               skipped++;
               return;
             }
           }
           if (best) usedNames[best.name] = true;
-          var nameEl = it.querySelector('.name');
-          var wtEl = it.querySelector('.weight');
-          if (nameEl) nameEl.textContent = best.name;
-          if (wtEl) wtEl.textContent = best.wt >= 1000 ? (best.wt / 1000).toFixed(2) + ' kg' : best.wt + ' g';
+          gpApplyPicked(it, best);
           it.style.background = 'rgba(52,211,153,0.18)';
           setTimeout(function () { it.style.background = ''; }, 700);
           swapped++; saved += curWt - best.wt;
@@ -3996,6 +4063,16 @@
     var gpSort = 'weight';
     var gpSortAsc = true;
     var gpPicked = null;
+
+    // Context pill reflects the actual swap source (category + subcategory +
+    // trip min temp), not the old hardcoded placeholder.
+    function gpUpdateContextPill() {
+      var pill = document.getElementById('gpContextPill');
+      if (!pill) return;
+      var cat = gpSourceCat ? gpSourceCat.toUpperCase() : 'GEAR';
+      var sub = gpSourceSub ? gpSourceSub.toUpperCase() : '';
+      pill.textContent = 'SAME CATEGORY · ' + cat + (sub ? ' · ' + sub : '') + ' · ' + TRIP_MIN_TEMP_C + '°C · HIKING';
+    }
 
     function gpTempStyle(t) {
       if (!t || t === 'Any') return { bg: 'rgba(148,163,184,0.10)', bd: 'rgba(148,163,184,0.25)', tx: '#94a3b8' };
@@ -4174,26 +4251,81 @@
         gpRender();
       });
     });
+    // ── Full-row swap / undo ─────────────────────────────────────────
+    // Swap updates the whole item identity (name, weight, sub, thumb icon,
+    // strip color, detail popover) so the row never shows a stale photo or
+    // stale details. Undo restores a full snapshot of the original row.
+    function gpSnapshotRow(row) {
+      var thumb = row.querySelector('.thumb');
+      var pop = row.querySelector('.detail-hover');
+      var strip = row.querySelector('.layer-strip');
+      return {
+        nameHtml: (row.querySelector('.name') || {}).innerHTML || '',
+        weight: ((row.querySelector('.weight') || {}).textContent || '').trim(),
+        sub: ((row.querySelector('.sub') || {}).textContent || '').trim(),
+        thumbHtml: thumb ? thumb.innerHTML : '',
+        thumbPhoto: thumb ? thumb.getAttribute('data-photo') : null,
+        stripClass: strip ? strip.className : '',
+        popHtml: pop ? pop.innerHTML : ''
+      };
+    }
+    function gpSyncPopover(row) {
+      var pop = row.querySelector('.detail-hover');
+      if (!pop) return;
+      var nm = ((row.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+      var wt = ((row.querySelector('.weight') || {}).textContent || '').trim();
+      var sub = ((row.querySelector('.sub') || {}).textContent || '').trim();
+      var dt = pop.querySelector('.dt');
+      var dm = pop.querySelector('.dm');
+      var tags = pop.querySelectorAll('.dh-tag');
+      if (dt) dt.textContent = nm;
+      if (dm) dm.textContent = '⚖️ ' + wt + (sub ? ' · ' + sub : '');
+      if (tags.length >= 2) tags[1].textContent = sub || 'Gear';
+    }
+    function gpApplyPicked(row, item) {
+      var name = row.querySelector('.name');
+      var wt = row.querySelector('.weight');
+      var sub = row.querySelector('.sub');
+      var thumb = row.querySelector('.thumb');
+      var strip = row.querySelector('.layer-strip');
+      var weightText = item.wt >= 1000 ? (item.wt / 1000).toFixed(2) + ' kg' : item.wt + ' g';
+      var subText = (item.sub || item.cat) + (item.temp && item.temp !== 'Any' ? ' · ' + item.temp : '');
+      if (name) name.textContent = item.name;
+      if (wt) wt.textContent = weightText;
+      if (sub) sub.textContent = subText;
+      if (thumb) { thumb.removeAttribute('data-photo'); thumb.innerHTML = ''; thumb.textContent = item.icon; }
+      if (strip) strip.className = 'layer-strip ' + getStripClass(item.sub || item.cat);
+      gpSyncPopover(row);
+    }
+    function gpRestoreRow(row, snap) {
+      var name = row.querySelector('.name');
+      var wt = row.querySelector('.weight');
+      var sub = row.querySelector('.sub');
+      var thumb = row.querySelector('.thumb');
+      var strip = row.querySelector('.layer-strip');
+      var pop = row.querySelector('.detail-hover');
+      if (name) name.innerHTML = snap.nameHtml;
+      if (wt) wt.textContent = snap.weight;
+      if (sub) sub.textContent = snap.sub;
+      if (thumb) {
+        if (snap.thumbPhoto) thumb.setAttribute('data-photo', snap.thumbPhoto); else thumb.removeAttribute('data-photo');
+        thumb.innerHTML = snap.thumbHtml;
+      }
+      if (strip) strip.className = snap.stripClass;
+      if (pop) pop.innerHTML = snap.popHtml;
+    }
     document.getElementById('gpApply').addEventListener('click', function () {
       if (!gpPicked || !activeSwapTarget) return;
-      var prevName = ((activeSwapTarget.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
-      var prevWt = (activeSwapTarget.querySelector('.weight') || {}).textContent || '';
-      var prevSub = (activeSwapTarget.querySelector('.sub') || {}).textContent || '';
-      var nameEl = activeSwapTarget.querySelector('.name');
-      var wtEl = activeSwapTarget.querySelector('.weight');
-      var subEl = activeSwapTarget.querySelector('.sub');
-      if (nameEl) nameEl.textContent = gpPicked.name;
-      if (wtEl) wtEl.textContent = (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g');
-      if (subEl) subEl.textContent = (gpPicked.sub || gpPicked.cat) + (gpPicked.temp !== 'Any' ? ' · ' + gpPicked.temp : '');
+      var row = activeSwapTarget;
+      var snap = gpSnapshotRow(row);
+      gpApplyPicked(row, gpPicked);
       closeSwapModal();
-      activeSwapTarget.style.background = 'rgba(6,182,212,0.18)';
-      setTimeout(function() { activeSwapTarget.style.background = ''; }, 600);
-      var parentScenario = activeSwapTarget.closest('.scenario-wrapper');
+      row.style.background = 'rgba(6,182,212,0.18)';
+      setTimeout(function() { row.style.background = ''; }, 600);
+      var parentScenario = row.closest('.scenario-wrapper');
       if (parentScenario) updateScenarioCounts(parentScenario);
       showToast('🔄 Swapped to ' + gpPicked.name, undefined, function () {
-        if (nameEl) nameEl.textContent = prevName;
-        if (wtEl) wtEl.textContent = prevWt;
-        if (subEl) subEl.textContent = prevSub;
+        gpRestoreRow(row, snap);
         if (parentScenario) updateScenarioCounts(parentScenario);
       });
       gpPicked = null;
@@ -4310,7 +4442,21 @@
         results.insertBefore(row, empty);
       });
 
-      if (empty) empty.hidden = items.length > 0;
+      if (empty) {
+        var noMatch = !!term && items.length === 0;
+        empty.hidden = items.length > 0;
+        empty.textContent = noMatch
+          ? 'No matches for "' + (q || '').trim() + '" — it isn\u2019t in your closet yet.'
+          : 'No matching items in your gear closet.';
+        if (noMatch) {
+          var addNewBtn = document.createElement('button');
+          addNewBtn.type = 'button';
+          addNewBtn.className = 'qa-add-new';
+          addNewBtn.setAttribute('data-qa-new', (q || '').trim());
+          addNewBtn.textContent = '＋ Add "' + (q || '').trim() + '" to pack';
+          empty.appendChild(addNewBtn);
+        }
+      }
       results.hidden = items.length === 0 && !term;
       if (clearBtn) clearBtn.hidden = !q;
       input.setAttribute('aria-expanded', results.hidden ? 'false' : 'true');
@@ -4430,6 +4576,7 @@
           gpPicked = item;
           gpRender();
           gpUpdateSelected();
+          gpUpdateContextPill();
           openSwapModal();
           results.hidden = true;
           input.setAttribute('aria-expanded', 'false');
@@ -4500,6 +4647,55 @@
       }, 1200);
     });
 
+    // No-match "add as new" — create a NOT-IN-CLOSET item on the fly so the
+    // user can still add gear that isn't in their closet. It lands in the
+    // Other group (or the first group if Other is absent) with an unset
+    // weight the user can set via the weight picker.
+    function addNotInClosetItem(rawName) {
+      var bar = document.getElementById('quickAddBar');
+      var scenario = bar ? bar.closest('.scenario-wrapper') : document.querySelector('#scenarioA');
+      if (!scenario) scenario = document.querySelector('.scenario-wrapper');
+      var name = (rawName || '').trim();
+      if (!name || !scenario) return;
+      var group = scenario.querySelector('.gear-group[data-cat="other"]') || scenario.querySelector('.gear-group');
+      if (!group) return;
+      var body = group.querySelector('.group-body');
+      var newItem = document.createElement('div');
+      newItem.className = 'gear-item checked tier-missing';
+      newItem.setAttribute('data-gp-missing', name);
+      newItem.innerHTML =
+        '<span class="layer-strip accessory"></span>' +
+        '<span class="thumb">🎒</span>' +
+        '<div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>' +
+        '<div class="info"><span class="name"></span><span class="sub">Custom</span></div>' +
+        '<span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>' +
+        '<span class="weight">—</span>';
+      var nameEl = newItem.querySelector('.name');
+      nameEl.appendChild(document.createTextNode(name + ' '));
+      var badge = document.createElement('span');
+      badge.className = 'badge missing';
+      badge.textContent = 'NOT IN CLOSET';
+      nameEl.appendChild(badge);
+      newItem.querySelector('.cb').setAttribute('title', 'Pack ' + name + ' — not in closet');
+      body.appendChild(newItem);
+      decorateRow(newItem);
+      input.value = '';
+      if (clearBtn) clearBtn.hidden = true;
+      results.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      showToast('➕ Added "' + name + '" — not in your closet yet. Tap its weight to set it.', undefined, function () {
+        newItem.remove();
+        updateScenarioCounts(scenario);
+      });
+      updateScenarioCounts(scenario);
+    }
+
+    results.addEventListener('click', function (e) {
+      var addNew = e.target.closest('.qa-add-new');
+      if (!addNew) return;
+      addNotInClosetItem(addNew.getAttribute('data-qa-new') || '');
+    });
+
     // Click category summary row to scroll to and highlight canvas group
     document.querySelectorAll('.cat-summary').forEach(function(summary) {
       summary.addEventListener('click', function(e) {
@@ -4523,38 +4719,58 @@
     document.querySelectorAll('.gear-item').forEach(decorateRow);
     updateScenarioCounts(document.getElementById('scenarioA'));
     updateScenarioCounts(document.getElementById('scenarioB'));
-  })();
 
-  // Canonical inline weight picker: shared popover that mounts TripWeightPicker
-  // when a .weight cell is clicked. The picker uses 'g' mode (0–10000 g range)
-  // and follows the user's preference for g/oz display.
+  // Canonical inline weight picker: slider popover opened when a .weight cell
+  // is clicked. Grams-only (0–10000 g), displayed as g or kg.
   var gwpOverlay = document.createElement('div');
   gwpOverlay.id = 'gwpOverlay';
   gwpOverlay.className = 'confirm-overlay';
   gwpOverlay.innerHTML = '<div class="gp-weight-popover" id="gwpPopover"></div>';
   document.body.appendChild(gwpOverlay);
 
+  // Backdrop click closes the picker (registered once, not on every open).
+  gwpOverlay.addEventListener('click', function (e) {
+    if (e.target === gwpOverlay) gwpOverlay.classList.remove('active');
+  });
+
   function openWeightPicker(wtEl, initialGrams) {
     var popover = document.getElementById('gwpPopover');
     if (!popover) return;
     var rect = wtEl.getBoundingClientRect();
-    var left = Math.min(rect.left, window.innerWidth - 280);
-    var top = Math.min(rect.bottom + 6, window.innerHeight - 220);
+    var left = Math.min(Math.max(rect.left, 8), window.innerWidth - 288);
+    var top = Math.min(rect.bottom + 6, window.innerHeight - 250);
     popover.style.left = left + 'px';
     popover.style.top = top + 'px';
-    popover.innerHTML = '<div class="gwp-display"><span class="gwp-value" id="gwpVal">' + (initialGrams >= 1000 ? (initialGrams/1000).toFixed(2) + ' kg' : initialGrams + ' g') + '</span><span class="gwp-unit" id="gwpUnit">g</span></div><input type="range" class="gwp-slider" id="gwpSlider" min="0" max="10000" step="1" value="' + initialGrams + '" aria-label="Item weight"><div class="gwp-footer"><button type="button" class="gwp-btn gwp-cancel" id="gwpCancel">Cancel</button><button type="button" class="gwp-btn gwp-confirm" id="gwpConfirm">Confirm</button></div>';
+    popover.innerHTML =
+      '<div class="gwp-display"><span class="gwp-value" id="gwpVal"></span></div>' +
+      '<div class="gwp-row">' +
+        '<button type="button" class="gwp-step" id="gwpMinus" aria-label="Decrease 10 grams">−10</button>' +
+        '<input type="range" class="gwp-slider" id="gwpSlider" min="0" max="3000" step="10" aria-label="Item weight">' +
+        '<button type="button" class="gwp-step" id="gwpPlus" aria-label="Increase 10 grams">+10</button>' +
+      '</div>' +
+      '<div class="gwp-num-wrap"><input type="number" class="gwp-num" id="gwpNum" min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
+      '<div class="gwp-footer"><button type="button" class="gwp-btn gwp-cancel" id="gwpCancel">Cancel</button><button type="button" class="gwp-btn gwp-confirm" id="gwpConfirm">Confirm</button></div>';
     gwpOverlay.classList.add('active');
     var slider = document.getElementById('gwpSlider');
+    var numEl = document.getElementById('gwpNum');
     var valEl = document.getElementById('gwpVal');
-    var unitEl = document.getElementById('gwpUnit');
     var activeWtEl = wtEl;
-    function syncGwp() {
-      var v = parseInt(slider.value, 10);
+
+    function setVal(g) {
+      var v = Math.max(0, Math.round(g) || 0);
+      if (slider) slider.value = Math.min(3000, v);
+      if (numEl) numEl.value = v;
       if (valEl) valEl.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
     }
-    if (slider) slider.addEventListener('input', syncGwp);
+    setVal(initialGrams);
+
+    if (slider) slider.addEventListener('input', function () { setVal(parseInt(slider.value, 10)); });
+    if (numEl) numEl.addEventListener('input', function () { setVal(parseInt(numEl.value, 10)); });
+    document.getElementById('gwpMinus').addEventListener('click', function () { setVal((parseInt(numEl.value, 10) || 0) - 10); });
+    document.getElementById('gwpPlus').addEventListener('click', function () { setVal((parseInt(numEl.value, 10) || 0) + 10); });
+
     function confirmGwp() {
-      var v = parseInt(slider.value, 10);
+      var v = parseInt(numEl.value, 10) || 0;
       if (activeWtEl) {
         activeWtEl.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
         var item = activeWtEl.closest('.gear-item');
@@ -4563,23 +4779,12 @@
           if (scenario) updateScenarioCounts(scenario);
         }
       }
-      closeWeightPicker();
-    }
-    function cancelGwp() { closeWeightPicker(); }
-    function closeWeightPicker() {
       gwpOverlay.classList.remove('active');
-      if (slider) slider.removeEventListener('input', syncGwp);
-      var cancelBtn = document.getElementById('gwpCancel');
-      var confirmBtn = document.getElementById('gwpConfirm');
-      if (cancelBtn) cancelBtn.removeEventListener('click', cancelGwp);
-      if (confirmBtn) confirmBtn.removeEventListener('click', confirmGwp);
     }
-    var cancelBtn = document.getElementById('gwpCancel');
-    var confirmBtn = document.getElementById('gwpConfirm');
-    if (cancelBtn) cancelBtn.addEventListener('click', cancelGwp);
-    if (confirmBtn) confirmBtn.addEventListener('click', confirmGwp);
-    gwpOverlay.addEventListener('click', function (e) { if (e.target === gwpOverlay) cancelGwp(); });
-    if (slider) slider.focus();
+    function cancelGwp() { gwpOverlay.classList.remove('active'); }
+    document.getElementById('gwpCancel').addEventListener('click', cancelGwp);
+    document.getElementById('gwpConfirm').addEventListener('click', confirmGwp);
+    if (numEl) numEl.focus();
   }
 
   document.addEventListener('click', function (e) {
@@ -4590,6 +4795,7 @@
       openWeightPicker(wtEl, g > 0 ? g : 0);
     }
   });
+  })();
 </script>
 
 </body>

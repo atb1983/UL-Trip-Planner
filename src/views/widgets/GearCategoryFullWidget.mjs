@@ -17,17 +17,15 @@
 
   'use strict';
 
-  var CAT_ICONS = {
-    Clothing: '🧥', Companion: '🐕', Sleep: '🛌',
-    Nutrition: '🍳', Essentials: '🧭', Other: '📦'
-  };
-
-  var CAT_COLORS = {
-    Clothing: '#38bdf8', Companion: '#f97316', Sleep: '#a78bfa',
-    Nutrition: '#10b981', Essentials: '#f59e0b', Other: '#94a3b8'
-  };
-
-  var CAT_ORDER = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
+  // Canonical taxonomy (src/services/GearTaxonomy.mjs) via the window bridge.
+  function _tax() {
+    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
+  }
+  function _catOfItem(item) {
+    var tx = _tax();
+    if (tx) return tx.resolveCategory(item);
+    return String((item && item.category) || '').trim() || 'Other';
+  }
 
   // ── i18n helpers (mirrors SupportFull/SupportWidget) ─────────────────
 
@@ -135,7 +133,7 @@
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      var cat = item.category || 'Other';
+      var cat = _catOfItem(item);
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, list: [] };
       cats[cat].total++;
       if (packed[name] === true) cats[cat].packed++;
@@ -150,7 +148,11 @@
     }
 
     var catNames = Object.keys(cats).sort(function (a, b) {
-      return (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99);
+      var tx = _tax();
+      var ord = (tx && tx.ORDER) ? tx.ORDER : [];
+      var ia = ord.indexOf(a);
+      var ib = ord.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
     // Overall progress
@@ -166,8 +168,9 @@
       var cn = catNames[ci2];
       var c = cats[cn];
       var pct = c.total > 0 ? Math.round((c.packed / c.total) * 100) : 0;
-      var icon = CAT_ICONS[cn] || '📦';
-      var color = CAT_COLORS[cn] || '#94a3b8';
+      var tx = _tax();
+      var icon = tx ? tx.icon(cn) : '📦';
+      var color = tx ? tx.color(cn) : '#94a3b8';
       var done = c.packed === c.total && c.total > 0;
 
       // Item list (collapsed by default)

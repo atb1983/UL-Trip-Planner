@@ -93,10 +93,10 @@ function run() {
     assert.equal(rec.category, 'Essentials 🧭', 'navigation category');
     assert.equal(rec.weightType, 0, 'default weight type');
     assert.deepEqual(norm(rec.tags), ['essentials', 'navigation'], 'navigation tags');
-    assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Nutrition 🍳', 'hydration category');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Cook & Hydration 🍳', 'hydration category');
     assert.equal(det.detect('Deuce of Spades Trowel').category, 'Essentials 🧭', 'spades does not trip the pad matcher');
     assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep 🛌', 'quilt → sleep');
-    assert.equal(det.detect('Zpacks Duplex Tent').category, 'Sleep 🛌', 'duplex → shelter');
+    assert.equal(det.detect('Zpacks Duplex Tent').category, 'Shelter ⛺', 'duplex → shelter');
     assert.equal(det.detect('Hyperlite Mountain Gear Southwest 3400').brand, 'Hyperlite Mountain Gear', 'HMG multi-word brand');
     assert.equal(det.detect('Mountain Laurel Designs Grace Tarp').brand, 'Mountain Laurel Designs', 'MLD brand');
     assert.equal(det.detect('Ursack Major Bear Bag').category, 'Essentials 🧭', 'Ursack bear protection category');
@@ -105,12 +105,12 @@ function run() {
 
   // ── 6. Subcategory parity (Auto-Fill must pick the dialog's sub) ────
   {
-    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').subCategory, 'Tent', 'tent → Sleep>Tent');
-    assert.equal(det.detect('Zpacks Duplex Tent').subCategory, 'Tent', 'duplex → Sleep>Tent');
+    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').subCategory, 'Tent', 'tent → Shelter>Tent');
+    assert.equal(det.detect('Zpacks Duplex Tent').subCategory, 'Tent', 'duplex → Shelter>Tent');
     assert.equal(det.detect('Therm-a-Rest NeoAir XLite NXT').subCategory, 'Pad', 'pad → Sleep>Pad');
     assert.equal(det.detect('Enlightened Equipment Revelation Quilt').subCategory, 'Bag', 'quilt → Sleep>Bag');
     assert.equal(det.detect('Patagonia Nano Puff Jacket').subCategory, 'Active Layer', 'puff jacket → Clothing>Active Layer');
-    assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Nutrition>Filter');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Cook & Hydration>Filter');
     assert.equal(det.detect('Nitecore NU25 Headlamp').subCategory, 'Headlamp', 'headlamp → Essentials>Headlamp');
     assert.equal(det.detect('Garmin inReach Mini 2').subCategory, 'Navigation', 'inReach → Essentials>Navigation');
     // No matching sub in the dialog taxonomy → empty (Auto-Fill skips the row).
