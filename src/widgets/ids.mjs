@@ -35,8 +35,8 @@
     var CANONICAL_IDS = [
       'slot-forecast', 'slot-saved-routes', 'slot-skyline',
       'slot-last-adventure', 'slot-stats', 'slot-inspiration',
-      'slot-tips', 'slot-history', 'slot-lunar-phase',
-      'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight',
+      'slot-tips', 'slot-history', 'slot-journal',
+      'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight',
       'slot-elevation', 'slot-hydration', 'slot-insights',
       'slot-score', 'slot-mission-tips', 'slot-trip-prep',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',

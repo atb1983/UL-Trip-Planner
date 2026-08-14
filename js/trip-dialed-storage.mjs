@@ -109,7 +109,8 @@
     'td_discovery_places',
     // transient auth/login flags
     'show_dashboard_on_load',
-    'td_signed_in_once'
+    'td_signed_in_once',
+    'has_seen_welcome_message'
   ];
 
   /**

@@ -172,15 +172,11 @@
     } else {
       // ── Empty state ──
       body += '<div class="gc-empty" style="text-align:center;padding:8px 0 4px;">';
-      body += '<div style="width:44px;height:44px;border-radius:50%;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px;">🎒</div>';
+      body += '<div style="width:44px;height:44px;border-radius:50%;background:rgba(6,182,210,0.1);border:1px solid rgba(6,182,210,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px;">🎒</div>';
       body += '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);margin-bottom:3px;" data-i18n="dashboard.widget.gearCloset.emptyTitle">Gear closet is empty</div>';
       body += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:12px;" data-i18n="dashboard.widget.gearCloset.emptyDesc">Add items to track your pack weight and optimize your loadout for every adventure.</div>';
-      body += '<div style="display:flex;flex-direction:column;gap:6px;">';
-      body += '<button type="button" class="ul-cta ul-cta--success" id="gc-add-item-btn" style="width:100%;">➕ Add New Item</button>';
-      body += '<div style="display:flex;gap:6px;">';
-      body += '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="gc-import-csv-btn" style="flex:1;">📥 Import CSV</button>';
-      body += '<button type="button" class="ul-cta ul-cta--warning ul-cta--sm" id="gc-load-defaults-btn" style="flex:1;">✨ Defaults</button>';
-      body += '</div></div></div>';
+      body += '<button type="button" class="gc-open-btn" id="gc-open-closet-btn" style="width:100%;padding:8px 12px;border-radius:8px;background:rgba(6,182,210,0.12);border:1px solid rgba(6,182,210,0.3);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">📦 Open Gear Closet</button>';
+      body += '</div>';
     }
 
     return window.BaseWidget.container(h + body);

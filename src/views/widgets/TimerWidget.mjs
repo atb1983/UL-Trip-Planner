@@ -99,20 +99,46 @@
 
     var draft = props.draft || readTripDraft() || {};
 
-    // Timer display
     var state = deriveTripState();
-    var isActive = state === 'active';
-    var timerText = '--:--';
-    var subText = isActive ? 'Mission in progress' : 'Not started yet';
-    if (isActive && window.mission_deployed_at) {
+    var timerText = '--:--:--';
+    var subText = 'Not started yet';
+    if (state === 'active' && (window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at')))) {
       try {
-        var deployed = new Date(window.mission_deployed_at);
+        var deployedRaw = window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+        var deployed = new Date(isNaN(Number(deployedRaw)) ? deployedRaw : Number(deployedRaw));
         if (!isNaN(deployed.getTime())) {
-          var elapsed = Math.floor((Date.now() - deployed.getTime()) / 1000);
+          var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
           var h = Math.floor(elapsed / 3600);
           var m = Math.floor((elapsed % 3600) / 60);
-          timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+          var s = elapsed % 60;
+          timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
           subText = 'Elapsed since deployment';
+        }
+      } catch (_) {}
+    } else if (state === 'complete' && (window.mission_completed_at || (window.localStorage && window.localStorage.getItem('mission_completed_at')))) {
+      try {
+        var completedRaw = window.mission_completed_at || (window.localStorage && window.localStorage.getItem('mission_completed_at'));
+        var completed = new Date(isNaN(Number(completedRaw)) ? completedRaw : Number(completedRaw));
+        var dep = new Date(window.mission_deployed_at || completedRaw || completed);
+        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
+          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
+          var dh = Math.floor(dur / 3600);
+          var dm = Math.floor((dur % 3600) / 60);
+          var ds = dur % 60;
+          timerText = (dh < 10 ? '0' : '') + dh + ':' + (dm < 10 ? '0' : '') + dm + ':' + (ds < 10 ? '0' : '') + ds;
+          subText = 'Total trip duration';
+        }
+      } catch (_) {}
+    } else if (state === 'pre-deploy' && draft.startDate) {
+      try {
+        var startMs = new Date(draft.startDate).getTime();
+        if (!isNaN(startMs)) {
+          var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
+          var ch = Math.floor(diff / 3600);
+          var cm = Math.floor((diff % 3600) / 60);
+          var cs = diff % 60;
+          timerText = (ch < 10 ? '0' : '') + ch + ':' + (cm < 10 ? '0' : '') + cm + ':' + (cs < 10 ? '0' : '') + cs;
+          subText = 'Starts in';
         }
       } catch (_) {}
     }

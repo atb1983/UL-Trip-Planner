@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Journal Canvas & Companion Mockup — Trip Dialed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --card-bg: rgba(15, 23, 42, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #06b6d4;
+      --accent-orange: #f97316;
+      --accent-amber: #f59e0b;
+      --accent-green: #10b981;
+      --accent-purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .mockup-container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .mockup-header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mockup-header h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .mockup-badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+    }
+    @media (max-width: 900px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-title {
+      font-family: 'Sora', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    /* Day Navigation */
+    .day-nav {
+      display: flex;
+      gap: 6px;
+    }
+    .day-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .day-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .day-btn.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: rgba(6, 182, 212, 0.5);
+      color: #38bdf8;
+    }
+
+    /* Main Canvas Journal Widget */
+    .canvas-journal-body {
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .j-section {
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+    .j-section-head {
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      font-family: 'Sora', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .j-section-head:hover { background: rgba(255, 255, 255, 0.03); }
+    .j-section-title-left { display: flex; align-items: center; gap: 8px; }
+    .j-section-body { padding: 16px; border-top: 1px solid var(--card-border); }
+
+    /* Inputs & Rating */
+    .j-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .j-input:focus { outline: none; border-color: var(--accent-cyan); }
+    .rating-stars {
+      display: flex;
+      gap: 6px;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .rating-stars span { transition: transform 0.15s ease; }
+    .rating-stars span:hover { transform: scale(1.2); }
+
+    /* Moments List */
+    .moments-list { display: grid; gap: 10px; }
+    .moment-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+    }
+    .moment-left { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .moment-time { color: var(--accent-cyan); font-size: 11px; font-weight: 700; }
+
+    /* Side Companion Card */
+    .companion-body { padding: 18px; display: grid; gap: 16px; }
+    .rating-hero {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(168, 85, 247, 0.12));
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .rating-score {
+      font-family: 'Outfit', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      color: #38bdf8;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .rating-sub { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+
+    .companion-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .c-stat-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .c-stat-lbl { font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+    .c-stat-val { font-size: 14px; font-weight: 800; color: var(--text-primary); margin-top: 2px; }
+
+    .notes-preview {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px dashed var(--card-border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .btn-action {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(56, 189, 248, 0.2));
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: #e0f2fe;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-action:hover {
+      background: rgba(6, 182, 212, 0.35);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-container">
+    <div class="mockup-header">
+      <div>
+        <h1>Active Trip Workspace — Journal Canvas & Companion UX</h1>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">
+          Full Journal Widget extracted to Main Focus Canvas + Lightweight Side Companion Card
+        </p>
+      </div>
+      <div class="mockup-badge">Proposal Mockup</div>
+    </div>
+
+    <div class="workspace-grid">
+      <!-- 1. MAIN FOCUS CANVAS (Extracted Full Journal Widget) -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📓</span>
+            <span>Trip Journal</span>
+            <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">(Main Focus Canvas)</span>
+          </div>
+          <div class="day-nav">
+            <button class="day-btn active">D0</button>
+            <button class="day-btn">D1</button>
+            <button class="day-btn">D2</button>
+            <button class="day-btn">D3</button>
+            <button class="day-btn">+</button>
+          </div>
+        </div>
+
+        <div class="canvas-journal-body">
+          <!-- Section 1: Title & Rating -->
+          <div class="j-section">
+            <div class="j-section-head">
+              <div class="j-section-title-left">
+                <span>📝</span>
+                <span>Entry Title & Rating</span>
+              </div>
+              <span>▾</span>
+            </div>
+            <div class="j-section-body">
+              <div style="display: grid; gap: 12px;">
+                <input type="text" class="jinput j-input" value="Day 0 — Trailhead Prep & Whitney Ridge Ascent" />
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;">Overall Day Vibe:</span>
+                  <div class="rating-stars">
+                    <span>⭐️</span><span>⭐️</span><span>⭐️</span><span>⭐️</span><span>⭐️</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Mood & Energy -->
+          <div class="j-section">
+            <div class="j-section-head">
+              <div class="j-section-title-left">
+                <span>⚡</span>
+                <span>Mood & Energy</span>
+              </div>
+              <span>▾</span>
+            </div>
+            <div class="j-section-body">
+              <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <button class="day-btn active" style="flex: 1;">🤩 Great</button>
+                <button class="day-btn" style="flex: 1;">😊 Good</button>
+                <button class="day-btn" style="flex: 1;">😐 Okay</button>
+                <button class="day-btn" style="flex: 1;">😓 Tired</button>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px;">
+                  <span style="color: var(--text-muted);">Sleep Quality:</span>
+                  <div style="font-weight: 700; color: #38bdf8;">7.5 Hours · Deep</div>
+                </div>
+                <div style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px;">
+                  <span style="color: var(--text-muted);">Energy Level:</span>
+                  <div style="font-weight: 700; color: #10b981;">85% High Peak</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Trail Moments Timeline -->
+          <div class="j-section">
+            <div class="j-section-head">
+              <div class="j-section-title-left">
+                <span>📸</span>
+                <span>Key Trail Moments</span>
+              </div>
+              <span>▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="moments-list">
+                <div class="moment-item">
+                  <div class="moment-left">
+                    <span>🏔️</span>
+                    <span>First glimpse of Whitney</span>
+                  </div>
+                  <span class="moment-time">06:45</span>
+                </div>
+                <div class="moment-item">
+                  <div class="moment-left">
+                    <span>☕</span>
+                    <span>Trailhead coffee stop</span>
+                  </div>
+                  <span class="moment-time">07:20</span>
+                </div>
+                <div class="moment-item">
+                  <div class="moment-left">
+                    <span>🐐</span>
+                    <span>Mountain goat crossing</span>
+                  </div>
+                  <span class="moment-time">09:15</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 4: Notes & Highlights -->
+          <div class="j-section">
+            <div class="j-section-head">
+              <div class="j-section-title-left">
+                <span>✏️</span>
+                <span>Highlights & Daily Notes</span>
+              </div>
+              <span>▾</span>
+            </div>
+            <div class="j-section-body">
+              <textarea class="j-input" style="height: 80px; resize: vertical;" placeholder="Write trip reflections, observations, camp thoughts...">Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks. Gear felt light and responsive. Camp set before sunset.</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. SIDE RAIL COMPANION (Lightweight Journal Summary Card) -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📔</span>
+            <span>Journal Companion</span>
+          </div>
+          <span class="mockup-badge" style="font-size: 9px; padding: 2px 6px;">Side Panel</span>
+        </div>
+
+        <div class="companion-body">
+          <!-- Rating Hero -->
+          <div class="rating-hero">
+            <div class="rating-score">4.8</div>
+            <div style="font-size: 16px; margin: 4px 0;">⭐️⭐️⭐️⭐️⭐️</div>
+            <div class="rating-sub">Epic Day 0 · High Energy</div>
+          </div>
+
+          <!-- Quick Stats -->
+          <div class="companion-stat-grid">
+            <div class="c-stat-box">
+              <div class="c-stat-lbl">Active Day</div>
+              <div class="c-stat-val">Day 0</div>
+            </div>
+            <div class="c-stat-box">
+              <div class="c-stat-lbl">Moments</div>
+              <div class="c-stat-val">3 Logged</div>
+            </div>
+            <div class="c-stat-box">
+              <div class="c-stat-lbl">Sleep</div>
+              <div class="c-stat-val">7.5 Hours</div>
+            </div>
+            <div class="c-stat-box">
+              <div class="c-stat-lbl">Vibe</div>
+              <div class="c-stat-val" style="color: #38bdf8;">🤩 Great</div>
+            </div>
+          </div>
+
+          <!-- Latest Note Preview -->
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">
+              Latest Entry Preview
+            </div>
+            <div class="notes-preview">
+              "Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks..."
+            </div>
+          </div>
+
+          <!-- Recent Moments -->
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">
+              Recent Moments
+            </div>
+            <div style="display: grid; gap: 6px; font-size: 12px;">
+              <div style="display: flex; justify-content: space-between; padding: 6px 8px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+                <span>🏔️ First glimpse of Whitney</span>
+                <span style="color: var(--accent-cyan); font-weight: 700;">06:45</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; padding: 6px 8px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+                <span>🐐 Mountain goat crossing</span>
+                <span style="color: var(--accent-cyan); font-weight: 700;">09:15</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: grid; gap: 8px; margin-top: 8px;">
+            <button type="button" class="btn-action">
+              <span>➕</span>
+              <span>Quick Log Moment</span>
+            </button>
+            <button type="button" class="btn-action btn-secondary">
+              <span>🔍</span>
+              <span>Focus Full Journal on Canvas</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -97,6 +97,105 @@
     } catch (_) {}
   }
 
+  function _isPluginEnabled(id) {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') {
+          return !!window.globalIsPluginEnabled(id);
+        }
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_' + id);
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function _hasCompanionPet(draft) {
+    try {
+      if (draft) {
+        if (draft.dogComing === true || draft.hasDog === true || draft.companionPet === true || draft.hasPet === true) return true;
+        if (Number(draft.petCount) > 0 || Number(draft.pets) > 0) return true;
+        if (draft.crew === 'dog' || draft.crew === 'pet' || draft.crew === 'pets') return true;
+      }
+      if (typeof window !== 'undefined') {
+        if (window.lastApiResult && (window.lastApiResult.dogComing === true || Number(window.lastApiResult.petCount) > 0)) {
+          return true;
+        }
+        if (typeof document !== 'undefined') {
+          var dogCb = document.getElementById('dog-coming');
+          if (dogCb && dogCb.checked) return true;
+        }
+        if (window.localStorage) {
+          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (rawDraft) {
+            var pd = JSON.parse(rawDraft);
+            if (pd && (pd.dogComing === true || pd.hasDog === true || pd.companionPet === true || Number(pd.petCount) > 0 || Number(pd.pets) > 0)) {
+              return true;
+            }
+          }
+          var rawPartners = window.localStorage.getItem('crew_partners_list');
+          if (rawPartners) {
+            var partners = JSON.parse(rawPartners);
+            if (Array.isArray(partners) && partners.some(function (p) { return p && p.isActive !== false; })) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _isOvernightTrip(draft) {
+    try {
+      if (draft) {
+        if (draft.isOvernight === true || draft.stayOvernight === true || draft.overnight === true) return true;
+        if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+        if (Number(draft.nights) > 0 || Number(draft.durationDays) > 1 || Number(draft.durationHours) >= 18) return true;
+        if (typeof draft.duration === 'number' && draft.duration > 1) return true;
+      }
+      if (typeof window !== 'undefined') {
+        if (window.lastApiResult) {
+          var res = window.lastApiResult;
+          if (res.isOvernight === true || res.duration === 'overnight' || Number(res.nights) > 0 || Number(res.durationDays) > 1 || Number(res.durationHours) >= 18) {
+            return true;
+          }
+        }
+        if (window.localStorage) {
+          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (rawDraft) {
+            var p = JSON.parse(rawDraft);
+            if (p && (p.tripType === 'overnight' || p.duration === 'overnight' || p.isOvernight || p.stayOvernight || Number(p.nights) > 0 || Number(p.durationDays) > 1 || Number(p.durationHours) >= 18 || (typeof p.duration === 'number' && p.duration > 1))) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _isCookHydrationPluginEnabled() {
+    return _isPluginEnabled('nutrition') && _isPluginEnabled('hydration');
+  }
+
+  function _isCategoryAllowed(cat, draft) {
+    var key = _catKey(cat);
+    if (key === 'Companion') {
+      return _isPluginEnabled('adventureTeam') && _hasCompanionPet(draft);
+    }
+    if (key === 'Sleep' || key === 'Shelter') {
+      return _isOvernightTrip(draft);
+    }
+    if (key === 'Cook & Hydration' || key === 'Cook' || key === 'Nutrition' || key === 'Hydration') {
+      return _isCookHydrationPluginEnabled();
+    }
+    return true;
+  }
+
   function _getGearItems() {
     if (typeof window === 'undefined') return [];
     var tripItems = [];
@@ -114,9 +213,7 @@
 
     if (tripItems.length) return tripItems;
 
-    var closet = _getOwnedClosetItems();
-    if (!closet.length) closet = _getAllClosetItems();
-    return closet;
+    return _getOwnedClosetItems();
   }
 
   // Ghost-packed items: recommendations the user packed DIRECTLY without
@@ -786,7 +883,7 @@
       '</div>';
   }
 
-  function _detectMissingMandatory(allItems, wxCtx) {
+  function _detectMissingMandatory(allItems, wxCtx, draft) {
     var hasActive = false;
     var hasBottom = false;
     var hasShoes = false;
@@ -938,14 +1035,14 @@
     }
 
     // ── 🛌 SLEEP SYSTEM CATEGORY (If overnight/sleep gear present) ──────
-    if (hasSleepContext || hasShelterContext) {
+    if (_isCategoryAllowed('Sleep', draft) && (hasSleepContext || hasShelterContext)) {
       // 9. Sleeping Pad (Ground insulation)
       if (!hasPad) {
         missing.push({
           _name: 'Insulated Sleeping Pad',
           name: 'Insulated Sleeping Pad',
           category: 'Sleep',
-           _reason: 'Thermal Safety · Ground R-value insulation (ground draws 80% body heat)',
+          _reason: 'Thermal Safety · Ground R-value insulation (ground draws 80% body heat)',
           _isMissing: true,
           _thumb: '🛌',
           _layer: LAYERS.pad
@@ -958,7 +1055,7 @@
           _name: 'Sleeping Bag / Down Quilt',
           name: 'Sleeping Bag / Down Quilt',
           category: 'Sleep',
-           _reason: 'Overnight Essential · Thermal sleep envelope for ' + (wxCtx.nightTemp || '--'),
+          _reason: 'Overnight Essential · Thermal sleep envelope for ' + (wxCtx.nightTemp || '--'),
           _isMissing: true,
           _thumb: '🛌',
           _layer: LAYERS.bag
@@ -967,13 +1064,13 @@
     }
 
     // ── ⛺ SHELTER CATEGORY (If overnight/sleep gear present) ───────────
-    if (hasShelterContext || hasSleepContext) {
+    if (_isCategoryAllowed('Sleep', draft) && (hasShelterContext || hasSleepContext)) {
       if (!hasTent) {
         missing.push({
           _name: 'Ultralight Shelter / Tent / Tarp',
           name: 'Ultralight Shelter / Tent / Tarp',
           category: 'Sleep',
-           _reason: 'Overnight Essential · Wind, condensation & weather protection',
+          _reason: 'Overnight Essential · Wind, condensation & weather protection',
           _isMissing: true,
           _thumb: '⛺',
           _layer: LAYERS.tent
@@ -1000,6 +1097,10 @@
         if (_satisfiesLayer(oit, mm._layer.cls)) { mm._closetMatch = oit; break; }
       }
     }
+
+    missing = missing.filter(function (m) {
+      return _isCategoryAllowed(m.category, draft);
+    });
 
     return missing;
   }
@@ -1081,7 +1182,7 @@
       '</div>';
   }
 
-  function _buildItems(categorized, packed, wxCtx, missingItems) {
+  function _buildItems(categorized, packed, wxCtx, missingItems, draft) {
     var wornState = _getWornState();
     var html = '';
     var catNames = Object.keys(categorized).sort(function (a, b) {
@@ -1093,6 +1194,7 @@
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
+      if (!_isCategoryAllowed(cn, draft)) continue;
       var items = categorized[cn] || [];
       var catMissing = (missingItems || []).filter(function(m) { return _catOfItem(m) === cn; });
       if (!items.length && !catMissing.length) continue;
@@ -1283,52 +1385,7 @@
   }
 
   function _getAllClosetItems() {
-    var owned = _getOwnedClosetItems();
-    if (owned.length) return owned;
-    // Demo fallback (swap/quick-add UX only when no closet data exists). The
-    // missing-gear detection NEVER consults this list, so demo items can't
-    // satisfy an "in closet" match.
-    var closet = [
-      // Clothing
-      { name: 'Sun hoody', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 150, weightType: 'worn', brand: 'Patagonia Capilene' },
-      { name: 'Puffy — Patagonia DAS', category: 'Clothing', subcategory: 'Clothing 🧥>Insulation', weight: 285, brand: 'Patagonia' },
-      { name: 'Rain shell', category: 'Clothing', subcategory: 'Clothing 🧥>Shell', weight: 180 },
-      { name: 'Hiking pants', category: 'Clothing', subcategory: 'Clothing 🧥>Bottom', weight: 220, weightType: 'worn' },
-      { name: 'Merino socks', category: 'Clothing', subcategory: 'Clothing 🧥>Socks', weight: 65, weightType: 'worn' },
-      { name: 'Microspikes', category: 'Clothing', subcategory: 'Clothing 🧥>Footwear', weight: 220 },
-      { name: 'Down jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Insulation', weight: 280 },
-      // Companion
-      { name: 'Dog food (3 days)', category: 'Companion', subcategory: 'Companion 🐕>Food', weight: 900 },
-      { name: 'Collapsible bowl', category: 'Companion', subcategory: 'Companion 🐕>Bowl', weight: 45 },
-      { name: 'Dog sleeping pad', category: 'Companion', subcategory: 'Companion 🐕>Sleep', weight: 120 },
-      { name: 'Dog jacket', category: 'Companion', subcategory: 'Companion 🐕>Insulation', weight: 180 },
-      // Sleep
-      { name: 'NeoAir XLite NXT', category: 'Sleep', subcategory: 'Sleep 🛌>Pad', weight: 354 },
-      { name: 'Aegismax 20°F quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Quilt', weight: 540, brand: 'Aegismax' },
-      { name: 'Inflatable ultralight pillow', category: 'Sleep', subcategory: 'Sleep 🛌>Comfort', weight: 55 },
-      { name: 'Tarptent ProTrail', category: 'Sleep', subcategory: 'Sleep 🛌>Shelter', weight: 820 },
-      { name: 'Polycro groundsheet', category: 'Sleep', subcategory: 'Sleep 🛌>Footprint', weight: 85 },
-      { name: '6x MSR Groundhog stakes', category: 'Sleep', subcategory: 'Sleep 🛌>Stakes', weight: 120 },
-      { name: 'DCF Tarp (8x10)', category: 'Sleep', subcategory: 'Sleep 🛌>Shelter', weight: 210 },
-      { name: 'Katabatic Flex 22 Quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Quilt', weight: 580 },
-      { name: 'Therm-a-Rest NeoAir XTherm', category: 'Sleep', subcategory: 'Sleep 🛌>Pad', weight: 430 },
-      // Cook & Hydration
-      { name: 'BRS-3000T titanium stove', category: 'Cook', subcategory: 'Cook 🍳>Stove', weight: 25 },
-      { name: 'Toaks 550ml titanium pot', category: 'Cook', subcategory: 'Cook 🍳>Pot', weight: 65 },
-      { name: 'Water filter (Sawyer)', category: 'Cook', subcategory: 'Cook 🍳>Water', weight: 85 },
-      { name: 'Titanium Pot 750ml', category: 'Cook', subcategory: 'Cook 🍳>Pot', weight: 95 },
-      // Essentials
-      { name: 'First aid kit', category: 'Essentials', subcategory: 'Essentials 🧭>Medical', weight: 110 },
-      { name: 'Headlamp (Nitecore NU25)', category: 'Essentials', subcategory: 'Essentials 🧭>Light', weight: 45 },
-      { name: 'Sunscreen SPF50', category: 'Essentials', subcategory: 'Essentials 🧭>Skin', weight: 85 },
-      { name: 'Map & compass', category: 'Essentials', subcategory: 'Essentials 🧭>Navigation', weight: 60 },
-      { name: 'Trekking poles', category: 'Essentials', subcategory: 'Essentials 🧭>Poles', weight: 420 },
-      // Other
-      { name: 'Pack liner', category: 'Other', subcategory: 'Other 📦>Dry bag', weight: 60 },
-      { name: 'Repair kit', category: 'Other', subcategory: 'Other 📦>Repair', weight: 50 },
-      { name: 'Dyneema Bear Bag', category: 'Other', subcategory: 'Other 📦>Storage', weight: 75 }
-    ];
-    return closet;
+    return _getOwnedClosetItems();
   }
 
   function _buildQuickAddBar() {
@@ -2025,26 +2082,17 @@
     }
 
     // Detect missing mandatory gear
-    var missingItems = _detectMissingMandatory(allItems, wxCtx);
+    var missingItems = _detectMissingMandatory(allItems, wxCtx, draft);
 
-    // Normalize names and keep EVERY gear item — the pack list must mirror
-    // the user's closet/trip gear, so no category is ever silently dropped.
-    // The old weather-relevant-only allowlist (Clothing + Sleep + overnight
-    // Nutrition) and the later canonical-6 gate (Clothing, Companion, Sleep,
-    // Nutrition, Essentials, Other) both hid whole groups: real trip gear
-    // carries categories like 'Footwear', 'Packs', 'Hydration & Cooking' and
-    // 'Shelter & Sleep' (gear-weight-estimates) plus items with NO category
-    // at all (BASE_GEAR), and those were filtered out entirely (user report:
-    // "GearPackWidget is missing more main categories"). The categorize pass
-    // below normalizes the 6 canonical keys and keeps raw labels for
-    // everything else, so including every item never produces a misleading
-    // merged group.
+    // Normalize names and keep EVERY gear item that belongs to an allowed category.
     var filtered = [];
     for (var i = 0; i < allItems.length; i++) {
       var item = allItems[i];
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
+      var cat = _catOfItem(item);
+      if (!_isCategoryAllowed(cat, draft)) continue;
       item._name = name;
       item._badge = _tagItem(item, wxCtx);
       filtered.push(item);
@@ -2052,9 +2100,7 @@
 
     // Categorize — normalize ONLY canonical categories so emoji-suffixed item
     // keys ('Clothing 🧥') and bare missing-item keys ('Clothing') land in the
-    // SAME group (one header, canonical label). Legacy/unknown categories keep
-    // their raw key so distinct groups ('Cook & Hydration' vs 'Cookware') are
-    // never merged under a misleading first-token header.
+    // SAME group (one header, canonical label).
     var categorized = {};
     for (var fi = 0; fi < filtered.length; fi++) {
       var f = filtered[fi];
@@ -2065,6 +2111,7 @@
 
     for (var mi = 0; mi < missingItems.length; mi++) {
       var mcat = _catOfItem(missingItems[mi]);
+      if (!_isCategoryAllowed(mcat, draft)) continue;
       if (!categorized[mcat]) categorized[mcat] = [];
     }
 
@@ -2131,7 +2178,7 @@
     body += _buildQuickAddBar();
 
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx, missingItems);
+    body += _buildItems(categorized, packed, wxCtx, missingItems, draft);
 
     if (hasWeather) {
       body += '<div class="gp-pin-row">' +

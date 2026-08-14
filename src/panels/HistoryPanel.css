@@ -154,6 +154,18 @@
   outline-offset: 2px;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   FULLSCREEN TOGGLE — condensed/full view swap
+   ═══════════════════════════════════════════════════════════════════ */
+/* By default, the full view is hidden; only condensed is shown */
+.hist-root .sheet-full-only { display: none; }
+
+/* When the rail-sheet-wrapper enters fullscreen mode:
+   - Hide the condensed view
+   - Show the full view content */
+.rail-sheet-wrapper.fullscreen .hist-root .sheet-condensed { display: none; }
+.rail-sheet-wrapper.fullscreen .hist-root .sheet-full-only { display: block; }
+
 /* ── Chip active state (wired by JS) ───────────────────────────── */
 .hist-chip-active { background:rgba(6,182,212,0.18) !important; border-color:rgba(6,182,212,0.4) !important; color:var(--accent,#06b6d4) !important; }
 .hist-chip-inactive { background:rgba(255,255,255,0.03) !important; border-color:var(--border-mockup,rgba(255,255,255,0.08)) !important; color:var(--text-secondary,#94a3b8) !important; }

@@ -22,6 +22,7 @@
       { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
       { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🌍', accent: '#6366f1', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Pre-trip checklist, packing summary, and route overview.' },
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
+      { id: 'slot-journal', label: 'Trip Journal', icon: '📓', accent: '#06b6d4', category: 'trips', type: 'grid', pluginId: 'journal', desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.' },
       { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'celestial', type: 'grid', pluginId: 'lunar', tier: 'pro', desc: 'Current moon phase, illumination, and next phase transition.' },
       { id: 'slot-elevation', label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Elevation gain/loss preview for your most recent saved route.' },
       { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'hydration', tier: 'pro', galleryFeatured: true, desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
@@ -70,6 +71,7 @@
       'insights': 'Trip Insights',
       'achievements': 'Achievements',
       'system': 'System',
+      'journal': 'Trip Journal',
     };
 
     window.__WIDGET_PLUGIN_ICONS = {
@@ -102,6 +104,7 @@
       'statusBar': '📶',
       'ultralight': '🪶',
       'trends': '📈',
+      'journal': '📓',
     };
 
   })();

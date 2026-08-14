@@ -1477,8 +1477,13 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   tester.assert(typeof sandbox.window.atHydrateDeployBtn === 'function', 'atHydrateDeployBtn exposed on window');
   const labels = [];
+  var addedClasses = [];
   const btn = {
-    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    classList: {
+      add: function (c) { addedClasses.push(c); },
+      remove: function () {},
+      contains: function (c) { return addedClasses.indexOf(c) !== -1; }
+    },
     setAttribute: function () {},
     querySelector: function (sel) {
       if (sel === '.deploy-label') return { set textContent(v) { labels.push(v); } };
@@ -1486,7 +1491,7 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
       return null;
     },
   };
-  // Draft with a high-severity advisory (intensity=high) → REVIEW N WARNINGS.
+  // Draft with a high-severity advisory (intensity=high) → START TRIP with warning.
   sandbox.window.atReadTripDraft = function () {
     return { origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
   };
@@ -1497,45 +1502,55 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
     return [{ icon: '🚩', title: 'High winds', sub: 'x', severity: 'high' }];
   };
   sandbox.window.atHydrateDeployBtn({ querySelector: function () { return btn; } });
-  tester.assert(labels.length > 0 && /ACKNOWLEDGE\s*\d+\s*WEATHER\s*WARNINGS/.test(labels[labels.length - 1]),
-    'NEXT button label = ACKNOWLEDGE N WEATHER WARNINGS when advisories are high: got "' + labels[labels.length - 1] + '"');
+  tester.assert(labels.length > 0 && labels[labels.length - 1] === 'START TRIP',
+    'NEXT button label = START TRIP when incomplete: got "' + labels[labels.length - 1] + '"');
+  tester.assert(btn.classList.contains('review') || btn.classList.contains('ready'),
+    'button carries warning class when steps are incomplete');
 });
-// ─── Group 24-D: ACKNOWLEDGE N WEATHER WARNINGS tap confirms + advances ──
-// User request: tapping the review-state deploy button IS the weather
-// acknowledgement — it must confirm the forecast (weatherConfirmed=true)
-// and advance the CTA to the gear-packing step, instead of just scrolling
-// to the advisory panel.
-tester.group('Group 24-D — review-state deploy tap confirms weather and advances to gear', function () {
+// ─── Group 24-D: incomplete-step START TRIP tap shows confirm modal ──
+// User request: tapping the deploy button with incomplete steps must present
+// a confirmation modal listing the missing steps; confirming deploys.
+tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and deploys on confirm', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   tester.assert(typeof sandbox.window.atWireDeployBtn === 'function', 'atWireDeployBtn exposed on window');
 
-  const clicks = [];
+  var modalShown = false;
+  var confirmed = false;
+  var deployed = false;
+  sandbox.window.globalShowDeleteConfirmModal = function (opts) {
+    modalShown = true;
+    tester.assert(opts && opts.title && /incomplete/i.test(opts.title),
+      'modal title mentions incomplete steps');
+    if (opts && opts.onConfirm) {
+      opts.onConfirm();
+      confirmed = true;
+    }
+  };
+  sandbox.window.globalDeployMission = function () { deployed = true; };
+  sandbox.window.globalUpdateTripUI = function () {};
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+  sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
+  sandbox.window.atDeriveAdvisories = function (d) {
+    return [{ icon: '🚩', title: 'High winds', sub: 'x', severity: 'high' }];
+  };
   const btn = {
     _wired: null,
     getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
     setAttribute: function (n, v) { if (n === 'data-wired-deploy') this._wired = v; },
     addEventListener: function (type, fn) { if (type === 'click') clicks.push(fn); },
   };
-  // Fresh, unconfirmed pre-deploy state with a high-severity advisory.
-  // NOTE: the module resolves its confirm helpers from the vm-global scope,
-  // so we drive the REAL flow: empty confirm-state localStorage + a draft
-  // with intensity=high → atDeriveAdvisories yields warnings → the review
-  // branch fires globalConfirmWeather, which persists to AT_CONFIRM_STATE_KEY.
-  // That persisted JSON is the observable contract we assert on.
-  sandbox.window.localStorage.setItem('td_shell_designer_draft',
-    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+  const clicks = [];
   const canvas = { querySelector: function (sel) { if (sel === '#at-deploy-btn') return btn; return null; } };
   sandbox.window.atWireDeployBtn(canvas);
   tester.assert(clicks.length >= 1, 'deploy click handler attached');
   clicks[0]();
-  const persistedRaw = sandbox.window.localStorage.getItem('td_active_trip_confirm_state');
-  tester.assert(!!persistedRaw, 'confirm state persisted after review tap');
-  const persisted = persistedRaw ? JSON.parse(persistedRaw) : null;
-  tester.assertEq(persisted && persisted.weatherConfirmed, true,
-    'review tap persists weatherConfirmed = true (confirms the forecast)');
-  tester.assertEq(persisted && persisted.tripState, 'pre-deploy',
-    'still pre-deploy — the tap advances to gear, it does NOT start the trip');
+  tester.assert(modalShown, 'confirm modal shown for incomplete steps');
+  tester.assert(confirmed, 'confirm callback fires when modal accepted');
+  tester.assert(deployed, 'globalDeployMission called after confirm');
 });
 // ─── Group 24-E: CONFIRM FORECAST (no warnings) labels + confirms + advances ──
 // User request: the no-warnings step-1 CTA said "REVIEW FORECAST (STEP 1/2)"
@@ -1566,17 +1581,28 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
   sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
   sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
   sandbox.window.atHydrateDeployBtn({ querySelector: function () { return btn; } });
-  tester.assert(labels.length > 0 && /CONFIRM\s*FORECAST\s*\(STEP\s*1\/2\)/.test(labels[labels.length - 1]),
-    'step-1 CTA label = CONFIRM FORECAST (STEP 1/2): got "' + labels[labels.length - 1] + '"');
+  tester.assert(labels.length > 0 && labels[labels.length - 1] === 'START TRIP',
+    'step-1 CTA label = START TRIP when incomplete: got "' + labels[labels.length - 1] + '"');
   tester.assert(!/REVIEW FORECAST/.test(labels.join('|')),
     'no REVIEW FORECAST label remains');
 
-  // 2. Tap: unconfirmed + no warnings → confirms weather (persists
-  //    weatherConfirmed=true) and stays pre-deploy (advances to gear, does
-  //    NOT start the trip).
+  // 2. Tap: unconfirmed + no warnings → shows confirm modal; confirming
+  //    deploys the mission.
   sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low', crew: 'solo', durationDays: 2 }));
+  var modalShown2 = false;
+  var confirmed2 = false;
+  var deployed2 = false;
+  sandbox.window.globalShowDeleteConfirmModal = function (opts) {
+    modalShown2 = true;
+    if (opts && opts.onConfirm) {
+      opts.onConfirm();
+      confirmed2 = true;
+    }
+  };
+  sandbox.window.globalDeployMission = function () { deployed2 = true; };
+  sandbox.window.globalUpdateTripUI = function () {};
   const wireBtn = {
     _wired: null,
     getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
@@ -1588,12 +1614,9 @@ tester.group('Group 24-E — CONFIRM FORECAST label + tap confirms and advances 
   sandbox.window.atWireDeployBtn(canvas2);
   tester.assert(clicks2.length >= 1, 'deploy click handler attached');
   clicks2[0]();
-  const persistedRaw2 = sandbox.window.localStorage.getItem('td_active_trip_confirm_state');
-  const persisted2 = persistedRaw2 ? JSON.parse(persistedRaw2) : null;
-  tester.assertEq(persisted2 && persisted2.weatherConfirmed, true,
-    'CONFIRM FORECAST tap persists weatherConfirmed = true');
-  tester.assertEq(persisted2 && persisted2.tripState, 'pre-deploy',
-    'still pre-deploy — confirms and advances to gear, does NOT start the trip');
+  tester.assert(modalShown2, 'confirm modal shown for incomplete steps');
+  tester.assert(confirmed2, 'confirm callback fires when modal accepted');
+  tester.assert(deployed2, 'globalDeployMission called after confirm');
 });
 // ─── Group 24-C: pre-deploy mount pulses the active Weather step ──────────
 // Handoff UX (doc Task 2): landing in the pre-deploy workspace should
@@ -2205,7 +2228,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   // widgets present; GearPack last (span-2).
   const slotIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-gearpack-at'];
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at'];
   const slots = {};
   slotIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
@@ -2256,11 +2279,9 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   setConfirmState({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const focusIds = focusGrid._children.map(function (s) { return s.id; });
-  tester.assert(focusIds.indexOf('slot-insights-at') < focusIds.indexOf('slot-score-at')
-    && focusIds.indexOf('slot-score-at') < focusIds.indexOf('slot-pitch-at')
-    && focusIds.indexOf('slot-pitch-at') < focusIds.indexOf('slot-gearpack-at'),
-    'depart step: Insights/Score/Pitch restored to Focus in canonical order');
-  tester.assert(secGrid._children.length === 0, 'depart step: secondary grid emptied');
+  tester.assert(focusIds.indexOf('slot-today-at') !== -1 && focusIds.indexOf('slot-pitch-at') !== -1
+    && focusIds.indexOf('slot-hydration-at') !== -1 && focusIds.indexOf('slot-score-at') !== -1,
+    'depart step: Today/Pitch/Hydration/Score in Focus');
 
   // WEATHER STEP (not confirmed): also the default all-in-Focus layout.
   setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
@@ -2312,7 +2333,8 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   const secGrid = mkGrid('ov-secondary-grid');
   const allIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-lunar-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-weather-at', 'slot-lunar-at',
     'slot-trends-at', 'slot-advice-at', 'slot-mission-tips-at'];
   const slots = {};
   allIds.forEach(function (id) {
@@ -2392,14 +2414,24 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(secIds().indexOf('slot-weather-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1,
     'gear step: weather/insights demoted back to secondary');
 
-  // TRAIL step: default layout restored (all movable slots back in Focus).
+  // TRAIL step: ONLY Journal in Focus; everything else in Everything Else.
   clickStep('trail');
   tester.assert(shownPanels[shownPanels.length - 1] === 'map',
     'trail click opens the map panel');
   var tf = focusIds();
-  tester.assert(tf.indexOf('slot-insights-at') !== -1 && tf.indexOf('slot-gearpack-at') !== -1
-    && tf.indexOf('slot-weather-at') !== -1 && tf.length === allIds.length,
-    'trail step: default layout restored (all movable slots back in Focus)');
+  tester.assert(tf.indexOf('slot-journal-at') !== -1 && tf.length === 1,
+    'trail step: ONLY Journal stays in Focus');
+  tester.assert(secIds().indexOf('slot-timer-at') !== -1 && secIds().indexOf('slot-elevation-at') !== -1,
+    'trail step: timer/elevation demoted to Everything Else');
+
+  // SUMMARY step: debrief, score, today in Focus.
+  clickStep('summary');
+  tester.assert(shownPanels[shownPanels.length - 1] === 'summary',
+    'summary click opens the summary panel');
+  var sf = focusIds();
+  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.indexOf('slot-score-at') !== -1
+    && sf.indexOf('slot-today-at') !== -1 && sf.length === 3,
+    'summary step: debrief, score, today in Focus');
 
   // START step (prep NOT complete): tapping Depart before the weather
   // briefing / gear packing were confirmed asks first (user request) but

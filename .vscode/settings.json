@@ -17,6 +17,18 @@
             "task": "Stop MongoDB (Docker)",
             "tooltip": "Stop the trip-mongo Docker container (npm run dev:mongo:stop)",
             "alignment": "right"
+        },
+        {
+            "label": "$(sparkle) Freebuff",
+            "task": "Run Freebuff",
+            "tooltip": "Launch Freebuff AI Agent in terminal",
+            "alignment": "right"
+        },
+        {
+            "label": "$(terminal) OpenCode",
+            "task": "Run OpenCode",
+            "tooltip": "Launch OpenCode Agent in terminal",
+            "alignment": "right"
         }
     ]
 }

@@ -388,7 +388,7 @@ function _historyPanelBuildBodyHtml(props) {
 
   html += '</div>';
   }
-  return html;
+  return '<div class="hist-root">' + html + '</div>';
 }
 
 /**
