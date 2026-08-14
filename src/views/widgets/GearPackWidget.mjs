@@ -102,7 +102,7 @@
     // duplication (user report: "I can't see the other main categories").
     var closet = _getOwnedClosetItems();
     if (closet.length) return closet;
-    return [];
+    return _getAllClosetItems();
   }
 
   // Ghost-packed items: recommendations the user packed DIRECTLY without
@@ -628,6 +628,34 @@
     }
     list.push(entry);
   }
+
+  function _insertAtCategorySub(list, entry, cat, sub) {
+    var key = _catKey(cat || 'Essentials');
+    var subLower = (sub || '').toLowerCase().trim();
+    var lastSubIdx = -1;
+    var firstCatIdx = -1;
+    for (var ci = 0; ci < list.length; ci++) {
+      var cit = list[ci];
+      if (!cit || !cit.category) continue;
+      var citKey = _catDef(cit.category) ? _catKey(cit.category) : (cit.category || 'Other');
+      if (citKey === key) {
+        if (firstCatIdx === -1) firstCatIdx = ci;
+        var cSub = _subCaption(cit) || (cit.subcategory ? String(cit.subcategory) : '');
+        if (subLower && cSub && (cSub.toLowerCase().indexOf(subLower) >= 0 || subLower.indexOf(cSub.toLowerCase()) >= 0)) {
+          lastSubIdx = ci;
+        }
+      }
+    }
+    if (lastSubIdx !== -1) {
+      list.splice(lastSubIdx + 1, 0, entry);
+      return;
+    }
+    if (firstCatIdx !== -1) {
+      list.splice(firstCatIdx, 0, entry);
+      return;
+    }
+    list.push(entry);
+  }
   function _catLabel(cat) {
     var d = _catDef(cat);
     return (d && d.label) || String(cat || '');
@@ -1114,12 +1142,19 @@
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub" style="color:' + mSubColor + ';">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#127894; Carry') + '</span>' +
+          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#128085; Carry') + '</span>' +
           '<span class="gp-weight">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
-          '<span class="gp-row-actions">' +
-            '<button type="button" class="gp-ra gp-ra-swap" data-gp-missing-swap="' + _esc(m._name) + '" title="Swap with closet gear" aria-label="Swap ' + _esc(m._name) + ' with a closet alternative">&#128260;</button>' +
-          '</span>' +
-          actionHtml +
+          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
+          '<div class="gp-detail-pop detail-hover" hidden>' +
+            '<div class="gp-dp-title dt"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '<button type="button" class="gp-dp-close dh-close" data-gp-detail-close aria-label="Close">\u2715</button></div>' +
+            '<div class="gp-dp-meta dm">' + (match ? _thumb(match) : m._thumb) + ' ' + _esc(mSubTxt) + '</div>' +
+            '<div class="gp-dp-row"><span>Weight</span><strong>' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</strong></div>' +
+            '<div class="gp-dp-row"><span>Category</span><strong>' + _esc(cn) + '</strong></div>' +
+            '<div class="gp-dp-actions dla">' +
+              '<button type="button" class="gp-dpa gp-dpa-swap swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
+              (match ? '<button type="button" class="gp-dpa gp-act-pack pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="gp-dpa gp-dpa-add add" data-gp-action="open-gear-closet">+ Add to Closet</button>') +
+            '</div>' +
+          '</div>' +
         '</div>';
       }
 
@@ -1153,7 +1188,7 @@
 
         var wornBtnHtml = isWearable ?
           '<span class="gp-worn-toggle' + (isWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(g._name) + '" title="Toggle Worn / Packed status">' +
-            (isWorn ? '👕 Worn' : '🎒 Pack') +
+            (isWorn ? '&#128085; Worn' : '&#128085; Pack') +
           '</span>' : '';
 
         html += '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
@@ -1168,22 +1203,16 @@
           '</div>' +
           wornBtnHtml +
           '<span class="gp-weight">' + wtStr + '</span>' +
-          // V3 parity (gear_pack_concept_v3.html): hover-revealed row actions —
-          // ⓘ detail (anchored popover), 🔄 swap (fast-swap drawer), ✕ remove.
-          '<span class="gp-row-actions">' +
-            '<button type="button" class="gp-ra gp-ra-detail" data-gp-detail="' + _esc(g._name) + '" title="View details" aria-label="View details for ' + _esc(g._name) + '">&#9432;</button>' +
-            '<button type="button" class="gp-ra gp-ra-swap" data-gp-swap="' + _esc(g._name) + '" title="Swap item" aria-label="Swap ' + _esc(g._name) + ' with a closet alternative">&#128260;</button>' +
-            '<button type="button" class="gp-ra gp-ra-delete" data-gp-delete="' + _esc(g._name) + '" title="Remove from pack" aria-label="Remove ' + _esc(g._name) + ' from the pack">&#10005;</button>' +
-          '</span>' +
-          '<div class="gp-detail-pop" hidden>' +
-            '<div class="gp-dp-title">' + _esc(g._name) + badgeHtml + '</div>' +
-            '<div class="gp-dp-meta">' + thumb + ' ' + _esc(subTxt) + '</div>' +
+          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(g._name) + '" title="More options" aria-label="More options for ' + _esc(g._name) + '">&#8943;</button>' +
+          '<div class="gp-detail-pop detail-hover" hidden>' +
+            '<div class="gp-dp-title dt"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(g._name) + '</span> ' + badgeHtml + '<button type="button" class="gp-dp-close dh-close" data-gp-detail-close aria-label="Close">\u2715</button></div>' +
+            '<div class="gp-dp-meta dm">' + thumb + ' ' + _esc(subTxt) + '</div>' +
             '<div class="gp-dp-row"><span>Weight</span><strong>' + wtStr + '</strong></div>' +
             (g.brand ? '<div class="gp-dp-row"><span>Brand</span><strong>' + _esc(g.brand) + '</strong></div>' : '') +
             '<div class="gp-dp-row"><span>Category</span><strong>' + _esc(cn) + '</strong></div>' +
-            '<div class="gp-dp-actions">' +
-              '<button type="button" class="gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
-              '<button type="button" class="gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>' +
+            '<div class="gp-dp-actions dla">' +
+              '<button type="button" class="gp-dpa gp-dpa-swap swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+              '<button type="button" class="gp-dpa gp-dpa-remove unpin" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1253,13 +1282,86 @@
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
 
+  var _undoTimer = null;
+  function _createUndoSnapshot() {
+    var snap = {
+      checklist: null,
+      worn: null,
+      ghost: null,
+      totalList: null
+    };
+    try { snap.checklist = window.localStorage.getItem('td_gear_checklist'); } catch (_) {}
+    try { snap.worn = window.localStorage.getItem('td_gear_worn_state'); } catch (_) {}
+    try { snap.ghost = window.localStorage.getItem('td_gear_packed_missing'); } catch (_) {}
+    try {
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+        snap.totalList = JSON.stringify(window.lastApiResult.totalList);
+      }
+    } catch (_) {}
+    return snap;
+  }
+
+  function _restorePackSnapshot(snap) {
+    if (!snap) return;
+    try {
+      if (snap.checklist != null) window.localStorage.setItem('td_gear_checklist', snap.checklist);
+      else window.localStorage.removeItem('td_gear_checklist');
+    } catch (_) {}
+    try {
+      if (snap.worn != null) window.localStorage.setItem('td_gear_worn_state', snap.worn);
+      else window.localStorage.removeItem('td_gear_worn_state');
+    } catch (_) {}
+    try {
+      if (snap.ghost != null) window.localStorage.setItem('td_gear_packed_missing', snap.ghost);
+      else window.localStorage.removeItem('td_gear_packed_missing');
+    } catch (_) {}
+    try {
+      if (snap.totalList != null && window.lastApiResult) {
+        window.lastApiResult.totalList = JSON.parse(snap.totalList);
+      }
+    } catch (_) {}
+  }
+
+  function _triggerUndoToast(actionTitle, actionDesc, prevSnapshot, slotEl, props) {
+    if (typeof document === 'undefined' || !document.body) return;
+    var existing = document.getElementById('gp-undo-toast');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    if (_undoTimer) { clearTimeout(_undoTimer); _undoTimer = null; }
+
+    var toast = document.createElement('div');
+    toast.id = 'gp-undo-toast';
+    toast.className = 'gp-undo-toast';
+    toast.innerHTML =
+      '<div class="gp-undo-msg"><strong>' + _esc(actionTitle) + '</strong> <span>' + _esc(actionDesc) + '</span></div>' +
+      '<button type="button" class="gp-undo-btn">Undo</button>';
+
+    var undoBtn = toast.querySelector('.gp-undo-btn');
+    if (undoBtn) {
+      undoBtn.onclick = function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+        if (_undoTimer) { clearTimeout(_undoTimer); _undoTimer = null; }
+        _restorePackSnapshot(prevSnapshot);
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+        if (window.globalShowToast) window.globalShowToast('\u21A9 Action undone', 'Restored previous gear pack state.');
+      };
+    }
+
+    document.body.appendChild(toast);
+    _undoTimer = setTimeout(function () {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+      _undoTimer = null;
+    }, 3000);
+  }
+
   // Shared add-to-pack helper for the quick-add results (single source of
   // truth for adding closet gear to the pack). seedItems = the mount's
   // currently displayed pack (the old quick-add seeded totalList with it);
   // passing it preserves the filtered trip view instead of falling back to
   // the WHOLE closet when totalList is missing.
-  function _addItemToPack(slotEl, props, name, cat, wt, seedItems) {
+  function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub) {
     if (!name) return;
+    var prevSnap = _createUndoSnapshot();
     // Close the drawer BEFORE re-mounting: mount wipes slotEl.innerHTML,
     // destroying the overlay + the focused trigger element, which would turn
     // the post-mount close/focus-restore into no-ops on detached nodes.
@@ -1275,10 +1377,10 @@
         if (dix && (dix.name || dix.item || '') === name) { dup = true; break; }
       }
       if (!dup) {
-        _insertAtCategoryStart(window.lastApiResult.totalList, {
-          name: name, item: name, category: cat || 'Essentials',
+        _insertAtCategorySub(window.lastApiResult.totalList, {
+          name: name, item: name, category: cat || 'Essentials', subcategory: sub || '',
           weight: Number(wt) || 0, packed: true
-        }, cat);
+        }, cat, sub);
       }
     } catch (_) {}
     try {
@@ -1289,6 +1391,7 @@
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
     if (window.globalShowToast) window.globalShowToast('\u2713 Added to Pack', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
+    _triggerUndoToast('\u2795 Added: ' + name, _fmtWt(Number(wt) || 0) + ' to ' + _catLabel(cat), prevSnap, slotEl, props);
   }
 
   // Speed path: pack a NOT-IN-CLOSET recommendation directly. The item is
@@ -1298,6 +1401,7 @@
   // forced — the user isn't stuck waiting on a dialog.
   function _addGhostItemToPack(slotEl, props, name, cat, wt, seedItems) {
     if (!name) return;
+    var prevSnap = _createUndoSnapshot();
     _closeSwapDrawer(slotEl);
     try {
       if (!window.lastApiResult) window.lastApiResult = {};
@@ -1328,6 +1432,7 @@
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
+    _triggerUndoToast('\u2795 Packed Ghost: ' + name, _fmtWt(Number(wt) || 0) + ' (' + _catLabel(cat) + ')', prevSnap, slotEl, props);
     // User: "packing something that doesn't exist — the user should know."
     // A NOT-IN-CLOSET pack is a placeholder, so surface a WARNING toast (not
     // the success-styled one) that names the item and points to Add to
@@ -1340,15 +1445,18 @@
     }
   }
 
-  function _getSwapAlternatives(sourceItem, excludeNames) {
+  function _getSwapAlternatives(sourceItem, excludeNames, wxCtx) {
     var closet = _getAllClosetItems();
     var srcCat = ((sourceItem && sourceItem.category) || '').toLowerCase();
     var srcName = (sourceItem && sourceItem._name) || (sourceItem && sourceItem.name) || '';
+    var srcSub = _subCaption(sourceItem) || ((sourceItem && sourceItem.subcategory) ? String(sourceItem.subcategory) : '');
+    var srcSubLower = srcSub.toLowerCase().trim();
     var exclude = {};
     for (var xi = 0; xi < (excludeNames || []).length; xi++) {
       var xn = excludeNames[xi];
       if (xn && (xn._name || xn.name)) exclude[xn._name || xn.name] = true;
     }
+    var sameSub = [];
     var sameCat = [];
     var anyCat = [];
     for (var i = 0; i < closet.length; i++) {
@@ -1356,12 +1464,27 @@
       var cName = c.name || c.item || '';
       if (!cName || cName === srcName || exclude[cName]) continue;
       var cCat = (c.category || '').toLowerCase();
+      var cSub = _subCaption(c) || (c.subcategory ? String(c.subcategory) : '');
+      var cSubLower = cSub.toLowerCase().trim();
+      var subMatch = srcSubLower && cSubLower && (srcSubLower.indexOf(cSubLower) >= 0 || cSubLower.indexOf(srcSubLower) >= 0);
+
+      var tempWarn = false;
+      if (wxCtx && (wxCtx.nightTemp || wxCtx.tempMin)) {
+        var nightT = parseFloat(wxCtx.nightTemp || wxCtx.tempMin);
+        if (!isNaN(nightT) && nightT <= 0) {
+          if (c.tempLimit != null && parseFloat(c.tempLimit) > nightT) tempWarn = true;
+          else if (c.name && /summer|liner|thin|mesh|lightweight/i.test(c.name) && nightT < -2) tempWarn = true;
+        }
+      }
+
       var entry = {
         name: cName,
-        category: c.category || sourceItem.category || 'Essentials',
+        category: c.category || (sourceItem ? sourceItem.category : 'Essentials'),
+        subcategory: cSub,
         weight: Number(c.weight || 0),
         icon: _thumb(c),
-        delta: Number(c.weight || 0) - Number(sourceItem.weight || 0)
+        delta: Number(c.weight || 0) - Number((sourceItem && sourceItem.weight) || 0),
+        tempWarn: tempWarn
       };
       // Prefix match both ways: missing recommendations carry bare keys
       // ('Clothing') while closet items carry emoji-suffixed ones
@@ -1369,11 +1492,12 @@
       // any-category fallback (user report: swap for a missing item offered
       // unrelated gear).
       var catMatch = srcCat && cCat && (cCat === srcCat || cCat.indexOf(srcCat) === 0 || srcCat.indexOf(cCat) === 0);
-      if (catMatch) { sameCat.push(entry); if (sameCat.length >= 5) break; }
-      else if (anyCat.length < 5) anyCat.push(entry);
+      if (subMatch) { sameSub.push(entry); }
+      else if (catMatch) { sameCat.push(entry); }
+      else { anyCat.push(entry); }
     }
-    var out = sameCat.length ? sameCat : anyCat;
-    return out.slice(0, 5);
+    var out = sameSub.concat(sameCat).concat(anyCat);
+    return out.slice(0, 6);
   }
 
   function _fmtDelta(d) {
@@ -1401,8 +1525,8 @@
     } catch (_) {}
   }
 
-  function _renderSwapOptions(slotEl, ov, item, filtered) {
-    var opts = _getSwapAlternatives(item, filtered);
+  function _renderSwapOptions(slotEl, ov, item, filtered, wxCtx) {
+    var opts = _getSwapAlternatives(item, filtered, wxCtx);
     var box = ov.querySelector ? ov.querySelector('[data-gp-swap-options]') : null;
     if (!box) return;
     if (!opts.length) {
@@ -1413,15 +1537,19 @@
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
       var cls = o.delta <= 0 ? 'saved' : 'heavier';
-      h += '<button type="button" class="gp-swap-opt" data-gp-swap-opt="1" data-gp-swap-name="' + _esc(o.name) + '" data-gp-swap-cat="' + _esc(o.category) + '" data-gp-swap-wt="' + o.weight + '">' +
-        '<span class="gp-so-info"><span class="gp-so-name">' + o.icon + ' ' + _esc(o.name) + '</span><span class="gp-so-cat">' + _esc(o.category) + '</span></span>' +
+      var warnBadge = o.tempWarn ? '<span class="gp-so-warn" title="May not be warm enough for forecasted low">\u26A0 Cold</span>' : '';
+      h += '<button type="button" class="gp-swap-opt" data-gp-swap-opt="1" data-gp-swap-name="' + _esc(o.name) + '" data-gp-swap-cat="' + _esc(o.category) + '" data-gp-swap-wt="' + o.weight + '" data-gp-temp-warn="' + (o.tempWarn ? '1' : '0') + '">' +
+        '<span class="gp-so-info">' +
+          '<span class="gp-so-name">' + o.icon + ' ' + _esc(o.name) + warnBadge + '</span>' +
+          '<span class="gp-so-cat">' + _esc(o.subcategory || o.category) + '</span>' +
+        '</span>' +
         '<span class="gp-so-delta ' + cls + '">' + _fmtDelta(o.delta) + '</span>' +
         '</button>';
     }
     box.innerHTML = h;
   }
 
-  function _openSwapDrawer(slotEl, item, filtered) {
+  function _openSwapDrawer(slotEl, item, filtered, wxCtx) {
     if (!item) return;
     _swapActiveItem = item;
     try { _swapTriggerEl = document.activeElement || null; } catch (_) { _swapTriggerEl = null; }
@@ -1439,7 +1567,7 @@
       var dlg = ov.querySelector('.gp-swap-drawer');
       if (dlg) dlg.setAttribute('aria-label', 'Swap item alternative');
     } catch (_) {}
-    _renderSwapOptions(slotEl, ov, item, filtered);
+    _renderSwapOptions(slotEl, ov, item, filtered, wxCtx);
     ov.hidden = false;
     // A11y: move focus into the dialog (close button) for keyboard users.
     try {
@@ -1466,7 +1594,9 @@
     var newName = optBtn.getAttribute('data-gp-swap-name');
     var newCat = optBtn.getAttribute('data-gp-swap-cat') || src.category || 'Essentials';
     var newWt = Number(optBtn.getAttribute('data-gp-swap-wt') || 0);
+    var isTempWarn = optBtn.getAttribute('data-gp-temp-warn') === '1';
     if (!newName) return;
+    var prevSnap = _createUndoSnapshot();
     var srcName = src._name || src.name || '';
     var wasPacked = false;
     var srcMissing = false;
@@ -1530,6 +1660,12 @@
     _refreshSideWidgets();
     _closeSwapDrawer(slotEl);
     if (window.globalShowToast) window.globalShowToast('\uD83D\uDD04 Swapped', newName + ' (' + _fmtWt(newWt) + ')');
+    if (isTempWarn && window.globalShowToast) {
+      setTimeout(function () {
+        window.globalShowToast('\u26A0 Temperature Warning', newName + ' is rated for warmer temps than the trip low.');
+      }, 500);
+    }
+    _triggerUndoToast('\uD83D\uDD04 Swapped: ' + newName, 'Replaced ' + srcName, prevSnap, slotEl, props);
     // Flash highlight the swapped row (mock-safe: no rows → no-op).
     try {
       var rows = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-item]') : [];
@@ -1547,33 +1683,50 @@
 
   function _deleteItemFromPack(slotEl, props, name) {
     if (!name) return;
-    try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        window.lastApiResult.totalList = window.lastApiResult.totalList.filter(function (it) {
-          return ((it.name || it.item || '') !== name);
-        });
-      }
-    } catch (_) {}
-    try {
-      var p = _getPackedState();
-      delete p[name];
-      window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
-    } catch (_) {}
-    try {
-      var w = _getWornState();
-      delete w[name];
-      window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
-    } catch (_) {}
-    // Ghost cleanup: a packed-but-not-in-closet item that's removed from the
-    // pack must leave the ghost map too, or the weight widget would keep
-    // warning about an item that's no longer packed.
-    try {
-      var gm = _getGhostPacked();
-      if (gm[name]) { delete gm[name]; _setGhostPacked(gm); }
-    } catch (_) {}
-    mountGearPackWidget(slotEl, props);
-    _refreshSideWidgets();
-    if (window.globalShowToast) window.globalShowToast('\u2715 Removed', name + ' removed from the pack.');
+    var doDelete = function () {
+      try {
+        if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+          window.lastApiResult.totalList = window.lastApiResult.totalList.filter(function (it) {
+            return ((it.name || it.item || '') !== name);
+          });
+        }
+      } catch (_) {}
+      try {
+        var p = _getPackedState();
+        delete p[name];
+        window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
+      } catch (_) {}
+      try {
+        var w = _getWornState();
+        delete w[name];
+        window.localStorage.setItem('td_gear_worn_state', JSON.stringify(w));
+      } catch (_) {}
+      // Ghost cleanup: a packed-but-not-in-closet item that's removed from the
+      // pack must leave the ghost map too, or the weight widget would keep
+      // warning about an item that's no longer packed.
+      try {
+        var gm = _getGhostPacked();
+        if (gm[name]) { delete gm[name]; _setGhostPacked(gm); }
+      } catch (_) {}
+      mountGearPackWidget(slotEl, props);
+      _refreshSideWidgets();
+      if (window.globalShowToast) window.globalShowToast('\u2715 Removed', name + ' removed from the pack.');
+    };
+
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: 'Remove item?',
+        message: 'Remove "' + name + '" from your trip pack?',
+        confirmLabel: 'Remove',
+        cancelLabel: 'Cancel',
+        type: 'danger',
+        onConfirm: doDelete
+      });
+    } else if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+      window.globalShowConfirmDialog('Remove item?', 'Remove "' + name + '" from your trip pack?', 'Remove', 'Cancel', doDelete);
+    } else {
+      doDelete();
+    }
   }
 
   // V3 parity: mobile sticky summary bar (body-level so it survives the
@@ -1886,7 +2039,37 @@
           qaAddBtn.getAttribute('data-gp-qa-add'),
           qaAddBtn.getAttribute('data-gp-qa-cat') || 'Essentials',
           Number(qaAddBtn.getAttribute('data-gp-qa-wt') || 100),
-          allItems);
+          allItems,
+          qaAddBtn.getAttribute('data-gp-qa-sub') || '');
+        return;
+      }
+
+      // Quick add swap click
+      var qaSwapBtn = e.target.closest('[data-gp-qa-swap]');
+      if (qaSwapBtn) {
+        var oldItemName = qaSwapBtn.getAttribute('data-gp-qa-swap');
+        var newItemName = qaSwapBtn.getAttribute('data-gp-qa-swap-new');
+        var newCat = qaSwapBtn.getAttribute('data-gp-qa-cat') || 'Essentials';
+        var newWt = Number(qaSwapBtn.getAttribute('data-gp-qa-wt') || 0);
+        var oldItem = _findFilteredItem(oldItemName, filtered) || { name: oldItemName, category: newCat };
+        _swapActiveItem = oldItem;
+        var fakeOptBtn = {
+          getAttribute: function (attr) {
+            if (attr === 'data-gp-swap-name') return newItemName;
+            if (attr === 'data-gp-swap-cat') return newCat;
+            if (attr === 'data-gp-swap-wt') return newWt;
+            return null;
+          }
+        };
+        _applySwap(slotEl, props, fakeOptBtn, allItems);
+        return;
+      }
+
+      // Detail popover close button
+      if (e.target.closest('[data-gp-detail-close]')) {
+        if (e.stopPropagation) e.stopPropagation();
+        var popToClose = e.target.closest('.gp-detail-pop');
+        if (popToClose) popToClose.hidden = true;
         return;
       }
 
@@ -1998,31 +2181,50 @@
 
       // Pack-all button — ONLY the group-header button (.gp-pack-btn). The
       // missing/owned-match rows ALSO carry data-gp-pack-cat (rowPackAttr,
-      // which makes the row + its checkbox pack the SINGLE item via the
-      // pack-closet / pack-missing branches below), so a bare
-      // [data-gp-pack-cat] match would hijack row and checkbox clicks into a
-      // whole-category toggle (user report: "the checkbox doesn't work").
-      var packBtn = e.target.closest('[data-gp-pack-cat].gp-pack-btn');
+      // used by the group query to count missing items per category); exclude
+      // them here so clicking a row doesn't trigger the whole-group pack.
+      var packCatBtn = e.target.closest('.gp-pack-btn[data-gp-pack-cat]');
+      if (packCatBtn) {
+        var packCat = packCatBtn.getAttribute('data-gp-pack-cat');
+        if (packCat) {
+          var pState = _getPackedState();
+          var pItems = categorized[packCat] || [];
+          for (var pi2 = 0; pi2 < pItems.length; pi2++) {
+            if (pItems[pi2] && pItems[pi2]._name) {
+              pState[pItems[pi2]._name] = true;
+              if (pItems[pi2].packed !== undefined) pItems[pi2].packed = true;
+            }
+          }
+          try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(pState)); } catch (_) {}
+          _capturePackSnapshot();
+          mountGearPackWidget(slotEl, props);
+          _refreshSideWidgets();
+          if (window.globalShowToast) window.globalShowToast('\u2713 Category packed', 'All ' + _catLabel(packCat) + ' items marked packed.');
+        }
+        return;
+      }
+
+      // Pack single IN-CLOSET recommended item: updates checklist AND
+      // totalList (if present), exactly like the missing-row Pack CTA.
+      var packBtn = e.target.closest('[data-gp-pack]');
       if (packBtn) {
-        var catName = packBtn.getAttribute('data-gp-pack-cat');
-        if (!catName) return;
-        var catGroup = packBtn.closest('.gp-group');
-        var catItems = catGroup ? catGroup.querySelectorAll('[data-gp-item]') : slotEl.querySelectorAll('[data-gp-item]');
-        var state2 = _getPackedState();
-        var anyUnpacked = false, inames = [];
-        for (var pbi = 0; pbi < catItems.length; pbi++) {
-          var ci = catItems[pbi];
-          var iname = ci.getAttribute('data-gp-item');
-          if (iname) { inames.push(iname); if (state2[iname] !== true) anyUnpacked = true; }
-        }
-        var newVal = anyUnpacked;
-        for (var pbi2 = 0; pbi2 < inames.length; pbi2++) {
-          if (newVal) state2[inames[pbi2]] = true;
-          else delete state2[inames[pbi2]];
-        }
-        try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(state2)); } catch (_) {}
-        mountGearPackWidget(slotEl, props);
-        _refreshSideWidgets();
+        _addItemToPack(slotEl, props,
+          packBtn.getAttribute('data-gp-pack'),
+          packBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
+          Number(packBtn.getAttribute('data-gp-pack-wt') || 100),
+          allItems);
+        return;
+      }
+
+      // Pack a recommendation the user ALREADY owns (in closet, not packed):
+      // adds the real closet item to the pack via the shared helper.
+      var packClosetBtn = e.target.closest('[data-gp-pack-closet]');
+      if (packClosetBtn) {
+        _addItemToPack(slotEl, props,
+          packClosetBtn.getAttribute('data-gp-pack-closet'),
+          packClosetBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
+          Number(packClosetBtn.getAttribute('data-gp-pack-wt') || 100),
+          allItems);
         return;
       }
 
@@ -2037,18 +2239,6 @@
           if (missingItems[msi] && missingItems[msi]._name === msName) { msItem = missingItems[msi]; break; }
         }
         if (msItem) _openSwapDrawer(slotEl, msItem, filtered);
-        return;
-      }
-
-      // Pack a recommendation the user ALREADY owns (in closet, not packed):
-      // adds the real closet item to the pack via the shared helper.
-      var packBtn = e.target.closest('[data-gp-pack-closet]');
-      if (packBtn) {
-        _addItemToPack(slotEl, props,
-          packBtn.getAttribute('data-gp-pack-closet'),
-          packBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
-          Number(packBtn.getAttribute('data-gp-pack-wt') || 100),
-          allItems);
         return;
       }
 
@@ -2170,7 +2360,36 @@
       var swapBtn = e.target.closest('[data-gp-swap]');
       if (swapBtn) {
         var swName = swapBtn.getAttribute('data-gp-swap');
-        if (swName) _openSwapDrawer(slotEl, _findFilteredItem(swName, filtered), filtered);
+        if (swName) _openSwapDrawer(slotEl, _findFilteredItem(swName, filtered), filtered, wxCtx);
+        return;
+      }
+
+      var missingSwapBtn = e.target.closest('[data-gp-missing-swap]');
+      if (missingSwapBtn) {
+        var msName = missingSwapBtn.getAttribute('data-gp-missing-swap');
+        if (msName) {
+          var msItem = null;
+          for (var mi = 0; mi < (missingItems || []).length; mi++) {
+            if (missingItems[mi] && missingItems[mi]._name === msName) {
+              msItem = missingItems[mi];
+              break;
+            }
+          }
+          if (!msItem) msItem = { _name: msName, name: msName, category: 'Clothing' };
+          _openSwapDrawer(slotEl, msItem, filtered, wxCtx);
+        }
+        return;
+      }
+
+      // Close detail popover button
+      if (e.target.closest('[data-gp-detail-close]')) {
+        if (e.stopPropagation) e.stopPropagation();
+        var pRow = e.target.closest('.gp-item');
+        if (pRow) {
+          pRow.classList.remove('popover-open');
+          var pPop = pRow.querySelector('.gp-detail-pop');
+          if (pPop) pPop.hidden = true;
+        }
         return;
       }
 
@@ -2198,7 +2417,7 @@
       var detBtn = e.target.closest('[data-gp-detail]');
       if (detBtn) {
         if (e.stopPropagation) e.stopPropagation();
-        var detRow = detBtn.closest('[data-gp-item]');
+        var detRow = detBtn.closest ? (detBtn.closest('.gp-item') || detBtn.closest('[data-gp-item]')) : null;
         if (detRow) {
           var pop = detRow.querySelector ? detRow.querySelector('.gp-detail-pop') : null;
           var wasOpen = pop && !pop.hidden;
@@ -2206,9 +2425,50 @@
           for (var ppi = 0; ppi < allPops.length; ppi++) {
             if (allPops[ppi] && !allPops[ppi].hidden) allPops[ppi].hidden = true;
           }
-          if (!wasOpen && pop) pop.hidden = false;
+          var allRows = slotEl.querySelectorAll ? (slotEl.querySelectorAll('.gp-item') || slotEl.querySelectorAll('[data-gp-item]')) : [];
+          for (var ri = 0; ri < allRows.length; ri++) {
+            if (allRows[ri] && allRows[ri].classList) allRows[ri].classList.remove('popover-open');
+          }
+          if (!wasOpen && pop) {
+            try {
+              if (detRow.getBoundingClientRect) {
+                var rowRect = detRow.getBoundingClientRect();
+                if (window.innerHeight - rowRect.bottom < 220) {
+                  pop.style.top = 'auto';
+                  pop.style.bottom = 'calc(100% + 4px)';
+                } else {
+                  pop.style.top = 'calc(100% + 4px)';
+                  pop.style.bottom = 'auto';
+                }
+              }
+            } catch (_) {}
+            pop.hidden = false;
+            if (detRow.classList) detRow.classList.add('popover-open');
+          }
         }
         return;
+      }
+
+      // Category group header click: toggle collapse AND trigger bidirectional side-panel highlight
+      var grpH = e.target.closest('.gp-group-h');
+      if (grpH && !e.target.closest('.gp-pack-btn') && !e.target.closest('[data-gp-focus-qa]')) {
+        var grp = grpH.closest('.gp-group');
+        if (grp) {
+          var catKey = grp.getAttribute('data-gp-cat') || '';
+          if (catKey && typeof document !== 'undefined') {
+            try {
+              var sideCatRow = document.querySelector('#at-side-category-content [data-gc-cat="' + catKey + '"]') ||
+                               document.querySelector('#at-side-category-content [data-gc-cat^="' + catKey.split(' ')[0] + '"]');
+              if (sideCatRow) {
+                sideCatRow.classList.add('gc-row-highlight');
+                setTimeout(function () { sideCatRow.classList.remove('gc-row-highlight'); }, 1400);
+                if (typeof sideCatRow.scrollIntoView === 'function') {
+                  sideCatRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+              }
+            } catch (_) {}
+          }
+        }
       }
 
       // Group header add-icon (✚) → focus the quick-add search prefilled with
@@ -2248,6 +2508,18 @@
         });
         if (qaClear) qaClear.hidden = false;
         qaResults.hidden = false;
+        if (qaInput && qaResults) {
+          try {
+            var rect = qaInput.getBoundingClientRect();
+            if (window.innerHeight - rect.bottom < 240) {
+              qaResults.style.top = 'auto';
+              qaResults.style.bottom = 'calc(100% + 4px)';
+            } else {
+              qaResults.style.top = 'calc(100% + 4px)';
+              qaResults.style.bottom = 'auto';
+            }
+          } catch (_) {}
+        }
         if (!matches.length) {
           qaResults.innerHTML = '<div class="gp-qa-empty">No matching items in your gear closet.</div>';
           return;
@@ -2256,12 +2528,45 @@
         matches.slice(0, 6).forEach(function (m) {
           var mName = m.name || m.item || '';
           var mCat = _catLabel(m.category || 'Essentials');
+          var mSub = _subCaption(m) || (m.subcategory ? String(m.subcategory) : '');
           var mWt = Number(m.weight || 0);
+
+          // Collision check with current pack items
+          var collisionItem = null;
+          var mSubLower = mSub.toLowerCase().trim();
+          var mLyr = _layer(m);
+          for (var fi = 0; fi < filtered.length; fi++) {
+            var fItem = filtered[fi];
+            if (!fItem) continue;
+            var fSub = _subCaption(fItem) || (fItem.subcategory ? String(fItem.subcategory) : '');
+            var fSubLower = fSub.toLowerCase().trim();
+            if (mSubLower && fSubLower && (mSubLower.indexOf(fSubLower) >= 0 || fSubLower.indexOf(mSubLower) >= 0)) {
+              collisionItem = fItem;
+              break;
+            } else if (mLyr && mLyr.cls !== 'accessory' && _layer(fItem).cls === mLyr.cls) {
+              collisionItem = fItem;
+              break;
+            }
+          }
+
+          var actionBtns = '';
+          if (collisionItem && collisionItem._name !== mName) {
+            var colDelta = mWt - Number(collisionItem.weight || 0);
+            var deltaLabel = _fmtDelta(colDelta);
+            var deltaCls = colDelta <= 0 ? 'saved' : 'heavier';
+            actionBtns = '<div class="gp-qa-actions-multi">' +
+              '<button type="button" class="gp-qa-btn gp-qa-btn-swap ' + deltaCls + '" data-gp-qa-swap="' + _esc(collisionItem._name) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(collisionItem._name) + ' (' + deltaLabel + ')">&#128260; Swap</button>' +
+              '<button type="button" class="gp-qa-btn gp-qa-btn-second" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + _esc(mSub) + '" title="Add as 2nd item of this subcategory">&#xFF0B; 2nd</button>' +
+            '</div>';
+          } else {
+            actionBtns = '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + _esc(mSub) + '">\uFF0B Add</button>';
+          }
+
           rHtml += '<div class="gp-item gp-qa-result">' +
             '<span class="gp-qa-ico">' + _thumb(m) + '</span>' +
-            '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mCat) + '</span></div>' +
+            '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span></div>' +
             '<span class="gp-qa-wt">' + _fmtWt(mWt) + '</span>' +
-            '<button type="button" class="gp-qa-btn" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + _esc(m.category || 'Essentials') + '" data-gp-qa-wt="' + mWt + '">\uFF0B Add</button>' +
+            actionBtns +
           '</div>';
         });
         qaResults.innerHTML = rHtml;
@@ -2414,6 +2719,16 @@
       '.gp-group:hover { border-color:rgba(255,255,255,0.08); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
       '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); border-radius:var(--radius,12px) var(--radius,12px) 0 0; cursor:pointer; user-select:none; } ' +
+      '.gp-group[data-gp-cat="Clothing"] .gp-group-h { background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(6,182,212,0.02)); border-left: 3px solid rgba(6,182,212,0.55); } ' +
+      '.gp-group[data-gp-cat="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.10), rgba(167,139,250,0.02)); border-left: 3px solid rgba(167,139,250,0.55); } ' +
+      '.gp-group[data-gp-cat="Cook"] .gp-group-h, .gp-group[data-gp-cat="Nutrition"] .gp-group-h { background: linear-gradient(135deg, rgba(244,114,182,0.10), rgba(244,114,182,0.02)); border-left: 3px solid rgba(244,114,182,0.55); } ' +
+      '.gp-group[data-gp-cat="Companion"] .gp-group-h { background: linear-gradient(135deg, rgba(52,211,153,0.10), rgba(52,211,153,0.02)); border-left: 3px solid rgba(52,211,153,0.55); } ' +
+      '.gp-group[data-gp-cat="Essentials"] .gp-group-h { background: linear-gradient(135deg, rgba(245,158,11,0.10), rgba(245,158,11,0.02)); border-left: 3px solid rgba(245,158,11,0.55); } ' +
+      '.gp-group[data-gp-cat="Other"] .gp-group-h { background: linear-gradient(135deg, rgba(148,163,184,0.10), rgba(148,163,184,0.02)); border-left: 3px solid rgba(148,163,184,0.55); } ' +
+      '.gp-group { margin-bottom:8px; border-radius:var(--radius,12px); border:1px solid rgba(255,255,255,0.04); background:rgba(15,23,42,0.3); } ' +
+      '.gp-group:hover { border-color:rgba(255,255,255,0.08); } ' +
+      '.gp-group:last-child { margin-bottom:0; } ' +
+      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); border-radius:var(--radius,12px) var(--radius,12px) 0 0; cursor:pointer; user-select:none; } ' +
       '.gp-group-h:hover { background:rgba(255,255,255,0.03); } ' +
       '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:var(--radius,12px); } ' +
       '.gp-glabel { font-family:Outfit,sans-serif; font-weight:800; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
@@ -2427,29 +2742,20 @@
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:4px 0; } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      // Fixed-column grid (user): every row shares the same column tracks so
-      // names, worn pills, weights and actions line up vertically across the
-      // whole pack — far easier to scan than content-sized flex columns that
-      // drift row to row. Columns: strip | thumb | checkbox | name/sub
-      // (flexible) | worn | weight | actions | action-CTA. Rows that lack a
-      // column (e.g. non-wearable items have no worn pill) leave the track
-      // empty via explicit grid-column placement, so nothing shifts.
-      '.gp-item { display:grid; grid-template-columns:3px 28px 20px minmax(0,1fr) 56px 46px 86px auto; align-items:center; column-gap:10px; row-gap:4px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
-      '.gp-layer-strip { grid-column:1; } ' +
-      '.gp-thumb { grid-column:2; } ' +
-      '.gp-cb { grid-column:3; } ' +
-      '.gp-info { grid-column:4; } ' +
-      '.gp-worn-toggle,.gp-worn-hint { grid-column:5; width:100%; justify-content:center; } ' +
-      '.gp-weight { grid-column:6; justify-self:end; } ' +
-      '.gp-row-actions { grid-column:7; } ' +
-      '.gp-missing-act { grid-column:8; justify-self:end; } ' +
+      '.gp-item { display:grid; grid-template-columns:3px 28px 20px minmax(0,1fr) 56px 48px 26px; align-items:center; column-gap:8px; row-gap:4px; padding:7px 12px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; min-height:38px; } ' +
+      '.gp-item .gp-layer-strip { grid-column:1; } ' +
+      '.gp-item .gp-thumb { grid-column:2; } ' +
+      '.gp-item .gp-cb { grid-column:3; } ' +
+      '.gp-item .gp-info { grid-column:4; min-width:0; } ' +
+      '.gp-item .gp-worn-toggle, .gp-item .gp-worn-hint { grid-column:5; width:100%; display:inline-flex; align-items:center; justify-content:center; } ' +
+      '.gp-item .gp-weight { grid-column:6; justify-self:end; } ' +
+      '.gp-item .row-more, .gp-item .gp-row-more, .gp-ra { grid-column:7; justify-self:end; align-self:center; width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:0.55; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; } ' +
+      '.gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } ' +
+      '.gp-item .row-more:hover, .gp-item .gp-row-more:hover { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.30); } ' +
+      '.gp-item.popover-open .row-more, .gp-item.popover-open .gp-row-more { opacity:1; background:rgba(6,182,212,0.16); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.4); } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
-      '.gp-item:active { background:rgba(6,182,212,0.06); transform:scale(0.995); } ' +
-      '@media (max-width:520px) { .gp-item { grid-template-columns:3px 28px 20px minmax(0,1fr) 52px 42px 80px auto; column-gap:7px; padding:7px 8px; } } ' +
-      // V3 parity: NO row-level opacity dim on checked rows — the mockup keeps
-      // the green check vivid and only mutes the name (color + strikethrough
-      // below); the old opacity:0.7 washed out the pack checkbox.
-
+      '.gp-item:active { background:rgba(6,182,212,0.06); } ' +
+      '@media (max-width:520px) { .gp-item { grid-template-columns:3px 28px 20px minmax(0,1fr) 50px 42px 24px; column-gap:6px; padding:7px 8px; } } ' +
       '.gp-layer-strip { width:3px; height:24px; border-radius:99px; flex-shrink:0; opacity:0.6; } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); } ' +
       '.gp-cb { width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
@@ -2458,16 +2764,7 @@
       '.gp-cb-check { color:#fff; font-size:12px; font-weight:900; } ' +
       '.gp-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-name { font-size:12px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
-      // The name text ellipsizes so name + status badge stay on ONE row
-      // (user: "all of them should be vertically centered, and one row").
-      // flex:0 1 auto (not flex:1) so the badge stays INLINE right after
-      // the name (mockup parity) instead of being pinned to the far right.
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      // Packed rows strike the WHOLE row (user): name + sub + weight + the
-      // worn pill all get the line-through (ordered AFTER the is-worn rule
-      // below so packed wins over the worn dotted-underline). The checkbox,
-      // thumb and row-action buttons stay clean — the green check remains
-      // vivid (V3 parity: no row-level opacity dim).
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle { text-decoration:line-through; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
@@ -2479,25 +2776,16 @@
       '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-weight { font-family:ui-monospace,monospace; font-size:10px; color:var(--text-tertiary); flex-shrink:0; } ' +
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
-      // Badges that carry a reason tooltip (recommendation MUST badges) get
-      // a help cursor so the hover affordance is discoverable; real-item
-      // rows' MUST/AUTO badges have no title, so the attribute selector
-      // scopes this correctly.
       '.gp-badge[title] { cursor:help; } ' +
       '.gp-badge-must { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.15); } ' +
       '.gp-badge-rec { background:rgba(245,158,11,0.12); color:#fbbf24; border:1px solid rgba(245,158,11,0.25); } ' +
       '.gp-badge-missing { background:rgba(168,85,247,0.15); color:#c4b5fd; border:1px solid rgba(168,85,247,0.35); } ' +
-      // Three-tier row tints (user spec): the row carries the same color as
-      // its badge — red MUST, yellow RECOMMENDED, purple NOT IN CLOSET.
       '.gp-item-must { background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.25); border-radius:var(--radius-sm,8px); } ' +
       '.gp-item-must:hover { background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.45); } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.25); border-radius:var(--radius-sm,8px); } ' +
       '.gp-item-rec:hover { background:rgba(245,158,11,0.1); border-color:rgba(245,158,11,0.45); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
-      // No margin override here — all tier rows inherit .gp-item's
-      // margin:1px 4px so adjacent MUST / RECOMMENDED / NOT IN CLOSET rows
-      // stay aligned (reviewer nit).
       '.gp-item-missing { background:rgba(168,85,247,0.06); border:1px dashed rgba(168,85,247,0.35); border-radius:var(--radius-sm,8px); } ' +
       '.gp-item-missing:hover { background:rgba(168,85,247,0.12); border-color:rgba(168,85,247,0.55); } ' +
       '.gp-missing-act { font-size:9px; font-weight:800; color:var(--accent,#06b6d4); padding:3px 8px; margin:0; line-height:1; border-radius:5px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; } ' +
@@ -2508,29 +2796,18 @@
       '.gp-pin-ico { font-size:14px; } ' +
       '.gp-pin-link { color:var(--accent,#06b6d4); font-weight:600; cursor:pointer; } ' +
       '.gp-pin-link:hover { text-decoration:underline; } ' +
-      // UX audit Rec 4: sticky confirm bar (pre-deploy).
       '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius,12px); } ' +
       '.gp-confirm-btn { width:100%; height:40px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 16px rgba(16,185,129,0.25); transition:all .18s ease; } ' +
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
       '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ' +
-      // V3 parity: row actions (hover-revealed), detail popover, swap drawer,
-      // group add-icon, no-weather banner, mobile sticky summary.
       '.gp-card { position:relative; } ' +
-      '.gp-row-actions { display:flex; align-items:center; gap:4px; opacity:0; transition:opacity 0.15s ease; flex-shrink:0; } ' +
-      '.gp-item:hover .gp-row-actions, .gp-item:focus-within .gp-row-actions { opacity:1; } ' +
-      '@media (hover:none) { .gp-row-actions { opacity:0.8; } } ' +
-      // margin:0 — neutralize the legacy unscoped `button { margin-top:25px }`
-      // from _forms.css that pushed the swap button down off-center.
-      '.gp-ra { width:26px; height:26px; margin:0; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:11px; transition:all 0.15s; flex-shrink:0; padding:0; } ' +
-      '.gp-ra:hover { background:rgba(255,255,255,0.1); color:var(--text-primary,#f8fafc); } ' +
-      '.gp-ra-detail:hover { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.25); } ' +
-      '.gp-ra-swap:hover { background:rgba(245,158,11,0.14); color:var(--warning,#f59e0b); border-color:rgba(245,158,11,0.25); } ' +
-      '.gp-ra-delete:hover { background:rgba(239,68,68,0.14); color:#fca5a5; border-color:rgba(239,68,68,0.25); } ' +
-      '.gp-detail-pop { position:absolute; right:10px; top:calc(100% + 4px); width:232px; z-index:60; background:#131d2f; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:10px 12px; box-shadow:0 16px 40px rgba(0,0,0,0.6); backdrop-filter:blur(16px); } ' +
+      '.gp-detail-pop { position:absolute; right:10px; top:calc(100% + 4px); width:240px; z-index:60; background:#131d2f !important; opacity:1 !important; border:1px solid rgba(255,255,255,0.20); border-radius:10px; padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.85); backdrop-filter:blur(16px); } ' +
       '.gp-detail-pop[hidden] { display:none; } ' +
-      '.gp-dp-title { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; margin-bottom:4px; } ' +
+      '.gp-dp-title { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px; } ' +
+      '.gp-dp-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; } ' +
+      '.gp-dp-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
       '.gp-dp-meta { font-size:10px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
       '.gp-dp-row { display:flex; justify-content:space-between; font-size:10px; color:var(--text-tertiary,#64748b); padding:2px 0; } ' +
       '.gp-dp-row strong { color:var(--text-primary,#f8fafc); font-weight:700; } ' +
@@ -2538,8 +2815,16 @@
       '.gp-dpa { flex:1; padding:5px 8px; border-radius:6px; font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:1px solid transparent; transition:all 0.15s; } ' +
       '.gp-dpa-swap { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.25); } ' +
       '.gp-dpa-swap:hover { background:rgba(6,182,212,0.22); } ' +
+      '.gp-dpa-add { background:rgba(52,211,153,0.10); color:#6ee7b7; border-color:rgba(52,211,153,0.25); } ' +
+      '.gp-dpa-add:hover { background:rgba(52,211,153,0.20); } ' +
       '.gp-dpa-remove { background:rgba(239,68,68,0.08); color:#fca5a5; border-color:rgba(239,68,68,0.2); } ' +
       '.gp-dpa-remove:hover { background:rgba(239,68,68,0.16); } ' +
+      '.gp-qa-actions-multi { display:flex; gap:4px; align-items:center; } ' +
+      '.gp-qa-btn-swap { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.35); color:var(--warning,#fbbf24); } ' +
+      '.gp-qa-btn-swap:hover { background:rgba(245,158,11,0.28); color:#fff; } ' +
+      '.gp-qa-btn-second { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); color:#34d399; } ' +
+      '.gp-qa-btn-second:hover { background:rgba(16,185,129,0.28); color:#fff; } ' +
+      '.gp-so-warn { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; font-size:8.5px; padding:1px 5px; border-radius:4px; margin-left:6px; font-weight:700; } ' +
       '.gp-add-icon { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:5px; font-size:15px; color:var(--text-tertiary,#64748b); cursor:pointer; transition:all 0.15s; } ' +
       '.gp-add-icon:hover { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.08); } ' +
       '.gp-swap-overlay { position:absolute; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:16px; background:rgba(0,0,0,0.5); border-radius:inherit; } ' +
@@ -2559,7 +2844,7 @@
       '.gp-swap-opt { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:8px; cursor:pointer; transition:all 0.15s; text-align:left; width:100%; font-family:inherit; color:inherit; } ' +
       '.gp-swap-opt:hover { background:rgba(6,182,212,0.08); border-color:rgba(6,182,212,0.25); } ' +
       '.gp-swap-opt .gp-so-info { min-width:0; } ' +
-      '.gp-swap-opt .gp-so-name { font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gp-swap-opt .gp-so-name { font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; } ' +
       '.gp-swap-opt .gp-so-cat { font-size:9px; color:var(--text-tertiary,#64748b); } ' +
       '.gp-so-delta { font-size:10px; font-weight:800; font-family:ui-monospace,monospace; flex-shrink:0; } ' +
       '.gp-so-delta.saved { color:var(--success,#10b981); } ' +
@@ -2574,7 +2859,13 @@
       '.gp-mss-bpw { font-family:Outfit,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
-      '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ';
+      '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
+      '.gp-undo-toast { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; align-items:center; gap:12px; padding:10px 16px; background:#0f172a; border:1px solid rgba(6,182,212,0.4); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,0.75); color:#f8fafc; font-family:inherit; font-size:12px; } ' +
+      '.gp-undo-msg { display:flex; flex-direction:column; gap:2px; } ' +
+      '.gp-undo-msg strong { color:var(--accent,#06b6d4); font-size:12px; } ' +
+      '.gp-undo-msg span { color:#94a3b8; font-size:11px; } ' +
+      '.gp-undo-btn { margin:0; padding:4px 10px; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.35); border-radius:6px; color:var(--accent,#06b6d4); font-weight:800; font-size:11px; cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-undo-btn:hover { background:rgba(6,182,212,0.3); color:#fff; } ';
 
     document.head.appendChild(style);
   }
