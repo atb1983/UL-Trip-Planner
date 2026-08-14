@@ -411,6 +411,29 @@
       border-color: rgba(245,158,11,0.40);
       color: #fcd34d;
     }
+    .qa-result .qa-btn.qa-add-second {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text-secondary);
+      padding: 5px 8px;
+    }
+    .qa-result .qa-btn.qa-add-second:hover {
+      background: rgba(255,255,255,0.14);
+      border-color: rgba(255,255,255,0.25);
+      color: var(--text);
+    }
+    .gp-temp-warn {
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #fca5a5;
+      background: rgba(239,68,68,0.15);
+      border: 1px solid rgba(239,68,68,0.3);
+      padding: 1px 4px;
+      border-radius: 4px;
+      margin-left: 4px;
+      display: inline-block;
+      vertical-align: middle;
+    }
     .qa-result .qa-delta { font-weight: 800; }
     .qa-result .qa-delta.good { color: #34d399; }
     .qa-result .qa-delta.bad { color: #fbbf24; }
@@ -526,9 +549,9 @@
        vertically across the whole pack. */
     .gear-item {
       display: grid;
-      grid-template-columns: 3px 28px 20px minmax(0,1fr) 56px 46px 86px auto;
+      grid-template-columns: 3px 28px 20px minmax(0,1fr) 56px 48px 26px;
       align-items: center;
-      column-gap: 10px;
+      column-gap: 8px;
       row-gap: 4px;
       padding: 7px 12px;
       min-height: 38px;
@@ -546,7 +569,7 @@
     .gear-item .weight { grid-column: 6; justify-self: end; }
     .gear-item .detail-hover { position: absolute; }
     .gear-item .row-more {
-      grid-column: 8; justify-self: end; align-self: center;
+      grid-column: 7; justify-self: end; align-self: center;
       width: 26px; height: 26px; border-radius: 7px;
       background: rgba(255,255,255,0.04);
       border: 1px solid rgba(255,255,255,0.10);
@@ -562,7 +585,7 @@
     .gear-item.popover-open .row-more { opacity: 1; background: rgba(6,182,212,0.16); color: var(--accent); border-color: rgba(6,182,212,0.4); }
     .gear-item.popover-open .detail-hover { display: block; }
     @media (max-width: 520px) {
-      .gear-item { grid-template-columns: 3px 28px 20px minmax(0,1fr) 52px 42px 80px auto; column-gap: 7px; padding: 7px 8px; }
+      .gear-item { grid-template-columns: 3px 28px 20px minmax(0,1fr) 50px 42px 24px; column-gap: 6px; padding: 7px 8px; }
     }
     .gear-item:hover {
       background: rgba(6,182,212,0.04);
@@ -751,22 +774,58 @@
       display: none;
       position: absolute;
       right: 4px;
-      /* Overlap the row's bottom edge (top: 100% would leave a dead band
-         where :hover dies before the cursor reaches the popover). The popover
-         is a descendant, so hovering it keeps .gear-item:hover alive. */
-      top: calc(100% - 12px);
-      width: 250px;
-      max-width: min(250px, calc(100vw - 24px));
-      background: #0f172a; /* solid — no translucency, no backdrop blur */
-      border: 1px solid rgba(255,255,255,0.18);
+      top: calc(100% - 6px);
+      width: 260px;
+      max-width: min(260px, calc(100vw - 24px));
+      background-color: #131d2f !important; /* solid opaque background */
+      border: 1px solid rgba(255,255,255,0.22);
       border-radius: var(--radius);
       padding: 12px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.7);
-      z-index: 999;
+      box-shadow: 0 20px 48px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.08);
+      z-index: 1000;
+      opacity: 1 !important;
     }
     .gear-item:hover .detail-hover,
     .gear-item:focus-within .detail-hover { display: block; }
-    .detail-hover .dt { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
+    .detail-hover .dh-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .detail-hover .dt {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 850;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.3;
+      flex: 1;
+    }
+    .detail-hover .dh-close {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text-tertiary);
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      padding: 0;
+      line-height: 1;
+      font-family: inherit;
+    }
+    .detail-hover .dh-close:hover {
+      background: rgba(239,68,68,0.25);
+      border-color: rgba(239,68,68,0.45);
+      color: #ff7675;
+    }
     .detail-hover .dm { font-size: 10px; color: var(--text-secondary); line-height: 1.5; }
     .detail-hover .dla { display: flex; gap: 6px; margin-top: 8px; }
     .detail-hover .dla button {
@@ -836,19 +895,90 @@
 
     .gp-body { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 
-    .gp-compare { display: grid; grid-template-columns: 1fr 58px 1fr; align-items: stretch; gap: 8px; }
-    .gp-cc { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .gp-cc.picked { border-color: rgba(16,185,129,0.55); box-shadow: 0 0 0 1px rgba(16,185,129,0.25), 0 0 16px rgba(16,185,129,0.12); }
-    .gp-cc-ico { width: 34px; height: 34px; flex-shrink: 0; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 15px; }
-    .gp-cc-txt { min-width: 0; }
-    .gp-cc-lbl { font-size: 8.5px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: var(--text-tertiary); }
-    .gp-cc-val { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-    .gp-cc-val.ph { color: var(--text-tertiary); font-weight: 500; font-style: italic; }
-    .gp-cc-meta { font-size: 9px; color: var(--text-tertiary); margin-top: 2px; }
+    .gp-compare {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: stretch;
+      gap: 10px;
+    }
+    .gp-cc {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .gp-cc.picked {
+      border-color: rgba(16,185,129,0.55);
+      box-shadow: 0 0 0 1px rgba(16,185,129,0.25), 0 0 16px rgba(16,185,129,0.12);
+    }
+    .gp-cc-ico {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .gp-cc-txt {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+    .gp-cc-lbl {
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--text-tertiary);
+    }
+    .gp-cc-val {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .gp-cc-val.ph {
+      color: var(--text-tertiary);
+      font-weight: 500;
+      font-style: italic;
+    }
+    .gp-cc-meta {
+      font-size: 9px;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .gp-delta {
-      align-self: center; justify-self: center; text-align: center;
-      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
-      padding: 5px 8px; border-radius: 8px; white-space: nowrap; line-height: 1.2;
+      align-self: center;
+      justify-self: center;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    @media (max-width: 580px) {
+      .gp-compare {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
     }
     .gp-delta .d-sub { display: block; font-size: 7.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 2px; }
     .gp-delta.saved { color: var(--success); background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); }
@@ -1154,6 +1284,7 @@
       </div>
 
       <div class="gp-chips">
+        <button class="gp-chip on" id="chipSub">🎯 Same subcategory</button>
         <button class="gp-chip on" id="chipCat">📦 Same category</button>
         <button class="gp-chip" id="chipPacked">🔎 Show already-packed</button>
       </div>
@@ -2686,19 +2817,38 @@
         rb.textContent = '⋯';
         item.appendChild(rb);
       }
-      if (!item.querySelector('.detail-hover')) {
+      var pop = item.querySelector('.detail-hover');
+      if (!pop) {
         var nm = ((item.querySelector('.name') || {}).textContent || '').replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
         var wt = ((item.querySelector('.weight') || {}).textContent || '').trim();
         var sub = ((item.querySelector('.sub') || {}).textContent || '').trim();
-        var dv = document.createElement('div');
-        dv.className = 'detail-hover';
-        dv.innerHTML = '<div class="dt"></div><div class="dm"></div>' +
+        pop = document.createElement('div');
+        pop.className = 'detail-hover';
+        pop.innerHTML =
+          '<div class="dh-head"><div class="dt"></div><button type="button" class="dh-close" aria-label="Close details">✕</button></div>' +
+          '<div class="dm"></div>' +
           '<div class="dla"><button type="button" class="swap">🔄 Swap</button>' +
           '<button type="button" class="edit">✏️ Edit</button>' +
           '<button type="button" class="unpin">✕ Remove</button></div>';
-        dv.querySelector('.dt').textContent = nm;
-        dv.querySelector('.dm').textContent = '⚖️ ' + (wt || '—') + (sub ? ' · ' + sub : '');
-        item.appendChild(dv);
+        pop.querySelector('.dt').textContent = nm;
+        pop.querySelector('.dm').textContent = '⚖️ ' + (wt || '—') + (sub ? ' · ' + sub : '');
+        item.appendChild(pop);
+      } else {
+        if (!pop.querySelector('.dh-close')) {
+          var dtEl = pop.querySelector('.dt');
+          if (dtEl) {
+            var head = document.createElement('div');
+            head.className = 'dh-head';
+            dtEl.parentNode.insertBefore(head, dtEl);
+            head.appendChild(dtEl);
+            var clsBtn = document.createElement('button');
+            clsBtn.type = 'button';
+            clsBtn.className = 'dh-close';
+            clsBtn.setAttribute('aria-label', 'Close details');
+            clsBtn.textContent = '✕';
+            head.appendChild(clsBtn);
+          }
+        }
       }
       var worn = item.querySelector('.worn-toggle:not(.worn-hint)');
       if (worn && !worn.hasAttribute('tabindex')) {
@@ -2779,6 +2929,14 @@
 
     document.querySelectorAll('.scenario-wrapper').forEach(function(scenarioEl) {
       scenarioEl.addEventListener('click', function(e) {
+        // Popover close button
+        var dhClose = e.target.closest('.dh-close');
+        if (dhClose) {
+          e.stopPropagation();
+          closePopovers();
+          return;
+        }
+
         // ⋯ row trigger — click/tap toggles the detail popover (Blocker 1:
         // actions were hover-only; now reachable on touch + keyboard).
         var moreBtn = e.target.closest('.row-more');
@@ -2842,12 +3000,15 @@
             var grpEl = it.closest('.gear-group');
             var grpCatRaw = grpEl ? (grpEl.getAttribute('data-subcat') || grpEl.getAttribute('data-cat')) : '';
             gpSourceCat = grpCatRaw === 'shelter' ? 'Shelter' : (grpCatRaw.charAt(0).toUpperCase() + grpCatRaw.slice(1));
+            var subEl = it.querySelector('.sub');
+            var rawSub = subEl ? subEl.textContent.trim() : '';
+            gpSourceSub = rawSub.replace(/ layer/i, '').trim();
             var curVal = document.getElementById('curVal');
             var curMeta = document.getElementById('curMeta');
             var curIco = document.getElementById('curIco');
             var thumbEl = it.querySelector('.thumb');
             if (curVal) curVal.textContent = itemName;
-            if (curMeta) curMeta.textContent = (gpSourceWt >= 1000 ? (gpSourceWt / 1000).toFixed(2) + ' kg' : gpSourceWt + ' g') + ' · Packed';
+            if (curMeta) curMeta.textContent = (gpSourceWt >= 1000 ? (gpSourceWt / 1000).toFixed(2) + ' kg' : gpSourceWt + ' g') + (gpSourceSub ? ' · ' + gpSourceSub : '') + ' · Packed';
             if (curIco && thumbEl) curIco.textContent = thumbEl.textContent || '🎒';
             gpPicked = null;
             gpQuery = '';
@@ -3094,42 +3255,44 @@
     // bar) · ⚙️ Tune (shared picker in the Gear Logic Manager). Same search
     // matcher, same table; deltas computed live against the packed item.
     var GP_CLOSET = [
-      { name: 'DCF Flat Tarp + Bivy', brand: 'Zpacks',        cat: 'Shelter',  icon: '⛺', wt: 280,  temp: 'Any' },
-      { name: 'Durston X-Mid Pro 1',  brand: 'Durston',      cat: 'Shelter',  icon: '⛺', wt: 495,  temp: 'Any' },
-      { name: 'Zpacks Duplex',        brand: 'Zpacks',       cat: 'Shelter',  icon: '⛺', wt: 540,  temp: 'Any' },
-      { name: 'Nemo Hornet 1P',       brand: 'Nemo',         cat: 'Shelter',  icon: '⛺', wt: 900,  temp: 'Any' },
-      { name: 'Big Agnes Copper Spur',brand: 'Big Agnes',    cat: 'Shelter',  icon: '⛺', wt: 1050, temp: 'Any' },
-      { name: 'MSR Hubba Hubba 2P',   brand: 'MSR',          cat: 'Shelter',  icon: '⛺', wt: 1300, temp: 'Any' },
-      { name: 'Ghost Whisperer',      brand: 'Mountain Hardwear', cat: 'Clothing', icon: '🧥', wt: 280, temp: '0–5°C' },
-      { name: 'Nano Puff Hoody',      brand: 'Patagonia',    cat: 'Clothing', icon: '🧥', wt: 320, temp: '0–10°C' },
-      { name: 'Decathlon Trek 100',   brand: 'Decathlon',    cat: 'Clothing', icon: '🧥', wt: 265, temp: '-5–5°C' },
-      { name: 'Uniqlo Packable Down', brand: 'Uniqlo',       cat: 'Clothing', icon: '🧥', wt: 210, temp: '5–15°C' },
-      { name: 'Helium Rain Shell',    brand: 'Outdoor Research', cat: 'Clothing', icon: '🧥', wt: 180, temp: 'Any' },
-      { name: 'Microlight Alpine',    brand: 'Rab',          cat: 'Clothing', icon: '🧥', wt: 470, temp: '-10–0°C' },
-      { name: 'XTherm Pad',           brand: 'Therm-a-Rest', cat: 'Sleep',    icon: '🛏️', wt: 430, temp: 'Any' },
-      { name: 'Flex 22 Quilt',        brand: 'Katabatic',    cat: 'Sleep',    icon: '🛌', wt: 580, temp: '-5–5°C' },
-      { name: 'DCF Tarp 8x10',        brand: 'Zpacks',       cat: 'Sleep',    icon: '⛺', wt: 210, temp: 'Any' },
-      { name: 'NeoAir UberLite',      brand: 'Therm-a-Rest', cat: 'Sleep',    icon: '🛏️', wt: 250, temp: 'Any' },
-      { name: 'Titanium Pot 750',     brand: 'Toaks',        cat: 'Cook',     icon: '🍳', wt: 95,  temp: 'Any' },
-      { name: 'Pocket Rocket Stove',  brand: 'MSR',          cat: 'Cook',     icon: '🔥', wt: 73,  temp: 'Any' },
+      { name: 'DCF Flat Tarp + Bivy', brand: 'Zpacks',        cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 280,  temp: 'Any' },
+      { name: 'Durston X-Mid Pro 1',  brand: 'Durston',      cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 495,  temp: 'Any' },
+      { name: 'Zpacks Duplex',        brand: 'Zpacks',       cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 540,  temp: 'Any' },
+      { name: 'Nemo Hornet 1P',       brand: 'Nemo',         cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 900,  temp: 'Any' },
+      { name: 'Big Agnes Copper Spur',brand: 'Big Agnes',    cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 1050, temp: 'Any' },
+      { name: 'MSR Hubba Hubba 2P',   brand: 'MSR',          cat: 'Shelter',  sub: 'Tent', icon: '⛺', wt: 1300, temp: 'Any' },
+      { name: 'Ghost Whisperer',      brand: 'Mountain Hardwear', cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 280, temp: '0–5°C' },
+      { name: 'Nano Puff Hoody',      brand: 'Patagonia',    cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 320, temp: '0–10°C' },
+      { name: 'Decathlon Trek 100',   brand: 'Decathlon',    cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 265, temp: '-5–5°C' },
+      { name: 'Uniqlo Packable Down', brand: 'Uniqlo',       cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 210, temp: '5–15°C' },
+      { name: 'Helium Rain Shell',    brand: 'Outdoor Research', cat: 'Clothing', sub: 'Shell', icon: '🧥', wt: 180, temp: 'Any' },
+      { name: 'Microlight Alpine',    brand: 'Rab',          cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 470, temp: '-10–0°C' },
+      { name: 'XTherm Pad',           brand: 'Therm-a-Rest', cat: 'Sleep',    sub: 'Pad', icon: '🛏️', wt: 430, temp: 'Any' },
+      { name: 'Flex 22 Quilt',        brand: 'Katabatic',    cat: 'Sleep',    sub: 'Quilt', icon: '🛌', wt: 580, temp: '-5–5°C' },
+      { name: 'DCF Tarp 8x10',        brand: 'Zpacks',       cat: 'Sleep',    sub: 'Shelter', icon: '⛺', wt: 210, temp: 'Any' },
+      { name: 'NeoAir UberLite',      brand: 'Therm-a-Rest', cat: 'Sleep',    sub: 'Pad', icon: '🛏️', wt: 250, temp: 'Any' },
+      { name: 'Titanium Pot 750',     brand: 'Toaks',        cat: 'Cook',     sub: 'Pot', icon: '🍳', wt: 95,  temp: 'Any' },
+      { name: 'Pocket Rocket Stove',  brand: 'MSR',          cat: 'Cook',     sub: 'Stove', icon: '🔥', wt: 73,  temp: 'Any' },
       /* Quick-add catalog — also searchable as picker candidates */
-      { name: 'Down jacket',      brand: 'Rab',                cat: 'Clothing', icon: '🧥', wt: 280, temp: '0–5°C' },
-      { name: 'Fleece midlayer',  brand: 'Patagonia',          cat: 'Clothing', icon: '🧥', wt: 220, temp: '0–10°C' },
-      { name: 'Trekking poles',   brand: 'Black Diamond',      cat: 'Accessory', icon: '🦯', wt: 420, temp: 'Any' },
-      { name: 'Water filter',     brand: 'Sawyer',             cat: 'Cook & Hydration', icon: '🧪', wt: 45,  temp: 'Any' },
-      { name: 'Headlamp',         brand: 'Petzl',              cat: 'Electronics', icon: '🔦', wt: 72,  temp: 'Any' },
-      { name: 'First aid kit',    brand: 'Adventure Medical',  cat: 'Safety', icon: '🩹', wt: 110, temp: 'Any' },
-      { name: 'Sunscreen SPF50',  brand: 'Sun Bum',            cat: 'Toiletries', icon: '🧴', wt: 85,  temp: 'Any' },
-      { name: 'Power bank 10k',   brand: 'Anker',              cat: 'Electronics', icon: '🔋', wt: 210, temp: 'Any' },
-      { name: 'Camp towel',       brand: 'Sea to Summit',      cat: 'Accessory', icon: '🧻', wt: 120, temp: 'Any' },
-      { name: 'Stove',            brand: 'MSR',                cat: 'Cook & Hydration', icon: '🍳', wt: 230, temp: 'Any' }
+      { name: 'Down jacket',      brand: 'Rab',                cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 280, temp: '0–5°C' },
+      { name: 'Fleece midlayer',  brand: 'Patagonia',          cat: 'Clothing', sub: 'Insulation', icon: '🧥', wt: 220, temp: '0–10°C' },
+      { name: 'Trekking poles',   brand: 'Black Diamond',      cat: 'Accessory', sub: 'Hiking', icon: '🦯', wt: 420, temp: 'Any' },
+      { name: 'Water filter',     brand: 'Sawyer',             cat: 'Cook & Hydration', sub: 'Water', icon: '🧪', wt: 45,  temp: 'Any' },
+      { name: 'Headlamp',         brand: 'Petzl',              cat: 'Electronics', sub: 'Light', icon: '🔦', wt: 72,  temp: 'Any' },
+      { name: 'First aid kit',    brand: 'Adventure Medical',  cat: 'Safety', sub: 'Medical', icon: '🩹', wt: 110, temp: 'Any' },
+      { name: 'Sunscreen SPF50',  brand: 'Sun Bum',            cat: 'Toiletries', sub: 'Skin', icon: '🧴', wt: 85,  temp: 'Any' },
+      { name: 'Power bank 10k',   brand: 'Anker',              cat: 'Electronics', sub: 'Power', icon: '🔋', wt: 210, temp: 'Any' },
+      { name: 'Camp towel',       brand: 'Sea to Summit',      cat: 'Accessory', sub: 'Towel', icon: '🧻', wt: 120, temp: 'Any' },
+      { name: 'Stove',            brand: 'MSR',                cat: 'Cook & Hydration', sub: 'Stove', icon: '🍳', wt: 230, temp: 'Any' }
     ];
 
     var swapModal = document.getElementById('swapModal');
     var swapClose = document.getElementById('swapClose');
     var gpSourceWt = 0;
     var gpSourceCat = '';
+    var gpSourceSub = '';
     var gpQuery = '';
+    var gpChipSub = true;
     var gpChipCat = true;
     var gpChipPacked = false;
     var gpSort = 'weight';
@@ -3147,6 +3310,10 @@
       if (t.indexOf('-') >= 0) return '❄️';
       if (t.indexOf('15') >= 0 || t.indexOf('10') >= 0) return '🌞';
       return '🌡️';
+    }
+    function gpTempWarn(t) {
+      if (!t || t === 'Any') return false;
+      return t.indexOf('5–') === 0 || t.indexOf('0–') === 0;
     }
     function gpDelta(it) { return it.wt - gpSourceWt; }
     function gpDeltaLabel(d) {
@@ -3168,10 +3335,11 @@
       var curName = (document.getElementById('curVal').textContent || '').trim();
       return GP_CLOSET.filter(function (it) {
         if (it.name === curName) return false;
+        if (gpChipSub && gpSourceSub && it.sub && it.sub.toLowerCase() !== gpSourceSub.toLowerCase()) return false;
         if (gpChipCat && gpSourceCat && it.cat.toLowerCase() !== gpSourceCat.toLowerCase()) return false;
         if (!gpChipPacked && gpInPack(it.name)) return false;
         if (q) {
-          var hay = (it.name + ' ' + it.brand + ' ' + it.cat).toLowerCase();
+          var hay = (it.name + ' ' + it.brand + ' ' + it.cat + ' ' + (it.sub || '')).toLowerCase();
           if (hay.indexOf(q) < 0) return false;
         }
         return true;
@@ -3207,6 +3375,7 @@
         var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
         var dArrow = d < 0 ? '▼' : (d > 0 ? '▲' : '•');
         var st = gpTempStyle(it.temp);
+        var warnPill = gpTempWarn(it.temp) ? '<span class="gp-temp-warn" title="Not rated for -4°C trip min temp">⚠️ -4°C</span>' : '';
         var micros = '';
         if (gpInPack(it.name)) micros += '<span class="gp-micro packed">IN PACK</span>';
         if (it === lightest) micros += '<span class="gp-micro best">🪶 LIGHTEST</span>';
@@ -3216,8 +3385,8 @@
         tr.innerHTML =
           '<td><div class="gp-cell-item"><span class="thumb">' + it.icon + '</span>' +
             '<span class="nm"><span class="brand">' + it.brand + '</span><span class="name">' + it.name + ' ' + micros + '</span></span></div></td>' +
-          '<td class="gp-cell-cat">' + it.cat + '</td>' +
-          '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + st.bg + ';border:1px solid ' + st.bd + ';color:' + st.tx + ';">' + gpTempIco(it.temp) + ' ' + it.temp + '</span></td>' +
+          '<td class="gp-cell-cat">' + it.cat + (it.sub ? ' · ' + it.sub : '') + '</td>' +
+          '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + st.bg + ';border:1px solid ' + st.bd + ';color:' + st.tx + ';">' + gpTempIco(it.temp) + ' ' + it.temp + '</span>' + warnPill + '</td>' +
           '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather">🪶</span>' : '') + (it.wt >= 1000 ? (it.wt / 1000).toFixed(2) + ' kg' : it.wt + ' g') + '</td>' +
           '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + gpDeltaLabel(d) + '</td>';
         tr.addEventListener('click', function () {
@@ -3247,7 +3416,8 @@
       }
       selVal.textContent = gpPicked.name;
       selVal.className = 'gp-cc-val';
-      selMeta.textContent = gpPicked.brand + ' · ' + (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g') + ' · ' + gpPicked.temp;
+      var tempWarnHtml = gpTempWarn(gpPicked.temp) ? ' <span class="gp-temp-warn" title="Not rated for -4°C trip min temp">⚠️ -4°C</span>' : '';
+      selMeta.innerHTML = gpPicked.brand + ' · ' + (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g') + ' · ' + gpPicked.temp + tempWarnHtml;
       selIco.textContent = gpPicked.icon;
       var d = gpDelta(gpPicked);
       var cls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
@@ -3274,6 +3444,12 @@
       var inp = document.getElementById('gpSearch');
       inp.value = ''; gpQuery = ''; this.hidden = true; gpRender(); inp.focus();
     });
+    var chipSubEl = document.getElementById('chipSub');
+    if (chipSubEl) {
+      chipSubEl.addEventListener('click', function () {
+        gpChipSub = !gpChipSub; this.classList.toggle('on', gpChipSub); gpRender();
+      });
+    }
     document.getElementById('chipCat').addEventListener('click', function () {
       gpChipCat = !gpChipCat; this.classList.toggle('on', gpChipCat); gpRender();
     });
@@ -3303,7 +3479,7 @@
       var subEl = activeSwapTarget.querySelector('.sub');
       if (nameEl) nameEl.textContent = gpPicked.name;
       if (wtEl) wtEl.textContent = (gpPicked.wt >= 1000 ? (gpPicked.wt / 1000).toFixed(2) + ' kg' : gpPicked.wt + ' g');
-      if (subEl) subEl.textContent = gpPicked.cat + (gpPicked.temp !== 'Any' ? ' · ' + gpPicked.temp : '');
+      if (subEl) subEl.textContent = (gpPicked.sub || gpPicked.cat) + (gpPicked.temp !== 'Any' ? ' · ' + gpPicked.temp : '');
       closeSwapModal();
       activeSwapTarget.style.background = 'rgba(6,182,212,0.18)';
       setTimeout(function() { activeSwapTarget.style.background = ''; }, 600);
@@ -3317,6 +3493,7 @@
     // · already-packed items never repeat
     // · subcategory already in the pack → 🔄 Swap + live delta vs the packed
     //   item (clicking opens the Gear Picker pre-seeded with that candidate)
+    //   OR ＋ 2nd to add as additional item
     var input = document.getElementById('quickAddInput');
     var results = document.getElementById('quickAddResults');
     var clearBtn = document.getElementById('quickAddClear');
@@ -3330,7 +3507,7 @@
     };
     var QA_RECS = ['Down jacket', 'Trekking poles', 'Water filter', 'Headlamp', 'First aid kit'];
     var QA_GROUP_MAP = {
-      'Clothing': 'clothing', 'Cook & Hydration': 'cook',
+      'Clothing': 'clothing', 'Cook & Hydration': 'cook', 'Cook': 'cook',
       'Electronics': 'essentials', 'Safety': 'essentials', 'Toiletries': 'essentials',
       'Accessory': 'other'
     };
@@ -3393,7 +3570,10 @@
         var badge = it.rec ? '<span class="badge rec qa-badge">✦ RECOMMENDED</span>' : '';
         var btn;
         if (conflict) {
-          btn = '<button type="button" class="qa-btn swap">🔄 Swap ' + qaDeltaLabel(it.wt - conflict.wt) + '</button>';
+          btn = '<div style="display:flex;gap:5px;align-items:center;">' +
+                  '<button type="button" class="qa-btn swap" title="Swap with packed ' + conflict.name + '">🔄 Swap ' + qaDeltaLabel(it.wt - conflict.wt) + '</button>' +
+                  '<button type="button" class="qa-btn qa-add-second" title="Add as extra item">＋ 2nd</button>' +
+                '</div>';
         } else {
           btn = '<button type="button" class="qa-btn">＋ Add</button>';
         }
@@ -3464,6 +3644,22 @@
       }
     });
 
+    function getStripClass(sub) {
+      var s = (sub || '').toLowerCase();
+      if (s.indexOf('active') >= 0) return 'active';
+      if (s.indexOf('insul') >= 0) return 'insulation';
+      if (s.indexOf('shell') >= 0) return 'shell';
+      if (s.indexOf('bottom') >= 0 || s.indexOf('pant') >= 0) return 'bottom';
+      if (s.indexOf('shoe') >= 0 || s.indexOf('foot') >= 0) return 'shoes';
+      if (s.indexOf('sock') >= 0) return 'socks';
+      if (s.indexOf('pad') >= 0) return 'pad';
+      if (s.indexOf('bag') >= 0 || s.indexOf('quilt') >= 0) return 'bag';
+      if (s.indexOf('tent') >= 0 || s.indexOf('shelter') >= 0) return 'tent';
+      if (s.indexOf('cook') >= 0 || s.indexOf('stove') >= 0 || s.indexOf('pot') >= 0) return 'cook';
+      if (s.indexOf('comp') >= 0 || s.indexOf('dog') >= 0) return 'companion';
+      return 'accessory';
+    }
+
     results.addEventListener('click', function (e) {
       var btn = e.target.closest('.qa-btn');
       if (!btn) return;
@@ -3491,13 +3687,14 @@
           activeSwapTarget = packedRow;
           gpSourceWt = parseGrams((packedRow.querySelector('.weight') || {}).textContent || '0g');
           gpSourceCat = item.cat;
+          gpSourceSub = item.sub;
           var curName = (packedRow.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
           var curVal = document.getElementById('curVal');
           var curMeta = document.getElementById('curMeta');
           var curIco = document.getElementById('curIco');
           var thumbEl = packedRow.querySelector('.thumb');
           if (curVal) curVal.textContent = curName;
-          if (curMeta) curMeta.textContent = fmtGrams(gpSourceWt) + ' · Packed';
+          if (curMeta) curMeta.textContent = fmtGrams(gpSourceWt) + (gpSourceSub ? ' · ' + gpSourceSub : '') + ' · Packed';
           if (curIco && thumbEl) curIco.textContent = thumbEl.textContent || '🎒';
           gpQuery = name;
           var sInp = document.getElementById('gpSearch');
@@ -3514,7 +3711,7 @@
         return;
       }
 
-      // ADD — append to the matching group, packed by default
+      // ADD (or ADD AS 2ND) — append to matching group, keeping subcategories grouped together
       btn.textContent = '✓ Added';
       btn.style.background = 'rgba(16,185,129,0.18)';
       btn.style.borderColor = 'rgba(16,185,129,0.35)';
@@ -3527,15 +3724,36 @@
         var body = group.querySelector('.group-body');
         var newItem = document.createElement('div');
         newItem.className = 'gear-item checked';
+        var stripClass = getStripClass(sub);
         newItem.innerHTML =
-          '<span class="layer-strip accessory"></span>' +
+          '<span class="layer-strip ' + stripClass + '"></span>' +
           '<span class="thumb">' + icon + '</span>' +
           '<div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>' +
           '<div class="info"><span class="name">' + name + '</span>' +
           '<span class="sub">' + sub + '</span></div>' +
           '<span class="worn-toggle" title="Toggle Worn / Packed status">🎒 Pack</span>' +
           '<span class="weight">' + fmtGrams(wt) + '</span>';
-        body.appendChild(newItem);
+
+        // Keep items of the same subcategory grouped together
+        var existingItems = Array.prototype.slice.call(body.querySelectorAll('.gear-item'));
+        var lastMatchingSub = null;
+        existingItems.forEach(function (it) {
+          var sTxt = ((it.querySelector('.sub') || {}).textContent || '').trim().toLowerCase();
+          if (sTxt && (sTxt.indexOf(sub.toLowerCase()) >= 0 || sub.toLowerCase().indexOf(sTxt) >= 0)) {
+            lastMatchingSub = it;
+          }
+        });
+
+        if (lastMatchingSub) {
+          if (lastMatchingSub.nextSibling) {
+            body.insertBefore(newItem, lastMatchingSub.nextSibling);
+          } else {
+            body.appendChild(newItem);
+          }
+        } else {
+          body.appendChild(newItem);
+        }
+
         decorateRow(newItem);
         showToast('➕ Added "' + name + '" to the pack');
         updateScenarioCounts(document.getElementById('scenarioA'));
