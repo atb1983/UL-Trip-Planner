@@ -299,6 +299,7 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
       <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
       <span class="rule" aria-hidden="true"></span>
+      <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
@@ -1583,6 +1584,18 @@ function atUpdateCanvasTools() {
     if (focusCntEl) focusCntEl.textContent = String(focusCount);
   }
 
+  // Everything Else section badge: count of VISIBLE secondary slots.
+  if (secGrid) {
+    var secCount = 0;
+    var secSlots = secGrid.querySelectorAll('[data-widget-cat]');
+    for (var sg = 0; sg < secSlots.length; sg++) {
+      var sslot = secSlots[sg];
+      if (_atSlotHasVisibleWidget(sslot) && visOverride[sslot.id] !== false) secCount++;
+    }
+    var secCntEl = document.getElementById('ov-secondary-count');
+    if (secCntEl) secCntEl.textContent = String(secCount);
+  }
+
   // ── Wire filter pill click (delegated via the bar) ──
   if (!bar.getAttribute('data-at-filter-wired')) {
     bar.setAttribute('data-at-filter-wired', 'true');
@@ -2499,6 +2512,8 @@ function atHydrateWeatherFocusCard(canvas, draft) {
       badge.classList.add('success');
     }
   } else {
+    var wxCard = canvas.querySelector('#ov-weather-card');
+    if (wxCard && wxCard.style) wxCard.style.display = 'none';
     atSetBind(canvas, 'ov-wx-temp', '--°C');
     atSetBind(canvas, 'ov-wx-lo', '');
     atSetBind(canvas, 'ov-wx-desc', 'Weather data unavailable');

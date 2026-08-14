@@ -507,6 +507,13 @@ export class InspectorSlot {
       if (textEl) textEl.textContent = TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
+
+      // Hide fullscreen toggle when the back button is visible (user is in
+      // a drill-in nav stack; fullscreen is redundant with Back + Close).
+      const backBtn = c.querySelector('[data-sheet-back]');
+      if (fullToggle && backBtn) {
+        fullToggle.hidden = !backBtn.hidden;
+      }
     }
 
     const mountTarget = body || c;
