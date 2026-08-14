@@ -222,6 +222,11 @@
        in the project (no .html wrappers). Omitting the extension triggers
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script type="module">
+  /* Canonical gear taxonomy — imported (not inlined) so ESM consumers and the
+     classic-panel bridge share ONE module instance. The import is hoisted and
+     evaluated before the inlined IIFEs below, so `window.GearTaxonomy` is
+     available to gear-detection and to classic consumers at call time. */
+  import '/js/services/GearTaxonomy.mjs';
   <?!= include('src/utils/Logger.mjs'); ?>
   <?!= include('src/legacy/ApiKeyManager.mjs'); ?>
    <?!= include('js/app-cache.mjs'); ?>

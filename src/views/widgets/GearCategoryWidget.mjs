@@ -33,29 +33,25 @@
     return [];
   }
 
-  function _normalizeCat(c) {
-    var raw = String(c || '').trim();
-    if (/^cloth/i.test(raw)) return 'Clothing';
-    if (/^comp/i.test(raw) || /^dog/i.test(raw) || /^pet/i.test(raw)) return 'Companion';
-    if (/^shelter/i.test(raw) || /^tent/i.test(raw)) return 'Shelter';
-    if (/^sleep/i.test(raw)) return 'Sleep';
-    if (/^cook/i.test(raw) || /^nutr/i.test(raw) || /^food/i.test(raw) || /^hydr/i.test(raw)) return 'Cook & Hydration';
-    if (/^essent/i.test(raw) || /^gear/i.test(raw) || /^med/i.test(raw)) return 'Essentials';
-    if (/^other/i.test(raw)) return 'Other';
-    return raw.split(' ')[0] || 'Other';
+  // Canonical taxonomy lives in src/services/GearTaxonomy.mjs, reached via
+  // the `window.GearTaxonomy` bridge (this window-attached widget cannot
+  // `import`). `_tax()` returns the bridge or null; a null bridge degrades to
+  // a raw-label pass-through so the widget never throws (tests that don't
+  // inject the taxonomy, or a failed load). The enum is NOT duplicated here.
+  function _tax() {
+    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
   }
-
-  var CAT_ICONS = {
-    'Clothing': '🧥', 'Companion': '🐕', 'Sleep': '🛌', 'Shelter': '⛺',
-    'Cook & Hydration': '🍳', 'Cook': '🍳', 'Nutrition': '🍳', 'Essentials': '🧰', 'Other': '📦'
-  };
-
-  var CAT_COLORS = {
-    'Clothing': '#38bdf8', 'Companion': '#52d399', 'Sleep': '#a78bfa', 'Shelter': '#60a5fa',
-    'Cook & Hydration': '#f472b6', 'Cook': '#f472b6', 'Nutrition': '#f472b6', 'Essentials': '#f59e0b', 'Other': '#94a3b8'
-  };
-
-  var CAT_ORDER = ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Cook', 'Nutrition', 'Essentials', 'Other'];
+  function _normalizeCat(c) {
+    var tx = _tax();
+    if (tx) return tx.normalizeCategory(c);
+    var raw = String(c || '').trim();
+    return raw || 'Other';
+  }
+  function _catOfItem(item) {
+    var tx = _tax();
+    if (tx) return tx.resolveCategory(item);
+    return String((item && item.category) || '').trim() || 'Other';
+  }
 
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
@@ -87,7 +83,7 @@
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      var cat = _normalizeCat(item.category || 'Other');
+      var cat = _catOfItem(item);
       var wt = item.weight != null ? Number(item.weight) : 0;
       if (!cats[cat]) cats[cat] = { total: 0, packed: 0, weight: 0 };
       cats[cat].total++;
@@ -104,15 +100,20 @@
       '<div class="gc-list">';
 
     var catNames = Object.keys(cats).sort(function (a, b) {
-      return (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99);
+      var tx = _tax();
+      var ord = (tx && tx.ORDER) ? tx.ORDER : [];
+      var ia = ord.indexOf(a);
+      var ib = ord.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
       var c = cats[cn];
       var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
-      var icon = CAT_ICONS[cn] || '📦';
-      var color = CAT_COLORS[cn] || '#94a3b8';
+      var tx = _tax();
+      var icon = tx ? tx.icon(cn) : '📦';
+      var color = tx ? tx.color(cn) : '#94a3b8';
       var done = c.packed === c.total && c.total > 0;
 
       html += '<div class="gc-row" data-gc-cat="' + _esc(cn) + '">' +

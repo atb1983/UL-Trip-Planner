@@ -88,30 +88,28 @@
     return Math.round(g) + '<span class="unit">g</span>';
   }
 
-  var CAT_ICONS = {
-    'Clothing': '🧥',
-    'Companion': '🐕',
-    'Sleep': '🛌',
-    'Nutrition': '🍳',
-    'Essentials': '🧭',
-    'Other': '📦'
-  };
-  // Resolve a category's emoji. Stored category labels often carry their own
-  // emoji (e.g. 'Clothing 🧥'), which would miss the bare-name CAT_ICONS map
-  // and fall through to the generic 📦 box. Normalize the label (strip emoji
-  // + punctuation, lowercase) and match against normalized keys so every
-  // category shows its own icon, never the box placeholder.
-  var CAT_ICON_KEYS = {
-    'clothing': '🧥', 'companion': '🐕', 'sleep': '🛌',
-    'nutrition': '🍳', 'essentials': '🧭', 'other': '📦'
-  };
-  function _catIcon(cat) {
-    var k = String(cat || '').trim();
-    if (CAT_ICONS[k]) return CAT_ICONS[k];
-    var n = k.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-    return CAT_ICON_KEYS[n] || '📦';
+  // Canonical taxonomy lives in src/services/GearTaxonomy.mjs, reached via
+  // the `window.GearTaxonomy` bridge (this classic include-pipeline IIFE
+  // cannot `import`). The bridge loads in the deferred shell module block and
+  // is read at render time, so it is available here. `_tax()` degrades to null
+  // so a missing bridge (or a test sandbox) falls back to the prior raw-label
+  // behavior instead of throwing. The enum is NOT duplicated here.
+  function _tax() {
+    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
   }
-  function _catLabel(cat) { var k = String(cat || '').trim(); return k; }
+  function _catIcon(cat) {
+    var tx = _tax();
+    if (tx) return tx.icon(cat);
+    var k = String(cat || '').trim();
+    var n = k.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    var legacy = { 'clothing': '🧥', 'companion': '🐕', 'sleep': '🛌', 'nutrition': '🍳', 'essentials': '🧭', 'other': '📦' };
+    return legacy[n] || '📦';
+  }
+  function _catLabel(cat) {
+    var tx = _tax();
+    if (tx) return tx.label(cat);
+    return String(cat || '').trim();
+  }
 
   /** Normalize an item's tags to a clean array (for the search haystack).
    *  Tags are stored as an array, or as a ';'/','-separated string (CSV

@@ -1611,11 +1611,13 @@
       const subInput = topDoc.getElementById('edit-gear-subcategory');
       const subRow = topDoc.getElementById('categorySubRow');
       if (subInput && subRow && window.globalToggleGearMultiPill) {
-        const parentPrefix = rec.category + '>';
+        // Clear ALL existing sub tokens — the category replace above already
+        // deselected every prior category, so a detected category with a
+        // DIFFERENT parent (e.g. legacy 'Sleep 🛌' → 'Shelter ⛺') must not
+        // leave a stale token behind under the old parent.
         window.globalSplitGearMultiValue(subInput.value)
-          .filter(t => t.indexOf(parentPrefix) === 0)
           .forEach(t => window.globalToggleGearMultiPill(subRow, t, subInput));
-        window.globalToggleGearMultiPill(subRow, parentPrefix + rec.subCategory, subInput);
+        window.globalToggleGearMultiPill(subRow, rec.category + '>' + rec.subCategory, subInput);
         filled.push('Sub-category: ' + rec.subCategory);
       }
     }
@@ -1911,11 +1913,16 @@
         { id: "Dog Gear", label: "🐕 Dog Gear" }, { id: "Dog Sleep", label: "🛌 Dog Sleep" }
       ]},
       { id: "Sleep 🛌", label: "🛌 Sleep", subs: [
-        { id: "Pad", label: "🛏️ Pad" }, { id: "Tent", label: "⛺ Tent" },
+        { id: "Pad", label: "🛏️ Pad" },
         { id: "Bag", label: "🛌 Bag" }, { id: "Top", label: "👕 Top" },
         { id: "Bottoms", label: "👖 Bottoms" }, { id: "Accessories", label: "🧣 Accessories" }
       ]},
-      { id: "Nutrition 🍳", label: "🍳 Nutrition", subs: [
+      { id: "Shelter ⛺", label: "⛺ Shelter", subs: [
+        { id: "Tent", label: "⛺ Tent" }, { id: "Tarp", label: "🟩 Tarp" },
+        { id: "Bivy", label: "🛌 Bivy" }, { id: "Groundsheet", label: "📐 Groundsheet" },
+        { id: "Footprint", label: "🦶 Footprint" }, { id: "Stakes", label: "📍 Stakes" }
+      ]},
+      { id: "Cook & Hydration 🍳", label: "🍳 Cook & Hydration", subs: [
         { id: "Stove", label: "🔥 Stove" }, { id: "Cookware", label: "🍳 Cookware" },
         { id: "Filter", label: "💧 Filter" }, { id: "Bottle", label: "🥤 Bottle" },
         { id: "Food", label: "🍎 Food" }
@@ -1927,7 +1934,49 @@
       ]},
       { id: "Other 📦", label: "📦 Other", subs: [] }
     ];
+    // Subcategory tokens ('Parent>Sub') persist through the hidden
+    // edit-gear-subcategory input — an array on the gear-items DTO, a
+    // single ';'-joined cell in the Master Gear sheet.
+    const subRaw = itemData.subcategory;
+    let currentSubTokens = Array.isArray(subRaw)
+      ? subRaw.map(t => String(t).trim()).filter(Boolean)
+      : (typeof subRaw === 'string' && subRaw.trim()
+          ? subRaw.split(';').map(t => String(t).trim()).filter(Boolean)
+          : []);
+
     let currentCats = window.globalSplitGearMultiValue(currentCategory);
+    // ── Taxonomy migration (8-category set) ────────────────────────────
+    // Items saved before the Shelter split + Nutrition rename carry
+    // 'Nutrition 🍳' and 'Sleep 🛌>Tent'; reclassify both so the dialog opens
+    // on the canonical pills instead of silently falling back to Clothing.
+    // Mirrors GearTaxonomy.resolveCategory (Sleep+shelter-sub → Shelter).
+    const _legacyCatMap = { 'Nutrition 🍳': 'Cook & Hydration 🍳' };
+    const _shelterSubs = ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'];
+    const _hasShelterSub = function () {
+      for (let i = 0; i < currentSubTokens.length; i++) {
+        const last = String(currentSubTokens[i]).split('>').pop().trim().toLowerCase();
+        for (let j = 0; j < _shelterSubs.length; j++) {
+          if (last === _shelterSubs[j].toLowerCase()) return true;
+        }
+      }
+      return false;
+    };
+    currentCats = currentCats.map(function (c) {
+      if (_legacyCatMap[c]) return _legacyCatMap[c];
+      if (c === 'Sleep 🛌' && _hasShelterSub()) return 'Shelter ⛺';
+      return c;
+    });
+    // Re-parent legacy 'Sleep 🛌>Tent' tokens under 'Shelter ⛺'.
+    currentSubTokens = currentSubTokens.map(function (t) {
+      const s = String(t);
+      if (s.indexOf('Sleep 🛌>') === 0) {
+        const sub = s.slice('Sleep 🛌>'.length);
+        for (let j = 0; j < _shelterSubs.length; j++) {
+          if (sub.toLowerCase() === _shelterSubs[j].toLowerCase()) return 'Shelter ⛺>' + sub;
+        }
+      }
+      return s;
+    });
     // At-least-one-main rule: an empty selection (fresh create, or a legacy
     // item saved before categories were enforced) falls back to the first
     // main category so the form never opens with zero categories.
@@ -1937,16 +1986,6 @@
       return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
     const initialCategoryValue = currentCats.join(';');
-
-    // Subcategory tokens ('Parent>Sub') persist through the hidden
-    // edit-gear-subcategory input — an array on the gear-items DTO, a
-    // single ';'-joined cell in the Master Gear sheet.
-    const subRaw = itemData.subcategory;
-    const currentSubTokens = Array.isArray(subRaw)
-      ? subRaw.map(t => String(t).trim()).filter(Boolean)
-      : (typeof subRaw === 'string' && subRaw.trim()
-          ? subRaw.split(';').map(t => String(t).trim()).filter(Boolean)
-          : []);
     const subTokenOf = (parentId, subId) => parentId + '>' + subId;
 
     // Build subcategory row for the first active main category. A main

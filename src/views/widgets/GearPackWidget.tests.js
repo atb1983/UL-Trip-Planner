@@ -46,6 +46,11 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf8');
+// Canonical taxonomy source — injected into each sandbox so the widget's
+// `window.GearTaxonomy` bridge resolves to the REAL enum (the production
+// shell loads it in the module block before the widget mounts).
+const TAXONOMY_DIR = path.join(__dirname, '..', '..', 'services');
+const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + the single card click handler. The real
  *  widget queries `.at-card` for wiring and fires one delegated handler. */
@@ -106,6 +111,9 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // Inject the canonical taxonomy before the widget runs, so `window.GearTaxonomy`
+  // is defined (mirrors the production module-block import).
+  try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   return { sandbox: sb, finishCalls: finishCalls, storage: storage };
 }
 
@@ -1050,8 +1058,8 @@ async function runTests() {
       'Sleep group renders the closet sleeping gear');
     t.assert(html.indexOf('data-gp-item="Dog Harness"') !== -1 && html.indexOf('data-gp-cat="Companion"') !== -1,
       'Companion (dog gear) group renders');
-    t.assert(html.indexOf('data-gp-item="Titanium Pot"') !== -1 && html.indexOf('data-gp-cat="Nutrition"') !== -1,
-      'Nutrition group renders');
+    t.assert(html.indexOf('data-gp-item="Titanium Pot"') !== -1 && html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1,
+      'Cook & Hydration group renders (legacy Nutrition normalized)');
     t.assert(html.indexOf('data-gp-item="Headlamp"') !== -1 && html.indexOf('data-gp-cat="Essentials"') !== -1,
       'Essentials group renders');
     t.assert(html.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
@@ -1476,8 +1484,8 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'].forEach(function (cat) {
-      t.assert(html.indexOf('data-gp-cat="' + cat + '"') !== -1,
+    ['Clothing', 'Companion', 'Sleep', 'Cook & Hydration', 'Essentials', 'Other'].forEach(function (cat) {
+      t.assert(html.indexOf('data-gp-cat="' + cat.replace(/&/g, '&amp;') + '"') !== -1,
         'day trip renders the ' + cat + ' group (no longer weather-filtered out)');
     });
     // Group order follows the canonical taxonomy ordering (Clothing first).

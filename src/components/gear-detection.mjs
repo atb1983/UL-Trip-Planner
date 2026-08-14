@@ -61,7 +61,7 @@
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
-      category: 'Sleep 🛌', subCategory: 'Tent', weightType: 0,
+      category: 'Shelter ⛺', subCategory: 'Tent', weightType: 0,
       tags: ['sleep', 'shelter'],
       regex: /tent|tarp|bivy|bivvy|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|shelter|pyramid|\bmid\b|tarptent|tarp tent|footprint|groundsheet|ground sheet|polycro|tyvek|tent pole|stake/i
     },
@@ -114,22 +114,22 @@
       regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee/i
     },
     {
-      category: 'Nutrition 🍳', subCategory: 'Stove', weightType: 0,
+      category: 'Cook & Hydration 🍳', subCategory: 'Stove', weightType: 0,
       tags: ['nutrition', 'kitchen'],
       regex: /stove|jetboil|windmaster|pocket rocket|canister|fuel|igniter|lighter|windscreen|cozy|pot stand|pot lifter/i
     },
     {
-      category: 'Nutrition 🍳', subCategory: 'Cookware', weightType: 0,
+      category: 'Cook & Hydration 🍳', subCategory: 'Cookware', weightType: 0,
       tags: ['nutrition', 'kitchen'],
       regex: /\bpot\b|pan|kettle|mug|cup|spoon|spork|cutlery|bowl|cook/i
     },
     {
-      category: 'Nutrition 🍳', subCategory: 'Filter', weightType: 0,
+      category: 'Cook & Hydration 🍳', subCategory: 'Filter', weightType: 0,
       tags: ['nutrition', 'water'],
       regex: /filter|katadyn|befree|sawyer squeeze|sawyer mini|sawyer micro|quickdraw|aquatabs|purification/i
     },
     {
-      category: 'Nutrition 🍳', subCategory: 'Bottle', weightType: 0,
+      category: 'Cook & Hydration 🍳', subCategory: 'Bottle', weightType: 0,
       tags: ['nutrition', 'water'],
       regex: /bottle|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|water pouch|water bag/i
     },
@@ -328,8 +328,9 @@
 
   var CATEGORY_FALLBACK_G = {
     'Sleep 🛌': 500,
+    'Shelter ⛺': 500, // was folded into Sleep's 500 before the Shelter split
     'Clothing 🧥': 200,
-    'Nutrition 🍳': 250,
+    'Cook & Hydration 🍳': 250, // renamed from 'Nutrition 🍳'
     'Essentials 🧭': 150,
     'Companion 🐕': 150,
     'Other 📦': 200

@@ -98,15 +98,15 @@ function run() {
     ['Therm-a-Rest NeoAir XLite NXT', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
     ['Nemo Tensor Insulated Pad', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
     ['Sea to Summit Aeros Pillow', 'Sleep 🛌', 'Pad', ['sleep', 'pad']],
-    ['MSR Hubba Hubba 2 Tent', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
-    ['Zpacks Duplex Tent', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
-    ['Big Agnes Copper Spur HV UL2', 'Sleep 🛌', 'Tent', ['sleep', 'shelter']],
+    ['MSR Hubba Hubba 2 Tent', 'Shelter ⛺', 'Tent', ['sleep', 'shelter']],
+    ['Zpacks Duplex Tent', 'Shelter ⛺', 'Tent', ['sleep', 'shelter']],
+    ['Big Agnes Copper Spur HV UL2', 'Shelter ⛺', 'Tent', ['sleep', 'shelter']],
     ['Enlightened Equipment Revelation Quilt', 'Sleep 🛌', 'Bag', ['sleep', 'insulation']],
     ['Osprey Exos 58 Backpack', 'Essentials 🧭', '', ['essentials', 'carry']],
     ['Patagonia Nano Puff Jacket', 'Clothing 🧥', 'Active Layer', ['clothing', 'insulation']],
-    ['Sawyer Squeeze Water Filter', 'Nutrition 🍳', 'Filter', ['nutrition', 'water']],
-    ['Soto Windmaster Stove', 'Nutrition 🍳', 'Stove', ['nutrition', 'kitchen']],
-    ['Sea to Summit X-Pot', 'Nutrition 🍳', 'Cookware', ['nutrition', 'kitchen']],
+    ['Sawyer Squeeze Water Filter', 'Cook & Hydration 🍳', 'Filter', ['nutrition', 'water']],
+    ['Soto Windmaster Stove', 'Cook & Hydration 🍳', 'Stove', ['nutrition', 'kitchen']],
+    ['Sea to Summit X-Pot', 'Cook & Hydration 🍳', 'Cookware', ['nutrition', 'kitchen']],
     ['Anker PowerCore 10000', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
     ['Goal Zero Flip 24', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
     ['Nitecore NU25 Headlamp', 'Essentials 🧭', 'Headlamp', ['essentials', 'power']],
@@ -148,13 +148,13 @@ function run() {
     const catInput = makeFieldMock();
     catInput.value = ''; // new-item default cleared by Auto-Fill
     // Subcategory row stubs: the guarded main-pill click auto-selects the
-    // FIRST sub ('Sleep 🛌>Pad'); Auto-Fill must clear it and apply the
-    // detected sub ('Sleep 🛌>Tent'). The sub-row mock needs querySelectorAll
-    // so globalToggleGearMultiPill can sync pill states in place.
+    // FIRST sub of the previously-selected category ('Sleep 🛌>Pad' — a
+    // legacy parent). Auto-Fill must clear ALL stale tokens (even from a
+    // different parent) and apply the detected sub ('Shelter ⛺>Tent').
     const subRow = makeClickable();
     subRow.querySelectorAll = () => [];
     const subInput = makeFieldMock();
-    subInput.value = 'Sleep 🛌>Pad'; // auto-selected first sub from the main-pill click
+    subInput.value = 'Sleep 🛌>Pad'; // stale token from a prior (legacy) parent
     fakeDoc.getElementById = (id) => {
       if (id === 'edit-gear-category') return catInput;
       if (id === 'edit-gear-subcategory') return subInput;
@@ -172,11 +172,11 @@ function run() {
     window.globalAutoRecommendGearFields(true);
     assert.equal(catPill.clicked, 1, 'category pill is clicked');
     assert.equal(wtOpt.clicked, 1, 'weight-type option is clicked');
-    assert.equal(subInput.value, 'Sleep 🛌>Tent', 'subcategory replaces the auto-selected first sub');
+    assert.equal(subInput.value, 'Shelter ⛺>Tent', 'subcategory replaces stale tokens from another parent');
     assert.deepEqual(addedTags, ['sleep', 'shelter'], 'tags are added');
     assert.equal(toasts.length, 1, 'exactly one toast on explicit click');
     assert.ok(toasts[0].msg.includes('🪄 Auto-filled'), 'toast announces what was filled');
-    assert.ok(toasts[0].msg.includes('Sleep 🛌'), 'toast lists the category');
+    assert.ok(toasts[0].msg.includes('Shelter ⛺'), 'toast lists the category');
     assert.ok(toasts[0].msg.includes('Sub-category: Tent'), 'toast lists the subcategory');
     assert.equal(toasts[0].type, 'success', 'toast type is success');
   }

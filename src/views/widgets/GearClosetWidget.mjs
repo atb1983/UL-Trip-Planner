@@ -21,23 +21,22 @@
 
   'use strict';
 
-  var CAT_ICONS = {
-    Clothing: '🧥',
-    Companion: '🐕',
-    Sleep: '🛌',
-    Nutrition: '🍳',
-    Essentials: '🧭',
-    Other: '📦'
-  };
+  // Canonical taxonomy (src/services/GearTaxonomy.mjs) via the window bridge.
+  function _tax() {
+    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
+  }
 
   function getCatIcon(cat) {
     if (!cat) return '📦';
-    return CAT_ICONS[String(cat).trim()] || '📦';
+    var tx = _tax();
+    if (tx) return tx.icon(cat);
+    return '📦';
   }
 
   function _catLabel(cat) {
-    var k = String(cat || '').trim();
-    return k;
+    var tx = _tax();
+    if (tx) return tx.label(cat);
+    return String(cat || '').trim();
   }
 
   function _esc(str) {
