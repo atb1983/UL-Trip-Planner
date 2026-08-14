@@ -1060,61 +1060,149 @@
     .side-panel {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
       position: sticky;
       top: 20px;
     }
 
     .side-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
+      background: linear-gradient(170deg, rgba(20,26,46,0.92) 0%, rgba(13,17,32,0.96) 100%);
+      border: 1px solid rgba(255,255,255,0.10);
       border-radius: var(--radius-lg);
-      padding: 16px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      padding: 16px 18px;
+      box-shadow: 0 16px 36px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.05);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
       border-top: 3px solid var(--accent);
+      position: relative;
+      overflow: hidden;
+    }
+    .side-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 40px;
+      background: radial-gradient(ellipse at top, rgba(6,182,212,0.12) 0%, transparent 70%);
+      pointer-events: none;
     }
 
     .side-card .sh {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
+      position: relative;
     }
     .side-card .sh .sl {
-      display: flex; align-items: center; gap: 7px;
+      display: flex; align-items: center; gap: 8px;
       font-family: 'Outfit', sans-serif;
-      font-weight: 800; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase;
+      font-weight: 850; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase;
+      color: var(--text);
     }
-    .side-card .sh .sl .e { font-size: 14px; }
+    .side-card .sh .sl .e {
+      display: flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 6px;
+      background: rgba(255,255,255,0.06); font-size: 12px;
+    }
     .side-card .sh .total-weight {
       font-family: 'Outfit', sans-serif;
-      font-weight: 850; font-size: 16px;
-      color: var(--accent);
+      font-weight: 900; font-size: 16px;
+      color: #67e8f9;
+      text-shadow: 0 0 16px rgba(6,182,212,0.4);
     }
 
-    .wr { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,0.04); font-size: 11px; }
+    .wr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.05);
+      font-size: 11.5px;
+    }
     .wr:last-child { border-bottom: none; }
-    .wr .wl { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
-    .wr .wl .d { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
-    .wr .wv { font-family: 'Outfit', sans-serif; font-weight: 850; color: var(--text); font-size: 12px; }
-    .wr.total { padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: none; margin-top: 2px; }
-    .wr.total .wv { color: var(--accent); font-size: 14px; }
-    .wr.target { padding-top: 8px; margin-top: 6px; border-top: 1px dashed rgba(255,255,255,0.06); }
-    .wr.target .wl { color: var(--text-tertiary); font-weight: 600; }
-    .wr.target .wv.under { color: var(--success); }
+    .wr .wl { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-weight: 500; }
+    .wr .wl .d { width: 9px; height: 9px; border-radius: 99px; flex-shrink: 0; box-shadow: 0 0 6px currentColor; }
+    .wr .wv { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--text); font-size: 12px; }
+    .wr.total {
+      padding: 10px 10px 8px;
+      margin: 6px -4px 0;
+      background: rgba(16,185,129,0.06);
+      border: 1px solid rgba(16,185,129,0.18);
+      border-radius: 10px;
+    }
+    .wr.total .wl { font-weight: 700; color: #6ee7b7; }
+    .wr.total .wv { color: #34d399; font-size: 14px; font-weight: 800; text-shadow: 0 0 10px rgba(16,185,129,0.3); }
 
-    .weight-scale { height: 6px; background: rgba(255,255,255,0.04); border-radius: 99px; position: relative; overflow: hidden; margin: 8px 0 4px; }
-    .weight-scale .fill { position: absolute; inset: 0; border-radius: 99px; }
-    .weight-labels { display: flex; justify-content: space-between; font-size: 7px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.3px; }
+    .wr.target {
+      padding: 8px 10px;
+      margin-top: 8px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .wr.target .wl { color: var(--text-tertiary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+    .wr.target .wv {
+      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+      letter-spacing: 0.3px; text-transform: uppercase;
+    }
+    .wr.target .wv.under {
+      color: #34d399; background: rgba(16,185,129,0.15);
+      border: 1px solid rgba(16,185,129,0.35);
+      box-shadow: 0 0 10px rgba(16,185,129,0.2);
+    }
+    .wr.target .wv.over {
+      color: #fbbf24; background: rgba(245,158,11,0.15);
+      border: 1px solid rgba(245,158,11,0.35);
+      box-shadow: 0 0 10px rgba(245,158,11,0.2);
+    }
+
+    /* Stacked visual weight scale */
+    .weight-scale {
+      height: 10px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 99px;
+      position: relative;
+      overflow: hidden;
+      margin: 10px 0 6px;
+      display: flex;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .weight-scale .fill-base {
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #3b82f6);
+      box-shadow: 0 0 12px rgba(6,182,212,0.4);
+      transition: width 0.3s ease;
+    }
+    .weight-scale .fill-cons {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      box-shadow: 0 0 12px rgba(245,158,11,0.3);
+      transition: width 0.3s ease;
+    }
+    .weight-scale .fill-worn {
+      height: 100%;
+      background: linear-gradient(90deg, #64748b, #94a3b8);
+      transition: width 0.3s ease;
+    }
+    .weight-scale .target-pin {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 2px;
+      background: #f43f5e;
+      box-shadow: 0 0 8px #f43f5e;
+      z-index: 2;
+    }
+    .weight-labels {
+      display: flex; justify-content: space-between;
+      font-size: 7.5px; color: var(--text-tertiary);
+      font-family: 'JetBrains Mono', monospace; font-weight: 700;
+      letter-spacing: 0.3px;
+    }
 
     .opt-tip {
-      margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
-      background: rgba(6,182,212,0.04); border: 1px solid rgba(6,182,212,0.08);
-      font-size: 10px; line-height: 1.5; display: flex; gap: 8px;
+      margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(6,182,212,0.06), rgba(155,89,182,0.04));
+      border: 1px solid rgba(6,182,212,0.15);
+      font-size: 10.5px; line-height: 1.5; display: flex; gap: 8px;
     }
 
-    /* Ghost-packed warning in the Weight Breakdown card — NOT-IN-CLOSET items
-       packed via their checkbox exist only in the pack, not the closet. */
+    /* Ghost-packed warning in the Weight Breakdown card */
     .ghost-warn {
       margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
       background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.30);
@@ -1124,41 +1212,62 @@
     .ghost-warn .ghost-warn-ico { font-size: 12px; flex-shrink: 0; line-height: 1.3; }
     .ghost-warn strong { color: var(--warning); font-weight: 800; }
 
-    /* ── Category weight distribution (reskin: bar = weight share, matches
-          the % next to it; packed progress lives in the cs-count chip) ── */
+    /* ── Category weight distribution ── */
     .cat-summary {
       display: flex; flex-direction: column; gap: 10px;
     }
     .cat-summary .cs-row {
-      display: flex; flex-direction: column; gap: 4px;
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .cat-summary .cs-row:hover {
+      background: rgba(255,255,255,0.04);
+      transform: translateX(2px);
     }
     .cat-summary .cs-row-meta {
-      display: flex; align-items: center; justify-content: space-between; font-size: 10px;
+      display: flex; align-items: center; justify-content: space-between; font-size: 11px;
     }
-    .cat-summary .cs-row-meta .cs-cat-name { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+    .cat-summary .cs-row-meta .cs-cat-name {
+      display: flex; align-items: center; gap: 7px; font-weight: 700; color: var(--text);
+    }
     .cat-summary .cs-row-meta .cs-count {
-      font-size: 8.5px; font-weight: 800; letter-spacing: 0.3px; color: var(--text-tertiary);
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06);
-      padding: 1px 7px; border-radius: 99px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; color: var(--text-secondary);
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      padding: 2px 8px; border-radius: 99px;
+      font-family: 'JetBrains Mono', monospace;
+      transition: all 0.15s;
     }
-    .cat-summary .cs-row-meta .cs-count.done { color: var(--success); background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.22); }
+    .cat-summary .cs-row-meta .cs-count.done {
+      color: #34d399; background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35);
+      box-shadow: 0 0 8px rgba(16,185,129,0.2);
+    }
     .cat-summary .cs-bar-wrap {
       display: flex; align-items: center; gap: 10px;
     }
     .cat-summary .cs-bar-wrap .cs-bar {
-      flex: 1; height: 6px;
-      background: rgba(255,255,255,0.04);
+      flex: 1; height: 7px;
+      background: rgba(255,255,255,0.05);
       border-radius: 99px;
       position: relative; overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
     }
     .cat-summary .cs-bar-wrap .cs-bar .cs-fill {
       position: absolute; left: 0; top: 0; height: 100%;
       border-radius: 99px;
-      transition: width 0.3s ease;
+      transition: width 0.35s ease;
     }
     .cat-summary .cs-bar-wrap .cs-cat-wt {
-      font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700;
-      color: var(--text-secondary); flex-shrink: 0; min-width: 70px; text-align: right;
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+      color: var(--text-secondary); flex-shrink: 0; min-width: 78px; text-align: right;
+    }
+
+    .gear-group.group-highlight {
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 20px rgba(6,182,212,0.25);
+      border-radius: var(--radius-sm);
     }
 
     .legend {
@@ -1918,24 +2027,27 @@
           <span class="total-weight" id="bpwHeaderA">4.8 kg Pack</span>
         </div>
 
-        <div class="wr"><span class="wl"><span class="d" style="background:var(--accent);"></span>Base Weight (BPW)</span><span class="wv" id="bpwValA">3.4 kg</span></div>
-        <div class="wr"><span class="wl"><span class="d" style="background:var(--warning);"></span>Consumables</span><span class="wv">1.4 kg</span></div>
-        <div class="wr"><span class="wl"><span class="d" style="background:#94a3b8;"></span>Worn Gear</span><span class="wv" id="wornValA">1.6 kg</span></div>
-        <div class="wr total"><span class="wl"><span class="d" style="background:var(--success);"></span>Total Skin-Out</span><span class="wv" id="skinOutValA">6.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#06b6d4;color:#06b6d4;"></span>Base Weight (BPW)</span><span class="wv" id="bpwValA">3.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#f59e0b;color:#f59e0b;"></span>Consumables (food/water)</span><span class="wv">1.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#94a3b8;color:#94a3b8;"></span>Worn Gear</span><span class="wv" id="wornValA">1.6 kg</span></div>
+        <div class="wr total"><span class="wl"><span class="d" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="wv" id="skinOutValA">6.4 kg</span></div>
 
         <div class="wr target">
           <span class="wl">🎯 UL Target (BPW &le; 4.5kg)</span>
-          <span class="wv under">-1.1 kg under (Dialed)</span>
+          <span class="wv under" id="targetBadgeA">✓ -1.1 kg under · Dialed</span>
         </div>
 
-        <div class="weight-scale">
-          <div class="fill" style="width:42.5%;background:linear-gradient(90deg,var(--success) 0%,#34d399 100%);"></div>
+        <div class="weight-scale" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">
+          <div class="fill-base" style="width:37.7%;"></div>
+          <div class="fill-cons" style="width:15.5%;"></div>
+          <div class="fill-worn" style="width:17.7%;"></div>
+          <div class="target-pin" style="left:50%;" title="4.5 kg UL Limit"></div>
         </div>
         <div class="weight-labels">
           <span>0 kg</span>
-          <span style="color:var(--success);">3.4 (BPW)</span>
-          <span style="color:var(--warning);">4.5 (UL Target)</span>
-          <span style="color:var(--critical);">8+ kg</span>
+          <span style="color:#06b6d4;">BPW</span>
+          <span style="color:#f43f5e;">4.5 UL Target</span>
+          <span>9.0 kg</span>
         </div>
 
         <div class="opt-tip">
@@ -2489,24 +2601,27 @@
           <span class="total-weight" id="bpwHeaderB">4.8 kg Pack</span>
         </div>
 
-        <div class="wr"><span class="wl"><span class="d" style="background:var(--accent);"></span>Base Weight (BPW)</span><span class="wv" id="bpwValB">3.4 kg</span></div>
-        <div class="wr"><span class="wl"><span class="d" style="background:var(--warning);"></span>Consumables</span><span class="wv">1.4 kg</span></div>
-        <div class="wr"><span class="wl"><span class="d" style="background:#94a3b8;"></span>Worn Gear</span><span class="wv" id="wornValB">1.6 kg</span></div>
-        <div class="wr total"><span class="wl"><span class="d" style="background:var(--success);"></span>Total Skin-Out</span><span class="wv" id="skinOutValB">6.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#06b6d4;color:#06b6d4;"></span>Base Weight (BPW)</span><span class="wv" id="bpwValB">3.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#f59e0b;color:#f59e0b;"></span>Consumables (food/water)</span><span class="wv">1.4 kg</span></div>
+        <div class="wr"><span class="wl"><span class="d" style="background:#94a3b8;color:#94a3b8;"></span>Worn Gear</span><span class="wv" id="wornValB">1.6 kg</span></div>
+        <div class="wr total"><span class="wl"><span class="d" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="wv" id="skinOutValB">6.4 kg</span></div>
 
         <div class="wr target">
           <span class="wl">🎯 UL Target (BPW &le; 4.5kg)</span>
-          <span class="wv under">-1.1 kg under (Dialed)</span>
+          <span class="wv under" id="targetBadgeB">✓ -1.1 kg under · Dialed</span>
         </div>
 
-        <div class="weight-scale">
-          <div class="fill" style="width:42.5%;background:linear-gradient(90deg,var(--success) 0%,#34d399 100%);"></div>
+        <div class="weight-scale" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">
+          <div class="fill-base" style="width:37.7%;"></div>
+          <div class="fill-cons" style="width:15.5%;"></div>
+          <div class="fill-worn" style="width:17.7%;"></div>
+          <div class="target-pin" style="left:50%;" title="4.5 kg UL Limit"></div>
         </div>
         <div class="weight-labels">
           <span>0 kg</span>
-          <span style="color:var(--success);">3.4 (BPW)</span>
-          <span style="color:var(--warning);">4.5 (UL Target)</span>
-          <span style="color:var(--critical);">8+ kg</span>
+          <span style="color:#06b6d4;">BPW</span>
+          <span style="color:#f43f5e;">4.5 UL Target</span>
+          <span>9.0 kg</span>
         </div>
 
         <div class="opt-tip">
@@ -2695,12 +2810,27 @@
       var skinOutValEl = document.getElementById('skinOutVal' + suffix);
       if (skinOutValEl) skinOutValEl.textContent = formatKg(totalSkinOutG);
 
-      // Update scale bar (based on 0 to 8kg target scale)
-      var scaleFill = scenarioEl.querySelector('.weight-scale .fill');
-      if (scaleFill) {
-        var scalePct = Math.min(100, Math.round((totalBaseG / 8000) * 100));
-        scaleFill.style.width = scalePct + '%';
+      // Update Target Badge dynamically (UL Target <= 4.5kg BPW)
+      var targetBadge = document.getElementById('targetBadge' + suffix) || scenarioEl.querySelector('.wr.target .wv');
+      if (targetBadge) {
+        var diffG = totalBaseG - 4500;
+        if (diffG <= 0) {
+          targetBadge.className = 'wv under';
+          targetBadge.textContent = '✓ ' + (Math.abs(diffG) / 1000).toFixed(1) + ' kg under · Dialed';
+        } else {
+          targetBadge.className = 'wv over';
+          targetBadge.textContent = '▲ +' + (diffG / 1000).toFixed(1) + ' kg over · Heavy';
+        }
       }
+
+      // Update multi-segment stacked scale bar (0 to 9kg scale)
+      var maxScaleG = 9000;
+      var fillBase = scenarioEl.querySelector('.weight-scale .fill-base');
+      var fillCons = scenarioEl.querySelector('.weight-scale .fill-cons');
+      var fillWorn = scenarioEl.querySelector('.weight-scale .fill-worn');
+      if (fillBase) fillBase.style.width = Math.min(100, (totalBaseG / maxScaleG) * 100) + '%';
+      if (fillCons) fillCons.style.width = Math.min(100, (CONSUMABLES_G / maxScaleG) * 100) + '%';
+      if (fillWorn) fillWorn.style.width = Math.min(100, (totalWornG / maxScaleG) * 100) + '%';
 
       // Ghost-packed warning in the Weight Breakdown card: NOT-IN-CLOSET rows
       // checked via their checkbox are packed placeholders — surface them so
@@ -3766,6 +3896,24 @@
         btn.style.color = '';
         btn.disabled = false;
       }, 1200);
+    });
+
+    // Click category summary row to scroll to and highlight canvas group
+    document.querySelectorAll('.cat-summary').forEach(function(summary) {
+      summary.addEventListener('click', function(e) {
+        var row = e.target.closest('.cs-row');
+        if (!row) return;
+        var cat = row.getAttribute('data-cat-row');
+        if (!cat) return;
+        var scenario = row.closest('.scenario-wrapper');
+        if (!scenario) return;
+        var targetGroup = scenario.querySelector('.gear-group[data-subcat="' + cat + '"]') || scenario.querySelector('.gear-group[data-cat="' + cat + '"]');
+        if (targetGroup) {
+          targetGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetGroup.classList.add('group-highlight');
+          setTimeout(function() { targetGroup.classList.remove('group-highlight'); }, 1200);
+        }
+      });
     });
 
     // Initial paint: sync the pack-all labels (and everything else) so groups
