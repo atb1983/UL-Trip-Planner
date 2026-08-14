@@ -3659,20 +3659,21 @@
 
         // Toggle checked on item click (⋯ trigger handled above; popover
         // buttons stop propagation in their own branches).
-        var item = e.target.closest('.gear-item');
-        if (item && !e.target.closest('.row-actions') && !e.target.closest('.detail-hover') && !e.target.closest('.row-more')) {
-          var wasPacked = item.classList.contains('checked');
-          item.classList.toggle('checked');
-          var isChecked = item.classList.contains('checked');
-          var cb = item.querySelector('.cb');
-          if (cb) cb.setAttribute('aria-checked', isChecked ? 'true' : 'false');
-          // NOT-IN-CLOSET row packed → placeholder; warn the user (they're
-          // packing something that doesn't exist in the closet yet).
-          if (isChecked && !wasPacked && item.classList.contains('tier-missing')) {
-            var missName = (item.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
-            showToast('⚠ Packed — not in your closet: "' + missName + '" isn\u2019t in your gear closet. Add it there to track it properly.', 'warn');
+        // Only the checkbox (.cb) toggles packing — clicking the row no longer does.
+        var cbEl = e.target.closest('.gear-item .cb');
+        if (cbEl) {
+          var cbItem = cbEl.closest('.gear-item');
+          if (cbItem) {
+            var wasPacked = cbItem.classList.contains('checked');
+            cbItem.classList.toggle('checked');
+            var isChecked = cbItem.classList.contains('checked');
+            cbEl.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+            if (isChecked && !wasPacked && cbItem.classList.contains('tier-missing')) {
+              var missName = (cbItem.querySelector('.name') || {}).textContent.replace(/⚠ MUST|⚡ AUTO|✦ RECOMMENDED|NOT IN CLOSET/g, '').trim();
+              showToast('⚠ Packed — not in your closet: "' + missName + '" isn\u2019t in your gear closet. Add it there to track it properly.', 'warn');
+            }
+            updateScenarioCounts(scenarioEl);
           }
-          updateScenarioCounts(scenarioEl);
         }
       });
 
