@@ -3003,7 +3003,20 @@ function globalMountTripDesignerView(canvasEl, props) {
     // keep it expanded so the choices (preset / custom / surprise me) are
     // visible (ignore any persisted collapsed state). A restored draft
     // keeps the persisted banner preference.
-    if (hasFormContent) {
+    var hasDraftContent = false;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+        if (rawDraft) {
+          var parsedDraft = JSON.parse(rawDraft);
+          if (parsedDraft && (parsedDraft.destination || parsedDraft.origin || parsedDraft.activity || parsedDraft.notes || (typeof parsedDraft.distance === 'number' && parsedDraft.distance > 0) || tdHasFormContent(parsedDraft))) {
+            hasDraftContent = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (hasFormContent || hasDraftContent || tdHasFormContent(tdGetState())) {
       tdRestorePresetsBannerState(canvasEl);
     } else {
       tdSetPresetsBanner(canvasEl, false);
@@ -3011,10 +3024,11 @@ function globalMountTripDesignerView(canvasEl, props) {
       // starting-point gate — pulse it once the expand transition settles
       // so the user's eye lands on the choices. No scroll (fresh mounts at
       // the top; the Reset path keeps its scroll-to-top via the default).
+      var flashDelay = (typeof TD_PRESETS_ENTRY_FLASH_DELAY_MS !== 'undefined' ? TD_PRESETS_ENTRY_FLASH_DELAY_MS : 450);
       canvasEl._tdEntryFlashTimer = setTimeout(function () {
         canvasEl._tdEntryFlashTimer = null;
         tdFlashPresetsBanner(canvasEl, { scroll: false });
-      }, TD_PRESETS_ENTRY_FLASH_DELAY_MS);
+      }, flashDelay);
       // The '👇 Start here' overlay floats above the banner while the gate
       // is active; auto-dismiss it after a few seconds (Reset re-arms).
       tdArmGateHintDismiss(canvasEl);

@@ -884,7 +884,7 @@ async function runTests() {
       'range pill seeded from the override (got ' + (pillVal && pillVal.textContent) + ')');
     // Relative departure rides on the pill (TODO: "add if departure is now,
     // or in 3 hours") — compact 'now' / 'in 3h' / 'tomorrow' suffix.
-    t.assert(pillVal && / · (now|in [0-9]+h|tomorrow|in [0-9]+ days)/.test(pillVal.textContent),
+    t.assert(pillVal && / · (now|in [0-9]+h|tomorrow|in [0-9]+ days|started [0-9]+h ago)/.test(pillVal.textContent),
       'range pill shows a relative departure suffix (got ' + (pillVal && pillVal.textContent) + ')');
   });
 

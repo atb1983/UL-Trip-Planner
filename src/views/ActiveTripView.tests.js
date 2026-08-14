@@ -2979,6 +2979,29 @@ tester.group('Group 24-F — atRunClosetDriftCheck delegates to the Gear Pack dr
     'ghost clear re-mounts the weight widget (stale warning refreshed)');
 });
 
+// ─── Group 38: Brand new trip reset after mission completion ─────────
+tester.group('Group 38 — Brand new trip creation resets completed state to pre-deploy', function () {
+  const sbWindow = makeDefaultSandboxWindow();
+  sbWindow.globalShellMode = { set: function () {}, check: function () { return 'deployed'; }, onChange: function () {} };
+  const ls = sbWindow.localStorage;
+
+  // 1. Finish a mission
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Old Trip', activity: 'Hike', startDate: '2026-08-01T08:00:00' }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  const sb = runOrchestratorInSandbox(sbWindow);
+  sb.window.globalFinishMission();
+
+  tester.assert(sb.window.atDeriveTripState() === 'complete', 'previous trip marked complete');
+  tester.assert(ls.getItem('is_mission_completed') === 'true', 'is_mission_completed set');
+
+  // 2. User creates a brand new trip draft
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'New Yosemite Trip', activity: 'Hike', startDate: '2026-08-20T06:00:00' }));
+
+  // 3. Brand new trip must derive 'pre-deploy' state, not 'complete'
+  tester.assert(sb.window.atDeriveTripState() === 'pre-deploy', 'brand new trip derives pre-deploy state');
+  tester.assert(ls.getItem('is_mission_completed') === null, 'is_mission_completed cleared for new trip');
+});
+
 const out = tester.report();
 process.stdout.write(out);
 const c = tester.counts();
