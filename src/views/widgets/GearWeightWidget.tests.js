@@ -193,6 +193,44 @@ async function runTests() {
       'ghost row in totalList with _ghost:true still triggers the warning');
   });
 
+  await tester.group('BPW crossing under 4.5 kg celebrates the scale (mockup scaleCelebrate)', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Tent', weight: 6000, weightType: 'carry' }],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, opts: opts }); };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+
+    // 1. First render is OVER the target — no celebration.
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gw-over') !== -1,
+      'over-target pack renders the heavy badge');
+    t.assert(slot._innerHTML.indexOf('gw-scale celebrate') === -1,
+      'no celebration while still over target');
+
+    // 2. User packs/lights down to under the target → celebrate class + toast.
+    sb.sandbox.window.lastApiResult.totalList[0].weight = 3000;
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gw-scale celebrate') !== -1,
+      'crossing under 4.5 kg adds the celebrate class to the scale');
+    t.assert(slot._innerHTML.indexOf('gw-under') !== -1,
+      'under-target pack renders the Dialed badge');
+    t.assert(toasts.length === 1 && toasts[0].title.indexOf('under 4.5 kg') !== -1,
+      'crossing fires the Dialed toast exactly once');
+
+    // 3. Re-render while STILL under → no repeated celebration/toast.
+    sb.sandbox.window.lastApiResult.totalList[0].weight = 2000;
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    t.assert(slot._innerHTML.indexOf('gw-scale celebrate') === -1,
+      'staying under the target does not re-celebrate');
+    t.assert(toasts.length === 1,
+      'no duplicate toast on subsequent under-target renders');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

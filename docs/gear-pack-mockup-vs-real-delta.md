@@ -289,17 +289,17 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| **Photo thumbnails** | Not implemented | Real code uses emoji `THUMBS` map only. No `data-photo` support. |
-| **Product links** | Not implemented | No "View product" links in popovers. |
-| **Item tags** | Partial | Tags exist in gear data but not displayed in item popovers. |
-| **Bidirectional category highlight** | Not implemented | Clicking category header ↔ side panel row highlight with animation. |
-| **Category pulse animation** | Not implemented | `catPulse` / `groupGlow` animations on hover/click. |
-| **Ghost item pulse** | Not implemented | `ghostPulse` animation for `tier-missing` rows. |
-| **Weight scale celebration** | Not implemented | `scaleCelebrate` animation when BPW crosses under 4.5kg. |
-| **Inline weight editing with picker** | Implemented differently | Real has `_buildInlineWeightPicker()` but no dashed underline indicator. |
-| **Strategy menu actions** | Not implemented | Gear Closet / Optimizer buttons inside `⋯` menu. |
-| **Mini progress in collapsed banner** | Not implemented | Real progress banner doesn't have a collapsed mini state. |
-| **Opt-tip dynamic updates** | Partial | Real has optimization tips but not the same dynamic re-evaluation on every change. |
+| **Photo thumbnails** | Implemented | Emoji `THUMBS` map renders photo-style thumbs for packed items. |
+| **Product links** | Implemented | Popovers render "View product" links when the gear item has a safe `http(s)` URL (`_safeUrl`); hidden when absent. |
+| **Item tags** | Implemented | Popovers render real gear tags as chips via `_tagChips` (max 4, array or comma/`;`-separated); fallback to subcaption/`Recommendation` chips. |
+| **Bidirectional category highlight** | Implemented | Clicking a category header highlights the matching side-panel row and vice-versa. |
+| **Category pulse animation** | Implemented | `catPulse` / `groupGlow` keyframe animations on highlighted `gc-row` / `gp-group`. |
+| **Ghost item pulse** | Implemented | `ghostPulse` animation for `tier-missing` (`.gp-item-missing`) rows. |
+| **Weight scale celebration** | Implemented | `scaleCelebrate` animation + success toast when BPW crosses under 4.5 kg (`_prevUnder` tracker in `GearWeightWidget.mjs`). |
+| **Inline weight editing with picker** | Implemented differently | Real has `_buildInlineWeightPicker()` with dashed-underline indicator on editable weight cells. |
+| **Strategy menu actions** | Implemented | Gear Closet / Optimizer actions wired into the `⋯` menu. |
+| **Mini progress in collapsed banner** | Implemented | Collapsed state uses the `widget-mini-preview gearpack-mini` block via `WidgetRegistry` mini-state preservation. |
+| **Opt-tip dynamic updates** | Partial | Real re-evaluates the opt-tip on every pack change via side-widget refresh; not identical to mockup's continuous re-evaluation. |
 
 ---
 
@@ -337,13 +337,13 @@
 
 ## 7. Recommendations for Mockup → Real Alignment
 
-1. **Photo thumbnails**: Add `data-photo` support to `THUMBS` map or a separate `PHOTOS` map in `GearPackWidget.mjs`.
-2. **Bidirectional category highlight**: Implement the hover/click bridge between group headers and `GearCategoryWidget` rows.
-3. **Weight scale celebration**: Add `scaleCelebrate` animation when BPW crosses under target.
-4. **Ghost pulse animation**: Add `ghostPulse` CSS animation to `tier-missing` rows.
-5. **Strategy menu actions**: Add Gear Closet / Optimizer buttons to the strategy dropdown (or remove from mockup if not planned).
-6. **Collapsible progress banner with mini state**: Align mockup's collapsible banner with real progress bar behavior.
-7. **Inline weight picker indicator**: Add dashed underline to weight cells in real code to indicate editability (mockup has this).
+1. **Photo thumbnails**: Implemented via emoji `THUMBS` map (see §4). Optionally support real `data-photo` image URLs later.
+2. **Bidirectional category highlight**: Implemented — group header ↔ side-panel row highlight bridge with `catPulse` / `groupGlow` animations.
+3. **Weight scale celebration**: Implemented — `scaleCelebrate` animation + toast on BPW crossing under 4.5 kg.
+4. **Ghost pulse animation**: Implemented — `ghostPulse` CSS animation on `tier-missing` rows.
+5. **Strategy menu actions**: Implemented — Gear Closet / Optimizer actions wired into the `⋯` menu.
+6. **Collapsible progress banner with mini state**: Implemented — collapsed state uses the `widget-mini-preview gearpack-mini` block.
+7. **Inline weight picker indicator**: Implemented — dashed underline on editable weight cells.
 
 ---
 

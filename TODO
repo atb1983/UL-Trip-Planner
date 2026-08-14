@@ -1,9 +1,98 @@
-- 💡Today's Tips widget .let´s show a single one at the time . similar to what we do with the trail tips . 
+- merge class="gp-wx-ctx" , <div class="gp-wx-demo" data-gp-action="demo-api-keys" role="status" onclick="event.stopPropagation(); event.preventDefault();var pref = this.closest('.pref-root');if (pref) {  var sec = document.getElementById('sec-apikeys');  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});  var nav = pref.querySelector('.pref-sidenav');  if (nav) {    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});    var link = nav.querySelector('[data-section-target=apikeys]');    if (link) link.classList.add('active');  }} else {  var w = (window.parent &amp;&amp; window.parent.globalOpenPreferencesModal) ? window.parent : window;  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();}"><span aria-hidden="true">🏯</span> <span><strong>DEMO data</strong> · API key required for live forecast</span><span class="gp-wx-demo-link" aria-hidden="true">🔑 ADD API KEY →</span></div> and  gp-fc so all of those componetns are part of the same ´group / banner-
 
-and let´s have way more tips and relevant ones .perhaps about the app options i.e. if basic user we could suggest to upgrade to pro.  some  info of the extensions that are inactive.  theme availables etc. 
+- remove class="gp-action-btn gp-btn-auto-balance" 
+- remove <span class="gp-packed-badge">5 / 7 packed</span>
 
-- 
+- <button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">✕ Clear packed</button> put it to the right of "gp-progress-wrap
 
-Services are ES modules (.mjs) that export a named object (e.g., LocationCoordinator, WikiService, WarningService)
-They also attach to window.ServiceName for legacy consumers the app is not in production so we don´t need or have legacy consumers
+- class="gp-weight-popover" this is good but it is not using our canonical weight picker
+- class="gp-worn-toggle is-worn" we need an icon for the Pack option a red backpack for isntance
+- remove id="at-side-gear-legend"
+- this is blank and it is not working id="at-side-gear-category"
+- we have id="at-side-gear-weight", which is good but it is inside of another container or a double border is showing 
+
+- make this <div class="ha-score" id="at-ov-score" style="--pct: 83; --color: #10b981;" role="img" aria-label="Mission score 83 of 100">
+      <span class="ha-score-val" data-bind="at-ov-score-value">83</span>
+      <span class="ha-score-lbl">Mission Score</span>
+    </div> circular. and make it look a bit more like the class="td-hero-ring-svg". in fact lets make that hero ring svg canonical 
+
+- <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard" data-wired-head="">← Dashboard</button> can we add another back button to the right of this, called Trip Designer? so the user has ´breadcrumbs´  and knows how to get back easly.
+if the user goes back to the trip designer from an active trip, we should show all the information previously selected on that trip designer.  and teh 
+<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" aria-disabled="true" disabled="">🚀 CREATE TRIP &amp; START PREP</button> should say something like Update and continue the trip 
+
+
+remove <button type="button" role="tab" class="rail-tab" data-tab="td-back" aria-selected="false" tabindex="-1" aria-label="Trip Designer">
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">✏️</span>
+              </span>
+              <span class="rail-tab-copy"><span class="rail-tab-label">Trip Designer</span></span>
+            </button> and <button type="button" role="tab" class="rail-tab" data-tab="exit-dashboard" aria-selected="false" tabindex="-1" aria-label="Exit to Dashboard">
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">🚪</span>
+              </span>
+              <span class="rail-tab-copy"><span class="rail-tab-label">Exit to Dashboard</span></span>
+            </button>
+
+- <div class="ha-step done rm-confirmed" id="rm-step-weather" data-rm-step="weather" title="Weather briefing (click to view)" aria-label="Weather briefing (click to view)">
+      <span class="ha-si">🌤️</span>
+      <span class="ha-sl">Weather</span>
+      <span class="ha-sb" data-bind="rm-step-badge-weather">✓</span>
+    </div> let´s make this better.  it should show real icon if available. 
+
+
+- <div class="ha-step locked" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
+      <span class="ha-si">🚀</span>
+      <span class="ha-sl">Depart</span>
+      <span class="ha-sb" data-bind="rm-step-badge-start">🔒</span>
+    </div>
+
+    if the user taps on this. we should say something ,are you sure you wanna start he trip without checkign the weather briefing or packing? . but we allow the user to do this. 
+
+remove <button type="button" role="tab" class="rail-tab" data-tab="map" aria-selected="false" tabindex="-1" aria-label="Route Map">
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">🌍</span>
+                <span class="rail-badge rail-badge--purple" data-badge-for="map" style="display:none">0</span>
+              </span>
+              <span class="rail-tab-copy"><span class="rail-tab-label">Route Map</span><span class="rail-tab-subtext">Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.</span></span>
+            </button>
+
+- the active trip , sidebar  should match the state of the id="at-rm-stepper" if soemthing is locked there it should be locked on the sidebar too. the icons hsould be the same as well. and if highliting one, it should hightlithe the other (i.e. weather sidebar is highligated because the sre hovers over, we should hover teh at-rm-stepper about the weather step)
+
+-
+
+
+
+
+Trip designer
+
+- remove <span class="td-preset-sugg-badge" aria-hidden="true" title="Suggested based on your most frequent trip settings.">✨</span>
+
+- <div class="mp-map map-readonly" id="map-inline-container" aria-label="Read-only map"></div> map is not showing , only on the preview
+
+
+- remove <button type="button" class="tp-action" data-bind="tp-action" hidden=""></button>
+
+🤾Last Adventure needs some redo and askin , and we should be able to click on teh last adventure and see the details about it. we should be able to load the details of teh trip (we use this in many places, we do need a right panel trip details that it is shared by the history of trips and this widget for instance . 1 source of truth)
+
+
+
+
+history "class="sheet-full-only hist-pad-16h-20-24" this is shown on the condesed version
+
+history full panel 
+<div class="panel-view-toggle" role="group" aria-label="View mode"><button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button><button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>. this is pushed downwards see agents.md how to fix it
+
+<div class="hist-toolbar"><div class="hist-search-wrap"><span class="hist-search-icon">🔍</span><input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical"></div><div class="panel-view-toggle" role="group" aria-label="View mode"><button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button><button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>NaN<div class="panel-overflow-popover" checked=""><span class="panel-overflow-toggle-slider"></span> Group by year</label></div></div></div></div> all of them shoudl be vertically centered and same height 
+thre is a >NaN<div class="panel-overflow-popover"  fix it
+
+ <div id="hist-cat-chips" class="hist-filters" role="group" aria-label="Filter trips by year"><button type="button" class="chip hist-filter-btn hist-chip-active" data-cat="all">All Time (1)</button><button type="button" class="chip hist-filter-btn active" data-cat="2026">2026 (1)</button></div> this needs padding and better style
+
+ the trip details is not great, dummy data shown , and it should show all teh available info about the trip. in a nice and visual way. and it should be sharable or we could create a PDF with it.
+
+
+ 📜Trip Timeline widget  is it really a widget? 
+
+
+
+ remove <button type="button" class="ul-cta ul-cta--primary" id="tp-gearcheck-btn" style="width:100%">⚠ Review gear check</button> and <button type="button" class="tp-discard" id="tp-discard-btn">✕ Discard active trip</button>
 

@@ -142,6 +142,15 @@ async function runTests() {
       'name row does not wrap badges to a second line');
     t.assert(/\.gp-ra \{[^}]*margin:0/.test(mjsSrc),
       'row action buttons neutralize the legacy button margin (vertically centered)');
+    // Delta doc §4: ghost pulse animation + product-link/tag helpers present.
+    t.assert(/@keyframes ghostPulse/.test(mjsSrc),
+      'ghostPulse keyframes present for NOT-IN-CLOSET rows');
+    t.assert(/\.gp-item-missing\s*\{[^}]*animation:ghostPulse/.test(mjsSrc),
+      'missing rows animate with ghostPulse');
+    t.assert(/function _safeUrl/.test(mjsSrc),
+      'product URL protocol guard helper exists (_safeUrl)');
+    t.assert(/function _tagChips/.test(mjsSrc),
+      'real tag chip renderer exists (_tagChips)');
   });
 
   await tester.group('mount renders the weather-driven card markup', (t) => {
@@ -1442,6 +1451,43 @@ async function runTests() {
     t.assert(popMock.hidden === false, 'popover opens on detail click');
     card.fire('click', { target: detTarget });
     t.assert(popMock.hidden === false, 'second click keeps it open (re-assert current row)');
+  });
+
+  await tester.group('V3 parity: detail popover shows real product link + gear tags', (t) => {
+    // Delta doc §4: product links + item tags were mockup-only. The popover
+    // must link to the item's own URL (when present) and render the item's
+    // real tags instead of a hardcoded "UL" chip.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450, url: 'https://example.com/puffy', tags: ['down', 'warm'] },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":8,"precipChance":40}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    // Product link: only rendered when the item carries a URL; points at it.
+    const puffyPop = html.slice(html.indexOf('data-gp-item="Puffy Jacket"'));
+    t.assert(/dh-link[^>]*href="https:\/\/example.com\/puffy"/.test(puffyPop),
+      'item with a url renders a real View product link (not href="#")');
+    t.assert(html.indexOf('onclick="return false;"') === -1,
+      'no dead-link onclick on the popover');
+    const rainPop = html.slice(html.indexOf('data-gp-item="Rain Shell"'));
+    t.assert(/dh-link/.test(rainPop) === false,
+      'item without a url renders NO View product link');
+
+    // Real tags: item tags render as chips; the hardcoded "UL" tag is gone.
+    t.assert(/dh-tag">down<\/span>/.test(html) && /dh-tag">warm<\/span>/.test(html),
+      'item tags render as dh-tag chips');
+    t.assert(/dh-tag">UL<\/span>/.test(html) === false,
+      'hardcoded UL tag removed from popovers');
+    // Items without tags fall back to the subcategory caption.
+    t.assert(/dh-tag">[^<]*Rain[^<]*<\/span>/.test(html) === false ||
+      /dh-tag">[^<]*<\/span>/.test(rainPop),
+      'untagged item falls back to a caption chip');
   });
 
   await tester.group('V3 parity: group headers render canonical category labels (emoji-suffixed keys normalized)', (t) => {

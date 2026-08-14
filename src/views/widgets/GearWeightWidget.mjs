@@ -13,6 +13,12 @@
 
   'use strict';
 
+  // BPW crossing tracker: celebrates once when the user packs/lightens their
+  // way under the 4.5 kg UL target (mockup `scaleCelebrate`). Module-scope
+  // because the widget re-mounts on every pack change; undefined = first
+  // render, so a pack that already starts dialed does NOT celebrate.
+  var _prevUnder = undefined;
+
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
     if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
@@ -178,6 +184,12 @@
     var basePct = Math.min(100, Math.round((carryWt / maxScaleG) * 100));
     var consPct = Math.min(100, Math.round((consWt / maxScaleG) * 100));
     var wornPct = Math.min(100, Math.round((wornWt / maxScaleG) * 100));
+    // Weight scale celebration (mockup scaleCelebrate): crossing from over →
+    // under the UL target fires a one-shot pulse animation + toast. Tracked
+    // at module scope because the card re-mounts on each pack change.
+    var nowUnder = !over;
+    var celebrate = (_prevUnder === false && nowUnder);
+    _prevUnder = nowUnder;
 
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
@@ -201,7 +213,7 @@
         '</span>' +
       '</div>' +
 
-      '<div class="gw-scale" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">' +
+      '<div class="gw-scale' + (celebrate ? ' celebrate' : '') + '" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">' +
         '<div class="gw-scale-base" style="width:' + basePct + '%;"></div>' +
         '<div class="gw-scale-cons" style="width:' + consPct + '%;"></div>' +
         '<div class="gw-scale-worn" style="width:' + wornPct + '%;"></div>' +
@@ -242,6 +254,10 @@
     html += '</div>';
 
     slotEl.innerHTML = html;
+
+    if (celebrate && window.globalShowToast) {
+      window.globalShowToast('BPW under 4.5 kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(carryWt) + ' is now under the UL target.', variant: 'success' });
+    }
   }
 
   function unmountGearWeightWidget(slotEl) {
@@ -272,6 +288,9 @@
       '.gw-over { color:#fbbf24 !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
       '.gw-under { color:#34d399 !important; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
       '.gw-scale { height:10px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; margin:10px 0 6px; display:flex; box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.06); } ' +
+      '.gw-scale.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
+      '.gw-scale.celebrate .gw-scale-base { box-shadow:0 0 18px rgba(16,185,129,0.6); } ' +
+      '@keyframes scaleCelebrate { 0% { transform:scaleY(1); } 30% { transform:scaleY(1.8); } 60% { transform:scaleY(0.9); } 100% { transform:scaleY(1); } } ' +
       '.gw-scale-base { height:100%; background:linear-gradient(90deg,#06b6d4,#3b82f6); box-shadow:0 0 12px rgba(6,182,212,0.4); transition:width 0.3s ease; } ' +
       '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.3); transition:width 0.3s ease; } ' +
       '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#64748b,#94a3b8); transition:width 0.3s ease; } ' +
