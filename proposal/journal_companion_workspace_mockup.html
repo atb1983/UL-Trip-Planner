@@ -3,466 +3,1401 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trip Journal Canvas & Companion Mockup — Trip Dialed</title>
+  <title>Trip Journal Comprehensive Canvas & Companion Workspace Mockup — Trip Dialed</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-dark: #090d16;
-      --card-bg: rgba(15, 23, 42, 0.75);
+      --bg-dark: #070a13;
+      --card-bg: rgba(15, 23, 42, 0.78);
       --card-border: rgba(255, 255, 255, 0.08);
+      --card-border-hover: rgba(255, 255, 255, 0.18);
       --text-primary: #f8fafc;
       --text-secondary: #94a3b8;
       --text-muted: #64748b;
       --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+      --accent-blue: #38bdf8;
       --accent-orange: #f97316;
       --accent-amber: #f59e0b;
       --accent-green: #10b981;
       --accent-purple: #a855f7;
+      --accent-violet: #8b5cf6;
+      --accent-red: #ef4444;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg-dark);
+      background-image: 
+        radial-gradient(ellipse at 15% 10%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+        radial-gradient(ellipse at 85% 20%, rgba(168, 85, 247, 0.10) 0%, transparent 45%),
+        radial-gradient(ellipse at 50% 90%, rgba(56, 189, 248, 0.08) 0%, transparent 50%);
       color: var(--text-primary);
-      font-family: 'Inter', system-ui, sans-serif;
-      padding: 24px;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      padding: 28px 24px;
       line-height: 1.5;
+      min-height: 100vh;
     }
     .mockup-container {
-      max-width: 1280px;
+      max-width: 1360px;
       margin: 0 auto;
     }
+
+    /* Top Workspace Header */
     .mockup-header {
       margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--card-border);
+      padding: 20px 24px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-xl);
+      backdrop-filter: blur(16px);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.35);
     }
-    .mockup-header h1 {
+    .mockup-header-left h1 {
       font-family: 'Outfit', sans-serif;
       font-size: 24px;
       font-weight: 800;
-      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    .mockup-header-left p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+    .mockup-badge-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
     }
     .mockup-badge {
-      background: rgba(56, 189, 248, 0.15);
+      background: rgba(6, 182, 212, 0.15);
       color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 4px 10px;
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      padding: 5px 12px;
       border-radius: 99px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.2);
     }
+
+    /* Workspace Layout */
     .workspace-grid {
       display: grid;
-      grid-template-columns: 1fr 340px;
+      grid-template-columns: minmax(0, 1fr) 380px;
       gap: 24px;
+      align-items: start;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 1080px) {
       .workspace-grid { grid-template-columns: 1fr; }
     }
+
+    /* Card System */
     .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
-      border-radius: 16px;
-      backdrop-filter: blur(12px);
+      border-radius: var(--radius-xl);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
       overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+      border-color: var(--card-border-hover);
     }
     .card-header {
-      padding: 16px 20px;
+      padding: 16px 22px;
       border-bottom: 1px solid var(--card-border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent);
     }
     .card-title {
       font-family: 'Sora', sans-serif;
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 800;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      letter-spacing: -0.2px;
     }
-    
-    /* Day Navigation */
-    .day-nav {
-      display: flex;
-      gap: 6px;
+    .card-title .icon {
+      font-size: 18px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
     }
-    .day-btn {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
-      color: var(--text-secondary);
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .day-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-    .day-btn.active {
-      background: rgba(6, 182, 212, 0.2);
-      border-color: rgba(6, 182, 212, 0.5);
-      color: #38bdf8;
+    .card-title .tagline {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-left: 4px;
     }
 
-    /* Main Canvas Journal Widget */
+    /* Trip Header & Name Editable Banner */
+    .trip-meta-banner {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(139, 92, 246, 0.12));
+      border-bottom: 1px solid var(--card-border);
+      padding: 16px 22px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .trip-icon-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .trip-name-wrap {
+      flex: 1;
+    }
+    .trip-name-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-family: 'Sora', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      width: 100%;
+      outline: none;
+      padding: 2px 0;
+      transition: border-color 0.2s ease;
+    }
+    .trip-name-input:focus {
+      border-bottom-color: var(--accent-cyan);
+    }
+    .trip-meta-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      display: flex;
+      gap: 12px;
+    }
+
+    /* Day Navigation Bar */
+    .day-nav {
+      display: flex;
+      gap: 5px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+    }
+    .day-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .day-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .day-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2));
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #38bdf8;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
+    }
+    .day-btn.add-btn {
+      color: var(--accent-cyan);
+      font-weight: 900;
+    }
+
+    /* Main Canvas Journal Sections */
     .canvas-journal-body {
-      padding: 20px;
-      display: grid;
-      gap: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     .j-section {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.65), rgba(30, 41, 59, 0.45));
       border: 1px solid var(--card-border);
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.2);
+      border-radius: var(--radius-lg);
       overflow: hidden;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(8px);
     }
+    .j-section:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+      transform: translateY(-1px);
+    }
+    
+    /* Section Color Accents */
+    .j-section.sec-cyan {
+      border-left: 3.5px solid var(--accent-cyan);
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-orange {
+      border-left: 3.5px solid var(--accent-orange);
+      background: linear-gradient(90deg, rgba(249, 115, 22, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-purple {
+      border-left: 3.5px solid var(--accent-purple);
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-green {
+      border-left: 3.5px solid var(--accent-green);
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-blue {
+      border-left: 3.5px solid var(--accent-blue);
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-yellow {
+      border-left: 3.5px solid var(--accent-amber);
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-red {
+      border-left: 3.5px solid var(--accent-red);
+      background: linear-gradient(90deg, rgba(239, 68, 68, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+    .j-section.sec-violet {
+      border-left: 3.5px solid var(--accent-violet);
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.06) 0%, rgba(15, 23, 42, 0.65) 40%);
+    }
+
     .j-section-head {
-      padding: 12px 16px;
+      padding: 13px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       cursor: pointer;
       user-select: none;
       font-family: 'Sora', sans-serif;
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      transition: background 0.18s ease;
     }
-    .j-section-head:hover { background: rgba(255, 255, 255, 0.03); }
-    .j-section-title-left { display: flex; align-items: center; gap: 8px; }
-    .j-section-body { padding: 16px; border-top: 1px solid var(--card-border); }
+    .j-section-head:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .j-section-title-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .j-section-title-left .sec-ico {
+      font-size: 16px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    }
+    .sec-badge {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .sec-badge.done {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .j-chevron {
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: transform 0.25s ease;
+    }
+    .j-section.collapsed .j-chevron {
+      transform: rotate(-90deg);
+    }
+    .j-section.collapsed .j-section-body {
+      display: none;
+    }
+    .j-section-body {
+      padding: 16px 18px 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
 
-    /* Inputs & Rating */
+    /* Form Fields & Grids */
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field-label span.hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
     .j-input {
       width: 100%;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: var(--radius-sm);
       padding: 10px 14px;
       color: var(--text-primary);
       font-size: 13px;
       font-family: inherit;
+      outline: none;
+      transition: all 0.18s ease;
     }
-    .j-input:focus { outline: none; border-color: var(--accent-cyan); }
+    .j-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px var(--accent-cyan-glow);
+    }
+    .j-input::placeholder {
+      color: var(--text-muted);
+    }
+    textarea.j-input {
+      resize: vertical;
+      min-height: 75px;
+      line-height: 1.5;
+    }
+
+    /* Star Rating */
+    .rating-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      margin-top: 10px;
+    }
     .rating-stars {
       display: flex;
       gap: 6px;
       font-size: 20px;
       cursor: pointer;
     }
-    .rating-stars span { transition: transform 0.15s ease; }
-    .rating-stars span:hover { transform: scale(1.2); }
+    .rating-star {
+      color: rgba(255, 255, 255, 0.2);
+      transition: all 0.15s ease;
+    }
+    .rating-star.active {
+      color: #f59e0b;
+      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.5));
+      transform: scale(1.1);
+    }
+    .rating-score-badge {
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      color: #f59e0b;
+    }
 
-    /* Moments List */
-    .moments-list { display: grid; gap: 10px; }
-    .moment-item {
+    /* Interactive Select Buttons */
+    .pill-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .select-pill {
+      padding: 10px 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-family: inherit;
+    }
+    .select-pill .emoji {
+      font-size: 18px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    }
+    .select-pill:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+    .select-pill.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(56, 189, 248, 0.18));
+      border-color: rgba(6, 182, 212, 0.5);
+      color: #38bdf8;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
+    }
+
+    /* Metric Grid (4 columns or 2 columns) */
+    .stats-4col {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stats-3col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stats-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-tile {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+    }
+    .stat-tile .lbl {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .stat-tile .val {
+      font-family: 'Sora', sans-serif;
+      font-weight: 850;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+    .stat-tile .val.cyan { color: #38bdf8; }
+    .stat-tile .val.green { color: #34d399; }
+    .stat-tile .val.orange { color: #fb923c; }
+
+    /* Moments Timeline */
+    .moments-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .moment-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .moment-card:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateX(3px);
+    }
+    .moment-ico {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .moment-text {
+      flex: 1;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+    .moment-time-chip {
+      font-size: 10px;
+      font-weight: 800;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .moment-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .moment-del-btn:hover {
+      color: var(--accent-red);
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    /* Add Moment Bar */
+    .add-moment-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .ico-picker-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .add-btn-primary {
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2));
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .add-btn-primary:hover {
+      background: rgba(6, 182, 212, 0.35);
+      border-color: rgba(6, 182, 212, 0.6);
+      transform: translateY(-1px);
+    }
+
+    /* Tag Cloud */
+    .tags-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .jtag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      color: #38bdf8;
+      border-radius: 7px;
+      transition: all 0.15s ease;
+    }
+    .jtag:hover {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: rgba(6, 182, 212, 0.5);
+    }
+    .jtag .x {
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .jtag .x:hover { opacity: 1; color: var(--accent-red); }
+
+    /* External Links Grid */
+    .links-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .link-card {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .link-card-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 8px;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-secondary);
     }
-    .moment-left { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-    .moment-time { color: var(--accent-cyan); font-size: 11px; font-weight: 700; }
+    .link-card input {
+      font-size: 11px;
+      padding: 6px 8px;
+    }
 
-    /* Side Companion Card */
-    .companion-body { padding: 18px; display: grid; gap: 16px; }
-    .rating-hero {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(168, 85, 247, 0.12));
-      border: 1px solid rgba(6, 182, 212, 0.25);
-      border-radius: 12px;
-      padding: 16px;
-      text-align: center;
+    /* ── 2. SIDE COMPANION CARD ────────────────────────────── */
+    .companion-panel {
+      position: sticky;
+      top: 24px;
     }
-    .rating-score {
+    .companion-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .rating-hero {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(168, 85, 247, 0.16));
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      text-align: center;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .rating-hero .score {
       font-family: 'Outfit', sans-serif;
-      font-size: 32px;
+      font-size: 38px;
       font-weight: 900;
-      color: #38bdf8;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
       line-height: 1;
       margin-bottom: 4px;
+      filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3));
     }
-    .rating-sub { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+    .rating-hero .stars {
+      font-size: 16px;
+      margin: 4px 0;
+      color: #f59e0b;
+      letter-spacing: 2px;
+      filter: drop-shadow(0 2px 4px rgba(245, 158, 11, 0.4));
+    }
+    .rating-hero .subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
 
     .companion-stat-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 10px;
     }
     .c-stat-box {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      backdrop-filter: blur(6px);
+      transition: all 0.18s ease;
     }
-    .c-stat-lbl { font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
-    .c-stat-val { font-size: 14px; font-weight: 800; color: var(--text-primary); margin-top: 2px; }
+    .c-stat-box:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .c-stat-lbl {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .c-stat-val {
+      font-family: 'Sora', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .c-stat-val.accent { color: #38bdf8; }
 
-    .notes-preview {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px dashed var(--card-border);
-      border-radius: 10px;
-      padding: 12px;
+    .notes-preview-wrap {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px dashed rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
       font-size: 12px;
       color: var(--text-secondary);
       font-style: italic;
+      line-height: 1.45;
     }
 
-    .btn-action {
-      width: 100%;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(56, 189, 248, 0.2));
-      border: 1px solid rgba(6, 182, 212, 0.4);
-      color: #e0f2fe;
-      padding: 10px 14px;
+    .companion-moments-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .c-moment-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 10px;
       font-size: 12px;
-      font-weight: 700;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .c-moment-row:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.12);
+      transform: translateX(3px);
+    }
+    .c-moment-row .time {
+      font-size: 10px;
+      font-weight: 800;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .btn-focus-cta {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      font-weight: 800;
       cursor: pointer;
-      transition: all 0.2s ease;
+      font-family: inherit;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 8px;
+      border: none;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(56, 189, 248, 0.22));
+      border: 1px solid rgba(6, 182, 212, 0.5);
+      color: #e0f2fe;
+      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.22);
     }
-    .btn-action:hover {
-      background: rgba(6, 182, 212, 0.35);
-      transform: translateY(-1px);
-    }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
-      color: var(--text-secondary);
-    }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-primary);
+    .btn-focus-cta:hover {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(56, 189, 248, 0.3));
+      border-color: rgba(6, 182, 212, 0.7);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
     }
   </style>
 </head>
 <body>
   <div class="mockup-container">
+    
+    <!-- Top Header -->
     <div class="mockup-header">
-      <div>
-        <h1>Active Trip Workspace — Journal Canvas & Companion UX</h1>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">
-          Full Journal Widget extracted to Main Focus Canvas + Lightweight Side Companion Card
-        </p>
+      <div class="mockup-header-left">
+        <h1>Trip Journal Canvas & Companion — Comprehensive Architecture</h1>
+        <p>Full 10-section Canvas Journal with editable Trip Title, Companions, Activity, Hydration, Gear Actuals, Photos & GPS Integrations</p>
       </div>
-      <div class="mockup-badge">Proposal Mockup</div>
+      <div class="mockup-badge-group">
+        <span class="mockup-badge">Stage 2 Proposal</span>
+      </div>
     </div>
 
+    <!-- Main Workspace -->
     <div class="workspace-grid">
-      <!-- 1. MAIN FOCUS CANVAS (Extracted Full Journal Widget) -->
-      <div class="card">
+      
+      <!-- 1. MAIN CANVAS JOURNAL WIDGET -->
+      <div class="card" id="main-journal-canvas">
+        
+        <!-- Editable Trip Title & Dates Header -->
+        <div class="trip-meta-banner">
+          <div class="trip-icon-avatar">🏔️</div>
+          <div class="trip-name-wrap">
+            <input type="text" class="trip-name-input" id="trip-header-title" value="Mount Whitney Sierra High Route" oninput="syncTripName(this.value)" title="Click to edit trip name" />
+            <div class="trip-meta-sub">
+              <span>📍 Inyo National Forest, CA</span>
+              <span>•</span>
+              <span>📅 Aug 14 - 18, 2026</span>
+              <span>•</span>
+              <span>⏱️ 5 Days · 72.4 km</span>
+            </div>
+          </div>
+        </div>
+
         <div class="card-header">
           <div class="card-title">
-            <span>📓</span>
-            <span>Trip Journal</span>
-            <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">(Main Focus Canvas)</span>
+            <span class="icon">📓</span>
+            <span>Daily Journal</span>
+            <span class="tagline">— Main Canvas Focus Section</span>
           </div>
           <div class="day-nav">
-            <button class="day-btn active">D0</button>
-            <button class="day-btn">D1</button>
-            <button class="day-btn">D2</button>
-            <button class="day-btn">D3</button>
-            <button class="day-btn">+</button>
+            <button class="day-btn active" onclick="selectDay('D0')">D0</button>
+            <button class="day-btn" onclick="selectDay('D1')">D1</button>
+            <button class="day-btn" onclick="selectDay('D2')">D2</button>
+            <button class="day-btn" onclick="selectDay('D3')">D3</button>
+            <button class="day-btn add-btn" onclick="addDay()">+ Day</button>
           </div>
         </div>
 
         <div class="canvas-journal-body">
-          <!-- Section 1: Title & Rating -->
-          <div class="j-section">
-            <div class="j-section-head">
+          
+          <!-- 1. Entry Title & Rating (sec-cyan) -->
+          <div class="j-section sec-cyan" id="sec-1">
+            <div class="j-section-head" onclick="toggleSection('sec-1')">
               <div class="j-section-title-left">
-                <span>📝</span>
-                <span>Entry Title & Rating</span>
+                <span class="sec-ico">📝</span>
+                <span>1. Entry Title & Overall Day Rating</span>
+                <span class="sec-badge done" id="badge-title">✓ Saved</span>
               </div>
-              <span>▾</span>
+              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
-              <div style="display: grid; gap: 12px;">
-                <input type="text" class="jinput j-input" value="Day 0 — Trailhead Prep & Whitney Ridge Ascent" />
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;">Overall Day Vibe:</span>
-                  <div class="rating-stars">
-                    <span>⭐️</span><span>⭐️</span><span>⭐️</span><span>⭐️</span><span>⭐️</span>
-                  </div>
+              <div class="field-label">
+                <span>Daily Milestone / Location Title</span>
+                <span class="hint">Headline for today's log</span>
+              </div>
+              <input type="text" class="j-input" id="input-title" value="Day 0 — Trailhead Prep & Whitney Ridge Ascent" oninput="syncTitle(this.value)" />
+              
+              <div class="rating-container">
+                <span style="font-size: 12px; font-weight: 700; color: var(--text-secondary);">Overall Day Rating:</span>
+                <div class="rating-stars" id="star-picker">
+                  <span class="rating-star active" onclick="setRating(1)">★</span>
+                  <span class="rating-star active" onclick="setRating(2)">★</span>
+                  <span class="rating-star active" onclick="setRating(3)">★</span>
+                  <span class="rating-star active" onclick="setRating(4)">★</span>
+                  <span class="rating-star active" onclick="setRating(5)">★</span>
+                </div>
+                <span class="rating-score-badge" id="rating-number">4.8 / 5.0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Mood, Energy & Sleep (sec-orange) -->
+          <div class="j-section sec-orange" id="sec-2">
+            <div class="j-section-head" onclick="toggleSection('sec-2')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">⚡</span>
+                <span>2. Mood, Energy & Sleep Quality</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="field-label"><span>How did the trail feel today? (Trail Vibe)</span></div>
+              <div class="pill-grid">
+                <button class="select-pill active" onclick="setMood('Great', '🤩')"><span class="emoji">🤩</span>Great</button>
+                <button class="select-pill" onclick="setMood('Good', '😊')"><span class="emoji">😊</span>Good</button>
+                <button class="select-pill" onclick="setMood('Okay', '😐')"><span class="emoji">😐</span>Okay</button>
+                <button class="select-pill" onclick="setMood('Tired', '😓')"><span class="emoji">😓</span>Tired</button>
+              </div>
+              <div class="stats-2col">
+                <div class="stat-tile">
+                  <div class="lbl">Sleep Quality</div>
+                  <div class="val cyan" id="val-sleep">7.5 Hours · Deep</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Energy Level</div>
+                  <div class="val green" id="val-energy">85% High Peak</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Section 2: Mood & Energy -->
-          <div class="j-section">
-            <div class="j-section-head">
+          <!-- 3. Key Trail Moments & Timeline (sec-purple) -->
+          <div class="j-section sec-purple" id="sec-3">
+            <div class="j-section-head" onclick="toggleSection('sec-3')">
               <div class="j-section-title-left">
-                <span>⚡</span>
-                <span>Mood & Energy</span>
+                <span class="sec-ico">📸</span>
+                <span>3. Key Trail Moments & Timeline</span>
+                <span class="sec-badge" id="badge-moments-count">3 Moments</span>
               </div>
-              <span>▾</span>
+              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
-              <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-                <button class="day-btn active" style="flex: 1;">🤩 Great</button>
-                <button class="day-btn" style="flex: 1;">😊 Good</button>
-                <button class="day-btn" style="flex: 1;">😐 Okay</button>
-                <button class="day-btn" style="flex: 1;">😓 Tired</button>
-              </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px;">
-                  <span style="color: var(--text-muted);">Sleep Quality:</span>
-                  <div style="font-weight: 700; color: #38bdf8;">7.5 Hours · Deep</div>
+              <div class="moments-list" id="moments-container">
+                <div class="moment-card">
+                  <span class="moment-ico">🏔️</span>
+                  <span class="moment-text">First glimpse of Mt Whitney summit pyramid</span>
+                  <span class="moment-time-chip">06:45</span>
+                  <button class="moment-del-btn" onclick="deleteMoment(0)">✕</button>
                 </div>
-                <div style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px;">
-                  <span style="color: var(--text-muted);">Energy Level:</span>
-                  <div style="font-weight: 700; color: #10b981;">85% High Peak</div>
+                <div class="moment-card">
+                  <span class="moment-ico">☕</span>
+                  <span class="moment-text">Trailhead aeropress coffee stop with crew</span>
+                  <span class="moment-time-chip">07:20</span>
+                  <button class="moment-del-btn" onclick="deleteMoment(1)">✕</button>
+                </div>
+                <div class="moment-card">
+                  <span class="moment-ico">🐐</span>
+                  <span class="moment-text">Mountain goat crossing at 10,200ft switchback</span>
+                  <span class="moment-time-chip">09:15</span>
+                  <button class="moment-del-btn" onclick="deleteMoment(2)">✕</button>
+                </div>
+              </div>
+
+              <!-- Add Moment Inline -->
+              <div class="add-moment-bar">
+                <button type="button" class="ico-picker-btn" id="active-moment-ico" onclick="cycleIcon()">📍</button>
+                <input type="text" class="j-input" id="new-moment-text" placeholder="Log trail moment (e.g. Wildlife sighting, pass summit, stream crossing)..." onkeydown="if(event.key==='Enter') addMoment()" />
+                <button type="button" class="add-btn-primary" onclick="addMoment()">+ Add Moment</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Adventure Crew & Companions (sec-cyan) -->
+          <div class="j-section sec-cyan" id="sec-crew">
+            <div class="j-section-head" onclick="toggleSection('sec-crew')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">👥</span>
+                <span>4. Adventure Crew & Companions</span>
+                <span class="sec-badge">3 Crew</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="field-label"><span>Crew & Companion Morale</span></div>
+              <div class="pill-grid">
+                <button class="select-pill active"><span class="emoji">🔥</span>Fired Up</button>
+                <button class="select-pill"><span class="emoji">🤝</span>Solid Pace</button>
+                <button class="select-pill"><span class="emoji">😌</span>Relaxed</button>
+                <button class="select-pill"><span class="emoji">😴</span>Fatigued</button>
+              </div>
+              <div class="field-label" style="margin-top: 10px;"><span>Companion & Pet Trail Notes (Water, Paws, Pacing)</span></div>
+              <textarea class="j-input" placeholder="Notes on crew pace, pet hydration, shared load, camp teamwork...">Crew in high spirits. Maya set a steady uphill rhythm on switchbacks. Pet paws inspected at 9,000ft — booties not required today.</textarea>
+            </div>
+          </div>
+
+          <!-- 5. Activity & Terrain Difficulty (sec-green) -->
+          <div class="j-section sec-green" id="sec-5">
+            <div class="j-section-head" onclick="toggleSection('sec-5')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">🏃</span>
+                <span>5. Activity & Movement Metrics</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="stats-4col">
+                <div class="stat-tile">
+                  <div class="lbl">Distance</div>
+                  <div class="val cyan">14.8 km</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Elevation</div>
+                  <div class="val green">+1,180 m</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Moving Time</div>
+                  <div class="val">5h 20m</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Avg Pace</div>
+                  <div class="val orange">21:30 /km</div>
+                </div>
+              </div>
+              <div class="field-label"><span>Terrain Difficulty Rating</span></div>
+              <div class="pill-grid">
+                <button class="select-pill"><span class="emoji">🧘</span>Easy</button>
+                <button class="select-pill active"><span class="emoji">🥾</span>Moderate</button>
+                <button class="select-pill"><span class="emoji">🔥</span>Hard</button>
+                <button class="select-pill"><span class="emoji">💀</span>Limit</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Hydration & Nutrition Tracker (sec-blue) -->
+          <div class="j-section sec-blue" id="sec-6">
+            <div class="j-section-head" onclick="toggleSection('sec-6')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">💧</span>
+                <span>6. Hydration & Nutrition</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="stats-3col">
+                <div class="stat-tile">
+                  <div class="lbl">Water Consumed</div>
+                  <div class="val cyan">3.8 L</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Electrolytes</div>
+                  <div class="val green">4 Tabs</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Trail Springs</div>
+                  <div class="val orange">2 Found</div>
+                </div>
+              </div>
+              <div class="field-label"><span>Water Source & Camp Nutrition Notes</span></div>
+              <textarea class="j-input" placeholder="Water flow reliability, filter performance, food appetite...">Stream at km 9.2 running clear and cold (0.5L/min gravity filter time). Dehydrated chili dinner hit the spot; kept energy steady into evening.</textarea>
+            </div>
+          </div>
+
+          <!-- 7. Gear Performance: Plan vs Actual (sec-yellow) -->
+          <div class="j-section sec-yellow" id="sec-7">
+            <div class="j-section-head" onclick="toggleSection('sec-7')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">🎒</span>
+                <span>7. Gear & Pack: Plan vs Actual</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="stats-3col">
+                <div class="stat-tile">
+                  <div class="lbl">Planned Base</div>
+                  <div class="val">5.2 kg</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Actual Pack</div>
+                  <div class="val cyan">4.9 kg</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="lbl">Delta</div>
+                  <div class="val green">-0.3 kg (Lean)</div>
+                </div>
+              </div>
+              <div class="field-label"><span>Gear MVPs & Lessons Learned</span></div>
+              <textarea class="j-input" placeholder="Which gear performed well? What was unused dead weight?">Trekking poles saved knees on 1,180m descent. Windshirt was the MVP layer during ridge gusts. Left second heavy powerbank behind (-200g).</textarea>
+            </div>
+          </div>
+
+          <!-- 8. Weather & Sky Impact (sec-violet) -->
+          <div class="j-section sec-violet" id="sec-8">
+            <div class="j-section-head" onclick="toggleSection('sec-8')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">⛅</span>
+                <span>8. Weather & Sky Impact</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="pill-grid">
+                <button class="select-pill active"><span class="emoji">☀️</span>Clear</button>
+                <button class="select-pill"><span class="emoji">⛅</span>Mixed</button>
+                <button class="select-pill"><span class="emoji">🌧️</span>Rain</button>
+                <button class="select-pill"><span class="emoji">💨</span>Gusts</button>
+              </div>
+              <textarea class="jinput j-input" placeholder="Wind speeds, temperature swings, celestial sky visibility...">Crystal clear skies until 15:00 when localized ridge clouds formed. Temps 22°C midday dropping to 8°C at camp. Milky Way clearly visible after moonset.</textarea>
+            </div>
+          </div>
+
+          <!-- 9. External GPS, Strava & Photo Links (sec-purple) -->
+          <div class="j-section sec-purple" id="sec-links">
+            <div class="j-section-head" onclick="toggleSection('sec-links')">
+              <div class="j-section-title-left">
+                <span class="sec-ico">🔗</span>
+                <span>9. Photos, Strava & GPS Sync</span>
+              </div>
+              <span class="j-chevron">▾</span>
+            </div>
+            <div class="j-section-body">
+              <div class="links-grid">
+                <div class="link-card">
+                  <div class="link-card-head"><span>🏃</span> Strava URL</div>
+                  <input type="text" class="j-input" placeholder="https://strava.com/activities/..." value="https://strava.com/activities/849201" />
+                </div>
+                <div class="link-card">
+                  <div class="link-card-head"><span>⌚</span> Garmin Connect</div>
+                  <input type="text" class="j-input" placeholder="https://connect.garmin.com/..." />
+                </div>
+                <div class="link-card">
+                  <div class="link-card-head"><span>📷</span> Photo Album URL</div>
+                  <input type="text" class="j-input" placeholder="iCloud / Google Photos link..." value="https://photos.app.goo.gl/whitney-day0" />
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Section 3: Trail Moments Timeline -->
-          <div class="j-section">
-            <div class="j-section-head">
+          <!-- 10. Narrative & Hashtags (sec-red) -->
+          <div class="j-section sec-red" id="sec-10">
+            <div class="j-section-head" onclick="toggleSection('sec-10')">
               <div class="j-section-title-left">
-                <span>📸</span>
-                <span>Key Trail Moments</span>
+                <span class="sec-ico">✏️</span>
+                <span>10. Reflections, Narrative & Tags</span>
               </div>
-              <span>▾</span>
+              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
-              <div class="moments-list">
-                <div class="moment-item">
-                  <div class="moment-left">
-                    <span>🏔️</span>
-                    <span>First glimpse of Whitney</span>
-                  </div>
-                  <span class="moment-time">06:45</span>
-                </div>
-                <div class="moment-item">
-                  <div class="moment-left">
-                    <span>☕</span>
-                    <span>Trailhead coffee stop</span>
-                  </div>
-                  <span class="moment-time">07:20</span>
-                </div>
-                <div class="moment-item">
-                  <div class="moment-left">
-                    <span>🐐</span>
-                    <span>Mountain goat crossing</span>
-                  </div>
-                  <span class="moment-time">09:15</span>
-                </div>
+              <div class="field-label"><span>Field Reflections & Narrative</span></div>
+              <textarea class="j-input" id="journal-notes" oninput="syncNotes(this.value)" placeholder="Write your reflections, observations, route difficulty notes...">Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks. Gear felt light and responsive. Camp set before sunset.</textarea>
+              
+              <!-- Tag Input & Cloud -->
+              <div style="display: flex; gap: 8px; margin-top: 12px;">
+                <input type="text" class="j-input" id="tag-input" placeholder="Add hashtag (#whitney, #alpine, #ultralight)..." onkeydown="if(event.key==='Enter') addTag()" />
+                <button type="button" class="add-btn-primary" onclick="addTag()">+ Tag</button>
+              </div>
+              <div class="tags-container" id="tags-cloud">
+                <span class="jtag">#whitney <span class="x" onclick="removeTag(this)">×</span></span>
+                <span class="jtag">#alpine <span class="x" onclick="removeTag(this)">×</span></span>
+                <span class="jtag">#sierra-high-route <span class="x" onclick="removeTag(this)">×</span></span>
+                <span class="jtag">#ultralight <span class="x" onclick="removeTag(this)">×</span></span>
               </div>
             </div>
           </div>
 
-          <!-- Section 4: Notes & Highlights -->
-          <div class="j-section">
-            <div class="j-section-head">
-              <div class="j-section-title-left">
-                <span>✏️</span>
-                <span>Highlights & Daily Notes</span>
-              </div>
-              <span>▾</span>
-            </div>
-            <div class="j-section-body">
-              <textarea class="j-input" style="height: 80px; resize: vertical;" placeholder="Write trip reflections, observations, camp thoughts...">Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks. Gear felt light and responsive. Camp set before sunset.</textarea>
-            </div>
-          </div>
         </div>
       </div>
 
-      <!-- 2. SIDE RAIL COMPANION (Lightweight Journal Summary Card) -->
-      <div class="card">
+      <!-- 2. SIDE COMPANION CARD (Inspector Panel) -->
+      <div class="card companion-panel" id="side-companion-card">
         <div class="card-header">
           <div class="card-title">
-            <span>📔</span>
+            <span class="icon">📔</span>
             <span>Journal Companion</span>
           </div>
-          <span class="mockup-badge" style="font-size: 9px; padding: 2px 6px;">Side Panel</span>
+          <span class="mockup-badge" style="font-size: 9px; padding: 3px 8px;">Side Panel</span>
         </div>
 
         <div class="companion-body">
           <!-- Rating Hero -->
           <div class="rating-hero">
-            <div class="rating-score">4.8</div>
-            <div style="font-size: 16px; margin: 4px 0;">⭐️⭐️⭐️⭐️⭐️</div>
-            <div class="rating-sub">Epic Day 0 · High Energy</div>
+            <div class="score" id="c-hero-score">4.8</div>
+            <div class="stars" id="c-hero-stars">⭐️⭐️⭐️⭐️⭐️</div>
+            <div class="subtitle" id="c-hero-title">Day 0 — Trailhead Prep & Whitney Ridge Ascent</div>
           </div>
 
-          <!-- Quick Stats -->
+          <!-- Quick Stats Grid -->
           <div class="companion-stat-grid">
             <div class="c-stat-box">
               <div class="c-stat-lbl">Active Day</div>
-              <div class="c-stat-val">Day 0</div>
+              <div class="c-stat-val accent" id="c-active-day">Day 0</div>
             </div>
             <div class="c-stat-box">
               <div class="c-stat-lbl">Moments</div>
-              <div class="c-stat-val">3 Logged</div>
+              <div class="c-stat-val" id="c-moments-count">3 Logged</div>
             </div>
             <div class="c-stat-box">
               <div class="c-stat-lbl">Sleep</div>
-              <div class="c-stat-val">7.5 Hours</div>
+              <div class="c-stat-val" id="c-sleep-val">7.5h</div>
             </div>
             <div class="c-stat-box">
               <div class="c-stat-lbl">Vibe</div>
-              <div class="c-stat-val" style="color: #38bdf8;">🤩 Great</div>
+              <div class="c-stat-val" style="color: #38bdf8;" id="c-vibe-val">🤩 Great</div>
             </div>
           </div>
 
           <!-- Latest Note Preview -->
           <div>
-            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">
+            <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px;">
               Latest Entry Preview
             </div>
-            <div class="notes-preview">
+            <div class="notes-preview-wrap" id="c-notes-snippet">
               "Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks..."
             </div>
           </div>
 
           <!-- Recent Moments -->
           <div>
-            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">
-              Recent Moments
+            <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px;">
+              Recent Trail Moments
             </div>
-            <div style="display: grid; gap: 6px; font-size: 12px;">
-              <div style="display: flex; justify-content: space-between; padding: 6px 8px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+            <div class="companion-moments-list" id="c-moments-list">
+              <div class="c-moment-row">
                 <span>🏔️ First glimpse of Whitney</span>
-                <span style="color: var(--accent-cyan); font-weight: 700;">06:45</span>
+                <span class="time">06:45</span>
               </div>
-              <div style="display: flex; justify-content: space-between; padding: 6px 8px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+              <div class="c-moment-row">
+                <span>☕ Trailhead coffee stop</span>
+                <span class="time">07:20</span>
+              </div>
+              <div class="c-moment-row">
                 <span>🐐 Mountain goat crossing</span>
-                <span style="color: var(--accent-cyan); font-weight: 700;">09:15</span>
+                <span class="time">09:15</span>
               </div>
             </div>
           </div>
 
-          <!-- Action Buttons -->
-          <div style="display: grid; gap: 8px; margin-top: 8px;">
-            <button type="button" class="btn-action">
-              <span>➕</span>
-              <span>Quick Log Moment</span>
-            </button>
-            <button type="button" class="btn-action btn-secondary">
+          <!-- Action Button -->
+          <div>
+            <button type="button" class="btn-focus-cta" onclick="focusMainCanvasJournal()">
               <span>🔍</span>
               <span>Focus Full Journal on Canvas</span>
             </button>
           </div>
         </div>
       </div>
+
     </div>
+
   </div>
+
+  <!-- Interactive Mockup Logic -->
+  <script>
+    var journalData = {
+      activeDay: 'D0',
+      days: {
+        D0: {
+          title: 'Day 0 — Trailhead Prep & Whitney Ridge Ascent',
+          rating: 4.8,
+          mood: 'Great',
+          moodIco: '🤩',
+          sleep: '7.5 Hours',
+          energy: '85%',
+          notes: 'Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks. Gear felt light and responsive. Camp set before sunset.',
+          tags: ['whitney', 'alpine', 'sierra-high-route', 'ultralight'],
+          moments: [
+            { icon: '🏔️', text: 'First glimpse of Mt Whitney summit pyramid', time: '06:45' },
+            { icon: '☕', text: 'Trailhead aeropress coffee stop with crew', time: '07:20' },
+            { icon: '🐐', text: 'Mountain goat crossing at 10,200ft switchback', time: '09:15' }
+          ]
+        }
+      }
+    };
+
+    var currentIcons = ['📍', '🏔️', '⛺', '☕', '🐐', '💧', '⛈️', '📸', '🌲', '🩹', '🥾'];
+    var iconIdx = 0;
+
+    function toggleSection(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('collapsed');
+    }
+
+    function syncTripName(val) {
+      // Syncs trip name
+    }
+
+    function syncTitle(val) {
+      journalData.days[journalData.activeDay].title = val;
+      document.getElementById('c-hero-title').textContent = val;
+    }
+
+    function syncNotes(val) {
+      journalData.days[journalData.activeDay].notes = val;
+      var snippet = val.length > 95 ? val.substring(0, 95) + '…' : val;
+      document.getElementById('c-notes-snippet').textContent = '"' + (snippet || 'No notes logged yet.') + '"';
+    }
+
+    function setRating(r) {
+      journalData.days[journalData.activeDay].rating = r;
+      document.getElementById('rating-number').textContent = r.toFixed(1) + ' / 5.0';
+      document.getElementById('c-hero-score').textContent = r.toFixed(1);
+      var stars = document.querySelectorAll('#star-picker .rating-star');
+      stars.forEach(function(s, idx) {
+        if (idx < r) s.classList.add('active');
+        else s.classList.remove('active');
+      });
+    }
+
+    function setMood(mood, emoji) {
+      journalData.days[journalData.activeDay].mood = mood;
+      journalData.days[journalData.activeDay].moodIco = emoji;
+      document.getElementById('c-vibe-val').textContent = emoji + ' ' + mood;
+      document.querySelectorAll('#sec-2 .select-pill').forEach(function(b) {
+        if (b.textContent.indexOf(mood) !== -1) b.classList.add('active');
+        else b.classList.remove('active');
+      });
+    }
+
+    function cycleIcon() {
+      iconIdx = (iconIdx + 1) % currentIcons.length;
+      document.getElementById('active-moment-ico').textContent = currentIcons[iconIdx];
+    }
+
+    function addMoment() {
+      var input = document.getElementById('new-moment-text');
+      var txt = input.value.trim();
+      if (!txt) return;
+      var ico = document.getElementById('active-moment-ico').textContent;
+      var now = new Date();
+      var time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+      journalData.days[journalData.activeDay].moments.push({ icon: ico, text: txt, time: time });
+      input.value = '';
+      renderMoments();
+    }
+
+    function deleteMoment(idx) {
+      journalData.days[journalData.activeDay].moments.splice(idx, 1);
+      renderMoments();
+    }
+
+    function renderMoments() {
+      var moments = journalData.days[journalData.activeDay].moments;
+      var c1 = document.getElementById('moments-container');
+      var c2 = document.getElementById('c-moments-list');
+      c1.innerHTML = '';
+      c2.innerHTML = '';
+      document.getElementById('badge-moments-count').textContent = moments.length + ' Moments';
+      document.getElementById('c-moments-count').textContent = moments.length + ' Logged';
+      
+      moments.forEach(function(m, i) {
+        // Canvas row
+        var row1 = document.createElement('div');
+        row1.className = 'moment-card';
+        row1.innerHTML = '<span class="moment-ico">' + m.icon + '</span><span class="moment-text">' + m.text + '</span><span class="moment-time-chip">' + m.time + '</span><button class="moment-del-btn" onclick="deleteMoment(' + i + ')">✕</button>';
+        c1.appendChild(row1);
+
+        // Companion row
+        var row2 = document.createElement('div');
+        row2.className = 'c-moment-row';
+        row2.innerHTML = '<span>' + m.icon + ' ' + m.text + '</span><span class="time">' + m.time + '</span>';
+        c2.appendChild(row2);
+      });
+    }
+
+    function addTag() {
+      var input = document.getElementById('tag-input');
+      var val = input.value.trim().replace(/^#/, '');
+      if (!val) return;
+      var span = document.createElement('span');
+      span.className = 'jtag';
+      span.innerHTML = '#' + val + ' <span class="x" onclick="removeTag(this)">×</span>';
+      document.getElementById('tags-cloud').appendChild(span);
+      input.value = '';
+    }
+
+    function removeTag(el) {
+      el.parentElement.remove();
+    }
+
+    function selectDay(dayKey) {
+      journalData.activeDay = dayKey;
+      if (!journalData.days[dayKey]) {
+        journalData.days[dayKey] = {
+          title: 'Day ' + dayKey.replace('D', '') + ' — Active Log',
+          rating: 5.0,
+          mood: 'Good',
+          moodIco: '😊',
+          sleep: '8.0 Hours',
+          energy: '90%',
+          notes: '',
+          tags: [],
+          moments: []
+        };
+      }
+      document.querySelectorAll('.day-btn').forEach(function(b) {
+        if (b.textContent === dayKey) b.classList.add('active');
+        else if (b.textContent !== '+ Day') b.classList.remove('active');
+      });
+      document.getElementById('input-title').value = journalData.days[dayKey].title;
+      document.getElementById('c-hero-title').textContent = journalData.days[dayKey].title;
+      document.getElementById('c-active-day').textContent = 'Day ' + dayKey.replace('D', '');
+      renderMoments();
+    }
+
+    function addDay() {
+      var count = Object.keys(journalData.days).length;
+      var newDay = 'D' + count;
+      selectDay(newDay);
+    }
+
+    function focusMainCanvasJournal() {
+      var canvas = document.getElementById('main-journal-canvas');
+      if (canvas) {
+        canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        canvas.style.boxShadow = '0 0 35px rgba(6, 182, 212, 0.6)';
+        setTimeout(function() {
+          canvas.style.boxShadow = '';
+        }, 1200);
+      }
+    }
+  </script>
 </body>
 </html>

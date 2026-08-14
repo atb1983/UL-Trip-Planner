@@ -64,8 +64,9 @@
     + '.insp-loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.08) 45%,transparent 70%);transform:translateX(-100%);animation:inspLoadingSweep 1.8s ease-in-out infinite}'
     + '.insp-loading-label{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;position:relative;z-index:1}'
     + '.insp-loading-ring{width:24px;height:24px;border:2px solid rgba(167,139,250,0.25);border-top-color:var(--palette-purple,#a78bfa);border-radius:50%;animation:inspLoadingSpin 0.8s linear infinite;position:relative;z-index:1}'
-     + '.insp-error-msg{margin:0 0 4px 0;font-size:11px;line-height:1.5}'
-     + '.insp-error{flex:1;min-height:124px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5}'
+     + '.insp-error-msg{margin:0 0 6px 0;font-size:11px;line-height:1.5;text-align:center}'
+     + '.insp-error{flex:1;min-height:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5;gap:4px}'
+     + '.insp-error-detail{margin:0;font-size:10px;color:var(--text-tertiary,#64748b);line-height:1.4}'
     + '@keyframes inspHeroEntrance{from{opacity:0;transform:translateY(8px) scale(1.02)}to{opacity:1;transform:translateY(0) scale(1)}}'
     + '@keyframes inspLoadingSweep{to{transform:translateX(100%)}}'
     + '@keyframes inspLoadingSpin{to{transform:rotate(360deg)}}'
@@ -428,11 +429,18 @@
   }
 
   function _buildErrorMarkup() {
+    var reasonKey = (typeof window !== 'undefined' && window.__tdInspirationErrorReason) ? window.__tdInspirationErrorReason : 'unknown';
+    var reasonText = reasonKey === 'no-location'
+      ? 'Set a location to unlock nearby peaks, lakes, and camps.'
+      : (reasonKey === 'no-api'
+        ? 'Weather API key is missing. Add one in Preferences to unlock live inspiration.'
+        : 'Check your connection and try again.');
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         _headerHtml() +
         '<div class="insp-error" role="status" aria-live="polite">' +
           '<p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p>' +
+          '<p class="insp-error-detail">' + reasonText + '</p>' +
           '<button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry">Try again</button>' +
         '</div>',
         'empty insp-widget',

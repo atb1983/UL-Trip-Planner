@@ -2115,6 +2115,15 @@
       if (!categorized[mcat]) categorized[mcat] = [];
     }
 
+    // Ensure canonical main categories render even when empty (user request:
+    // Essentials, Clothing, Sleep, Shelter, Cook & Hydration, Footwear, etc.).
+    var MAIN_CATS = ['Essentials', 'Clothing', 'Sleep', 'Shelter', 'Cook & Hydration', 'Footwear', 'Accessory', 'Carry'];
+    for (var mc = 0; mc < MAIN_CATS.length; mc++) {
+      var mck = MAIN_CATS[mc];
+      if (!_isCategoryAllowed(mck, draft)) continue;
+      if (!categorized[mck]) categorized[mck] = [];
+    }
+
     var mustCount = 0, autoCount = 0;
     for (var bi = 0; bi < filtered.length; bi++) {
       if (filtered[bi]._badge === 'must') mustCount++;
