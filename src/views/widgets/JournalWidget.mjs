@@ -513,6 +513,17 @@ function mountJournalWidget(slotEl, props) {
   var dayData = state.days[activeDayKey];
 
   // ── Summary / Read-Only Mode ──
+  // When outside ActiveTrip (dashboard / gallery) with no explicit mode,
+  // default to summary so the widget renders the compact card instead of
+  // the full editor.
+  var hasActiveTrip = false;
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult) hasActiveTrip = true;
+    if (!hasActiveTrip && window && window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state')) hasActiveTrip = true;
+  } catch (_) {}
+  if (!hasActiveTrip && props.mode == null && props.readOnly != true && props.summary != true) {
+    props = Object.assign({}, props, { mode: 'summary', readOnly: true });
+  }
   if (props.mode === 'summary' || props.readOnly === true || props.summary === true) {
     _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData);
     return;
@@ -934,7 +945,7 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
           '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
             '<span>🏁</span>' +
-            '<span>Complete Trip</span>' +
+            '<span>Finish Trip</span>' +
           '</button>' +
         '</div>' +
 

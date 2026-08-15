@@ -17,7 +17,6 @@
  *   - Highlights Stream: Recent trail moments with time chips.
  *   - Direct Quick-Log input from the companion panel.
  *   - Export / Copy Day Summary to Clipboard tool for fast sharing.
- *   - "Focus Full Journal on Canvas" with smooth scrolling & glow animation.
  *
  * Public API:
  *   mountJournalFull(slotEl, props) -> fills slot.innerHTML + wires handlers
@@ -252,6 +251,10 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
 
 function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var trip = props.trip || props.tripObj || null;
+  // Historical/past-trip details (HistoryPanel, LastAdventureWidget) are
+  // truly read-only: hide the Edit affordances — the trip is already
+  // logged and its journal state is not the live trip's to mutate.
+  var isHistorical = !!(props.trip || props.tripObj);
   var tripName = (trip && (trip.name || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
   var distNum = (trip && typeof trip.distance === 'number') ? trip.distance : ((trip && typeof trip.km === 'number') ? trip.km : _formatNumber(dayData.distance));
@@ -264,7 +267,22 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var notes = (trip && trip.notes) ? trip.notes : (dayData.notes || '');
   var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || state.tripPhotoUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80';
 
-  var dayKeys = Object.keys(state.days || {}).sort();
+  // Historical trips (HistoryPanel / LastAdventureWidget) carry their own
+  // days/journal — prefer those over the live-trip journal state so the
+  // pills reflect the trip being viewed, not the current active trip.
+  var tripDayKeys = null;
+  if (trip) {
+    if (trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+      tripDayKeys = Object.keys(trip.days);
+    } else if (Array.isArray(trip.days) && trip.days.length) {
+      tripDayKeys = trip.days.map(function (_, di) { return 'D' + (di + 1); });
+    } else if (Array.isArray(trip.journalEntries) && trip.journalEntries.length) {
+      tripDayKeys = trip.journalEntries.map(function (_, di) { return 'D' + (di + 1); });
+    } else if (Array.isArray(trip.journal) && trip.journal.length) {
+      tripDayKeys = trip.journal.map(function (_, di) { return 'D' + (di + 1); });
+    }
+  }
+  var dayKeys = (tripDayKeys && tripDayKeys.length) ? tripDayKeys : Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
 
   var dayPillsHtml = '<div class="jfs-day-pills">';
@@ -312,7 +330,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<h3>Trip Summary</h3>' +
       '</div>' +
       '<div class="drawer-actions">' +
-        '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>' +
+        (isHistorical ? '' : '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>') +
         '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary">📋 Copy</button>' +
         '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel">✕</button>' +
       '</div>' +
@@ -388,9 +406,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
-        '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>' +
+        (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="focus-canvas">🔍 Focus on Canvas</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -444,21 +461,23 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var closeBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="close"]') : null;
   if (closeBtn && closeBtn.addEventListener) {
     closeBtn.addEventListener('click', function() {
-      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        window.globalRightInspector.close();
+      if (typeof window !== 'undefined' && window.globalRightInspector) {
+        // When mounted in a nested sub-panel (HistoryPanel opens trip details
+        // via openSubPanel so the history sheet stays open beneath), close
+        // ONLY the overlay — never the whole inspector.
+        if (typeof window.globalRightInspector.closeSubPanel === 'function') {
+          var inside = slotEl.closest ? slotEl.closest('.insp-subpanel-overlay') : null;
+          if (inside) {
+            try { window.globalRightInspector.closeSubPanel(); return; } catch (_) {}
+          }
+        }
+        if (typeof window.globalRightInspector.close === 'function') {
+          window.globalRightInspector.close();
+        }
       }
     });
   }
 
-  var focusCanvasBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="focus-canvas"]') : null;
-  if (focusCanvasBtn && focusCanvasBtn.addEventListener) {
-    focusCanvasBtn.addEventListener('click', function() {
-      var canvasJournal = document.querySelector('#slot-journal-at, #slot-journal, .journal-widget');
-      if (canvasJournal && typeof canvasJournal.scrollIntoView === 'function') {
-        canvasJournal.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    });
-  }
 }
 
 function mountJournalFull(slotEl, props) {
@@ -526,7 +545,6 @@ function mountJournalFull(slotEl, props) {
     '</div>' +
 
     '<!-- Quick-Jump Chromatic Section Tags -->' +
-    '<div class="jf-sec-lbl">Jump to Canvas Section</div>' +
     '<div class="jf-section-pills" id="jf-section-pills-wrap">';
 
   for (var i = 0; i < status.items.length; i++) {
@@ -574,9 +592,8 @@ function mountJournalFull(slotEl, props) {
 
   html += '<!-- Companion Actions -->' +
     '<div class="jf-actions">' +
-      '<button type="button" class="jf-btn jf-btn-primary" data-jf-action="focus-canvas">🔍 Focus Full Journal on Canvas</button>' +
       '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary">📋 Copy Day Log Summary</button>' +
-      '<button type="button" class="jf-btn jf-btn-finish" data-jf-action="finish-mission" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:1px solid #34d399; font-weight:800; margin-top:4px;">🏁 Finish Trip · View Debrief</button>' +
+      '<button type="button" class="jf-btn jf-btn-finish" data-jf-action="finish-mission" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:1px solid #34d399; font-weight:800; margin-top:4px;">🏁 Finish Trip</button>' +
     '</div>' +
     '</div>';
 
@@ -609,20 +626,7 @@ function mountJournalFull(slotEl, props) {
     });
   }
 
-  // Focus Main Widget on Canvas
   if (slotEl.querySelector) {
-    var focusBtn = slotEl.querySelector('[data-jf-action="focus-canvas"]');
-    if (focusBtn && focusBtn.addEventListener) {
-      focusBtn.addEventListener('click', function () {
-        var canvasEl = document.querySelector('#slot-journal-at, [data-widget="Journal"], .jw-panel');
-        if (canvasEl) {
-          canvasEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          canvasEl.style.boxShadow = '0 0 35px rgba(6, 182, 212, 0.6)';
-          setTimeout(function () { canvasEl.style.boxShadow = ''; }, 1200);
-        }
-      });
-    }
-
     // Copy Day Summary to Clipboard
     var copyBtn = slotEl.querySelector('[data-jf-action="copy-day-summary"]');
     if (copyBtn && copyBtn.addEventListener) {
@@ -706,6 +710,58 @@ if (typeof window !== 'undefined') {
       mount: mountJournalFull,
       unmount: unmountJournalFull
     });
+  }
+
+  // Trip-details bridge: register the 'journal' panel with the right
+  // inspector so HistoryPanel / LastAdventureWidget / JournalWidget can
+  // mount this canonical widget as the trip-details view via
+  // mountPanel('journal', { mode: 'summary', readOnly: true, trip }).
+  // Mirrors the WidgetRegistry FullWidget bridge (_isBridge) so
+  // globalShowPanel mounts it in the rail instead of the modal path.
+  //
+  // Load-order: this module evaluates as a hoisted ESM import BEFORE
+  // InspectorSlot.mjs's body sets window.globalRightInspector in the same
+  // <script type="module"> block, so an immediate guarded call would be
+  // silently dropped (mountPanel('journal') → "panel not registered").
+  // Follow the canonical pending-queue pattern (WidgetPanel.mjs /
+  // CelestialOutlookPanel.mjs): try registerIfReady immediately, otherwise
+  // enqueue {id, loader} on window.__pendingRegistrations, which
+  // InspectorSlot drains at the end of its own module evaluation.
+  function _journalPanelLoader() {
+    return {
+      _isBridge: true,
+      mount: function (slotEl, props) { mountJournalFull(slotEl, props || {}); },
+      unmount: function (slotEl) { unmountJournalFull(slotEl); },
+      refresh: function (slotEl, props) { mountJournalFull(slotEl, props || {}); }
+    };
+  }
+  function _journalTryRegister() {
+    if (window.globalRightInspector &&
+        typeof window.globalRightInspector.registerIfReady === 'function') {
+      window.globalRightInspector.registerIfReady('journal', _journalPanelLoader);
+      return true;
+    }
+    window.__pendingRegistrations = window.__pendingRegistrations || [];
+    var _jExists = false;
+    for (var _ji = 0; _ji < window.__pendingRegistrations.length; _ji++) {
+      if (window.__pendingRegistrations[_ji] && window.__pendingRegistrations[_ji].id === 'journal') {
+        _jExists = true;
+        break;
+      }
+    }
+    if (!_jExists) {
+      window.__pendingRegistrations.push({ id: 'journal', loader: _journalPanelLoader });
+    }
+    return true;
+  }
+  _journalTryRegister();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _journalTryRegister);
+    } else if (window.globalRightInspector &&
+               typeof window.globalRightInspector.registerIfReady === 'function') {
+      _journalTryRegister();
+    }
   }
 }
 

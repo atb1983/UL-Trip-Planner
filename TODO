@@ -1,29 +1,35 @@
 ⚖️ Item Weight 
-  - <button type="button" class="gwp-close" data-gp-weight-cancel="" aria-label="Close">✕</button> it should fit to content, and it is pushed downards, see agents.md how to fix it 
-  - if the user types a number the the weight should change, not just with the slider
-  - add some fine tune -10gr  and + 10 buttons side by side 
+  - [DONE] gwp-close button: flex-shrink:0, font-family:inherit, line-height:1
+  - [DONE] number input: onChange handler syncs weight picker on slider change
+  - [DONE] fine-tune -10gr / +10 buttons added side by side
+  - [DONE] weight override lookup applied in _buildItems for missing-item rows
+  - [DONE] weight cell tagged with data-gp-wt-name/data-gp-wt for picker wiring
+  - [DONE] _setWeightPopoverValue calls _weightPickerApi.setValue(v) for live sync
+  - [DONE] item weight edit works with not-in-closet items (weight cell wired)
+  - [DONE] sub categories tint via CSS sibling selectors (gp-ls-* ~ .gp-info .gp-sub)
 
-- item weight edit should work with not in closet items, same as with the ... button
-sub categories have their own tint. but it is not showing here gp-sub
-
-
-- gear pack weather brefing, is good but we need to justify why we are showing it. and it is to say to the user that we calculated his clothing based on the minimun temperature x and the maximun temeprature y. (add icons) and that is why also recommend ....  on the mockup we have some text   Packing Advisory · Min temp -4°C triggers sub-zero rules: 2 items auto-flagged for overnight warmth & rain protection. 
-also wweather briefing needs some icons and color grading
-
-
-- remove <div style="display:flex; align-items:center; gap:8px;"><button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">✏️ Edit Pack</button><span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span></div>
-
-- the gear pack  (not editable/summary) should fit in 1 column 
-
+- [DONE] gear pack weather briefing: Packing Advisory with rule-specific justification + weather icons
+- [DONE] removed inline styles from summary card Edit Pack/Packed section → canonical .gp-summary-actions classes
+- [DONE] gear pack summary fits in 1 column: responsive grid (4→2→1 cols), canonical CSS classes, no inline styles
 
 LOGIC TUNER 
-  it looks like a modal inside of another modal,  see mockup can you do a 1:1 migration ?
+  - [DONE] title renamed to "Swap Item" (was "LOGIC TUNER")
+  - [DONE] delta column added to alternatives table (sortable)
+  - [DONE] range derived from weather briefing instead of "Unknown Range"
+  - [DONE] removed inline onclick edit pencil spans (3 instances)
+  - modal-in-modal migration: still pending (complex, see mockup)
 
-  the title shoudld be renamed to Swap Item
-  - delta is missing (see mockup)
-  - Tune Gear Suggestion we need to have a range that comes from teh gear pack (based on the weather). do not just show 🌡️ Unknown Range 
+- [DONE] remove inline onclick edit pencil span: DONE (removed from logicTunerModal.html)
 
-  
--  remove <span class="ltm-block-edit ltm-pencil-icon" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editGearElement(document.getElementById('tuner-current-item').textContent,event)}" title="Edit current item" role="button" tabindex="0" aria-label="Edit current item" style="display: inline-block;">✏️</span>
+- [DONE] timer counter shows working when trip starts: added live setInterval updating every second, cleared on unmount. Added test for active deployment state.
 
--if the user starts teh trip teh --:--:-- sould show the counter working
+- [DONE] demo API key button → direct to config panel: added API key config link to Scenario B "Weather data unavailable" banner
+
+- [DONE] pref-quick-jump buttons vertical alignment: changed condensed .pref-chip from inline-flex to flex, added align-items:center
+- [DONE] pref-chevron vertical centering: ensured align-self:center on .pref-chevron
+
+- [DONE] pref-tile-actions: replaced inline footer text with subtle .pref-demo-badge (🌀 Demo)
+
+- [DONE] Restore defaults button no longer pushed down: added margin:0 to .pref-btn to neutralize legacy button { margin-top: 25px }
+
+- [DONE] journal widget shows summary mode when outside ActiveTrip: defaults to {mode:'summary', readOnly:true} when no ActiveTrip context detected

@@ -86,7 +86,7 @@
     _cssInjected = true;
     var css =
       '.sf-panel { font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;padding:12px; }' +
-      '.sf-card { background:var(--glass-strong,rgba(7,10,19,0.75));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-lg,16px);padding:14px 16px;box-shadow:var(--shadow-card,0 8px 32px rgba(0,0,0,0.3));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px); }' +
+      '.sf-card { background:rgba(31,42,68,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius-lg,16px);padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px); }' +
       '.sf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }' +
       '.sf-head-l { display:flex;align-items:center;gap:8px; }' +
       '.sf-head-icon { font-size:16px; }' +
@@ -227,15 +227,18 @@
         '</div>';
     }
 
-    var dist = draft.distance || draft.tripDistance || '--';
-    var ascent = draft.ascent || draft.tripAscent || '--';
-    var duration = draft.duration || draft.tripDays || '--';
+    var dist = draft.distance || draft.tripDistance || (typeof draft.todayDist === 'number' ? draft.todayDist : null) || '--';
+    var ascent = draft.ascent || draft.tripAscent || draft.elevationGain || (typeof draft.todayAscent === 'number' ? draft.todayAscent : null) || '--';
+    // durationDays is the canonical draft key (ActiveTripView uses it for
+    // hero stats + debrief); duration/tripDays are legacy aliases.
+    var duration = draft.duration || draft.tripDays || draft.durationDays || '--';
     var distStr = typeof dist === 'number' ? dist.toFixed(1) + ' km' : dist;
     var ascStr = typeof ascent === 'number' ? '+' + ascent + ' m' : ascent;
     var durStr = typeof duration === 'number' ? duration + ' days' : duration;
     var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + ' nights' : '--';
     var pace = typeof dist === 'number' && typeof duration === 'number' && duration > 0 ?
       (dist / (duration * 6)).toFixed(1) + ' km/h' : '--'; // rough: ~6h hiking per day
+    var water = draft.waterConsumed || draft.waterLiters || '--';
     var state = _getTripState();
 
     return '<div class="sf-card">' +
@@ -255,11 +258,11 @@
         '</div>' +
 
         '<div class="sf-row"><span class="k">⛰️ Total ascent</span><span class="v">' + _esc(ascStr) + '</span></div>' +
-        '<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">' + _esc(ascStr) + '</span></div>' +
+        '<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">--</span></div>' +
         '<div class="sf-row"><span class="k">⏱ Duration</span><span class="v">' + _esc(durStr) + '</span></div>' +
         '<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>' +
         '<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>' +
-        '<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">--</span></div>' +
+        '<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">' + _esc(water) + '</span></div>' +
       '</div>';
   }
 
@@ -379,7 +382,10 @@
     _injectCSS();
 
     var draft = props.draft || _getDraft();
-    var gearList = _getGearList();
+    // Real per-trip gear: the trip's own packed list (totalList) when the
+    // draft carries it, else the user's full gear closet.
+    var gearList = (draft && Array.isArray(draft.totalList) && draft.totalList.length)
+      ? draft.totalList : _getGearList();
     var sc = _getScore(draft);
 
     var scoreHtml = _buildScoreRingHtml(sc);

@@ -29,6 +29,17 @@
 .hist-bar-fill { height:100%; background:var(--accent,#06b6d4); border-radius:999px; }
 .hist-bar-val { font-weight:700; color:var(--text-primary,#f8fafc); }
 
+/* ── Condensed drawer digest hint (count only — no trip rows) ── */
+.hist-drawer-hint {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 11px;
+  background: rgba(6,182,212,0.05);
+  border: 1px dashed rgba(6,182,212,0.25);
+  border-radius: 10px;
+}
+.hist-drawer-hint-ico { font-size: 13px; flex-shrink: 0; }
+.hist-drawer-hint-txt { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
+
 /* ── Mini list (flex column) ──────────────────────────────────── */
 .hist-mini-list { display:flex; flex-direction:column; gap:8px; }
 
@@ -69,38 +80,143 @@
 .hist-chips-val--success { color:var(--success,#10b981); }
 
 /* ── Full view toolbar ─────────────────────────────────────────── */
-.hist-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); padding-bottom:12px; }
+/* NOTE: no overflow-x on the toolbar — a non-visible overflow computes
+   overflow-y:auto too and CLIPS the ⋯ popover (it extends below the
+   toolbar's box). The search field shrinks instead (min-width 180px). */
+.hist-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:nowrap; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); padding-bottom:12px; }
 .hist-search-wrap { position:relative; flex:1; min-width:180px; }
 .hist-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text-tertiary,#64748b); pointer-events:none; z-index:1; }
 /* Toolbar children share one height + stay vertically centered
-   (search input, grid/table toggle, and ⋯ overflow button all 40px). */
-.hist-toolbar .search-input-canonical { height:40px; padding:0 40px 0 36px; box-sizing:border-box; }
-.hist-toolbar .panel-view-toggle { height:40px; box-sizing:border-box; align-items:center; }
+   (search input and ⋯ overflow button both 40px). margin:0 neutralizes
+   the legacy `_forms.css` `input { margin-top:10px }` leak that pushed
+   the search field down inside its wrapper, breaking the row alignment. */
+.hist-toolbar .search-input-canonical { height:40px; margin:0; padding:0 40px 0 36px; box-sizing:border-box; }
 .hist-toolbar .panel-overflow-btn { height:40px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; }
 
 /* ── Overflow menu in toolbar — uses canonical .panel-overflow-* from _panel-primitives.css ── */
 .hist-toolbar .panel-overflow-wrap { flex-shrink:0; }
+/* Popover must paint above the grid cards below the toolbar, and on short
+   viewports it scrolls internally instead of having its last section
+   (View / Group) clipped by the scrollable .rail-sheet-body ancestor. */
+.hist-toolbar .panel-overflow-popover { z-index: 40; max-height: min(480px, 60vh); overflow-y: auto; }
 
 /* ── Year filter chips ─────────────────────────────────────────── */
 .hist-filters { display:flex; flex-direction:row; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:2px 2px 8px; align-items:center; }
-.hist-filter-btn { height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--border-mockup,rgba(255,255,255,0.10)); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap; flex-shrink:0; transition:border-color .15s ease,background .15s ease,color .15s ease; }
+.hist-filter-btn {
+  height:32px; padding:0 14px; border-radius:999px;
+  /* margin:0 + width:auto — neutralize the legacy unscoped `_forms.css`
+     `button { margin-top:25px }` + `input, select, button { width:100% }`
+     leaks: chips were pushed 25px low in the filter row and stretched
+     full-width instead of fitting their label (AGENTS.md §5.2). */
+  margin:0; width:auto; box-sizing:border-box;
+  border:1px solid var(--border-mockup,rgba(255,255,255,0.10)); background:rgba(255,255,255,0.04);
+  color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit;
+  cursor:pointer; white-space:nowrap; flex-shrink:0;
+  transition:border-color .15s ease,background .15s ease,color .15s ease;
+}
 .hist-filter-btn:hover { border-color:rgba(6,182,212,0.35); color:var(--text-primary,#f8fafc); }
 .hist-filter-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }
 
-/* ── Grid view cards ───────────────────────────────────────────── */
-.hist-grid-cont { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
-.hist-card { background:var(--surface-card,rgba(255,255,255,0.03)); border:1px solid var(--border-mockup,rgba(255,255,255,0.08)); border-radius:var(--radius-md,12px); padding:14px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; transition:all 0.15s; }
-.hist-card:hover { border-color:rgba(6,182,212,0.4); }
-.hist-card-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
-.hist-card-date { width:40px; height:40px; border-radius:var(--radius-sm,10px); display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.25); flex-shrink:0; }
-.hist-card-date-day { font-size:14px; font-weight:800; color:var(--text-primary,#f8fafc); line-height:1; }
-.hist-card-date-mon { font-size:9px; color:var(--accent,#06b6d4); text-transform:uppercase; }
-.hist-card-info { flex:1; min-width:0; }
-.hist-card-title { font-family:'Outfit',sans-serif; font-weight:800; font-size:14px; color:var(--text-primary,#f8fafc); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hist-card-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hist-card-footer { display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05)); font-size:11px; }
-.hist-card-stats { font-weight:700; color:var(--accent,#06b6d4); }
-.hist-card-cta { font-size:10px; color:var(--success,#10b981); font-weight:700; }
+/* ── Grid view cards (reskinned: cover band + stat tiles + CTA) ── */
+.hist-grid-cont { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px; }
+.hist-card {
+  background: var(--surface-card, rgba(255,255,255,0.03));
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-md, 14px);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  cursor: pointer;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.hist-card:hover {
+  border-color: rgba(6,182,212,0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.35), 0 0 0 1px rgba(6,182,212,0.12), 0 0 22px rgba(6,182,212,0.10);
+}
+.hist-card:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* Cover band — photo background when available, accent gradient otherwise */
+.hist-card-cover {
+  position: relative; height: 78px; flex-shrink: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 10px 12px 0;
+  background:
+    radial-gradient(120% 160% at 10% 0%, rgba(6,182,212,0.28) 0%, transparent 55%),
+    radial-gradient(140% 180% at 95% 110%, rgba(168,85,247,0.18) 0%, transparent 55%),
+    linear-gradient(160deg, rgba(15,23,42,0.9), rgba(2,6,23,0.96));
+  background-size: cover; background-position: center;
+}
+.hist-card-cover-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(2,6,23,0.10) 0%, rgba(2,6,23,0.55) 100%);
+  pointer-events: none;
+}
+.hist-card-cover-emoji {
+  font-size: 30px; line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.5));
+  position: relative;
+}
+.hist-card-cover-year {
+  position: relative;
+  font-size: 9.5px; font-weight: 800; font-family: var(--font-mono, monospace);
+  color: #a5f3fc; background: rgba(8,47,73,0.75);
+  border: 1px solid rgba(34,211,238,0.35);
+  padding: 2px 8px; border-radius: 999px;
+  letter-spacing: 0.4px;
+}
+/* Date tile overlaps the cover edge into the body */
+.hist-card-date {
+  position: absolute; left: 12px; bottom: -14px; z-index: 2;
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #0f172a; border: 1px solid rgba(6,182,212,0.35);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  flex-shrink: 0;
+}
+.hist-card-date-day { font-size: 14px; font-weight: 800; color: #f8fafc; line-height: 1; font-family: 'Outfit', sans-serif; }
+.hist-card-date-mon { font-size: 9px; color: var(--accent, #06b6d4); text-transform: uppercase; font-weight: 700; letter-spacing: 0.4px; }
+
+/* Year-group headers — full-width rows inside the card grid. Hidden by
+   default (flat grid); shown when "Group by year" is on. */
+.hist-group-head {
+  grid-column: 1 / -1;
+  display: none;
+  align-items: baseline;
+  gap: 8px;
+  padding: 16px 2px 2px;
+}
+.hist-grouping-on .hist-group-head { display: flex; }
+.hist-group-head:first-child { padding-top: 2px; }
+.hgh-year { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); letter-spacing: 0.2px; }
+.hgh-count { font-size: 10px; font-weight: 700; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Body — title + location/crew sub */
+.hist-card-body { padding: 20px 14px 8px; }
+.hist-card-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14.5px; color: var(--text-primary, #f8fafc); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-card-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Stat tiles — km / elevation / duration. auto-fit so trips with fewer
+   stats still fill the row evenly (1 tile = full width, 2 = half each). */
+.hist-card-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; padding: 0 14px 12px; }
+.hist-card-tile {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 8px; padding: 6px 4px;
+  min-width: 0; min-height: 30px;
+}
+.hist-card-tile--full { grid-column: 1 / -1; }
+.hct-ico { font-size: 11px; flex-shrink: 0; }
+.hct-val { font-size: 10.5px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Footer — status + details CTA */
+.hist-card-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.05)); font-size: 11px; margin-top: auto; }
+.hist-card-status { font-size: 10px; font-weight: 700; color: var(--success, #10b981); }
+.hist-card-cta {
+  font-size: 10.5px; font-weight: 800; color: var(--accent, #06b6d4);
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: color .15s ease, gap .15s ease;
+}
+.hist-card:hover .hist-card-cta { color: #67e8f9; gap: 7px; }
 
 /* ── Table view ────────────────────────────────────────────────── */
 .hist-table-wrap { width:100%; overflow-x:auto; }
@@ -162,6 +278,15 @@
 .hist-root:not(.fullscreen) .sheet-full-only,
 .rail-sheet-panel:not(.fullscreen) .hist-root .sheet-full-only { display: none !important; }
 
+/* User request: the year-filter chips (All Time / year) belong to the
+   FULL view ONLY — they must never render in the condensed drawer, even
+   if a parent's display state ever leaks. Belt-and-suspenders: the chips
+   row is hidden at its own level unless a rail-sheet wrapper/panel is
+   actually fullscreen (display:flex restores the .hist-filters row). */
+.hist-root #hist-cat-chips { display: none !important; }
+.rail-sheet-wrapper.fullscreen .hist-root #hist-cat-chips,
+.rail-sheet-panel.fullscreen .hist-root #hist-cat-chips { display: flex !important; }
+
 /* When the rail-sheet-wrapper enters fullscreen mode:
    - Hide the condensed view
    - Show the full view content */
@@ -169,6 +294,14 @@
 .rail-sheet-panel.fullscreen .hist-root .sheet-condensed { display: none !important; }
 .rail-sheet-wrapper.fullscreen .hist-root .sheet-full-only,
 .rail-sheet-panel.fullscreen .hist-root .sheet-full-only { display: block !important; }
+
+/* ── Journal trip-details sub-panel ──────────────────────────────
+   HistoryPanel opens trip details via openSubPanel('journal') so the
+   history sheet stays open beneath. The sub-panel provides the header
+   chrome — hide the widget's own drawer header (title + header actions)
+   and let the widget own the body spacing. */
+#shell-inspector .insp-subpanel-overlay[data-subpanel="journal"] .insp-subpanel-body { padding: 0; }
+#shell-inspector .insp-subpanel-overlay[data-subpanel="journal"] .journal-full-widget .drawer-chrome-head { display: none; }
 
 /* ── Chip active state (wired by JS) ───────────────────────────── */
 .hist-chip-active { background:rgba(6,182,212,0.18) !important; border-color:rgba(6,182,212,0.4) !important; color:var(--accent,#06b6d4) !important; }

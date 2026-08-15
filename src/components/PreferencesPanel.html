@@ -922,8 +922,8 @@
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
     else if (isDependencyBlocked) footerHtml = dependencyHtml;
-    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.running" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
-    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.keyMissing" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
+     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" data-i18n="preferences.plugins.demoMode.running" title="Running in Demo Mode">🌀 Demo</div>`;
+     else if (isKeyMissing) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" data-i18n="preferences.plugins.demoMode.keyMissing" title="Key missing — falls back to Demo Mode">🌀 Demo</div>`;
     // Visual states (Phase 13.7):
     //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
@@ -937,9 +937,7 @@
     // which keeps the footer at the same position across every tile in a grid
     // row regardless of how much body content each tile has. The whole-tile
     // chevron nav replaced the old Configure button.
-    const actionsHtml = '<div class="pref-tile-actions">'
-      + (footerHtml || '')
-      + '</div>';
+    const actionsHtml = footerHtml ? '<div class="pref-tile-actions">' + footerHtml + '</div>' : '';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       // Dev-only extensions (Scenario Mocking) show the purple DEV badge
@@ -4087,6 +4085,7 @@
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
         .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
+        .pref-demo-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #fcd34d; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); border-radius: 999px; padding: 2px 6px; white-space: nowrap; }
         /* Bottom action row (status text + Configure) — pinned to the tile
            bottom so the Configure button aligns across a grid row. */
         .pref-tile-actions {
@@ -4731,15 +4730,19 @@
         .pref-chip.is-pro-locked .pref-chip-count { background: rgba(245,158,11,0.18); color: #f59e0b; }
         /* Quick-jump pills adopt the condensed API-card language (TODO list):
            full-width vertical rows, count pushed right. */
-        .pref-condensed .pref-chip {
-          width: 100%;
-          gap: 10px;
-          padding: 11px 12px;
-          border-radius: var(--radius, 12px);
-          background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
-          border: 1px solid rgba(255,255,255,0.08);
-          font-size: 11px;
-        }
+         .pref-condensed .pref-chip {
+           display: flex;
+           align-items: center;
+           width: 100%;
+           gap: 10px;
+           padding: 11px 12px;
+           border-radius: var(--radius, 12px);
+           background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+           border: 1px solid rgba(255,255,255,0.08);
+           font-size: 11px;
+         }
+         .pref-condensed .pref-quick-jump-track { align-items: start; }
+         .pref-chevron { align-self: center; }
         /* Consolidated API-Keys entry: amber attention while keys are missing. */
         .pref-chip.pref-chip--warn {
           border-color: rgba(245,158,11,0.38);
@@ -4908,6 +4911,7 @@
           justify-content: center;
           width: fit-content;
           max-width: 100%;
+          margin: 0;
         }
 
         .pref-btn-ghost {
@@ -5738,6 +5742,7 @@
           flex: 0 0 auto;
           width: fit-content;
           max-width: 100%;
+          margin: 0; /* neutralize legacy button { margin-top: 25px } */
           white-space: nowrap;
         }
 

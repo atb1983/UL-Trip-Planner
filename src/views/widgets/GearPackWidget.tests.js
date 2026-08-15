@@ -750,14 +750,21 @@ async function runTests() {
       'worn hint reflects the item weightType');
 
     // Click the checkbox → the real closet item is added to the pack + checked.
+    // The owned-match row carries data-gp-cb-pack (uniform checkbox); the mock
+    // models that traversal: closest('[data-gp-cb]') returns null, so the
+    // handler falls to [data-gp-cb-pack] → closest('[data-gp-missing]').
     const card = slot._card;
     const cbTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-cb]') {
+        if (sel === '[data-gp-cb]') return null;
+        if (sel === '[data-gp-cb-pack]') {
           return {
             getAttribute: function () { return null; },
+            closest: function (s2) {
+              if (s2 === '[data-gp-missing]') return { getAttribute: function () { return 'adidas t shirt blue'; } };
+              return null;
+            },
             click: function () {
-              // Simulate the checkbox toggle path
               var state = { 'adidas t shirt blue': true };
               sb.storage['td_gear_checklist'] = JSON.stringify(state);
               mountGearPackWidget(slot);
@@ -772,30 +779,6 @@ async function runTests() {
       'packed item renders as a real row');
     t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
       'packed item is checked');
-
-    // The user's central interaction: TAPPING THE CHECKBOX packs the item.
-    // The owned-match row uses data-gp-cb (standard checkbox).
-    const recCbTarget = {
-      closest: function (sel) {
-        if (sel === '[data-gp-cb]') {
-          return {
-            getAttribute: function () { return null; },
-            closest: function () { return { getAttribute: function () { return 'adidas t shirt blue'; } }; },
-            click: function () {
-              var state = { 'adidas t shirt blue': true };
-              sb.storage['td_gear_checklist'] = JSON.stringify(state);
-              mountGearPackWidget(slot);
-            }
-          };
-        }
-        return null;
-      },
-    };
-    card.fire('click', { target: recCbTarget });
-    t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
-      'tapping the rec-row CHECKBOX packs the item (bubbles to the row action)');
-    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
-      'cb-packed item renders green-checked');
   });
 
   await tester.group('NOT IN CLOSET rows can be packed directly (speed path, ghost item)', (t) => {
@@ -889,6 +872,10 @@ async function runTests() {
         if (sel === '[data-gp-cb-pack]') {
           return {
             getAttribute: function () { return null; },
+            closest: function (s2) {
+              if (s2 === '[data-gp-missing]') return { getAttribute: function () { return 'Hiking Pants / Shorts'; } };
+              return null;
+            },
             click: function () {
               // Simulate the checkbox toggle path for missing items
               var state = { 'Hiking Pants / Shorts': true };
@@ -1975,8 +1962,8 @@ async function runTests() {
       'row sub shows the subcategory WITHOUT the category prefix (emoji-suffixed token parsed)');
     t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
       'layer heuristic label no longer shown for an item with a subcategory');
-    t.assert(rowOf('adidas t shirt blue').indexOf('gp-sub" style="color:#38bdf8;"') !== -1,
-      'row sub caption carries the canonical Clothing category tint');
+    t.assert(rowOf('adidas t shirt blue').indexOf('gp-sub">') !== -1 && mjsSrc.indexOf('.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; }') !== -1,
+      'row sub caption carries the canonical subcategory tint via CSS sibling selector');
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     t.assert(rowOf('Puffy Jacket').indexOf('Insulation layer · Static') !== -1,
