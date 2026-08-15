@@ -1050,19 +1050,43 @@ function atWeatherWarningTitles() {
   }
 }
 
-// True when the user hasn't packed ANY gear item yet — warns on the
-// gear-confirm CTA (confirming is still allowed; the warning just asks the
-// user to review the checklist first). Mirrors GearPackWidget's packed
-// precedence: the live `td_gear_checklist` key wins, else the plan-time
-// `lastApiResult.packedItems` snapshot, else assume nothing is packed.
+// True when the user hasn't packed ANY of the CURRENT trip's gear items —
+// warns on the gear-confirm CTA (confirming is still allowed; the warning
+// just asks the user to review the checklist first). Deliberately mirrors
+// GearPackWidget's packedCount so the two confirm surfaces can never
+// disagree: packed = the live `td_gear_checklist` has a truthy entry for an
+// item that actually appears in the trip's gear list (`lastApiResult.
+// totalList`). A checklist that only contains names from a PREVIOUS trip
+// (stale keys) must NOT count as packed — that is what made the warning
+// vanish while the widget showed 0/N packed.
 function atGearNothingPacked() {
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+    var packed = null;
     if (raw !== null && raw !== undefined) {
-      var packed = JSON.parse(raw) || {};
-      if (Array.isArray(packed)) return packed.length === 0;
-      for (var k in packed) { if (packed[k]) return false; }
+      var parsed = JSON.parse(raw) || {};
+      if (Array.isArray(parsed)) {
+        var arrMap = {};
+        for (var ai = 0; ai < parsed.length; ai++) { if (parsed[ai]) arrMap[parsed[ai]] = true; }
+        packed = arrMap;
+      } else {
+        packed = parsed;
+      }
+    }
+    // Count against the CURRENT trip's list (same names GearPackWidget
+    // counts). A stale checklist with keys that don't match the trip's
+    // items must not suppress the warning.
+    var totalList = window.lastApiResult && window.lastApiResult.totalList;
+    if (totalList && Array.isArray(totalList) && totalList.length) {
+      for (var i = 0; i < totalList.length; i++) {
+        var nm = totalList[i] && (totalList[i]._name || totalList[i].name);
+        if (nm && packed && packed[nm] === true) return false;
+      }
       return true;
+    }
+    // No trip list to compare — fall back to raw checklist inspection.
+    if (packed) {
+      for (var k in packed) { if (packed[k]) return false; }
     }
   } catch (_) {}
   try {

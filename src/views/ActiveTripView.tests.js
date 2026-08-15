@@ -3717,6 +3717,22 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     && gearCta._title === 'Confirm gear packing',
     'items packed → gear CTA shows 🎒 without warning (got "' + gearIcoEl.textContent + '")');
 
+  // STALE checklist keys (left over from a previous trip) must NOT suppress
+  // the warning — only the CURRENT trip's items count (mirrors
+  // GearPackWidget's packedCount). Checklist packs 'Sleeping bag' but the
+  // trip's gear list is 'Tent' → nothing packed → warning stays.
+  sandbox.window.lastApiResult = { totalList: [{ _name: 'Tent', weight: 1000 }], packedItems: {} };
+  sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Sleeping bag': true }));
+  clickStep('gear');
+  tester.assert(gearIcoEl.textContent === '⚠️' && gearCta._classes['warn-amber'] === true
+    && /No gear items packed/.test(gearCta._title),
+    'stale checklist keys from a previous trip do NOT suppress the warning (got "' + gearIcoEl.textContent + '")');
+  // Same-trip item packed → warning clears.
+  sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true }));
+  clickStep('gear');
+  tester.assert(gearIcoEl.textContent === '🎒' && gearCta._classes['warn-amber'] !== true,
+    'current-trip item packed → warning clears (got "' + gearIcoEl.textContent + '")');
+
   // Gear already packed: no gear CTA on the gear step (deploy button shows).
   sandbox.window.atClearActiveTripState(); // also wipes the confirm key — re-seed below
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
