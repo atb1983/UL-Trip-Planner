@@ -2590,7 +2590,7 @@
         if (pill.classList.contains('active')) {
           // At-least-one-sub rule: never deselect the last active sub of a
           // selected main category.
-          if (parentActiveCount <= 1) return;
+          if (parentActiveCount < 2) return;
           const at = tokens.indexOf(token);
           if (at !== -1) tokens.splice(at, 1);
         } else {

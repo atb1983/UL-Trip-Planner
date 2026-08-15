@@ -63,7 +63,7 @@
         '<span class="mp-ico" aria-hidden="true">⛰️</span>' +
         '<span class="mp-v" data-bind="ov-mp-today-asc">--</span>' +
       '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-today-expand">' +
+      '<button type="button" class="ul-cta ul-cta--outline ov-open-link" id="ov-today-expand">' +
         'Open today\'s plan <span class="arw" aria-hidden="true">→</span>' +
       '</button>',
       'today-widget',

@@ -292,12 +292,13 @@ function _brBuildOverview(draft) {
     }
   }
 
-  // Fallback: intensity-based temps
-  if (maxTemp === '--' && draft) {
+  // Only use simulated demo weather when demo mode is explicitly enabled
+  var isDemo = typeof window !== 'undefined' && (window.__tdDemoMode || (window.localStorage && window.localStorage.getItem('td_demo_mode') === 'true'));
+  if (maxTemp === '--' && isDemo && draft) {
     var intensity = draft.intensity || 'mod';
-    if (intensity === 'low') { maxTemp = '18°C'; minTemp = '6°C'; condition = 'Partly cloudy'; feelsLike = '14°C'; windSpd = '32 km/h'; }
-    else if (intensity === 'high') { maxTemp = '10°C'; minTemp = '-2°C'; condition = 'Cloudy'; feelsLike = '3°C'; windSpd = '45 km/h'; }
-    else { maxTemp = '15°C'; minTemp = '4°C'; condition = 'Partly cloudy'; feelsLike = '12°C'; windSpd = '28 km/h'; }
+    if (intensity === 'low') { maxTemp = '18°C'; minTemp = '6°C'; condition = 'Partly cloudy (Demo)'; feelsLike = '14°C'; windSpd = '32 km/h'; }
+    else if (intensity === 'high') { maxTemp = '10°C'; minTemp = '-2°C'; condition = 'Cloudy (Demo)'; feelsLike = '3°C'; windSpd = '45 km/h'; }
+    else { maxTemp = '15°C'; minTemp = '4°C'; condition = 'Partly cloudy (Demo)'; feelsLike = '12°C'; windSpd = '28 km/h'; }
   }
 
   // Moon phase from start date

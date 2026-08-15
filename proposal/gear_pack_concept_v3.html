@@ -3230,7 +3230,7 @@
       var skinOutValEl = document.getElementById('skinOutVal' + suffix);
       if (skinOutValEl) skinOutValEl.textContent = formatKg(totalSkinOutG);
 
-      // Update Target Badge dynamically (UL Target <= 4.5kg BPW)
+      // Update Target Badge dynamically (UL Target at most 4.5kg BPW)
       var targetBadge = document.getElementById('targetBadge' + suffix) || scenarioEl.querySelector('.wr.target .wv');
       if (targetBadge) {
         var diffG = totalBaseG - 4500;

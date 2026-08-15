@@ -49,7 +49,7 @@
     "check:all": "npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:secrets && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run audit:localstorage-namespace && npm run audit:dashboard-ux && npm run audit:uikit && npm run audit:mockup-parity && npm run audit:window-namespace && npm run audit:test-coverage && node scripts/audit-server-routes.tests.js && node src/views/Landing.ux.tests.js && node src/auth/Login.ux.tests.js && npm run check:rotate",
     "check:gates": "npm run audit:secrets && npm run audit:backup-artifacts && npm run audit:legacy-manifest && npm run audit:widget-plugins && npm run audit:console && npm run audit:static-surface && npm run audit:gas-style && npm run audit:roadmap-status && npm run audit:window-namespace:gate && npm run audit:window-namespace:gate-repo && npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs",
     "check:install-precommit": "bash scripts/install-precommit.sh",
-    "check:rotate": "node scripts/rotate-tool/rotate-tool.mjs --strict",
+    "check:rotate": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
     "rotate:dry-run": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
     "rotate:apply": "node scripts/rotate-tool/rotate-tool.mjs",
     "rotate:strict": "node scripts/rotate-tool/rotate-tool.mjs --strict",

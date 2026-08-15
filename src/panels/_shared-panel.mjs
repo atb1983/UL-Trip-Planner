@@ -1127,6 +1127,76 @@
     if (location) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Location</span><span class="trip-detail-row-v">' + _esc(location) + '</span></p>');
     if (crew) rows.push('<p class="trip-detail-row"><span class="trip-detail-row-l">Crew</span><span class="trip-detail-row-v">' + _esc(crew) + '</span></p>');
     if (notes) rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">Notes</div><div class="trip-detail-notes-v">' + _esc(notes) + '</div></div>');
+
+    // Weather & conditions recap
+    var wx = trip.weather || trip.weatherConditions || trip.conditions;
+    if (wx) {
+      var wxStr = typeof wx === 'object'
+        ? ((wx.condition || wx.summary || '') + (wx.temp ? ' · ' + wx.temp : '') + (wx.wind ? ' · ' + wx.wind : ''))
+        : String(wx);
+      if (wxStr.trim()) {
+        rows.push('<div class="trip-detail-notes"><div class="trip-detail-notes-l">🌤️ Weather &amp; Conditions</div><div class="trip-detail-notes-v">' + _esc(wxStr) + '</div></div>');
+      }
+    }
+
+    // Packed Gear Section
+    var gearList = trip.packedGear || trip.gear || trip.gearList || trip.items;
+    if (Array.isArray(gearList) && gearList.length > 0) {
+      var gearHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">🎒 Packed Gear (' + gearList.length + ' items)</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
+      for (var gi = 0; gi < gearList.length; gi++) {
+        var gItem = gearList[gi];
+        var gName = typeof gItem === 'string' ? gItem : (gItem.name || gItem.item || 'Item');
+        var gWt = (gItem && typeof gItem === 'object' && (gItem.weight || gItem.weightG)) ? ' · ' + (gItem.weight || gItem.weightG) + 'g' : '';
+        var gCat = (gItem && typeof gItem === 'object' && gItem.category) ? ' [' + gItem.category + ']' : '';
+        gearHtml += '<span style="display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:11px;color:var(--text-primary,#f8fafc);">'
+          + _esc(gName + gWt + gCat) + '</span>';
+      }
+      gearHtml += '</div></div>';
+      rows.push(gearHtml);
+    }
+
+    // Journal & Field Notes Section
+    var journalEntries = trip.journal || trip.journalEntries || trip.logs || trip.entries;
+    if (Array.isArray(journalEntries) && journalEntries.length > 0) {
+      var jHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">📖 Journal &amp; Field Notes (' + journalEntries.length + ')</div>'
+        + '<div style="display:flex;flex-direction:column;gap:8px;">';
+      for (var ji = 0; ji < journalEntries.length; ji++) {
+        var jEntry = journalEntries[ji];
+        var jText = typeof jEntry === 'string' ? jEntry : (jEntry.text || jEntry.note || jEntry.content || jEntry.title || '');
+        var jMeta = (jEntry && typeof jEntry === 'object' && (jEntry.date || jEntry.time || jEntry.timestamp))
+          ? (jEntry.date || jEntry.time || new Date(jEntry.timestamp).toLocaleDateString())
+          : '';
+        var jMood = (jEntry && typeof jEntry === 'object' && jEntry.mood) ? jEntry.mood + ' ' : '';
+        jHtml += '<div style="padding:8px 10px;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.15);font-size:12px;color:var(--text-primary,#f8fafc);">'
+          + (jMeta ? '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);margin-bottom:2px;">' + _esc(jMood + jMeta) + '</div>' : '')
+          + '<div>' + _esc(jText) + '</div>'
+          + '</div>';
+      }
+      jHtml += '</div></div>';
+      rows.push(jHtml);
+    }
+
+    // Waypoints / Route details
+    var waypoints = trip.waypoints || trip.routeWaypoints;
+    if (Array.isArray(waypoints) && waypoints.length > 0) {
+      var wpHtml = '<div class="trip-detail-section" style="margin-top:14px;">'
+        + '<div class="trip-detail-notes-l" style="margin-bottom:8px;font-weight:700;color:var(--accent,#06b6d4);">📍 Route Waypoints (' + waypoints.length + ')</div>'
+        + '<div style="display:flex;flex-direction:column;gap:4px;">';
+      for (var wi = 0; wi < waypoints.length; wi++) {
+        var wp = waypoints[wi];
+        var wpName = typeof wp === 'string' ? wp : (wp.name || ('Waypoint ' + (wi + 1)));
+        var wpCoords = (wp && typeof wp.lat === 'number') ? ' (' + wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3) + ')' : '';
+        wpHtml += '<div style="font-size:11.5px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px;">'
+          + '<span style="color:var(--accent,#06b6d4);font-weight:800;">' + (wi + 1) + '.</span> '
+          + _esc(wpName + wpCoords) + '</div>';
+      }
+      wpHtml += '</div></div>';
+      rows.push(wpHtml);
+    }
+
     if (rows.length) {
       html += '<div class="trip-detail-body">' + rows.join('') + '</div>';
     }

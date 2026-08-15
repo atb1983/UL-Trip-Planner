@@ -37,6 +37,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Argument parsing — explicit, no shell-injection surface
@@ -47,7 +48,7 @@ function parseArgs(argv) {
   // requiring the user to pass --spec every time. Use COLOCATED path
   // resolution (relative to this script's directory) so the spec is
   // findable regardless of cwd.
-  const HARNESS_DIR = path.dirname(new URL(import.meta.url).pathname);
+  const HARNESS_DIR = path.dirname(fileURLToPath(import.meta.url));
   const args = { spec: path.join(HARNESS_DIR, 'edits.example.json'), dryRun: false, strict: false, verbose: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -124,7 +125,9 @@ function loadAndValidate(specPath) {
     // spec file's directory so `cp`ing scripts/rotate-tool/ to another
     // repo preserves path resolution.
     if (!path.isAbsolute(f.path)) {
-      f.path = path.resolve(specDir, f.path);
+      const fromSpec = path.resolve(specDir, f.path);
+      const fromCwd = path.resolve(process.cwd(), f.path);
+      f.path = fs.existsSync(fromSpec) ? fromSpec : fromCwd;
     }
     if (!Array.isArray(f.edits) || f.edits.length === 0) {
       console.error(`✗ spec.files[${i}] (${f.path}) must have a non-empty "edits" array`);
@@ -151,7 +154,9 @@ function loadAndValidate(specPath) {
   // works whether or not the run-from cwd is the project root.
   for (const f of spec.files) {
     if (typeof f.mirrorOf === 'string' && !path.isAbsolute(f.mirrorOf)) {
-      f.mirrorOf = path.resolve(specDir, f.mirrorOf);
+      const fromSpec = path.resolve(specDir, f.mirrorOf);
+      const fromCwd = path.resolve(process.cwd(), f.mirrorOf);
+      f.mirrorOf = fs.existsSync(fromSpec) ? fromSpec : fromCwd;
     }
   }
 
