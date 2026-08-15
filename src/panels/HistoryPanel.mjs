@@ -189,6 +189,82 @@ function _historyPanelTripFields(t, idx) {
   };
 }
 
+// ── Table header sort (user request: click any data header to sort) ──
+// Persisted under `td_hist_table_sort` as `"<col>|<dir>"` (col: date|name|
+// sub|stats; dir: asc|desc). Deliberately separate from the ⋯ menu's
+// `td_hist_sort` (grid ordering) so the two surfaces never fight.
+var HIST_TABLE_SORT_KEY = 'td_hist_table_sort';
+
+function _historyPanelTableSortKey() {
+  var raw = _tdsGet(HIST_TABLE_SORT_KEY, 'date|desc');
+  var parts = String(raw || '').split('|');
+  var col = parts[0];
+  if (col !== 'date' && col !== 'name' && col !== 'sub' && col !== 'stats') col = 'date';
+  return { col: col, dir: parts[1] === 'asc' ? 'asc' : 'desc' };
+}
+
+/** Sort trips for the table view; rows keep their ORIGINAL index so the
+ *  detail click (data-trip-idx → trips[idx]) stays correct after sorting. */
+function _historyPanelSortTrips(trips, col, dir) {
+  var dirMul = dir === 'asc' ? 1 : -1;
+  var idxd = [];
+  for (var si = 0; si < trips.length; si++) idxd.push({ trip: trips[si], idx: si });
+  function tsVal(t) {
+    var ts = t.endTs || t.startTs || t.date || t.timestamp || 0;
+    if (typeof ts !== 'number') {
+      ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
+    }
+    return ts * (ts > 1e11 ? 1 : 1000); // seconds → ms, same as the field extractor
+  }
+  idxd.sort(function (a, b) {
+    var cmp = 0;
+    if (col === 'date') {
+      cmp = (tsVal(a.trip) - tsVal(b.trip)) * dirMul;
+    } else if (col === 'name') {
+      cmp = String(a.trip.name || a.trip.locationName || 'Trip').toLowerCase()
+        .localeCompare(String(b.trip.name || b.trip.locationName || 'Trip').toLowerCase()) * dirMul;
+    } else if (col === 'sub') {
+      cmp = String(_historyPanelTripFields(a.trip).sub || '').toLowerCase()
+        .localeCompare(String(_historyPanelTripFields(b.trip).sub || '').toLowerCase()) * dirMul;
+    } else if (col === 'stats') {
+      var fa = _historyPanelTripFields(a.trip);
+      var fb = _historyPanelTripFields(b.trip);
+      cmp = ((fa.km !== null ? fa.km : -1) - (fb.km !== null ? fb.km : -1)) * dirMul;
+      if (cmp === 0) cmp = ((fa.elev !== null ? fa.elev : -1) - (fb.elev !== null ? fb.elev : -1)) * dirMul;
+      if (cmp === 0) cmp = ((fa.hrs !== null ? fa.hrs : -1) - (fb.hrs !== null ? fb.hrs : -1)) * dirMul;
+    }
+    if (cmp === 0) cmp = a.idx - b.idx; // stable tiebreak — keep original order
+    return cmp;
+  });
+  return idxd;
+}
+
+// ⋯ menu sort options (td_hist_sort) mapped to the shared sort machinery:
+// newest → date desc, oldest → date asc, A–Z → name asc, distance → stats desc.
+var OVERFLOW_SORT_COLS = {
+  'newest': ['date', 'desc'],
+  'oldest': ['date', 'asc'],
+  'az': ['name', 'asc'],
+  'dist': ['stats', 'desc'],
+};
+
+/** Apply the ⋯ menu's persisted sort (td_hist_sort) to a trip list. Pure,
+ *  idempotent; used by BOTH the mount (so the data-trip-idx click closure
+ *  matches the rendered order) and the body builder. */
+function _historyPanelApplyOverflowSort(trips) {
+  if (!Array.isArray(trips) || !trips.length) return trips;
+  var sortOrder = 'newest';
+  try { sortOrder = _tdsGet('td_hist_sort', 'newest'); } catch (_) {}
+  var os = OVERFLOW_SORT_COLS[sortOrder] || OVERFLOW_SORT_COLS.newest;
+  return _historyPanelSortTrips(trips, os[0], os[1]).map(function (r) { return r.trip; });
+}
+
+/** Sort indicator for a table header: ↕ idle, ▲/▼ on the active column. */
+function _historyPanelSortIndicator(col, activeCol, activeDir) {
+  if (col !== activeCol) return '<span class="hist-th-ind" aria-hidden="true">↕</span>';
+  return '<span class="hist-th-ind" aria-hidden="true">' + (activeDir === 'asc' ? '▲' : '▼') + '</span>';
+}
+
 /**
  * Read trips from TripLogsRepository (preferred), localStorage cache, or
  * rich sample trip logs fallback. Pure function without side effects.
@@ -259,8 +335,16 @@ function _openTripDetailSubpanel(tripObj) {
  * @param {object} [props]
  * @returns {string} HTML markup
  */
-function _historyPanelBuildBodyHtml(props) {
-  var trips = _historyPanelReadTrips();
+function _historyPanelBuildBodyHtml(props, trips) {
+  // Mount passes the already-sorted list (so data-trip-idx stays aligned
+  // with the click closure); standalone calls (getContent) sort here.
+  // Keep the original array too — table rows store original indices in
+  // data-trip-idx, so table lookups must use the unsorted array.
+  var allTrips = trips;
+  if (!Array.isArray(trips)) {
+    allTrips = _historyPanelReadTrips();
+    trips = _historyPanelApplyOverflowSort(allTrips);
+  }
   var stats = _historyPanelReadStats(trips);
   var years = _historyPanelReadYearBuckets(trips);
   var hasTrips = trips.length > 0;
@@ -422,22 +506,40 @@ function _historyPanelBuildBodyHtml(props) {
   }
   html += '</div>';
 
-  // Log Table View Container (hidden by default)
+  // Log Table View Container (hidden by default). Headers are sortable
+  // (user request): each data column is a full-cell button with an ↕/▲/▼
+  // indicator; the active column carries aria-sort. Sorting only affects
+  // the table — rows keep their original data-trip-idx for details.
+  var tSort = _historyPanelTableSortKey();
+  var tRows = _historyPanelSortTrips(trips, tSort.col, tSort.dir);
+  function thSortCell(col, label) {
+    var ariaSort = tSort.col === col ? (tSort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+    return '<th class="hist-th-sort" data-hist-sort="' + col + '" aria-sort="' + ariaSort + '">'
+      + '<button type="button" class="hist-th-btn" data-hist-sort="' + col + '">'
+      + label + ' ' + _historyPanelSortIndicator(col, tSort.col, tSort.dir)
+      + '</button></th>';
+  }
   html += '<div id="hist-view-table-container" class="hist-table-wrap" style="display:none;">'
     + '<table class="hist-table">'
     + '<thead>'
-    + '<tr><th>Date</th><th>Trip Name</th><th>Location / Sub</th><th>Stats</th><th class="hist-td-action">Action</th></tr>'
+    + '<tr>'
+    + thSortCell('date', 'Date')
+    + thSortCell('name', 'Trip Name')
+    + thSortCell('sub', 'Location / Sub')
+    + thSortCell('stats', 'Stats')
+    + '<th class="hist-td-action">Action</th>'
+    + '</tr>'
     + '</thead>'
     + '<tbody>';
-  for (var k = 0; k < trips.length; k++) {
-    var tr = _historyPanelTripFields(trips[k]);
-    var tyr = trips[k].date ? new Date(trips[k].date).getFullYear() : '2026';
-    html += '<tr class="trip-item-clickable" data-idx="' + k + '" data-trip-idx="' + k + '" data-year="' + tyr + '">'
+  for (var k = 0; k < tRows.length; k++) {
+    var tr = _historyPanelTripFields(tRows[k].trip);
+    var yrVal = _historyPanelTripFields(tRows[k].trip).year || '2026';
+    html += '<tr class="trip-item-clickable" data-idx="' + tRows[k].idx + '" data-trip-idx="' + tRows[k].idx + '" data-year="' + yrVal + '">'
       + '<td class="hist-td-date">' + _escH(tr.month + ' ' + tr.day) + '</td>'
       + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
       + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
       + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
-      + '<td class="hist-td-action"><button type="button" class="btn">Inspect</button></td>'
+      + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">Inspect</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
@@ -454,8 +556,14 @@ function _historyPanelBuildBodyHtml(props) {
  */
 function historyPanelMount(slotEl, props) {
   if (!slotEl) return;
-  var trips = _historyPanelReadTrips();
-  slotEl.innerHTML = _historyPanelBuildBodyHtml(props);
+  // Apply the ⋯ menu sort here TOO so the wireCardClicks closure (trips[idx]
+  // from data-trip-idx) matches the rendered, sorted order exactly.
+  // Keep the original array for table-row lookups: table rows preserve their
+  // ORIGINAL index in data-trip-idx, while grid cards use the overflow-sorted
+  // index.
+  var allTrips = _historyPanelReadTrips();
+  var trips = _historyPanelApplyOverflowSort(allTrips);
+  slotEl.innerHTML = _historyPanelBuildBodyHtml(props, trips);
 
   // Update sidebar badge — Phase 1 (reactive badge system): announce on
   // the app event bus; the rail subscribes to trips:changed and re-syncs.
@@ -523,6 +631,9 @@ function historyPanelMount(slotEl, props) {
   // removed by user request); _wireOverflowMenu applies the persisted view.
   _wireOverflowMenu(slotEl);
 
+  // ── Wire sortable table headers (user request) ─────────────────────
+  _wireTableSort(slotEl);
+
   // ── Wire item click → inspect trip detail ──────────────────────────
   // Explicit buttonSelector (NO [role="button"]): the cards carry
   // role="button" for a11y, and wireCardClicks' default excludes
@@ -531,8 +642,28 @@ function historyPanelMount(slotEl, props) {
   if (S && typeof S.wireCardClicks === 'function') {
     S.wireCardClicks(slotEl, '.trip-item-clickable', 'button, a, input, select, label', function (item) {
       var idx = parseInt(item.getAttribute('data-trip-idx'), 10);
-      if (!isNaN(idx) && trips[idx]) {
-        _openTripDetailSubpanel(trips[idx]);
+      if (!isNaN(idx)) {
+        var isTableRow = item.closest && item.closest('#hist-view-table-container');
+        var trip = isTableRow ? allTrips[idx] : trips[idx];
+        if (trip) _openTripDetailSubpanel(trip);
+      }
+    });
+  }
+
+  // Table Inspect buttons — the row itself opens details via wireCardClicks,
+  // but the button is a REAL control (excluded from the row handler by its
+  // buttonSelector) and was never wired — a dead button (user request).
+  // Each Inspect button carries its own data-trip-idx so the delegated
+  // handler is robust in every DOM shape.
+  var histTableWrap = slotEl.querySelector('#hist-view-table-container');
+  if (histTableWrap && typeof histTableWrap.addEventListener === 'function') {
+    histTableWrap.addEventListener('click', function (e) {
+      var t = e && e.target;
+      var b = t && t.tagName === 'BUTTON' ? t : (t && t.closest ? t.closest('button') : null);
+      if (!b) return;
+      var bidx = parseInt(b.getAttribute && b.getAttribute('data-trip-idx'), 10);
+      if (!isNaN(bidx) && allTrips[bidx]) {
+        _openTripDetailSubpanel(allTrips[bidx]);
       }
     });
   }
@@ -556,6 +687,29 @@ function _histSyncGroupHeaders(slotEl) {
     }
     h.style.display = visible ? '' : 'none';
   }
+}
+
+/** Sortable table headers — click a data column to sort (toggle direction
+ *  on repeat clicks), persist under HIST_TABLE_SORT_KEY, re-mount to apply
+ *  (mirrors the ⋯ overflow sort). Action column is intentionally inert. */
+function _wireTableSort(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var table = slotEl.querySelector('#hist-view-table-container .hist-table');
+  if (!table || typeof table.addEventListener !== 'function') return;
+  if (table.getAttribute('data-wired-table-sort') !== null) return;
+  table.setAttribute('data-wired-table-sort', '');
+  table.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-hist-sort]') : null;
+    if (!btn) return;
+    var col = btn.getAttribute('data-hist-sort');
+    if (col !== 'date' && col !== 'name' && col !== 'sub' && col !== 'stats') return;
+    var cur = _historyPanelTableSortKey();
+    var dir = cur.col === col ? (cur.dir === 'asc' ? 'desc' : 'asc') : (col === 'date' ? 'desc' : 'asc');
+    _tdsSet(HIST_TABLE_SORT_KEY, col + '|' + dir);
+    if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
+      historyPanelMount(slotEl, {});
+    }
+  });
 }
 
 /** Overflow menu (⋯) — view toggle, sort, group by year. */
@@ -607,7 +761,10 @@ function _wireOverflowMenu(slotEl) {
   });
 
   // ── Sort options ───────────────────────────────────────────────────
-  var sortBtns = popover.querySelectorAll('[id^="hist-sort-"]');
+  // Queried from slotEl (not popover) — same elements in the real DOM, and
+  // keeps the radio wiring testable in harnesses whose mock DOM flattens
+  // nesting.
+  var sortBtns = slotEl.querySelectorAll('[id^="hist-sort-"]');
   for (var si = 0; si < sortBtns.length; si++) {
     (function (sb) {
       sb.addEventListener('click', function (e) {
@@ -615,7 +772,8 @@ function _wireOverflowMenu(slotEl) {
         // Uncheck all
         for (var j = 0; j < sortBtns.length; j++) { sortBtns[j].setAttribute('aria-checked', 'false'); }
         sb.setAttribute('aria-checked', 'true');
-        var val = sb.id.replace('hist-sort-', '');
+        var val = (sb.getAttribute ? (sb.getAttribute('id') || sb.id) : sb.id) || '';
+        val = String(val).replace('hist-sort-', '');
         _tdsSet('td_hist_sort', val);
         // Close popover
         popover.setAttribute('hidden', '');
@@ -628,11 +786,13 @@ function _wireOverflowMenu(slotEl) {
     })(sortBtns[si]);
   }
 
-  // Set initial checked state
+  // Set initial checked state — EVERY option is set explicitly. The
+  // template hardcodes aria-checked="true" on Newest, so only touching the
+  // matched option left a second radio checked whenever a different sort
+  // was persisted (user report: the menu "allows selecting both").
   for (var sj = 0; sj < sortBtns.length; sj++) {
-    if (sortBtns[sj].id === 'hist-sort-' + sortOrder) {
-      sortBtns[sj].setAttribute('aria-checked', 'true');
-    }
+    var sbId = sortBtns[sj].getAttribute ? (sortBtns[sj].getAttribute('id') || sortBtns[sj].id) : sortBtns[sj].id;
+    sortBtns[sj].setAttribute('aria-checked', sbId === 'hist-sort-' + sortOrder ? 'true' : 'false');
   }
 
   // ── Group by year toggle (canonical .panel-overflow-toggle button) ─
@@ -651,14 +811,25 @@ function _wireOverflowMenu(slotEl) {
   }
 
   // ── View (Grid ⇄ Table) ───────────────────────────────────────────
-  var viewBtns = popover.querySelectorAll('[id^="hist-view-"]');
+  // NOTE: the prefix selector [id^="hist-view-"] ALSO matches the grid +
+  // table CONTAINERS (#hist-view-grid-container / #hist-view-table-
+  // container), which would attach the view handler to the containers and
+  // hide BOTH views when a button inside them is clicked (e.g. Inspect).
+  // Filter to the two exact view-button ids.
+  var viewBtns = [];
+  var viewCands = slotEl.querySelectorAll('[id^="hist-view-"]');
+  for (var vc = 0; vc < viewCands.length; vc++) {
+    var vcId = viewCands[vc].getAttribute ? (viewCands[vc].getAttribute('id') || viewCands[vc].id) : viewCands[vc].id;
+    if (vcId === 'hist-view-grid' || vcId === 'hist-view-table') viewBtns.push(viewCands[vc]);
+  }
   var applyView = function (view) {
     var grid = slotEl.querySelector('#hist-view-grid-container');
     var table = slotEl.querySelector('#hist-view-table-container');
     if (grid) grid.style.display = view === 'grid' ? '' : 'none';
     if (table) table.style.display = view === 'table' ? '' : 'none';
     for (var v = 0; v < viewBtns.length; v++) {
-      var isActive = viewBtns[v].id === 'hist-view-' + view;
+      var vbId = viewBtns[v].getAttribute ? (viewBtns[v].getAttribute('id') || viewBtns[v].id) : viewBtns[v].id;
+      var isActive = vbId === 'hist-view-' + view;
       viewBtns[v].setAttribute('aria-checked', isActive ? 'true' : 'false');
       if (isActive) viewBtns[v].classList.add('active');
       else viewBtns[v].classList.remove('active');
@@ -668,7 +839,8 @@ function _wireOverflowMenu(slotEl) {
     (function (vb) {
       vb.addEventListener('click', function (e) {
         e.stopPropagation();
-        var view = vb.id.replace('hist-view-', '');
+        var vbId = vb.getAttribute ? (vb.getAttribute('id') || vb.id) : vb.id;
+        var view = String(vbId || '').replace('hist-view-', '');
         _tdsSet('td_hist_view', view);
         applyView(view);
         popover.setAttribute('hidden', '');

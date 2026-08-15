@@ -4635,6 +4635,330 @@ tester.group('Group 38 — Brand new trip creation resets completed state to pre
   tester.assert(ls.getItem('is_mission_completed') === null, 'is_mission_completed cleared for new trip');
 });
 
+// ─── Group 40: AT-7 hero warning teaser ───────────────────────────────
+// The teaser was designed + styled + wired (atUpdateWarningTeaser /
+// atWireHeroWarnTeaser) but the markup was MISSING from AT_HERO_TEMPLATE —
+// both functions silently no-op'd forever, so advisories never surfaced in
+// the hero. Regression: the element + bindings exist, and hydration shows
+// it with the correct high/med counts (or hides it when nothing is flagged).
+tester.group('Group 40 — AT-7 hero warning teaser renders + hydrates (was missing from template)', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_HERO_TEMPLATE || '';
+  tester.assert(tpl.indexOf('at-ov-hero-warn') !== -1,
+    'hero template contains the warning teaser element (id=at-ov-hero-warn)');
+  tester.assert(tpl.indexOf('data-bind="at-ov-warn-title"') !== -1
+    && tpl.indexOf('data-bind="at-ov-warn-high"') !== -1
+    && tpl.indexOf('data-bind="at-ov-warn-med"') !== -1,
+    'teaser carries the title + high/med count bindings');
+
+  // Hydration: high-intensity winter draft → 2 high advisories → shown.
+  const binds = {};
+  const warnEl = {
+    style: { display: 'none' },
+    _hidden: true,
+    setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; if (k === 'aria-hidden') this._ariaHidden = v; },
+    removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-ov-hero-warn') return warnEl;
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb.atUpdateWarningTeaser(canvas, { intensity: 'high', startDate: '2026-01-10T06:00' });
+  tester.assert(warnEl.style.display === 'flex' && warnEl._hidden === false,
+    'advisories present → teaser shown (display flex, hidden removed)');
+  tester.assertEq(binds['at-ov-warn-high'], '2', 'high advisory count bound (got ' + JSON.stringify(binds['at-ov-warn-high']) + ')');
+  tester.assert(binds['at-ov-warn-title'] && String(binds['at-ov-warn-title']).length > 0,
+    'teaser title bound from the first advisory');
+
+  // No high/med advisories (low intensity, summer) → hidden.
+  const warnEl2 = {
+    style: { display: 'flex' },
+    _hidden: false,
+    setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; if (k === 'aria-hidden') this._ariaHidden = v; },
+    removeAttribute: function () {},
+  };
+  const canvas2 = {
+    querySelector: function (sel) {
+      if (sel === '#at-ov-hero-warn') return warnEl2;
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb.atUpdateWarningTeaser(canvas2, { intensity: 'low', startDate: '2026-07-10T06:00' });
+  tester.assert(warnEl2.style.display === 'none' && warnEl2._hidden === true,
+    'no high/med advisories → teaser hidden');
+});
+
+// ─── Group 39: tdTrailLaunched persists across reloads ───────────────
+tester.group('Group 39 — tdTrailLaunched persists: reload resumes on the Journal step', function () {
+  function makeReloadSandbox(seedTrailLaunched) {
+    const win = makeDefaultSandboxWindow();
+    win.globalShellMode = {
+      currentMode: 'designing', set: function () {}, check: function () { return 'designing'; },
+      onChange: function () { return function () {}; },
+    };
+    win.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+    if (seedTrailLaunched) win.localStorage.setItem('td_trail_launched', '1');
+    const sb = runOrchestratorInSandbox(win);
+    const shown = [];
+    sb.window.globalShowPanel = function (p) { shown.push(p); };
+    sb.window.globalActiveTripOnModeChange('deployed');
+    return { sb: sb, win: win, shown: shown };
+  }
+
+  // A live trip where the user already tapped LOG MY TRIP: confirm state is
+  // active AND td_trail_launched is persisted. A fresh module eval + mount
+  // (reload) must load the flag, resolve the Journal step, and open the
+  // journal panel — not silently revert to the Trail step.
+  const r1 = makeReloadSandbox(true);
+  tester.assertEq(r1.sb.window.atLoadTrailLaunched(), true,
+    'reload reads the persisted trail-launched flag');
+  tester.assertEq(r1.sb.tdTrailLaunched, true,
+    'reload loads tdTrailLaunched into the session var');
+  tester.assertEq(r1.sb.window.atResolveActiveStep(), 'trail',
+    'reload of a logged live trip resolves the Journal step');
+  tester.assert(r1.shown.indexOf('journal') !== -1,
+    'reload of a logged live trip opens the journal panel (got ' + JSON.stringify(r1.shown) + ')');
+  tester.assert(r1.shown.indexOf('activetrip') === -1,
+    'reload of a logged live trip does NOT open the activetrip panel');
+
+  // Control: live trip WITHOUT the flag → Trail step + activetrip panel.
+  const r2 = makeReloadSandbox(false);
+  tester.assertEq(r2.sb.window.atResolveActiveStep(), 'start',
+    'reload without the flag still resolves the Trail step');
+  tester.assert(r2.shown.indexOf('activetrip') !== -1 && r2.shown.indexOf('journal') === -1,
+    'reload without the flag opens the activetrip panel (got ' + JSON.stringify(r2.shown) + ')');
+
+  // LOG MY TRIP persists the flag; clearing it also unpersists.
+  r2.sb.window.atSetTrailLaunched(true);
+  tester.assertEq(r2.win.localStorage.getItem('td_trail_launched'), '1',
+    'atSetTrailLaunched(true) persists the flag');
+  tester.assertEq(r2.sb.tdTrailLaunched, true, 'atSetTrailLaunched(true) sets the session var');
+  r2.sb.window.atSetTrailLaunched(false);
+  tester.assertEq(r2.win.localStorage.getItem('td_trail_launched'), null,
+    'atSetTrailLaunched(false) clears the persisted flag');
+  tester.assertEq(r2.sb.tdTrailLaunched, false, 'atSetTrailLaunched(false) clears the session var');
+
+  // Teardown (finish/discard/reset) removes the flag — it must not leak
+  // into the next trip and make a fresh trip resume on Journal.
+  r1.win.localStorage.setItem('td_trail_launched', '1');
+  r1.sb.window.atClearActiveTripState(false);
+  tester.assertEq(r1.win.localStorage.getItem('td_trail_launched'), null,
+    'atClearActiveTripState removes the persisted flag');
+});
+
+// ─── Group 41: hero timer context label ───────────────────────────────
+// The .ha-timer-sub CSS + at-hero-timer-sub hydration existed but the sub
+// element was MISSING from AT_HERO_TEMPLATE — the hero countdown rendered
+// with no "Starts in" / "Elapsed since deploy" context. Regression: the
+// element + binding exist, and atHydrateHeroTimer populates it.
+tester.group('Group 41 — hero timer carries its context sublabel (was missing from template)', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_HERO_TEMPLATE || '';
+  tester.assert(tpl.indexOf('id="at-hero-timer-sub"') !== -1
+    && tpl.indexOf('data-bind="at-hero-timer-sub"') !== -1,
+    'hero template contains the timer context sublabel element');
+
+  // Hydration: active trip with a deploy timestamp → elapsed context.
+  const binds = {};
+  const mkBindEl = function (key) {
+    return { set textContent(v) { binds[key] = v; } };
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return mkBindEl(m[1]);
+      if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+      return null;
+    },
+  };
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  sb.window.localStorage.setItem('mission_deployed_at', String(Date.now() - 5400000)); // 1.5h ago
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sb.atHydrateHeroTimer(canvas);
+  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds['at-hero-timer'] || ''),
+    'active trip timer shows a countup (got "' + binds['at-hero-timer'] + '")');
+  tester.assert(String(binds['at-hero-timer-sub'] || '').toLowerCase().indexOf('elapsed') !== -1,
+    'active trip timer sublabel reads elapsed context (got "' + binds['at-hero-timer-sub'] + '")');
+
+  // Same reload-fallback fix for the day-dots timer card (atHydrateTimerCard
+  // also read only window.mission_deployed_at → '--:--:--' after reload).
+  const binds2 = {};
+  const cardCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-timer-card') return { style: {} };
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds2[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb.atHydrateTimerCard(cardCanvas, {});
+  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds2['ov-timer'] || ''),
+    'timer card shows a countup after reload (got "' + binds2['ov-timer'] + '")');
+  tester.assert(String(binds2['ov-timer-sub'] || '').toLowerCase().indexOf('elapsed') !== -1,
+    'timer card sublabel reads elapsed context (got "' + binds2['ov-timer-sub'] + '")');
+});
+
+// ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
+// finish → history → details) ───────────────────────────────────────────
+// End-to-end trip-data integrity (user request): every value written during
+// the trip must be stored correctly and retrievable afterwards — the
+// archived history entry must carry the trip name, real dates, weather
+// snapshot, gear list, and the per-day journal the user wrote (which used
+// to be wiped at finish). This is also the exportable/PDF-ready shape.
+tester.group('Group 42 — full data lifecycle: draft → weather → gear → journal → archive → history → details', function () {
+  const fs = require('fs');
+  const vm = require('vm');
+  const lsStore = {};
+  const ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  const sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  const sb = runOrchestratorInSandbox(sbWindow);
+
+  // 1. CREATE the trip (designer draft) + live mission result (weather etc.).
+  const draft = {
+    origin: 'Yosemite Valley', destination: 'Tuolumne Meadows', activity: 'Backpacking',
+    crew: 'solo', intensity: 'high', durationDays: 3, startDate: '2026-08-10T06:00',
+    distance: 42.5, elevationGain: 1800,
+    totalList: [
+      { name: 'Tent', category: 'Shelter', weight: 1800 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Stove', category: 'Cook', weight: 250 },
+    ],
+    links: [{ title: 'Park info', url: 'https://www.nps.gov/yose' }],
+  };
+  const missionResult = {
+    origin: 'Yosemite Valley', destination: 'Tuolumne Meadows', activity: 'Backpacking',
+    crew: 'solo', intensity: 'high', durationDays: 3, startDate: '2026-08-10T06:00',
+    score: 86,
+    totalList: draft.totalList,
+    weather: { current: { condition: 'Partly cloudy', temp: 18, lo: 6, wind: 12, rain: 15 } },
+  };
+  ls.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  sbWindow.lastApiResult = missionResult;
+  ls.setItem('lastApiResult', JSON.stringify(missionResult));
+
+  // 2. WEATHER step: confirm (persists weatherConfirmed).
+  sb.window.globalConfirmWeather();
+  var cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(cs.weatherConfirmed === true && cs.tripState === 'pre-deploy',
+    'weather confirm persists weatherConfirmed=true (step machine still pre-deploy)');
+
+  // 3. GEAR step: pack everything + confirm (persists checklist + packedComplete).
+  ls.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': true, 'Stove': true }));
+  sb.window.globalFinishPacking();
+  cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(cs.packedComplete === true, 'gear confirm persists packedComplete=true');
+
+  // 4. DEPLOY the trip (tripState → active).
+  sb.window.globalDeployMission();
+  cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(cs.tripState === 'active', 'deploy persists tripState=active');
+
+  // 5. WRITE THE JOURNAL during the trip (JournalService day-state).
+  const journalState = {
+    version: 1,
+    tripName: 'High Sierra Loop',
+    tripDesc: 'A perfect three-day loop through the high country.',
+    tripPhotoUrl: 'https://example.com/photo.jpg',
+    activeDay: 'D1',
+    days: {
+      D0: { title: 'Approach', rating: 4, notes: 'Made camp by the river.', moments: [{ text: 'Trailhead start', time: '08:00' }], links: [{ title: 'Park info', url: 'https://www.nps.gov/yose' }] },
+      D1: { title: 'Summit Day', rating: 5, notes: 'Summit at noon — wind gusts on the ridge.', moments: [{ text: 'Reached the summit', time: '12:15' }], links: [] },
+      D2: { title: 'Exit', rating: 4, notes: 'Easy descent back to the trailhead.', moments: [], links: [] },
+    },
+  };
+  ls.setItem('td_active_trip_journal', JSON.stringify(journalState));
+
+  // 6. LOG MY TRIP → the trail step is done (persisted).
+  sb.window.atSetTrailLaunched(true);
+  tester.assert(ls.getItem('td_trail_launched') === '1', 'LOG MY TRIP persists the trail-launched flag');
+
+  // 7. FINISH the trip → archived to BOTH history stores.
+  sb.window.globalFinishMission();
+  const legacyLogs = JSON.parse(ls.getItem('mission_history_logs'));
+  const cacheLogs = JSON.parse(ls.getItem('trip_dialed_pastLogs_cache'));
+  tester.assert(Array.isArray(legacyLogs) && legacyLogs.length === 1 && Array.isArray(cacheLogs) && cacheLogs.length === 1,
+    'finish archives exactly one entry to both history stores');
+  const entry = legacyLogs[0];
+
+  // ── Exportable/PDF-ready shape assertions ──────────────────────
+  tester.assert(entry.title === 'High Sierra Loop' && entry.name === 'High Sierra Loop',
+    'archived entry carries the journal trip name');
+  tester.assert(entry.missionParams && entry.missionParams.origin === 'Yosemite Valley'
+    && entry.missionParams.weather && entry.missionParams.weather.current.temp === 18
+    && entry.missionParams.score === 86,
+    'archived entry carries the mission result (weather snapshot + score)');
+  tester.assert(entry.startTs === new Date(draft.startDate).getTime() && typeof entry.endTs === 'number'
+    && typeof entry.completedAt === 'number',
+    'archived entry carries real start/end timestamps');
+  tester.assert(Array.isArray(entry.totalList) && entry.totalList.length === 3
+    && entry.totalList[0].name === 'Tent',
+    'archived entry carries the trip gear list (totalList)');
+  tester.assert(entry.days && entry.days.D1 && entry.days.D1.notes.indexOf('Summit at noon') !== -1
+    && entry.days.D1.moments[0].text === 'Reached the summit',
+    'archived entry embeds the per-day journal the user wrote (no data loss at finish)');
+  tester.assert(entry.journal && entry.journal.tripPhotoUrl === 'https://example.com/photo.jpg'
+    && entry.photoUrl === 'https://example.com/photo.jpg',
+    'archived entry embeds the journal photo + metadata');
+  tester.assert(entry.days.D0.links && entry.days.D0.links.length === 1
+    && entry.days.D0.links[0].url === 'https://www.nps.gov/yose',
+    'archived entry carries the user-added per-day links (day-state survives)');
+
+  // 8. Teardown: active state gone, journal key wiped (now archived), history survives.
+  tester.assert(ls.getItem('td_active_trip_journal') === null, 'active journal key wiped after finish (archived copy survives)');
+  tester.assert(ls.getItem('td_shell_designer_draft') === null && ls.getItem('lastApiResult') === null,
+    'draft + lastApiResult cleared after finish');
+  tester.assert(JSON.parse(ls.getItem('td_active_trip_confirm_state')).tripState === 'complete',
+    'confirm-state marker preserved as complete');
+
+  // 9. RETRIEVE: summary draft resolves from the archive; the Trip Details
+  // (JournalFullWidget summary) renders the archived journal on the
+  // Journal tab — the retrieval half of the lifecycle.
+  const summaryDraft = sb.window.atResolveTripSummaryDraft();
+  tester.assert(summaryDraft && summaryDraft.origin === 'Yosemite Valley' && summaryDraft.activity === 'Backpacking',
+    'completed trip summary draft resolves from the archived missionParams');
+  const jfSrc = fs.readFileSync(__dirname + '/widgets/JournalFullWidget.mjs', 'utf8');
+  vm.runInContext(jfSrc.replace(/^\s*export\s+/gm, ''), sb);
+  const detailsSlot = {
+    _innerHTML: '',
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    get innerHTML() { return this._innerHTML; },
+  };
+  // Mount the Trip Details with an explicit day so the assertion targets the
+  // exact archived day content (default active day is D0; we assert D1).
+  sb.window.mountJournalFull(detailsSlot, { mode: 'summary', readOnly: true, trip: entry, tab: 'journal', activeDay: 'D1' });
+  const det = detailsSlot._innerHTML;
+  tester.assert(det.indexOf('High Sierra Loop') !== -1, 'trip details hero shows the archived trip name');
+  tester.assert(det.indexOf('Summit at noon') !== -1, 'trip details journal tab shows the archived day notes');
+  tester.assert(det.indexOf('Reached the summit') !== -1, 'trip details journal tab shows the archived moments');
+  tester.assert(det.indexOf('https://example.com/photo.jpg') !== -1, 'trip details shows the archived trip photo');
+});
+
 const out = tester.report();
 process.stdout.write(out);
 const c = tester.counts();

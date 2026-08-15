@@ -355,6 +355,45 @@ async function runTests() {
       'no confirmed-state chip while unconfirmed');
   });
 
+  await tester.group('User request: confirm gear with NOTHING packed warns orange (⚠️ + tint + tooltip), packed clears it', (t) => {
+    // 1) Nothing packed → warn-empty amber treatment + ⚠️ icon + tooltip.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap warn-empty') !== -1,
+      'nothing packed → confirm wrap carries the warn-empty class');
+    t.assert(slot._innerHTML.indexOf('&#9888;&#65039;') !== -1,
+      'nothing packed → confirm button shows the ⚠️ icon');
+    t.assert(slot._innerHTML.indexOf('No gear items packed yet') !== -1,
+      'nothing packed → confirm button carries the warning tooltip');
+    t.assert(slot._innerHTML.indexOf('Nothing packed yet') !== -1,
+      'nothing packed → hint explains the warning');
+
+    // 2) Some items packed → normal green confirm (no warning).
+    const sb2 = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2, { showConfirm: true });
+    t.assert(slot2._innerHTML.indexOf('gp-confirm-wrap warn-empty') === -1,
+      'items packed → no warn-empty class');
+    t.assert(slot2._innerHTML.indexOf('&#10003;') !== -1,
+      'items packed → confirm button shows the ✓ icon');
+    t.assert(slot2._innerHTML.indexOf('Locks in your checklist') !== -1,
+      'items packed → normal hint copy');
+  });
+
   await tester.group('Rec 4: confirm bar does NOT render on the dashboard (no opt-in prop)', (t) => {
     const sb = buildSandbox({
       storage: {

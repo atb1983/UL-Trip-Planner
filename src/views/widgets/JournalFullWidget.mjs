@@ -27,6 +27,9 @@
 
 var STORAGE_KEY = 'td_active_trip_journal';
 var CURRENT_SCHEMA_VERSION = 1;
+// Historical Trip Details tab (Briefing / Gear Packed / Journal) — session
+// scope, defaulting to the briefing first (mirrors the Active Trip flow).
+var _jfHistTab = 'briefing';
 
 function _readState() {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.readJournalState === 'function') {
@@ -249,12 +252,282 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   }
 }
 
+// ── Historical Trip Details tabs (user request) ────────────────────────
+// Trip Details (HistoryPanel / LastAdventureWidget) now mirrors the Active
+// Trip: 📋 Briefing (facts, route/map, weather, links), 🎒 Gear Packed,
+// 📓 Journal (the per-day log). Only http(s) links render (AGENTS.md §3.6).
+
+function _jfSafeUrl(url) {
+  var s = String(url || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+function _jfFormatDateTime(val, withTime) {
+  if (!val) return '';
+  var ms = val;
+  if (typeof val === 'string' || val instanceof Date) {
+    var d0 = new Date(val);
+    if (isNaN(d0.getTime())) d0 = new Date(Number(val) * 1000);
+    ms = d0.getTime();
+  } else if (typeof val === 'number' && val < 1e12) {
+    ms = val * 1000; // seconds → ms
+  }
+  var dt = new Date(ms);
+  if (isNaN(dt.getTime())) return '';
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var base = months[dt.getMonth()] + ' ' + dt.getDate() + ', ' + dt.getFullYear();
+  if (!withTime) return base;
+  var hh = dt.getHours();
+  var mm = dt.getMinutes();
+  var hh12 = hh % 12 || 12;
+  return base + ' · ' + hh12 + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (hh < 12 ? 'AM' : 'PM');
+}
+
+function _jfTripScore(mp) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atComputeWeatherScore === 'function') {
+      var sc = window.atComputeWeatherScore(mp || {});
+      if (typeof sc === 'number' && !isNaN(sc)) return Math.max(0, Math.min(100, Math.round(sc)));
+    }
+  } catch (_) {}
+  // Self-contained fallback so the score chip renders even outside the
+  // Active Trip context (HistoryPanel / LastAdventureWidget, tests):
+  // intensity heuristic + light penalties from the archived weather snapshot.
+  try {
+    mp = mp || {};
+    var score = mp.intensity === 'low' ? 92 : (mp.intensity === 'high' ? 72 : 82);
+    var wx = (mp.weather && mp.weather.current) ? mp.weather.current : {};
+    var wind = typeof wx.wind === 'number' ? wx.wind : 0;
+    var rain = typeof wx.rain === 'number' ? wx.rain : 0;
+    var temp = typeof wx.temp === 'number' ? wx.temp : NaN;
+    if (wind >= 30) score -= Math.round((wind - 25) * 1.2);
+    if (rain >= 20) score -= Math.round(rain / 5);
+    if (!isNaN(temp) && (temp <= 0 || temp >= 35)) score -= 25;
+    return Math.max(0, Math.min(100, Math.round(score)));
+  } catch (_) {}
+  return null;
+}
+
+function _jfTabBarHtml(activeTab) {
+  var tabs = [
+    { id: 'briefing', icon: '📋', label: 'Briefing' },
+    { id: 'gear', icon: '🎒', label: 'Gear Packed' },
+    { id: 'journal', icon: '📓', label: 'Journal' }
+  ];
+  var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
+  for (var i = 0; i < tabs.length; i++) {
+    var tb = tabs[i];
+    var active = tb.id === activeTab;
+    html += '<button type="button" class="jfd-tab' + (active ? ' active' : '') + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-jfd-tab="' + tb.id + '">'
+      + tb.icon + ' ' + tb.label + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function _jfBuildBriefingTab(trip, mp, dayData) {
+  mp = mp || {};
+  var origin = mp.origin || trip.origin || mp.cityInput || trip.locationName || trip.location || '';
+  var dest = mp.destination || mp.dest || '';
+  var region = mp.region || trip.region || '';
+  var activity = mp.activity || trip.activity || '';
+  var crew = mp.crew || trip.crew || '';
+  var dist = (trip && (typeof trip.distance === 'number' ? trip.distance : (typeof trip.km === 'number' ? trip.km : null))) || null;
+  if (dist === null && typeof mp.distanceKm === 'number') dist = mp.distanceKm;
+  var elev = (trip && (typeof trip.elevation === 'number' ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null))) || null;
+  if (elev === null && typeof mp.elevationGain === 'number') elev = mp.elevationGain;
+  var days = (typeof mp.durationDays === 'number') ? mp.durationDays : (trip.durationDays || null);
+  var duration = '';
+  if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function') {
+    duration = window.tdFormatDuration(days);
+  } else if (typeof days === 'number' && days > 0) {
+    duration = days < 1 ? Math.round(days * 24) + 'h' : days + 'd';
+  }
+
+  var score = _jfTripScore(mp);
+  var scoreHtml = (score != null)
+    ? '<span class="jfd-chip jfd-chip-score" title="Trip score">🎯 ' + score + '</span>' : '';
+
+  // Archived weather snapshot + advisories (fall back to a light derivation
+  // mirroring BriefingPanel so a bare trip still gets a weather card).
+  var w = mp.weather || trip.weather || {};
+  var cur = (w && w.current) || {};
+  var cond = cur.condition || w.condition || '';
+  var temp = typeof cur.temp === 'number' ? Math.round(cur.temp) + '°C' : (w.tempHigh != null ? Math.round(w.tempHigh) + '°C' : '');
+  var lo = typeof cur.lo === 'number' ? Math.round(cur.lo) + '°C' : (w.tempLow != null ? Math.round(w.tempLow) + '°C' : '');
+  var wind = typeof cur.wind === 'number' ? cur.wind + ' km/h' : (w.wind != null ? w.wind + ' km/h' : '');
+  var rain = typeof cur.rain === 'number' ? cur.rain + '%' : (w.rain != null ? w.rain + '%' : '');
+  var advisories = (Array.isArray(w.advisories) && w.advisories.length) ? w.advisories : null;
+  if (!advisories) {
+    var intensity = mp.intensity || 'mod';
+    advisories = [intensity === 'high'
+      ? { icon: '🚩', label: 'High wind on ridges', severity: 'high' }
+      : (intensity === 'low' ? { icon: '🌤️', label: 'Mild conditions', severity: 'low' }
+        : { icon: '🌬️', label: 'Moderate gusts forecast', severity: 'med' })];
+  }
+  var advHtml = '';
+  for (var ai = 0; ai < advisories.length; ai++) {
+    var ad = advisories[ai] || {};
+    var sevCls = ad.severity === 'high' ? 'jfd-adv-high' : (ad.severity === 'med' ? 'jfd-adv-med' : 'jfd-adv-low');
+    advHtml += '<div class="jfd-adv ' + sevCls + '"><span class="jfd-adv-ico">' + _esc(ad.icon || 'ℹ️') + '</span><span>' + _esc(ad.label || ad.title || '') + '</span></div>';
+  }
+
+  // Route waypoints + a simple SVG line map when coordinates are present.
+  var route = mp.route || mp.routePoints || mp.waypoints || mp.stops || null;
+  var wpList = [];
+  if (Array.isArray(route)) {
+    for (var ri = 0; ri < route.length; ri++) {
+      var rp = route[ri];
+      if (typeof rp === 'string') wpList.push({ name: rp });
+      else if (rp && typeof rp === 'object') {
+        wpList.push({ name: rp.name || rp.title || rp.label || '', lat: rp.lat, lng: rp.lng || rp.lon });
+      }
+    }
+  }
+  var mapSvg = '';
+  if (wpList.length >= 2) {
+    var pts = [];
+    for (var mi = 0; mi < wpList.length; mi++) {
+      if (typeof wpList[mi].lat === 'number' && typeof wpList[mi].lng === 'number') pts.push({ x: wpList[mi].lng, y: wpList[mi].lat });
+    }
+    if (pts.length >= 2) {
+      var xs = pts.map(function (p) { return p.x; });
+      var ys = pts.map(function (p) { return p.y; });
+      var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+      var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+      var spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
+      var W = 260, H = 90, pad = 12;
+      var scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+      var ox = (W - spanX * scale) / 2 - minX * scale;
+      var oy = (H - spanY * scale) / 2 + maxY * scale;
+      var poly = pts.map(function (p) { return ((p.x * scale + ox).toFixed(1)) + ',' + ((oy - p.y * scale).toFixed(1)); }).join(' ');
+      var dots = '';
+      for (var di = 0; di < pts.length; di++) {
+        dots += '<circle cx="' + (pts[di].x * scale + ox).toFixed(1) + '" cy="' + (oy - pts[di].y * scale).toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
+      }
+      mapSvg = '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
+        + '<polyline points="' + poly + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"/>' + dots + '</svg>';
+    }
+  }
+
+  // Wikipedia link for the place + any links the user added.
+  var wiki = _jfSafeUrl(mp.wikiUrl || trip.wikiUrl || mp.wiki || trip.wiki || mp.placeWiki || trip.placeWiki || '');
+  var links = (Array.isArray(trip.links) ? trip.links : [])
+    .concat(Array.isArray(mp.links) ? mp.links : [])
+    .concat(Array.isArray(dayData.links) ? dayData.links : []);
+  var linkHtml = '';
+  var linkCount = 0;
+  for (var li = 0; li < links.length; li++) {
+    var lk = links[li];
+    var lurl = _jfSafeUrl(typeof lk === 'string' ? lk : (lk && lk.url));
+    if (!lurl) continue;
+    linkCount++;
+    linkHtml += '<a class="jfd-link" href="' + _esc(lurl) + '" target="_blank" rel="noopener noreferrer">'
+      + _esc(typeof lk === 'string' ? lk : (lk.title || lurl)) + ' ↗</a>';
+  }
+  if (wiki) {
+    linkCount++;
+    linkHtml = '<a class="jfd-link jfd-link-wiki" href="' + _esc(wiki) + '" target="_blank" rel="noopener noreferrer">🌐 Wikipedia ↗</a>' + linkHtml;
+  }
+
+  var html = '';
+  html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎯 Trip Facts</span>' + scoreHtml + '</div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">🏷️ Activity</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">📍 Route</span><span class="jfd-val">' + _esc([origin, dest].filter(Boolean).join(' → ') || '—') + '</span></div>'
+    + (region ? '<div class="jfd-row"><span class="jfd-lbl">🗺️ Region</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
+    + (crew ? '<div class="jfd-row"><span class="jfd-lbl">👥 Crew</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : '')
+    + '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">' + (dist != null ? dist + ' km' : '—') + '</span></div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
+    + '<div class="jfd-row"><span class="jfd-lbl">⏱️ Duration</span><span class="jfd-val">' + _esc(duration || '—') + '</span></div>'
+    + '</div>';
+
+  if (wpList.length) {
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🧭 Route &amp; Waypoints</span><span class="jfd-chip">' + wpList.length + ' points</span></div>'
+      + (mapSvg || '')
+      + '<div class="jfd-wp-list">';
+    for (var wi = 0; wi < wpList.length; wi++) {
+      html += '<div class="jfd-wp"><span class="jfd-wp-dot"></span><span class="jfd-wp-name">' + _esc(wpList[wi].name || ('Stop ' + (wi + 1))) + '</span></div>';
+    }
+    html += '</div></div>';
+  }
+
+  if (cur && (cond || temp || wind || rain)) {
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ Weather</span>'
+      + (temp ? '<span class="jfd-chip jfd-chip-cyan">' + _esc(temp) + '</span>' : '') + '</div>'
+      + (cond ? '<div class="jfd-row"><span class="jfd-lbl">📊 Conditions</span><span class="jfd-val">' + _esc(cond) + '</span></div>' : '')
+      + (lo ? '<div class="jfd-row"><span class="jfd-lbl">🌙 Night Low</span><span class="jfd-val">' + _esc(lo) + '</span></div>' : '')
+      + (wind ? '<div class="jfd-row"><span class="jfd-lbl">💨 Wind</span><span class="jfd-val">' + _esc(wind) + '</span></div>' : '')
+      + (rain ? '<div class="jfd-row"><span class="jfd-lbl">🌧️ Precip</span><span class="jfd-val">' + _esc(rain) + '</span></div>' : '')
+      + (advHtml ? '<div class="jfd-adv-list">' + advHtml + '</div>' : '')
+      + '</div>';
+  }
+
+  if (linkHtml) {
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 Links</span><span class="jfd-chip">' + linkCount + '</span></div>'
+      + '<div class="jfd-link-list">' + linkHtml + '</div></div>';
+  }
+
+  return html;
+}
+
+function _jfBuildGearTab(trip, mp) {
+  mp = mp || {};
+  var list = mp.totalList || trip.totalList || null;
+  if (!Array.isArray(list) || !list.length) {
+    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span></div>'
+      + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:4px 0;">No gear list recorded for this trip.</div></div>';
+  }
+  var checklist = mp.checklist || trip.checklist || null;
+  var byCat = {};
+  var totalWt = 0;
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i] || {};
+    var nm = it._name || it.name || ('Item ' + (i + 1));
+    var cat = it.category || 'Other';
+    var wt = _formatNumber(it.weight);
+    if (wt != null) totalWt += wt;
+    if (!byCat[cat]) byCat[cat] = [];
+    byCat[cat].push({ name: nm, wt: wt });
+  }
+  var cats = Object.keys(byCat);
+  var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🎒 Gear Packed</span>'
+    + '<span class="jfd-chip">' + list.length + ' items' + (totalWt > 0 ? ' · ' + Math.round(totalWt) + ' g' : '') + '</span></div>';
+  for (var c = 0; c < cats.length; c++) {
+    var cn = cats[c];
+    var items = byCat[cn];
+    html += '<div class="jfd-gear-cat"><div class="jfd-gear-cat-head">' + _esc(cn) + '<span>' + items.length + '</span></div>';
+    for (var j = 0; j < items.length; j++) {
+      var packed = !checklist || checklist[items[j].name] !== false;
+      html += '<div class="jfd-gear-row">'
+        + '<span class="' + (packed ? 'jfd-gear-check' : 'jfd-gear-uncheck') + '">' + (packed ? '✓' : '⚠️') + '</span>'
+        + '<span class="jfd-gear-name">' + _esc(items[j].name) + '</span>'
+        + (items[j].wt != null ? '<span class="jfd-gear-wt">' + items[j].wt + ' g</span>' : '')
+        + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
 function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var trip = props.trip || props.tripObj || null;
   // Historical/past-trip details (HistoryPanel, LastAdventureWidget) are
   // truly read-only: hide the Edit affordances — the trip is already
   // logged and its journal state is not the live trip's to mutate.
   var isHistorical = !!(props.trip || props.tripObj);
+  // Archived trips carry their per-day journal in trip.days — prefer that
+  // day's entry over the (possibly empty or other-trip) live journal state
+  // so Trip Details shows the notes/moments/links the user actually wrote.
+  if (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) {
+    var tDay = trip.days[activeDayKey];
+    if (tDay && typeof tDay === 'object') {
+      var merged = {};
+      for (var _mk in dayData) { if (Object.prototype.hasOwnProperty.call(dayData, _mk)) merged[_mk] = dayData[_mk]; }
+      for (var _tk in tDay) { if (Object.prototype.hasOwnProperty.call(tDay, _tk)) merged[_tk] = tDay[_tk]; }
+      dayData = merged;
+    }
+  }
   var tripName = (trip && (trip.name || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
   var distNum = (trip && typeof trip.distance === 'number') ? trip.distance : ((trip && typeof trip.km === 'number') ? trip.km : _formatNumber(dayData.distance));
@@ -266,6 +539,22 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var links = Array.isArray(dayData.links) ? dayData.links : [];
   var notes = (trip && trip.notes) ? trip.notes : (dayData.notes || '');
   var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || state.tripPhotoUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80';
+
+  // Historical Trip Details (user request): show the ACTUAL date/time + score
+  // (not just D0/D1) and the Briefing / Gear Packed / Journal tabs that
+  // mirror the Active Trip workspace. mp = the plan snapshot the archived
+  // entry embeds (missionParams), falling back to the entry itself.
+  var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
+  var startDisplay = _jfFormatDateTime(mp.startDate || (trip && (trip.startTs || trip.startDate || trip.date)), true);
+  var endDisplay = _jfFormatDateTime(trip && (trip.endTs || trip.completedAt || trip.timestamp), true);
+  var tripDateLine = '';
+  if (startDisplay || endDisplay) {
+    var dl = startDisplay || endDisplay;
+    if (startDisplay && endDisplay && endDisplay !== startDisplay) dl = startDisplay + ' → ' + endDisplay;
+    tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
+  }
+  var scoreVal = isHistorical ? _jfTripScore(mp) : null;
+  var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
 
   // Historical trips (HistoryPanel / LastAdventureWidget) carry their own
   // days/journal — prefer those over the live-trip journal state so the
@@ -344,12 +633,22 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           '<div>' +
             '<h4>' + _esc(tripName) + '</h4>' +
             '<p>' + _esc(activeDayKey) + ' · Read-Only Summary</p>' +
+            tripDateLine +
           '</div>' +
-          '<span style="font-size:10px; font-weight:700; color:var(--accent-green,#10b981); background:rgba(16,185,129,0.2); padding:2px 7px; border-radius:99px; border:1px solid rgba(16,185,129,0.4);">Logged ✓</span>' +
+          '<div class="drawer-hero-badges">' +
+            (scoreVal != null ? '<span class="jfd-hero-score">🎯 ' + scoreVal + '</span>' : '') +
+            '<span style="font-size:10px; font-weight:700; color:var(--accent-green,#10b981); background:rgba(16,185,129,0.2); padding:2px 7px; border-radius:99px; border:1px solid rgba(16,185,129,0.4);">Logged ✓</span>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
-      dayPillsHtml +
+      // Historical Trip Details tabs: Briefing / Gear Packed / Journal. The
+      // journal tab reuses the per-day sections below; briefing/gear tabs
+      // render their own content instead.
+      (isHistorical ? _jfTabBarHtml(activeTab) : '') +
+      (isHistorical && activeTab !== 'journal'
+        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData))
+        : (dayPillsHtml +
 
       '<!-- Section: Morale & Sleep -->' +
       '<div class="drawer-section-card vibe">' +
@@ -408,11 +707,28 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
-      '</div>' +
+      '</div>')
+      ) +
     '</div>' +
   '</div>';
 
   slotEl.innerHTML = html;
+
+  // Tab switching (historical Trip Details: Briefing / Gear Packed / Journal)
+  if (isHistorical) {
+    var tabBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfd-tab]') : [];
+    for (var tb = 0; tb < tabBtns.length; tb++) {
+      (function (tbtn) {
+        if (tbtn && tbtn.addEventListener) {
+          tbtn.addEventListener('click', function () {
+            var target = tbtn.getAttribute('data-jfd-tab') || 'briefing';
+            _jfHistTab = target;
+            mountJournalFull(slotEl, Object.assign({}, props, { tab: target }));
+          });
+        }
+      })(tabBtns[tb]);
+    }
+  }
 
   // Day Pill Switching
   var pillBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-day]') : [];
@@ -486,6 +802,16 @@ function mountJournalFull(slotEl, props) {
 
   var state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
+  // Historical trips (props.trip/tripObj — Trip Details from HistoryPanel)
+  // carry their OWN per-day journal in trip.days. Default the visible day
+  // to the archived trip's first day when the live-state day isn't part of
+  // the archived journal (live state may be empty or another trip's).
+  var _histTrip = props.trip || props.tripObj || null;
+  if (_histTrip && _histTrip.days && typeof _histTrip.days === 'object' &&
+      !Array.isArray(_histTrip.days) && !props.activeDay) {
+    var _tkeys = Object.keys(_histTrip.days);
+    if (_tkeys.length && !_histTrip.days[activeDayKey]) activeDayKey = _tkeys[0];
+  }
   var dayData = (state.days && state.days[activeDayKey]) || {};
 
   // ── Edit Mode ──

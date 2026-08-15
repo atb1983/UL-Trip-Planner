@@ -64,6 +64,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     // through mapLeaflet.openMap so the module (not a window.* global) owns
     // the map lifecycle entrypoint.
     var _mapOpener = null;
+    // Cold-start self-heal: the built app strips MapView.html from index.html
+    // (server/build-legacy-pipeline.js) and serves it as the lazy
+    // 'map-view' fragment, so the opener only registers after
+    // FragmentLoader.mount('map-view', …) executes its IIFE. A bootInlineMap
+    // call before that would bail and leave the inline map empty. The first
+    // miss kicks the fragment load and re-boots with the SAME opts once the
+    // opener lands — the caller keeps its unset guard and retry contract
+    // intact (bootInlineMap still returns null on the miss).
+    var _inlineBootKickPending = false;
+    var _inlineBootKickOpts = null;
 
     // ─── Suppress Firefox deprecation warnings (must run at load time,
     //     before any MouseEvent fires — not just before Leaflet loads) ──
@@ -329,6 +339,56 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * the inline container isn't in the DOM yet — in that case the caller
      * must leave its guard unset so it can retry on the next render.
      */
+    // Kick the lazy 'map-view' fragment load once (built app serves
+    // MapView.html as fragments/map-view.html) and re-boot with the same
+    // opts once its IIFE registers the opener. Idempotent + in-flight-safe:
+    // FragmentLoader.mount is itself deduped, and the _pending flag stops us
+    // stacking re-boots across concurrent callers (MapPanel, SavedRoutes,
+    // SetLocationPicker can all miss the same cold start).
+    function _kickInlineMapFragment(opts) {
+      if (_inlineBootKickPending) {
+        // A kick is already in flight — remember the LATEST opts so the
+        // re-boot targets the most recent caller (e.g. the user navigated
+        // to a different inline map while the fragment was loading).
+        _inlineBootKickOpts = opts || null;
+        return;
+      }
+      _inlineBootKickPending = true;
+      _inlineBootKickOpts = opts || null;
+      var kick = function () {
+        try {
+          var fl = window && window.FragmentLoader;
+          if (!fl || typeof fl.mount !== 'function') {
+            // No FragmentLoader (partial shell / tests) — nothing to kick;
+            // leave the pending flag clear so a later bootInlineMap can try
+            // again on its own (the old behaviour: bail + caller retries).
+            _inlineBootKickPending = false;
+            _inlineBootKickOpts = null;
+            return;
+          }
+          fl.mount('map-view', 'map-view-mount').then(function () {
+            _inlineBootKickPending = false;
+            var pendingOpts = _inlineBootKickOpts;
+            _inlineBootKickOpts = null;
+            if (typeof _mapOpener === 'function' && pendingOpts) {
+              bootInlineMap(pendingOpts);
+            }
+          }).catch(function (err) {
+            _inlineBootKickPending = false;
+            _inlineBootKickOpts = null;
+            console.warn('[mapLeaflet] map-view fragment mount failed:', err && err.message ? err.message : err);
+          });
+        } catch (err) {
+          _inlineBootKickPending = false;
+          _inlineBootKickOpts = null;
+          console.warn('[mapLeaflet] map-view fragment kick failed:', err && err.message ? err.message : err);
+        }
+      };
+      // Defer so the caller's own guard/retry bookkeeping settles first and
+      // the fragment fetch doesn't race the return path.
+      setTimeout(kick, 0);
+    }
+
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
       var onReady = (opts && opts.onReady) || function () {};
@@ -344,7 +404,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       // MapView.html registered its opener would report success and fire
       // onReady with no map — the old window-global guard bailed cleanly.
       if (typeof window === 'undefined' || typeof _mapOpener !== 'function') {
-        console.warn('[mapLeaflet] bootInlineMap bailed — map opener not registered (MapView.html must load first)');
+        // Cold-start: the lazy map-view fragment hasn't registered its opener
+        // yet (built app strips MapView.html into fragments/map-view.html).
+        // Kick the fragment load once and re-boot when it lands, so the
+        // inline map appears without the user retrying. Still return null
+        // here — the caller keeps its guard unset and may retry on its own;
+        // whichever re-boot runs first wins.
+        _kickInlineMapFragment(opts);
         return null;
       }
       var inlineContainer = preferredContainer || document.getElementById('map-inline-container');

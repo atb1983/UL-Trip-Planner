@@ -46,7 +46,9 @@ function loadMapLeafletV2(opts) {
   const document = {
     head: { appendChild() {} },
     body: { contains: () => true, appendChild() {}, removeChild() {} },
-    getElementById: () => null,
+    // opts.getElementById lets a test provide #map-inline-container for the
+    // inline boot path (the re-boot after the cold-start fragment kick).
+    getElementById: (id) => (opts.getElementById ? opts.getElementById(id) : null),
     createElement: () => ({ appendChild() {}, setAttribute() {} })
   };
   const window = {
@@ -64,7 +66,7 @@ function loadMapLeafletV2(opts) {
   const sandbox = { window, document, console, setTimeout, clearTimeout, localStorage: window.localStorage };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
-  return { mapLeaflet: window.mapLeaflet, window, toasts };
+  return { mapLeaflet: window.mapLeaflet, window, toasts, document };
 }
 
 function run() {
@@ -230,11 +232,45 @@ function run() {
     // bootInlineMap must bail cleanly (null) before MapView registers its
     // opener — a regression where the guard checked the always-present
     // `openMap` function instead of the registered opener would make it
-    // report success on the degraded path.
+    // report success on the degraded path. Cold-start miss now kicks the
+    // lazy map-view fragment and re-boots on registration (built app strips
+    // MapView.html into fragments/map-view.html), but still returns null so
+    // the caller keeps its unset guard + retry contract.
     const mlSrc = fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8');
-    t.assert(/typeof _mapOpener !== 'function'/.test(mlSrc)
-      && /bootInlineMap bailed — map opener not registered/.test(mlSrc),
+    t.assert(/typeof _mapOpener !== 'function'/.test(mlSrc),
       'bootInlineMap guards on the registered opener, not the hoisted openMap');
+    t.assert(/function _kickInlineMapFragment/.test(mlSrc)
+      && /fl\.mount\('map-view', 'map-view-mount'\)/.test(mlSrc)
+      && /bootInlineMap\(pendingOpts\)/.test(mlSrc),
+      'cold-start miss kicks the lazy map-view fragment and re-boots on registration (self-heal)');
+
+    // Behavioural: a bootInlineMap call before registration returns null and
+    // kicks the fragment; once the fragment's IIFE registers the opener, the
+    // SAME opts re-boot (openMap dispatched) without the caller retrying.
+    const g = loadMapLeafletV2({
+      // Provide the #map-inline-container the re-boot probes after the kick.
+      getElementById: (id) => (id === 'map-inline-container' ? { isConnected: true } : null)
+    });
+    let mountedFrag = null;
+    let resolveMount = null;
+    let mountPromise = new Promise(r => { resolveMount = r; });
+    g.window.FragmentLoader = { mount: (id, node) => { mountedFrag = id + ':' + node; return mountPromise; } };
+    let openedOpts = null;
+    let openedCount = 0;
+    const cold = g.mapLeaflet.bootInlineMap({ home: { lat: 40, lon: -3, name: 'Madrid' } });
+    t.assert(cold === null, 'bootInlineMap before registration returns null (caller guard stays unset)');
+    await new Promise(r => setTimeout(r, 10));
+    t.assert(mountedFrag === 'map-view:map-view-mount',
+      'cold-start miss mounts the lazy map-view fragment (got ' + mountedFrag + ')');
+    // Fragment IIFE registers the opener BEFORE the mount promise resolves
+    // (the realistic sequence: mount executes the fragment scripts, then the
+    // .then re-boots).
+    g.mapLeaflet.registerMapOpener((bundle) => { openedCount++; openedOpts = bundle.opts; return 'opened'; });
+    resolveMount();
+    await new Promise(r => setTimeout(r, 10));
+    t.assert(openedCount === 1, 're-boot dispatches openMap exactly once after the opener registers (got ' + openedCount + ')');
+    t.assert(openedOpts && openedOpts.lat === 40 && openedOpts.lon === -3 && openedOpts.name === 'Madrid',
+      're-boot carries the original home opts through');
 
     if (!t.report()) process.exit(1);
   })();

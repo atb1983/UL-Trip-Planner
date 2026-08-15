@@ -186,7 +186,7 @@ export async function fetchNearbyLocations(
           event: 'discovery_fetch_ok',
           code: 'OK',
           data: {
-            category: category,
+            category: categoryFilter,
             radius,
             total: items.length,
             wikiTagged,
