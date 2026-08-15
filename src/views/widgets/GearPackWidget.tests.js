@@ -1880,6 +1880,34 @@ async function runTests() {
       'no demo notice (and no crash) when PluginKeyAvailability is absent');
   });
 
+  await tester.group('mountGearPackWidget: mode === summary renders compact read-only summary card', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+        'td_gear_checklist': JSON.stringify({ 'Down Jacket': true, 'Tent': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { mode: 'summary' });
+
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'renders gp-summary-card container');
+    t.assert(slot._innerHTML.indexOf('Total Pack') !== -1,
+      'renders Total Pack metric tile');
+    t.assert(slot._innerHTML.indexOf('Base Wt') !== -1,
+      'renders Base Wt metric tile');
+    t.assert(slot._innerHTML.indexOf('Worn Wt') !== -1,
+      'renders Worn Wt metric tile');
+    t.assert(slot._innerHTML.indexOf('Consumables') !== -1,
+      'renders Consumables metric tile');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
+      'renders Edit Pack button');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1,
+      'renders Inspect in Side Panel CTA');
+  });
+
   return tester.report();
 }
 

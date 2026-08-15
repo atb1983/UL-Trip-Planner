@@ -22,6 +22,9 @@
 
   'use strict';
 
+  // Module-scope state for forecast fold
+  var _gpFoldState = false;
+
   // ── Helpers ──────────────────────────────────────────────────────────
 
   function _esc(s) {
@@ -2026,6 +2029,114 @@
     _weightTriggerEl = null;
   }
 
+  function _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized) {
+    var baseG = 0, wornG = 0, consG = 0, totalG = 0;
+    var totalCount = 0, packedCount = 0;
+    var wornState = _getWornState();
+    for (var i = 0; i < (allItems || []).length; i++) {
+      var it = allItems[i];
+      if (!it) continue;
+      var wt = Number(it.weight || it.weightG) || 0;
+      var isPk = !!packed[it._name || it.name || it.item];
+      var isWorn = (wornState[it._name || it.name || it.item] === true) || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      if (isPk) {
+        packedCount++;
+        if (isWorn) wornG += wt;
+        else if (isCons) consG += wt;
+        else baseG += wt;
+      }
+      totalCount++;
+    }
+    totalG = baseG + wornG + consG;
+
+    var catChips = [];
+    for (var cat in categorized) {
+      if (!categorized.hasOwnProperty(cat)) continue;
+      var list = categorized[cat] || [];
+      if (list.length > 0) {
+        catChips.push('<span class="gp-summary-cat-chip" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:4px 9px; border-radius:6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#f8fafc;">' +
+          _catIcon(cat) + ' ' + _esc(_catLabel(cat)) + ' <strong style="color:#06b6d4;">(' + list.length + ')</strong>' +
+          '</span>');
+      }
+    }
+
+    var html = '<div class="at-card widget gp-card gp-summary-card" style="padding:14px;">' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
+        '<div style="display:flex; align-items:center; gap:8px;">' +
+          '<span style="font-size:18px;">🎒</span>' +
+          '<div>' +
+            '<h3 style="font-size:14px; font-weight:800; color:#f8fafc; margin:0;">Gear Pack</h3>' +
+            '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">' + (confirmState.packedComplete ? 'Packed &amp; Finalized' : 'Pack Summary') + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex; align-items:center; gap:8px;">' +
+          '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">' +
+            '✏️ Edit Pack' +
+          '</button>' +
+          '<span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:12px;">' +
+        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
+          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Total Pack</div>' +
+          '<div style="font-size:13px; font-weight:800; color:#06b6d4; margin-top:2px;">' + _fmtWt(totalG) + '</div>' +
+        '</div>' +
+        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
+          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Base Wt</div>' +
+          '<div style="font-size:13px; font-weight:800; color:#10b981; margin-top:2px;">' + _fmtWt(baseG) + '</div>' +
+        '</div>' +
+        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
+          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Worn Wt</div>' +
+          '<div style="font-size:13px; font-weight:800; color:#f59e0b; margin-top:2px;">' + _fmtWt(wornG) + '</div>' +
+        '</div>' +
+        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
+          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Consumables</div>' +
+          '<div style="font-size:13px; font-weight:800; color:#a855f7; margin-top:2px;">' + _fmtWt(consG) + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">' +
+        catChips.join('') +
+      '</div>' +
+
+      '<div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">' +
+        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; color:#94a3b8; cursor:pointer;">' +
+          '✏️ Re-open Checklist' +
+        '</button>' +
+        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="open-gear-closet" style="font-size:11px; font-weight:700; color:#06b6d4; cursor:pointer;">' +
+          'Inspect in Side Panel →' +
+        '</button>' +
+      '</div>' +
+    '</div>';
+
+    slotEl.innerHTML = html;
+
+    var editBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="edit-pack"]') : [];
+    for (var eb = 0; eb < editBtns.length; eb++) {
+      editBtns[eb].addEventListener('click', function(e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        mountGearPackWidget(slotEl, Object.assign({}, props, { forceEdit: true, mode: 'checklist' }));
+      });
+    }
+
+    var sideBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="open-gear-closet"]') : [];
+    for (var sb = 0; sb < sideBtns.length; sb++) {
+      sideBtns[sb].addEventListener('click', function(e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof window !== 'undefined') {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            try { window.globalRightInspector.mountPanel('gear-checklist'); return; } catch (_) {}
+          }
+          if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel('gear'); return; } catch (_) {}
+          }
+        }
+      });
+    }
+  }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -2125,6 +2236,13 @@
       else if (filtered[bi]._badge === 'auto') autoCount++;
     }
 
+    var confirmState = _readConfirmState();
+    var isSummary = props.mode === 'summary' || props.readOnly === true;
+    if (isSummary) {
+      _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized);
+      return;
+    }
+
     var totalItems = filtered.length;
     var packedCount = 0;
     for (var pi = 0; pi < filtered.length; pi++) {
@@ -2159,7 +2277,11 @@
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
     if (hasWeather) {
       body += _weatherDemoNotice();
-      body += '<div class="gp-fc" data-gp-fc="1">' +
+      body += '<div class="gp-fc' + (_gpFoldState ? ' gp-fc-closed' : '') + '" data-gp-fc="1">' +
+        '<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="' + (_gpFoldState ? 'false' : 'true') + '">' +
+          '<span class="gp-fc-summary">' + _esc((wxCtx && (wxCtx.summary || wxCtx.condition)) || 'Forecast Window') + '</span>' +
+          '<span class="gp-fc-chevron">▾</span>' +
+        '</div>' +
         '<div class="gp-fc-body" id="gp-fc-body">' + _forecastPills(wxCtx) + '</div>' +
       '</div>';
     }
@@ -2477,6 +2599,24 @@
           }
         };
         _applySwap(slotEl, props, fakeOptBtn, allItems);
+        return;
+      }
+
+      // Forecast fold toggle
+      var fcToggle = e.target.closest('[data-gp-fc-toggle]');
+      if (fcToggle) {
+        var fcWrap = fcToggle.closest('[data-gp-fc]');
+        if (fcWrap) {
+          var isClosed = fcWrap.classList.toggle('gp-fc-closed');
+          fcToggle.setAttribute('aria-expanded', isClosed ? 'false' : 'true');
+          _gpFoldState = isClosed;
+        }
+        return;
+      }
+
+      // View summary button
+      if (e.target.closest('[data-gp-action="view-summary"]')) {
+        mountGearPackWidget(slotEl, Object.assign({}, props, { mode: 'summary' }));
         return;
       }
 

@@ -91,8 +91,8 @@
       ],
       widget: [
         { slot: 'slot-support',   span: 1, tint: 'amber',  label: 'Support',         focus: [] },
-        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['first-time', 'returning', 'active'] },
-        { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: ['active'] },
+        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['active'] },
+        { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: [] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -214,7 +214,7 @@
         { mode: 'deployed',  tab: 'celestial',  label: 'Celestial & Sky' },
       ],
       widget: [
-        { slot: 'slot-near-events', id: 'NearEvents', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time','returning','active'] },
+        { slot: 'slot-near-events', id: 'NearEvents', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time', 'returning'] },
       ],
       active: [
         { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
@@ -280,7 +280,7 @@
         { mode: 'dashboard', tab: 'skytime', label: 'Skytime' },
       ],
       widget: [
-        { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline', focus: ['active'] },
+        { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline', focus: [] },
       ],
       active: [],
       designer: [],
@@ -400,7 +400,7 @@
         { mode: 'deployed',  tab: 'map', label: 'Route Map' },
       ],
       widget: [
-        { slot: 'slot-map', span: 2, tint: 'cyan', label: 'Map Preview', focus: ['active'] },
+        { slot: 'slot-map', span: 2, tint: 'cyan', label: 'Map Preview', focus: [] },
         // Canonical short name (user request): the panel + rail already say
         // "Routes"; the widget label must match.
         { slot: 'slot-saved-routes', span: 1, tint: 'green', label: 'Routes', focus: [] },
@@ -442,14 +442,14 @@
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
       ],
       widget: [
-        { slot: 'slot-gear-checklist', span: 1, tint: 'emerald', label: 'Gear Checklist', focus: ['active'] },
-        { slot: 'slot-gear-closet',    span: 1, tint: 'purple',  label: 'Gear Closet',    focus: ['active'] },
-        { slot: 'slot-pack-weight',    span: 1, tint: 'orange',  label: 'Pack Weight',    focus: ['active'] },
+        { slot: 'slot-gear-checklist', span: 1, tint: 'emerald', label: 'Gear Checklist', focus: [] },
+        { slot: 'slot-gear-closet',    span: 1, tint: 'purple',  label: 'Gear Closet',    focus: [] },
+        { slot: 'slot-pack-weight',    span: 1, tint: 'orange',  label: 'Pack Weight',    focus: [] },
         // TODO-item: Gear Pack was missing from the dashboard entirely — it
         // only existed on the Active Trip (slot-gearpack-at). Declaring the
         // dashboard surface here makes the generated catalogue + focus map
         // (build:plugins) mount it on the dashboard grids.
-        { slot: 'slot-gearpack',       span: 2, tint: 'purple',  label: 'Gear Pack',      focus: ['active', 'returning'] },
+        { slot: 'slot-gearpack',       span: 2, tint: 'purple',  label: 'Gear Pack',      focus: ['active'] },
       ],
       active: [
         { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
@@ -513,7 +513,7 @@
         { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
       ],
       widget: [
-        { slot: 'slot-insights', span: 2, tint: 'cyan', label: 'Trip Insights', focus: ['active', 'returning'] },
+        { slot: 'slot-insights', span: 2, tint: 'cyan', label: 'Trip Insights', focus: ['active'] },
       ],
       active: [
         { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
@@ -543,7 +543,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-tips',         span: 1, tint: 'teal',  label: 'Tips',         focus: [] },
+        { slot: 'slot-tips',         span: 1, tint: 'teal',  label: 'Tips',         focus: ['first-time'] },
         { slot: 'slot-mission-tips', span: 1, tint: 'amber', label: 'Mission Tips', focus: [] },
       ],
       active: [],
@@ -566,7 +566,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-pitch', span: 2, tint: 'cyan', label: 'Pitch Guide', focus: ['active'] },
+        { slot: 'slot-pitch', span: 2, tint: 'cyan', label: 'Pitch Guide', focus: [] },
       ],
       active: [
         { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
@@ -705,7 +705,7 @@
         { mode: 'dashboard', tab: 'stats', label: 'Stats' },
       ],
       widget: [
-        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: [] },
+        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
       ],
       active: [],
       designer: [],
@@ -761,7 +761,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure', focus: [] },
+        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure', focus: ['returning'] },
       ],
       active: [],
       designer: [],

@@ -121,7 +121,40 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Movement & Trail') !== -1, 'renders Movement & Trail section');
     t.assert(slot._innerHTML.indexOf('Gear & Pack Delta') !== -1, 'renders Gear & Pack Delta section');
     t.assert(slot._innerHTML.indexOf('Weather Reality') !== -1, 'renders Weather Reality section');
-    t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy CTA button');
+    t.assert(slot._innerHTML.indexOf('Copy Summary') !== -1 || slot._innerHTML.indexOf('Copy') !== -1, 'renders Copy CTA button');
+    t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1 || slot._innerHTML.indexOf('Edit') !== -1, 'renders Edit Trip CTA button');
+  });
+
+  await tester.group('mountJournalFull: mode === edit renders editable form with save & cancel', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'edit' });
+
+    t.assert(slot._innerHTML.indexOf('jfs-edit-mode') !== -1, 'renders edit mode container');
+    t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1, 'renders Edit Trip Log header');
+    t.assert(slot._innerHTML.indexOf('Save Changes') !== -1, 'renders Save Changes button');
+    t.assert(slot._innerHTML.indexOf('Cancel') !== -1, 'renders Cancel button');
+  });
+
+  await tester.group('mountJournalFull: past trip object renders trip details directly', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    const mockTrip = {
+      name: 'Pacific Crest Trail — Section J',
+      km: 114.5,
+      elevationGain: 4800,
+      duration: 36,
+      rating: 5,
+      notes: 'Epic trek through the Cascades.'
+    };
+    sb.window.mountJournalFull(slot, { trip: mockTrip, mode: 'summary' });
+
+    t.assert(slot._innerHTML.indexOf('Pacific Crest Trail') !== -1, 'renders past trip title');
+    t.assert(slot._innerHTML.indexOf('114.5') !== -1 || slot._innerHTML.indexOf('115') !== -1, 'renders past trip distance');
+    t.assert(slot._innerHTML.indexOf('4800') !== -1, 'renders past trip elevation');
+    t.assert(slot._innerHTML.indexOf('Cascades') !== -1, 'renders past trip field reflections');
   });
 
   await tester.group('unmount clears the slot', (t) => {

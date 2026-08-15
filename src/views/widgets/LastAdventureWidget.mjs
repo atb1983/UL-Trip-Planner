@@ -216,7 +216,10 @@
       card.setAttribute('aria-label', 'View details for ' + name);
       function openDetails() {
         try {
-          if (typeof window !== 'undefined' && window._sharedPanel &&
+          if (typeof window !== 'undefined' && window.globalRightInspector &&
+              typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('journal', { mode: 'summary', readOnly: true, trip: trip });
+          } else if (typeof window !== 'undefined' && window._sharedPanel &&
               typeof window._sharedPanel.openTripDetail === 'function') {
             window._sharedPanel.openTripDetail(trip);
           }

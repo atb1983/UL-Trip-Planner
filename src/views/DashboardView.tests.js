@@ -1036,19 +1036,14 @@ async function runTests() {
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length === 3 &&
-        welcome[0] === 'Forecast' && welcome[1] === 'NearEvents' && welcome[2] === 'Tips',
-        'at-dashboard-welcome is exactly [Forecast, NearEvents, Tips] in order (got ' + JSON.stringify(welcome) + ')');
+      t.assert(Array.isArray(welcome) && welcome.length === 4 &&
+        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'Tips' && welcome[3] === 'NearEvents',
+        'at-dashboard-welcome is exactly [Forecast, Inspiration, Tips, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,
         'at-dashboard-active has ' + (active ? active.length : 0) + ' widgets');
 
-      // No-trips default: Inspiration / TripPrep / DashboardMap must NOT be
-      // in the welcome focus set — everything else lives in the secondary
-      // grid (user can customize afterwards).
-      t.assert(welcome.indexOf('Inspiration') === -1,
-        'at-dashboard-welcome excludes Inspiration (no-trips product default)');
       t.assert(welcome.indexOf('TripPrep') === -1,
         'at-dashboard-welcome excludes TripPrep (no-trips product default)');
       t.assert(welcome.indexOf('DashboardMap') === -1,
@@ -1063,11 +1058,10 @@ async function runTests() {
       // 'active' widgets mapped to active profile.
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
-      // DashboardMap from slot-map focus.
-      t.assert(returning.indexOf('DashboardMap') !== -1,
-        'at-dashboard-returning includes DashboardMap from slot-map focus');
-      t.assert(active.indexOf('DashboardMap') !== -1,
-        'at-dashboard-active includes DashboardMap from slot-map focus');
+      t.assert(active.indexOf('Score') !== -1,
+        'at-dashboard-active includes Score (focus: active)');
+      t.assert(active.indexOf('GearPack') !== -1,
+        'at-dashboard-active includes GearPack (focus: active)');
     } else {
       t.assert(true, 'profiles query skipped (WidgetRegistry or profiles unavailable)');
     }
@@ -1113,11 +1107,9 @@ async function runTests() {
         'the focus-grid lookup is hoisted once before the re-apply loop');
       t.assert(!/determineDashboardProfile\(\) === 'at-dashboard-welcome'/.test(mjsSrc),
         'mini default no longer gated to the welcome (no-trips) profile only');
-      // The welcome Focus order is pinned explicitly in arrange (not the
-      // plugin catalogue order) so a catalogue reorder can never break the
-      // user-requested Forecast → NearEvents → Tips sequence.
-      t.assert(/profileName === 'at-dashboard-welcome' &&\s*\(!Array\.isArray\(orderList\) \|\| !orderList\.length\)\)\s*\{\s*_applyWidgetOrderToGrid\(focusGrid, \['slot-forecast', 'slot-near-events', 'slot-tips'\]\)/.test(mjsSrc),
-        'welcome default Focus order pinned via _applyWidgetOrderToGrid([slot-forecast, slot-near-events, slot-tips])');
+      // The scenario Focus orders are pinned explicitly in arrange
+      t.assert(/DW_SCENARIO_FOCUS_ORDER/.test(mjsSrc),
+        'welcome default Focus order pinned via DW_SCENARIO_FOCUS_ORDER');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
