@@ -360,12 +360,17 @@
       if (seen[approxKey] || existingKeys[approxKey]) continue;
       seen[approxKey] = true;
       var cat = catMap[lm.category] || 'Other';
+      // Prefer the server-enriched photo + description (Overpass Wikipedia
+      // enrichment / OpenTripMap details); fall back to the category stock
+      // photo and the OSM tag line when no enrichment landed.
+      var imgSrc = (lm.image && lm.image.indexOf('http') === 0) ? lm.image : _catImage(cat, li);
+      var descTxt = lm.desc || lm.details || '';
       merged.push({
         id: 'disc-' + (Date.now() + li),
         name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
-        desc: lm.details || '', description: lm.details || '',
+        desc: descTxt, description: descTxt,
         region: '', notes: '', saved: false, rating: null,
-        wikipedia: lm.wiki || '', image: _catImage(cat, li)
+        wikipedia: lm.wiki || '', image: imgSrc
       });
       added++;
     }
@@ -423,7 +428,6 @@
           '<strong class="disc-condensed-place-name">' + _esc(p.name) + '</strong>' +
           '<span class="disc-condensed-place-meta"><span class="disc-condensed-place-category">' + feIco + ' ' + _esc(p.region || p.category) + '</span>' + (p.dist != null ? '<span class="disc-condensed-place-distance">' + p.dist + ' km</span>' : '') + '</span>' +
         '</div>' +
-        '<button type="button" class="disc-condensed-details-btn" data-id="' + _esc(p.id) + '" aria-label="' + _discT('panel.discovery.viewDetails', 'View details for') + ' ' + _esc(p.name) + '"><span aria-hidden="true">›</span></button>' +
         '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn-condensed" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '" aria-label="' + _discT('panel.discovery.planTo', 'Plan trip to') + ' ' + _esc(p.name) + '"><span aria-hidden="true">→</span></button>' +
       '</div>';
     }
@@ -2100,18 +2104,6 @@
           };
           document.addEventListener('click', closer);
         }, 0);
-      });
-    }
-
-    // ── Condensed details buttons — explicit keyboard/mouse path ───
-    var condDetailsBtns = slotEl.querySelectorAll('.disc-condensed-details-btn');
-    for (var cd = 0; cd < condDetailsBtns.length; cd++) {
-      condDetailsBtns[cd].addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var id = this.getAttribute('data-id');
-        for (var di = 0; di < places.length; di++) {
-          if (places[di].id === id) { _openDetailSubpanel(places[di], slotEl); return; }
-        }
       });
     }
 

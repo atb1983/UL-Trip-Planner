@@ -61,20 +61,49 @@ function _activitiesConfigBuildBodyHtml() {
       + '</button>';
   }).join('');
 
+  // Intensity badge on the saved pill (same tokens + scale as the
+  // designer's custom-activity badge: low/mod/high).
+  var INTENSITY_BADGE_META = { low: { label: 'LOW', cls: 'low' }, mod: { label: 'MOD', cls: 'mod' }, high: { label: 'HIGH', cls: 'high' } };
+  var intMeta = INTENSITY_BADGE_META[intensityValue] || INTENSITY_BADGE_META.mod;
+
+  // Saved custom activity → show a pill (name + intensity badge + pencil
+  // edit button) instead of the raw form, mirroring the Trip Designer's
+  // ✏️ Custom activity opt. The form stays in the DOM (hidden) so editing
+  // just reveals it, pre-filled with the saved values.
+  var hasCustom = !!customName;
+  var customEmoji = '✏️';
+  if (hasCustom) {
+    var em = String(customName).match(/^([\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]+)/u);
+    customEmoji = (em && em[1]) ? em[1] : '✏️';
+  }
+  var customPill = hasCustom
+    ? ''
+      + '<div class="act-cfg-custom-pill" id="actcfg-custom-pill">'
+      +   '<span class="act-cfg-custom-pill-ico" aria-hidden="true">' + customEmoji + '</span>'
+      +   '<span class="act-cfg-custom-pill-name" id="actcfg-custom-pill-name">' + customName.replace(/"/g, '&quot;') + '</span>'
+      +   '<span class="act-cfg-custom-pill-int act-cfg-custom-pill-int--' + intMeta.cls + '">' + intMeta.label + '</span>'
+      +   '<button type="button" class="act-cfg-custom-pill-edit" id="actcfg-custom-edit" aria-label="Edit custom activity" title="Edit custom activity">✏️</button>'
+      + '</div>'
+    : '';
+  var customForm = ''
+    + '<div class="act-cfg-custom-form" id="actcfg-custom-form"' + (hasCustom ? ' hidden' : '') + '>'
+    +   '<div class="act-cfg-custom-row">'
+    +     '<input type="text" id="actcfg-custom-name" class="act-cfg-input" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" value="' + customName.replace(/"/g, '&quot;') + '" aria-label="Custom activity name" />'
+    +   '</div>'
+    +   '<div class="act-cfg-intensity" id="actcfg-custom-intensity" role="radiogroup" aria-label="Custom activity intensity profile">' + intensityPills + '</div>'
+    +   '<button type="button" class="act-cfg-save" id="actcfg-custom-save">💾 Save custom activity</button>'
+    +   '<div class="act-cfg-custom-hint">Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.</div>'
+    + '</div>';
+
   return ''
     + '<div class="act-cfg">'
     +   '<div class="act-cfg-intro">Show activity options on the stepper. At least 1 must remain enabled.</div>'
     +   '<div class="act-cfg-grid">' + rows + '</div>'
     +   '<div class="act-cfg-custom">'
     +     '<div class="act-cfg-custom-title">✏️ Custom activity</div>'
-    +     '<div class="act-cfg-custom-row">'
-    +       '<input type="text" id="actcfg-custom-name" class="act-cfg-input" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" value="' + customName.replace(/"/g, '&quot;') + '" aria-label="Custom activity name" />'
-    +     '</div>'
-    +     '<div class="act-cfg-intensity" id="actcfg-custom-intensity" role="radiogroup" aria-label="Custom activity intensity profile">' + intensityPills + '</div>'
-    +     '<button type="button" class="act-cfg-save" id="actcfg-custom-save">💾 Save custom activity</button>'
-    +     '<div class="act-cfg-custom-hint">Name your activity, pick the closest intensity profile, then save — hydration, energy, and gear calculations use this multiplier.</div>'
+    +     customPill
+    +     customForm
     +   '</div>'
-  
     + '</div>';
 }
 
@@ -107,6 +136,18 @@ function activitiesConfigPanelMount(slotEl) {
   var nameInput = slotEl.querySelector('#actcfg-custom-name');
   var intensityGroup = slotEl.querySelector('#actcfg-custom-intensity');
   var saveBtn = slotEl.querySelector('#actcfg-custom-save');
+  var customPill = slotEl.querySelector('#actcfg-custom-pill');
+  var customForm = slotEl.querySelector('#actcfg-custom-form');
+  var customEditBtn = slotEl.querySelector('#actcfg-custom-edit');
+  // Pencil on the saved pill → reveal the pre-filled edit form (same
+  // affordance as the Trip Designer's ✏️ Custom activity opt).
+  if (customEditBtn && customForm && customPill) {
+    customEditBtn.addEventListener('click', function () {
+      customPill.setAttribute('hidden', '');
+      customForm.removeAttribute('hidden');
+      if (nameInput) nameInput.focus();
+    });
+  }
   // Stable original label + flash timer captured once at mount so rapid
   // re-saves can't capture the transient '✓ Saved' text as the restore value
   // (double-click previously left the button stuck showing '✓ Saved').
@@ -143,6 +184,21 @@ function activitiesConfigPanelMount(slotEl) {
     } catch (_) {}
     if (typeof globalShowToast === 'function') {
       globalShowToast('✅ ' + name + ' saved as a custom activity.', 'success');
+    }
+    // After saving, collapse back to the pill view so the saved definition
+    // is visible at a glance (edit stays one pencil-tap away).
+    if (customForm && customPill) {
+      customForm.setAttribute('hidden', '');
+      customPill.removeAttribute('hidden');
+      var pillName = slotEl.querySelector('#actcfg-custom-pill-name');
+      if (pillName) pillName.textContent = name;
+      // Keep the pill's intensity badge in sync with the saved choice.
+      var badgeMeta = { low: ['LOW', 'low'], mod: ['MOD', 'mod'], high: ['HIGH', 'high'] }[intensity] || ['MOD', 'mod'];
+      var pillInt = slotEl.querySelector('#actcfg-custom-pill-int');
+      if (pillInt) {
+        pillInt.textContent = badgeMeta[0];
+        pillInt.className = 'act-cfg-custom-pill-int act-cfg-custom-pill-int--' + badgeMeta[1];
+      }
     }
     if (saveBtn) {
       if (saveFlashTimer) clearTimeout(saveFlashTimer);

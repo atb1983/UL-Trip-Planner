@@ -272,7 +272,8 @@ const apiKeysSchema = new mongoose.Schema({
   nasa: String,
   ipgeolocation: String,
   unsplash: String,
-  openrouteservice: String
+  openrouteservice: String,
+  opentripmap: String
 }, { _id: false });
 
 const userSchema = new mongoose.Schema({
@@ -803,17 +804,36 @@ async function startServer() {
     // boot path needs to surface bare-identifier-read compatibility
     // for AppGlobals.js-era classic scripts).
     bootLog('CORE', 'Mirrored ' + Object.keys(MIGRATED_FILES_MAP).length + ' ESM modules onto context + globalThis');
-// Phase 50 PR-N12.1 — eager warm-up of server-side overpass-discovery.
-// The MIGRATED_FILES loop above handles project-root .mjs files; overpass-discovery.mjs lives in `server/` so it can't ride that loop.
+// Phase 50 PR-N12.1 — eager warm-up of server-side discovery providers.
+// The MIGRATED_FILES loop above handles project-root .mjs files; the
+// discovery modules live in `server/` so they can't ride that loop.
 // Same pattern: import + mirror each named export onto context + globalThis.
+//
+// opentripmap-discovery.mjs is the primary `fetchNearbyLocations` backend:
+// it resolves the caller's OpenTripMap API key from the ALS request user
+// and falls back to overpass-discovery.mjs when no key is configured or
+// the provider fails — so both modules are loaded and the Overpass exports
+// stay mirrored for direct consumers, while the RPC binding (the last one
+// to write `context.fetchNearbyLocations`) is the OpenTripMap-aware one.
 try {
-  const mod = await import('./overpass-discovery.mjs');
-  for (const [exp, val] of Object.entries(mod)) {
+  const overpass = await import('./overpass-discovery.mjs');
+  for (const [exp, val] of Object.entries(overpass)) {
     context[exp] = val;
     globalThis[exp] = val;
   }
 } catch (e) {
   console.error('[Phase 50 PR-N12.1] Failed to eager-load overpass-discovery.mjs:', e.message);
+}
+try {
+  const otm = await import('./opentripmap-discovery.mjs');
+  // Mirror the module's exports for direct consumers, but the RPC-facing
+  // `fetchNearbyLocations` binding must be the OpenTripMap-aware wrapper.
+  for (const [exp, val] of Object.entries(otm)) {
+    context[exp] = val;
+    globalThis[exp] = val;
+  }
+} catch (e) {
+  console.error('[Phase 50 PR-N12.1] Failed to eager-load opentripmap-discovery.mjs:', e.message);
 }
 
 

@@ -125,6 +125,20 @@
     return [];
   }
 
+  /** Resolve a human-readable name from any gear item shape. Defined at
+   *  module scope because BOTH the in-panel bulk-delete flow and the
+   *  module-level window.globalDeleteGearItemFromDetail seam consume it
+   *  (the detail subpanel's confirm dialog runs outside mount()'s scope).
+   *  Previously defined inside mount(), the global delete path threw
+   *  `ReferenceError: _getItemName is not defined` on confirm. */
+  function _getItemName(it) {
+    if (!it) return '';
+    if (typeof it === 'string') return it.trim();
+    if (Array.isArray(it)) return (it[0] || '').toString().trim();
+    var nm = it.name || it.item || it.displayName || it.Item || it['Item Name'] || it.title || it.label || '';
+    return String(nm || '').trim();
+  }
+
   /** Build the search haystack for a gear item — name · brand · category
    *  label · tags, lowercased. Mirrors the legacy AllGearManager's
    *  data-search contract (its searchStr also covers name/brand/category/
@@ -349,18 +363,6 @@
         html += '</div>';
       }
 
-      // Condensed table
-      html += '<div class="gc-cond-table-sect"><div class="gc-cond-table-title"><span>Gear Items (' + totalItems + ')</span></div>'
-        + '<table class="gc-cond-table pp-right"><thead><tr><th>Item</th><th>Category</th><th >Weight</th></tr></thead><tbody>';
-      for (var p = 0; p < Math.min(items.length, 8); p++) {
-        var pi = items[p];
-        var pw = (typeof pi.weight === 'number' && isFinite(pi.weight)) ? pi.weight : 0;
-        html += '<tr><td class="gc-ctd-name">' + _catIcon(pi.category) + ' ' + _esc(pi.name || pi.displayName || 'Item') + '</td>'
-          + '<td class="gc-ctd-cat">' + _esc(_catLabel(pi.category || 'Other')) + '</td>'
-          + '<td class="gc-ctd-wt">' + _fmtWeight(pw) + '</td></tr>';
-      }
-      html += '</tbody></table></div>';
-
     } else {
       // Condensed empty state — read-only digest: no add/import actions here.
       // The canonical bottom CTA (#gc-open-full) opens the full panel where
@@ -549,7 +551,7 @@
 
       // Show more / pagination
       if (items.length > 12) {
-        html += '<button type="button" class="gc-show-more" id="gc-show-more">↓ Show More · ' + (items.length - 12) + ' remaining</button>';
+        html += '<button type="button" class="gc-show-more" id="gc-show-more" data-total="' + items.length + '">↓ Show More · ' + (items.length - 12) + ' remaining</button>';
       }
 
     } else {
@@ -881,7 +883,10 @@
       var selectedCount = selectedKeys.length;
       var totalItemsCount = items.length;
 
-      if (selCountEl) selCountEl.textContent = selectedCount;
+      if (selCountEl) {
+        selCountEl.textContent = selectedCount;
+        selCountEl.setAttribute('data-count', selectedCount);
+      }
       if (bulkBar) bulkBar.hidden = selectedCount === 0;
       if (bulkCountEl) bulkCountEl.textContent = selectedCount;
       if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
@@ -897,6 +902,17 @@
         selectAll.checked = isAllSelected;
         selectAll.indeterminate = isSomeSelected;
       }
+    }
+
+    function _updateShowMoreCount() {
+      var showMoreBtn = slotEl.querySelector('#gc-show-more');
+      if (!showMoreBtn) return;
+      var visibleCards = slotEl.querySelectorAll('.gc-card:not([style*="display: none"])');
+      var visibleRows = slotEl.querySelectorAll('.gc-table-row:not([style*="display: none"])');
+      var visibleCount = visibleCards.length + visibleRows.length;
+      var total = parseInt(showMoreBtn.getAttribute('data-total') || '0', 10);
+      var remaining = Math.max(0, total - visibleCount);
+      showMoreBtn.textContent = '↓ Show More · ' + remaining + ' remaining';
     }
 
     function syncCheckboxGroup(targetCb) {
@@ -936,13 +952,6 @@
     }
 
     var bulkDel = slotEl.querySelector('.gc-bulk-delete');
-    function _getItemName(it) {
-      if (!it) return '';
-      if (typeof it === 'string') return it.trim();
-      if (Array.isArray(it)) return (it[0] || '').toString().trim();
-      var nm = it.name || it.item || it.displayName || it.Item || it['Item Name'] || it.title || it.label || '';
-      return String(nm || '').trim();
-    }
 
     if (bulkDel) {
       bulkDel.addEventListener('click', function () {
@@ -1126,6 +1135,7 @@
         }
         var clearBtn = slotEl.querySelector('#gc-search-clear');
         if (clearBtn) clearBtn.hidden = !q;
+        _updateShowMoreCount();
       });
       var clearBtn = slotEl.querySelector('#gc-search-clear');
       if (clearBtn) {
@@ -1151,6 +1161,7 @@
         for (var j = 0; j < rows.length; j++) {
           rows[j].style.display = (selCat === 'all' || rows[j].getAttribute('data-cat') === selCat) ? '' : 'none';
         }
+        _updateShowMoreCount();
       });
     }
 

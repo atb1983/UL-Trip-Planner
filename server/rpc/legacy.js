@@ -200,7 +200,7 @@ const LEGACY_RPC_INVENTORY = {
     status: 'bridged',
   },
   fetchNearbyLocations: {
-    owner: 'server.js Overpass bridge (overpass-discovery.mjs eager load)',
+    owner: 'server.js discovery bridge (opentripmap-discovery.mjs primary, overpass-discovery.mjs fallback)',
     removalTarget: 'server/rpc/location.js domain handler',
     status: 'bridged',
   },

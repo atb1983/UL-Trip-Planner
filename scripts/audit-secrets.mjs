@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWED_ENV_FILES = new Set(['.env.example']);
-const SECRET_LITERAL_ASSIGNMENT = /(?:^|[;,{\n])\s*(?:const|let|var)\s+(?:MONGO_URI|SESSION_SECRET|GOOGLE_AUTH_CLIENT_SECRET|RESEND_API_KEY|TURNSTILE_SECRET_KEY|NASA_API_KEY|OPENWEATHER_KEY|IPGEOLOCATION_KEY|OPEN_ROUTE_KEY)\s*=\s*(['"])[^'"\r\n]+\1/im;
+const SECRET_LITERAL_ASSIGNMENT = /(?:^|[;,{\n])\s*(?:const|let|var)\s+(?:MONGO_URI|SESSION_SECRET|GOOGLE_AUTH_CLIENT_SECRET|RESEND_API_KEY|TURNSTILE_SECRET_KEY|NASA_API_KEY|OPENWEATHER_KEY|IPGEOLOCATION_KEY|OPEN_ROUTE_KEY|OPENTRIPMAP_KEY)\s*=\s*(['"])[^'"\r\n]+\1/im;
 const PRIVATE_KEY_BLOCK = /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/;
 
 function trackedFiles() {

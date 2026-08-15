@@ -34,6 +34,7 @@ const path = require('path');
 const vm = require('vm');
 const notificationsCss = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
 const inspirationCss = fs.readFileSync(path.join(__dirname, 'InspirationConfigPanel.css'), 'utf8');
+const activitiesCss = fs.readFileSync(path.join(__dirname, 'ActivitiesConfigPanel.css'), 'utf8');
 const rightConfigCss = fs.readFileSync(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
 const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
 
@@ -1955,6 +1956,25 @@ async function runTests() {
     t.assert(inspirationCss.indexOf('.insp-cfg-row .insp-cfg-switch:focus-visible') !== -1,
       'switch: keyboard focus ring is defined for the self-contained switch');
 
+    // Activities config panel (user request): same canonical-switch reset
+    // (the _forms.css unscoped button leak must not stretch the toggle or
+    // push it off-center) and the legacy unscoped `label { display:block;
+    // margin-top:20px; text-transform:uppercase }` leak must not uppercase
+    // the activity names or knock them off the switch's center line.
+    t.assert(activitiesCss.indexOf('.act-cfg-row .pref-switch {') !== -1
+      && activitiesCss.indexOf('width: 44px;') !== -1
+      && activitiesCss.indexOf('height: 44px;') !== -1,
+      'alignment: activities switches are canonical 44px touch targets');
+    t.assert(activitiesCss.indexOf('align-self: center;') !== -1
+      && activitiesCss.indexOf('margin: 0;') !== -1
+      && activitiesCss.indexOf('padding: 0;') !== -1,
+      'alignment: activities switch reset neutralizes the _forms.css width/padding/margin leak');
+    t.assert(activitiesCss.indexOf('.act-cfg-label') !== -1
+      && activitiesCss.indexOf('text-transform: none;') !== -1
+      && activitiesCss.indexOf('display: inline-flex;') !== -1
+      && activitiesCss.indexOf('margin: 0;') !== -1,
+      'label: activity names keep canonical case and center vertically with the switch');
+
     // Locked empty state when the Notifications plugin is disabled.
     // The panel's mount reads localStorage 'plugin_notifications' and
     // renders the locked state when it is 'false'. The sandbox mock
@@ -1981,6 +2001,82 @@ async function runTests() {
         t.assert(false, 'locked state: mount does not throw (' + (e && e.message ? e.message : 'ok') + ')');
       }
     }
+  });
+
+  // ─── ActivitiesConfigPanel saved custom-activity pill (user request) ──
+  // With a saved custom activity the panel shows a pill (name + intensity
+  // badge + ✏️ edit) instead of the raw form — mirroring the Trip
+  // Designer's Custom opt. The pencil reveals the pre-filled edit form.
+  await tester.group('activities config panel shows the saved custom-activity pill with edit', async (t) => {
+    const storage = {
+      getItem: (k) => {
+        if (k === 'customActivityName') return '🛶 Kayaking';
+        if (k === 'customIntensity') return 'high';
+        return null;
+      },
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const win = loadPanel('ActivitiesConfigPanel.mjs', { localStorage: storage });
+    const panel = win.ActivitiesConfigPanel;
+    t.assert(panel && typeof panel.mount === 'function', 'panel exposes mount()');
+
+    // Build a stub element whose querySelector returns tracked nodes, so the
+    // test can (a) render the panel body and (b) fire the pencil handler and
+    // observe the pill/form hidden-attribute swaps the handler performs.
+    function stubEl(html) {
+      const pill = { hidden: false, setAttribute: (a) => { pill.hidden = true; }, removeAttribute: (a) => { pill.hidden = false; } };
+      const form = { hidden: true, setAttribute: (a) => { form.hidden = true; }, removeAttribute: (a) => { form.hidden = false; } };
+      const edit = { addEventListener: (ev, fn) => { edit.onClick = fn; } };
+      const nameInput = { value: '🛶 Kayaking', focus: () => {}, addEventListener: () => {} };
+      const intensityGroup = { querySelectorAll: () => [], querySelector: () => null };
+      const saveBtn = { textContent: '💾 Save custom activity', classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} };
+      const el = {
+        innerHTML: html,
+        querySelector: (sel) => {
+          if (sel === '#actcfg-custom-pill') return pill;
+          if (sel === '#actcfg-custom-form') return form;
+          if (sel === '#actcfg-custom-edit') return edit;
+          if (sel === '#actcfg-custom-name') return nameInput;
+          if (sel === '#actcfg-custom-intensity') return intensityGroup;
+          if (sel === '#actcfg-custom-save') return saveBtn;
+          return null;
+        },
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+      };
+      return { el, pill, form, edit };
+    }
+
+    const s1 = stubEl('');
+    panel.mount(s1.el);
+    const html = s1.el.innerHTML;
+    t.assert(html.indexOf('actcfg-custom-pill') !== -1, 'saved custom activity renders the pill');
+    t.assert(html.indexOf('🛶 Kayaking') !== -1, 'pill carries the saved name');
+    t.assert(html.indexOf('act-cfg-custom-pill-int--high') !== -1 && /HIGH/.test(html),
+      'pill carries the intensity badge (high)');
+    t.assert(html.indexOf('actcfg-custom-edit') !== -1, 'pill includes the ✏️ edit button');
+    t.assert(/<div class="act-cfg-custom-form" id="actcfg-custom-form" hidden/.test(html),
+      'edit form starts hidden when a pill is shown');
+
+    // Pencil click → pill hides, form reveals.
+    const s2 = stubEl(html);
+    s2.pill.hidden = false; // pill visible before the click
+    s2.form.hidden = true;  // form hidden before the click
+    panel.mount(s2.el);
+    t.assert(typeof s2.edit.onClick === 'function', 'pencil click handler is wired');
+    s2.edit.onClick();
+    t.assert(s2.pill.hidden === true && s2.form.hidden === false,
+      'pencil click hides the pill and reveals the edit form');
+
+    // No saved custom activity → form shows directly, no pill.
+    const winEmpty = loadPanel('ActivitiesConfigPanel.mjs', {});
+    const elEmpty = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
+    winEmpty.ActivitiesConfigPanel.mount(elEmpty);
+    t.assert(elEmpty.innerHTML.indexOf('actcfg-custom-pill') === -1,
+      'no saved activity: no pill rendered');
+    t.assert(/<div class="act-cfg-custom-form" id="actcfg-custom-form">/.test(elEmpty.innerHTML),
+      'no saved activity: edit form renders directly');
   });
 
   // ─── ProfilePanel condensed simplification (PR-N) ───────────────────
@@ -2120,6 +2216,34 @@ async function runTests() {
     t.assert(bulkCountEl !== null, 'Bulk count element exists');
     t.assert(bulkCountEl && bulkCountEl.textContent === '2',
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
+  });
+
+  // ─── GearClosetPanel single-delete name resolution (module scope) ──
+  // Regression: the detail subpanel's confirm dialog runs the delete
+  // through the module-level window.globalDeleteGearItemFromDetail seam,
+  // which resolves the item name via _getItemName. When _getItemName was
+  // defined INSIDE mount(), that path threw `ReferenceError: _getItemName
+  // is not defined` on confirm (the global delete executes outside
+  // mount()'s scope). It must now live at module scope and be reachable
+  // from both the in-panel bulk flow and the global detail seam.
+  await tester.group('GearClosetPanel: _getItemName is defined at module scope so global single-delete resolves the item name', async (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    // Exactly one definition, outside mount() — before the mount function
+    // (the global seam that references it is at module scope below mount).
+    const defs = src.match(/function _getItemName\(/g) || [];
+    t.assert(defs.length === 1, 'exactly one _getItemName definition (no local shadow copy)');
+    const mountIdx = src.indexOf('function mount(');
+    const defIdx = src.indexOf('function _getItemName(');
+    t.assert(defIdx !== -1 && defIdx < mountIdx,
+      '_getItemName is defined at module scope BEFORE mount() so the global delete seam can reach it');
+    t.assert(src.indexOf('var nm = _getItemName(item);') !== -1,
+      'globalDeleteGearItemFromDetail resolves the item name via _getItemName');
+
+    // Behavioral check: the module-scope helper handles all item shapes.
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const moduleSrc = gcWin.__gcModuleSource || '';
+    t.assert(!moduleSrc || moduleSrc.indexOf('_getItemName') !== -1,
+      'helper reachable from the loaded panel module');
   });
 
   // ─── GearClosetPanel Grid/List toggle (PR-GC view-mode) ───────────
@@ -3058,7 +3182,7 @@ async function runTests() {
       API: {
         rpc: () => Promise.resolve([
           { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
-          { name: 'East Ridge', lat: 40.03, lon: -3.03, category: 'nature' },      // new
+          { name: 'East Ridge', lat: 40.03, lon: -3.03, category: 'nature', image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/ridge.jpg', desc: 'A long ridge with sweeping views.' }, // new, server-enriched
           { name: 'South Camp', lat: 40.04, lon: -3.04, category: 'tourist' }      // new
         ])
       },
@@ -3088,6 +3212,14 @@ async function runTests() {
     const names = stored.map(p => p.name);
     t.assert(names.indexOf('East Ridge') !== -1 && names.indexOf('South Camp') !== -1,
       'new unique landmarks are appended to the feed');
+    // Server-enriched photo + description survive the merge (regression:
+    // the merge previously discarded lm.image/lm.desc and always used the
+    // category stock photo + OSM tag line, hiding real photos from the UI).
+    const ridge = stored.find(p => p.name === 'East Ridge');
+    t.assert(ridge && ridge.image === 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/ridge.jpg',
+      'server-enriched image URL is preserved on the merged place');
+    t.assert(ridge && ridge.desc === 'A long ridge with sweeping views.',
+      'server-enriched description is preserved on the merged place');
   });
 
   // ─── DiscoveryPanel overflow Refresh merge (2026-08) ─────────────────

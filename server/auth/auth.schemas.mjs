@@ -60,4 +60,5 @@ export const apiKeysSchema = z.object({
   ipgeolocation: z.string().max(500).optional(),
   unsplash: z.string().max(500).optional(),
   openrouteservice: z.string().max(500).optional(),
+  opentripmap: z.string().max(500).optional(),
 });

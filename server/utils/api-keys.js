@@ -27,7 +27,8 @@ const DEV_ENV_NAMES = {
   openweather: 'OPENWEATHER_KEY',
   nasa: 'NASA_API_KEY',
   ipgeolocation: 'IPGEOLOCATION_KEY',
-  unsplash: 'UNSPLASH_KEY'
+  unsplash: 'UNSPLASH_KEY',
+  opentripmap: 'OPENTRIPMAP_KEY'
 };
 
 // Mirrors server.js's previous inline `unquoteEnv()` used in the GET
@@ -60,7 +61,8 @@ function getDevEnvKeys() {
     openweather:      normalizeEnv(process.env.OPENWEATHER_KEY),
     nasa:             normalizeEnv(process.env.NASA_API_KEY),
     ipgeolocation:    normalizeEnv(process.env.IPGEOLOCATION_KEY),
-    unsplash:         normalizeEnv(process.env.UNSPLASH_KEY)
+    unsplash:         normalizeEnv(process.env.UNSPLASH_KEY),
+    opentripmap:      normalizeEnv(process.env.OPENTRIPMAP_KEY)
   };
 }
 

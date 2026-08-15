@@ -95,22 +95,25 @@
       "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80",
     ],
     // Strategy A — new-moon dark-sky walks.
+    // NOTE: all URLs verified live (2026-08) — dead Unsplash IDs return
+    // HTTP 404 text/html which triggers OpaqueResponseBlocking when loaded
+    // as a no-cors background image (the 1536240478700… ORB console error).
     newMoon: [
-      "https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80",
+      "https://images.unsplash.com/photo-1502134249126-9f3755a50d78?w=1200&q=80",
       "https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80",
       "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80",
     ],
     // Strategy A — full-moon night hikes.
     fullMoon: [
-      "https://images.unsplash.com/photo-1532767153582-b1a0e6145009?w=1200&q=80",
-      "https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80",
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1200&q=80",
+      "https://images.unsplash.com/photo-1499363536502-87642509e31b?w=1200&q=80",
       "https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80",
     ],
     // Strategy A — quarter-moon twilight rides.
     quarterMoon: [
       "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80",
       "https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80",
-      "https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80",
+      "https://images.unsplash.com/photo-1502134249126-9f3755a50d78?w=1200&q=80",
     ],
     // Strategy F — sunrise/sunset golden/blue-hour card.
     magicHour: [
@@ -118,13 +121,13 @@
       "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1200&q=80",
       "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=80",
       "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1200&q=80",
-      "https://images.unsplash.com/photo-1469474968028-5662302a65d5?w=1200&q=80",
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1200&q=80",
     ],
     // Strategy F — season-themed fallback card.
     seasons: {
       spring: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1200&q=80",
       summer: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80",
-      autumn: "https://images.unsplash.com/photo-1507371341162-763b5e819408?w=1200&q=80",
+      autumn: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=1200&q=80",
       winter: "https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1200&q=80",
     },
   },

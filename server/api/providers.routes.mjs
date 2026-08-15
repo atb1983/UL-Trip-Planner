@@ -105,6 +105,12 @@ export function createProvidersRouter({
     buildUrl: (key) => `https://api.ipgeolocation.io/ipgeo?apiKey=${key}`,
   }));
 
+  // OpenTripMap — a radius probe with a tiny radius (1 m at 0,0) is the
+  // lightest verification: OpenTripMap returns 401/403 for invalid keys.
+  router.post('/opentripmap/verify', ensureAuthenticated, rateLimit, createVerifyHandler({
+    buildUrl: (key) => `https://api.opentripmap.com/0.1/en/places/radius?radius=1&lon=0&lat=0&limit=1&format=json&apikey=${key}`,
+  }));
+
   router.post('/openrouteservice/verify', ensureAuthenticated, rateLimit, async (req, res) => {
     const parsed = verifySchema.safeParse(req.body || {});
     if (!parsed.success) {

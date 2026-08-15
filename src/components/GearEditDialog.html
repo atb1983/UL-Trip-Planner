@@ -805,6 +805,17 @@
     flex: 1;
     min-width: 90px;
     font-family: inherit;
+    /* Neutralize the legacy unscoped `input { padding: 20px; margin-top:
+       10px }` rule in _forms.css (Styles.html:984): without resets the
+       tag input grew tall (20px padding) and dropped below the bubble row
+       (10px top margin), breaking the 44px tag-box center line. Same
+       convention as .std-input's `margin: 0` (AGENTS.md §5.2). */
+    margin: 0;
+    padding: 0;
+    height: auto;
+    min-height: 0;
+    line-height: 1;
+    box-sizing: border-box;
   }
 
   .edit-modal-card .emc-field-error {
@@ -1003,6 +1014,22 @@
     "Essentials 🧭",
     "Other 📦"
   ];
+
+  // ── Weight fine-tune range (user request) ───────────────────────────
+  // Clothing / Companion / Essentials items are virtually never multi-kg,
+  // so the slider gets a tight 0–1.5 kg range for fine control; heavier
+  // categories (Sleep, Shelter, Cook & Hydration, Other) keep the full
+  // 0–5 kg range. If ANY selected category is a heavy one, use the wide
+  // range (a tent marked Sleep+Other still needs the headroom).
+  const _GEAR_LIGHT_MAX_G = 1500;
+  const _GEAR_WIDE_MAX_G = 5000;
+  const _GEAR_LIGHT_CATS = ['Clothing', 'Companion', 'Essentials'];
+  const _gearWeightMaxForCats = (cats) => {
+    const tokens = Array.isArray(cats) ? cats : [String(cats || '')];
+    const names = tokens.map(t => String(t).split(' ')[0]);
+    const anyHeavy = names.some(n => _GEAR_LIGHT_CATS.indexOf(n) === -1);
+    return anyHeavy ? _GEAR_WIDE_MAX_G : _GEAR_LIGHT_MAX_G;
+  };
 
   // ── Multi-select pill values ────────────────────────────────────────
   // Category / Best-For-Temp / Best-For-Activity are multi-select. The
@@ -1358,10 +1385,13 @@
   };
 
   // ── Tag suggestion pool ────────────────────────────────────────────
-  // Clickable suggestion chips below the tag input. Category-specific
-  // suggestions come first (most relevant), then tags/brands seen in the
-  // user's gear library, then a small generic fallback. Already-added tags
-  // are always excluded so a chip never suggests what's already there.
+  // Clickable suggestion chips below the tag input. Suggestions are
+  // CATEGORY-STRICT (user request): when a category is selected, only tags
+  // that relate to that category (+ its subcategory, when one is selected)
+  // are suggested — a Cooking tag never appears for a Clothing item. The
+  // generic fallback only fills in when NO category-relevant tag exists
+  // (no selection yet). Already-added tags are always excluded so a chip
+  // never suggests what's already there.
   const EDIT_GEAR_CATEGORY_TAG_POOL = {
     pack: ['ultralight', 'lightweight', 'packable', 'hiking'],
     shelter: ['ultralight', 'tarp', 'trekking', 'waterproof'],
@@ -1373,9 +1403,45 @@
     electronics: ['electronics', 'power', 'charging', 'gadget'],
     tools: ['tools', 'repair', 'multitool'],
     navigation: ['navigation', 'gps', 'maps', 'safety'],
+    companion: ['dog', 'pet', 'leash', 'packable'],
     other: ['misc', 'accessory', 'camping']
   };
-  const EDIT_GEAR_GENERIC_TAGS = ['ultralight', 'lightweight', 'camping', 'hiking', 'packable', 'waterproof', 'insulation', 'repair', 'accessory'];
+  // Canonical category id → pool key. Matched by the EXACT stored id
+  // ('Clothing 🧥' etc.), never by splitting the first word (which would
+  // mangle 'Cook & Hydration' into 'cook' vs 'cook' or 'Other 📦'→'other').
+  const EDIT_GEAR_CAT_TO_POOL_KEY = {
+    'Clothing': 'clothing', 'Companion': 'companion', 'Sleep': 'sleep',
+    'Shelter': 'shelter', 'Cook & Hydration': 'cook', 'Essentials': 'essentials',
+    'Other': 'other', 'Pack': 'pack', 'Hydration': 'hydration',
+    'Electronics': 'electronics', 'Tools': 'tools', 'Navigation': 'navigation'
+  };
+  // Subcategory-token → extra tags (more specific than the parent pool).
+  // Token = the stored 'Parent>Sub' value, lowercased ('sleep>bag').
+  const EDIT_GEAR_SUBCAT_TAG_POOL = {
+    'clothing>active layer': ['base-layer', 'breathable', 'moisture-wicking'],
+    'clothing>shell': ['windproof', 'gore-tex', 'storm'],
+    'clothing>socks': ['wool', 'blister', 'cushioned'],
+    'clothing>shoes': ['trail', 'grip', 'waterproof'],
+    'clothing>gloves': ['dexterity', 'windproof', 'grip'],
+    'clothing>accessories': ['sun', 'warm', 'packable'],
+    'sleep>bag': ['down', 'quilt', 'comfort-temp'],
+    'sleep>pad': ['inflatable', 'r-value', 'insulation'],
+    'shelter>tent': ['freestanding', 'waterproof', 'vestibule'],
+    'shelter>tarp': ['ultralight', 'trekking', 'storm'],
+    'shelter>bivy': ['waterproof', 'ultralight', 'breathable'],
+    'shelter>stakes': ['titanium', 'lightweight', 'durable'],
+    'cook & hydration>stove': ['canister', 'boil-time', 'windproof'],
+    'cook & hydration>cookware': ['titanium', 'nonstick', 'pot'],
+    'cook & hydration>filter': ['purifier', 'gravity', 'flow-rate'],
+    'cook & hydration>bottle': ['collapsible', 'insulated', 'leakproof'],
+    'cook & hydration>food': ['calories', 'dehydrated', 'trail-mix'],
+    'essentials>first aid': ['blister', 'bandage', 'emergency'],
+    'essentials>navigation': ['gps', 'map', 'compass'],
+    'essentials>headlamp': ['rechargeable', 'lumens', 'red-light'],
+    'essentials>repair': ['patch', 'duct-tape', 'multitool'],
+    'essentials>sun protection': ['spf', 'sunscreen', 'uv']
+  };
+  const EDIT_GEAR_GENERIC_TAGS = ['ultralight', 'lightweight', 'packable', 'waterproof', 'hiking'];
   const EDIT_GEAR_MAX_SUGGESTIONS = 8;
 
   window.globalRenderEditGearTagSuggestions = function () {
@@ -1383,24 +1449,75 @@
     const box = topDoc.getElementById('edit-gear-tag-suggestions');
     if (!box) return;
     const current = new Set((window._editingGearItemData?.tags || []).map(t => String(t).toLowerCase().trim()));
-    const pool = [];
-    const pushUnique = (tag) => {
+    // tag → relevance score (higher = more relevant). Category-matched tags
+    // rank first, then subcategory extras, then library tags, then generic
+    // (generic only when no category selection exists).
+    const ranked = new Map();
+    const pushTag = (tag, score) => {
       const key = String(tag || '').trim().toLowerCase();
       if (!key || key === '-' || current.has(key)) return;
-      if (!pool.some(t => t.toLowerCase() === key)) pool.push(String(tag).trim());
+      const prev = ranked.get(key);
+      if (prev === undefined || score > prev) ranked.set(key, score);
     };
+
     // 1. Category-relevant first (the hidden input mirrors the selected
     //    pill(s) — multi-select categories contribute their pools in order).
     const rawCats = window.globalSplitGearMultiValue(topDoc.getElementById('edit-gear-category')?.value || '');
-    const catKeys = rawCats.length
-      ? rawCats.map(c => String(c).trim().toLowerCase().split(' ')[0])
-      : [String(topDoc.getElementById('edit-gear-category')?.value || '').trim().toLowerCase().split(' ')[0]];
-    catKeys.forEach(k => { (EDIT_GEAR_CATEGORY_TAG_POOL[k] || []).forEach(pushUnique); });
-    // 2. Tags/brands seen in the user's gear library (set when the modal opens).
-    (window._allAvailableGearTags || []).forEach(pushUnique);
-    // 3. Generic fallback.
-    EDIT_GEAR_GENERIC_TAGS.forEach(pushUnique);
-    const shown = pool.slice(0, EDIT_GEAR_MAX_SUGGESTIONS);
+    const catIds = rawCats.length
+      ? rawCats
+      : [String(topDoc.getElementById('edit-gear-category')?.value || '').trim()];
+    let catMatched = false;
+    catIds.forEach(raw => {
+      const name = String(raw || '').trim().replace(/\s+\S*[\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]\S*$/u, '').trim();
+      const key = EDIT_GEAR_CAT_TO_POOL_KEY[name] || String(name).split(' ')[0].toLowerCase();
+      const poolTags = EDIT_GEAR_CATEGORY_TAG_POOL[key];
+      if (poolTags) {
+        catMatched = true;
+        poolTags.forEach(tag => pushTag(tag, 100));
+      }
+    });
+    // 1b. Subcategory extras when a 'Parent>Sub' token is selected (more
+    //     specific than the parent pool, ranked just under it). Tokens are
+    //     stored as 'Clothing 🧥>Active Layer' — normalize by stripping the
+    //     parent's emoji + canonical case ('clothing>active layer') to match
+    //     the pool keys.
+    const normToken = (tok) => String(tok || '').trim().toLowerCase()
+      .replace(/\s*\S*[\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]\S*\s*>/u, '>')
+      .replace(/\s+/g, ' ');
+    const subTokens = window.globalSplitGearMultiValue(topDoc.getElementById('edit-gear-subcategory')?.value || '');
+    subTokens.forEach(tok => {
+      const key = normToken(tok);
+      (EDIT_GEAR_SUBCAT_TAG_POOL[key] || []).forEach(tag => pushTag(tag, 90));
+    });
+    // 2. Tags/brands seen in the user's gear library. With a category
+    //    selected, only library tags that ALSO belong to the category (or
+    //    its subcategory) pools surface — a user's old 'cooking' tag never
+    //    leaks into a Clothing item's suggestions. With no selection, the
+    //    whole library is fair game (it's the user's own vocabulary).
+    const relevantKeys = new Set();
+    catIds.forEach(raw => {
+      const name = String(raw || '').trim().replace(/\s+\S*[\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]\S*$/u, '').trim();
+      const key = EDIT_GEAR_CAT_TO_POOL_KEY[name] || String(name).split(' ')[0].toLowerCase();
+      (EDIT_GEAR_CATEGORY_TAG_POOL[key] || []).forEach(tag => relevantKeys.add(String(tag).toLowerCase()));
+    });
+    subTokens.forEach(tok => {
+      (EDIT_GEAR_SUBCAT_TAG_POOL[normToken(tok)] || [])
+        .forEach(tag => relevantKeys.add(String(tag).toLowerCase()));
+    });
+    (window._allAvailableGearTags || []).forEach(tag => {
+      const key = String(tag || '').trim().toLowerCase();
+      if (!catMatched || relevantKeys.has(key)) pushTag(tag, 60);
+    });
+    // 3. Generic fallback ONLY when no category-relevant tag matched — so a
+    //    Clothing item never gets cooking/camping suggestions, but a fresh
+    //    form with no selection still has something to offer.
+    if (!catMatched) {
+      EDIT_GEAR_GENERIC_TAGS.forEach(tag => pushTag(tag, 30));
+    }
+    const shown = Array.from(ranked.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, EDIT_GEAR_MAX_SUGGESTIONS)
+      .map(entry => entry[0]);
     if (!shown.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     box.innerHTML = shown.map(tag =>
@@ -1656,7 +1773,14 @@
     // brand / weight estimate / photo search / product link. Applied only
     // when the item was recognized (category or brand) and only into fields
     // the user hasn't already filled — never clobber a manual entry.
-    if (det && (det.category || det.brand)) {
+    //
+    // EXPLICIT-ONLY (user request): grams + brand must NOT be auto-filled
+    // just from typing the item name. The silent blur path (force=false)
+    // fills only the light recommendations above (category, subcategory,
+    // weight type, temp, activity, tags); the rich detected extras — most
+    // notably the weight estimate and brand — apply ONLY when the user
+    // clicks the 🪄 Auto-Fill button (force=true).
+    if (force && det && (det.category || det.brand)) {
       const brandInput = topDoc.getElementById('edit-gear-brand');
       if (det.brand && brandInput && !String(brandInput.value || '').trim()) {
         brandInput.value = det.brand;
@@ -1793,12 +1917,13 @@
     const linkActive = !!window.globalValidProductUrl(currentUrl);
     const currentBestForTemp = itemData.bestForTemp || 'any';
     const currentBestForActivity = itemData.bestForActivity || 'any';
-    // Activity availability (mirrors the designer's tdActivityAvailable and
-    // the Activities config panel): with the "Activities Customisation"
-    // plugin ON (plugin_activities !== 'false'), only activities the user
-    // left enabled (activity_<Label> !== 'false') are shown, plus their
-    // custom activity when one is defined. With the plugin OFF every default
-    // activity shows (unchanged behavior).
+    // Activity availability (user request): the specific activity pills
+    // (Hiking / Walk / Cycling / Running) render ONLY when the "Activities
+    // Customisation" plugin is enabled — otherwise the section shows just
+    // "Any Activity". When the plugin IS on, only activities the user left
+    // enabled (activity_<Label> !== 'false') show, plus their custom
+    // activity when one is defined. Mirrors the app-wide plugin gate
+    // (PluginsManager: pro-tier plugin fails closed for non-pro users).
     const GEAR_ACT_STORAGE_LABEL = { hiking: 'Hike', walk: 'Walk', running: 'Run', cycling: 'Cycle' };
     const GEAR_ACT_ORDER = ['hiking', 'walk', 'cycling', 'running'];
     const GEAR_ACT_META = {
@@ -1814,11 +1939,20 @@
       try {
         const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
         if (!ls || typeof ls.getItem !== 'function') return false;
-        return ls.getItem('plugin_activities') !== 'false';
+        if (ls.getItem('plugin_activities') === 'false') return false;
+        // The Activities plugin is Pro-tier (PluginCatalog): PluginsManager
+        // fails closed for non-pro users even with a stale 'true' flag.
+        if (typeof window.globalGetUserTier === 'function') {
+          const tier = window.globalGetUserTier();
+          if (tier && tier !== 'pro') return false;
+        }
+        return true;
       } catch (_) { return false; }
     }
     function gearActEnabled(id) {
-      if (!gearActPluginOn()) return true;
+      // Plugin OFF → only "Any Activity" (the specific pills are hidden;
+      // the 'any' pill renders unconditionally below).
+      if (!gearActPluginOn()) return false;
       const label = GEAR_ACT_STORAGE_LABEL[id];
       if (!label) return true; // unknown ids stay visible (defensive)
       try {
@@ -2107,12 +2241,17 @@
                       // unit omitted → the picker resolves it from Preferences.
                       // hideLabel: the popover header above already titles it
                       // (⚖️ Fine-Tune Weight) — a second label duplicated the
-                      // text. min/max cap the slider at 0–5 kg so small items
-                      // are fine-tunable; showTicks adds the labeled ruler +
+                      // text. min/max cap the slider so small items are
+                      // fine-tunable: Clothing/Companion/Essentials get a
+                      // tight 0–1.5 kg range (user request — a 5 kg range is
+                      // useless for a baselayer), everything else keeps the
+                      // 0–5 kg range; showTicks adds the labeled ruler +
                       // arrow-key hint (the native range input handles keys).
+                      // steppers default on → − / + fine-tune buttons flank
+                      // the readout (user request).
                       prefix: 'gew', unitSystem: 'g',
                       label: 'Fine-Tune Weight', value: currentWeight,
-                      min: 0, max: 5000, hideLabel: true, showTicks: true,
+                      min: 0, max: _gearWeightMaxForCats(currentCats), hideLabel: true, showTicks: true,
                       hideFooter: true, hidePresets: true
                     })
                   : ''}

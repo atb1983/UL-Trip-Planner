@@ -57,19 +57,20 @@ t('buildEffectiveApiKeys: whitespace-only dev env falls back to user key', () =>
   assertEq(out.openweather, 'user-real-key', 'whitespace-only dev key does not mask user key');
 });
 
-t('buildEffectiveApiKeys: shape contract — all 5 keys always present as strings (never undefined)', () => {
+t('buildEffectiveApiKeys: shape contract — all canonical keys always present as strings (never undefined)', () => {
   const out = buildEffectiveApiKeys({}, {});
-  assertEq(Object.keys(out).sort(), ['ipgeolocation', 'nasa', 'openrouteservice', 'openweather', 'unsplash'], 'all 5 canonical names present');
+  assertEq(Object.keys(out).sort(), ['ipgeolocation', 'nasa', 'openrouteservice', 'opentripmap', 'openweather', 'unsplash'], 'all canonical names present');
   assertEq(out.openweather, '', 'openweather is empty string, not undefined');
   assertEq(out.nasa, '', 'nasa is empty string, not undefined');
   assertEq(out.ipgeolocation, '', 'ipgeolocation is empty string, not undefined');
   assertEq(out.unsplash, '', 'unsplash is empty string, not undefined');
+  assertEq(out.opentripmap, '', 'opentripmap is empty string, not undefined');
   assertEq(Object.values(out).every(v => v === ''), true, 'contains only empty-string values');
 });
 
 t('buildEffectiveApiKeys: undefined inputs default to empty objects (safe before user loads)', () => {
   const out = buildEffectiveApiKeys(undefined, undefined);
-  assertEq(Object.keys(out).length, 5, 'default empty inputs still produce shape contract');
+  assertEq(Object.keys(out).length, 6, 'default empty inputs still produce shape contract');
   assertEq(out.openweather, '', 'undefined apiKeys still gives empty string');
   assertEq(out.nasa, '', 'undefined devEnvKeys still gives empty string');
 });
@@ -99,7 +100,7 @@ t('buildEffectiveApiKeys: ground-truth fallback — both empty → all empty str
   // Insertion-order-agnostic comparison so the test stays valid if the
   // DEV_ENV_NAMES declaration order ever shifts.
   assertEq(Object.values(out).every(v => v === ''), true, 'all-empty input gives all-empty output');
-  assertEq(Object.keys(out).sort(), ['ipgeolocation', 'nasa', 'openrouteservice', 'openweather', 'unsplash'], 'all 5 canonical names still emitted');
+  assertEq(Object.keys(out).sort(), ['ipgeolocation', 'nasa', 'openrouteservice', 'opentripmap', 'openweather', 'unsplash'], 'all canonical names still emitted');
 });
 
 // ─────────────────────────────────────────────────────────────────────────

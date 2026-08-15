@@ -24,10 +24,12 @@
  * opts:      { prefix, label, value/initial: internal unit (number),
  *              unitSystem: 'kg'|'g', unit: display unit ('kg'|'lb' for kg,
  *              'g'|'oz' for g), min, max, hideFooter, hidePresets,
- *              hideLabel, showTicks, doc }
+ *              hideLabel, showTicks, steppers, doc }
  *   min/max are in the INTERNAL unit and default per system:
  *   'kg': 1–40 · 'g': 0–10000. `doc` lets iframe hosts point lookups at the
  *   document that actually mounts the picker (defaults to `document`).
+ *   steppers: − / + fine-tune buttons flank the readout by default;
+ *   pass steppers:false to omit them.
  *   hideLabel omits the `.twt-label` (hosts whose chrome already titles the
  *   surface, e.g. the gear dialog's popover header). showTicks renders a
  *   labeled 5-tick ruler under the slider (endpoints + midpoint labels in
@@ -220,12 +222,24 @@
         + '</button>';
     }).join('');
 
+    var displayHtml = '<div class="twt-display" aria-live="polite">'
+      + '<span class="twt-value" id="' + id('display-val') + '">' + _round(displayVal, r.unitSystem, r.unit) + '</span>'
+      + '<span class="twt-unit" id="' + id('display-unit') + '">' + r.unit + '</span>'
+    + '</div>';
+    if (opts.steppers !== false) {
+      // − / + fine-tune steppers (user request): nudge the value by a small
+      // step around the current readout. Hidden when a host opts out
+      // (opts.steppers === false).
+      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune weight">'
+        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease weight">−</button>'
+        + displayHtml
+        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase weight">+</button>'
+      + '</div>';
+    }
+
     return '<div class="twt-root" id="' + id('root') + '">'
       + (hideLabel ? '' : '<div class="twt-label">' + label + '</div>')
-      + '<div class="twt-display" aria-live="polite">'
-        + '<span class="twt-value" id="' + id('display-val') + '">' + _round(displayVal, r.unitSystem, r.unit) + '</span>'
-        + '<span class="twt-unit" id="' + id('display-unit') + '">' + r.unit + '</span>'
-      + '</div>'
+      + displayHtml
       + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + (r.isGear ? 'Item weight slider' : 'Pack weight slider') + '">'
       + (showTicks ? _tickRulerHtml(prefix, r, displayMin, displayMax) : '')
       + presets
@@ -307,6 +321,13 @@
       if (changed && emit !== false && callbacks.onChange) callbacks.onChange(internalOf());
     }
 
+    /** Small nudge for the − / + steppers (display-unit step, rounded to
+     *  the picker's display resolution so the readout stays tidy). */
+    function stepSize() {
+      if (unitSystem === 'g') return (unit === 'oz') ? 1 : 10;
+      return (unit === 'lb') ? 0.5 : 1;
+    }
+
     function bind() {
       if (!root) return;
       var on = function (el, evt, fn) {
@@ -328,6 +349,15 @@
       var rangeEl = rootDoc.getElementById(id('range'));
       if (rangeEl) on(rangeEl, 'input', function () {
         setInternal(_toInternal(Number(rangeEl.value), unit, unitSystem));
+      });
+
+      var minusEl = rootDoc.getElementById(id('step-minus'));
+      if (minusEl) on(minusEl, 'click', function () {
+        setInternal(_toInternal(parseFloat((value - stepSize()).toFixed(2)), unit, unitSystem));
+      });
+      var plusEl = rootDoc.getElementById(id('step-plus'));
+      if (plusEl) on(plusEl, 'click', function () {
+        setInternal(_toInternal(parseFloat((value + stepSize()).toFixed(2)), unit, unitSystem));
       });
 
       var cancelBtn = rootDoc.getElementById(id('cancel'));
