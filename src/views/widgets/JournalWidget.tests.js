@@ -96,7 +96,7 @@ async function runTests() {
     t.assert(/WidgetRegistry\.register\('Journal'/.test(mjsSrc), 'registered as Journal in WidgetRegistry');
   });
 
-  await tester.group('mountJournalWidget: progressive disclosure with mini-TOC and one-tap chips', (t) => {
+  await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
 
@@ -104,20 +104,25 @@ async function runTests() {
     sb.window.mountJournalWidget(slot);
     const html = slot._innerHTML;
 
-    t.assert(html.indexOf('jw-mini-toc-bar') !== -1, 'renders sticky mini-TOC navigation bar');
-    t.assert(html.indexOf('data-toc-target') !== -1, 'TOC buttons have data-toc-target links');
-    t.assert(html.indexOf('jw-quick-moment-chips') !== -1, 'renders one-tap quick moment chips');
-    t.assert(html.indexOf('data-quick-moment') !== -1, 'chips have data-quick-moment targets');
-    t.assert(html.indexOf('jw-sec-core') !== -1, 'renders core cards');
-    t.assert(html.indexOf('jw-sec-moments') !== -1, 'renders moments section');
-    t.assert(html.indexOf('jw-sec-activity') !== -1, 'renders activity section');
-    t.assert(html.indexOf('jw-sec-gear') !== -1, 'renders gear section');
-    t.assert(html.indexOf('jw-sec-crew') !== -1, 'renders crew section');
-    t.assert(html.indexOf('jw-sec-hydration') !== -1, 'renders hydration section');
-    t.assert(html.indexOf('jw-sec-weather') !== -1, 'renders weather section');
-    t.assert(html.indexOf('jw-sec-links') !== -1, 'renders links section');
-    t.assert(html.indexOf('jw-sec-reflections') !== -1, 'renders story reflections section');
-    t.assert(html.indexOf('data-j-toggle') !== -1, 'has data-j-toggle for event delegation');
+    t.assert(html.indexOf('trip-name-input') !== -1, 'renders editable trip title input');
+    t.assert(html.indexOf('trip-desc-input') !== -1, 'renders editable trip description textarea');
+    t.assert(html.indexOf('trip-photo-url-input') !== -1, 'renders editable cover photo url input');
+    t.assert(html.indexOf('trip-cover-preview') !== -1, 'renders cover photo preview');
+    t.assert(html.indexOf('jw-toc-sidebar-el') !== -1, 'renders chromatic TOC sidebar');
+    t.assert(html.indexOf('jw-toc-collapse-btn') !== -1, 'renders collapsible TOC toggle button');
+    t.assert(html.indexOf('ql-chips-wrap') !== -1, 'renders 1-tap quick log chips');
+    t.assert(html.indexOf('star-picker-grp') !== -1, 'renders accessible star picker group');
+    t.assert(html.indexOf('sec-1') !== -1, 'renders sec-1 vibe & rating');
+    t.assert(html.indexOf('sec-2') !== -1, 'renders sec-2 activity');
+    t.assert(html.indexOf('sec-3') !== -1, 'renders sec-3 moments');
+    t.assert(html.indexOf('sec-4') !== -1, 'renders sec-4 crew');
+    t.assert(html.indexOf('sec-5') !== -1, 'renders sec-5 links & photos');
+    t.assert(html.indexOf('link-provider-select') !== -1, 'renders link provider select');
+    t.assert(html.indexOf('link-add-btn') !== -1, 'renders link add button');
+    t.assert(html.indexOf('sec-6') !== -1, 'renders sec-6 story');
+    t.assert(html.indexOf('sec-7') !== -1, 'renders sec-7 weather');
+    t.assert(html.indexOf('sec-8') !== -1, 'renders sec-8 gear delta');
+    t.assert(html.indexOf('sec-9') !== -1, 'renders sec-9 hydration');
   });
 
   await tester.group('unmountJournalWidget: clears innerHTML', (t) => {
