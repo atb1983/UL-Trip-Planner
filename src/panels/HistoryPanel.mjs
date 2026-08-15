@@ -196,9 +196,16 @@ function _historyPanelReadTrips() {
   return trips;
 }
 
-/** Open the shared trip-detail subpanel for a selected trip log. */
+/** Open the shared trip-detail summary panel for a selected trip log. */
 function _openTripDetailSubpanel(tripObj) {
   if (!tripObj) return;
+  if (typeof window !== 'undefined' && window.globalRightInspector &&
+      typeof window.globalRightInspector.mountPanel === 'function') {
+    try {
+      window.globalRightInspector.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
+      return;
+    } catch (_) {}
+  }
   if (S && typeof S.openTripDetail === 'function') {
     S.openTripDetail(tripObj);
     return;

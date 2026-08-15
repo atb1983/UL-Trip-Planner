@@ -269,6 +269,95 @@ function _esc(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData) {
+  var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
+  var ratingVal = Number(dayData.rating) || 5;
+  var distNum = _formatNumber(dayData.distance) || '';
+  var elevNum = _formatNumber(dayData.elevation) || '';
+  var moodStr = dayData.mood || 'Epic';
+  var notesStr = dayData.notes || '';
+  var actualWt = _formatNumber(dayData.actualWeight) || '';
+  var plannedWt = _formatNumber(dayData.plannedWeight) || '';
+
+  var html = '<div class="journal-summary-card jsc-edit-mode" style="padding:16px;">' +
+    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        '<span style="font-size:16px;">✏️</span>' +
+        '<strong style="font-size:13px; color:#fff;">Edit Day Log (' + _esc(activeDayKey) + ')</strong>' +
+      '</div>' +
+      '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-jse-action="cancel" style="padding:2px 8px; font-size:11px;">✕ Cancel</button>' +
+    '</div>' +
+    '<form id="jsc-inline-form" style="display:flex; flex-direction:column; gap:10px;">' +
+      '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Trail Mood</label>' +
+          '<input type="text" name="mood" value="' + _esc(moodStr) + '" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Rating (1-5 ★)</label>' +
+          '<input type="number" name="rating" min="1" max="5" step="0.5" value="' + ratingVal + '" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
+      '</div>' +
+      '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Distance (km)</label>' +
+          '<input type="number" name="distance" step="0.1" value="' + distNum + '" placeholder="12.0" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Elevation (m)</label>' +
+          '<input type="number" name="elevation" value="' + elevNum + '" placeholder="450" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px;" />' +
+        '</div>' +
+      '</div>' +
+      '<div>' +
+        '<label style="font-size:10.5px; font-weight:700; color:var(--text-secondary,#94a3b8);">Field Reflections / Highlights</label>' +
+        '<textarea name="notes" rows="3" class="jfe-input" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:11.5px; resize:vertical;">' + _esc(notesStr) + '</textarea>' +
+      '</div>' +
+      '<div style="display:flex; gap:8px; margin-top:4px;">' +
+        '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:8px; background:#10b981; border-color:#10b981; color:#fff; font-weight:700; font-size:11.5px;">💾 Save Log</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jse-action="cancel" style="padding:8px 12px; font-size:11.5px;">Cancel</button>' +
+      '</div>' +
+    '</form>' +
+  '</div>';
+
+  slotEl.innerHTML = html;
+
+  // Wire Cancel
+  var cancelBtns = slotEl.querySelectorAll('[data-jse-action="cancel"]');
+  for (var ci = 0; ci < cancelBtns.length; ci++) {
+    cancelBtns[ci].addEventListener('click', function() {
+      _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData);
+    });
+  }
+
+  // Wire Submit
+  var form = slotEl.querySelector('#jsc-inline-form');
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var formData = new FormData(form);
+      dayData.mood = formData.get('mood') || moodStr;
+      dayData.rating = parseFloat(formData.get('rating')) || ratingVal;
+      dayData.distance = parseFloat(formData.get('distance')) || distNum;
+      dayData.elevation = parseFloat(formData.get('elevation')) || elevNum;
+      dayData.notes = formData.get('notes') || '';
+
+      state.days[activeDayKey] = dayData;
+      _saveState(state);
+
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('Trip log saved ✓'); } catch (_) {}
+        }
+        if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: activeDayKey, data: dayData } })); } catch (_) {}
+        }
+      }
+
+      _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData);
+    });
+  }
+}
+
 function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData) {
   var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
   var tripPhoto = state.tripPhotoUrl || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80';
@@ -304,10 +393,13 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
           '<div class="jsc-icon-badge">📓</div>' +
           '<div class="jsc-banner-titles">' +
             '<h3>' + _esc(tripName) + '</h3>' +
-            '<p>' + _esc(activeDayKey) + ' · Read-Only Summary</p>' +
+            '<p>' + _esc(activeDayKey) + ' · Trip Summary</p>' +
           '</div>' +
         '</div>' +
-        '<div class="jsc-status-pill"><span>★</span><span>Summary Mode</span></div>' +
+        '<div style="display:flex; align-items:center; gap:6px;">' +
+          '<button type="button" class="jsc-btn-edit" data-jsc-action="edit" title="Edit Log" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:99px; padding:3px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">✏️ Edit</button>' +
+          '<div class="jsc-status-pill"><span>★</span><span>Summary</span></div>' +
+        '</div>' +
       '</div>' +
     '</div>' +
 
@@ -358,7 +450,7 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
         '<span class="jsc-mini-tag">📍 ' + moments.length + ' Waypoints</span>' +
       '</div>' +
       '<div class="jsc-cta-link" data-jsc-action="inspect-panel">' +
-        '<span>Inspect in Panel</span>' +
+        '<span>Inspect Summary Panel</span>' +
         '<span>→</span>' +
       '</div>' +
     '</div>' +
@@ -384,13 +476,24 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
     })(dayBtns[db]);
   }
 
+  // Wire Edit Button Clicks
+  var editBtn = slotEl.querySelector ? slotEl.querySelector('[data-jsc-action="edit"]') : null;
+  if (editBtn && editBtn.addEventListener) {
+    editBtn.addEventListener('click', function(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData);
+    });
+  }
+
   // Wire Card / CTA Click to open Right Inspector in Summary Mode
   var cardRoot = slotEl.querySelector ? slotEl.querySelector('#jsc-card-root') : null;
   if (cardRoot && cardRoot.addEventListener) {
-    cardRoot.addEventListener('click', function() {
+    cardRoot.addEventListener('click', function(e) {
+      var target = e.target;
+      if (target && (target.closest('[data-jsc-day]') || target.closest('[data-jsc-action="edit"]'))) return;
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         try {
-          window.globalRightInspector.mountPanel('journal', { mode: 'summary', activeDay: activeDayKey });
+          window.globalRightInspector.mountPanel('journal', { mode: 'summary', activeDay: activeDayKey, readOnly: true });
         } catch (_) {}
       }
     });

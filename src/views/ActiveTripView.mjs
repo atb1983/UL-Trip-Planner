@@ -302,7 +302,43 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
-      <div id="slot-weather-at" data-widget="Weather" data-widget-cat="weather"></div>
+      <div id="slot-weather-at" data-widget="Weather" data-widget-cat="weather">
+        <div id="ov-weather-card" class="widget">
+          <div class="w-h">
+            <span class="w-emoji" aria-hidden="true">🌤️</span>
+            <span class="w-title">Weather</span>
+            <span class="w-meta" id="ov-weather-badge" data-bind="ov-weather-badge" style="background:rgba(245,158,11,0.12);color:#fcd34d;">Unconfirmed</span>
+            <span class="w-am" style="margin-left:auto;display:flex;gap:6px;">
+              <button type="button" id="ov-weather-expand" aria-label="Open weather detail" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-size:10px;cursor:pointer;font-family:inherit;">📋</button>
+            </span>
+          </div>
+          <div class="widget-body" style="padding:2px 0 0;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+              <span style="font-size:32px;line-height:1;" aria-hidden="true" id="ov-wx-icon">⛅</span>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:20px;font-weight:800;font-family:Outfit,sans-serif;letter-spacing:-0.5px;" id="ov-wx-temp" data-bind="ov-wx-temp">--°C</div>
+                <div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:1px;" id="ov-wx-desc" data-bind="ov-wx-desc">Loading…</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+              <div style="text-align:center;padding:6px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
+                <div style="font-size:9px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">Wind</div>
+                <div style="font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" id="ov-wx-wind" data-bind="ov-wx-wind">-- km/h</div>
+              </div>
+              <div style="text-align:center;padding:6px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
+                <div style="font-size:9px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">Rain</div>
+                <div style="font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" id="ov-wx-rain" data-bind="ov-wx-rain">--%</div>
+              </div>
+              <div style="text-align:center;padding:6px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
+                <div style="font-size:9px;font-weight:600;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;">UV</div>
+                <div style="font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" id="ov-wx-uv" data-bind="ov-wx-uv">--</div>
+              </div>
+            </div>
+            <div id="ov-wx-days" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;"></div>
+            <button type="button" id="ov-confirm-weather" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:#6ee7b7;font-weight:700;font-size:11px;cursor:pointer;font-family:inherit;transition:all 0.15s;">✅ Confirm Weather</button>
+          </div>
+        </div>
+      </div>
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
@@ -1316,27 +1352,69 @@ function globalArrangeActiveTripWidgets() {
 // Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
-  'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
-// Secondary grid template order (AT_SECONDARY_GRID_TEMPLATE) — restored
-// slots re-enter Focus at their canonical position via AT_FOCUS_TEMPLATE_ORDER.
+
 var AT_SECONDARY_TEMPLATE_ORDER = [
-  'slot-weather-at', 'slot-lunar-at', 'slot-trends-at', 'slot-advice-at',
-  'slot-mission-tips-at'
+  'slot-trends-at', 'slot-lunar-at', 'slot-advice-at', 'slot-mission-tips-at'
 ];
-// Step → widgets that belong in the FOCUS grid. The mockup's contract
-// ("Cards are moved between #ov-focus-grid and #ov-secondary-grid by JS per
-// trip phase. Focus = what to do right now") is implemented by physically
-// re-parenting the slot elements; moving a mounted slot carries its widget
-// DOM, so step transitions need no re-mount.
+
+// Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-weather-at'],
+  'weather': ['slot-weather-at', 'slot-insights-at', 'slot-score-at'],
   'gear': ['slot-gearpack-at'],
-  'start': ['slot-today-at', 'slot-pitch-at', 'slot-hydration-at', 'slot-score-at'],
+  'start': ['slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
   'trail': ['slot-journal-at'],
   'summary': ['slot-debrief-at', 'slot-score-at', 'slot-today-at']
+};
+
+// Step → widgets that belong in the SECONDARY grid (ordered by priority)
+var AT_STEP_SECONDARY_SLOTS = {
+  'weather': [
+    'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at'
+  ],
+  'gear': [
+    'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-hydration-at',
+    'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at'
+  ],
+  'start': [
+    'slot-weather-at', 'slot-insights-at', 'slot-gearpack-at', 'slot-celestial-at',
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at'
+  ],
+  'trail': [
+    'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-insights-at',
+    'slot-score-at', 'slot-gearpack-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
+  ],
+  'summary': [
+    'slot-journal-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-hydration-at',
+    'slot-weather-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
+    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at',
+    'slot-advice-at', 'slot-mission-tips-at'
+  ]
+};
+
+// Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
+var AT_STEP_HIDDEN_SLOTS = {
+  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-gearpack-at', 'slot-timer-at'],
+  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at'],
+  'start': ['slot-journal-at', 'slot-debrief-at'],
+  'trail': ['slot-debrief-at'],
+  'summary': ['slot-timer-at']
+};
+
+// Step → Right Inspector Panel auto-activation default
+var AT_STEP_PANEL_DEFAULTS = {
+  'weather': 'briefing',
+  'gear': 'gear-checklist',
+  'start': null,
+  'trail': null,
+  'summary': 'summary'
 };
 
 // Session-persisted step override — set by atWireStepper clicks so the
@@ -1354,106 +1432,163 @@ function atIsGearStep() {
   return !!(cs && cs.tripState === 'pre-deploy' && cs.weatherConfirmed && !cs.packedComplete);
 }
 
-// Resolve the slots that should be in Focus for a step. A step click
-// override (tdStepFocusOverride) wins so the user's current stepper
-// selection drives the layout; otherwise the confirm-state machine's
-// canonical gear step applies; anything else is the default full set.
-function atStepFocusSlots(step) {
-  var s = step || tdStepFocusOverride;
-  if (s && AT_STEP_FOCUS_SLOTS[s]) {
-    return AT_STEP_FOCUS_SLOTS[s];
+// Resolve the active step identifier (weather / gear / start / trail / summary).
+function atResolveActiveStep(step) {
+  if (step) return step;
+  if (tdStepFocusOverride) return tdStepFocusOverride;
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  if (cs) {
+    if (cs.tripState === 'complete' || cs.isComplete) return 'summary';
+    if (cs.tripState === 'active' || cs.isLive) return 'trail';
+    if (cs.weatherConfirmed && cs.packedComplete) return 'start';
+    if (cs.weatherConfirmed) return 'gear';
+    return 'weather';
   }
-  if (!s && atIsGearStep()) return AT_STEP_FOCUS_SLOTS['gear'];
-  return null; // default → nothing demoted
+  return 'weather';
+}
+
+// Resolve the slots that should be in Focus for a step.
+function atStepFocusSlots(step) {
+  var s = atResolveActiveStep(step);
+  return AT_STEP_FOCUS_SLOTS[s] || null;
 }
 
 // The full set of movable slots (Focus template + secondary template).
-// Slots outside this set are never re-parented (e.g. dashboard-only slots).
 function atAllMovableSlots() {
-  return AT_FOCUS_TEMPLATE_ORDER.concat(AT_SECONDARY_TEMPLATE_ORDER);
+  var all = [];
+  var seen = {};
+  for (var k in AT_STEP_FOCUS_SLOTS) {
+    var f = AT_STEP_FOCUS_SLOTS[k] || [];
+    for (var i = 0; i < f.length; i++) {
+      if (!seen[f[i]]) { seen[f[i]] = true; all.push(f[i]); }
+    }
+  }
+  for (var k2 in AT_STEP_SECONDARY_SLOTS) {
+    var s = AT_STEP_SECONDARY_SLOTS[k2] || [];
+    for (var j = 0; j < s.length; j++) {
+      if (!seen[s[j]]) { seen[s[j]] = true; all.push(s[j]); }
+    }
+  }
+  return all;
 }
 
-// Convergent step layout: demote every movable slot not in the step's
-// Focus set to Everything Else, then restore Focus-set slots to their
-// canonical Focus position. Idempotent — safe to call repeatedly from
-// mount, confirm-state changes, and stepper clicks.
+// Convergent step layout: arrange Focus and Secondary grids according
+// to the scenario matrix, hide step-irrelevant widgets, and expand Focus.
 function atApplyStepWidgetLayout(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var focusGrid = canvas.querySelector('#ov-focus-grid');
   var secGrid = canvas.querySelector('#ov-secondary-grid');
   if (!focusGrid || !secGrid) return;
-  var focusSet = atStepFocusSlots(step);
-  var movable = atAllMovableSlots();
-  for (var i = 0; i < movable.length; i++) {
-    var id = movable[i];
-    var slot = canvas.querySelector('#' + id);
-    if (!slot || !slot.parentNode) continue;
-    var shouldBeFocus = !focusSet || focusSet.indexOf(id) !== -1;
-    if (shouldBeFocus) {
-      if (focusSet && focusSet.indexOf(id) !== -1 && slot.style && slot.style.display === 'none') {
-        var vis = {};
-        try {
-          if (typeof window !== 'undefined' && window.WidgetPersistence && typeof window.WidgetPersistence.load === 'function') {
-            vis = window.WidgetPersistence.load();
-          } else if (typeof window !== 'undefined' && window.localStorage) {
-            var raw = window.localStorage.getItem('td_widget_visibility');
-            if (raw) vis = JSON.parse(raw) || {};
-          }
-        } catch (_) {}
-        if (vis[id] !== false) {
-          slot.style.display = '';
-        }
-      }
-      // Restore to Focus at its canonical position (insert before the
-      // next Focus-template slot already present).
-      if (slot.parentNode !== focusGrid) {
-        var idx = AT_FOCUS_TEMPLATE_ORDER.indexOf(id);
-        var nextId = (idx !== -1) ? AT_FOCUS_TEMPLATE_ORDER[idx + 1] : null;
-        var next = null;
-        for (var n = idx + 1; nextId && n < AT_FOCUS_TEMPLATE_ORDER.length; n++) {
-          nextId = AT_FOCUS_TEMPLATE_ORDER[n];
-          var cand = focusGrid.querySelector('#' + nextId);
-          if (cand) { next = cand; break; }
-        }
-        if (next && typeof focusGrid.insertBefore === 'function') {
-          focusGrid.insertBefore(slot, next);
-        } else if (typeof focusGrid.appendChild === 'function') {
-          focusGrid.appendChild(slot);
-        }
-      }
-    } else if (slot.parentNode !== secGrid && typeof secGrid.appendChild === 'function') {
-      // Demote to Everything Else — appendChild moves the node (with the
-      // mounted widget DOM inside it).
-      secGrid.appendChild(slot);
+
+  var activeStep = atResolveActiveStep(step);
+  var focusList = AT_STEP_FOCUS_SLOTS[activeStep] || [];
+  var secondaryList = AT_STEP_SECONDARY_SLOTS[activeStep] || [];
+  var hiddenList = AT_STEP_HIDDEN_SLOTS[activeStep] || [];
+  var allMovable = atAllMovableSlots();
+
+  // Read user visibility overrides
+  var vis = {};
+  try {
+    if (typeof window !== 'undefined' && window.WidgetPersistence && typeof window.WidgetPersistence.load === 'function') {
+      vis = window.WidgetPersistence.load();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      if (raw) vis = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+
+  // 1. Arrange Focus Slots
+  for (var fi = 0; fi < focusList.length; fi++) {
+    var fId = focusList[fi];
+    var fSlot = canvas.querySelector('#' + fId);
+    if (!fSlot) continue;
+    focusGrid.appendChild(fSlot);
+    if (vis[fId] === false) {
+      if (fSlot.style) fSlot.style.display = 'none';
+    } else {
+      if (fSlot.style) fSlot.style.display = '';
     }
   }
-  // Collapse/expand rule: focus-grid widgets are expanded by default,
-  // secondary-grid widgets are collapsed (mini mode). Re-applied on every
-  // step change so the layout follows the current focus.
+
+  // 2. Demote all non-focus movable slots to secondary grid
+  for (var mi = 0; mi < allMovable.length; mi++) {
+    var mId = allMovable[mi];
+    if (focusList.indexOf(mId) === -1) {
+      var mSlot = canvas.querySelector('#' + mId);
+      if (mSlot) secGrid.appendChild(mSlot);
+    }
+  }
+
+  // 3. Arrange Secondary Slots in designated scenario priority order
+  for (var si = 0; si < secondaryList.length; si++) {
+    var sId = secondaryList[si];
+    var sSlot = canvas.querySelector('#' + sId);
+    if (!sSlot) continue;
+    secGrid.appendChild(sSlot);
+  }
+
+  // 4. Apply visibility / hidden rules to all secondary slots
+  for (var sji = 0; sji < allMovable.length; sji++) {
+    var slotId = allMovable[sji];
+    if (focusList.indexOf(slotId) !== -1) continue;
+    var secSlot = canvas.querySelector('#' + slotId);
+    if (!secSlot) continue;
+    if (vis[slotId] === false) {
+      if (secSlot.style) secSlot.style.display = 'none';
+    } else if (vis[slotId] === true) {
+      if (secSlot.style) secSlot.style.display = '';
+    } else if (hiddenList.indexOf(slotId) !== -1) {
+      if (secSlot.style) secSlot.style.display = 'none';
+    } else {
+      if (secSlot.style) secSlot.style.display = '';
+    }
+  }
+
+  // 5. Journal summary mode in Summary step
+  if (activeStep === 'summary') {
+    var jSlot = canvas.querySelector('#slot-journal-at');
+    if (jSlot && typeof window !== 'undefined' && typeof window.mountJournalWidget === 'function') {
+      try { window.mountJournalWidget(jSlot, { mode: 'summary', readOnly: true }); } catch (_) {}
+    }
+  }
+
+  // 6. Collapse/expand rule: focus-grid widgets are expanded by default,
+  // secondary-grid widgets are collapsed (mini mode).
   try {
-    var allSlots = focusGrid.querySelectorAll('[data-widget]');
-    for (var si = 0; si < allSlots.length; si++) {
-      var fSlot = allSlots[si];
+    var allFocusSlots = focusGrid.querySelectorAll('[data-widget]');
+    for (var fsi = 0; fsi < allFocusSlots.length; fsi++) {
+      var fEl = allFocusSlots[fsi];
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(fSlot, 'expanded');
-      } else if (fSlot) {
-        fSlot.removeAttribute('data-widget-state');
-        var fWrap = fSlot.querySelector(':scope > .widget, :scope > [class*="widget"]');
+        window.WidgetRegistry.setWidgetState(fEl, 'expanded');
+      } else if (fEl) {
+        fEl.removeAttribute('data-widget-state');
+        var fWrap = fEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
         if (fWrap) fWrap.removeAttribute('data-widget-state');
       }
     }
-    var secSlots = secGrid.querySelectorAll('[data-widget]');
-    for (var sj = 0; sj < secSlots.length; sj++) {
-      var sSlot = secSlots[sj];
+    var allSecSlots = secGrid.querySelectorAll('[data-widget]');
+    for (var ssi = 0; ssi < allSecSlots.length; ssi++) {
+      var sEl = allSecSlots[ssi];
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(sSlot, 'mini');
-      } else if (sSlot) {
-        sSlot.setAttribute('data-widget-state', 'mini');
-        var sWrap = sSlot.querySelector(':scope > .widget, :scope > [class*="widget"]');
+        window.WidgetRegistry.setWidgetState(sEl, 'mini');
+      } else if (sEl) {
+        sEl.setAttribute('data-widget-state', 'mini');
+        var sWrap = sEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
         if (sWrap) sWrap.setAttribute('data-widget-state', 'mini');
       }
     }
   } catch (_) {}
+
+  // 7. Auto-activate or close Right Inspector Panel based on step matrix
+  if (step && typeof window !== 'undefined' && window.globalRightInspector) {
+    var defaultPanel = AT_STEP_PANEL_DEFAULTS[activeStep];
+    if (defaultPanel && typeof window.atActivatePanel === 'function') {
+      try { window.atActivatePanel(defaultPanel); } catch (_) {}
+    } else if (activeStep === 'trail' && typeof window.globalRightInspector.close === 'function') {
+      try { window.globalRightInspector.close(); } catch (_) {}
+    }
+  }
+
   // Re-apply per-grid order + visibility after the relocation.
   try { globalArrangeActiveTripWidgets(); } catch (_) {}
 }
@@ -4380,6 +4515,10 @@ function globalUpdateTripUI(canvas) {
     hdrBadge.textContent = badgeText;
     hdrBadge.className = 'at-trip-state-badge ' + state;
   }
+
+  // Weather focus card: hydrate data + wire confirm/expand buttons.
+  try { atHydrateWeatherFocusCard(canvas); } catch (_) {}
+  try { atWireWeatherFocusCard(canvas); } catch (_) {}
 
   // Weather badge (focus card).
   var wxBadge = canvas.querySelector('#ov-weather-badge');

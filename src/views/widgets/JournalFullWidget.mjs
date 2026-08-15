@@ -119,18 +119,150 @@ function _evaluateSectionsStatus(dayData) {
   return { items: items, completedCount: completedCount, total: items.length };
 }
 
-function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
+function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var tripName = state.tripName || 'Sierra High Route';
-  var ratingVal = Number(dayData.rating) || 0;
-  var distNum = _formatNumber(dayData.distance);
-  var elevNum = _formatNumber(dayData.elevation);
-  var movingNum = _formatNumber(dayData.movingTime);
+  var ratingVal = Number(dayData.rating) || 5;
+  var distNum = _formatNumber(dayData.distance) || '';
+  var elevNum = _formatNumber(dayData.elevation) || '';
+  var movingNum = _formatNumber(dayData.movingTime) || '';
+  var waterNum = _formatNumber(dayData.waterConsumed) || '';
+  var plannedWt = _formatNumber(dayData.plannedWeight) || '';
+  var actualWt = _formatNumber(dayData.actualWeight) || '';
+  var moodStr = dayData.mood || 'Epic';
+  var sleepStr = dayData.sleep || '8';
+  var energyVal = dayData.energy || '8';
+  var notesStr = dayData.notes || '';
+  var weatherCond = dayData.weatherCondition || dayData.actualCondition || 'Clear';
+  var maxTemp = dayData.actualMaxTemp || '18';
+  var minTemp = dayData.actualMinTemp || '4';
+
+  var html = '<div class="jf-card journal-full-widget jf-summary-view jfs-edit-mode">' +
+    '<!-- Drawer Header -->' +
+    '<div class="drawer-chrome-head">' +
+      '<div class="drawer-title-group">' +
+        '<span class="icon">✏️</span>' +
+        '<h3>Edit Trip Log</h3>' +
+      '</div>' +
+      '<div class="drawer-actions">' +
+        '<button type="button" class="drawer-btn" data-jfe-action="cancel">✕ Cancel</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="drawer-content" style="padding:14px;">' +
+      '<form id="jfe-form" style="display:flex; flex-direction:column; gap:12px;">' +
+        '<div class="jfe-field-group">' +
+          '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Trail Mood & Morale</label>' +
+          '<input type="text" class="jfe-input" name="mood" value="' + _esc(moodStr) + '" placeholder="e.g. Epic, Tired, Energized" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Rating (1-5 ★)</label>' +
+            '<input type="number" class="jfe-input" name="rating" min="1" max="5" step="0.5" value="' + ratingVal + '" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Sleep (hrs)</label>' +
+            '<input type="text" class="jfe-input" name="sleep" value="' + _esc(sleepStr) + '" placeholder="8" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Distance (km)</label>' +
+            '<input type="number" class="jfe-input" name="distance" step="0.1" value="' + distNum + '" placeholder="14.2" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Elevation (m)</label>' +
+            '<input type="number" class="jfe-input" name="elevation" value="' + elevNum + '" placeholder="650" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Planned Wt (kg)</label>' +
+            '<input type="number" class="jfe-input" name="plannedWeight" step="0.1" value="' + plannedWt + '" placeholder="5.8" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Actual Pack (kg)</label>' +
+            '<input type="number" class="jfe-input" name="actualWeight" step="0.1" value="' + actualWt + '" placeholder="7.2" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Weather Condition</label>' +
+            '<input type="text" class="jfe-input" name="weatherCondition" value="' + _esc(weatherCond) + '" placeholder="Clear, Rain" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+          '<div>' +
+            '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Max / Min (°C)</label>' +
+            '<input type="text" class="jfe-input" name="actualMaxTemp" value="' + _esc(maxTemp) + '" placeholder="18" style="width:100%; padding:7px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;" />' +
+          '</div>' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8);">Field Reflections & Notes</label>' +
+          '<textarea class="jfe-input" name="notes" rows="4" style="width:100%; padding:8px 10px; border-radius:6px; background:var(--bg-card,#1e293b); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px; resize:vertical;">' + _esc(notesStr) + '</textarea>' +
+        '</div>' +
+        '<div style="display:flex; gap:10px; margin-top:8px;">' +
+          '<button type="submit" class="jf-btn jf-btn-primary" style="flex:1; padding:10px; font-weight:700; background:#10b981; border-color:#10b981; color:#fff;" data-jfe-action="save">💾 Save Changes</button>' +
+          '<button type="button" class="jf-btn jf-btn-secondary" style="flex:1; padding:10px;" data-jfe-action="cancel">Cancel</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>' +
+  '</div>';
+
+  slotEl.innerHTML = html;
+
+  // Wire Cancel
+  var cancelBtns = slotEl.querySelectorAll('[data-jfe-action="cancel"]');
+  for (var c = 0; c < cancelBtns.length; c++) {
+    cancelBtns[c].addEventListener('click', function() {
+      mountJournalFull(slotEl, Object.assign({}, props, { mode: 'summary', readOnly: true }));
+    });
+  }
+
+  // Wire Form Save
+  var form = slotEl.querySelector('#jfe-form');
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var formData = new FormData(form);
+      dayData.mood = formData.get('mood') || moodStr;
+      dayData.rating = parseFloat(formData.get('rating')) || ratingVal;
+      dayData.sleep = formData.get('sleep') || sleepStr;
+      dayData.distance = parseFloat(formData.get('distance')) || distNum;
+      dayData.elevation = parseFloat(formData.get('elevation')) || elevNum;
+      dayData.plannedWeight = parseFloat(formData.get('plannedWeight')) || plannedWt;
+      dayData.actualWeight = parseFloat(formData.get('actualWeight')) || actualWt;
+      dayData.weatherCondition = formData.get('weatherCondition') || weatherCond;
+      dayData.actualCondition = formData.get('weatherCondition') || weatherCond;
+      dayData.actualMaxTemp = formData.get('actualMaxTemp') || maxTemp;
+      dayData.notes = formData.get('notes') || '';
+
+      state.days[activeDayKey] = dayData;
+      _saveState(state);
+
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('Trip log saved ✓'); } catch (_) {}
+        }
+        if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: activeDayKey, data: dayData } })); } catch (_) {}
+        }
+      }
+
+      mountJournalFull(slotEl, Object.assign({}, props, { mode: 'summary', readOnly: true }));
+    });
+  }
+}
+
+function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
+  var trip = props.trip || props.tripObj || null;
+  var tripName = (trip && (trip.name || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
+  var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
+  var distNum = (trip && typeof trip.distance === 'number') ? trip.distance : ((trip && typeof trip.km === 'number') ? trip.km : _formatNumber(dayData.distance));
+  var elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : _formatNumber(dayData.elevation));
+  var movingNum = (trip && typeof trip.duration === 'number') ? trip.duration : ((trip && typeof trip.movingTime === 'number') ? trip.movingTime : _formatNumber(dayData.movingTime));
   var waterNum = _formatNumber(dayData.waterConsumed);
-  var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+  var deltaVal = _calculateDelta(dayData.plannedWeight || (trip && trip.baseWeight), dayData.actualWeight || (trip && trip.packWeight));
   var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
   var links = Array.isArray(dayData.links) ? dayData.links : [];
-  var notes = dayData.notes || '';
-  var tripPhoto = state.tripPhotoUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80';
+  var notes = (trip && trip.notes) ? trip.notes : (dayData.notes || '');
+  var tripPhoto = (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || state.tripPhotoUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80';
 
   var dayKeys = Object.keys(state.days || {}).sort();
   if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
@@ -177,11 +309,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
         '<span class="icon">📓</span>' +
-        '<h3>Journal Summary</h3>' +
+        '<h3>Trip Summary</h3>' +
       '</div>' +
       '<div class="drawer-actions">' +
-        '<button type="button" class="drawer-btn" data-jfs-action="copy">📋 Copy</button>' +
-        '<button type="button" class="drawer-btn" data-jfs-action="close">✕</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary">📋 Copy</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel">✕</button>' +
       '</div>' +
     '</div>' +
 
@@ -255,8 +388,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
-        '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="copy-summary">📋 Copy Day Log Summary</button>' +
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="focus-canvas">🔍 Focus Full Journal on Canvas</button>' +
+        '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="focus-canvas">🔍 Focus on Canvas</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -280,6 +414,14 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     })(pillBtns[pb]);
   }
 
+  // Wire Edit Button Clicks
+  var editBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-action="edit"], [data-jfs-action="edit-btn"]') : [];
+  for (var eb = 0; eb < editBtns.length; eb++) {
+    editBtns[eb].addEventListener('click', function() {
+      _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData);
+    });
+  }
+
   // Action Buttons
   var copyBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy-summary"]') : null;
   var copyHeaderBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy"]') : null;
@@ -292,7 +434,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(text).then(function() {
         if (copyBtn) copyBtn.textContent = '✓ Copied to Clipboard!';
-        setTimeout(function() { if (copyBtn) copyBtn.textContent = '📋 Copy Day Log Summary'; }, 2000);
+        setTimeout(function() { if (copyBtn) copyBtn.textContent = '📋 Copy Summary'; }, 2000);
       });
     }
   }
@@ -327,8 +469,14 @@ function mountJournalFull(slotEl, props) {
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
   var dayData = (state.days && state.days[activeDayKey]) || {};
 
+  // ── Edit Mode ──
+  if (props.mode === 'edit') {
+    _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData);
+    return;
+  }
+
   // ── Summary / Read-Only Mode ──
-  if (props.mode === 'summary' || props.readOnly === true || props.summary === true) {
+  if (props.mode === 'summary' || props.readOnly === true || props.summary === true || props.trip || props.tripObj) {
     _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData);
     return;
   }

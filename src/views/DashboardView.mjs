@@ -627,36 +627,14 @@ function _registerDashboardProfiles() {
   if (typeof window.WidgetRegistry !== 'object' ||
       typeof window.WidgetRegistry.setProfile !== 'function') return;
 
-  var slotToWidget = {};
-  for (var wName in WIDGET_NAME_TO_SLOTID) {
-    if (WIDGET_NAME_TO_SLOTID.hasOwnProperty(wName)) {
-      slotToWidget[WIDGET_NAME_TO_SLOTID[wName]] = wName;
-    }
-  }
-  slotToWidget['slot-map'] = 'DashboardMap';
+  // Scenario 1a: First-Time User (No Trips Logged, No Active Trip)
+  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
 
-  var focusMap = (typeof window !== 'undefined' && window.WIDGET_FOCUS_MAP) || {};
+  // Scenario 1b: Trip Active in Progress
+  var profile_active = ['TripPrep', 'Forecast', 'Insights', 'Score', 'GearPack'];
 
-  var profile_welcome = [];
-  var profile_returning = [];
-  var profile_active = [];
-
-  for (var slotId in focusMap) {
-    if (!focusMap.hasOwnProperty(slotId)) continue;
-    var contexts = focusMap[slotId];
-    var widgetName = slotToWidget[slotId];
-    if (!widgetName) continue;
-    if (contexts.indexOf('returning') !== -1) profile_returning.push(widgetName);
-    if (contexts.indexOf('active') !== -1) profile_active.push(widgetName);
-  }
-
-  // No-trips product default (user spec): the Focus section shows exactly
-  // Forecast → Near Events → Tips (in that order); every other widget is
-  // arranged into the secondary ("Everything else") grid. This is a hard
-  // product default independent of the WIDGET_FOCUS_MAP derivation — the
-  // user can reorder (td_widget_order) or collapse/expand per-widget
-  // (td_widget_state) afterwards and those choices persist and win.
-  profile_welcome = ['Forecast', 'NearEvents', 'Tips'];
+  // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
+  var profile_returning = ['LastAdventure', 'Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -879,6 +857,45 @@ function globalArrangeDashboardWidgets() {
     profileSet[profileWidgets[pw]] = true;
   }
 
+  var DW_SCENARIO_FOCUS_ORDER = {
+    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
+    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast', 'slot-insights', 'slot-score', 'slot-gearpack'],
+    'at-dashboard-returning': ['slot-last-adventure', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
+  };
+
+  var DW_SCENARIO_SECONDARY_ORDER = {
+    'at-dashboard-welcome': [
+      'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
+      'slot-lunar-phase', 'slot-support', 'slot-sponsor'
+    ],
+    'at-dashboard-active': [
+      'slot-pack-weight', 'slot-gear-closet', 'slot-pitch', 'slot-map',
+      'slot-skyline', 'slot-near-events', 'slot-elevation', 'slot-hydration',
+      'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
+    ],
+    'at-dashboard-returning': [
+      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-map'
+    ]
+  };
+
+  var DW_SCENARIO_HIDDEN_SLOTS = {
+    'at-dashboard-welcome': [
+      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-stats',
+      'slot-trip-prep', 'slot-pitch', 'slot-elevation', 'slot-gearpack',
+      'slot-pack-weight', 'slot-score', 'slot-insights'
+    ],
+    'at-dashboard-active': [
+      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-inspiration', 'slot-score'
+    ],
+    'at-dashboard-returning': [
+      'slot-journal', 'slot-trip-prep', 'slot-pitch', 'slot-gearpack',
+      'slot-pack-weight', 'slot-score', 'slot-insights'
+    ]
+  };
+
+  var scenarioHidden = DW_SCENARIO_HIDDEN_SLOTS[profileName] || [];
+
   // Apply visibility overrides and plugin-disabled checks to all slots,
   // and move focus vs secondary slots to their respective grid containers.
   allSlots.forEach(function (id) {
@@ -896,9 +913,14 @@ function globalArrangeDashboardWidgets() {
     if (!_isWidgetPluginEnabled(id)) {
       // Plugin disabled: fully remove widget content, don't just hide it.
       el.innerHTML = '';
-      if (el.style) el.style.display = 'none';    } else if (visOverride[id] === false) {
-        if (el.style) el.style.display = 'none';
-      } else {
+      if (el.style) el.style.display = 'none';
+    } else if (visOverride[id] === false) {
+      if (el.style) el.style.display = 'none';
+    } else if (visOverride[id] === true) {
+      if (el.style) el.style.display = '';
+    } else if (scenarioHidden.indexOf(id) !== -1) {
+      if (el.style) el.style.display = 'none';
+    } else {
       if (el.style) el.style.display = '';
     }
   });
@@ -932,17 +954,14 @@ function globalArrangeDashboardWidgets() {
     if (Array.isArray(orderList) && orderList.length) {
       _applyWidgetOrderToGrid(focusGrid, orderList);
       _applyWidgetOrderToGrid(secGrid, orderList);
-    }
-  } catch (_) { /* best-effort — never block arrange */ }
-
-  // ── No-trips default Focus order (user spec) ─────────────────
-  // The Focus section renders Forecast → Near Events → Tips even if the
-  // plugin catalogue slot order ever changes. Only applied when the user
-  // has NOT persisted a custom order (their td_widget_order wins above).
-  try {
-    if (profileName === 'at-dashboard-welcome' &&
-        (!Array.isArray(orderList) || !orderList.length)) {
-      _applyWidgetOrderToGrid(focusGrid, ['slot-forecast', 'slot-near-events', 'slot-tips']);
+    } else {
+      // Default scenario order per matrix
+      if (DW_SCENARIO_FOCUS_ORDER[profileName]) {
+        _applyWidgetOrderToGrid(focusGrid, DW_SCENARIO_FOCUS_ORDER[profileName]);
+      }
+      if (DW_SCENARIO_SECONDARY_ORDER[profileName]) {
+        _applyWidgetOrderToGrid(secGrid, DW_SCENARIO_SECONDARY_ORDER[profileName]);
+      }
     }
   } catch (_) { /* best-effort — never block arrange */ }
 

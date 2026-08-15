@@ -2226,9 +2226,9 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const secGrid = mkGrid('ov-secondary-grid');
   // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
   // widgets present; GearPack last (span-2).
-  const slotIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const slotIds = ['slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at'];
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
   const slots = {};
   slotIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
@@ -2283,12 +2283,12 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
     && focusIds.indexOf('slot-hydration-at') !== -1 && focusIds.indexOf('slot-score-at') !== -1,
     'depart step: Today/Pitch/Hydration/Score in Focus');
 
-  // WEATHER STEP (not confirmed): also the default all-in-Focus layout.
+  // WEATHER STEP (not confirmed): Weather, Insights, Score in Focus.
   setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const focusIds2 = focusGrid._children.map(function (s) { return s.id; });
-  tester.assert(focusIds2.indexOf('slot-insights-at') !== -1 && focusIds2.indexOf('slot-gearpack-at') !== -1,
-    'weather step: pre-deploy widgets stay in Focus');
+  tester.assert(focusIds2.indexOf('slot-weather-at') !== -1 && focusIds2.indexOf('slot-insights-at') !== -1 && focusIds2.indexOf('slot-score-at') !== -1,
+    'weather step: weather, insights, score in Focus');
 });
 
 tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Focus grid per step', function () {
@@ -2391,17 +2391,17 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
   function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
 
-  // WEATHER step: Forecast widget in Focus; everything else in Everything Else.
+  // WEATHER step: Weather, Insights, Score in Focus per scenario matrix.
   clickStep('weather');
   tester.assert(shownPanels[shownPanels.length - 1] === 'briefing',
     'weather click opens the briefing right panel');
   var wf = focusIds();
-  tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.length === 1,
-    'weather step: Weather (Forecast) in Focus');
+  tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.indexOf('slot-insights-at') !== -1 && wf.indexOf('slot-score-at') !== -1,
+    'weather step: Weather, Insights, Score in Focus');
   tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1
     && wf.indexOf('slot-today-at') === -1,
     'weather step: gear/pitch/today demoted to Everything Else');
-  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1, 'weather step: GearPack and Insights in secondary');
+  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
 
   // GEAR step: only GearPack in Focus; weather-focused restored to secondary.
   clickStep('gear');
