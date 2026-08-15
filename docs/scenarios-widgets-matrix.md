@@ -226,8 +226,8 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   10. `slot-celestial-at` — **Celestial Outlook** (Hours of daylight remaining before sunset)
   15. `slot-advice-at` — **Travel Advice**
 * **🚫 Hidden Widgets**:
-  - ❌ `slot-debrief-at` (Trip is in progress).  `slot-gearpack`  `sloot-weather`
-* **📋 Right Inspector Panel**: **Closed** (Strict UX rule: Map preview panel is suppressed to keep workspace focused on field notes).
+* **📋 Right Inspector Panel**:
+  - **Default**: **`journal`** (Field Journal & Reflections Full Inspector auto-mounted; includes 🏁 Finish Trip CTA).
 
 ---
 

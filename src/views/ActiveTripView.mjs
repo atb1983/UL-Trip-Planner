@@ -197,15 +197,15 @@ var AT_HERO_TEMPLATE = `
     </div>
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-start" data-rm-step="start">
-      <span class="ha-si">🚀</span>
-      <span class="ha-sl">Depart</span>
+      <span class="ha-si">🧭</span>
+      <span class="ha-sl">Trail</span>
       <span class="ha-sb" data-bind="rm-step-badge-start">--</span>
       <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-trail" data-rm-step="trail">
-      <span class="ha-si">🥾</span>
-      <span class="ha-sl">Trail</span>
+      <span class="ha-si">📓</span>
+      <span class="ha-sl">Journal</span>
       <span class="ha-sb" data-bind="rm-step-badge-trail">--</span>
     </div>
     <span class="ha-arw">▶</span>
@@ -225,6 +225,7 @@ var AT_HERO_TEMPLATE = `
       <span class="deploy-icon" aria-hidden="true">→</span>
       <span class="deploy-label">CONTINUE</span>
     </button>
+    <button type="button" id="at-confirm-weather-cta" style="display:none;width:100%;padding:10px 16px;border-radius:10px;font-family:var(--font-display,'Sora',sans-serif);font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#10b981 0%,#059669 100%);border:1px solid #34d399;box-shadow:0 4px 16px rgba(16,185,129,0.25);cursor:pointer;gap:6px;transition:all 0.15s ease;text-transform:uppercase;letter-spacing:0.5px;" aria-label="Confirm weather briefing">✅ Confirm Weather</button>
   </div>
 </section>
 `;
@@ -415,6 +416,10 @@ var AT_CANVAS_TEMPLATE =
           '<p class="at-side-briefing-hint">Select a panel from the sidebar to view details.</p>' +
         '</div>' +
         '<div id="at-canvas-inspector"></div>' +
+      '</div>' +
+      // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
+      '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
+        '<div id="at-canvas-inspector-activetrip"></div>' +
       '</div>' +
       // Journal side panel — mounts the mockup-matched JournalFullWidget
       '<div class="at-side-panel at-side-journal" id="at-side-journal-panel" style="display:none;">' +
@@ -1412,8 +1417,8 @@ var AT_STEP_HIDDEN_SLOTS = {
 var AT_STEP_PANEL_DEFAULTS = {
   'weather': 'briefing',
   'gear': 'gear-checklist',
-  'start': null,
-  'trail': null,
+  'start': 'activetrip',
+  'trail': 'journal',
   'summary': 'summary'
 };
 
@@ -1927,8 +1932,8 @@ function atHydrateStepper(canvas) {
   var steps = [
     { key: 'weather', afford: 'Weather briefing (click to view)', badge: wxConfirmed ? '✓' : '--', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : '') },
     { key: 'gear',    afford: 'Gear list (click to view)', badge: gearDone ? '✓' : (state === 'active' ? 'Packed' : '--'), cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')) },
-    { key: 'start',   afford: 'Depart (click to start the trip when ready)', badge: state === 'active' ? '✓' : (wxConfirmed && gearDone ? 'Ready' : '🔒'), cls: state === 'active' ? 'done' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked') },
-    { key: 'trail',   afford: 'Trail map (click to view)', badge: state === 'active' ? 'Active' : (state === 'complete' ? '✓' : '🔒'), cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
+    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', badge: state === 'active' ? 'Active' : (wxConfirmed && gearDone ? 'Ready' : '🔒'), cls: state === 'active' ? 'active' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked') },
+    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', badge: state === 'complete' ? '✓' : (state === 'active' ? 'Log' : '🔒'), cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
     { key: 'summary', afford: 'Trip summary (click to view)', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'active' : 'locked' }
   ];
   for (var i = 0; i < steps.length; i++) {
@@ -2165,53 +2170,18 @@ function atWireStepper(canvas) {
         // category + legend) — same routing as the Gear Pack rail tab.
         if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
       } else if (step === 'start') {
-        var st = atDeriveTripState();
-        if (st === 'active' || st === 'complete') {
-          // Trip already started! Don't allow starting multiple times.
-          return;
-        }
-        var cs = tdTripConfirmState || atLoadConfirmState();
-        var wxConfirmed = cs && cs.weatherConfirmed;
-        var gearDone = cs && cs.packedComplete;
-        var launchTrip = function () {
-          if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
-        };
-        if (wxConfirmed && gearDone) {
-          // Pre-flight complete → start straight away.
-          launchTrip();
-        } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
-          // Depart tapped before the weather briefing / gear packing were
-          // confirmed — ask first, but still allow starting (user request).
-          var locale = 'en';
-          if (typeof window !== 'undefined') {
-            locale = window.__tripDesignerLocale ||
-              (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale()) ||
-              'en';
-          }
-          var t = function (key, enVal) {
-            if (window.i18nDict && window.i18nDict[key]) {
-              return window.i18nDict[key][locale] || window.i18nDict[key].en || enVal;
-            }
-            return enVal;
-          };
-          window.globalShowConfirmDialogV2({
-            title: t('dashboard.canvas.departConfirm.title', 'Start the trip?'),
-            message: t('dashboard.canvas.departConfirm.message', 'You have not confirmed the weather briefing and packed your gear yet. Are you sure you want to start the trip?'),
-            confirmLabel: t('dashboard.canvas.departConfirm.confirm', 'Start trip'),
-            cancelLabel: t('dashboard.canvas.departConfirm.cancel', 'Not yet'),
-            iconHtml: '\uD83D\uDE80',
-            type: 'warning',
-            onConfirm: launchTrip
-          });
-        } else {
-          // Shared dialog unavailable (test env / early boot) — keep the
-          // prior behavior and let the user start directly.
-          launchTrip();
+        // Trail & Depart step: always unlocked — navigate to the step without starting the trip
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('activetrip'); } catch (_) {}
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('activetrip');
         }
       } else if (step === 'trail') {
-        // Trail step: on the trail step, do not show the Trip Map Preview right panel
-        if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.close === 'function') {
-          try { window.globalRightInspector.close(); } catch (_) {}
+        // Journal step: open the Journal inspector panel
+        if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('journal'); } catch (_) {}
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('journal');
         }
       } else if (step === 'summary') {
         if (typeof window.globalHandleDebriefStep === 'function') {
@@ -2285,6 +2255,21 @@ function atHydrateDeployBtn(canvas) {
   // Keep the CTA aligned under the active stepper step (same width) even
   // when this hydrate is called standalone (window.atHydrateDeployBtn).
   atAlignDeployToStep(canvas);
+
+  // Show the weather-confirm CTA in the deploy row when the user is on the
+  // weather step and hasn't confirmed yet; hide the main deploy button so
+  // only the confirm CTA is visible.
+  var wxCta = canvas.querySelector('#at-confirm-weather-cta');
+  if (wxCta && wxCta.style) {
+    var currentStep = atResolveActiveStep();
+    if (currentStep === 'weather' && !wxConfirmed && state !== 'active' && state !== 'complete') {
+      wxCta.style.display = '';
+      if (btn && btn.style) btn.style.display = 'none';
+    } else {
+      wxCta.style.display = 'none';
+      if (btn && btn.style) btn.style.display = '';
+    }
+  }
 }
 
 function atWireDeployBtn(canvas) {
@@ -2357,6 +2342,21 @@ function atWireDeployBtn(canvas) {
       }
     }
   });
+
+  // Wire the weather-confirm CTA in the deploy row.
+  var wxCta = canvas.querySelector('#at-confirm-weather-cta');
+  if (wxCta && typeof wxCta.getAttribute === 'function' && wxCta.getAttribute('data-wired-wx-cta') === null) {
+    wxCta.setAttribute('data-wired-wx-cta', '');
+    wxCta.addEventListener('click', function () {
+      if (typeof window.globalConfirmWeather === 'function') {
+        try { window.globalConfirmWeather(); } catch (_) {}
+      }
+      // Immediately swap back to deploy button.
+      wxCta.style.display = 'none';
+      if (btn && btn.style) btn.style.display = '';
+      atHydrateDeployBtn(canvas);
+    });
+  }
 }
 
 // ── AT-10: Trip Insights & Warnings card ──────────────────────────
@@ -4614,6 +4614,8 @@ var AT_SIDE_ICONS = {
 var AT_RAIL_MOUNT_FNS = {
   'journal': 'mountJournalFull',
   'active': 'mountActiveTripFull',
+  'activetrip': 'mountActiveTripFull',
+  'depart': 'mountActiveTripFull',
   'summary': 'mountSummaryFull'
 };
 
@@ -4690,11 +4692,35 @@ function atRoutePanelToSideInspector(panelName) {
     }
   }
 
+  var activeTripPanel = document.getElementById('at-side-activetrip-panel');
+
+  // Active Trip / Depart tab → dedicated Active Trip side panel (mockup-matched)
+  if (panelName === 'activetrip' || panelName === 'active-trip' || panelName === 'active' || panelName === 'depart') {
+    if (activeTripPanel && activeTripPanel.style) activeTripPanel.style.display = '';
+    if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+    if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
+    if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
+    if (mapCard && mapCard.style) mapCard.style.display = 'none';
+    var activeTripTarget = document.getElementById('at-canvas-inspector-activetrip');
+    if (activeTripTarget) {
+      activeTripTarget.innerHTML = '';
+      try {
+        if (typeof window.mountActiveTripFull === 'function') {
+          window.mountActiveTripFull(activeTripTarget, {});
+        } else if (typeof window.mountActiveTripFullWidget === 'function') {
+          window.mountActiveTripFullWidget(activeTripTarget, {});
+        }
+      } catch (_) {}
+    }
+    return true;
+  }
+
   // Journal rail tab → dedicated journal side panel (mockup-matched header
-  // with day-nav). Hide briefing + gear, show journal, mount into its own
+  // with day-nav). Hide briefing + gear + activetrip, show journal, mount into its own
   // inspector slot so the generic at-side-head does not render.
   if (panelName === 'journal') {
     if (journalPanel && journalPanel.style) journalPanel.style.display = '';
+    if (activeTripPanel && activeTripPanel.style) activeTripPanel.style.display = 'none';
     if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
     if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
     if (mapCard && mapCard.style) mapCard.style.display = '';
@@ -4718,6 +4744,7 @@ function atRoutePanelToSideInspector(panelName) {
   // active. Any other panel name hides it again (handled below).
   if (panelName === 'map') {
     if (briefPanel && briefPanel.style) briefPanel.style.display = '';
+    if (activeTripPanel && activeTripPanel.style) activeTripPanel.style.display = 'none';
     if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
     if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
     if (mapCard && mapCard.style) mapCard.style.display = 'none';
@@ -4726,6 +4753,7 @@ function atRoutePanelToSideInspector(panelName) {
   } else if (panelName === 'gear-checklist') {
     if (gearPanel && gearPanel.style) {
       gearPanel.style.display = '';
+      if (activeTripPanel && activeTripPanel.style) activeTripPanel.style.display = 'none';
       if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
       if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
       if (mapCard && mapCard.style) mapCard.style.display = 'none';
@@ -4733,8 +4761,9 @@ function atRoutePanelToSideInspector(panelName) {
       return true;
     }
   }
-  // Any non-gear, non-journal, non-map panel: restore the briefing panel, hide the
-  // gear + journal panels, and bring the Trip Map Preview card back.
+  // Any non-gear, non-journal, non-activetrip, non-map panel: restore the briefing panel, hide the
+  // gear + journal + activetrip panels, and bring the Trip Map Preview card back.
+  if (activeTripPanel && activeTripPanel.style) activeTripPanel.style.display = 'none';
   if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
   if (briefPanel && briefPanel.style) briefPanel.style.display = '';
   if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';

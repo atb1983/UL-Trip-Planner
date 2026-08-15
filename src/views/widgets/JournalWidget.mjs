@@ -926,6 +926,18 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
+        '<!-- ── Finish Trip Action Banner (Active Trip Step 4) ── -->' +
+        '<div class="jw-finish-trip-strip" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.08) 100%); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-top:12px;">' +
+          '<div>' +
+            '<strong style="font-size:12px; color:#fff; display:block;">🏁 Ready to wrap up?</strong>' +
+            '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">Finalize logbook entries &amp; view complete trip debrief.</span>' +
+          '</div>' +
+          '<button type="button" class="jw-finish-btn" id="jw-finish-mission-btn" style="padding:8px 14px; border-radius:8px; font-weight:800; font-size:11.5px; color:#fff; background:linear-gradient(135deg,#10b981,#059669); border:1px solid #34d399; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(16,185,129,0.25);">' +
+            '<span>🏁</span>' +
+            '<span>Complete Trip</span>' +
+          '</button>' +
+        '</div>' +
+
       '</div>' +
     '</div>' +
   '</div>';
@@ -1426,6 +1438,41 @@ function mountJournalWidget(slotEl, props) {
           linksContainer.innerHTML = '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet. Add one below.</div>';
         }
         _notifyCompanionUpdate();
+      }
+    });
+  }
+
+  // Complete / Finish Mission Action
+  var finishBtn = slotEl.querySelector('#jw-finish-mission-btn');
+  if (finishBtn) {
+    finishBtn.addEventListener('click', function () {
+      var _doFinish = function () {
+        if (typeof window.globalFinishMission === 'function') {
+          try { window.globalFinishMission(); } catch (_) {}
+        }
+        if (typeof window.globalHandleDebriefStep === 'function') {
+          try { window.globalHandleDebriefStep(); } catch (_) {}
+        }
+        if (typeof window.globalShowPanel === 'function') {
+          try { window.globalShowPanel('summary'); } catch (_) {}
+        }
+        if (typeof window.atApplyStepWidgetLayout === 'function') {
+          try {
+            var canvas = document.getElementById('at-canvas');
+            if (canvas) window.atApplyStepWidgetLayout(canvas, 'summary');
+          } catch (_) {}
+        }
+      };
+
+      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+        window.globalShowDeleteConfirmModal({
+          title: 'Complete Trip',
+          message: 'Mark this trip as complete and view full summary debrief?',
+          confirmLabel: 'Complete',
+          onConfirm: _doFinish
+        });
+      } else {
+        _doFinish();
       }
     });
   }
