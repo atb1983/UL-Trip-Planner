@@ -22,11 +22,6 @@
 
   'use strict';
 
-  // Collapsed state for the collapsible forecast section. Module scope (not
-  // persisted) so it survives the widget's re-mounts on pack interactions
-  // without adding a storage key; resets to expanded on page reload.
-  var _fcCollapsed = false;
-
   // ── Helpers ──────────────────────────────────────────────────────────
 
   function _esc(s) {
@@ -2162,16 +2157,9 @@
     // banner (gp-wx-banner--nw carries the amber chrome).
     body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + '">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
-    // Forecast is collapsible (user request): the 5 pills fold under a
-    // one-line summary; the fold survives re-mounts via _fcCollapsed.
     if (hasWeather) {
       body += _weatherDemoNotice();
-      body += '<div class="gp-fc' + (_fcCollapsed ? ' gp-fc-closed' : '') + '" data-gp-fc="1">' +
-        '<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="' + (_fcCollapsed ? 'false' : 'true') + '" aria-controls="gp-fc-body" title="Toggle forecast details">' +
-          '<span class="gp-fc-title"><span class="gp-fc-ico">&#127777;</span>Forecast</span>' +
-          '<span class="gp-fc-summary">' + _forecastSummary(wxCtx) + '</span>' +
-          '<span class="gp-fc-chev">&#9654;</span>' +
-        '</div>' +
+      body += '<div class="gp-fc" data-gp-fc="1">' +
         '<div class="gp-fc-body" id="gp-fc-body">' + _forecastPills(wxCtx) + '</div>' +
       '</div>';
     }
@@ -2536,19 +2524,6 @@
           } catch (_) {}
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
-        }
-        return;
-      }
-
-      // Forecast collapsible toggle (user request). Mirrors the group
-      // accordion; module-scope _fcCollapsed keeps it folded across re-mounts.
-      var fcToggle = e.target.closest('[data-gp-fc-toggle]');
-      if (fcToggle) {
-        var fcWrap = fcToggle.closest('[data-gp-fc]');
-        if (fcWrap) {
-          _fcCollapsed = !fcWrap.classList.contains('gp-fc-closed');
-          fcWrap.classList.toggle('gp-fc-closed', _fcCollapsed);
-          fcToggle.setAttribute('aria-expanded', _fcCollapsed ? 'false' : 'true');
         }
         return;
       }
@@ -3027,8 +3002,6 @@
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        var fcHeadK = e.target.closest('[data-gp-fc-toggle]');
-        if (fcHeadK) { e.preventDefault(); fcHeadK.click(); return; }
         var cb = e.target.closest('[data-gp-cb]');
         // Recommendation-row pack checkboxes (data-gp-cb-pack) behave like
         // the real ones: Enter/Space clicks them, and the click bubbles to
@@ -3159,15 +3132,7 @@
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
       '.gp-fc { margin:0; } ' +
-      '.gp-fc-head { display:flex; align-items:center; gap:8px; padding:8px 12px; background:rgba(6,182,212,0.06); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius-sm,8px); cursor:pointer; user-select:none; transition:background 0.15s ease; } ' +
-      '.gp-fc-head:hover { background:rgba(6,182,212,0.10); } ' +
-      '.gp-fc-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
-      '.gp-fc-title { display:flex; align-items:center; gap:6px; font-size:9px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-fc-ico { font-size:12px; } ' +
-      '.gp-fc-summary { flex:1; text-align:right; font-family:Outfit,sans-serif; font-weight:800; font-size:11px; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
-      '.gp-fc-chev { font-size:9px; color:var(--text-tertiary,#64748b); transform:rotate(90deg); transition:transform 0.15s ease; } ' +
-      '.gp-fc.gp-fc-closed .gp-fc-chev { transform:rotate(0deg); } ' +
-      '.gp-fc.gp-fc-closed .gp-fc-body { display:none; } ' +
+      '.gp-fc-body { display:flex; flex-direction:column; gap:6px; } ' +
       '.gp-fc .gp-fc-strip { margin-bottom:0; } ' +
       '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
       '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.05); border-radius:var(--radius-sm,8px); } ' +

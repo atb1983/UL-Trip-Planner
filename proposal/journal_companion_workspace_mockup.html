@@ -31,6 +31,8 @@
       --radius-xl: 20px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    button { margin: 0 !important; width: auto; border: none; outline: none; font-family: inherit; }
+    input, select, textarea { margin: 0 !important; font-family: inherit; }
     body {
       background: var(--bg-dark);
       background-image: 
@@ -196,25 +198,32 @@
 
     /* Day Navigation Bar */
     .day-nav {
-      display: flex;
-      gap: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       background: rgba(0, 0, 0, 0.4);
       padding: 4px;
       border-radius: var(--radius-md);
       border: 1px solid rgba(255, 255, 255, 0.08);
       backdrop-filter: blur(8px);
+      margin: 0 !important;
     }
     .day-btn {
       background: transparent;
       border: none;
       color: var(--text-secondary);
-      padding: 6px 12px;
+      padding: 6px 12px !important;
       border-radius: 8px;
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
       font-family: inherit;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      margin: 0 !important;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .day-btn:hover {
       background: rgba(255, 255, 255, 0.08);
@@ -222,9 +231,9 @@
       transform: translateY(-1px);
     }
     .day-btn.active {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2));
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2)) !important;
       border: 1px solid rgba(6, 182, 212, 0.45);
-      color: #38bdf8;
+      color: #38bdf8 !important;
       box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
     }
     .day-btn.add-btn {
@@ -232,7 +241,7 @@
       font-weight: 900;
     }
 
-    /* Main Canvas Journal Sections */
+    /* Main Canvas Journal Sections - Clean Vertical Stack */
     .canvas-journal-body {
       padding: 22px;
       display: flex;
@@ -246,6 +255,7 @@
       overflow: hidden;
       transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       backdrop-filter: blur(8px);
+      margin: 0;
     }
     .j-section:hover {
       border-color: rgba(255, 255, 255, 0.16);
@@ -425,7 +435,7 @@
       margin-bottom: 12px;
     }
     .select-pill {
-      padding: 10px 6px;
+      padding: 10px 6px !important;
       border-radius: var(--radius-md);
       border: 1px solid rgba(255, 255, 255, 0.08);
       background: rgba(255, 255, 255, 0.03);
@@ -439,6 +449,8 @@
       align-items: center;
       gap: 4px;
       font-family: inherit;
+      width: 100% !important;
+      margin: 0 !important;
     }
     .select-pill .emoji {
       font-size: 18px;
@@ -450,9 +462,9 @@
       transform: translateY(-1px);
     }
     .select-pill.active {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(56, 189, 248, 0.18));
-      border-color: rgba(6, 182, 212, 0.5);
-      color: #38bdf8;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(56, 189, 248, 0.18)) !important;
+      border-color: rgba(6, 182, 212, 0.5) !important;
+      color: #38bdf8 !important;
       box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
     }
 
@@ -550,6 +562,8 @@
       font-size: 12px;
       padding: 2px 4px;
       border-radius: 4px;
+      margin: 0 !important;
+      width: auto !important;
     }
     .moment-del-btn:hover {
       color: var(--accent-red);
@@ -570,12 +584,14 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: var(--radius-sm);
-      padding: 6px 10px;
+      padding: 6px 10px !important;
       font-size: 16px;
       cursor: pointer;
+      margin: 0 !important;
+      width: auto !important;
     }
     .add-btn-primary {
-      padding: 8px 16px;
+      padding: 8px 16px !important;
       border-radius: var(--radius-sm);
       border: 1px solid rgba(6, 182, 212, 0.45);
       background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2));
@@ -586,6 +602,8 @@
       font-family: inherit;
       transition: all 0.18s ease;
       white-space: nowrap;
+      margin: 0 !important;
+      width: auto !important;
     }
     .add-btn-primary:hover {
       background: rgba(6, 182, 212, 0.35);
@@ -633,6 +651,8 @@
       color: var(--text-muted);
       cursor: pointer;
       font-size: 12px;
+      margin: 0 !important;
+      width: auto !important;
     }
     .link-del-btn:hover { color: var(--accent-red); }
 
@@ -807,8 +827,8 @@
     }
 
     .btn-focus-cta {
-      width: 100%;
-      padding: 12px 16px;
+      width: 100% !important;
+      padding: 12px 16px !important;
       border-radius: var(--radius-md);
       font-size: 12.5px;
       font-weight: 800;
@@ -820,14 +840,15 @@
       justify-content: center;
       gap: 8px;
       border: none;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(56, 189, 248, 0.22));
-      border: 1px solid rgba(6, 182, 212, 0.5);
-      color: #e0f2fe;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(56, 189, 248, 0.22)) !important;
+      border: 1px solid rgba(6, 182, 212, 0.5) !important;
+      color: #e0f2fe !important;
       box-shadow: 0 4px 16px rgba(6, 182, 212, 0.22);
+      margin: 0 !important;
     }
     .btn-focus-cta:hover {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(56, 189, 248, 0.3));
-      border-color: rgba(6, 182, 212, 0.7);
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(56, 189, 248, 0.3)) !important;
+      border-color: rgba(6, 182, 212, 0.7) !important;
       transform: translateY(-2px);
       box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
     }
@@ -875,11 +896,11 @@
             <span class="tagline">— Main Canvas Focus Section</span>
           </div>
           <div class="day-nav">
-            <button class="day-btn active" onclick="selectDay('D0')">D0</button>
-            <button class="day-btn" onclick="selectDay('D1')">D1</button>
-            <button class="day-btn" onclick="selectDay('D2')">D2</button>
-            <button class="day-btn" onclick="selectDay('D3')">D3</button>
-            <button class="day-btn add-btn" onclick="addDay()">+ Day</button>
+            <button type="button" class="day-btn active" onclick="selectDay('D0')">D0</button>
+            <button type="button" class="day-btn" onclick="selectDay('D1')">D1</button>
+            <button type="button" class="day-btn" onclick="selectDay('D2')">D2</button>
+            <button type="button" class="day-btn" onclick="selectDay('D3')">D3</button>
+            <button type="button" class="day-btn add-btn" onclick="addDay()">+ Day</button>
           </div>
         </div>
 
@@ -893,7 +914,6 @@
                 <span>1. Entry Title & Overall Day Rating</span>
                 <span class="sec-badge done" id="badge-title">✓ Saved</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="field-label">
@@ -923,15 +943,14 @@
                 <span class="sec-ico">⚡</span>
                 <span>2. Mood, Energy & Sleep Quality</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="field-label"><span>How did the trail feel today? (Trail Vibe)</span></div>
               <div class="pill-grid">
-                <button class="select-pill active" onclick="setMood('Great', '🤩')"><span class="emoji">🤩</span>Great</button>
-                <button class="select-pill" onclick="setMood('Good', '😊')"><span class="emoji">😊</span>Good</button>
-                <button class="select-pill" onclick="setMood('Okay', '😐')"><span class="emoji">😐</span>Okay</button>
-                <button class="select-pill" onclick="setMood('Tired', '😓')"><span class="emoji">😓</span>Tired</button>
+                <button type="button" class="select-pill active" onclick="setMood('Great', '🤩')"><span class="emoji">🤩</span>Great</button>
+                <button type="button" class="select-pill" onclick="setMood('Good', '😊')"><span class="emoji">😊</span>Good</button>
+                <button type="button" class="select-pill" onclick="setMood('Okay', '😐')"><span class="emoji">😐</span>Okay</button>
+                <button type="button" class="select-pill" onclick="setMood('Tired', '😓')"><span class="emoji">😓</span>Tired</button>
               </div>
               <div class="stats-2col">
                 <div class="stat-tile">
@@ -954,7 +973,6 @@
                 <span>3. Key Trail Moments & Timeline</span>
                 <span class="sec-badge" id="badge-moments-count">3 Moments</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="moments-list" id="moments-container">
@@ -962,19 +980,19 @@
                   <span class="moment-ico">🏔️</span>
                   <span class="moment-text">First glimpse of Mt Whitney summit pyramid</span>
                   <span class="moment-time-chip">06:45</span>
-                  <button class="moment-del-btn" onclick="deleteMoment(0)">✕</button>
+                  <button type="button" class="moment-del-btn" onclick="deleteMoment(0)">✕</button>
                 </div>
                 <div class="moment-card">
                   <span class="moment-ico">☕</span>
                   <span class="moment-text">Trailhead aeropress coffee stop with crew</span>
                   <span class="moment-time-chip">07:20</span>
-                  <button class="moment-del-btn" onclick="deleteMoment(1)">✕</button>
+                  <button type="button" class="moment-del-btn" onclick="deleteMoment(1)">✕</button>
                 </div>
                 <div class="moment-card">
                   <span class="moment-ico">🐐</span>
                   <span class="moment-text">Mountain goat crossing at 10,200ft switchback</span>
                   <span class="moment-time-chip">09:15</span>
-                  <button class="moment-del-btn" onclick="deleteMoment(2)">✕</button>
+                  <button type="button" class="moment-del-btn" onclick="deleteMoment(2)">✕</button>
                 </div>
               </div>
 
@@ -995,15 +1013,14 @@
                 <span>4. Adventure Crew & Companions</span>
                 <span class="sec-badge">3 Crew</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="field-label"><span>Crew & Companion Morale</span></div>
               <div class="pill-grid">
-                <button class="select-pill active"><span class="emoji">🔥</span>Fired Up</button>
-                <button class="select-pill"><span class="emoji">🤝</span>Solid Pace</button>
-                <button class="select-pill"><span class="emoji">😌</span>Relaxed</button>
-                <button class="select-pill"><span class="emoji">😴</span>Fatigued</button>
+                <button type="button" class="select-pill active"><span class="emoji">🔥</span>Fired Up</button>
+                <button type="button" class="select-pill"><span class="emoji">🤝</span>Solid Pace</button>
+                <button type="button" class="select-pill"><span class="emoji">😌</span>Relaxed</button>
+                <button type="button" class="select-pill"><span class="emoji">😴</span>Fatigued</button>
               </div>
               <div class="field-label" style="margin-top: 10px;"><span>Companion & Pet Trail Notes (Water, Paws, Pacing)</span></div>
               <textarea class="j-input" placeholder="Notes on crew pace, pet hydration, shared load, camp teamwork...">Crew in high spirits. Maya set a steady uphill rhythm on switchbacks. Pet paws inspected at 9,000ft — booties not required today.</textarea>
@@ -1017,7 +1034,6 @@
                 <span class="sec-ico">🏃</span>
                 <span>5. Activity & Movement Metrics</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="stats-4col">
@@ -1040,10 +1056,10 @@
               </div>
               <div class="field-label"><span>Terrain Difficulty Rating</span></div>
               <div class="pill-grid">
-                <button class="select-pill"><span class="emoji">🧘</span>Easy</button>
-                <button class="select-pill active"><span class="emoji">🥾</span>Moderate</button>
-                <button class="select-pill"><span class="emoji">🔥</span>Hard</button>
-                <button class="select-pill"><span class="emoji">💀</span>Limit</button>
+                <button type="button" class="select-pill"><span class="emoji">🧘</span>Easy</button>
+                <button type="button" class="select-pill active"><span class="emoji">🥾</span>Moderate</button>
+                <button type="button" class="select-pill"><span class="emoji">🔥</span>Hard</button>
+                <button type="button" class="select-pill"><span class="emoji">💀</span>Limit</button>
               </div>
             </div>
           </div>
@@ -1055,7 +1071,6 @@
                 <span class="sec-ico">💧</span>
                 <span>6. Hydration & Nutrition</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="stats-3col">
@@ -1084,7 +1099,6 @@
                 <span class="sec-ico">🎒</span>
                 <span>7. Gear & Pack: Plan vs Actual</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="stats-3col">
@@ -1113,14 +1127,13 @@
                 <span class="sec-ico">⛅</span>
                 <span>8. Weather & Sky Impact</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="pill-grid">
-                <button class="select-pill active"><span class="emoji">☀️</span>Clear</button>
-                <button class="select-pill"><span class="emoji">⛅</span>Mixed</button>
-                <button class="select-pill"><span class="emoji">🌧️</span>Rain</button>
-                <button class="select-pill"><span class="emoji">💨</span>Gusts</button>
+                <button type="button" class="select-pill active"><span class="emoji">☀️</span>Clear</button>
+                <button type="button" class="select-pill"><span class="emoji">⛅</span>Mixed</button>
+                <button type="button" class="select-pill"><span class="emoji">🌧️</span>Rain</button>
+                <button type="button" class="select-pill"><span class="emoji">💨</span>Gusts</button>
               </div>
               <textarea class="jinput j-input" placeholder="Wind speeds, temperature swings, celestial sky visibility...">Crystal clear skies until 15:00 when localized ridge clouds formed. Temps 22°C midday dropping to 8°C at camp. Milky Way clearly visible after moonset.</textarea>
             </div>
@@ -1134,19 +1147,18 @@
                 <span>9. Photos, GPS & External Activity Links</span>
                 <span class="sec-badge" id="badge-links-count">2 Links</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="generic-links-list" id="links-container">
                 <div class="generic-link-row">
                   <span class="link-type-badge">🏃 Strava</span>
                   <span class="link-url-text">https://strava.com/activities/849201</span>
-                  <button class="link-del-btn" onclick="deleteLink(0)">✕</button>
+                  <button type="button" class="link-del-btn" onclick="deleteLink(0)">✕</button>
                 </div>
                 <div class="generic-link-row">
                   <span class="link-type-badge">📷 Google Photos</span>
                   <span class="link-url-text">https://photos.app.goo.gl/whitney-day0</span>
-                  <button class="link-del-btn" onclick="deleteLink(1)">✕</button>
+                  <button type="button" class="link-del-btn" onclick="deleteLink(1)">✕</button>
                 </div>
               </div>
 
@@ -1175,7 +1187,6 @@
                 <span class="sec-ico">✏️</span>
                 <span>10. Reflections, Narrative & Tags</span>
               </div>
-              <span class="j-chevron">▾</span>
             </div>
             <div class="j-section-body">
               <div class="field-label"><span>Field Reflections & Narrative</span></div>
@@ -1387,7 +1398,7 @@
         // Canvas row
         var row1 = document.createElement('div');
         row1.className = 'moment-card';
-        row1.innerHTML = '<span class="moment-ico">' + m.icon + '</span><span class="moment-text">' + m.text + '</span><span class="moment-time-chip">' + m.time + '</span><button class="moment-del-btn" onclick="deleteMoment(' + i + ')">✕</button>';
+        row1.innerHTML = '<span class="moment-ico">' + m.icon + '</span><span class="moment-text">' + m.text + '</span><span class="moment-time-chip">' + m.time + '</span><button type="button" class="moment-del-btn" onclick="deleteMoment(' + i + ')">✕</button>';
         c1.appendChild(row1);
 
         // Companion row
@@ -1423,7 +1434,7 @@
       links.forEach(function(l, i) {
         var row = document.createElement('div');
         row.className = 'generic-link-row';
-        row.innerHTML = '<span class="link-type-badge">' + l.provider + '</span><span class="link-url-text">' + l.url + '</span><button class="link-del-btn" onclick="deleteLink(' + i + ')">✕</button>';
+        row.innerHTML = '<span class="link-type-badge">' + l.provider + '</span><span class="link-url-text">' + l.url + '</span><button type="button" class="link-del-btn" onclick="deleteLink(' + i + ')">✕</button>';
         container.appendChild(row);
       });
     }
