@@ -150,6 +150,10 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — keep module-local; no external consumer remains',
   },
+  globalOpenWeatherApiKeyConfig: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
   _isWeatherPluginEnabled: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — keep module-local; no external consumer remains',
@@ -201,6 +205,10 @@ export const TRIP_DIALED_MANIFEST = {
     removal: 'R4.x — migrate to module exports',
   },
   buildDashboardTabs: {
+    owner: 'src/shell/chrome/RailMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  buildDeployedTabs: {
     owner: 'src/shell/chrome/RailMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },

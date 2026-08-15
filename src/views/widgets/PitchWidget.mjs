@@ -26,6 +26,7 @@
     + '.widget.pitch-widget .w-h .w-title{color:var(--accent,#06b6d4)}'
     + '.pw-hero{display:flex;align-items:center;gap:14px;margin:4px 0 10px}'
     + '.pw-score-ring{position:relative;width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center}'
+    + '.pw-score-ring .hr-ring{--hr-size:64px}'
     + '.pw-score-ring svg{width:64px;height:64px;transform:rotate(-90deg)}'
     + '.pw-score-ring .pw-ring-bg{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:5}'
     + '.pw-score-ring .pw-ring-fg{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset 0.6s ease}'
@@ -152,26 +153,30 @@
 
   function _renderScoreRing(score, demoReason) {
     var color = _scoreColor(score);
-    // In demo/Limited-data modes the synthetic grade would contradict the
-    // honest badge — label the ring "Preview" instead (mirrors the Score
-    // widget's advice override).
+    if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.html === 'function') {
+      return '<div class="pw-score-ring">' + window.HeroRing.html({
+        idPrefix: 'pw-score',
+        value: 0,
+        total: null,
+        ariaLabel: 'Pitch quality score ' + score + ' out of 100',
+        title: 'Pitch quality score ' + score + ' out of 100'
+      }) + '</div>';
+    }
     var label = demoReason ? 'Preview' : _scoreLabel(score);
     var circum = 2 * Math.PI * 24;
     var offset = circum * (1 - score / 100);
-
-    return '' +
-      '<div class="pw-score-ring">' +
-        '<svg viewBox="0 0 72 72" role="img" aria-label="Pitch quality score ' + score + ' out of 100">' +
-          '<circle class="pw-ring-bg" cx="36" cy="36" r="24"/>' +
-          '<circle class="pw-ring-fg" cx="36" cy="36" r="24" stroke="' + color + '" ' +
-            'stroke-dasharray="' + circum + '" stroke-dashoffset="' + offset + '" ' +
-            'style="filter:drop-shadow(0 0 6px ' + color + '80);"/>' +
-        '</svg>' +
-        '<div class="pw-score-center">' +
-          '<div class="pw-score-num" style="color:' + color + ';">' + score + '</div>' +
-          '<div class="pw-score-label" style="color:' + color + ';">' + label + '</div>' +
-        '</div>' +
-      '</div>';
+    return '<div class="pw-score-ring">' +
+      '<svg viewBox="0 0 72 72" role="img" aria-label="Pitch quality score ' + score + ' out of 100">' +
+        '<circle class="pw-ring-bg" cx="36" cy="36" r="24"/>' +
+        '<circle class="pw-ring-fg" cx="36" cy="36" r="24" stroke="' + color + '" ' +
+          'stroke-dasharray="' + circum + '" stroke-dashoffset="' + offset + '" ' +
+          'style="filter:drop-shadow(0 0 6px ' + color + '80);"/>' +
+      '</svg>' +
+      '<div class="pw-score-center">' +
+        '<div class="pw-score-num" style="color:' + color + ';">' + score + '</div>' +
+        '<div class="pw-score-label" style="color:' + color + ';">' + label + '</div>' +
+      '</div>' +
+    '</div>';
   }
 
   function _renderWindBadge(windSpeed, windDeg, windDirName) {
@@ -335,6 +340,42 @@
         'pitch-widget',
         { labelledBy: 'pitch-widget-title' }
       );
+
+    // Canonical HeroRing seam: hydrate the ring with the actual score + color
+    // when the shared HeroRing component is loaded (index-shell include order).
+    var ringEl = slotEl.querySelector('#pw-score');
+    if (ringEl && typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
+      window.HeroRing.sync(ringEl, score, {
+        total: null,
+        color: scoreColor,
+        ariaLabel: 'Pitch quality score ' + score + ' out of 100',
+        title: 'Pitch quality score ' + score + ' out of 100'
+      });
+    }
+
+    // Click on the widget card opens the full Pitch Guide in a right-side
+    // subpanel overlay (does not replace the inspector beneath it).
+    // Generic pattern: any widget can call openWidgetSubPanel with its
+    // own mount/unmount functions.
+    if (typeof window !== 'undefined') {
+      var pitchWidgetEl = slotEl.querySelector('.widget');
+      if (pitchWidgetEl) {
+        pitchWidgetEl.style.cursor = 'pointer';
+        pitchWidgetEl.addEventListener('click', function (ev) {
+          if (ev && ev.target && ev.target.closest && ev.target.closest('button, input, a, select, textarea, [data-bind="pw-demo-cta"]')) return;
+          if (typeof window.openWidgetSubPanel === 'function') {
+            window.openWidgetSubPanel('pitch', {
+              title: 'Pitch Guide',
+              icon: '🏕️',
+              mount: window.mountPitchSubPanel,
+              unmount: window.unmountPitchSubPanel
+            });
+          } else if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('pitch');
+          }
+        });
+      }
+    }
 
     // Keyboard-accessible setup CTA (repo a11y baseline — a clickable
     // element must be operable by keyboard): opens the API-key config.

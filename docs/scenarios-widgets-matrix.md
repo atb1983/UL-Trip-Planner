@@ -117,7 +117,7 @@ This is the unified, non-contradictory target UX specification for all scenarios
 
 ## 3. Active Trip Workspace Scenarios (Stepped Phase Machine)
 
-In the Active Trip workspace (`#at-canvas`), the mission stepper controls step transitions across the 5 phases: **Weather → Gear → Depart → Trail → Summary**.
+In the Active Trip workspace (`#at-canvas`), the mission stepper controls step transitions across the 5 phases: **Weather → Gear →  → Trail → journal Summary**.
 
 * **Focus Grid**: Contains ONLY the widgets critical for the active step (expanded by default).
 * **Secondary Grid**: Contains supporting widgets (collapsed into mini mode by default).

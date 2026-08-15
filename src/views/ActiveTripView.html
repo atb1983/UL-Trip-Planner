@@ -2446,6 +2446,18 @@
     transform: translateX(3px);
   }
 
+  /* User request: clicking the hero mission-score ring scrolls to the Trip
+     Score widget and flashes it — green ring pulse on the mounted .widget
+     card (mirrors the stepper rm-attention pattern; reduced-motion aware). */
+  .at-score-flash {
+    animation: at-score-flash 1.3s ease-out;
+  }
+  @keyframes at-score-flash {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, #10b981 60%, transparent); }
+    55% { box-shadow: 0 0 0 7px color-mix(in srgb, #10b981 0%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, #10b981 0%, transparent); }
+  }
+
   /* ── AT-11: Score card — dial + breakdown ────────────────────── */
   .ov-scorecard-top {
     display: flex;
@@ -3056,6 +3068,12 @@
 
     .ov-wx-spark .line {
       animation: none;
+    }
+
+    /* Score-widget flash: no motion, keep a brief static ring instead. */
+    .at-score-flash {
+      animation: none;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.5);
     }
   }
 
@@ -4986,6 +5004,12 @@
     --hr-size: 62px;
     align-self: center;
   }
+  /* User request: the mission score disc gets a crisp circular border so
+     the score reads as a framed coin at hero size (scoped to the AT ring —
+     the shared .hr-* rules in _hero-ring.css stay untouched). */
+  .ha-row1 .hr-ring .hr-num::before {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
 
   /* ── Row 2: Subtitle pills ───────────────────────────────── */
   .ha-row2 {
@@ -5011,6 +5035,7 @@
     gap: 2px;
   }
   .ha-step {
+    position: relative; /* anchors the active-step accent bar (::after) */
     flex: 1;
     display: flex;
     align-items: center;
@@ -5035,10 +5060,54 @@
     border-color: rgba(6,182,212,0.28);
     box-shadow: 0 0 10px rgba(6,182,212,0.10);
   }
+  /* Current step — deliberately the STRONGEST chip in the stepper (user
+     request: make where you are unmistakable). Bright wash + saturated
+     border + outer glow + a solid "you are here" accent bar along the
+     bottom edge, plus a brighter label/icon/badge. Exactly one chip is
+     .active at a time (atHydrateStepper guarantees it). */
   .ha-step.active {
-    background: rgba(6,182,212,0.06);
-    border-color: rgba(6,182,212,0.18);
-    box-shadow: 0 0 8px rgba(6,182,212,0.06);
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.45);
+    box-shadow: 0 0 16px rgba(6,182,212,0.18), inset 0 0 12px rgba(6,182,212,0.05);
+  }
+  .ha-step.active::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--accent, #06b6d4);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 60%, transparent);
+  }
+  .ha-step[data-rm-step="weather"].active {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent) 0%,
+      color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent, #06b6d4) 26%, transparent);
+  }
+  .ha-step[data-rm-step="weather"].active .ha-sl {
+    color: color-mix(in srgb, var(--accent, #06b6d4) 65%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
+  }
+  .ha-step[data-rm-step="weather"].active .ha-si {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 80%, transparent));
+  }
+  .ha-step[data-rm-step="gear"].active {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--success, #10b981) 22%, transparent) 0%,
+      color-mix(in srgb, var(--success, #10b981) 7%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--success, #10b981) 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--success, #10b981) 26%, transparent);
+  }
+  .ha-step[data-rm-step="gear"].active .ha-sl {
+    color: color-mix(in srgb, var(--success, #10b981) 65%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--success, #10b981) 45%, transparent);
+  }
+  .ha-step[data-rm-step="gear"].active .ha-si {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--success, #10b981) 80%, transparent));
   }
   /* Confirmed step — clear green confirmation: wash, border, glow.
      atHydrateStepper sets .done + a '✓' badge, and .ha-sb renders that
@@ -5063,20 +5132,26 @@
   }
   .ha-step[data-rm-step="trail"].active {
     background: linear-gradient(180deg,
-      color-mix(in srgb, #a78bfa 12%, transparent) 0%,
-      color-mix(in srgb, #a78bfa 4%, transparent) 100%);
-    border-color: color-mix(in srgb, #a78bfa 38%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, #a78bfa 14%, transparent);
+      color-mix(in srgb, #a78bfa 22%, transparent) 0%,
+      color-mix(in srgb, #a78bfa 7%, transparent) 100%);
+    border-color: color-mix(in srgb, #a78bfa 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, #a78bfa 26%, transparent);
   }
-  .ha-step[data-rm-step="trail"].active .ha-sl { color: #a78bfa; }
+  .ha-step[data-rm-step="trail"].active .ha-sl {
+    color: color-mix(in srgb, #a78bfa 70%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, #a78bfa 45%, transparent);
+  }
   .ha-step[data-rm-step="summary"].active {
     background: linear-gradient(180deg,
-      color-mix(in srgb, #f59e0b 12%, transparent) 0%,
-      color-mix(in srgb, #f59e0b 4%, transparent) 100%);
-    border-color: color-mix(in srgb, #f59e0b 38%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, #f59e0b 14%, transparent);
+      color-mix(in srgb, #f59e0b 22%, transparent) 0%,
+      color-mix(in srgb, #f59e0b 7%, transparent) 100%);
+    border-color: color-mix(in srgb, #f59e0b 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, #f59e0b 26%, transparent);
   }
-  .ha-step[data-rm-step="summary"].active .ha-sl { color: #f59e0b; }
+  .ha-step[data-rm-step="summary"].active .ha-sl {
+    color: color-mix(in srgb, #f59e0b 70%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, #f59e0b 45%, transparent);
+  }
   .ha-step.locked { opacity: 0.4; }
   .ha-step-warn {
     display: block;
@@ -5153,6 +5228,27 @@
   }
 
   .ha-si { font-size: 12px; line-height: 1; flex-shrink: 0; }
+  /* Gear step: icon + label + tiny packed/unpacked count stacked vertically
+     so the confirmation count sits under the label (user request). */
+  .ha-step-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.1;
+  }
+  .ha-step-count {
+    display: inline-block;
+    font-size: 7.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    color: var(--success, #10b981);
+    background: color-mix(in srgb, var(--success, #10b981) 14%, transparent);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
   .ha-sl {
     font-family: 'Sora', sans-serif;
     font-size: 8px;
@@ -5166,6 +5262,11 @@
   }
   .ha-step.active .ha-sl { color: var(--accent, #06b6d4); }
   .ha-step.done .ha-sl { color: var(--success, #10b981); }
+  /* Active step's badge pops with the accent too (user request: the
+     current step must read clearly at a glance). */
+  .ha-step.active .ha-si {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 70%, transparent));
+  }
   /* Confirmation glow on the step icon when it's done. */
   .ha-step.done .ha-si {
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--success, #10b981) 55%, transparent));
@@ -5183,8 +5284,9 @@
     color: #475569;
   }
   .ha-step.active .ha-sb {
-    background: rgba(6,182,212,0.15);
+    background: rgba(6,182,212,0.22);
     color: var(--accent, #06b6d4);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
   }
   /* Done-but-textual badge (e.g. gear 'Packed' while the trip is live). */
   .ha-step.done .ha-sb {
@@ -5270,6 +5372,65 @@
     white-space: normal;
     text-align: center;
     line-height: 1.35;
+  }
+  /* Confirm CTAs (weather + gear) — replace the deploy button while the
+     user is on the weather step (forecast not yet confirmed) or the gear
+     step (packing not yet confirmed). Same grid treatment as .deploy-btn:
+     each sits under its step (weather = column 1, gear = column 3) and
+     neutralizes the legacy unscoped leaks (_buttons.css
+     `button { width: 100% }` + _forms.css `button { margin-top: 25px }`)
+     that would otherwise push it down inside .ha-deploy-row (AGENTS.md
+     §5.2). Weather warning states are set by atHydrateDeployBtn from the
+     draft's advisories: .warn-amber (yellow ⚠️) and .warn-red (red 🚩). */
+  .ha-deploy-row .confirm-cta {
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #34d399;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff;
+    font-family: 'Sora', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+    transition: all 0.15s ease;
+  }
+  .ha-deploy-row .confirm-cta:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+  .ha-deploy-row .confirm-cta .cta-ico {
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .ha-deploy-row .confirm-cta.confirm-weather {
+    grid-column: 1;
+  }
+  .ha-deploy-row .confirm-cta.confirm-gear {
+    grid-column: 3;
+    /* Same green as the weather CTA — the gear step sits in the same
+       column slot, only its grid position differs. */
+  }
+  .ha-deploy-row .confirm-cta.warn-amber {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border-color: #fbbf24;
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+  }
+  .ha-deploy-row .confirm-cta.warn-red {
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    border-color: #f87171;
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.35);
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -5590,6 +5751,11 @@
     }
     .ha-deploy-row .deploy-btn .deploy-label {
       white-space: nowrap;
+    }
+    .ha-deploy-row .confirm-cta {
+      width: 100%;
+      grid-column: auto;
+      min-width: 0;
     }
   }
 

@@ -46,6 +46,107 @@ function _getTripState() {
   return 'pre-deploy';
 }
 
+// ── Real-data helpers (user request: the panel must not show dummy data) ──
+// All values are derived from the app's live sources: the trip draft, the
+// applied route (draft.routeId → SavedRoutesPanel), the weather service
+// (__tdWeatherService), the confirm state, and the gear pack (lastApiResult
+// totalList + td_gear_checklist + td_gear_worn_state).
+
+function _getWeather() {
+  try {
+    var draft = _getDraft() || {};
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      return window.__tdWeatherService.getWeatherData(draft.origin, false, draft.forecastSource || 'live');
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _getRoute() {
+  try {
+    var draft = _getDraft() || {};
+    if (draft.routeId && typeof window !== 'undefined' && window.SavedRoutesPanel &&
+        typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var i = 0; i < routes.length; i++) {
+        if (routes[i] && routes[i].id === draft.routeId) return routes[i];
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _getConfirm() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_active_trip_confirm_state');
+      if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+    }
+  } catch (_) {}
+  return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+}
+
+// Aggregate the real pack: lastApiResult.totalList + live checklist + worn
+// state → packed counts, weights (base/worn/consumable), and category rows.
+function _getGearPack() {
+  var out = { items: [], total: 0, packedCount: 0, baseG: 0, wornG: 0, consG: 0, pct: 0, groups: {} };
+  try {
+    var all = (typeof window !== 'undefined' && window.lastApiResult &&
+      Array.isArray(window.lastApiResult.totalList)) ? window.lastApiResult.totalList : [];
+    var checklist = {};
+    try { var rawC = window.localStorage.getItem('td_gear_checklist'); if (rawC) checklist = JSON.parse(rawC) || {}; } catch (_) {}
+    var worn = {};
+    try { var rawW = window.localStorage.getItem('td_gear_worn_state'); if (rawW) worn = JSON.parse(rawW) || {}; } catch (_) {}
+    for (var i = 0; i < all.length; i++) {
+      var it = all[i];
+      if (!it) continue;
+      var name = it.name || it.item || it._name || '';
+      if (!name) continue;
+      var wt = Number(it.weight || it.weightG) || 0;
+      var isWorn = worn[name] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      var packed = checklist[name] === true;
+      out.items.push({ name: name, category: it.category || 'Essentials', wt: wt, type: isWorn ? 'worn' : (isCons ? 'cons' : 'base'), packed: packed, badge: it._badge || '' });
+      out.total++;
+      if (packed) {
+        out.packedCount++;
+        if (isWorn) out.wornG += wt;
+        else if (isCons) out.consG += wt;
+        else out.baseG += wt;
+      }
+    }
+    if (out.total > 0) out.pct = Math.round((out.packedCount / out.total) * 100);
+    for (var g = 0; g < out.items.length; g++) {
+      var it2 = out.items[g];
+      var cat = it2.category || 'Essentials';
+      if (!out.groups[cat]) out.groups[cat] = [];
+      out.groups[cat].push(it2);
+    }
+  } catch (_) {}
+  return out;
+}
+
+function _fmtTime(ts) {
+  if (!ts || isNaN(ts)) return '';
+  try {
+    return new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (_) { return ''; }
+}
+
+function _fmtHours(secs) {
+  if (!secs || isNaN(secs) || secs <= 0) return '';
+  var h = Math.floor(secs / 3600);
+  var m = Math.round((secs % 3600) / 60);
+  return h + 'h ' + m + 'm';
+}
+
+function _fmtWt(g) {
+  if (g == null || isNaN(g)) return '--';
+  if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
+  return Math.round(g) + ' g';
+}
+
 // ── Inject CSS ─────────────────────────────────────────────────────────────
 
 var _cssInjected = false;
@@ -141,7 +242,12 @@ function _injectActiveTripStyles() {
     '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; color:#fff; background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:1px solid #34d399; box-shadow:0 4px 20px rgba(16, 185, 129, 0.25); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); letter-spacing:0.01em; }' +
     '.atf-launch-btn:hover { filter:brightness(1.12); transform:translateY(-1.5px); }' +
     '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; }' +
-    '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }';
+    '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
+    // Compact Focus-card variant — bordered card so it reads as a grid card
+    // (the full widget is a borderless panel inside the inspector chrome).
+    '.atf-compact { border:1px solid rgba(255, 255, 255, 0.1); border-radius:14px; overflow:hidden; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); }' +
+    '.atf-compact .atf-body { padding:12px 14px; }' +
+    '.atf-compact .atf-footer { padding:10px 14px; }';
 
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
@@ -158,7 +264,165 @@ function mountActiveTripFull(slotEl, props) {
 
   var draft = props.draft || _getDraft();
   var state = props.state || _getTripState();
-  var tripName = (draft && (draft.name || draft.title || draft.destination)) || 'Pacific Crest Trail — Section J';
+  var cs = _getConfirm();
+  var wData = _getWeather();
+  var route = _getRoute();
+  var gear = _getGearPack();
+  var lastResult = (typeof window !== 'undefined' && window.lastApiResult) ? window.lastApiResult : null;
+  var score = (lastResult && typeof lastResult.score === 'number') ? lastResult.score : null;
+  var alertCount = 0;
+  try {
+    var adv = (lastResult && (lastResult.advice || lastResult.forecastAlerts || lastResult.generalAlerts)) || [];
+    if (Array.isArray(adv)) alertCount = adv.length;
+  } catch (_) {}
+  var tripName = (draft && (draft.name || draft.title || draft.destination)) ||
+    (draft && draft.origin ? String(draft.origin) : 'My Trip');
+
+  // Real Go/No-Go values (no fabricated telemetry):
+  var cur = (wData && wData.current) ? wData.current : null;
+  var weatherVal = cur
+    ? ((cur.condition || '—') + (cur.rain != null ? ' (' + Math.round(cur.rain) + '%)' : ''))
+    : 'Unavailable';
+  var gearVal = gear.total > 0 ? gear.pct + '% Pkd' : 'Empty';
+  var safetyVal = score != null ? score + '/100' : (alertCount > 0 ? alertCount + ' alert' + (alertCount !== 1 ? 's' : '') : '—');
+  var prepDone = cs.weatherConfirmed && cs.packedComplete;
+  var prepVal = prepDone ? '✓ Ready' : ((cs.weatherConfirmed ? 1 : 0) + (cs.packedComplete ? 1 : 0) + '/2 confirmed');
+  var goAction = prepDone ? 'All Go ✓' : 'Pre-flight in progress';
+
+  // Real solar cycle (sunrise/sunset from the weather service):
+  var hasSun = !!(wData && wData.sunriseRaw && wData.sunsetRaw);
+  var sunriseT = hasSun ? (wData.sunrise || _fmtTime(wData.sunriseRaw)) : '';
+  var sunsetT = hasSun ? (wData.sunset || _fmtTime(wData.sunsetRaw)) : '';
+  var daylightTxt = hasSun ? _fmtHours((wData.sunsetRaw - wData.sunriseRaw)) : '';
+  var startT = hasSun ? _fmtTime(wData.sunriseRaw + 3600) : '';  // suggested start = sunrise + 1h
+  var campT = hasSun ? _fmtTime(wData.sunsetRaw - 7200) : '';    // suggested camp = 2h before sunset
+  var day1 = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
+  var highC = day1 && day1.peak && day1.peak.temp != null ? day1.peak.temp : (cur ? cur.temp : null);
+  var lowC = day1 && day1.cold && day1.cold.temp != null ? day1.cold.temp : null;
+  var windKmh = cur && cur.wind != null ? cur.wind : null;
+  var rainPct = cur && cur.rain != null ? cur.rain : null;
+
+  // Real route data (draft.routeId → SavedRoutesPanel) or the draft distance.
+  var routeWps = [];
+  var routeDist = null;
+  if (route && Array.isArray(route.waypoints)) {
+    for (var rwi = 0; rwi < route.waypoints.length; rwi++) {
+      var rwp = route.waypoints[rwi];
+      if (!rwp) continue;
+      routeWps.push({
+        name: rwp.name || rwp.label || ('Waypoint ' + (rwi + 1)),
+        dist: (typeof rwp.distance === 'number') ? rwp.distance : (typeof rwp.mile === 'number' ? rwp.mile : null),
+        elev: (typeof rwp.elevation === 'number') ? rwp.elevation : null
+      });
+    }
+    routeDist = (typeof route.distance === 'number') ? route.distance : null;
+  } else if (draft && typeof draft.distance === 'number') {
+    routeDist = draft.distance;
+  }
+  var routeBadge = routeDist != null
+    ? '📍 ' + routeDist.toFixed(1) + ' km' + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
+    : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
+
+  // Gear tab → real item groups with weights + packed state. The wiring's
+  // updateGearMath() re-computes the metrics on interaction, so the initial
+  // markup must already carry the real numbers.
+  var gearGroupsHtml = '';
+  var gearTotalWt = gear.baseG + gear.wornG + gear.consG;
+  var groupKeys = Object.keys(gear.groups);
+  if (groupKeys.length === 0) {
+    gearGroupsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No gear items yet — plan your pack in the Gear Pack step.</div>';
+  } else {
+    for (var gki = 0; gki < groupKeys.length; gki++) {
+      var gk = groupKeys[gki];
+      var gItems = gear.groups[gk] || [];
+      var gWt = 0;
+      for (var gii = 0; gii < gItems.length; gii++) if (gItems[gii].packed) gWt += gItems[gii].wt;
+      gearGroupsHtml += '<div class="atf-gear-group">' +
+        '<div class="atf-gear-group-hd"><span>🎒 ' + _esc(gk) + '</span><span style="color:#64748b; font-size:10px;">' + _fmtWt(gWt) + ' packed</span></div>';
+      for (var gij = 0; gij < gItems.length; gij++) {
+        var gi = gItems[gij];
+        var badgeTxt, badgeStyle;
+        if (gi.badge === 'must') { badgeTxt = '⚠ MUST'; badgeStyle = 'background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
+        else if (gi.badge === 'auto') { badgeTxt = 'AUTO'; badgeStyle = 'background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
+        else if (gi.type === 'worn') { badgeTxt = 'Worn'; badgeStyle = 'font-size:9.5px; color:#f59e0b; font-weight:700;'; }
+        else if (gi.type === 'cons') { badgeTxt = 'Consumable'; badgeStyle = 'font-size:9.5px; color:#a855f7; font-weight:700;'; }
+        else { badgeTxt = _fmtWt(gi.wt); badgeStyle = 'font-family:monospace; font-size:10px; color:#94a3b8;'; }
+        gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '">' +
+          '<div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
+          '<span style="' + badgeStyle + '">' + _esc(badgeTxt) + '</span>' +
+          '</div>';
+      }
+      gearGroupsHtml += '</div>';
+    }
+  }
+
+  // Route pane → real waypoint rows (or a neutral empty state).
+  var routeWpsHtml = '';
+  if (routeWps.length === 0) {
+    routeWpsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No route waypoints yet — create the trip from a saved route to see the full itinerary.</div>';
+  } else {
+    var wpIcons = ['🅰️', '💧', '🏞️', '⛺', '🏁', '📍'];
+    var wpColors = ['#10b981', '#06b6d4', '#f59e0b', '#6ee7b7', '#a855f7', '#94a3b8'];
+    for (var wpi = 0; wpi < routeWps.length; wpi++) {
+      var rw = routeWps[wpi];
+      var ic = wpIcons[wpi % wpIcons.length];
+      var cl = wpColors[wpi % wpColors.length];
+      routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:' + cl + ';">' + ic + '</span>' +
+        '<div><strong>' + _esc(rw.name) + '</strong>' +
+        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + rw.dist.toFixed(1) + ' km</div>' : '') +
+        '</div></div>' +
+        (rw.elev != null ? '<div style="text-align:right;"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
+        '</div>';
+    }
+  }
+
+  // Compact card mode (Focus-grid slot on the depart/start step, user
+  // request): head + Go/No-Go pillars + launch CTA, reusing the full
+  // widget's classes/styles. The full tabbed panel is reserved for the
+  // right inspector (which mounts without props.compact).
+  if (props.compact) {
+    var compactHtml =
+      '<div class="atf-widget atf-compact">' +
+        '<div class="atf-head">' +
+          '<div class="atf-title"><span class="emoji">🚀</span> ' + _esc(tripName) + '</div>' +
+          '<span class="atf-badge"><span class="dot" aria-hidden="true"></span> ' + (state === 'active' ? 'Active Trail' : 'Step 2c Depart') + '</span>' +
+        '</div>' +
+        '<div class="atf-body">' +
+          '<div class="atf-card" style="--atf-acc:#10b981;">' +
+            '<div class="atf-card-head">' +
+              '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
+              '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
+            '</div>' +
+            '<div class="atf-gonogo-grid">' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">🌤️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val">' + _esc(gearVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="atf-footer">' +
+          '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+            (state === 'active' ? '📓 LOG MY TRIP' : '🚀 START TRIP') +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    slotEl.innerHTML = compactHtml;
+    var compactLaunch = slotEl.querySelector('#atf-launch-btn');
+    if (compactLaunch) {
+      compactLaunch.addEventListener('click', function () {
+        if (state === 'active') {
+          // User request: once the trip is live the trail-step CTA is
+          // LOG MY TRIP — the tap moves the user to the Journal panel
+          // (deploy already happened; we never re-launch).
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
+        } else if (typeof window.globalDeployMission === 'function') {
+          window.globalDeployMission();
+        }
+      });
+    }
+    return;
+  }
 
   var html =
     '<div class="atf-widget">' +
@@ -183,69 +447,71 @@ function mountActiveTripFull(slotEl, props) {
         // TAB 1: BRIEFING COMPOSITE
         '<div class="atf-tab-pane active" id="atf-pane-briefing">' +
           
-          // Go / No-Go Radar
+          // Go / No-Go Radar (real values)
           '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
-              '<span class="atf-card-action" style="color:#10b981;">100% All Go ✓</span>' +
+              '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
             '</div>' +
             '<div class="atf-gonogo-grid">' +
-              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">🌤️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">Clear (0%)</div></div>' +
-              '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val" id="atf-p-gear-val">100% Pkd</div></div>' +
-              '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">SOS Active</div></div>' +
-              '<div class="atf-pillar" data-pillar="battery"><div class="atf-p-icon">🔋</div><div class="atf-p-title">Battery</div><div class="atf-p-val">96% Maps</div></div>' +
+              '<div class="atf-pillar" data-pillar="weather"><div class="atf-p-icon">🌤️</div><div class="atf-p-title">Weather</div><div class="atf-p-val">' + _esc(weatherVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="gear"><div class="atf-p-icon">🎒</div><div class="atf-p-title">Gear</div><div class="atf-p-val" id="atf-p-gear-val">' + _esc(gearVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
+              '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
           '</div>' +
 
-          // Solar Horizon & Departure Window Hero
+          // Solar Horizon & Departure Window Hero (real sunrise/sunset)
           '<div class="atf-solar-hero">' +
             '<div style="display:flex; justify-content:space-between; align-items:center;">' +
-              '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Optimal Daylight &amp; Departure Window</span>' +
-              '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">14h 42m Daylight</span>' +
+              '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
+              '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
             '</div>' +
-            '<div class="solar-timeline-track-wrap">' +
-              '<div class="atf-solar-bar">' +
-                '<div class="atf-band-dawn" title="Dawn (05:14 - 05:42)"></div>' +
-                '<div class="atf-band-depart" title="Optimal Departure (07:15 - 08:00 AM)"></div>' +
-                '<div class="atf-band-day" title="Prime Daylight"></div>' +
-                '<div class="atf-band-dusk" title="Sunset (20:24)"></div>' +
-              '</div>' +
-              '<div class="atf-solar-markers">' +
-                '<span>05:14 Dawn</span>' +
-                '<span style="color:#6ee7b7; font-weight:800;">07:30 Start</span>' +
-                '<span>12:00 Noon</span>' +
-                '<span style="color:#fde68a; font-weight:800;">18:30 Camp</span>' +
-                '<span>20:24 Sunset</span>' +
-              '</div>' +
-            '</div>' +
+            (hasSun
+              ? '<div class="solar-timeline-track-wrap">' +
+                  '<div class="atf-solar-bar">' +
+                    '<div class="atf-band-dawn" title="Dawn (' + _esc(sunriseT) + ')"></div>' +
+                    '<div class="atf-band-depart" title="Suggested start (' + _esc(startT) + ')"></div>' +
+                    '<div class="atf-band-day" title="Prime Daylight"></div>' +
+                    '<div class="atf-band-dusk" title="Sunset (' + _esc(sunsetT) + ')"></div>' +
+                  '</div>' +
+                  '<div class="atf-solar-markers">' +
+                    '<span>' + _esc(sunriseT) + ' Dawn</span>' +
+                    '<span style="color:#6ee7b7; font-weight:800;">' + _esc(startT) + ' Start</span>' +
+                    '<span>12:00 Noon</span>' +
+                    '<span style="color:#fde68a; font-weight:800;">' + _esc(campT) + ' Camp</span>' +
+                    '<span>' + _esc(sunsetT) + ' Sunset</span>' +
+                  '</div>' +
+                '</div>'
+              : '<div class="atf-solar-unavail" style="font-size:11px; color:#94a3b8; line-height:1.5;">☀️ Weather data unavailable — enable the Detailed Forecast plugin (or add an API key) to see solar times.</div>') +
             '<div class="atf-adv-grid">' +
               '<div class="atf-adv-card depart">' +
-                '<div class="atf-adv-badge">🎯 BEST DEPARTURE</div>' +
-                '<div class="atf-adv-time">07:15 – 08:00 AM</div>' +
+                '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
+                '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
                 '<div class="adv-pills-list">' +
-                  '<span class="atf-adv-pill">🌡️ <strong>14°C</strong> Cool &amp; crisp</span>' +
-                  '<span class="atf-adv-pill">💨 <strong>6 km/h</strong> Calm winds</span>' +
-                  '<span class="atf-adv-pill">🛡️ <strong>13h 10m</strong> Daylight buffer</span>' +
+                  '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
+                  '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
+                  '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
                 '</div>' +
               '</div>' +
               '<div class="atf-adv-card camp">' +
                 '<div class="atf-adv-badge">⏰ TARGET CAMP</div>' +
-                '<div class="atf-adv-time">Before 18:30 PM</div>' +
+                '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : '—') + '</div>' +
                 '<div class="adv-pills-list">' +
-                  '<span class="atf-adv-pill">⛺ <strong>Deep Lake</strong> (Mile 21.4)</span>' +
-                  '<span class="atf-adv-pill">🌅 <strong>1h 54m</strong> Before sunset</span>' +
-                  '<span class="atf-adv-pill">📸 <strong>19:15</strong> Golden hour</span>' +
+                  '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
+                  '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
+                  '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
                 '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
 
-          // Route Map Mini Preview Card
+          // Route Map Mini Preview Card (real route / neutral empty state)
           '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🌍</span> Route Map &amp; Leg 1 Itinerary</span>' +
-              '<span class="atf-card-action" data-jump-tab="route">Waypoints (5) →</span>' +
+              '<span class="atf-card-action" data-jump-tab="route">' + (routeWps.length ? 'Waypoints (' + routeWps.length + ') →' : 'Details →') + '</span>' +
             '</div>' +
             '<div class="atf-map-wrap">' +
               '<svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none">' +
@@ -261,56 +527,37 @@ function mountActiveTripFull(slotEl, props) {
                 '<circle cx="150" cy="45" r="4.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"/>' +
                 '<circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>' +
                 '<circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"/>' +
-                '<text x="38" y="108" fill="#fff" font-size="9" font-weight="700">Trailhead</text>' +
-                '<text x="156" y="42" fill="#06b6d4" font-size="9" font-weight="700">Katwalk (8.4k)</text>' +
-                '<text x="238" y="88" fill="#6ee7b7" font-size="9" font-weight="700">Camp (21.4k)</text>' +
+                '<text x="38" y="108" fill="#fff" font-size="9" font-weight="700">' + _esc(routeWps[0] ? routeWps[0].name : (draft && draft.origin ? String(draft.origin) : 'Start')) + '</text>' +
+                (routeWps.length > 1 ? '<text x="150" y="42" fill="#06b6d4" font-size="9" font-weight="700">' + _esc(routeWps[1].name) + '</text>' : '') +
+                (routeWps.length > 2 ? '<text x="230" y="88" fill="#6ee7b7" font-size="9" font-weight="700">' + _esc(routeWps[2].name) + '</text>' : '') +
               '</svg>' +
-              '<div class="atf-map-badge">📍 114.5 km · 7 Creeks Active</div>' +
+              '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
             '</div>' +
+            (routeWps.length === 0
+              ? '<div style="font-size:10.5px; color:#94a3b8; margin-top:6px; line-height:1.5;">No saved route applied — add waypoints in the Trip Designer to see the full itinerary here.</div>'
+              : '') +
           '</div>' +
 
         '</div>' +
 
-        // TAB 2: INTERACTIVE GEAR PACK
+        // TAB 2: INTERACTIVE GEAR PACK (real pack items + weights)
         '<div class="atf-tab-pane" id="atf-pane-gear">' +
           
           '<div class="atf-gear-metrics">' +
-            '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">9.35 kg</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">5.40 kg</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Worn</div><div class="val" id="atf-g-worn" style="color:#f59e0b;">1.85 kg</div></div>' +
-            '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">2.10 kg</div></div>' +
+            '<div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">' + _fmtWt(gearTotalWt) + '</div></div>' +
+            '<div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">' + _fmtWt(gear.baseG) + '</div></div>' +
+            '<div class="atf-gear-box"><div class="lbl">Worn</div><div class="val" id="atf-g-worn" style="color:#f59e0b;">' + _fmtWt(gear.wornG) + '</div></div>' +
+            '<div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">' + _fmtWt(gear.consG) + '</div></div>' +
           '</div>' +
 
           '<div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; gap:6px;">' +
             '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">' +
               '<span style="font-weight:700; color:#fff;">Pack Verification</span>' +
-              '<span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">100% Packed (10/10)</span>' +
+              '<span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">' + gear.pct + '% Packed (' + gear.packedCount + '/' + gear.total + ')</span>' +
             '</div>' +
-            '<div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:100%;"></div></div>' +
+            '<div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:' + gear.pct + '%;"></div></div>' +
           '</div>' +
-
-          // Clothing
-          '<div class="atf-gear-group">' +
-            '<div class="atf-gear-group-hd"><span>🧥 Clothing &amp; Layers</span><span style="color:#64748b; font-size:10px;">1.42 kg</span></div>' +
-            '<div class="atf-gear-item" data-weight="380" data-type="base"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>Montbell Plasma 1000 Down</span></div><span style="background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;">MUST (-2°C)</span></div>' +
-            '<div class="atf-gear-item" data-weight="180" data-type="base"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>OR Helium Rain Shell</span></div><span style="background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;">AUTO (Rain)</span></div>' +
-            '<div class="atf-gear-item" data-weight="450" data-type="worn"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>Patagonia Capilene Set</span></div><span style="font-size:9.5px; color:#f59e0b; font-weight:700;">Worn (450g)</span></div>' +
-          '</div>' +
-
-          // Shelter & Sleep
-          '<div class="atf-gear-group">' +
-            '<div class="atf-gear-group-hd"><span>⛺ Shelter &amp; Sleep</span><span style="color:#64748b; font-size:10px;">1.85 kg</span></div>' +
-            '<div class="atf-gear-item" data-weight="595" data-type="base"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>Zpacks Duplex Zip Tent</span></div><span style="font-family:monospace; font-size:10px; color:#94a3b8;">595 g</span></div>' +
-            '<div class="atf-gear-item" data-weight="440" data-type="base"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>Therm-a-Rest NeoAir XTherm</span></div><span style="font-family:monospace; font-size:10px; color:#94a3b8;">440 g</span></div>' +
-          '</div>' +
-
-          // Cook & Consumables
-          '<div class="atf-gear-group">' +
-            '<div class="atf-gear-group-hd"><span>🍳 Cook &amp; Nutrition</span><span style="color:#64748b; font-size:10px;">2.45 kg</span></div>' +
-            '<div class="atf-gear-item" data-weight="2100" data-type="cons"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>3-Day Trail Rations</span></div><span style="font-size:9.5px; color:#a855f7; font-weight:700;">Consumable</span></div>' +
-            '<div class="atf-gear-item" data-weight="75" data-type="base"><div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk checked"></div><span>Katadyn BeFree 1.0L</span></div><span style="font-family:monospace; font-size:10px; color:#94a3b8;">75 g</span></div>' +
-          '</div>' +
-
+          gearGroupsHtml +
           '<div style="display:flex; gap:8px; margin-top:4px;">' +
             '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button>' +
             '<button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button>' +
@@ -318,7 +565,7 @@ function mountActiveTripFull(slotEl, props) {
 
         '</div>' +
 
-        // TAB 3: ROUTE & WAYPOINTS
+        // TAB 3: ROUTE & WAYPOINTS (real route waypoints)
         '<div class="atf-tab-pane" id="atf-pane-route">' +
           '<div class="atf-map-wrap">' +
             '<svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none">' +
@@ -328,36 +575,36 @@ function mountActiveTripFull(slotEl, props) {
               '<circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>' +
               '<circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"/>' +
             '</svg>' +
-            '<div class="atf-map-badge">Cascades Quad (Cached Offline)</div>' +
+            '<div class="atf-map-badge">' + _esc(routeBadge) + '</div>' +
           '</div>' +
 
-          '<div style="font-size:11.5px; font-weight:700; color:#fff; margin-bottom:2px;">📍 Key Waypoints &amp; Water Flow</div>' +
-          
-          '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:#10b981;">🅰️</span><div><strong>Snoqualmie North Trailhead</strong><div style="font-size:9.5px; color:#94a3b8;">Mile 0.0 · NW Forest Pass</div></div></div><div style="text-align:right;"><div class="atf-wp-elev">915 m</div><span style="font-size:9px; color:#10b981; font-weight:700;">Start</span></div></div>' +
-          '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:#06b6d4;">💧</span><div><strong>Kendall Katwalk Spring</strong><div style="font-size:9.5px; color:#94a3b8;">Mile 8.4 · Flow 4.2 L/min</div></div></div><div style="text-align:right;"><div class="atf-wp-elev">1,640 m</div><span style="font-size:9px; color:#06b6d4; font-weight:700;">Water</span></div></div>' +
-          '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:#f59e0b;">🏞️</span><div><strong>Ridge Crest Viewpoint</strong><div style="font-size:9.5px; color:#94a3b8;">Mile 16.2 · Panorama</div></div></div><div style="text-align:right;"><div class="atf-wp-elev">1,920 m</div><span style="font-size:9px; color:#f59e0b; font-weight:700;">Photo</span></div></div>' +
-          '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:#6ee7b7;">⛺</span><div><strong>Deep Lake Camp</strong><div style="font-size:9.5px; color:#94a3b8;">Mile 21.4 · 6 Sites</div></div></div><div style="text-align:right;"><div class="atf-wp-elev">1,350 m</div><span style="font-size:9px; color:#6ee7b7; font-weight:700;">Target Camp 1</span></div></div>' +
-          '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:#a855f7;">🏁</span><div><strong>Stevens Pass Ski Area</strong><div style="font-size:9.5px; color:#94a3b8;">Mile 114.5 · Final Finish</div></div></div><div style="text-align:right;"><div class="atf-wp-elev">1,230 m</div><span style="font-size:9px; color:#a855f7; font-weight:700;">Finish</span></div></div>' +
+          '<div style="font-size:11.5px; font-weight:700; color:#fff; margin-bottom:2px;">📍 Route Waypoints</div>' +
+          routeWpsHtml +
         '</div>' +
 
-        // TAB 4: WEATHER & SUN
+        // TAB 4: WEATHER & SUN (real sunrise/sunset)
         '<div class="atf-tab-pane" id="atf-pane-sun">' +
           '<div class="atf-card" style="--atf-acc:#f59e0b;">' +
             '<div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">☀️</span> Solar Cycle &amp; Horizon</span></div>' +
-            '<div style="display:flex; gap:8px;">' +
-              '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌅 FIRST LIGHT</div><div style="font-size:17px; font-weight:850; color:#f59e0b;">05:14</div></div>' +
-              '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌇 LAST LIGHT</div><div style="font-size:17px; font-weight:850; color:#a855f7;">20:58</div></div>' +
-            '</div>' +
+            (hasSun
+              ? '<div style="display:flex; gap:8px;">' +
+                  '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌅 FIRST LIGHT</div><div style="font-size:17px; font-weight:850; color:#f59e0b;">' + _esc(sunriseT) + '</div></div>' +
+                  '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌇 LAST LIGHT</div><div style="font-size:17px; font-weight:850; color:#a855f7;">' + _esc(sunsetT) + '</div></div>' +
+                '</div>'
+              : '<div style="font-size:11px; color:#94a3b8; line-height:1.5;">Weather data unavailable — enable the Detailed Forecast plugin (or add an API key) to see solar times.</div>') +
           '</div>' +
         '</div>' +
 
       '</div>' +
 
-      // Footer CTA
+      // Footer CTA (state-aware, user request): pre-deploy → START TRIP
+      // (deploys); active → LOG MY TRIP (opens the Journal panel — the
+      // trail step keeps the user in place after launching); complete →
+      // hidden (the trip is over).
       '<div class="atf-footer">' +
-        '<button type="button" class="atf-launch-btn" id="atf-launch-btn">' +
-          '<span>🚀</span>' +
-          '<span>START TRIP · LAUNCH TIMER</span>' +
+        '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<span>' + (state === 'active' ? '📓' : '🚀') + '</span>' +
+          '<span>' + (state === 'active' ? 'LOG MY TRIP' : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
         '<div style="display:flex; gap:8px;">' +
           '<button type="button" class="atf-sub-btn" id="atf-share-btn">📤 Share Plan</button>' +
@@ -395,12 +642,12 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  // Go/No-Go Pillar Tooltips
+  // Go/No-Go Pillar Tooltips (real values — no fabricated telemetry)
   var pillarTexts = {
-    weather: '🌤️ Weather (0% Precip): Live sync clear skies across Section J. Wind calm at 6 km/h.',
-    gear: '🎒 Gear (100% Packed): 10/10 items checked. Base weight 5.40 kg, total pack 9.35 kg.',
-    safety: '👥 Safety (SOS Active): Garmin inReach Mini 2 ID:TD-WA-09 connected. Sarah Miller notified.',
-    battery: '🔋 Battery (96% Maps): Cascades Quad v4 topo cached locally (142 MB). 14h GPS runtime.'
+    weather: '🌤️ Weather: ' + weatherVal + (windKmh != null ? '. Wind ' + Math.round(windKmh) + ' km/h.' : ''),
+    gear: '🎒 Gear: ' + gear.packedCount + '/' + gear.total + ' items packed (' + gear.pct + '%). Total pack ' + _fmtWt(gearTotalWt) + '.',
+    safety: '👥 Safety: ' + (score != null ? 'Readiness score ' + score + '/100.' : (alertCount > 0 ? alertCount + ' trip alert(s) active.' : 'No trip alerts.')),
+    prep: '✅ Prep: ' + (cs.weatherConfirmed ? 'Weather briefing confirmed.' : 'Weather briefing pending.') + ' ' + (cs.packedComplete ? 'Gear checklist confirmed.' : 'Gear checklist pending.')
   };
 
   var infoBox = slotEl.querySelector('#atf-pillar-info-box');
@@ -491,11 +738,17 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  // Launch Trip CTA Action
+  // Launch Trip CTA Action — state-aware (user request): pre-deploy taps
+  // deploy the trip; ACTIVE taps LOG MY TRIP → open the Journal panel
+  // (the trail step is where the user stays after launching).
   var launchBtn = slotEl.querySelector('#atf-launch-btn');
   if (launchBtn) {
     launchBtn.addEventListener('click', function () {
-      if (typeof window.globalDeployMission === 'function') {
+      if (state === 'active') {
+        if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('journal');
+        }
+      } else if (typeof window.globalDeployMission === 'function') {
         window.globalDeployMission();
       }
     });
