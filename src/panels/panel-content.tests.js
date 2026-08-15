@@ -121,12 +121,17 @@ function createMockElement(tagName) {
           if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
           else if (sel.startsWith('.') && child.classList.contains(sel.slice(1))) match = true;
           else if (sel.startsWith('[')) {
-            // [attr] and [attr="value"] — used by the SHOW-filter tests.
-            const attrSel = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+            // [attr], [attr="value"], and [attr^="prefix"] — used by the
+            // SHOW-filter tests and the HistoryPanel ⋯ popover sort wiring
+            // ([id^="hist-sort-"]).
+            const attrSel = /^\[([a-z0-9-]+)(\^)?="([^"]*)"\]$/i.exec(sel);
+            const attrExists = /^\[([a-z0-9-]+)\]$/i.exec(sel);
             if (attrSel) {
               const attrVal = child.getAttribute ? child.getAttribute(attrSel[1]) : null;
-              if (attrSel[2] === undefined) match = attrVal !== null;
-              else match = attrVal === attrSel[2];
+              if (attrSel[2]) match = attrVal !== null && attrVal.indexOf(attrSel[3]) === 0;
+              else match = attrVal === attrSel[3];
+            } else if (attrExists) {
+              match = child.getAttribute ? child.getAttribute(attrExists[1]) !== null : false;
             }
           } else if (sel.toLowerCase() === child.tagName.toLowerCase()) match = true;
           if (match) results.push(child);
@@ -3195,6 +3200,133 @@ async function runTests() {
     t.assert(html.indexOf('1400 m') !== -1 || html.indexOf('1,400 m') !== -1,
       'elevation stat tile renders the elevation');
     t.assert(html.indexOf('hist-card-cover-shade') !== -1, 'cover carries the legibility shade');
+  });
+
+  // User request: the table gets borders + click-to-sort headers. Each data
+  // column is a full-cell button with an ↕/▲/▼ indicator and aria-sort; the
+  // sort is persisted (td_hist_table_sort) and rows keep their ORIGINAL
+  // data-trip-idx so trip-detail clicks stay correct after sorting.
+  await tester.group('HistoryPanel: table borders + sortable headers (persisted, original indices kept)', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    // Default sort: date|desc → newest (North Peak 2026) first.
+    const win = loadPanel('HistoryPanel.mjs', { TripLogsRepository: { getAll: () => trips } });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+
+    t.assert(html.indexOf('data-hist-sort="date"') !== -1 && html.indexOf('data-hist-sort="name"') !== -1
+      && html.indexOf('data-hist-sort="sub"') !== -1 && html.indexOf('data-hist-sort="stats"') !== -1,
+      'all four data headers are sortable buttons');
+    t.assert(html.indexOf('aria-sort="descending"') !== -1 && html.indexOf('hist-th-ind') !== -1,
+      'date header defaults to descending with a sort indicator');
+    t.assert(html.indexOf('hist-th-btn') !== -1, 'headers render the full-cell sort button');
+
+    // Scope row assertions to the TABLE section (grid cards above repeat
+    // the names in a fixed newest-first order).
+    function tableHtml(htmlStr) {
+      const tStart = htmlStr.indexOf('id="hist-view-table-container"');
+      return tStart === -1 ? '' : htmlStr.slice(tStart);
+    }
+    const tbl = tableHtml(html);
+
+    // Default date|desc ordering: North Peak (Jul 20) above East Ridge (Sep 1).
+    const julIdx = tbl.indexOf('Jul 20');
+    const sepIdx = tbl.indexOf('Sep 1');
+    t.assert(julIdx !== -1 && sepIdx !== -1 && julIdx < sepIdx,
+      'default sort lists the newest trip first');
+    t.assert(tbl.indexOf('data-trip-idx="0"') !== -1 && tbl.indexOf('data-trip-idx="1"') !== -1,
+      'rows keep their original data-trip-idx after sorting (details stay correct)');
+
+    // Seeded persisted key (name|asc) → East Ridge first, aria-sort ascending.
+    const win2 = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: {
+        getItem: (k) => (k === 'td_hist_table_sort' ? 'name|asc' : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const slot2 = win2.document.createElement('div');
+    win2.document.body.appendChild(slot2);
+    win2.HistoryPanel.mount(slot2);
+    const tbl2 = tableHtml(slot2.innerHTML);
+    const eastIdx = tbl2.indexOf('>East Ridge<');
+    const northIdx = tbl2.indexOf('>North Peak<');
+    t.assert(eastIdx !== -1 && northIdx !== -1 && eastIdx < northIdx,
+      'name|asc sort lists East Ridge before North Peak');
+    t.assert(tbl2.indexOf('aria-sort="ascending"') !== -1, 'active column carries aria-sort="ascending"');
+  });
+
+  // User report: the ⋯ menu sort options "allowed selecting both" — the
+  // template hardcodes aria-checked="true" on Newest and the initial-state
+  // loop only set the matched option, so a re-render left TWO radios
+  // checked. Fix: every option is set explicitly on mount. The ⋯ sort must
+  // ALSO actually reorder the trips (it was persisted but never applied).
+  await tester.group('HistoryPanel: ⋯ sort is an exclusive radio group AND actually sorts the trips', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    const writes = {};
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: {
+        getItem: (k) => (k in writes ? writes[k] : null),
+        setItem: (k, v) => { writes[k] = String(v); },
+        removeItem: (k) => { delete writes[k]; },
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+
+    const btn = (id) => slotEl.querySelector('#' + id);
+    const checked = (id) => btn(id).getAttribute('aria-checked') === 'true';
+    const click = (id) => btn(id).dispatchEvent({ type: 'click', target: btn(id), stopPropagation: function () {} });
+
+    t.assert(checked('hist-sort-newest') && !checked('hist-sort-oldest')
+      && !checked('hist-sort-az') && !checked('hist-sort-dist'),
+      'default state: exactly ONE sort option checked');
+
+    click('hist-sort-oldest');
+    t.assert(!checked('hist-sort-newest') && checked('hist-sort-oldest')
+      && !checked('hist-sort-az') && !checked('hist-sort-dist'),
+      'clicking Oldest checks ONLY Oldest (Newest is cleared)');
+    t.assert(writes['td_hist_sort'] === 'oldest', 'Oldest selection persists (td_hist_sort = oldest)');
+
+    click('hist-sort-az');
+    t.assert(!checked('hist-sort-newest') && !checked('hist-sort-oldest')
+      && checked('hist-sort-az') && !checked('hist-sort-dist'),
+      'clicking A–Z checks ONLY A–Z (radio group stays exclusive)');
+    t.assert(writes['td_hist_sort'] === 'az', 'A–Z selection persists (td_hist_sort = az)');
+
+    // The ⋯ sort is APPLIED: with two trips in the SAME year, seeded
+    // 'oldest' renders the earlier date first within the year group (year
+    // group headers stay newest-year-first by design).
+    const sameYear = [
+      { name: 'Alpha Summit', locationName: 'Banff', km: 8, elevationGain: 400, durationHrs: 4, date: '2026-01-10' },
+      { name: 'Beta Ridge', locationName: 'Alps', km: 14, elevationGain: 900, durationHrs: 6, date: '2026-06-15' },
+    ];
+    const win2 = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => sameYear },
+      localStorage: { getItem: (k) => (k === 'td_hist_sort' ? 'oldest' : null), setItem: () => {}, removeItem: () => {} },
+    });
+    const slot2 = win2.document.createElement('div');
+    win2.document.body.appendChild(slot2);
+    win2.HistoryPanel.mount(slot2);
+    const html2 = slot2.innerHTML;
+    const aIdx = html2.indexOf('>Alpha Summit<');
+    const bIdx = html2.indexOf('>Beta Ridge<');
+    t.assert(aIdx !== -1 && bIdx !== -1 && aIdx < bIdx,
+      'oldest sort renders the January trip before the June trip (same year)');
+    const nb = slot2.querySelector('#hist-sort-newest');
+    const ob = slot2.querySelector('#hist-sort-oldest');
+    t.assert(nb.getAttribute('aria-checked') === 'false' && ob.getAttribute('aria-checked') === 'true',
+      'seeded oldest: Newest unchecked, Oldest checked (no double-selection after re-render)');
   });
 
   // User request: the Grid/Table toolbar toggle was removed — the view
