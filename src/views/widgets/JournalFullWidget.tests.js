@@ -168,8 +168,19 @@ async function runTests() {
 
     t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'registers a summary-mode trip-details view');
     t.assert(slot._innerHTML.indexOf('Lakes Loop') !== -1, 'trip-details view renders the trip name');
-    t.assert(slot._innerHTML.indexOf('D1') !== -1 && slot._innerHTML.indexOf('D3') !== -1,
-      'day pills derive from the trip journal entries (D1..D3)');
+    // User request: Trip Details now has tabs (Briefing / Gear Packed /
+    // Journal) mirroring the Active Trip — briefing is the default tab.
+    t.assert(slot._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1
+      && slot._innerHTML.indexOf('data-jfd-tab="gear"') !== -1
+      && slot._innerHTML.indexOf('data-jfd-tab="journal"') !== -1,
+      'trip details render the Briefing / Gear Packed / Journal tabs');
+    t.assert(slot._innerHTML.indexOf('Trip Facts') !== -1, 'default tab renders the briefing (Trip Facts)');
+
+    // Journal tab keeps the per-day log (day pills from the trip entries).
+    const journalSlot = buildMockSlot();
+    registrations['journal'].mount(journalSlot, { mode: 'summary', readOnly: true, trip: mockTrip, tab: 'journal' });
+    t.assert(journalSlot._innerHTML.indexOf('D1') !== -1 && journalSlot._innerHTML.indexOf('D3') !== -1,
+      'day pills derive from the trip journal entries (D1..D3) on the Journal tab');
   });
 
   await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {
@@ -270,12 +281,79 @@ async function runTests() {
       rating: 5,
       notes: 'Epic trek through the Cascades.'
     };
-    sb.window.mountJournalFull(slot, { trip: mockTrip, mode: 'summary' });
+    sb.window.mountJournalFull(slot, { trip: mockTrip, mode: 'summary', tab: 'journal' });
 
     t.assert(slot._innerHTML.indexOf('Pacific Crest Trail') !== -1, 'renders past trip title');
     t.assert(slot._innerHTML.indexOf('114.5') !== -1 || slot._innerHTML.indexOf('115') !== -1, 'renders past trip distance');
     t.assert(slot._innerHTML.indexOf('4800') !== -1, 'renders past trip elevation');
     t.assert(slot._innerHTML.indexOf('Cascades') !== -1, 'renders past trip field reflections');
+  });
+
+  // User request: Trip Details shows as much trip info as we have — the
+  // briefing tab carries the score, actual date/time, locations, route,
+  // weather, and user links; the gear tab lists the packed items. Links are
+  // only rendered for http(s) protocols (AGENTS.md §3.6).
+  await tester.group('historical trip details: briefing (score/date/route/links) + gear tabs', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const trip = {
+      name: 'Alpine Traverse',
+      activity: 'Backpacking',
+      region: 'Banff',
+      km: 22,
+      elevationGain: 1400,
+      crew: 'solo',
+      startDate: '2026-07-20T08:30',
+      timestamp: new Date('2026-07-22T17:45').getTime(),
+      missionParams: {
+        origin: 'Lake Louise',
+        destination: 'Moraine Lake',
+        durationDays: 2,
+        intensity: 'high',
+        weather: { current: { condition: 'Partly cloudy', temp: 18, lo: 6, wind: 14, rain: 20 } },
+        totalList: [
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ],
+        links: [{ title: 'Trail report', url: 'https://parks.example/report' }],
+        wikiUrl: 'https://en.wikipedia.org/wiki/Banff',
+      },
+    };
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
+
+    t.assert(slot._innerHTML.indexOf('jfd-tabs') !== -1, 'briefing is the default tab with the tab bar');
+    t.assert(slot._innerHTML.indexOf('Alpine Traverse') !== -1, 'renders the trip name');
+    t.assert(slot._innerHTML.indexOf('Jul 20, 2026') !== -1, 'renders the actual start date (not just D0)');
+    t.assert(slot._innerHTML.indexOf('jfd-hero-date') !== -1, 'hero carries the date line');
+    t.assert(slot._innerHTML.indexOf('jfd-hero-score') !== -1, 'hero carries the score chip');
+    t.assert(slot._innerHTML.indexOf('Lake Louise') !== -1 && slot._innerHTML.indexOf('Moraine Lake') !== -1,
+      'briefing renders the origin → destination route');
+    t.assert(slot._innerHTML.indexOf('Backpacking') !== -1 && slot._innerHTML.indexOf('Banff') !== -1,
+      'briefing renders activity + region');
+    t.assert(slot._innerHTML.indexOf('Partly cloudy') !== -1 && slot._innerHTML.indexOf('18°C') !== -1,
+      'briefing renders the archived weather snapshot');
+    t.assert(slot._innerHTML.indexOf('jfd-adv-high') !== -1, 'briefing renders high-severity advisories');
+    t.assert(slot._innerHTML.indexOf('https://parks.example/report') !== -1
+      && slot._innerHTML.indexOf('rel="noopener noreferrer"') !== -1,
+      'user-added links render with safe noopener rel');
+    t.assert(slot._innerHTML.indexOf('Wikipedia') !== -1, 'wikipedia link renders when available');
+
+    // Gear tab: packed items grouped with weights.
+    const gearSlot = buildMockSlot();
+    sb.window.mountJournalFull(gearSlot, { mode: 'summary', readOnly: true, trip: trip, tab: 'gear' });
+    t.assert(gearSlot._innerHTML.indexOf('Tent') !== -1 && gearSlot._innerHTML.indexOf('1800 g') !== -1,
+      'gear tab lists the packed items with weights');
+    t.assert(gearSlot._innerHTML.indexOf('Shelter') !== -1 && gearSlot._innerHTML.indexOf('Clothing') !== -1,
+      'gear tab groups items by category');
+
+    // Unsupported link protocol is never rendered (XSS/URL safety).
+    const evilTrip = { name: 'X', missionParams: { links: [{ title: 'bad', url: 'javascript:alert(1)' }] } };
+    const evilSlot = buildMockSlot();
+    sb.window.mountJournalFull(evilSlot, { mode: 'summary', readOnly: true, trip: evilTrip });
+    t.assert(evilSlot._innerHTML.indexOf('javascript:alert') === -1, 'non-http(s) links are dropped');
   });
 
   await tester.group('unmount clears the slot', (t) => {

@@ -1097,11 +1097,20 @@ async function runTests() {
       && /window\.mapLeaflet\.rescueMapModal\(ownContainer\)/.test(pickerSrc),
       'destroy rescues the shared modal from the picker own inline container (drawer-wipe safe)');
 
-    // mapLeaflet.bootInlineMap bails loudly instead of failing silently.
+    // mapLeaflet.bootInlineMap returns null instead of failing silently, and
+    // the cold-start miss SELF-HEALS: it kicks the lazy map-view fragment
+    // (built app strips MapView.html into fragments/map-view.html) and
+    // re-boots with the same opts once the opener registers — so the inline
+    // preview appears without the user retrying. The container-missing and
+    // throw paths still log reason-aware warnings.
     const leafletSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
-    t.assert(/bootInlineMap bailed — map opener not registered \(MapView\.html must load first\)/.test(leafletSrc)
-      && /bootInlineMap bailed — #map-inline-container not in the DOM/.test(leafletSrc)
-      && /bootInlineMap threw:/.test(leafletSrc),
+    t.assert(/function _kickInlineMapFragment/.test(leafletSrc)
+      && /fl\.mount\('map-view', 'map-view-mount'\)/.test(leafletSrc)
+      && /bootInlineMap\(pendingOpts\)/.test(leafletSrc),
+      'cold-start bootInlineMap miss kicks the lazy map-view fragment and re-boots on registration (self-heal)');
+    t.assert(/bootInlineMap bailed — #map-inline-container not in the DOM/.test(leafletSrc)
+      && /bootInlineMap threw:/.test(leafletSrc)
+      && /map-view fragment mount failed:/.test(leafletSrc),
       'bootInlineMap logs reason-aware warnings when it returns null');
 
     // "Pick on map shows only an ✕": the page can hold SEVERAL
@@ -3081,6 +3090,65 @@ async function runTests() {
       'new unique landmarks are appended to the feed');
   });
 
+  // ─── DiscoveryPanel overflow Refresh merge (2026-08) ─────────────────
+  // The overflow ⋯ → Refresh run must MERGE like the Search Near By path,
+  // NOT replace the feed: user-saved/manual places (and their saved state)
+  // must survive a refresh, and landmarks duplicating an existing spot are
+  // ignored. Regression for the previous behavior where refresh wiped the
+  // whole td_discovery_places store with fresh-only rows.
+  await tester.group('DiscoveryPanel: overflow Refresh merges (never replaces) the feed', async (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('_mergeLandmarks(landmarks)') !== -1 && src.indexOf('var mergedResult = _mergeLandmarks(landmarks);') !== -1,
+      'refresh routes through the canonical _mergeLandmarks helper');
+    t.assert(src.indexOf('_savePlaces(existing)') === -1,
+      'refresh no longer replaces the store with a fresh-only array');
+
+    const seed = {
+      td_home_location: JSON.stringify({ name: 'Trailhead', lat: 40, lon: -3 }),
+      td_discovery_places: JSON.stringify([
+        { id: 'peak-1', name: 'North Peak', category: 'Peak', lat: 40.01, lon: -3.01, saved: true }
+      ])
+    };
+    const win = loadPanel('DiscoveryPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(seed, k) ? seed[k] : null),
+        setItem: (k, v) => { seed[k] = String(v); },
+        removeItem: (k) => { delete seed[k]; }
+      },
+      API: {
+        rpc: () => Promise.resolve([
+          { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
+          { name: 'West Basin', lat: 40.02, lon: -3.05, category: 'lake' }          // new
+        ])
+      },
+      globalShowToast: () => {}
+    });
+
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.DiscoveryPanel.mount(slotEl, {});
+
+    const refreshBtn = slotEl.querySelector('#disc-ov-refresh');
+    t.assert(refreshBtn !== null, 'overflow Refresh button renders when places exist');
+    if (!refreshBtn) { t.assert(false, 'cannot run refresh flow without the overflow menu'); return; }
+    refreshBtn.dispatchEvent({ type: 'click' });
+    // Flush the mocked API promise + the handler's .then chain.
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const stored = JSON.parse(seed.td_discovery_places);
+    t.assert(Array.isArray(stored) && stored.length === 2,
+      `feed merged to 2 places (1 existing + 1 new), got ${stored.length}`);
+    const peak = stored.find(p => p.id === 'peak-1');
+    t.assert(peak && peak.saved === true,
+      'existing saved place survives refresh with its saved state (no wipe)');
+    const atDupCoords = stored.filter(p => p.lat.toFixed(3) === '40.010' && p.lon.toFixed(3) === '-3.010');
+    t.assert(atDupCoords.length === 1,
+      `duplicate landmark ignored — only the original survives at those coords (got ${atDupCoords.length})`);
+    const names = stored.map(p => p.name);
+    t.assert(names.indexOf('West Basin') !== -1,
+      'new unique landmark is appended by refresh');
+  });
+
   // ─── ColorTintPanel: Unsplash Adventures theme + photos removed (2026-08) ─
   // The theme picker no longer offers photo backgrounds. Saved 'unsplash'
   // values migrate to the default theme in both the panel's TINT_MIGRATIONS
@@ -3454,6 +3522,56 @@ async function runTests() {
       'journal sub-panel body has no double padding');
     t.assert(/#shell-inspector \.insp-subpanel-overlay\[data-subpanel="journal"\] \.journal-full-widget \.drawer-chrome-head \{[^}]*display: none/.test(cssSrc),
       'the widget header is hidden inside the sub-panel (sub-panel owns the chrome)');
+  });
+
+  // User request: table rows highlight on hover AND the Inspect button opens
+  // the same trip-detail sub-panel as clicking the row (the button is a real
+  // control, excluded from the row handler by wireCardClicks, so it needs
+  // its own wiring — it was previously dead).
+  await tester.group('HistoryPanel: table row hover effect + Inspect button opens trip details', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    const opened = [];
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      globalRightInspector: {
+        openSubPanel: (name, opts) => { opened.push({ name: name, opts: opts }); return true; },
+        mountPanel: () => {},
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+
+    // Markup: each Inspect button carries its row's data-trip-idx.
+    const firstBtn = slotEl.querySelector('.btn');
+    t.assert(firstBtn && firstBtn.getAttribute('data-trip-idx') === '0',
+      'Inspect button carries its row data-trip-idx');
+
+    // Click the first Inspect button → the matching trip's detail opens.
+    // (Dispatched on the table container with the button as target — the
+    // handler is delegated there, mirroring real-DOM bubbling.)
+    slotEl.querySelector('#hist-view-table-container')
+      .dispatchEvent({ type: 'click', target: firstBtn, stopPropagation: function () {} });
+    t.assert(opened.length === 1, 'Inspect click opens the trip detail sub-panel');
+    t.assert(opened[0].name === 'journal' && opened[0].opts.title === 'Trip Details',
+      'detail opens via openSubPanel(journal, Trip Details)');
+    t.assert(opened[0].opts.props && opened[0].opts.props.trip === trips[0]
+      && opened[0].opts.props.mode === 'summary' && opened[0].opts.props.readOnly === true,
+      'the sub-panel receives the row\'s trip object (read-only journal summary)');
+
+    // Hover affordance: rows are pointer-cursor + tinted with an accent bar.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    t.assert(/\.hist-table tbody tr:hover \{[^}]*background: ?rgba\(6,182,212,0\.07\)/.test(cssSrc),
+      'row hover renders a visible accent-tinted highlight');
+    t.assert(/\.hist-table tbody tr:hover td:first-child \{[^}]*box-shadow: ?inset 3px 0 0 var\(--accent/.test(cssSrc),
+      'row hover adds a left accent bar on the first cell');
+    t.assert(/\.hist-table tbody tr \{[^}]*cursor: ?pointer/.test(cssSrc),
+      'rows show a pointer cursor (clickable)');
+    t.assert(/\.hist-td-action button:hover \{[^}]*rgba\(6,182,212,0\.22\)/.test(cssSrc),
+      'Inspect button brightens on hover');
   });
 
   // User request: the year-filter chips (All Time / year) are a FULL-view

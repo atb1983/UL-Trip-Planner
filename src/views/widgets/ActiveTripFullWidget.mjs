@@ -127,6 +127,63 @@ function _getGearPack() {
   return out;
 }
 
+// ── Gear checklist persistence (canonical contract) ────────────────────
+// Toggles in this widget's gear tab are REAL pack mutations: they write
+// through to td_gear_checklist (merge, preserving other items) and — when
+// the gear step was already confirmed — invalidate packedComplete so the
+// user must re-confirm (the "changing something → confirm again" rule).
+// Mirrors GearPackWidget's _writeChecklist/_invalidateGearConfirmation.
+
+function _readChecklist() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    var raw = window.localStorage.getItem('td_gear_checklist');
+    if (raw) {
+      var p = JSON.parse(raw);
+      if (p && typeof p === 'object') return p;
+    }
+  } catch (_) {}
+  return {};
+}
+
+function _readConfirmState() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('td_active_trip_confirm_state');
+    if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+  } catch (_) {}
+  return null;
+}
+
+function _invalidateGearConfirmation() {
+  try {
+    var cs = _readConfirmState();
+    if (!cs || !cs.packedComplete) return;
+    cs.packedComplete = false;
+    window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(cs));
+    // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm CTA)
+    // so the invalidation is visible immediately. Guarded for non-AT
+    // contexts where the canvas isn't mounted yet.
+    if (typeof window.globalUpdateTripUI === 'function' &&
+        typeof document !== 'undefined' && document.getElementById) {
+      var c = document.getElementById('shell-canvas');
+      if (c) { try { window.globalUpdateTripUI(c); } catch (_) {} }
+    }
+  } catch (_) {}
+}
+
+function _persistGearUpdate(update) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var next = _readChecklist();
+    for (var k in (update || {})) {
+      if (Object.prototype.hasOwnProperty.call(update, k)) next[k] = update[k];
+    }
+    window.localStorage.setItem('td_gear_checklist', JSON.stringify(next));
+    _invalidateGearConfirmation();
+  } catch (_) {}
+}
+
 function _fmtTime(ts) {
   if (!ts || isNaN(ts)) return '';
   try {
@@ -325,7 +382,10 @@ function mountActiveTripFull(slotEl, props) {
 
   // Gear tab → real item groups with weights + packed state. The wiring's
   // updateGearMath() re-computes the metrics on interaction, so the initial
-  // markup must already carry the real numbers.
+  // markup must already carry the real numbers. Each row also carries the
+  // item NAME (data-name) so toggles persist through the canonical
+  // td_gear_checklist + packedComplete-invalidation contract (mirrors
+  // GearPackWidget's _writeChecklist / _invalidateGearConfirmation).
   var gearGroupsHtml = '';
   var gearTotalWt = gear.baseG + gear.wornG + gear.consG;
   var groupKeys = Object.keys(gear.groups);
@@ -347,7 +407,7 @@ function mountActiveTripFull(slotEl, props) {
         else if (gi.type === 'worn') { badgeTxt = 'Worn'; badgeStyle = 'font-size:9.5px; color:#f59e0b; font-weight:700;'; }
         else if (gi.type === 'cons') { badgeTxt = 'Consumable'; badgeStyle = 'font-size:9.5px; color:#a855f7; font-weight:700;'; }
         else { badgeTxt = _fmtWt(gi.wt); badgeStyle = 'font-family:monospace; font-size:10px; color:#94a3b8;'; }
-        gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '">' +
+        gearGroupsHtml += '<div class="atf-gear-item" data-weight="' + gi.wt + '" data-type="' + gi.type + '" data-name="' + _esc(gi.name) + '">' +
           '<div style="display:flex; align-items:center; gap:8px;"><div class="atf-gear-chk' + (gi.packed ? ' checked' : '') + '"></div><span>' + _esc(gi.name) + '</span></div>' +
           '<span style="' + badgeStyle + '">' + _esc(badgeTxt) + '</span>' +
           '</div>';
@@ -662,7 +722,10 @@ function mountActiveTripFull(slotEl, props) {
     });
   });
 
-  // Interactive Gear Checklist Math
+  // Interactive Gear Checklist Math + PERSISTENCE (user request: toggles
+  // here are real pack mutations — write through td_gear_checklist and
+  // invalidate packedComplete, mirroring GearPackWidget so the two surfaces
+  // never disagree).
   var gearItems = slotEl.querySelectorAll('.atf-gear-item');
   var packStatus = slotEl.querySelector('#atf-gear-pack-status');
   var progFill = slotEl.querySelector('#atf-gear-prog-fill');
@@ -671,6 +734,10 @@ function mountActiveTripFull(slotEl, props) {
   var gBase = slotEl.querySelector('#atf-g-base');
   var gWorn = slotEl.querySelector('#atf-g-worn');
   var gCons = slotEl.querySelector('#atf-g-cons');
+
+  function gearRowName(row) {
+    try { return String(row.getAttribute('data-name') || ''); } catch (_) { return ''; }
+  }
 
   function updateGearMath() {
     var total = gearItems.length;
@@ -694,7 +761,7 @@ function mountActiveTripFull(slotEl, props) {
     });
 
     var totalG = baseG + wornG + consG;
-    var pct = Math.round((packed / total) * 100);
+    var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
 
     if (packStatus) packStatus.textContent = pct + '% Packed (' + packed + '/' + total + ')';
     if (progFill) progFill.style.width = pct + '%';
@@ -706,23 +773,37 @@ function mountActiveTripFull(slotEl, props) {
     if (gCons) gCons.textContent = (consG / 1000).toFixed(2) + ' kg';
   }
 
+  function setRowChecked(row, checked, persist) {
+    var chk = row.querySelector('.atf-gear-chk');
+    if (!chk) return;
+    if (checked) chk.classList.add('checked');
+    else chk.classList.remove('checked');
+    if (persist) {
+      var name = gearRowName(row);
+      if (name) _persistGearUpdate((function () { var o = {}; o[name] = checked; return o; })());
+    }
+  }
+
   gearItems.forEach(function (row) {
     row.addEventListener('click', function () {
       var chk = row.querySelector('.atf-gear-chk');
-      if (chk) {
-        chk.classList.toggle('checked');
-        updateGearMath();
-      }
+      if (!chk) return;
+      var nowChecked = !chk.classList.contains('checked');
+      setRowChecked(row, nowChecked, true);
+      updateGearMath();
     });
   });
 
   var packAllBtn = slotEl.querySelector('#atf-pack-all');
   if (packAllBtn) {
     packAllBtn.addEventListener('click', function () {
+      var all = {};
       gearItems.forEach(function (row) {
-        var chk = row.querySelector('.atf-gear-chk');
-        if (chk) chk.classList.add('checked');
+        var name = gearRowName(row);
+        setRowChecked(row, true, false);
+        if (name) all[name] = true;
       });
+      if (Object.keys(all).length) _persistGearUpdate(all);
       updateGearMath();
     });
   }
@@ -730,10 +811,13 @@ function mountActiveTripFull(slotEl, props) {
   var resetPackBtn = slotEl.querySelector('#atf-reset-pack');
   if (resetPackBtn) {
     resetPackBtn.addEventListener('click', function () {
+      var all = {};
       gearItems.forEach(function (row) {
-        var chk = row.querySelector('.atf-gear-chk');
-        if (chk) chk.classList.remove('checked');
+        var name = gearRowName(row);
+        setRowChecked(row, false, false);
+        if (name) all[name] = false;
       });
+      if (Object.keys(all).length) _persistGearUpdate(all);
       updateGearMath();
     });
   }

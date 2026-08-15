@@ -333,6 +333,45 @@
     return places;
   }
 
+  /** Canonical landmark→feed merge. Adds only NEW spots: landmarks whose
+   *  approx lat/lon (~110 m cell) already exist in the feed are IGNORED —
+   *  never overridden and never removed — so prior discoveries (and their
+   *  saved state / user edits) survive every refresh and search. Mirrors the
+   *  in-batch dedupe so one response never adds a coordinate twice.
+   *  Returns { places, added } — the merged feed (NOT yet persisted) and the
+   *  count of genuinely new spots. */
+  function _mergeLandmarks(landmarks) {
+    var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+    var seen = {};
+    var merged = _readPlaces();
+    var existingKeys = {};
+    for (var ex = 0; ex < merged.length; ex++) {
+      if (merged[ex].lat != null && merged[ex].lon != null) {
+        existingKeys[merged[ex].lat.toFixed(3) + ',' + merged[ex].lon.toFixed(3)] = true;
+      }
+    }
+    var added = 0;
+    for (var li = 0; li < landmarks.length; li++) {
+      var lm = landmarks[li];
+      // Guard against malformed landmarks — approx-key math needs coords.
+      if (lm.lat == null || lm.lon == null) continue;
+      var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
+      // Skip duplicates: within this batch (seen) or already in the feed (existingKeys).
+      if (seen[approxKey] || existingKeys[approxKey]) continue;
+      seen[approxKey] = true;
+      var cat = catMap[lm.category] || 'Other';
+      merged.push({
+        id: 'disc-' + (Date.now() + li),
+        name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
+        desc: lm.details || '', description: lm.details || '',
+        region: '', notes: '', saved: false, rating: null,
+        wikipedia: lm.wiki || '', image: _catImage(cat, li)
+      });
+      added++;
+    }
+    return { places: merged, added: added };
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Build functions (canonical, using shared builders)
   // ═════════════════════════════════════════════════════════════════════
@@ -1437,27 +1476,12 @@
             if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
             return;
           }
-          var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
-          var seen = {};
-          var existing = [];
-          var added = 0;
-          for (var li = 0; li < landmarks.length; li++) {
-            var lm = landmarks[li];
-            var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
-            if (seen[approxKey]) continue;
-            seen[approxKey] = true;
-            var cat = catMap[lm.category] || 'Other';
-            existing.push({
-              id: 'disc-' + (Date.now() + li),
-              name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
-              desc: lm.details || '', description: lm.details || '',
-              region: '', notes: '', saved: false, rating: null,
-              wikipedia: lm.wiki || '', image: _catImage(cat, li)
-            });
-            added++;
-          }
-          _savePlaces(existing);
-          if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + added + ' spot' + (added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
+          // MERGE (never replace): the feed keeps prior discoveries, their
+          // saved state and user edits — refresh only appends genuinely new
+          // spots, exactly like the search overlay path.
+          var mergedResult = _mergeLandmarks(landmarks);
+          _savePlaces(mergedResult.places);
+          if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + mergedResult.added + ' spot' + (mergedResult.added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
           if (slotEl && slotEl.isConnected) mount(slotEl, props);
         })
         .catch(function () {
@@ -1899,40 +1923,14 @@
                 return;
               }
               // MERGE fresh results into the existing discovery feed instead
-              // of replacing it. A new search adds only NEW spots: landmarks
-              // whose approx lat/lon (~110 m cell, same as the in-batch dedupe
-              // below) already exist in the feed are IGNORED — never overridden
-              // and never removed — so prior discoveries (and their saved
-              // state) survive across searches.
-              var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
-              var seen = {};
-              var merged = _readPlaces();
-              var existingKeys = {};
-              for (var ex = 0; ex < merged.length; ex++) {
-                if (merged[ex].lat != null && merged[ex].lon != null) {
-                  existingKeys[merged[ex].lat.toFixed(3) + ',' + merged[ex].lon.toFixed(3)] = true;
-                }
-              }
-              var added = 0;
-              for (var li = 0; li < landmarks.length; li++) {
-                var lm = landmarks[li];
-                // Guard against malformed landmarks — approx-key math needs coords.
-                if (lm.lat == null || lm.lon == null) continue;
-                var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
-                // Skip duplicates: within this batch (seen) or already in the feed (existingKeys).
-                if (seen[approxKey] || existingKeys[approxKey]) continue;
-                seen[approxKey] = true;
-                var cat = catMap[lm.category] || 'Other';
-                merged.push({
-                  id: 'disc-' + (Date.now() + li),
-                  name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
-                  desc: lm.details || '', description: lm.details || '',
-                  region: '', notes: '', saved: false, rating: null,
-                  wikipedia: lm.wiki || '', image: _catImage(cat, li)
-                });
-                added++;
-              }
-              _savePlaces(merged);
+              // of replacing it (canonical _mergeLandmarks — same contract the
+              // overflow Refresh uses). A new search adds only NEW spots:
+              // landmarks whose approx lat/lon (~110 m cell) already exist in
+              // the feed are IGNORED — never overridden and never removed — so
+              // prior discoveries (and their saved state) survive across searches.
+              var mergedResult = _mergeLandmarks(landmarks);
+              _savePlaces(mergedResult.places);
+              var added = mergedResult.added;
               if (typeof globalShowToast === 'function') {
                 if (added === 0) {
                   globalShowToast('ℹ️ No new spots — every nearby result was already in your feed.', 'info');
@@ -2172,6 +2170,15 @@
     if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
       _locationUnsubscribe();
       _locationUnsubscribe = null;
+    }
+    // Release the overflow popover's document click-outside listener so a
+    // closed panel never keeps a detached closure (AGENTS.md §6.2 panel
+    // cleanup: timers/listeners must be removed on unmount).
+    if (_overflowDocListener) {
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        try { document.removeEventListener('click', _overflowDocListener); } catch (_) {}
+      }
+      _overflowDocListener = null;
     }
   }
   function refresh(slotEl, props) { mount(slotEl, props); }

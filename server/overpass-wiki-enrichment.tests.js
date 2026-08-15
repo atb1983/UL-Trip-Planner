@@ -102,6 +102,49 @@ async function run() {
     assert.strictEqual(esWikiTitleViaEs, 'Lagunas_de_Ruidera_(es)',
       'wikidata es URL prefers eswiki sitelink (got: ' + esWikiTitleViaEs + ')');
 
+    // ── fetchNearbyLocations end-to-end (regression: log-line ReferenceError) ──
+    // A valid Overpass response with elements must NOT be swallowed by the
+    // endpoint-failure path. Previously the success-path log referenced an
+    // out-of-scope `category` variable → ReferenceError inside the try block
+    // → routed to "all endpoints failed" → returned [] to the Discovery tab
+    // even for well-populated areas ("server returned nothing").
+    mod._resetCacheForTesting();
+    let overpassBodies = [];
+    global.fetch = function (url, opts) {
+      if (String(url).indexOf('wikipedia.org/w/api.php') !== -1) {
+        // Wiki opensearch — return nothing so enrichment stays quiet.
+        return Promise.resolve({ ok: true, json() { return Promise.resolve(['q', [], [], []]); } });
+      }
+      if (String(url).indexOf('overpass') !== -1) {
+        overpassBodies.push(String((opts && opts.body) || ''));
+        // external-http.js reads the body via text() (readBodyWithLimit),
+        // then the caller parses it — the stub must return the raw JSON text.
+        const overpassPayload = JSON.stringify({
+          elements: [
+            { type: 'node', id: 1, lat: 38.99, lon: -3.93, tags: { name: 'Castillo de Peñarroya', historic: 'castle' } },
+            { type: 'node', id: 2, lat: 38.98, lon: -3.92, tags: { name: 'Alto de la Sierra', natural: 'peak' } }
+          ]
+        });
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          text() { return Promise.resolve(overpassPayload); }
+        });
+      }
+      // Wikidata / summary fallback.
+      return Promise.resolve({ ok: true, json() { return Promise.resolve({}); } });
+    };
+    const landmarks = await mod.fetchNearbyLocations(38.98395992500555, -3.930625244282731, true, 50000, 'all');
+    assert.ok(Array.isArray(landmarks) && landmarks.length === 2,
+      'valid Overpass response returns its landmarks (got ' + (landmarks ? landmarks.length : 'null') + ' — success-path ReferenceError regression)');
+    const castle = landmarks.find(function (l) { return l.name === 'Castillo de Peñarroya'; });
+    assert.ok(castle && castle.category === 'historic',
+      'mapped landmark carries its category (historic castle)');
+    assert.ok(overpassBodies.length >= 1 && overpassBodies[0].indexOf('data=') === 0,
+      'Overpass POST body sent form-urlencoded');
+    assert.ok(landmarks[0].lat === 38.99 && landmarks[0].lon === -3.93,
+      'landmark coordinates pass through');
+
     console.log('overpass wiki enrichment tests passed');
   } finally {
     global.fetch = previousFetch;

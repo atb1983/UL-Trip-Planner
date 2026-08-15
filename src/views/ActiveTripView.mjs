@@ -35,6 +35,11 @@
 var AT_DRAFT_KEY = 'td_shell_designer_draft';
 var AT_JOURNAL_KEY = 'td_active_trip_journal';
 var AT_CONFIRM_STATE_KEY = 'td_active_trip_confirm_state';
+// Persisted "LOG MY TRIP" flag: a live trip whose Trail & Depart step has
+// been marked done (user tapped LOG MY TRIP) resumes on the JOURNAL step
+// after a reload instead of reverting to the Trail step. Mirrors the
+// session var tdTrailLaunched; cleared by the same flows that clear it.
+var AT_TRAIL_LAUNCHED_KEY = 'td_trail_launched';
 // Canonical set of persisted keys that constitute an in-flight (or
 // completed-but-unarchived) trip. Every flow that ends a trip — finish,
 // discard, or a fresh-trip reset from the dashboard — removes EXACTLY this
@@ -60,6 +65,7 @@ var AT_ACTIVE_TRIP_KEYS = [
   'active_mission_photo_url',
   'dest_location_coords',
   'dest_location_name',
+  AT_TRAIL_LAUNCHED_KEY,       // LOG MY TRIP flag (persisted trail-launched)
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
@@ -83,6 +89,25 @@ function atSaveConfirmState() {
   if (!tdTripConfirmState) return;
   try {
     window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(tdTripConfirmState));
+  } catch (_) {}
+}
+
+function atLoadTrailLaunched() {
+  try {
+    return !!(window.localStorage && window.localStorage.getItem(AT_TRAIL_LAUNCHED_KEY));
+  } catch (_) { return false; }
+}
+
+// Set + persist (or clear + unpersist) the trail-launched flag. Keeps the
+// in-memory var and the localStorage key in lockstep so a reload resumes on
+// the same step (Journal) the user left off on.
+function atSetTrailLaunched(v) {
+  tdTrailLaunched = !!v;
+  try {
+    if (window.localStorage) {
+      if (tdTrailLaunched) window.localStorage.setItem(AT_TRAIL_LAUNCHED_KEY, '1');
+      else window.localStorage.removeItem(AT_TRAIL_LAUNCHED_KEY);
+    }
   } catch (_) {}
 }
 
@@ -144,7 +169,14 @@ var AT_HERO_TEMPLATE = `
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
     <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
     <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
-    <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
+    <!-- Hero timer stack: countdown/countup + its context label ("Starts
+         in" / "Elapsed since deploy"). The sub element was styled
+         (.ha-timer-sub) + hydrated (at-hero-timer-sub) but missing from the
+         template — the countdown had no context label. -->
+    <span class="ha-timer-stack">
+      <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
+      <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
+    </span>
     <div class="ha-spacer"></div>
     <!-- Rich weather block (mockup .trip-weather port): condition icon +
          hi/lo temps + summary line + warning chips. Hydrated by
@@ -238,6 +270,18 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-sl">Summary</span>
       <span class="ha-sb" data-bind="rm-step-badge-summary">--</span>
     </div>
+  </div>
+  <!-- Hero warning teaser (AT-7): slim one-line pointer to the Insights
+       card when high/med advisories exist. Hidden by default — shown by
+       atUpdateWarningTeaser (display + bindings), click/keyboard wired by
+       atWireHeroWarnTeaser (open Advisory + scroll to Insights). -->
+  <div class="ov-hero-warn" id="at-ov-hero-warn" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
+    <span class="warn-ic" aria-hidden="true">🚩</span>
+    <div class="warn-body">
+      <div class="warn-title" data-bind="at-ov-warn-title">Advisories found</div>
+    </div>
+    <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> HIGH · <span class="med" data-bind="at-ov-warn-med">0</span> MED</span>
+    <span class="warn-arrow" aria-hidden="true">Review →</span>
   </div>
   <!-- Row 4: NEXT / confirm CTA — drives the confirmation state machine
        (REVIEW N WARNINGS → CONTINUE → PACK GEAR → START TRIP, and
@@ -1608,8 +1652,10 @@ function atResolveActiveStep(step) {
     // (the chip labeled "Trail") — the right panel opens the dedicated
     // at-side-activetrip-panel and the 🚀 Active sidebar tab is selected.
     // The Journal chip stays available (unlocked) but is not the current
-    // step.
-    if (cs.tripState === 'active' || cs.isLive) return 'start';
+    // step. EXCEPTION: once the user taps LOG MY TRIP (persisted
+    // tdTrailLaunched) the Journal step is current — a reload must resume
+    // there, not silently revert to Trail.
+    if (cs.tripState === 'active' || cs.isLive) return tdTrailLaunched ? 'trail' : 'start';
     if (cs.weatherConfirmed && cs.packedComplete) return 'start';
     if (cs.weatherConfirmed) return 'gear';
     return 'weather';
@@ -2763,8 +2809,9 @@ function atWireDeployBtn(canvas) {
         // User request: logging marks the Trail & Depart step as COMPLETE
         // (✓ done chip) and the Journal step becomes the current one —
         // re-hydrate the stepper so the ✓ pop plays and the rail sync
-        // pushes depart:done / trail:active to the sidebar.
-        tdTrailLaunched = true;
+        // pushes depart:done / trail:active to the sidebar. Persisted so a
+        // reload resumes on the Journal step, not back on Trail.
+        atSetTrailLaunched(true);
         try { atHydrateStepper(canvas); } catch (_) {}
         try { atApplyStepWidgetLayout(canvas, 'trail'); } catch (_) {}
         try { atHydrateDeployBtn(canvas); } catch (_) {}
@@ -3030,12 +3077,19 @@ function atHydrateTimerCard(canvas, draft) {
   if (!draft) draft = atReadTripDraft();
   if (!draft) draft = {};
   // ── Timer display ────────────────────────────────────────────
+  // Timestamps come from window OR localStorage — after a reload the
+  // window mirrors are gone, so a resumed trip must fall back to storage
+  // (mirrors atElapsedSinceDeploy + TimerWidget).
+  var _deployedRaw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
+    (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+  var _completedRaw = (typeof window !== 'undefined' && window.mission_completed_at) ||
+    (window.localStorage && window.localStorage.getItem('mission_completed_at'));
   var state = atDeriveTripState();
   var timerText = '--:--:--';
   var subText = 'Not started yet';
-  if (state === 'active' && window.mission_deployed_at) {
+  if (state === 'active' && _deployedRaw) {
     try {
-      var deployed = new Date(window.mission_deployed_at);
+      var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
       if (!isNaN(deployed.getTime())) {
         var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
         var h = Math.floor(elapsed / 3600);
@@ -3045,10 +3099,10 @@ function atHydrateTimerCard(canvas, draft) {
         subText = 'Elapsed since deployment';
       }
     } catch (_) {}
-  } else if (state === 'complete' && window.mission_completed_at) {
+  } else if (state === 'complete' && _completedRaw) {
     try {
-      var completed = new Date(window.mission_completed_at);
-      var dep = new Date(window.mission_deployed_at || completed);
+      var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
+      var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
       if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
         var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
         var dh = Math.floor(dur / 3600);
@@ -3478,9 +3532,16 @@ function atHydrateHeroTimer(canvas) {
   var draft = atReadTripDraft() || {};
   var timerText = '--:--:--';
   var subText = 'Not started yet';
-  if (state === 'active' && window.mission_deployed_at) {
+  // Timestamps come from window OR localStorage — after a reload the
+  // window mirrors are gone, so a resumed trip must fall back to storage
+  // (mirrors atElapsedSinceDeploy + TimerWidget).
+  var _deployedRaw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
+    (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+  var _completedRaw = (typeof window !== 'undefined' && window.mission_completed_at) ||
+    (window.localStorage && window.localStorage.getItem('mission_completed_at'));
+  if (state === 'active' && _deployedRaw) {
     try {
-      var deployed = new Date(window.mission_deployed_at);
+      var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
       if (!isNaN(deployed.getTime())) {
         var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
         var h = Math.floor(elapsed / 3600);
@@ -3490,10 +3551,10 @@ function atHydrateHeroTimer(canvas) {
         subText = 'Elapsed';
       }
     } catch (_) {}
-  } else if (state === 'complete' && window.mission_completed_at) {
+  } else if (state === 'complete' && _completedRaw) {
     try {
-      var completed = new Date(window.mission_completed_at);
-      var dep = new Date(window.mission_deployed_at || completed);
+      var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
+      var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
       if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
         var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
         var dh = Math.floor(dur / 3600);
@@ -3613,31 +3674,6 @@ function atWireHeroWarnTeaser(canvas) {
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
       handleWarnClick();
-    }
-  });
-}
-
-// ── Header weather block click → expand Weather briefing card ───────
-function atWireHeaderWeather(canvas) {
-  if (!canvas) return;
-  var wxBlock = canvas.querySelector('#at-header-weather');
-  if (!wxBlock) return;
-  // Guard: don't double-wire on mode transitions.
-  if (wxBlock.getAttribute('data-wired-wx') !== null) return;
-  wxBlock.setAttribute('data-wired-wx', '');
-  wxBlock.addEventListener('click', function () {
-    // Open the Weather panel
-    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather'); } catch (_) {}
-    // Scroll it into view
-    var wxCard = document.querySelector('#slot-weather-at');
-    if (wxCard && typeof wxCard.scrollIntoView === 'function') {
-      try { wxCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
-    }
-  });
-  wxBlock.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter' || ev.key === ' ') {
-      ev.preventDefault();
-      wxBlock.click();
     }
   });
 }
@@ -3824,6 +3860,9 @@ function globalActiveTripOnModeChange(mode) {
 
   // AT-31/32: Load confirmation state.
   tdTripConfirmState = atLoadConfirmState();
+  // Load the persisted LOG MY TRIP flag so a reload of a live trip resumes
+  // on the Journal step (not silently reverted to Trail).
+  tdTrailLaunched = atLoadTrailLaunched();
 
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
@@ -3838,8 +3877,10 @@ function globalActiveTripOnModeChange(mode) {
   atWireCanvasHead(canvas);
   // Wire the more menu (⋯) dropdown in the trip header.
   atWireHeaderMore(canvas);
-  // Wire the header weather block click → expand Weather card.
-  atWireHeaderWeather(canvas);
+  // Wire the hero weather block click → open the briefing. (The dedicated
+  // atWireHeroWeather call below handles the click/keyboard + warning-chip
+  // routing; the retired atWireHeaderWeather used a stale #at-header-weather
+  // id that never existed in the template.)
   // User request: score-ring click → scroll to + flash the Trip Score widget.
   atWireScoreRing(canvas);
   // AT-7: Wire the warning teaser → expand advisory + scroll.
@@ -4042,7 +4083,10 @@ function globalActiveTripOnModeChange(mode) {
     } else if (_tripState === 'active') {
       // User request: resuming a live trip opens the dedicated Active Trip
       // panel (at-side-activetrip-panel) + highlights the 🚀 Active tab.
-      _defaultPanel = 'activetrip';
+      // Once LOG MY TRIP was tapped (persisted tdTrailLaunched) the Journal
+      // panel (at-side-journal-panel) is the default instead — reload must
+      // not revert the user back to the Trail step.
+      _defaultPanel = tdTrailLaunched ? 'journal' : 'activetrip';
     } else {
       // pre-deploy: show the first uncompleted step
       if (!_cs.weatherConfirmed) {
@@ -4054,7 +4098,7 @@ function globalActiveTripOnModeChange(mode) {
       }
     }
   } catch (_) { _defaultPanel = 'briefing'; }
-  globalShowPanel(_defaultPanel);
+  window.globalShowPanel(_defaultPanel);
   // Wire the journal sidebar input/button (defined in AT_INSPECTOR_TEMPLATE).
   atWireJournalSidebar();
 }
@@ -4757,7 +4801,7 @@ function globalConfirmWeather() {
   // stepper-click layout override so the Focus section follows the
   // canonical step machine again (gear is now the active step).
   tdStepFocusOverride = null;
-  tdTrailLaunched = false;
+  atSetTrailLaunched(false);
   // Update all UI components that depend on confirm state.
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
@@ -4781,7 +4825,7 @@ function globalFinishPacking() {
   // Packing finished — clear the session stepper-click layout override so
   // the canonical (depart) layout re-applies on the next UI sync.
   tdStepFocusOverride = null;
-  tdTrailLaunched = false;
+  atSetTrailLaunched(false);
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
@@ -4811,7 +4855,7 @@ function globalDeployMission() {
     // Focus arrangement applies (a stale 'gear' override would otherwise
     // keep only GearPack in Focus for the whole trip).
     tdStepFocusOverride = null;
-    tdTrailLaunched = false;
+    atSetTrailLaunched(false);
     var canvas = document.getElementById('shell-canvas');
     if (canvas) {
       window.globalUpdateTripUI(canvas);
@@ -4903,6 +4947,33 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
         durationDays: missionParams.durationDays,
       };
     }
+    // Embed the LIVE per-day journal (td_active_trip_journal — the
+    // JournalService day-state the user wrote during the trip). The
+    // canonical AT_JOURNAL_KEY is wiped by atClearActiveTripState right
+    // after archiving, so this is the ONLY copy that survives into Trip
+    // History / Trip Details / a future PDF export. Attach the day-state
+    // object (days) and the raw state (journal) for both the pre-built and
+    // standard entry shapes; enrich title/photo/desc when the journal
+    // carries trip-level metadata and the entry doesn't.
+    try {
+      var rawJ = window.localStorage && window.localStorage.getItem(AT_JOURNAL_KEY);
+      if (rawJ) {
+        var jState = JSON.parse(rawJ);
+        if (jState && typeof jState === 'object') {
+          if (jState.days && typeof jState.days === 'object' && !Array.isArray(jState.days)) {
+            logEntry.days = jState.days;
+          }
+          logEntry.journal = jState;
+          // The user's own trip name (journal tripName) is authoritative for
+          // display: it overrides the origin-derived fallback title so Trip
+          // History / Trip Details / a future PDF export show the name the
+          // user gave the trip, not the origin town.
+          if (jState.tripName) { logEntry.title = jState.tripName; logEntry.name = jState.tripName; }
+          if (jState.tripPhotoUrl && !logEntry.photoUrl && !logEntry.coverPhoto) logEntry.photoUrl = jState.tripPhotoUrl;
+          if (jState.tripDesc && !logEntry.desc) logEntry.desc = jState.tripDesc;
+        }
+      }
+    } catch (_) { /* journal embed is best-effort */ }
     // Legacy journal store (LocalJournalRepository — unshifts to top).
     // Single write path: write the key directly so the entry is never
     // double-appended (journalRepo.save reads the SAME key and would
@@ -5598,6 +5669,9 @@ if (typeof window !== 'undefined') {
   window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
   window.atLoadConfirmState = atLoadConfirmState;
+  window.atLoadTrailLaunched = atLoadTrailLaunched;
+  window.atSetTrailLaunched = atSetTrailLaunched;
+  window.atResolveActiveStep = atResolveActiveStep;
   // NEXT/confirm deploy button — hydrate + wire are exported so tests can
   // drive the state machine (REVIEW N WARNINGS → CONTINUE → START TRIP).
   window.atHydrateDeployBtn = atHydrateDeployBtn;

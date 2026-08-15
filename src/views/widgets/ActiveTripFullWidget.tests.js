@@ -307,6 +307,93 @@ async function runTests() {
       'complete trip hides the launch CTA (display:none — no start/log action left)');
   });
 
+  // User request: the gear tab's toggles are REAL pack mutations. Rows must
+  // persist through td_gear_checklist (merge) and invalidate packedComplete
+  // when the gear step was already confirmed — otherwise the Active Trip
+  // panel and the Gear Pack widget disagree (the recurring stale-gear bug).
+  await tester.group('gear tab toggles persist through td_gear_checklist + invalidate packedComplete', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Tent': true }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    sb.sandbox.window.lastApiResult = {
+      totalList: [
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      ],
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Rich slot mock: parses .atf-gear-item rows with check stubs + captured
+    // click handlers; provides the Pack All / Reset buttons.
+    function makeChk(checked) {
+      const cls = new Set(checked ? ['checked'] : []);
+      return {
+        classList: {
+          add(c) { cls.add(c); },
+          remove(c) { cls.delete(c); },
+          contains(c) { return cls.has(c); },
+          toggle(c) { if (cls.has(c)) cls.delete(c); else cls.add(c); },
+        },
+      };
+    }
+    function makeRow(name, wt, type, checked) {
+      const handlers = {};
+      return {
+        _handlers: handlers,
+        _attrs: { 'data-name': name, 'data-weight': String(wt), 'data-type': type },
+        _chk: makeChk(checked),
+        addEventListener(t, fn) { handlers[t] = fn; },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+        querySelector(sel) { return sel === '.atf-gear-chk' ? this._chk : null; },
+      };
+    }
+    const rows = [
+      makeRow('Tent', 1800, 'base', true),
+      makeRow('Puffy Jacket', 450, 'base', false),
+    ];
+    function makeBtn() {
+      const handlers = {};
+      return {
+        _handlers: handlers,
+        addEventListener(t, fn) { handlers[t] = fn; },
+        fire(t) { if (handlers[t]) handlers[t](); },
+      };
+    }
+    const els = { '#atf-pack-all': makeBtn(), '#atf-reset-pack': makeBtn() };
+    const slot = {
+      _innerHTML: '',
+      _els: els,
+      set innerHTML(v) { this._innerHTML = String(v); },
+      get innerHTML() { return this._innerHTML; },
+      querySelector(sel) { return Object.prototype.hasOwnProperty.call(this._els, sel) ? this._els[sel] : null; },
+      querySelectorAll(sel) { return sel === '.atf-gear-item' ? rows : []; },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot);
+
+    // Toggle Puffy Jacket on → persists the packed item, preserves Tent.
+    rows[1]._handlers.click();
+    const cl = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(cl['Puffy Jacket'] === true, 'row click persists the packed item to td_gear_checklist');
+    t.assert(cl['Tent'] === true, 'row click preserves the other checklist entries (merge)');
+    t.assert(rows[1]._chk.classList.contains('checked'), 'row click toggles the UI check state');
+    const cs = JSON.parse(sb.storage['td_active_trip_confirm_state']);
+    t.assert(cs.packedComplete === false, 'pack mutation invalidates packedComplete (re-confirm required)');
+
+    // Reset → all unchecked + persisted false.
+    els['#atf-reset-pack'].fire('click');
+    const cl2 = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(cl2['Tent'] === false && cl2['Puffy Jacket'] === false, 'Reset persists every item as unpacked');
+    t.assert(!rows[0]._chk.classList.contains('checked'), 'Reset clears the UI check states');
+
+    // Pack All → all checked + persisted true.
+    els['#atf-pack-all'].fire('click');
+    const cl3 = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(cl3['Tent'] === true && cl3['Puffy Jacket'] === true, 'Pack All persists every item as packed');
+  });
+
   return tester.report();
 }
 

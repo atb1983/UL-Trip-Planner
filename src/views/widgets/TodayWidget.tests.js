@@ -46,6 +46,14 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TodayWidget.mjs'), 'utf8');
+// TodayWidget builds its TEMPLATE through window.BaseWidget at module-eval
+// time — load the REAL BaseWidget into each sandbox first (mirrors
+// ScoreWidget.tests.js / PitchWidget.tests.js).
+const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8');
+function runWidgetIn(sb) {
+  vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+  vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+}
 
 function buildMockSlot() {
   const slot = {
@@ -124,17 +132,17 @@ async function runTests() {
 
   await tester.group('mount renders today card markup', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidgetIn(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTodayWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-today-card') !== -1, 'renders today card');
+    t.assert(slot._innerHTML.indexOf('today-widget') !== -1, 'renders the widget container');
     t.assert(slot._innerHTML.indexOf('Today\'s Plan') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-today-stats') !== -1, 'renders stats grid');
   });
 
   await tester.group('mount populates data from draft', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Mt. Whitney","destination":"Consultal Lake","duration":4,"todayDay":2}' } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidgetIn(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTodayWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-today-daynum"'] === '2', 'day number from draft');
@@ -144,7 +152,7 @@ async function runTests() {
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runWidgetIn(sb);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTodayWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');

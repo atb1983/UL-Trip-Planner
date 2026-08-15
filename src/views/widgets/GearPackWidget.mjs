@@ -2462,11 +2462,17 @@
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
     if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
-      body += '<div class="gp-confirm-wrap">' +
-        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1">' +
-          '&#10003; Confirm Gear Packed (' + packedCount + '/' + totalItems + ')' +
+      // User request: confirming with NOTHING packed still works (it is
+      // just a confirm), but the button carries an orange warning tint, a
+      // ⚠️ icon, and a tooltip so the user knows why. Confirming clears the
+      // warning (the wrap re-renders as .gp-confirm-done).
+      var gearEmpty = packedCount === 0;
+      body += '<div class="gp-confirm-wrap' + (gearEmpty ? ' warn-empty' : '') + '">' +
+        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1"' +
+          (gearEmpty ? ' title="No gear items packed yet — mark items in the checklist, then confirm."' : ' title="Confirm gear packing"') + '>' +
+          (gearEmpty ? '&#9888;&#65039;' : '&#10003;') + ' Confirm Gear Packed (' + packedCount + '/' + totalItems + ')' +
         '</button>' +
-        '<div class="gp-confirm-hint">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
+        '<div class="gp-confirm-hint">' + (gearEmpty ? 'Nothing packed yet — mark items above, then confirm.' : 'Locks in your checklist and unlocks &#128640; Start Trip.') + '</div>' +
       '</div>';
     } else if (showConfirm && confirmState.packedComplete) {
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
@@ -3634,6 +3640,12 @@
       '.gp-confirm-btn { width:100%; height:40px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 16px rgba(16,185,129,0.25); transition:all .18s ease; } ' +
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
       '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // Nothing packed — the confirm button warns in amber (icon + tint +
+      // tooltip) but still confirms; the warning clears once packed.
+      '.gp-confirm-wrap.warn-empty { background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04)); border-color:rgba(245,158,11,0.4); } ' +
+      '.gp-confirm-wrap.warn-empty .gp-confirm-btn { border:1px solid rgba(245,158,11,0.55); background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 0 16px rgba(245,158,11,0.3); } ' +
+      '.gp-confirm-wrap.warn-empty .gp-confirm-btn:hover { box-shadow:0 0 22px rgba(245,158,11,0.45); } ' +
+      '.gp-confirm-wrap.warn-empty .gp-confirm-hint { color:#f59e0b; font-weight:700; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ' +
       '.gp-card { position:relative; } ' +
