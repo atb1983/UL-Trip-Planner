@@ -36,8 +36,11 @@ test('JournalService schema & state management', async function (t) {
     assert.deepStrictEqual(day.tags, []);
   });
 
-  await t.test('migrateJournalState handles legacy keys and missing fields', function () {
+  await t.test('migrateJournalState handles legacy keys, trip metadata and missing fields', function () {
     var legacy = {
+      tripName: 'Pacific Crest Trail',
+      tripDesc: 'Section A hike',
+      tripPhotoUrl: 'https://images.unsplash.com/photo-123',
       activeDay: 'D1',
       days: {
         D1: {
@@ -50,6 +53,9 @@ test('JournalService schema & state management', async function (t) {
     };
     var migrated = migrateJournalState(legacy);
     assert.strictEqual(migrated.version, 1);
+    assert.strictEqual(migrated.tripName, 'Pacific Crest Trail');
+    assert.strictEqual(migrated.tripDesc, 'Section A hike');
+    assert.strictEqual(migrated.tripPhotoUrl, 'https://images.unsplash.com/photo-123');
     assert.strictEqual(migrated.activeDay, 'D1');
     assert.strictEqual(migrated.days.D1.title, 'Pass Summit');
     assert.strictEqual(migrated.days.D1.actualCondition, 'Rain');

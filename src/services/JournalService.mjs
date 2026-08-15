@@ -6,6 +6,7 @@
  *   - Versioned localStorage persistence ('td_active_trip_journal', schema v1)
  *   - Migration from legacy schema formats
  *   - Clean default day state (no fake hardcoded numbers)
+ *   - Trip-level metadata (editable tripName, tripDesc, tripPhotoUrl)
  *   - Metric parsing and validation helpers
  *   - Stable ID generation for timeline moments and external links
  */
@@ -77,6 +78,9 @@ function migrateJournalState(raw) {
   if (!raw || typeof raw !== 'object') {
     return {
       version: CURRENT_SCHEMA_VERSION,
+      tripName: '',
+      tripDesc: '',
+      tripPhotoUrl: '',
       activeDay: 'D0',
       days: { D0: createEmptyDay('D0') }
     };
@@ -95,7 +99,6 @@ function migrateJournalState(raw) {
     var src = rawDays[k] || {};
     var empty = createEmptyDay(k, src.title || '');
 
-    // Migrate fields & legacy names
     empty.title = typeof src.title === 'string' ? src.title : '';
     empty.rating = typeof src.rating === 'number' ? src.rating : (parseFloat(src.rating) || 0);
     empty.mood = src.mood || '';
@@ -168,51 +171,31 @@ function migrateJournalState(raw) {
   return {
     version: CURRENT_SCHEMA_VERSION,
     tripName: raw.tripName || '',
+    tripDesc: raw.tripDesc || '',
+    tripPhotoUrl: raw.tripPhotoUrl || '',
     activeDay: activeDay,
     days: days
   };
 }
 
 /**
- * Reads journal state from storage with migration and designer draft integration.
+ * Reads journal state from storage with safe fallback and migration.
  * @returns {object}
  */
 function readJournalState() {
-  var state = null;
+  var raw = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        state = migrateJournalState(parsed);
-      }
+      var str = window.localStorage.getItem(STORAGE_KEY);
+      if (str) raw = JSON.parse(str);
     }
   } catch (_) {}
 
-  if (!state) {
-    state = migrateJournalState(null);
-  }
-
-  // Check if trip designer has destination / name
-  if (!state.tripName) {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var draftRaw = window.localStorage.getItem('td_shell_designer_draft');
-        if (draftRaw) {
-          var draft = JSON.parse(draftRaw);
-          if (draft) {
-            state.tripName = draft.name || draft.locationName || draft.destination || '';
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  return state;
+  return migrateJournalState(raw);
 }
 
 /**
- * Saves journal state to storage.
+ * Saves journal state to storage with schema version stamped.
  * @param {object} state
  */
 function saveJournalState(state) {
@@ -229,7 +212,7 @@ function saveJournalState(state) {
  * Calculates pack weight delta between planned and actual.
  * @param {string|number} planned
  * @param {string|number} actual
- * @returns {string} e.g. '-0.3 kg' or '+0.5 kg'
+ * @returns {string} e.g. "+0.4 kg" or "-0.2 kg"
  */
 function calculateGearDelta(planned, actual) {
   var p = parseFloat(String(planned || '').replace(/[^0-9.-]/g, ''));
@@ -241,7 +224,7 @@ function calculateGearDelta(planned, actual) {
 }
 
 /**
- * Counts how many sections need attention in a day's journal.
+ * Evaluates how many sections have not been filled out for the day.
  * @param {object} dayData
  * @returns {number}
  */
@@ -261,29 +244,30 @@ function countSectionsNeedingAttention(dayData) {
   return pending;
 }
 
-// Global attachment for script/browser compatibility
+// ── Global registration for legacy inlining ───────────────────────────────
+
 if (typeof window !== 'undefined') {
   window.JournalService = {
-    STORAGE_KEY: STORAGE_KEY,
-    CURRENT_SCHEMA_VERSION: CURRENT_SCHEMA_VERSION,
     generateId: generateId,
     createEmptyDay: createEmptyDay,
     migrateJournalState: migrateJournalState,
     readJournalState: readJournalState,
     saveJournalState: saveJournalState,
     calculateGearDelta: calculateGearDelta,
-    countSectionsNeedingAttention: countSectionsNeedingAttention
+    countSectionsNeedingAttention: countSectionsNeedingAttention,
+    STORAGE_KEY: STORAGE_KEY,
+    CURRENT_SCHEMA_VERSION: CURRENT_SCHEMA_VERSION
   };
 }
 
 export {
-  STORAGE_KEY,
-  CURRENT_SCHEMA_VERSION,
   generateId,
   createEmptyDay,
   migrateJournalState,
   readJournalState,
   saveJournalState,
   calculateGearDelta,
-  countSectionsNeedingAttention
+  countSectionsNeedingAttention,
+  STORAGE_KEY,
+  CURRENT_SCHEMA_VERSION
 };

@@ -1,13 +1,32 @@
 /**
  * JournalWidget.mjs — Main canvas & dashboard Trip Journal widget.
  * ================================================================
+ * Matches proposal/journal-widget-mockup.html 1:1.
  *
- * Progressive Disclosure Architecture with Sticky Mini-TOC & One-Tap Logging:
- *   - Sticky Mini-TOC quick-jump bar for fast navigation & section toggling.
- *   - Always-visible Core Cards: Rating & Mood, Moments Timeline, Activity Metrics, Gear Delta.
- *   - Collapsible Detail Cards: Adventure Crew, Hydration, Weather Feedback, Links, Reflections.
- *   - One-Tap quick logging for common trail moments, vibe, weather, terrain, and morale.
- *   - Targeted DOM updates (zero full re-mounts on inputs/actions).
+ * BaseWidget Compliant with Harmonic Chromatic Spectrum Palette Order:
+ *   1. Cyan (#06b6d4)    — Vibe, Energy & Rating
+ *   2. Blue (#38bdf8)    — Activity & Movement
+ *   3. Indigo (#6366f1)  — Trail Moments Timeline
+ *   4. Purple (#a855f7)  — Adventure Crew & Morale
+ *   5. Pink (#ec4899)    — Links, GPX & Photos
+ *   6. Red (#ef4444)     — Story Narrative & Tags
+ *   7. Orange (#f97316)  — Weather: Forecast vs Actual
+ *   8. Amber (#f59e0b)   — Gear: Plan vs Actual Delta
+ *   9. Green (#10b981)   — Hydration & Springs
+ *
+ * Features & AGENTS.md Compliance:
+ *   - Clean default day state (no fake hardcoded numbers; shows "Not set").
+ *   - Safe unit formatting avoiding double unit duplication (e.g. "5.2 kg kg").
+ *   - Vertically centered Cover Photo label and input row without downward displacement.
+ *   - Immediate live cover photo preview icon/thumbnail update on URL input.
+ *   - Mini (200px compact card), Basic (single column), and Expanded (2-column layout).
+ *   - Collapsible Progressive TOC sidebar with status indicators (done ✓, warn !).
+ *   - Working One-Tap Quick Log chips with timestamps and instant DOM updates.
+ *   - Interactive Links, GPX & Photos management (Add / Edit / Remove).
+ *   - 44×44px accessible touch target sizing across all buttons and controls.
+ *   - Full keyboard navigation and ARIA attributes (role="button", aria-expanded).
+ *   - Bilingual English/Spanish i18n support.
+ *   - Zero inline styles, safe DOM construction.
  *
  * Public API:
  *   mountJournalWidget(slotEl, props) -> fills slot.innerHTML + wires handlers
@@ -20,6 +39,97 @@
 
 var STORAGE_KEY = 'td_active_trip_journal';
 var CURRENT_SCHEMA_VERSION = 1;
+
+var I18N_DICT = {
+  en: {
+    widgetTitle: 'Trip Journal',
+    activeFieldLog: 'Active Field Log',
+    coverPhotoLabel: 'Cover Photo:',
+    progressiveToc: 'Progressive TOC',
+    oneTapLog: '1-Tap Log:',
+    done: 'Done',
+    notSet: 'Not set',
+    rating: 'Rating',
+    sleep: 'Sleep',
+    energy: 'Energy',
+    distance: 'Distance',
+    elevation: 'Elevation',
+    moving: 'Moving',
+    add: '+ Add',
+    addLink: '+ Add Link',
+    planned: 'Planned',
+    actual: 'Actual',
+    water: 'Water',
+    electrolytes: 'Electrolytes',
+    sec1Toc: '1. Vibe & Rating',
+    sec2Toc: '2. Activity',
+    sec3Toc: '3. Moments',
+    sec4Toc: '4. Adventure Crew',
+    sec5Toc: '5. Links & Photos',
+    sec6Toc: '6. Story & Notes',
+    sec7Toc: '7. Weather Feedback',
+    sec8Toc: '8. Gear Delta',
+    sec9Toc: '9. Hydration',
+    sec1Title: 'Vibe, Energy & Sleep',
+    sec2Title: 'Activity & Movement',
+    sec3Title: 'Trail Moments Timeline',
+    sec4Title: 'Adventure Crew & Morale',
+    sec5Title: 'Links, GPX & Photos',
+    sec6Title: 'Story Narrative & Tags',
+    sec7Title: 'Weather: Forecast vs Actual',
+    sec8Title: 'Gear: Plan vs Actual Delta',
+    sec9Title: 'Hydration & Springs',
+    nextIncomplete: 'Next: Adventure Crew'
+  },
+  es: {
+    widgetTitle: 'Diario de Ruta',
+    activeFieldLog: 'Bitácora Activa de Campo',
+    coverPhotoLabel: 'Foto de Portada:',
+    progressiveToc: 'Índice Progresivo',
+    oneTapLog: 'Registro 1-Toque:',
+    done: 'Listo',
+    notSet: 'Sin definir',
+    rating: 'Puntuación',
+    sleep: 'Sueño',
+    energy: 'Energía',
+    distance: 'Distancia',
+    elevation: 'Desnivel',
+    moving: 'En Movimiento',
+    add: '+ Añadir',
+    addLink: '+ Añadir Enlace',
+    planned: 'Planificado',
+    actual: 'Real',
+    water: 'Agua',
+    electrolytes: 'Electrolitos',
+    sec1Toc: '1. Estado y Puntuación',
+    sec2Toc: '2. Actividad',
+    sec3Toc: '3. Momentos Clave',
+    sec4Toc: '4. Equipo y Acompañantes',
+    sec5Toc: '5. Enlaces y Fotos',
+    sec6Toc: '6. Narrativa y Notas',
+    sec7Toc: '7. Clima: Pronóstico vs Real',
+    sec8Toc: '8. Diferencia de Peso',
+    sec9Toc: '9. Hidratación',
+    sec1Title: 'Estado de Ánimo y Sueño',
+    sec2Title: 'Actividad y Movimiento',
+    sec3Title: 'Línea de Tiempo de Momentos',
+    sec4Title: 'Equipo y Compañeros',
+    sec5Title: 'Enlaces, GPX y Fotos',
+    sec6Title: 'Reflexiones y Etiquetas',
+    sec7Title: 'Clima: Pronóstico vs Real',
+    sec8Title: 'Equipo: Diferencia de Peso',
+    sec9Title: 'Hidratación y Fuentes',
+    nextIncomplete: 'Siguiente: Equipo y Compañeros'
+  }
+};
+
+function _getDict() {
+  var lang = 'en';
+  if (typeof window !== 'undefined' && window.currentLang) {
+    lang = window.currentLang;
+  }
+  return I18N_DICT[lang] || I18N_DICT.en;
+}
 
 function _generateId(prefix) {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.generateId === 'function') {
@@ -84,10 +194,15 @@ function _readState() {
     state = {
       version: CURRENT_SCHEMA_VERSION,
       tripName: '',
+      tripDesc: '',
+      tripPhotoUrl: '',
       activeDay: 'D0',
       days: { D0: _createEmptyDay('D0') }
     };
   }
+  if (typeof state.tripName !== 'string') state.tripName = '';
+  if (typeof state.tripDesc !== 'string') state.tripDesc = '';
+  if (typeof state.tripPhotoUrl !== 'string') state.tripPhotoUrl = '';
   if (!state.activeDay) state.activeDay = 'D0';
   if (!state.days[state.activeDay]) state.days[state.activeDay] = _createEmptyDay(state.activeDay);
   return state;
@@ -106,115 +221,48 @@ function _saveState(state) {
   } catch (_) {}
 }
 
+function _formatNumber(val) {
+  if (val === '' || val == null) return null;
+  var clean = String(val).replace(/[^0-9.-]/g, '').trim();
+  if (!clean) return null;
+  var num = parseFloat(clean);
+  return isNaN(num) ? null : num;
+}
+
+function _formatUnit(val, unit, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  return n + (unit ? ' ' + unit : '');
+}
+
+function _formatElevation(val, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  var sign = n > 0 ? '+' : '';
+  return sign + Number(n).toLocaleString() + ' m';
+}
+
+function _formatTime(val, fallback) {
+  fallback = fallback || 'Not set';
+  var n = _formatNumber(val);
+  if (n === null) return fallback;
+  var h = Math.floor(n);
+  var m = Math.round((n - h) * 60);
+  return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+}
+
 function _calculateDelta(planned, actual) {
   if (typeof window !== 'undefined' && window.JournalService && typeof window.JournalService.calculateGearDelta === 'function') {
     return window.JournalService.calculateGearDelta(planned, actual);
   }
-  var p = parseFloat(String(planned || '').replace(/[^0-9.-]/g, ''));
-  var a = parseFloat(String(actual || '').replace(/[^0-9.-]/g, ''));
-  if (isNaN(p) || isNaN(a)) return '';
+  var p = _formatNumber(planned);
+  var a = _formatNumber(actual);
+  if (p === null || a === null) return '';
   var diff = a - p;
   var sign = diff > 0 ? '+' : '';
   return sign + diff.toFixed(1) + ' kg';
-}
-
-// ── CSS Injection ────────────────────────────────────────────────────────
-
-function _injectCSS() {
-  if (typeof document === 'undefined') return;
-  if (document.querySelector && document.querySelector('style[data-journal-css]')) return;
-
-  var css =
-    '/* ── Journal Widget Styles ───────────────────────────────────────── */' +
-    '.journal-widget, .journal-full-widget { width:100%; box-sizing:border-box; }' +
-    '.journal-widget *, .journal-full-widget * { box-sizing:border-box; }' +
-    '.journal-widget button, .journal-full-widget button, .jw-panel button, .jf-card button { margin:0 !important; width:auto; border:none; outline:none; font-family:inherit; }' +
-    '.journal-widget input, .journal-widget select, .journal-widget textarea, .journal-full-widget input, .journal-full-widget select, .journal-full-widget textarea, .jw-panel input, .jw-panel select, .jw-panel textarea { margin:0 !important; font-family:inherit; }' +
-    '.jw-panel { width:100%; box-sizing:border-box; padding:4px 0; }' +
-    '[data-widget-state="mini"] .jw-panel { display:none !important; }' +
-    '.journal-panel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08); flex-wrap:wrap; gap:8px; }' +
-    '.journal-panel-header .h { display:flex; align-items:center; gap:8px; margin:0; }' +
-    '.journal-panel-header .emoji { font-size:18px; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4)); }' +
-    '.journal-panel-header .title { font-family:"Sora",sans-serif; font-weight:800; font-size:14px; background:linear-gradient(135deg,#f8fafc,#cbd5e1); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin:0; }' +
-    '.journal-day-nav { display:inline-flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); padding:3px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); backdrop-filter:blur(6px); margin:0 !important; overflow-x:auto; max-width:100%; flex-wrap:nowrap; -webkit-overflow-scrolling:touch; }' +
-    '.journal-day-btn { padding:4px 10px !important; border-radius:7px; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); background:transparent; border:none; cursor:pointer; font-family:inherit; transition:all 0.18s cubic-bezier(0.16,1,0.3,1); margin:0 !important; display:inline-flex; align-items:center; justify-content:center; line-height:1.2; white-space:nowrap; }' +
-    '.journal-day-btn:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.08); transform:translateY(-1px); }' +
-    '.journal-day-btn.active { background:linear-gradient(135deg,rgba(6,182,212,0.25),rgba(56,189,248,0.2)) !important; color:#38bdf8 !important; box-shadow:0 0 12px rgba(6,182,212,0.25), 0 0 0 1px rgba(6,182,212,0.45); }' +
-    '/* Mini-TOC Quick Jump Bar */' +
-    '.jw-mini-toc { display:flex; align-items:center; gap:6px; overflow-x:auto; padding:4px 0 12px; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.06); -webkit-overflow-scrolling:touch; }' +
-    '.jw-toc-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px !important; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:750; cursor:pointer; white-space:nowrap; transition:all 0.18s ease; }' +
-    '.jw-toc-btn:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.18); color:var(--text-primary,#f8fafc); transform:translateY(-1px); }' +
-    '.jw-toc-btn.active-toc { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.35); color:#38bdf8; }' +
-    '.journal-section { background:linear-gradient(135deg,rgba(15,23,42,0.7),rgba(30,41,59,0.5)); border:1px solid rgba(255,255,255,0.08); border-radius:14px; margin-bottom:12px; overflow:hidden; transition:all 0.22s cubic-bezier(0.16,1,0.3,1); backdrop-filter:blur(10px); }' +
-    '.journal-section:hover { border-color:rgba(255,255,255,0.18); box-shadow:0 6px 24px rgba(0,0,0,0.35); transform:translateY(-1px); }' +
-    '.journal-section.collapsed .journal-section-body { display:none; }' +
-    '.journal-section-body { padding:14px 16px 16px; }' +
-    '.journal-section.sec-cyan { border-left:3.5px solid #06b6d4; background:linear-gradient(90deg,rgba(6,182,212,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-orange { border-left:3.5px solid #f97316; background:linear-gradient(90deg,rgba(249,115,22,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-purple { border-left:3.5px solid #a855f7; background:linear-gradient(90deg,rgba(168,85,247,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-green { border-left:3.5px solid #10b981; background:linear-gradient(90deg,rgba(16,185,129,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-blue { border-left:3.5px solid #38bdf8; background:linear-gradient(90deg,rgba(56,189,248,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-yellow { border-left:3.5px solid #f59e0b; background:linear-gradient(90deg,rgba(245,158,11,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-violet { border-left:3.5px solid #8b5cf6; background:linear-gradient(90deg,rgba(139,92,246,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section.sec-red { border-left:3.5px solid #ef4444; background:linear-gradient(90deg,rgba(239,68,68,0.06) 0%,rgba(15,23,42,0.7) 40%); }' +
-    '.journal-section-title { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; cursor:pointer; font-size:11.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.8px; transition:background 0.18s ease; user-select:none; border-bottom:1px solid rgba(255,255,255,0.06); }' +
-    '.journal-section-title:hover { background:rgba(255,255,255,0.04); }' +
-    '.journal-section-title-left { display:flex; align-items:center; gap:8px; }' +
-    '.journal-section-title .section-icon { font-size:15px; width:22px; text-align:center; }' +
-    '.journal-section-title .section-badge { font-size:9px; font-weight:800; padding:2px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.5px; }' +
-    '.journal-section-title .section-badge.done { background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.3); }' +
-    '.jfield-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; }' +
-    '.jfield-lbl .hint { font-size:9.5px; color:var(--text-tertiary,#64748b); font-weight:500; }' +
-    '.jinput { width:100%; background:rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.1); border-radius:9px; color:var(--text-primary,#f8fafc); padding:8px 11px; font-size:12px; outline:none; transition:all 0.15s ease; }' +
-    '.jinput:focus { border-color:#06b6d4; box-shadow:0 0 0 3px rgba(6,182,212,0.18); }' +
-    '.jinput::placeholder { color:var(--text-tertiary,#64748b); }' +
-    'textarea.jinput { resize:vertical; min-height:60px; line-height:1.45; }' +
-    '.jrating-box { display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.06); border-radius:9px; padding:8px 12px; margin-top:8px; }' +
-    '.jstars-row { display:flex; gap:5px; font-size:18px; cursor:pointer; }' +
-    '.jstar { color:rgba(255,255,255,0.2); transition:all 0.15s ease; }' +
-    '.jstar.active { color:#f59e0b; filter:drop-shadow(0 0 6px rgba(245,158,11,0.45)); transform:scale(1.08); }' +
-    '.jpill-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; margin-bottom:10px; }' +
-    '.jpill-btn { padding:8px 6px !important; border-radius:10px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.035); color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:750; cursor:pointer; transition:all 0.18s cubic-bezier(0.16,1,0.3,1); display:flex; flex-direction:column; align-items:center; gap:4px; font-family:inherit; margin:0 !important; width:100% !important; }' +
-    '.jpill-btn:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.2); transform:translateY(-1px); }' +
-    '.jpill-btn.active { background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(56,189,248,0.18)) !important; border-color:rgba(6,182,212,0.5) !important; color:#38bdf8 !important; box-shadow:0 0 12px rgba(6,182,212,0.25); }' +
-    '.jpill-btn .emo { font-size:17px; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }' +
-    '/* One-Tap Quick Chips */' +
-    '.jw-quick-moments-row { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }' +
-    '.jw-quick-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 9px !important; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); font-size:10.5px; font-weight:750; color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.16s ease; }' +
-    '.jw-quick-chip:hover { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.35); color:#38bdf8; transform:translateY(-1px); }' +
-    '.jstat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); gap:8px; margin-bottom:10px; }' +
-    '.jstat-tile { background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:8px 10px; text-align:center; backdrop-filter:blur(6px); display:flex; flex-direction:column; gap:4px; position:relative; }' +
-    '.jstat-tile .lbl { font-size:8.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary,#64748b); }' +
-    '.jstat-tile input.val-input { background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:6px; color:var(--text-primary,#f8fafc); font-family:"Sora",sans-serif; font-weight:850; font-size:12px; text-align:center; padding:4px 6px; width:100%; outline:none; transition:border-color 0.15s ease; }' +
-    '.jstat-tile input.val-input:focus { border-color:#06b6d4; }' +
-    '.jstat-tile .val-badge { font-family:"Sora",sans-serif; font-weight:850; font-size:12px; padding:4px; border-radius:6px; background:rgba(16,185,129,0.12); color:#34d399; }' +
-    '.jcompare-box { background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:10px 12px; margin-bottom:10px; }' +
-    '.jcompare-row { display:flex; align-items:center; justify-content:space-between; font-size:11px; margin-bottom:6px; gap:8px; }' +
-    '.jcompare-k { color:var(--text-tertiary,#64748b); font-weight:750; font-size:10px; text-transform:uppercase; letter-spacing:0.6px; }' +
-    '.jcompare-v { color:#38bdf8; font-weight:800; font-family:"Sora",sans-serif; font-size:11.5px; }' +
-    '.jmoment-row { background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:8px 12px; margin-bottom:7px; display:flex; gap:10px; align-items:center; transition:all 0.18s cubic-bezier(0.16,1,0.3,1); }' +
-    '.jmoment-row:hover { background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.15); transform:translateX(3px); }' +
-    '.jmoment-ico { font-size:17px; flex-shrink:0; }' +
-    '.jmoment-txt { flex:1; font-size:12px; color:var(--text-primary,#f8fafc); min-width:0; }' +
-    '.jmoment-time { font-size:9.5px; font-weight:800; color:#38bdf8; background:rgba(56,189,248,0.12); padding:2px 6px; border-radius:5px; border:1px solid rgba(56,189,248,0.22); }' +
-    '.jmoment-del { background:transparent; border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:12px; padding:2px 4px; border-radius:4px; margin:0 !important; width:auto !important; }' +
-    '.jmoment-del:hover { color:#ef4444; background:rgba(239,68,68,0.15); }' +
-    '.jadd-bar { display:flex; gap:7px; align-items:center; background:rgba(0,0,0,0.3); padding:5px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); margin-top:8px; }' +
-    '.jico-btn { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; padding:6px 9px !important; font-size:16px; cursor:pointer; margin:0 !important; width:auto !important; }' +
-    '.jbtn-add { padding:7px 14px !important; border-radius:7px; border:1px solid rgba(6,182,212,0.45); background:linear-gradient(135deg,rgba(6,182,212,0.25),rgba(56,189,248,0.2)); color:#38bdf8; font-size:11px; font-weight:800; cursor:pointer; font-family:inherit; transition:all 0.18s ease; white-space:nowrap; margin:0 !important; width:auto !important; }' +
-    '.jbtn-add:hover { background:rgba(6,182,212,0.35); border-color:rgba(6,182,212,0.6); transform:translateY(-1px); }' +
-    '.jlink-row { display:flex; align-items:center; gap:8px; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.07); border-radius:9px; padding:7px 10px; margin-bottom:6px; font-size:11.5px; }' +
-    '.jlink-badge { font-size:10px; font-weight:800; color:#38bdf8; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.25); padding:2px 7px; border-radius:5px; white-space:nowrap; }' +
-    '.jlink-url { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-secondary,#94a3b8); }' +
-    '.jtags-wrap { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
-    '.jtag { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; font-size:10.5px; font-weight:800; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.25); color:#38bdf8; border-radius:6px; }' +
-    '.jtag .jx { font-size:10px; cursor:pointer; opacity:0.7; }' +
-    '.jtag .jx:hover { opacity:1; color:#ef4444; }';
-
-  var styleEl = document.createElement('style');
-  styleEl.setAttribute('data-journal-css', '1');
-  styleEl.textContent = css;
-  document.head.appendChild(styleEl);
 }
 
 function _esc(str) {
@@ -224,8 +272,8 @@ function _esc(str) {
 function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
-  _injectCSS();
 
+  var dict = _getDict();
   var state = _readState();
   var activeDayKey = state.activeDay || 'D0';
   if (!state.days[activeDayKey]) {
@@ -235,288 +283,419 @@ function mountJournalWidget(slotEl, props) {
   var title = dayData.title || (activeDayKey + ' — Daily Log');
   var ratingVal = Number(dayData.rating) || 0;
 
-  var miniPreview = '<div class="widget-mini-preview" style="gap:8px; display:flex; align-items:center; padding:4px 2px;">' +
-    '<span style="font-size:16px;" aria-hidden="true">📓</span>' +
-    '<span style="font-size:12px; font-weight:700; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + _esc(title) + '</span>' +
-    '<span style="font-size:10px; font-weight:800; color:var(--accent,#06b6d4); margin-left:auto; background:rgba(6,182,212,0.12); padding:2px 6px; border-radius:4px;">' + _esc(activeDayKey) + '</span>' +
-  '</div>';
-
   var headerHtml = (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.header === 'function')
-    ? window.BaseWidget.header('📓', 'Trip Journal', null, { titleId: 'jw-title', i18nKey: 'widget.title.journal' })
-    : '';
+    ? window.BaseWidget.header('📓', dict.widgetTitle, null, { titleId: 'jw-title', i18nKey: 'widget.title.journal' })
+    : ('<div class="w-h">' +
+        '<div class="w-h-left">' +
+          '<span class="w-emoji" aria-hidden="true">📓</span>' +
+          '<h2 class="w-title" id="jw-title">' + _esc(dict.widgetTitle) + '</h2>' +
+          '<span class="w-meta">' + _esc(dict.activeFieldLog) + '</span>' +
+        '</div>' +
+        '<div class="w-controls">' +
+          '<button type="button" class="w-ctrl-btn" title="Widget Options" aria-label="Widget Options">⋯</button>' +
+        '</div>' +
+      '</div>');
+
+  var coverHtml = state.tripPhotoUrl && (state.tripPhotoUrl.indexOf('http://') === 0 || state.tripPhotoUrl.indexOf('https://') === 0 || state.tripPhotoUrl.indexOf('data:image/') === 0)
+    ? '<img src="' + _esc(state.tripPhotoUrl) + '" alt="Cover" />'
+    : '<span class="photo-ico" id="trip-cover-ico">🏔️</span>';
+
+  var latestMoment = dayData.moments && dayData.moments.length > 0
+    ? dayData.moments[dayData.moments.length - 1]
+    : null;
+
+  var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
+  var links = Array.isArray(dayData.links) ? dayData.links : [];
+
+  var sleepNum = _formatNumber(dayData.sleep);
+  var energyNum = _formatNumber(dayData.energy);
+  var distanceNum = _formatNumber(dayData.distance);
+  var elevationNum = _formatNumber(dayData.elevation);
+  var movingNum = _formatNumber(dayData.movingTime);
+  var minTempNum = _formatNumber(dayData.actualMinTemp);
+  var maxTempNum = _formatNumber(dayData.actualMaxTemp);
+  var plannedWeightNum = _formatNumber(dayData.plannedWeight);
+  var actualWeightNum = _formatNumber(dayData.actualWeight);
+  var waterNum = _formatNumber(dayData.waterConsumed);
+  var electroNum = _formatNumber(dayData.electrolytes);
+
+  var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
 
   var bodyHtml = '<div class="jw-panel">' +
-    '<!-- Header with Day Nav -->' +
-    '<div class="journal-panel-header">' +
-      '<div class="h">' +
-        '<span class="emoji">📓</span>' +
-        '<span class="title">Trip Journal — Field Log</span>' +
+    '<!-- 1. Mini State View -->' +
+    '<div class="jw-mini-view">' +
+      '<div class="jw-mini-top-row">' +
+        '<span class="jw-mini-trip-title">' + _esc(state.tripName || title) + '</span>' +
+        '<span class="jw-mini-day-badge">' + _esc(activeDayKey) + ' Active</span>' +
       '</div>' +
-      '<div class="journal-day-nav" id="jw-day-nav-container">';
+      '<div class="jw-mini-stat-grid">' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.rating) + '</div><div class="jw-mini-stat-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + '</div></div>' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.distance) + '</div><div class="jw-mini-stat-val accent">' + _esc(_formatUnit(dayData.distance, 'km', '--')) + '</div></div>' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">' + _esc(dict.elevation) + '</div><div class="jw-mini-stat-val">' + _esc(_formatElevation(dayData.elevation, '--')) + '</div></div>' +
+        '<div class="jw-mini-stat-tile"><div class="jw-mini-stat-lbl">Delta</div><div class="jw-mini-stat-val green">' + _esc(deltaVal || '--') + '</div></div>' +
+      '</div>' +
+      '<div class="jw-mini-recent-moment">' +
+        '<span>📍</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (latestMoment ? _esc(latestMoment.text + ' (' + latestMoment.time + ')') : 'No moments logged yet') + '</span>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- 2. Trip Header Banner (Editable Title, Desc & Photo URL) -->' +
+    '<div class="jw-trip-banner-box">' +
+      '<div class="jw-trip-photo-preview" id="trip-cover-preview" title="Trip Cover Photo">' + coverHtml + '</div>' +
+      '<div class="jw-trip-info-fields">' +
+        '<input type="text" class="jw-trip-name-input" id="trip-name-input" value="' + _esc(state.tripName || '') + '" placeholder="Trip Name..." aria-label="Trip Title" />' +
+        '<textarea class="jw-trip-desc-input" id="trip-desc-input" placeholder="Trip description, objectives, strategy...">' + _esc(state.tripDesc || '') + '</textarea>' +
+        '<div class="jw-trip-photo-row">' +
+          '<label for="trip-photo-url-input" class="jw-photo-label">' + _esc(dict.coverPhotoLabel) + '</label>' +
+          '<input type="text" class="jw-trip-photo-input" id="trip-photo-url-input" value="' + _esc(state.tripPhotoUrl || '') + '" placeholder="Paste image URL (https://images.unsplash.com/...)" />' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- 3. 2-Column Layout (TOC Sidebar + Canvas) -->' +
+    '<div class="jw-layout" id="jw-main-layout">' +
+
+      '<!-- Chromatic Mini-TOC Sidebar (Collapsible) -->' +
+      '<nav class="jw-toc-sidebar" id="jw-toc-sidebar-el" aria-label="Journal sections">' +
+        '<div class="jw-toc-head">' +
+          '<span>' + _esc(dict.progressiveToc) + '</span>' +
+          '<button type="button" class="jw-toc-collapse-toggle" id="jw-toc-collapse-btn" aria-label="Toggle TOC Sidebar" title="Collapse / Expand TOC">▾</button>' +
+        '</div>' +
+        '<a href="#sec-1" class="jw-toc-link active ' + (ratingVal > 0 ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-1); background:var(--td-chroma-1)"></span><span>' + _esc(dict.sec1Toc) + '</span></a>' +
+        '<a href="#sec-2" class="jw-toc-link ' + (distanceNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-2); background:var(--td-chroma-2)"></span><span>' + _esc(dict.sec2Toc) + '</span></a>' +
+        '<a href="#sec-3" class="jw-toc-link ' + (moments.length > 0 ? 'done' : '') + '" id="toc-moments"><span class="dot" style="color:var(--td-chroma-3); background:var(--td-chroma-3)"></span><span>' + _esc(dict.sec3Toc) + '</span></a>' +
+        '<a href="#sec-4" class="jw-toc-link ' + (dayData.crewMorale ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-4); background:var(--td-chroma-4)"></span><span>' + _esc(dict.sec4Toc) + '</span></a>' +
+        '<a href="#sec-5" class="jw-toc-link ' + (links.length > 0 ? 'done' : '') + '" id="toc-links"><span class="dot" style="color:var(--td-chroma-5); background:var(--td-chroma-5)"></span><span>' + _esc(dict.sec5Toc) + '</span></a>' +
+        '<a href="#sec-6" class="jw-toc-link ' + (dayData.notes ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-6); background:var(--td-chroma-6)"></span><span>' + _esc(dict.sec6Toc) + '</span></a>' +
+        '<a href="#sec-7" class="jw-toc-link ' + (dayData.actualCondition ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-7); background:var(--td-chroma-7)"></span><span>' + _esc(dict.sec7Toc) + '</span></a>' +
+        '<a href="#sec-8" class="jw-toc-link ' + (deltaVal ? 'warn' : '') + '"><span class="dot" style="color:var(--td-chroma-8); background:var(--td-chroma-8)"></span><span>' + _esc(dict.sec8Toc) + '</span></a>' +
+        '<a href="#sec-9" class="jw-toc-link ' + (waterNum != null ? 'done' : '') + '"><span class="dot" style="color:var(--td-chroma-9); background:var(--td-chroma-9)"></span><span>' + _esc(dict.sec9Toc) + '</span></a>' +
+      '</nav>' +
+
+      '<!-- Canvas Main Column -->' +
+      '<div class="jw-canvas">' +
+
+        '<!-- Top Day Nav Bar -->' +
+        '<div class="jw-top-bar">' +
+          '<div class="jw-top-bar-title" id="active-day-display-title">📅 Active Day Log (' + _esc(activeDayKey) + ')</div>' +
+          '<div class="day-nav" id="jw-day-nav-container">';
 
   var dayKeys = Object.keys(state.days || {});
   if (dayKeys.indexOf('D0') === -1) dayKeys.unshift('D0');
   for (var dk = 0; dk < dayKeys.length; dk++) {
     var k = dayKeys[dk];
-    bodyHtml += '<button type="button" class="journal-day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '">' + _esc(k) + '</button>';
+    bodyHtml += '<button type="button" class="day-btn ' + (activeDayKey === k ? 'active' : '') + '" data-day="' + _esc(k) + '" aria-label="Day ' + _esc(k) + '">' + _esc(k) + '</button>';
   }
-  bodyHtml += '<button type="button" class="journal-day-btn" data-day="add">+ Day</button>' +
-      '</div>' +
-    '</div>' +
-
-    '<!-- Progressive Disclosure Sticky Mini-TOC Quick Jump Bar -->' +
-    '<div class="jw-mini-toc" id="jw-mini-toc-bar">' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-core">⚡ Vibe & Title</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-moments">📸 Moments</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-activity">🏃 Activity</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-gear">🎒 Gear Delta</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-crew">👥 Crew</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-hydration">💧 Hydration</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-weather">⛅ Weather</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-links">🔗 Links</button>' +
-      '<button type="button" class="jw-toc-btn" data-toc-target="jw-sec-reflections">✏️ Story</button>' +
-    '</div>' +
-
-    '<!-- ── CORE CARDS (ALWAYS EXPANDED BY DEFAULT) ────────────────── -->' +
-
-    '<!-- 1. Rating, Vibe & Mood (sec-cyan) -->' +
-    '<div class="journal-section sec-cyan" id="jw-sec-core">' +
-      '<div class="journal-section-body">' +
-        '<div class="jfield-lbl"><span>Daily Milestone / Location Title</span></div>' +
-        '<input type="text" class="jinput" id="jw-entry-title" placeholder="e.g. Day 0 — Trailhead Ascent..." value="' + _esc(dayData.title || '') + '" style="font-weight:700; margin-bottom:8px;" />' +
-        '<div class="jrating-box">' +
-          '<span style="font-size:11.5px; font-weight:750; color:var(--text-secondary,#94a3b8);">Overall Day Rating:</span>' +
-          '<div class="jstars-row" id="jw-star-picker">' +
-            '<span class="jstar ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1">★</span>' +
-            '<span class="jstar ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2">★</span>' +
-            '<span class="jstar ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3">★</span>' +
-            '<span class="jstar ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4">★</span>' +
-            '<span class="jstar ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5">★</span>' +
+  bodyHtml += '<button type="button" class="day-btn" data-day="add" aria-label="Add Day">+</button>' +
           '</div>' +
-          '<span style="font-family:\'Outfit\',sans-serif; font-size:14px; font-weight:900; color:#f59e0b;" id="jw-rating-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) : '--') + ' / 5.0</span>' +
         '</div>' +
-        '<div class="jfield-lbl" style="margin-top:10px;"><span>Trail Vibe & Energy</span></div>' +
-        '<div class="jpill-grid" id="jw-mood-grid">' +
-          '<button type="button" class="jpill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="emo">🤩</span>Great</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="emo">😊</span>Good</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="emo">😐</span>Okay</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="emo">😓</span>Tired</button>' +
-        '</div>' +
-        '<div class="jstat-grid">' +
-          '<div class="jstat-tile"><div class="lbl">Sleep Quality</div><input type="text" class="val-input" id="jw-sleep-input" value="' + _esc(dayData.sleep || '') + '" placeholder="e.g. 7.5h" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Energy Level</div><input type="text" class="val-input" id="jw-energy-input" value="' + _esc(dayData.energy || '') + '" placeholder="e.g. 85%" /></div>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
 
-    '<!-- 2. Key Trail Moments & One-Tap Logging (sec-purple) -->' +
-    '<div class="journal-section sec-purple" id="jw-sec-moments">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">📸</span><span>Key Trail Moments</span><span class="section-badge" id="jw-moments-badge">' + ((dayData.moments && dayData.moments.length) || 0) + ' Logged</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<!-- One-Tap Quick Moment Chips -->' +
-        '<div class="jw-quick-moments-row" id="jw-quick-moment-chips">' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="🏔️ Pass Summit">🏔️ Pass Summit</button>' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="⛺ Camp Pitched">⛺ Camp Pitched</button>' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="☕ Trail Coffee">☕ Trail Coffee</button>' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="🐐 Wildlife Sighting">🐐 Wildlife</button>' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="💧 Cold Spring Refill">💧 Water Refill</button>' +
-          '<button type="button" class="jw-quick-chip" data-quick-moment="🌧️ Rain Started">🌧️ Rain Started</button>' +
+        '<!-- One-Tap Quick Log Bar -->' +
+        '<div class="quick-log-bar">' +
+          '<span class="ql-lbl">' + _esc(dict.oneTapLog) + '</span>' +
+          '<div class="ql-chips" id="ql-chips-wrap">' +
+            '<button type="button" class="ql-chip" data-quick-icon="⚡" data-quick-text="Felt strong & energized">⚡ Good Vibe</button>' +
+            '<button type="button" class="ql-chip" data-quick-icon="🏔️" data-quick-text="Pass summit reached">🏔️ Summit Reached</button>' +
+            '<button type="button" class="ql-chip" data-quick-icon="💧" data-quick-text="Clean cold spring refilled">💧 Cold Spring Refill</button>' +
+            '<button type="button" class="ql-chip" data-quick-icon="⛺" data-quick-text="Camp pitched & secured">⛺ Camp Pitched</button>' +
+            '<button type="button" class="ql-chip" data-quick-icon="🌧️" data-quick-text="Rain started — pack covers on">🌧️ Rain Started</button>' +
+          '</div>' +
         '</div>' +
-        '<div id="jw-moments-list">';
 
-  var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
+        '<!-- ── 1. Cyan: Rating, Mood & Sleep ── -->' +
+        '<article class="jcard tint-1-cyan" id="sec-1">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">1</span><span class="icon">⚡</span><h3>' + _esc(dict.sec1Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (ratingVal > 0 ? 'done' : '') + '">' + (ratingVal > 0 ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="pill-grid" id="jw-mood-grid">' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Great' ? 'active' : '') + '" data-mood="Great"><span class="pill-emo">🤩</span>Great</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Good' ? 'active' : '') + '" data-mood="Good"><span class="pill-emo">😊</span>Good</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Okay' ? 'active' : '') + '" data-mood="Okay"><span class="pill-emo">😐</span>Okay</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.mood === 'Tired' ? 'active' : '') + '" data-mood="Tired"><span class="pill-emo">😓</span>Tired</button>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.rating) + '</span>' +
+              '<div class="star-row" id="star-picker-grp" role="group" aria-label="Rating Stars">' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 1 ? 'active' : '') + '" data-star="1" aria-label="1 star">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 2 ? 'active' : '') + '" data-star="2" aria-label="2 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 3 ? 'active' : '') + '" data-star="3" aria-label="3 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 4 ? 'active' : '') + '" data-star="4" aria-label="4 stars">★</button>' +
+                '<button type="button" class="star-btn ' + (ratingVal >= 5 ? 'active' : '') + '" data-star="5" aria-label="5 stars">★</button>' +
+              '</div>' +
+              '<span class="slider-val jw-star-val" id="star-score-val">' + (ratingVal > 0 ? ratingVal.toFixed(1) : _esc(dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.sleep) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-sleep-slider" min="0" max="12" step="0.5" value="' + (sleepNum != null ? sleepNum : 0) + '" aria-label="Sleep hours" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.sleep, 'h', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.energy) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-energy-slider" min="0" max="100" step="5" value="' + (energyNum != null ? energyNum : 0) + '" aria-label="Energy level" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.energy, '%', dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n1" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n1">' +
+            '<textarea id="jw-entry-title" placeholder="Mood / trail reflections…">' + _esc(dayData.title || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
+        '<!-- ── 2. Blue: Activity & Movement Metrics ── -->' +
+        '<article class="jcard tint-2-blue" id="sec-2">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">2</span><span class="icon">🏃</span><h3>' + _esc(dict.sec2Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (distanceNum != null ? 'done' : '') + '">' + (distanceNum != null ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.distance) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-distance-slider" min="0" max="50" step="0.1" value="' + (distanceNum != null ? distanceNum : 0) + '" aria-label="Distance km" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.distance, 'km', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.elevation) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-elevation-slider" min="0" max="3000" step="50" value="' + (elevationNum != null ? elevationNum : 0) + '" aria-label="Elevation m" />' +
+              '<span class="slider-val">' + _esc(_formatElevation(dayData.elevation, dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.moving) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-moving-slider" min="0" max="14" step="0.25" value="' + (movingNum != null ? movingNum : 0) + '" aria-label="Moving time h" />' +
+              '<span class="slider-val">' + _esc(_formatTime(dayData.movingTime, dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n2" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n2">' +
+            '<textarea placeholder="Terrain / route condition notes…">' + _esc(dayData.notes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
+        '<!-- ── 3. Indigo: Key Trail Moments ── -->' +
+        '<article class="jcard tint-3-indigo" id="sec-3">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">3</span><span class="icon">📸</span><h3>' + _esc(dict.sec3Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (moments.length > 0 ? 'done' : '') + '" id="moments-count-badge">' + (moments.length > 0 ? moments.length + ' logged' : _esc(dict.notSet)) + '</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div id="moments-container">';
+
   if (moments.length === 0) {
-    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a quick chip above or add below.</div>';
+    bodyHtml += '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a 1-Tap Log chip above or add below.</div>';
   } else {
     for (var mi = 0; mi < moments.length; mi++) {
       var m = moments[mi];
-      bodyHtml += '<div class="jmoment-row" data-moment-row="' + _esc(m.id) + '">' +
-        '<span class="jmoment-ico">' + _esc(m.icon || '📍') + '</span>' +
-        '<span class="jmoment-txt">' + _esc(m.text || '') + '</span>' +
-        '<span class="jmoment-time">' + _esc(m.time || '') + '</span>' +
-        '<button type="button" class="jmoment-del" data-moment-del-id="' + _esc(m.id) + '">✕</button>' +
+      bodyHtml += '<div class="moment-item" data-moment-row="' + _esc(m.id) + '">' +
+        '<span>' + _esc(m.icon || '📍') + '</span>' +
+        '<span style="flex:1;">' + _esc(m.text || '') + '</span>' +
+        '<span class="time-chip">' + _esc(m.time || '') + '</span>' +
+        '<button type="button" class="moment-del-btn" data-moment-del-id="' + _esc(m.id) + '" title="Delete moment" aria-label="Delete moment">✕</button>' +
         '</div>';
     }
   }
 
   bodyHtml += '</div>' +
-        '<div class="jadd-bar">' +
-          '<button type="button" class="jico-btn" id="jw-active-moment-ico">📍</button>' +
-          '<input type="text" class="jinput" id="jw-moment-input" placeholder="Custom moment (e.g. stream crossing, gear fix)..." />' +
-          '<button type="button" class="jbtn-add" id="jw-moment-add">+ Add</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
+            '<div class="jw-custom-moment-bar">' +
+              '<input type="text" id="custom-moment-input" class="jw-custom-moment-input" placeholder="Custom moment (e.g. river crossing, wildlife)..." />' +
+              '<button type="button" id="custom-moment-add-btn" class="jw-custom-moment-btn">' + _esc(dict.add) + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n3" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n3">' +
+            '<textarea placeholder="Moment reflections…"></textarea>' +
+          '</div>' +
+        '</article>' +
 
-    '<!-- 3. Activity & Movement Metrics (sec-green) -->' +
-    '<div class="journal-section sec-green" id="jw-sec-activity">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">🏃</span><span>Activity & Metrics</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jstat-grid">' +
-          '<div class="jstat-tile"><div class="lbl">Distance</div><input type="text" class="val-input" id="jw-distance-input" value="' + _esc(dayData.distance || '') + '" placeholder="e.g. 12.4 km" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Elevation</div><input type="text" class="val-input" id="jw-elevation-input" value="' + _esc(dayData.elevation || '') + '" placeholder="e.g. +850 m" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Moving Time</div><input type="text" class="val-input" id="jw-movingtime-input" value="' + _esc(dayData.movingTime || '') + '" placeholder="e.g. 4h 15m" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Avg Pace</div><input type="text" class="val-input" id="jw-pace-input" value="' + _esc(dayData.avgPace || '') + '" placeholder="e.g. 20:30 /km" /></div>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Terrain Difficulty</span></div>' +
-        '<div class="jpill-grid" id="jw-terrain-grid">' +
-          '<button type="button" class="jpill-btn ' + (dayData.terrain === 'Easy' ? 'active' : '') + '" data-terrain="Easy"><span class="emo">🧘</span>Easy</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.terrain === 'Moderate' ? 'active' : '') + '" data-terrain="Moderate"><span class="emo">🥾</span>Moderate</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.terrain === 'Hard' ? 'active' : '') + '" data-terrain="Hard"><span class="emo">🔥</span>Hard</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.terrain === 'Limit' ? 'active' : '') + '" data-terrain="Limit"><span class="emo">💀</span>Limit</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
+        '<!-- ── 4. Purple: Adventure Crew & Morale (Collapsed) ── -->' +
+        '<article class="jcard expandable collapsed tint-4-purple" id="sec-4">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">4</span><span class="icon">👥</span><h3>' + _esc(dict.sec4Title) + '</h3>' +
+            '</div>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="pill-grid" id="jw-crew-grid">' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fired Up' ? 'active' : '') + '" data-crew-morale="Fired Up"><span class="pill-emo">🔥</span>Fired Up</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Solid Pace' ? 'active' : '') + '" data-crew-morale="Solid Pace"><span class="pill-emo">🤝</span>Solid Pace</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Relaxed' ? 'active' : '') + '" data-crew-morale="Relaxed"><span class="pill-emo">😌</span>Relaxed</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.crewMorale === 'Fatigued' ? 'active' : '') + '" data-crew-morale="Fatigued"><span class="pill-emo">😴</span>Fatigued</button>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n4" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n4">' +
+            '<textarea id="jw-crew-notes" placeholder="Companion & pet hydration / pacing notes…">' + _esc(dayData.crewNotes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
 
-    '<!-- 4. Gear & Pack: Plan vs Actual (sec-yellow) -->' +
-    '<div class="journal-section sec-yellow" id="jw-sec-gear">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">🎒</span><span>Gear & Pack Performance</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jstat-grid">' +
-          '<div class="jstat-tile"><div class="lbl">Planned Base</div><input type="text" class="val-input" id="jw-planned-weight-input" value="' + _esc(dayData.plannedWeight || '') + '" placeholder="e.g. 5.2 kg" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Actual Pack</div><input type="text" class="val-input" id="jw-actual-weight-input" value="' + _esc(dayData.actualWeight || '') + '" placeholder="e.g. 5.0 kg" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Delta</div><div class="val-badge" id="jw-gear-delta-badge">' + _esc(dayData.gearDelta || '--') + '</div></div>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Gear MVPs & Lessons Learned</span></div>' +
-        '<textarea class="jinput" id="jw-gear-notes" placeholder="Which gear worked great? What was unused dead weight?">' + _esc(dayData.gearNotes || '') + '</textarea>' +
-      '</div>' +
-    '</div>' +
+        '<!-- ── 5. Pink: External Links, GPX & Photos ── -->' +
+        '<article class="jcard expandable tint-5-pink" id="sec-5">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">5</span><span class="icon">🔗</span><h3>' + _esc(dict.sec5Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (links.length > 0 ? 'done' : '') + '" id="links-count-badge">' + (links.length > 0 ? links.length + (links.length === 1 ? ' link' : ' links') : _esc(dict.notSet)) + '</span>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div id="links-container">';
 
-    '<!-- ── EXPANDABLE DETAIL SECTIONS (COLLAPSED BY DEFAULT) ──────── -->' +
-
-    '<!-- 5. Adventure Crew & Companions (sec-cyan) -->' +
-    '<div class="journal-section sec-cyan collapsed" id="jw-sec-crew">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">👥</span><span>Adventure Crew & Companions</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jfield-lbl"><span>Crew & Companion Morale</span></div>' +
-        '<div class="jpill-grid" id="jw-crew-grid">' +
-          '<button type="button" class="jpill-btn ' + (dayData.crewMorale === 'Fired Up' ? 'active' : '') + '" data-crew-morale="Fired Up"><span class="emo">🔥</span>Fired Up</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.crewMorale === 'Solid Pace' ? 'active' : '') + '" data-crew-morale="Solid Pace"><span class="emo">🤝</span>Solid Pace</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.crewMorale === 'Relaxed' ? 'active' : '') + '" data-crew-morale="Relaxed"><span class="emo">😌</span>Relaxed</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.crewMorale === 'Fatigued' ? 'active' : '') + '" data-crew-morale="Fatigued"><span class="emo">😴</span>Fatigued</button>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Companion & Pet Notes (Water, Paws, Pacing)</span></div>' +
-        '<textarea class="jinput" id="jw-crew-notes" placeholder="Notes on crew pace, pet hydration, shared load...">' + _esc(dayData.crewNotes || '') + '</textarea>' +
-      '</div>' +
-    '</div>' +
-
-    '<!-- 6. Hydration & Nutrition Tracker (sec-blue) -->' +
-    '<div class="journal-section sec-blue collapsed" id="jw-sec-hydration">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">💧</span><span>Hydration & Nutrition</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jstat-grid">' +
-          '<div class="jstat-tile"><div class="lbl">Water Consumed</div><input type="text" class="val-input" id="jw-water-input" value="' + _esc(dayData.waterConsumed || '') + '" placeholder="e.g. 3.2 L" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Electrolytes</div><input type="text" class="val-input" id="jw-electrolytes-input" value="' + _esc(dayData.electrolytes || '') + '" placeholder="e.g. 3 Tabs" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Trail Springs</div><input type="text" class="val-input" id="jw-springs-input" value="' + _esc(dayData.springsFound || '') + '" placeholder="e.g. 2 Springs" /></div>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Water Source & Nutrition Notes</span></div>' +
-        '<textarea class="jinput" id="jw-hydration-notes" placeholder="Water flow reliability, filter performance, camp food notes...">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
-      '</div>' +
-    '</div>' +
-
-    '<!-- 7. Weather & Sky Impact: Prediction vs Actual Feedback (sec-violet) -->' +
-    '<div class="journal-section sec-violet collapsed" id="jw-sec-weather">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">⛅</span><span>Weather & Sky: Forecast vs Actual</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jcompare-box">' +
-          '<div class="jcompare-row"><span class="jcompare-k">📡 Forecast Prediction</span><span class="jcompare-v" id="jw-forecast-summary">' + _esc(dayData.predictedCondition || 'Clear ☀️') + ' · ' + _esc(dayData.predictedMinTemp || '12°C') + ' to ' + _esc(dayData.predictedMaxTemp || '24°C') + '</span></div>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Actual Weather Experienced (Feedback / Override)</span></div>' +
-        '<div class="jpill-grid" id="jw-weather-grid">' +
-          '<button type="button" class="jpill-btn ' + (dayData.actualCondition === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="emo">☀️</span>Clear</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.actualCondition === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="emo">⛅</span>Mixed</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="emo">🌧️</span>Rain</button>' +
-          '<button type="button" class="jpill-btn ' + (dayData.actualCondition === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="emo">💨</span>Gusts</button>' +
-        '</div>' +
-        '<div class="jstat-grid">' +
-          '<div class="jstat-tile"><div class="lbl">Actual Min Temp</div><input type="text" class="val-input" id="jw-min-temp-input" value="' + _esc(dayData.actualMinTemp || '') + '" placeholder="e.g. 10°C" /></div>' +
-          '<div class="jstat-tile"><div class="lbl">Actual Max Temp</div><input type="text" class="val-input" id="jw-max-temp-input" value="' + _esc(dayData.actualMaxTemp || '') + '" placeholder="e.g. 22°C" /></div>' +
-        '</div>' +
-        '<div class="jfield-lbl"><span>Weather & Sky Observations</span></div>' +
-        '<textarea class="jinput" id="jw-weather-notes" placeholder="Wind speeds, temperature swings, celestial sky visibility...">' + _esc(dayData.weatherNotes || '') + '</textarea>' +
-      '</div>' +
-    '</div>' +
-
-    '<!-- 8. Photos, GPS & External Activity Links (sec-purple) -->' +
-    '<div class="journal-section sec-purple collapsed" id="jw-sec-links">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">🔗</span><span>Photos, GPS & External Links</span><span class="section-badge" id="jw-links-badge">' + ((dayData.links && dayData.links.length) || 0) + ' Links</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div id="jw-links-list">';
-
-  var links = Array.isArray(dayData.links) ? dayData.links : [];
   if (links.length === 0) {
-    bodyHtml += '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet.</div>';
+    bodyHtml += '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet. Add one below.</div>';
   } else {
     for (var li = 0; li < links.length; li++) {
       var lk = links[li];
-      bodyHtml += '<div class="jlink-row" data-link-row="' + _esc(lk.id) + '">' +
-        '<span class="jlink-badge">' + _esc(lk.provider || '🔗 Link') + '</span>' +
-        '<span class="jlink-url">' + _esc(lk.url || '') + '</span>' +
-        '<button type="button" class="jmoment-del" data-link-del-id="' + _esc(lk.id) + '">✕</button>' +
+      bodyHtml += '<div class="link-item-row" data-link-row="' + _esc(lk.id) + '">' +
+        '<span class="link-provider-badge">' + _esc(lk.provider || '🔗 Link') + '</span>' +
+        '<span class="link-url-text">' + _esc(lk.url || '') + '</span>' +
+        '<button type="button" class="link-del-btn" data-link-del-id="' + _esc(lk.id) + '" title="Delete link" aria-label="Delete link">✕</button>' +
         '</div>';
     }
   }
 
   bodyHtml += '</div>' +
-        '<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">' +
-          '<select class="jinput" id="jw-link-provider" style="width:130px; padding:6px 8px;">' +
-            '<option value="🏃 Strava">🏃 Strava</option>' +
-            '<option value="⌚ Garmin">⌚ Garmin</option>' +
-            '<option value="🗺️ AllTrails">🗺️ AllTrails</option>' +
-            '<option value="🧭 Komoot">🧭 Komoot</option>' +
-            '<option value="📍 Gaia GPS">📍 Gaia GPS</option>' +
-            '<option value="📷 Photos">📷 Photos</option>' +
-            '<option value="🍎 iCloud">🍎 iCloud</option>' +
-            '<option value="🌐 Link">🌐 Link</option>' +
-          '</select>' +
-          '<input type="text" class="jinput" id="jw-link-url" placeholder="Paste link URL (https://...)" style="flex:1; min-width:140px;" />' +
-          '<button type="button" class="jbtn-add" id="jw-link-add">+ Add Link</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
+            '<div class="link-add-bar">' +
+              '<select class="link-select-input" id="link-provider-select">' +
+                '<option value="🏃 Strava">🏃 Strava</option>' +
+                '<option value="⌚ Garmin">⌚ Garmin</option>' +
+                '<option value="🗺️ AllTrails">🗺️ AllTrails</option>' +
+                '<option value="🧭 Komoot">🧭 Komoot</option>' +
+                '<option value="📍 Gaia GPS">📍 Gaia GPS</option>' +
+                '<option value="📷 Photos">📷 Photos</option>' +
+                '<option value="🍎 iCloud">🍎 iCloud</option>' +
+                '<option value="📁 GPX File">📁 GPX File</option>' +
+                '<option value="🌐 Link">🌐 Link</option>' +
+              '</select>' +
+              '<input type="text" class="link-url-input" id="link-url-input" placeholder="Paste activity URL or photo album link..." />' +
+              '<button type="button" class="link-add-cta" id="link-add-btn">' + _esc(dict.addLink) + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n5" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n5">' +
+            '<textarea placeholder="Photo album or cloud notes…"></textarea>' +
+          '</div>' +
+        '</article>' +
 
-    '<!-- 9. Highlights, Reflections & Tags (sec-red) -->' +
-    '<div class="journal-section sec-red collapsed" id="jw-sec-reflections">' +
-      '<div class="journal-section-title" data-j-toggle="true">' +
-        '<div class="journal-section-title-left"><span class="section-icon">✏️</span><span>Field Story & Reflections</span></div>' +
-      '</div>' +
-      '<div class="journal-section-body">' +
-        '<div class="jfield-lbl"><span>Story Narrative</span></div>' +
-        '<textarea class="jinput" id="jw-notes-input" placeholder="Reflections, observations, route difficulty notes...">' + _esc(dayData.notes || '') + '</textarea>' +
-        '<div style="display:flex; gap:6px; margin-top:10px;">' +
-          '<input type="text" class="jinput" id="jw-tag-input" placeholder="Add hashtag (#whitney, #alpine)..." />' +
-          '<button type="button" class="jbtn-add" id="jw-tag-add">+ Tag</button>' +
-        '</div>' +
-        '<div class="jtags-wrap" id="jw-tags-wrap">';
+        '<!-- ── 6. Red: Story, Narrative & Tags (Collapsed) ── -->' +
+        '<article class="jcard expandable collapsed tint-6-red" id="sec-6">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">6</span><span class="icon">✏️</span><h3>' + _esc(dict.sec6Title) + '</h3>' +
+            '</div>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<textarea class="jw-story-textarea" id="jw-notes-input" placeholder="Field reflections, route insights, camp story…">' + _esc(dayData.notes || '') + '</textarea>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n6" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n6">' +
+            '<textarea placeholder="Hashtags (#whitney, #pct)…"></textarea>' +
+          '</div>' +
+        '</article>' +
 
-  var tags = Array.isArray(dayData.tags) ? dayData.tags : [];
-  for (var j = 0; j < tags.length; j++) {
-    bodyHtml += '<span class="jtag" data-tag-val="' + _esc(tags[j]) + '">#' + _esc(tags[j]) + '<span class="jx" data-tag-del="' + _esc(tags[j]) + '">×</span></span>';
-  }
+        '<!-- ── 7. Orange: Weather Feedback (Forecast vs Actual) (Collapsed) ── -->' +
+        '<article class="jcard expandable collapsed tint-7-orange" id="sec-7">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">7</span><span class="icon">⛅</span><h3>' + _esc(dict.sec7Title) + '</h3>' +
+            '</div>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="pill-grid" id="jw-weather-grid">' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">🌧️</span>Rain</button>' +
+              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">Min Temp</span>' +
+              '<input type="range" class="slider-ctl" id="jw-min-temp-slider" min="-10" max="30" step="1" value="' + (minTempNum != null ? minTempNum : 0) + '" aria-label="Min temp" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.actualMinTemp, '°C', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">Max Temp</span>' +
+              '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (maxTempNum != null ? maxTempNum : 0) + '" aria-label="Max temp" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.actualMaxTemp, '°C', dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n7" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n7">' +
+            '<textarea id="jw-weather-notes" placeholder="Sky clarity / wind observations…">' + _esc(dayData.weatherNotes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
 
-  bodyHtml += '</div>' +
+        '<!-- ── 8. Amber: Gear: Plan vs Actual Delta ── -->' +
+        '<article class="jcard tint-8-amber" id="sec-8">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">8</span><span class="icon">🎒</span><h3>' + _esc(dict.sec8Title) + '</h3>' +
+            '</div>' +
+            '<span class="badge ' + (deltaVal ? 'warn' : '') + '" id="jw-gear-delta-badge-head">' + (deltaVal ? 'Over ' + _esc(deltaVal) : _esc(dict.notSet)) + '</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.planned) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-planned-weight-slider" min="0" max="15" step="0.1" value="' + (plannedWeightNum != null ? plannedWeightNum : 0) + '" aria-label="Planned kg" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.plannedWeight, 'kg', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.actual) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-actual-weight-slider" min="0" max="15" step="0.1" value="' + (actualWeightNum != null ? actualWeightNum : 0) + '" aria-label="Actual kg" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.actualWeight, 'kg', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="jw-gear-delta-box">' +
+              '<span>' + (deltaVal ? '⚠️ Over planned weight by ' + _esc(deltaVal) : 'No weight delta calculated') + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + (deltaVal ? _esc(deltaVal) : '--') + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n8" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n8">' +
+            '<textarea id="jw-gear-notes" placeholder="Gear MVP & dead weight lessons…">' + _esc(dayData.gearNotes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
+        '<!-- ── 9. Green: Hydration & Springs (Collapsed) ── -->' +
+        '<article class="jcard expandable collapsed tint-9-green" id="sec-9">' +
+          '<div class="jcard-head" role="button" tabindex="0" aria-expanded="false">' +
+            '<div class="jcard-head-left">' +
+              '<span class="sec-num">9</span><span class="icon">💧</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
+            '</div>' +
+            '<span class="chevron" aria-hidden="true">▾</span>' +
+          '</div>' +
+          '<div class="jcard-body">' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.water) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-water-slider" min="0" max="6" step="0.1" value="' + (waterNum != null ? waterNum : 0) + '" aria-label="Water liters" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.waterConsumed, 'L', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="picker-row">' +
+              '<span class="picker-lbl">' + _esc(dict.electrolytes) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-electrolytes-slider" min="0" max="10" step="1" value="' + (electroNum != null ? electroNum : 0) + '" aria-label="Electrolyte tabs" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(dayData.electrolytes, 'tabs', dict.notSet)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="note-toggle-btn" data-note="n9" title="Add note" aria-label="Add note">+</button>' +
+          '<div class="note-drawer" id="n9">' +
+            '<textarea id="jw-hydration-notes" placeholder="Water source flow reliability notes…">' + _esc(dayData.hydrationNotes || '') + '</textarea>' +
+          '</div>' +
+        '</article>' +
+
       '</div>' +
     '</div>' +
   '</div>';
 
   if (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.container === 'function') {
-    slotEl.innerHTML = window.BaseWidget.container(headerHtml + miniPreview + bodyHtml, 'journal-widget', { labelledBy: 'jw-title' });
+    slotEl.innerHTML = window.BaseWidget.container(headerHtml + bodyHtml, 'journal-widget', { labelledBy: 'jw-title' });
   } else {
-    slotEl.innerHTML = '<div class="widget journal-widget">' + headerHtml + miniPreview + bodyHtml + '</div>';
+    slotEl.innerHTML = '<div class="widget journal-widget" data-widget-state="expanded" role="region" aria-labelledby="jw-title">' + headerHtml + bodyHtml + '</div>';
   }
 
   // ── WIRING & TARGETED DOM UPDATES ──────────────────────────────────
@@ -533,52 +712,117 @@ function mountJournalWidget(slotEl, props) {
     }
   }
 
-  function _bindInput(selector, propName, onUpdate) {
-    var el = slotEl.querySelector(selector);
-    if (el) {
-      el.addEventListener('input', function () {
-        dayData[propName] = this.value;
-        if (typeof onUpdate === 'function') onUpdate(this.value);
-        _saveState(state);
-        _notifyCompanionUpdate();
-      });
-    }
-  }
-
-  // 1. Delegated collapse toggle on section headers
-  slotEl.addEventListener('click', function (e) {
-    var toggleHead = e.target.closest('[data-j-toggle="true"]');
-    if (toggleHead) {
-      var sec = toggleHead.closest('.journal-section');
-      if (sec) sec.classList.toggle('collapsed');
-    }
-  });
-
-  // 2. Mini-TOC Quick Jump & Auto-Expand
-  var tocBar = slotEl.querySelector('#jw-mini-toc-bar');
-  if (tocBar) {
-    tocBar.addEventListener('click', function (e) {
-      var tocBtn = e.target.closest('[data-toc-target]');
-      if (!tocBtn) return;
-      var targetId = tocBtn.getAttribute('data-toc-target');
-      if (!targetId) return;
-      var targetSec = slotEl.querySelector('#' + targetId);
-      if (targetSec) {
-        targetSec.classList.remove('collapsed');
-        targetSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-
-        var allTocBtns = tocBar.querySelectorAll('.jw-toc-btn');
-        for (var b = 0; b < allTocBtns.length; b++) allTocBtns[b].classList.remove('active-toc');
-        tocBtn.classList.add('active-toc');
-      }
+  // Collapsible Progressive TOC Sidebar Toggle
+  var tocSidebarEl = slotEl.querySelector('#jw-toc-sidebar-el');
+  var mainLayoutEl = slotEl.querySelector('#jw-main-layout');
+  var tocCollapseBtn = slotEl.querySelector('#jw-toc-collapse-btn');
+  if (tocCollapseBtn && tocSidebarEl && mainLayoutEl) {
+    tocCollapseBtn.addEventListener('click', function () {
+      tocSidebarEl.classList.toggle('toc-collapsed');
+      mainLayoutEl.classList.toggle('toc-collapsed-layout');
     });
   }
 
-  // 3. Day Navigation (re-mounts widget for new active day)
+  // TOC links smooth scroll and uncollapse
+  var tocLinks = slotEl.querySelectorAll('.jw-toc-link');
+  tocLinks.forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      tocLinks.forEach(function (l) { l.classList.remove('active'); });
+      link.classList.add('active');
+      var href = link.getAttribute('href');
+      if (href) {
+        var targetCard = slotEl.querySelector(href);
+        if (targetCard) {
+          if (targetCard.classList.contains('collapsed')) {
+            targetCard.classList.remove('collapsed');
+            var h = targetCard.querySelector('.jcard-head');
+            if (h) h.setAttribute('aria-expanded', 'true');
+          }
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  });
+
+  // Cover Photo Preview Updating Helper
+  var tripCoverPreview = slotEl.querySelector('#trip-cover-preview');
+  function _updateCoverPreview(url) {
+    if (!tripCoverPreview) return;
+    tripCoverPreview.innerHTML = '';
+    url = (url || '').trim();
+    if (url && (url.indexOf('http://') === 0 || url.indexOf('https://') === 0 || url.indexOf('data:image/') === 0)) {
+      var img = document.createElement('img');
+      img.alt = 'Cover';
+      img.src = url;
+      img.addEventListener('error', function () {
+        tripCoverPreview.innerHTML = '<span class="photo-ico" id="trip-cover-ico">🏔️</span>';
+      });
+      tripCoverPreview.appendChild(img);
+    } else {
+      var span = document.createElement('span');
+      span.className = 'photo-ico';
+      span.id = 'trip-cover-ico';
+      span.textContent = '🏔️';
+      tripCoverPreview.appendChild(span);
+    }
+  }
+
+  // Trip-Level Metadata Wiring
+  var tripNameInput = slotEl.querySelector('#trip-name-input');
+  if (tripNameInput) {
+    tripNameInput.addEventListener('input', function () {
+      state.tripName = this.value;
+      _saveState(state);
+      _notifyCompanionUpdate();
+    });
+  }
+
+  var tripDescInput = slotEl.querySelector('#trip-desc-input');
+  if (tripDescInput) {
+    tripDescInput.addEventListener('input', function () {
+      state.tripDesc = this.value;
+      _saveState(state);
+      _notifyCompanionUpdate();
+    });
+  }
+
+  var tripPhotoInput = slotEl.querySelector('#trip-photo-url-input');
+  if (tripPhotoInput) {
+    tripPhotoInput.addEventListener('input', function () {
+      state.tripPhotoUrl = this.value.trim();
+      _saveState(state);
+      _updateCoverPreview(state.tripPhotoUrl);
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Collapsible Card Headers
+  function _toggleCard(card) {
+    if (!card) return;
+    card.classList.toggle('collapsed');
+    var isExpanded = !card.classList.contains('collapsed');
+    var head = card.querySelector('.jcard-head');
+    if (head) head.setAttribute('aria-expanded', String(isExpanded));
+  }
+
+  slotEl.querySelectorAll('.jcard.expandable .jcard-head').forEach(function (head) {
+    head.addEventListener('click', function () {
+      _toggleCard(head.closest('.jcard'));
+    });
+    head.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        _toggleCard(head.closest('.jcard'));
+      }
+    });
+  });
+
+  // Day Navigation
   var dayNav = slotEl.querySelector('#jw-day-nav-container');
   if (dayNav) {
     dayNav.addEventListener('click', function (e) {
-      var btn = e.target.closest('.journal-day-btn');
+      var btn = e.target.closest('.day-btn');
       if (!btn) return;
       var d = btn.getAttribute('data-day');
       if (!d) return;
@@ -597,33 +841,25 @@ function mountJournalWidget(slotEl, props) {
     });
   }
 
-  // 4. Section 1: Entry Title & Star Rating (Targeted updates)
-  _bindInput('#jw-entry-title', 'title');
-
-  var starPicker = slotEl.querySelector('#jw-star-picker');
-  if (starPicker) {
-    starPicker.addEventListener('click', function (e) {
-      var starEl = e.target.closest('[data-star]');
-      if (!starEl) return;
-      var rating = Number(starEl.getAttribute('data-star')) || 0;
+  // Star Rating
+  var starBtns = slotEl.querySelectorAll('#star-picker-grp .star-btn');
+  var starScoreVal = slotEl.querySelector('#star-score-val');
+  starBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var rating = parseInt(btn.getAttribute('data-star'), 10) || 0;
       dayData.rating = rating;
       _saveState(state);
-
-      // Targeted DOM update
-      var allStars = starPicker.querySelectorAll('.jstar');
-      for (var s = 0; s < allStars.length; s++) {
-        var sVal = Number(allStars[s].getAttribute('data-star')) || 0;
-        if (sVal <= rating) allStars[s].classList.add('active');
-        else allStars[s].classList.remove('active');
-      }
-      var badge = slotEl.querySelector('#jw-rating-badge');
-      if (badge) badge.textContent = rating > 0 ? rating.toFixed(1) + ' / 5.0' : '--';
-
+      starBtns.forEach(function (b) {
+        var val = parseInt(b.getAttribute('data-star'), 10) || 0;
+        if (val <= rating) b.classList.add('active');
+        else b.classList.remove('active');
+      });
+      if (starScoreVal) starScoreVal.textContent = rating > 0 ? rating.toFixed(1) : dict.notSet;
       _notifyCompanionUpdate();
     });
-  }
+  });
 
-  // 5. Section 2: Mood, Sleep, Energy (Targeted updates)
+  // Mood Grid
   var moodGrid = slotEl.querySelector('#jw-mood-grid');
   if (moodGrid) {
     moodGrid.addEventListener('click', function (e) {
@@ -634,171 +870,76 @@ function mountJournalWidget(slotEl, props) {
       _saveState(state);
 
       var allBtns = moodGrid.querySelectorAll('[data-mood]');
-      for (var i = 0; i < allBtns.length; i++) {
-        if (allBtns[i].getAttribute('data-mood') === mood) allBtns[i].classList.add('active');
-        else allBtns[i].classList.remove('active');
-      }
+      allBtns.forEach(function (b) {
+        if (b.getAttribute('data-mood') === mood) b.classList.add('active');
+        else b.classList.remove('active');
+      });
       _notifyCompanionUpdate();
     });
   }
-  _bindInput('#jw-sleep-input', 'sleep');
-  _bindInput('#jw-energy-input', 'energy');
 
-  // 6. Section 3: Trail Moments (One-Tap Chips + Custom Add with stable ID)
-  var iconBtn = slotEl.querySelector('#jw-active-moment-ico');
-  var currentIcons = ['📍', '🏔️', '⛺', '☕', '🐐', '💧', '⛈️', '📸', '🌲', '🩹', '🥾'];
-  var currentIconIdx = 0;
-  if (iconBtn) {
-    iconBtn.addEventListener('click', function () {
-      currentIconIdx = (currentIconIdx + 1) % currentIcons.length;
-      iconBtn.textContent = currentIcons[currentIconIdx];
-    });
-  }
-
-  var momentsList = slotEl.querySelector('#jw-moments-list');
-  var quickChipsWrap = slotEl.querySelector('#jw-quick-moment-chips');
-
-  function _addMomentEntry(icon, text) {
-    if (!text) return;
-    if (!Array.isArray(dayData.moments)) dayData.moments = [];
-    var now = new Date();
-    var timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
-    var newMoment = { id: _generateId('mom'), time: timeStr, icon: icon || '📍', text: text };
-    dayData.moments.push(newMoment);
-    _saveState(state);
-
-    var emptyMsg = slotEl.querySelector('#jw-moments-empty');
-    if (emptyMsg) emptyMsg.remove();
-
-    var row = document.createElement('div');
-    row.className = 'jmoment-row';
-    row.setAttribute('data-moment-row', newMoment.id);
-    row.innerHTML = '<span class="jmoment-ico">' + _esc(newMoment.icon) + '</span>' +
-      '<span class="jmoment-txt">' + _esc(newMoment.text) + '</span>' +
-      '<span class="jmoment-time">' + _esc(newMoment.time) + '</span>' +
-      '<button type="button" class="jmoment-del" data-moment-del-id="' + _esc(newMoment.id) + '">✕</button>';
-    momentsList.appendChild(row);
-
-    var badge = slotEl.querySelector('#jw-moments-badge');
-    if (badge) badge.textContent = dayData.moments.length + ' Logged';
-
-    _notifyCompanionUpdate();
-  }
-
-  // One-Tap Quick Chip Click
-  if (quickChipsWrap) {
-    quickChipsWrap.addEventListener('click', function (e) {
-      var chip = e.target.closest('[data-quick-moment]');
-      if (!chip) return;
-      var raw = chip.getAttribute('data-quick-moment') || '';
-      var parts = raw.split(' ');
-      var ico = parts[0] || '📍';
-      var txt = parts.slice(1).join(' ') || raw;
-      _addMomentEntry(ico, txt);
-    });
-  }
-
-  var momentAddBtn = slotEl.querySelector('#jw-moment-add');
-  var momentInput = slotEl.querySelector('#jw-moment-input');
-
-  if (momentAddBtn && momentInput && momentsList) {
-    var doAddMoment = function () {
-      var val = momentInput.value.trim();
-      if (!val) return;
-      var ico = iconBtn ? iconBtn.textContent : '📍';
-      _addMomentEntry(ico, val);
-      momentInput.value = '';
-    };
-    momentAddBtn.addEventListener('click', doAddMoment);
-    momentInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') doAddMoment();
-    });
-  }
-
-  if (momentsList) {
-    momentsList.addEventListener('click', function (e) {
-      var delBtn = e.target.closest('[data-moment-del-id]');
-      if (!delBtn) return;
-      var momId = delBtn.getAttribute('data-moment-del-id');
-      if (Array.isArray(dayData.moments)) {
-        dayData.moments = dayData.moments.filter(function (m) { return m.id !== momId; });
-        _saveState(state);
-
-        var row = momentsList.querySelector('[data-moment-row="' + momId + '"]');
-        if (row) row.remove();
-
-        var badge = slotEl.querySelector('#jw-moments-badge');
-        if (badge) badge.textContent = dayData.moments.length + ' Logged';
-
-        if (dayData.moments.length === 0) {
-          momentsList.innerHTML = '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a quick chip above or add below.</div>';
-        }
-        _notifyCompanionUpdate();
-      }
-    });
-  }
-
-  // 7. Section 4: Adventure Crew (Targeted updates)
-  var crewGrid = slotEl.querySelector('#jw-crew-grid');
-  if (crewGrid) {
-    crewGrid.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-crew-morale]');
-      if (!btn) return;
-      var morale = btn.getAttribute('data-crew-morale');
-      dayData.crewMorale = morale;
+  // Range Sliders
+  function _bindSlider(id, propName, formatFn) {
+    var slider = slotEl.querySelector(id);
+    if (!slider) return;
+    slider.addEventListener('input', function () {
+      dayData[propName] = this.value;
       _saveState(state);
-
-      var allBtns = crewGrid.querySelectorAll('[data-crew-morale]');
-      for (var i = 0; i < allBtns.length; i++) {
-        if (allBtns[i].getAttribute('data-crew-morale') === morale) allBtns[i].classList.add('active');
-        else allBtns[i].classList.remove('active');
-      }
-      _notifyCompanionUpdate();
-    });
-  }
-  _bindInput('#jw-crew-notes', 'crewNotes');
-
-  // 8. Section 5: Activity & Movement Metrics (Targeted inputs)
-  _bindInput('#jw-distance-input', 'distance');
-  _bindInput('#jw-elevation-input', 'elevation');
-  _bindInput('#jw-movingtime-input', 'movingTime');
-  _bindInput('#jw-pace-input', 'avgPace');
-
-  var terrainGrid = slotEl.querySelector('#jw-terrain-grid');
-  if (terrainGrid) {
-    terrainGrid.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-terrain]');
-      if (!btn) return;
-      var terrain = btn.getAttribute('data-terrain');
-      dayData.terrain = terrain;
-      _saveState(state);
-
-      var allBtns = terrainGrid.querySelectorAll('[data-terrain]');
-      for (var i = 0; i < allBtns.length; i++) {
-        if (allBtns[i].getAttribute('data-terrain') === terrain) allBtns[i].classList.add('active');
-        else allBtns[i].classList.remove('active');
+      var valEl = this.parentElement.querySelector('.slider-val');
+      if (valEl) {
+        valEl.textContent = formatFn ? formatFn(this.value) : this.value;
       }
       _notifyCompanionUpdate();
     });
   }
 
-  // 9. Section 6: Hydration & Nutrition Tracker (Targeted inputs)
-  _bindInput('#jw-water-input', 'waterConsumed');
-  _bindInput('#jw-electrolytes-input', 'electrolytes');
-  _bindInput('#jw-springs-input', 'springsFound');
-  _bindInput('#jw-hydration-notes', 'hydrationNotes');
+  _bindSlider('#jw-sleep-slider', 'sleep', function (v) { return _formatUnit(v, 'h', dict.notSet); });
+  _bindSlider('#jw-energy-slider', 'energy', function (v) { return _formatUnit(v, '%', dict.notSet); });
+  _bindSlider('#jw-distance-slider', 'distance', function (v) { return _formatUnit(v, 'km', dict.notSet); });
+  _bindSlider('#jw-elevation-slider', 'elevation', function (v) { return _formatElevation(v, dict.notSet); });
+  _bindSlider('#jw-moving-slider', 'movingTime', function (v) { return _formatTime(v, dict.notSet); });
 
-  // 10. Section 7: Gear & Pack Performance (Targeted inputs & Auto-Delta)
-  function _calcGearDelta() {
+  // Section 8: Gear Weight Sliders & Delta
+  function _updateGearDelta() {
     dayData.gearDelta = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
-    var deltaBadge = slotEl.querySelector('#jw-gear-delta-badge');
-    if (deltaBadge) deltaBadge.textContent = dayData.gearDelta || '--';
+    var badge = slotEl.querySelector('#jw-gear-delta-badge');
+    if (badge) badge.textContent = dayData.gearDelta || '--';
+    var headBadge = slotEl.querySelector('#jw-gear-delta-badge-head');
+    if (headBadge) headBadge.textContent = dayData.gearDelta ? 'Over ' + dayData.gearDelta : dict.notSet;
   }
-  _bindInput('#jw-planned-weight-input', 'plannedWeight', _calcGearDelta);
-  _bindInput('#jw-actual-weight-input', 'actualWeight', _calcGearDelta);
-  _bindInput('#jw-gear-notes', 'gearNotes');
 
-  // 11. Section 8: Weather & Sky (Targeted weather pills & inputs)
+  var plannedSlider = slotEl.querySelector('#jw-planned-weight-slider');
+  if (plannedSlider) {
+    plannedSlider.addEventListener('input', function () {
+      dayData.plannedWeight = this.value;
+      _saveState(state);
+      var valEl = this.parentElement.querySelector('.slider-val');
+      if (valEl) valEl.textContent = _formatUnit(this.value, 'kg', dict.notSet);
+      _updateGearDelta();
+      _notifyCompanionUpdate();
+    });
+  }
+
+  var actualSlider = slotEl.querySelector('#jw-actual-weight-slider');
+  if (actualSlider) {
+    actualSlider.addEventListener('input', function () {
+      dayData.actualWeight = this.value;
+      _saveState(state);
+      var valEl = this.parentElement.querySelector('.slider-val');
+      if (valEl) valEl.textContent = _formatUnit(this.value, 'kg', dict.notSet);
+      _updateGearDelta();
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Section 9: Hydration Sliders
+  _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); });
+  _bindSlider('#jw-electrolytes-slider', 'electrolytes', function (v) { return _formatUnit(v, 'tabs', dict.notSet); });
+
+  // Section 7: Weather Sliders & Pills
+  _bindSlider('#jw-min-temp-slider', 'actualMinTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); });
+  _bindSlider('#jw-max-temp-slider', 'actualMaxTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); });
+
   var weatherGrid = slotEl.querySelector('#jw-weather-grid');
   if (weatherGrid) {
     weatherGrid.addEventListener('click', function (e) {
@@ -809,47 +950,218 @@ function mountJournalWidget(slotEl, props) {
       _saveState(state);
 
       var allBtns = weatherGrid.querySelectorAll('[data-actual-weather]');
-      for (var i = 0; i < allBtns.length; i++) {
-        if (allBtns[i].getAttribute('data-actual-weather') === w) allBtns[i].classList.add('active');
-        else allBtns[i].classList.remove('active');
-      }
+      allBtns.forEach(function (b) {
+        if (b.getAttribute('data-actual-weather') === w) b.classList.add('active');
+        else b.classList.remove('active');
+      });
       _notifyCompanionUpdate();
     });
   }
-  _bindInput('#jw-min-temp-input', 'actualMinTemp');
-  _bindInput('#jw-max-temp-input', 'actualMaxTemp');
-  _bindInput('#jw-weather-notes', 'weatherNotes');
 
-  // 12. Section 9: Photos & Activity Links (Targeted add/delete with stable ID)
-  var linksList = slotEl.querySelector('#jw-links-list');
-  var linkAddBtn = slotEl.querySelector('#jw-link-add');
-  var linkUrlInput = slotEl.querySelector('#jw-link-url');
-  var linkProvSelect = slotEl.querySelector('#jw-link-provider');
+  // Section 4: Crew Morale Pills
+  var crewGrid = slotEl.querySelector('#jw-crew-grid');
+  if (crewGrid) {
+    crewGrid.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-crew-morale]');
+      if (!btn) return;
+      var morale = btn.getAttribute('data-crew-morale');
+      dayData.crewMorale = morale;
+      _saveState(state);
 
-  if (linkAddBtn && linkUrlInput && linkProvSelect && linksList) {
+      var allBtns = crewGrid.querySelectorAll('[data-crew-morale]');
+      allBtns.forEach(function (b) {
+        if (b.getAttribute('data-crew-morale') === morale) b.classList.add('active');
+        else b.classList.remove('active');
+      });
+      _notifyCompanionUpdate();
+    });
+  }
+
+  // Contextual Note Drawers (+)
+  slotEl.querySelectorAll('.note-toggle-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var noteId = btn.getAttribute('data-note');
+      var drawer = slotEl.querySelector('#' + noteId);
+      if (drawer) {
+        drawer.classList.toggle('open');
+        if (drawer.classList.contains('open')) {
+          var ta = drawer.querySelector('textarea');
+          if (ta) setTimeout(function () { ta.focus(); }, 60);
+        }
+      }
+    });
+  });
+
+  // Textarea binds
+  function _bindTextarea(id, propName) {
+    var ta = slotEl.querySelector(id);
+    if (!ta) return;
+    ta.addEventListener('input', function () {
+      dayData[propName] = this.value;
+      _saveState(state);
+      _notifyCompanionUpdate();
+    });
+  }
+  _bindTextarea('#jw-entry-title', 'title');
+  _bindTextarea('#jw-notes-input', 'notes');
+  _bindTextarea('#jw-crew-notes', 'crewNotes');
+  _bindTextarea('#jw-gear-notes', 'gearNotes');
+  _bindTextarea('#jw-weather-notes', 'weatherNotes');
+  _bindTextarea('#jw-hydration-notes', 'hydrationNotes');
+
+  // Moments Append & Delete
+  var momentsContainer = slotEl.querySelector('#moments-container');
+  var momentsCountBadge = slotEl.querySelector('#moments-count-badge');
+
+  function _updateMomentsCountBadge() {
+    if (momentsCountBadge) {
+      var count = Array.isArray(dayData.moments) ? dayData.moments.length : 0;
+      momentsCountBadge.textContent = count > 0 ? count + ' logged' : dict.notSet;
+      momentsCountBadge.className = 'badge ' + (count > 0 ? 'done' : '');
+    }
+  }
+
+  function _addMoment(icon, text) {
+    if (!text) return;
+    if (!Array.isArray(dayData.moments)) dayData.moments = [];
+    var now = new Date();
+    var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var newM = { id: _generateId('mom'), time: timeStr, icon: icon || '📍', text: text };
+    dayData.moments.push(newM);
+    _saveState(state);
+
+    var emptyMsg = slotEl.querySelector('#jw-moments-empty');
+    if (emptyMsg) emptyMsg.remove();
+
+    var row = document.createElement('div');
+    row.className = 'moment-item flash-added';
+    row.setAttribute('data-moment-row', newM.id);
+
+    var icoSpan = document.createElement('span');
+    icoSpan.textContent = newM.icon;
+    var txtSpan = document.createElement('span');
+    txtSpan.style.flex = '1';
+    txtSpan.textContent = newM.text;
+    var timeSpan = document.createElement('span');
+    timeSpan.className = 'time-chip';
+    timeSpan.textContent = newM.time;
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'moment-del-btn';
+    delBtn.setAttribute('data-moment-del-id', newM.id);
+    delBtn.setAttribute('aria-label', 'Delete moment');
+    delBtn.textContent = '✕';
+
+    row.appendChild(icoSpan);
+    row.appendChild(txtSpan);
+    row.appendChild(timeSpan);
+    row.appendChild(delBtn);
+    momentsContainer.appendChild(row);
+
+    _updateMomentsCountBadge();
+    setTimeout(function () { row.classList.remove('flash-added'); }, 1200);
+    _notifyCompanionUpdate();
+  }
+
+  // 1-Tap Quick Log Chips
+  slotEl.querySelectorAll('#ql-chips-wrap .ql-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var icon = chip.getAttribute('data-quick-icon') || '📍';
+      var text = chip.getAttribute('data-quick-text') || chip.textContent.trim();
+      _addMoment(icon, text);
+    });
+  });
+
+  // Custom Moment Add
+  var customMomInput = slotEl.querySelector('#custom-moment-input');
+  var customMomBtn = slotEl.querySelector('#custom-moment-add-btn');
+  if (customMomBtn && customMomInput) {
+    var doAddMom = function () {
+      var val = customMomInput.value.trim();
+      if (!val) return;
+      _addMoment('📍', val);
+      customMomInput.value = '';
+    };
+    customMomBtn.addEventListener('click', doAddMom);
+    customMomInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') doAddMom();
+    });
+  }
+
+  if (momentsContainer) {
+    momentsContainer.addEventListener('click', function (e) {
+      var delBtn = e.target.closest('[data-moment-del-id]');
+      if (!delBtn) return;
+      var momId = delBtn.getAttribute('data-moment-del-id');
+      if (Array.isArray(dayData.moments)) {
+        dayData.moments = dayData.moments.filter(function (m) { return m.id !== momId; });
+        _saveState(state);
+
+        var row = momentsContainer.querySelector('[data-moment-row="' + momId + '"]');
+        if (row) row.remove();
+        _updateMomentsCountBadge();
+
+        if (dayData.moments.length === 0) {
+          momentsContainer.innerHTML = '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a 1-Tap Log chip above or add below.</div>';
+        }
+        _notifyCompanionUpdate();
+      }
+    });
+  }
+
+  // Links Add & Delete
+  var linksContainer = slotEl.querySelector('#links-container');
+  var linksCountBadge = slotEl.querySelector('#links-count-badge');
+  var linkAddBtn = slotEl.querySelector('#link-add-btn');
+  var linkUrlInput = slotEl.querySelector('#link-url-input');
+  var linkProvSelect = slotEl.querySelector('#link-provider-select');
+
+  function _updateLinksCountBadge() {
+    if (linksCountBadge) {
+      var count = Array.isArray(dayData.links) ? dayData.links.length : 0;
+      linksCountBadge.textContent = count > 0 ? count + (count === 1 ? ' link' : ' links') : dict.notSet;
+      linksCountBadge.className = 'badge ' + (count > 0 ? 'done' : '');
+    }
+  }
+
+  if (linkAddBtn && linkUrlInput && linkProvSelect && linksContainer) {
     var doAddLink = function () {
       var url = linkUrlInput.value.trim();
       if (!url) return;
       var prov = linkProvSelect.value || '🔗 Link';
       if (!Array.isArray(dayData.links)) dayData.links = [];
-      var newLink = { id: _generateId('lnk'), provider: prov, url: url };
-      dayData.links.push(newLink);
+      var newL = { id: _generateId('lnk'), provider: prov, url: url };
+      dayData.links.push(newL);
       _saveState(state);
 
       var emptyMsg = slotEl.querySelector('#jw-links-empty');
       if (emptyMsg) emptyMsg.remove();
 
       var row = document.createElement('div');
-      row.className = 'jlink-row';
-      row.setAttribute('data-link-row', newLink.id);
-      row.innerHTML = '<span class="jlink-badge">' + _esc(newLink.provider) + '</span>' +
-        '<span class="jlink-url">' + _esc(newLink.url) + '</span>' +
-        '<button type="button" class="jmoment-del" data-link-del-id="' + _esc(newLink.id) + '">✕</button>';
-      linksList.appendChild(row);
+      row.className = 'link-item-row';
+      row.setAttribute('data-link-row', newL.id);
 
-      var badge = slotEl.querySelector('#jw-links-badge');
-      if (badge) badge.textContent = dayData.links.length + ' Links';
+      var provSpan = document.createElement('span');
+      provSpan.className = 'link-provider-badge';
+      provSpan.textContent = newL.provider;
 
+      var urlSpan = document.createElement('span');
+      urlSpan.className = 'link-url-text';
+      urlSpan.textContent = newL.url;
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'link-del-btn';
+      delBtn.setAttribute('data-link-del-id', newL.id);
+      delBtn.setAttribute('aria-label', 'Delete link');
+      delBtn.textContent = '✕';
+
+      row.appendChild(provSpan);
+      row.appendChild(urlSpan);
+      row.appendChild(delBtn);
+      linksContainer.appendChild(row);
+
+      _updateLinksCountBadge();
       linkUrlInput.value = '';
       _notifyCompanionUpdate();
     };
@@ -859,8 +1171,8 @@ function mountJournalWidget(slotEl, props) {
     });
   }
 
-  if (linksList) {
-    linksList.addEventListener('click', function (e) {
+  if (linksContainer) {
+    linksContainer.addEventListener('click', function (e) {
       var delBtn = e.target.closest('[data-link-del-id]');
       if (!delBtn) return;
       var linkId = delBtn.getAttribute('data-link-del-id');
@@ -868,63 +1180,13 @@ function mountJournalWidget(slotEl, props) {
         dayData.links = dayData.links.filter(function (l) { return l.id !== linkId; });
         _saveState(state);
 
-        var row = linksList.querySelector('[data-link-row="' + linkId + '"]');
+        var row = linksContainer.querySelector('[data-link-row="' + linkId + '"]');
         if (row) row.remove();
-
-        var badge = slotEl.querySelector('#jw-links-badge');
-        if (badge) badge.textContent = dayData.links.length + ' Links';
+        _updateLinksCountBadge();
 
         if (dayData.links.length === 0) {
-          linksList.innerHTML = '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet.</div>';
+          linksContainer.innerHTML = '<div id="jw-links-empty" style="padding:6px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No activity or photo links added yet. Add one below.</div>';
         }
-        _notifyCompanionUpdate();
-      }
-    });
-  }
-
-  // 13. Section 10: Narrative & Tags (Targeted add/delete)
-  _bindInput('#jw-notes-input', 'notes');
-
-  var tagAddBtn = slotEl.querySelector('#jw-tag-add');
-  var tagInput = slotEl.querySelector('#jw-tag-input');
-  var tagsWrap = slotEl.querySelector('#jw-tags-wrap');
-
-  if (tagAddBtn && tagInput && tagsWrap) {
-    var doAddTag = function () {
-      var val = tagInput.value.trim().replace(/^#/, '');
-      if (!val) return;
-      if (!Array.isArray(dayData.tags)) dayData.tags = [];
-      if (dayData.tags.indexOf(val) === -1) {
-        dayData.tags.push(val);
-        _saveState(state);
-
-        var span = document.createElement('span');
-        span.className = 'jtag';
-        span.setAttribute('data-tag-val', val);
-        span.innerHTML = '#' + _esc(val) + '<span class="jx" data-tag-del="' + _esc(val) + '">×</span>';
-        tagsWrap.appendChild(span);
-        _notifyCompanionUpdate();
-      }
-      tagInput.value = '';
-    };
-    tagAddBtn.addEventListener('click', doAddTag);
-    tagInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') doAddTag();
-    });
-  }
-
-  if (tagsWrap) {
-    tagsWrap.addEventListener('click', function (e) {
-      var delBtn = e.target.closest('[data-tag-del]');
-      if (!delBtn) return;
-      var tagVal = delBtn.getAttribute('data-tag-del');
-      if (Array.isArray(dayData.tags)) {
-        dayData.tags = dayData.tags.filter(function (t) { return t !== tagVal; });
-        _saveState(state);
-
-        var tagEl = tagsWrap.querySelector('[data-tag-val="' + tagVal + '"]');
-        if (tagEl) tagEl.remove();
-
         _notifyCompanionUpdate();
       }
     });

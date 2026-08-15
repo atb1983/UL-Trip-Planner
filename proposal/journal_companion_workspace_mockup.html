@@ -715,53 +715,92 @@
       top: 24px;
     }
     .companion-body {
-      padding: 20px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
-    .rating-hero {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(168, 85, 247, 0.16));
-      border: 1px solid rgba(6, 182, 212, 0.35);
-      border-radius: var(--radius-lg);
-      padding: 18px;
-      text-align: center;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.25);
+
+    /* Progress & Readiness Gauge */
+    .c-progress-box {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
     }
-    .rating-hero .score {
-      font-family: 'Outfit', sans-serif;
-      font-size: 38px;
-      font-weight: 900;
-      background: linear-gradient(135deg, #38bdf8, #818cf8);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      line-height: 1;
-      margin-bottom: 4px;
-      filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3));
+    .c-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
     }
-    .rating-hero .stars {
-      font-size: 16px;
-      margin: 4px 0;
-      color: #f59e0b;
-      letter-spacing: 2px;
-      filter: drop-shadow(0 2px 4px rgba(245, 158, 11, 0.4));
+    .c-progress-bar-wrap {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
     }
-    .rating-hero .subtitle {
-      font-size: 12px;
+    .c-progress-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #06b6d4, #6366f1, #10b981);
+      transition: width 0.3s ease;
+    }
+
+    /* Chromatic Quick-Jump Section Pills */
+    .c-section-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .c-sec-pill {
+      min-height: 28px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--text-secondary);
-      font-weight: 700;
+      font-size: 10.5px;
+      font-weight: 750;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .c-sec-pill:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .c-sec-pill.done {
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #34d399;
+    }
+    .c-sec-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
 
     .companion-stat-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
     }
     .c-stat-box {
       background: rgba(0, 0, 0, 0.3);
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: var(--radius-md);
-      padding: 10px 12px;
+      padding: 8px 10px;
       backdrop-filter: blur(6px);
       transition: all 0.18s ease;
     }
@@ -770,7 +809,7 @@
       background: rgba(0, 0, 0, 0.4);
     }
     .c-stat-lbl {
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.9px;
@@ -779,37 +818,39 @@
     }
     .c-stat-val {
       font-family: 'Sora', sans-serif;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
       color: var(--text-primary);
     }
     .c-stat-val.accent { color: #38bdf8; }
+    .c-stat-val.green { color: #34d399; }
+    .c-stat-val.amber { color: #fbbf24; }
 
     .notes-preview-wrap {
       background: rgba(0, 0, 0, 0.3);
       border: 1px dashed rgba(255, 255, 255, 0.12);
       border-radius: var(--radius-md);
-      padding: 12px 14px;
-      font-size: 12px;
+      padding: 10px 12px;
+      font-size: 11px;
       color: var(--text-secondary);
       font-style: italic;
-      line-height: 1.45;
+      line-height: 1.4;
     }
 
     .companion-moments-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .c-moment-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 12px;
+      padding: 6px 10px;
       background: rgba(255, 255, 255, 0.035);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 10px;
-      font-size: 12px;
+      border-radius: 8px;
+      font-size: 11px;
       transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .c-moment-row:hover {
@@ -818,39 +859,59 @@
       transform: translateX(3px);
     }
     .c-moment-row .time {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 800;
       color: #38bdf8;
-      background: rgba(56, 189, 248, 0.1);
+      background: rgba(56, 189, 248, 0.12);
       padding: 2px 6px;
       border-radius: 4px;
     }
 
     .btn-focus-cta {
-      width: 100% !important;
-      padding: 12px 16px !important;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 16px;
       border-radius: var(--radius-md);
-      font-size: 12.5px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(56, 189, 248, 0.2));
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #e0f2fe;
+      font-size: 12px;
       font-weight: 800;
       cursor: pointer;
-      font-family: inherit;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      border: none;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(56, 189, 248, 0.22)) !important;
-      border: 1px solid rgba(6, 182, 212, 0.5) !important;
-      color: #e0f2fe !important;
-      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.22);
-      margin: 0 !important;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.2);
     }
     .btn-focus-cta:hover {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(56, 189, 248, 0.3)) !important;
-      border-color: rgba(6, 182, 212, 0.7) !important;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.35), rgba(56, 189, 248, 0.3));
+      border-color: rgba(6, 182, 212, 0.6);
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
+      box-shadow: 0 6px 20px rgba(6, 182, 212, 0.3);
+    }
+    .btn-copy-cta {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+      margin-top: 6px;
+    }
+    .btn-copy-cta:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
     }
   </style>
 </head>
@@ -1213,53 +1274,70 @@
       <div class="card companion-panel" id="side-companion-card">
         <div class="card-header">
           <div class="card-title">
-            <span class="icon">📔</span>
-            <span>Journal Companion</span>
+            <span class="icon">📓</span>
+            <span>Trip Journal Companion</span>
           </div>
-          <span class="mockup-badge" style="font-size: 9px; padding: 3px 8px;">Side Panel</span>
+          <span class="mockup-badge" style="font-size: 9px; padding: 3px 8px;">D0 Active</span>
         </div>
 
         <div class="companion-body">
-          <!-- Rating Hero -->
-          <div class="rating-hero">
-            <div class="score" id="c-hero-score">4.8</div>
-            <div class="stars" id="c-hero-stars">⭐️⭐️⭐️⭐️⭐️</div>
-            <div class="subtitle" id="c-hero-title">Day 0 — Trailhead Prep & Whitney Ridge Ascent</div>
-          </div>
-
-          <!-- Quick Stats Grid -->
-          <div class="companion-stat-grid">
-            <div class="c-stat-box">
-              <div class="c-stat-lbl">Active Day</div>
-              <div class="c-stat-val accent" id="c-active-day">Day 0</div>
+          <!-- Readiness & Completion Gauge -->
+          <div class="c-progress-box">
+            <div class="c-progress-head">
+              <span>Day Readiness</span>
+              <span id="c-progress-pct">67%</span>
             </div>
-            <div class="c-stat-box">
-              <div class="c-stat-lbl">Moments</div>
-              <div class="c-stat-val" id="c-moments-count">3 Logged</div>
-            </div>
-            <div class="c-stat-box">
-              <div class="c-stat-lbl">Sleep</div>
-              <div class="c-stat-val" id="c-sleep-val">7.5h</div>
-            </div>
-            <div class="c-stat-box">
-              <div class="c-stat-lbl">Vibe</div>
-              <div class="c-stat-val" style="color: #38bdf8;" id="c-vibe-val">🤩 Great</div>
+            <div class="c-progress-bar-wrap">
+              <div class="c-progress-bar-fill" id="c-progress-fill" style="width: 67%;"></div>
             </div>
           </div>
 
-          <!-- Latest Note Preview -->
+          <!-- Chromatic Quick-Jump Section Tags -->
           <div>
-            <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px;">
-              Latest Entry Preview
+            <div style="font-size: 9.5px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.7px;">
+              Jump to Canvas Section
             </div>
-            <div class="notes-preview-wrap" id="c-notes-snippet">
-              "Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks..."
+            <div class="c-section-pills">
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-rating')"><span class="c-sec-pill-dot" style="background:#06b6d4;"></span><span>1. Vibe</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-activity')"><span class="c-sec-pill-dot" style="background:#38bdf8;"></span><span>2. Activity</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-moments')"><span class="c-sec-pill-dot" style="background:#6366f1;"></span><span>3. Moments</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill" onclick="jumpToSection('sec-crew')"><span class="c-sec-pill-dot" style="background:#a855f7;"></span><span>4. Crew</span></button>
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-links')"><span class="c-sec-pill-dot" style="background:#ec4899;"></span><span>5. Links</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-story')"><span class="c-sec-pill-dot" style="background:#ef4444;"></span><span>6. Story</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill" onclick="jumpToSection('sec-weather')"><span class="c-sec-pill-dot" style="background:#f97316;"></span><span>7. Weather</span></button>
+              <button type="button" class="c-sec-pill done" onclick="jumpToSection('sec-gear')"><span class="c-sec-pill-dot" style="background:#f59e0b;"></span><span>8. Gear</span><span>✓</span></button>
+              <button type="button" class="c-sec-pill" onclick="jumpToSection('sec-hydration')"><span class="c-sec-pill-dot" style="background:#10b981;"></span><span>9. Hydration</span></button>
+            </div>
+          </div>
+
+          <!-- Quick Stats Synthesis Grid -->
+          <div>
+            <div style="font-size: 9.5px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.7px;">
+              Active Day Synthesis
+            </div>
+            <div class="companion-stat-grid">
+              <div class="c-stat-box">
+                <div class="c-stat-lbl">Rating / Vibe</div>
+                <div class="c-stat-val accent" id="c-vibe-val">4.8 ★ Great</div>
+              </div>
+              <div class="c-stat-box">
+                <div class="c-stat-lbl">Distance & Elev</div>
+                <div class="c-stat-val green" id="c-dist-elev">14.2 km (+1,240m)</div>
+              </div>
+              <div class="c-stat-box">
+                <div class="c-stat-lbl">Pack Delta</div>
+                <div class="c-stat-val amber" id="c-gear-delta">+0.4 kg</div>
+              </div>
+              <div class="c-stat-box">
+                <div class="c-stat-lbl">Hydration</div>
+                <div class="c-stat-val green" id="c-hydration-val">3.2 L (4 tabs)</div>
+              </div>
             </div>
           </div>
 
           <!-- Recent Moments -->
           <div>
-            <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px;">
+            <div style="font-size: 9.5px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.7px;">
               Recent Trail Moments
             </div>
             <div class="companion-moments-list" id="c-moments-list">
@@ -1278,11 +1356,25 @@
             </div>
           </div>
 
-          <!-- Action Button -->
+          <!-- Latest Note Preview -->
+          <div>
+            <div style="font-size: 9.5px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.7px;">
+              Latest Entry Preview
+            </div>
+            <div class="notes-preview-wrap" id="c-notes-snippet">
+              "Perfect clear morning start from Lone Pine. Trail conditions solid, minimal ice on switchbacks..."
+            </div>
+          </div>
+
+          <!-- Companion Action Buttons -->
           <div>
             <button type="button" class="btn-focus-cta" onclick="focusMainCanvasJournal()">
               <span>🔍</span>
               <span>Focus Full Journal on Canvas</span>
+            </button>
+            <button type="button" class="btn-copy-cta" id="btn-copy-summary" onclick="copyDaySummary()">
+              <span>📋</span>
+              <span>Copy Day Log Summary</span>
             </button>
           </div>
         </div>
@@ -1294,6 +1386,34 @@
 
   <!-- Interactive Mockup Logic -->
   <script>
+    function jumpToSection(secId) {
+      var el = document.getElementById(secId);
+      if (el) {
+        if (el.classList.contains('collapsed')) {
+          el.classList.remove('collapsed');
+          var head = el.querySelector('.j-section-head');
+          if (head) head.setAttribute('aria-expanded', 'true');
+        }
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '2px solid var(--accent-cyan)';
+        el.style.boxShadow = '0 0 24px rgba(6, 182, 212, 0.4)';
+        setTimeout(function () {
+          el.style.outline = '';
+          el.style.boxShadow = '';
+        }, 1400);
+      }
+    }
+
+    function copyDaySummary() {
+      var btn = document.getElementById('btn-copy-summary');
+      var text = "📓 Mt Whitney High Route — Day 0 Summary\n• Rating: 4.8 ★ Great\n• Distance: 14.2 km (+1,240m)\n• Pack Weight Delta: +0.4 kg\n• Water: 3.2 L (4 tabs)\n• Moments: 3 logged\n• Notes: Perfect clear morning start from Lone Pine...";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function() {
+          if (btn) btn.innerHTML = '<span>✓</span><span>Summary Copied!</span>';
+          setTimeout(function() { if (btn) btn.innerHTML = '<span>📋</span><span>Copy Day Log Summary</span>'; }, 1800);
+        });
+      }
+    }
     var journalData = {
       activeDay: 'D0',
       days: {

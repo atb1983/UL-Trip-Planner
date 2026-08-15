@@ -1,5 +1,5 @@
 /**
- * JournalFullWidget.tests.js — Side-panel inspector widget tests.
+ * JournalFullWidget.tests.js — Side-panel companion inspector widget tests.
  *
  * Run: node src/views/widgets/JournalFullWidget.tests.js
  */
@@ -44,14 +44,14 @@ function buildMockSlot() {
     _listeners: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); },
+    querySelectorAll(sel) {
+      return [];
+    },
     querySelector(sel) {
-      if (sel === '[data-jf-action="focus-full-journal"]') {
-        return {
-          addEventListener: (type, fn) => { slot._listeners[type] = fn; },
-          click: () => { if (slot._listeners['click']) slot._listeners['click'](); }
-        };
-      }
-      return null;
+      return {
+        addEventListener: (type, fn) => { slot._listeners[sel + ':' + type] = fn; },
+        click: () => { if (slot._listeners[sel + ':click']) slot._listeners[sel + ':click'](); }
+      };
     }
   };
   return slot;
@@ -94,16 +94,18 @@ async function runTests() {
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
-  await tester.group('mount renders side-panel rating hero, stats, and focus CTA', (t) => {
+  await tester.group('mount renders companion inspector with readiness bar, jump tags, stats, and focus CTA', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot);
 
-    t.assert(slot._innerHTML.indexOf('Trip Journal') !== -1, 'renders Trip Journal title');
-    t.assert(slot._innerHTML.indexOf('jf-hero') !== -1, 'renders rating hero');
-    t.assert(slot._innerHTML.indexOf('jf-grid') !== -1, 'renders quick stats grid');
+    t.assert(slot._innerHTML.indexOf('Trip Journal Companion') !== -1, 'renders Trip Journal Companion title');
+    t.assert(slot._innerHTML.indexOf('Day Readiness') !== -1, 'renders readiness progress bar');
+    t.assert(slot._innerHTML.indexOf('jf-section-pills') !== -1, 'renders chromatic quick-jump section tags');
+    t.assert(slot._innerHTML.indexOf('Active Day Synthesis') !== -1, 'renders active day synthesis stats grid');
     t.assert(slot._innerHTML.indexOf('Focus Full Journal on Canvas') !== -1, 'renders Focus CTA button');
+    t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy summary CTA button');
   });
 
   await tester.group('unmount clears the slot', (t) => {
