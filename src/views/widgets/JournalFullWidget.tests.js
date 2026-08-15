@@ -108,6 +108,22 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy summary CTA button');
   });
 
+  await tester.group('mountJournalFull: mode === summary renders read-only summary inspector view', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary' });
+
+    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'renders summary view container');
+    t.assert(slot._innerHTML.indexOf('drawer-hero-card') !== -1, 'renders hero photo card');
+    t.assert(slot._innerHTML.indexOf('jfs-day-pills') !== -1, 'renders day pills');
+    t.assert(slot._innerHTML.indexOf('Morale & Sleep') !== -1, 'renders Morale & Sleep section');
+    t.assert(slot._innerHTML.indexOf('Movement & Trail') !== -1, 'renders Movement & Trail section');
+    t.assert(slot._innerHTML.indexOf('Gear & Pack Delta') !== -1, 'renders Gear & Pack Delta section');
+    t.assert(slot._innerHTML.indexOf('Weather Reality') !== -1, 'renders Weather Reality section');
+    t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy CTA button');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);

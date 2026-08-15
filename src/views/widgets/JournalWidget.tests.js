@@ -125,6 +125,23 @@ async function runTests() {
     t.assert(html.indexOf('sec-9') !== -1, 'renders sec-9 hydration');
   });
 
+  await tester.group('mountJournalWidget: mode === summary renders compact read-only summary card', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'summary' });
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('journal-summary-card') !== -1, 'renders compact summary card');
+    t.assert(html.indexOf('jsc-cover-banner') !== -1, 'renders cover photo banner');
+    t.assert(html.indexOf('jsc-days-row') !== -1, 'renders day pills row');
+    t.assert(html.indexOf('jsc-sparkline-strip') !== -1, 'renders elevation sparkline strip');
+    t.assert(html.indexOf('jsc-highlight-box') !== -1, 'renders highlight quote snippet');
+    t.assert(html.indexOf('jsc-metrics-grid') !== -1, 'renders metrics grid');
+    t.assert(html.indexOf('jsc-cta-link') !== -1, 'renders inspect in panel CTA');
+  });
+
   await tester.group('unmountJournalWidget: clears innerHTML', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);

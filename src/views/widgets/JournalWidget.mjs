@@ -269,17 +269,152 @@ function _esc(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData) {
+  var tripName = state.tripName || (dict.widgetTitle || 'Trail Journal');
+  var tripPhoto = state.tripPhotoUrl || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80';
+  var ratingVal = Number(dayData.rating) || 0;
+  var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+  var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
+  var links = Array.isArray(dayData.links) ? dayData.links : [];
+
+  var dayKeys = Object.keys(state.days || {}).sort();
+  if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
+
+  var daysRowHtml = '<div class="jsc-days-row">';
+  for (var i = 0; i < dayKeys.length; i++) {
+    var k = dayKeys[i];
+    var d = state.days[k] || {};
+    var distStr = _formatNumber(d.distance) != null ? _formatNumber(d.distance).toFixed(1) + 'k' : '--';
+    var isAct = (k === activeDayKey);
+    daysRowHtml += '<button type="button" class="jsc-day-chip ' + (isAct ? 'active' : '') + '" data-jsc-day="' + _esc(k) + '">' +
+      _esc(k) + ' <span class="km">' + _esc(distStr) + (isAct ? ' ★' : '') + '</span>' +
+      '</button>';
+  }
+  daysRowHtml += '</div>';
+
+  var highlightText = dayData.notes || (moments.length > 0 ? moments[moments.length - 1].text : 'Field log summary active. Tap to inspect details in the side panel.');
+  var highlightTime = (moments.length > 0 && moments[moments.length - 1].time) ? moments[moments.length - 1].time : 'Logged';
+
+  var html = '<div class="journal-summary-card" id="jsc-card-root" role="region" aria-label="Trail Journal Summary">' +
+    '<!-- Photo Banner Header -->' +
+    '<div class="jsc-cover-banner" style="background-image:url(\'' + _esc(tripPhoto) + '\');">' +
+      '<div class="jsc-cover-overlay"></div>' +
+      '<div class="jsc-cover-content">' +
+        '<div class="jsc-trip-badge-wrap">' +
+          '<div class="jsc-icon-badge">📓</div>' +
+          '<div class="jsc-banner-titles">' +
+            '<h3>' + _esc(tripName) + '</h3>' +
+            '<p>' + _esc(activeDayKey) + ' · Read-Only Summary</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="jsc-status-pill"><span>★</span><span>Summary Mode</span></div>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Body -->' +
+    '<div class="jsc-body">' +
+      daysRowHtml +
+
+      '<!-- Sparkline Elevation Strip -->' +
+      '<div class="jsc-sparkline-strip">' +
+        '<div class="jsc-sparkline-data">' +
+          '<span class="jsc-spark-label">⛰️ Elevation</span>' +
+          '<span class="jsc-spark-val">' + _esc(_formatElevation(dayData.elevation, '--')) + '</span>' +
+        '</div>' +
+        '<svg class="jsc-svg-chart" viewBox="0 0 200 40" preserveAspectRatio="none">' +
+          '<defs><linearGradient id="jscGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.4"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0"/></linearGradient></defs>' +
+          '<path d="M0,35 Q30,30 60,18 T120,8 T160,22 T200,28 L200,40 L0,40 Z" fill="url(#jscGrad)"/>' +
+          '<path d="M0,35 Q30,30 60,18 T120,8 T160,22 T200,28" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round"/>' +
+          '<circle cx="120" cy="8" r="3.5" fill="#38bdf8" stroke="#fff" stroke-width="1.5"/>' +
+        '</svg>' +
+        '<div class="jsc-sparkline-data" style="text-align:right;">' +
+          '<span class="jsc-spark-label">Rating</span>' +
+          '<span class="jsc-spark-val" style="color:#facc15; font-size:13px;">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '--') + '</span>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- Highlight Snippet Box -->' +
+      '<div class="jsc-highlight-box">' +
+        '<div class="jsc-highlight-meta">' +
+          '<span class="jsc-vibe-badge">🔥 ' + _esc(dayData.mood || 'Trail Vibe') + '</span>' +
+          '<span class="jsc-time">' + _esc(highlightTime) + '</span>' +
+        '</div>' +
+        '<p class="jsc-quote">"' + _esc(highlightText.length > 140 ? highlightText.substring(0, 140) + '…' : highlightText) + '"</p>' +
+      '</div>' +
+
+      '<!-- Key Metrics Grid -->' +
+      '<div class="jsc-metrics-grid">' +
+        '<div class="jsc-metric-card"><div class="jsc-metric-label">📏 Distance</div><div class="jsc-metric-val cyan">' + _esc(_formatUnit(dayData.distance, 'km', '--')) + '</div></div>' +
+        '<div class="jsc-metric-card"><div class="jsc-metric-label">⛰️ Gain</div><div class="jsc-metric-val green">' + _esc(_formatElevation(dayData.elevation, '--')) + '</div></div>' +
+        '<div class="jsc-metric-card"><div class="jsc-metric-label">🎒 Delta</div><div class="jsc-metric-val amber">' + _esc(deltaVal || '--') + '</div></div>' +
+        '<div class="jsc-metric-card"><div class="jsc-metric-label">💧 Water</div><div class="jsc-metric-val">' + _esc(_formatUnit(dayData.waterConsumed, 'L', '--')) + '</div></div>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Footer -->' +
+    '<div class="jsc-footer">' +
+      '<div class="jsc-tags-row">' +
+        '<span class="jsc-mini-tag">📸 ' + links.length + ' Photos</span>' +
+        '<span class="jsc-mini-tag">📍 ' + moments.length + ' Waypoints</span>' +
+      '</div>' +
+      '<div class="jsc-cta-link" data-jsc-action="inspect-panel">' +
+        '<span>Inspect in Panel</span>' +
+        '<span>→</span>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  slotEl.innerHTML = html;
+
+  // Wire Day Chip Clicks
+  var dayBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jsc-day]') : [];
+  for (var db = 0; db < dayBtns.length; db++) {
+    (function(btn) {
+      if (btn && btn.addEventListener) {
+        btn.addEventListener('click', function(e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          var targetDay = btn.getAttribute('data-jsc-day');
+          if (targetDay) {
+            state.activeDay = targetDay;
+            _saveState(state);
+            mountJournalWidget(slotEl, Object.assign({}, props, { activeDay: targetDay }));
+          }
+        });
+      }
+    })(dayBtns[db]);
+  }
+
+  // Wire Card / CTA Click to open Right Inspector in Summary Mode
+  var cardRoot = slotEl.querySelector ? slotEl.querySelector('#jsc-card-root') : null;
+  if (cardRoot && cardRoot.addEventListener) {
+    cardRoot.addEventListener('click', function() {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try {
+          window.globalRightInspector.mountPanel('journal', { mode: 'summary', activeDay: activeDayKey });
+        } catch (_) {}
+      }
+    });
+  }
+}
+
 function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
 
   var dict = _getDict();
   var state = _readState();
-  var activeDayKey = state.activeDay || 'D0';
+  var activeDayKey = props.activeDay || state.activeDay || 'D0';
   if (!state.days[activeDayKey]) {
     state.days[activeDayKey] = _createEmptyDay(activeDayKey);
   }
   var dayData = state.days[activeDayKey];
+
+  // ── Summary / Read-Only Mode ──
+  if (props.mode === 'summary' || props.readOnly === true || props.summary === true) {
+    _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, dayData);
+    return;
+  }
+
   var title = dayData.title || (activeDayKey + ' — Daily Log');
   var ratingVal = Number(dayData.rating) || 0;
 
