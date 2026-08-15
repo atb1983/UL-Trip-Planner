@@ -118,7 +118,20 @@
     }
 
     function _saveVis(state) {
-      try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
+      if (typeof window !== 'undefined' && window.WidgetPersistence && typeof window.WidgetPersistence.save === 'function') {
+        window.WidgetPersistence.save(state);
+      } else {
+        try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
+        try {
+          if (typeof fetch === 'function') {
+            fetch('/api/auth/preferences', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ preferences: { td_widget_visibility: state } })
+            }).catch(function () {});
+          }
+        } catch (_) {}
+      }
     }
 
     function _scrollGalleryToTop(container) {

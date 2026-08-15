@@ -218,4 +218,28 @@ function makeSandbox(store, catalogue) {
   assert(saved[0] === 'slot-stats' && saved[1] === 'slot-forecast', 'canonical order kept in sequence');
 }
 
+// ── 11. save / saveOrder trigger server preferences sync ─────────
+{
+  const store = makeStore();
+  const syncCalls = [];
+  const mockFetch = (url, opts) => {
+    if (url === '/api/auth/preferences' && opts && opts.body) {
+      syncCalls.push(JSON.parse(opts.body).preferences);
+    }
+    return Promise.resolve({ ok: true });
+  };
+  const win = { __WIDGETS_CATALOGUE: [] };
+  const sandbox = { window: win, localStorage: store, fetch: mockFetch, console };
+  vm.createContext(sandbox);
+  vm.runInContext(executable, sandbox);
+
+  win.WidgetPersistence.save({ 'slot-forecast': true });
+  assert(syncCalls.length === 1 && syncCalls[0].td_widget_visibility['slot-forecast'] === true,
+    'save triggers server sync for td_widget_visibility');
+
+  win.WidgetPersistence.saveOrder(['slot-stats', 'slot-forecast']);
+  assert(syncCalls.length === 2 && syncCalls[1].td_widget_order[0] === 'slot-stats',
+    'saveOrder triggers server sync for td_widget_order');
+}
+
 console.log('ids.tests.js: canonical WidgetPersistence adapter contracts passed');

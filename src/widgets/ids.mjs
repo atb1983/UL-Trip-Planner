@@ -98,6 +98,18 @@
       return state;
     }
 
+    function _syncServerPref(payload) {
+      if (typeof fetch === 'function') {
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: payload })
+          }).catch(function () { /* best-effort */ });
+        } catch (_) {}
+      }
+    }
+
     /**
      * Save widget visibility. Only canonical IDs are persisted.
      * Unknown keys in the input are silently dropped.
@@ -111,6 +123,7 @@
         }
       }
       try { localStorage.setItem(VIS_KEY, JSON.stringify(clean)); } catch (_) {}
+      _syncServerPref({ td_widget_visibility: clean });
     }
 
     /** Toggle a single widget on/off and persist. */
@@ -162,10 +175,14 @@
         var out = [];
         for (var i = 0; i < parsed.length; i++) {
           var id = parsed[i];
-          if (CANONICAL_IDS.indexOf(id) >= 0 && out.indexOf(id) === -1) out.push(id);
+          if (CANONICAL_IDS.indexOf(id) >= 0 && cleanOrder(out, id)) out.push(id);
         }
         return out.length ? out : null;
       } catch (_) { return null; }
+    }
+
+    function cleanOrder(arr, id) {
+      return arr.indexOf(id) === -1;
     }
 
     /** Persist a custom widget display order (canonical IDs only). */
@@ -178,6 +195,7 @@
         }
       }
       try { localStorage.setItem(ORDER_KEY, JSON.stringify(clean)); } catch (_) {}
+      _syncServerPref({ td_widget_order: clean });
     }
 
     // ── Expose to window ──────────────────────────────────────────

@@ -63,6 +63,20 @@
       try { storage.setItem(key, JSON.stringify(value)); } catch (_) {}
     }
 
+    // ── server sync helper ───────────────────────────────────────────────
+    var fetchFn = opts.fetch || (typeof fetch === 'function' ? fetch : null);
+    function _syncServer(payload) {
+      if (typeof fetchFn === 'function') {
+        try {
+          fetchFn('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: payload })
+          }).catch(function () {});
+        } catch (_) {}
+      }
+    }
+
     // ── unit (weight) ────────────────────────────────────────────────────
 
     /** @returns {'g' | 'oz'} */
@@ -81,6 +95,7 @@
         agmStorage.setWeightUnit(unit);
       }
       _setItem('pref_unit', unit);
+      _syncServer({ pref_unit: unit });
     }
 
     // ── locale ───────────────────────────────────────────────────────────
@@ -93,7 +108,9 @@
 
     /** @param {'en' | 'es'} locale */
     function setLocale(locale) {
-      _setItem('td_locale', locale === 'es' ? 'es' : 'en');
+      var safeLocale = locale === 'es' ? 'es' : 'en';
+      _setItem('td_locale', safeLocale);
+      _syncServer({ td_locale: safeLocale });
     }
 
     // ── activities ───────────────────────────────────────────────────────
@@ -118,7 +135,11 @@
      * @param {boolean} enabled
      */
     function setActivity(label, enabled) {
-      _setItem('activity_' + label, enabled ? 'true' : 'false');
+      var val = enabled ? 'true' : 'false';
+      _setItem('activity_' + label, val);
+      var p = {};
+      p['activity_' + label] = val;
+      _syncServer(p);
     }
 
     /** @returns {boolean} */
@@ -144,6 +165,7 @@
       var prefs = getNotificationPrefs();
       prefs[key] = !!value;
       _setJSON('pref_notifications', prefs);
+      _syncServer({ pref_notifications: prefs });
     }
 
     // ── plugin state ─────────────────────────────────────────────────────
@@ -155,7 +177,11 @@
 
     /** @param {string} pluginId @param {boolean} enabled */
     function setPluginState(pluginId, enabled) {
-      _setItem('plugin_' + pluginId, enabled ? 'true' : 'false');
+      var val = enabled ? 'true' : 'false';
+      _setItem('plugin_' + pluginId, val);
+      var p = {};
+      p['plugin_' + pluginId] = val;
+      _syncServer(p);
     }
 
     // ── inspiration sources ──────────────────────────────────────────────
@@ -167,7 +193,11 @@
 
     /** @param {string} key @param {boolean} enabled */
     function setInspirationSource(key, enabled) {
-      _setItem('insp_' + key, enabled ? 'true' : 'false');
+      var val = enabled ? 'true' : 'false';
+      _setItem('insp_' + key, val);
+      var p = {};
+      p['insp_' + key] = val;
+      _syncServer(p);
     }
 
     // ── user tier ────────────────────────────────────────────────────────

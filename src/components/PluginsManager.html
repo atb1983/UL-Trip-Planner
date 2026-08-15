@@ -130,23 +130,51 @@
       .then(data => {
         if (data.preferences) {
           Object.keys(data.preferences).forEach(key => {
-            localStorage.setItem(key, data.preferences[key]);
+            const val = data.preferences[key];
+            const strVal = typeof val === 'object' && val !== null ? JSON.stringify(val) : String(val);
+            localStorage.setItem(key, strVal);
           });
+          if (data.preferences.pref_unit) {
+            try {
+              if (typeof Storage !== 'undefined' && Storage.agm && typeof Storage.agm.setWeightUnit === 'function') {
+                Storage.agm.setWeightUnit(data.preferences.pref_unit);
+              }
+              if (typeof window.globalSetWeightUnit === 'function') {
+                window.globalSetWeightUnit(data.preferences.pref_unit);
+              }
+            } catch (_) {}
+          }
           if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-          // The home location was restored into localStorage directly above.
-          // Same-tab writes do NOT fire the native `storage` event, so the
-          // in-memory GlobalLocationStore cache (loaded at module parse,
-          // before this fetch resolves) would stay stale and reactive
-          // surfaces (topbar pill, SetLocationPanel, widgets) would keep
-          // showing "no home location". Announce the restore on the shared
-          // bus so consumers re-read storage immediately.
+          if (data.preferences.td_locale && typeof window.globalReapplyI18n === 'function') {
+            try { window.globalReapplyI18n(); } catch (_) {}
+          }
+          // The home location and widget layout were restored into localStorage directly above.
+          // Same-tab writes do NOT fire the native `storage` event, so announce the restore on
+          // the shared bus and arrange the dashboard.
           try {
             if (typeof window !== 'undefined' && window.globalAppEventBus
-              && typeof window.globalAppEventBus.emit === 'function'
-              && (localStorage.getItem('user_location_coords') || localStorage.getItem('td_home_location'))) {
-              window.globalAppEventBus.emit('location:changed', {});
+              && typeof window.globalAppEventBus.emit === 'function') {
+              if (localStorage.getItem('user_location_coords') || localStorage.getItem('td_home_location')) {
+                window.globalAppEventBus.emit('location:changed', {});
+              }
+              if (data.preferences.td_widget_visibility || data.preferences.td_widget_order) {
+                window.globalAppEventBus.emit('widgets:visibility-changed', {});
+              }
             }
           } catch (_) { /* best-effort */ }
+          if (typeof window.globalArrangeDashboardWidgets === 'function' &&
+              (data.preferences.td_widget_visibility || data.preferences.td_widget_order)) {
+            try { window.globalArrangeDashboardWidgets(); } catch (_) {}
+          }
+          if (data.preferences.has_seen_welcome_message === 'true' || data.preferences.has_seen_welcome_message === true) {
+            localStorage.setItem('has_seen_welcome_message', 'true');
+            if (typeof window.getWelcomeSeenKey === 'function') {
+              try { localStorage.setItem(window.getWelcomeSeenKey(), 'true'); } catch (_) {}
+            }
+          }
+          if (typeof window.globalRefreshSidebarBadges === 'function') {
+            try { window.globalRefreshSidebarBadges(); } catch (_) {}
+          }
         }
       })
       .catch(err => console.error("Failed to sync preferences:", err));

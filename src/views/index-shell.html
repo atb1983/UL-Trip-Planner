@@ -1150,6 +1150,15 @@
       const current = tdGetLocale();
       const next = current === 'es' ? 'en' : 'es';
       try { localStorage.setItem('td_locale', next); } catch (_) { /* localStorage may be unavailable */ }
+      try {
+        if (typeof fetch === 'function') {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: { td_locale: next } })
+          }).catch(function () {});
+        }
+      } catch (_) {}
       window.globalReapplyI18n();
     });
   </script>

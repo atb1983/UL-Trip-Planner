@@ -23,6 +23,15 @@ function _langGetCurrent() {
 
 function _langApply(localeId) {
   try { localStorage.setItem('td_locale', localeId); } catch (_) {}
+  try {
+    if (typeof fetch === 'function') {
+      fetch('/api/auth/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { td_locale: localeId } })
+      }).catch(function () {});
+    }
+  } catch (_) {}
   if (typeof window.globalReapplyI18n === 'function') {
     window.globalReapplyI18n();
   }

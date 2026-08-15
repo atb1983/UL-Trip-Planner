@@ -45,6 +45,15 @@ function _unitsApply(unit) {
     localStorage.setItem('pref_unit', value);
   } catch (_) { /* storage can be unavailable in private mode */ }
   try {
+    if (typeof fetch === 'function') {
+      fetch('/api/auth/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { pref_unit: value } })
+      }).catch(function () {});
+    }
+  } catch (_) {}
+  try {
     if (typeof Storage !== 'undefined' && Storage.agm && typeof Storage.agm.setWeightUnit === 'function') {
       Storage.agm.setWeightUnit(value);
     }

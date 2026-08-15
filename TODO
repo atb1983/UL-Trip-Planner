@@ -1,47 +1,60 @@
-- [x] active trip´s hero , we need a badge that tell us if the user is in preparation/active/finish. and if it´s active we need to show the counter of how many days/hour/minutes .  if the trip is in the future, we need to say how many days/hour/minutes  until then
+Active trip 
+  - if we are on the trail step 
+      don´t show the Trip Map Preview right panel 
 
-- [x] below the depart with have start trip button. show it always and allow the user to start the trip at any point, if there are some steps that hasn´t done yet, we need a summary of those and the user needs jsut to confirm that it is ok to start.   ie. weather hasn´t been confirm yet, or pack wasn´t packed etc, or the trip starts tomorrow but the user wnats to start it right away etc.
-
-- [x] depart and trail´s steps should have a different tint. not just green
-- [x] summary should have a different one too.
-
-- [x] Widget gallery empty state horizontally centred
-- [x] Widget gallery search clear button
-- [x] Widget gallery table view collapse/expand, header width, column names, sortable 
-
-- [x] Gear closet empty widget mode: remove add/import/defaults buttons
-
-- [x] Gear closet show open closet button
-
-- [x] inspiration widget error: vertical layout + reason detail (no-location / no-api / generic)
-
-- [x] ElevationProfileFull condensed panel title renamed to "Elevation Profile"
-
-- [x] Discovery condensed home-prompt "Set location" button fixed width (no longer full-width)
-
-- [x] Saved routes: empty state fixed (no home-prompt button, correct description)
-
-
-- [x] Saved routes map shows "Map preview not available" instead of blank
-
-- [x] Fullscreen toggle hidden when back button is visible
-
-- [x] Everything Else section has badge counter
-
-- [x] Today button canonical (ov-open-link is the established ActiveTripView pattern)
-
-
-- [x] Trip Timer widget: real remaining/elapsed/duration instead of dummy data
+  - <div class="hr-ring" id="at-ov-score" role="img" aria-label="Mission score 95 of 100" title="Mission score 95 of 100" data-hr-ring="1"><svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7"></circle><circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" id="at-ov-score-fill" class="hr-fill" transform="rotate(-90 50 50)" style="stroke-dashoffset: 12.5664px; stroke: rgb(16, 185, 129);"></circle></svg><div class="hr-num" id="at-ov-score-num" data-bind="at-ov-score-value">95<span class="hr-total">/100</span></div><div class="hr-label">Mission Score</div></div> use the simpler version  withput text (it needs tooltip)
 
 
 
+this should show under the DEPART step. it should dhow a warning icon if weather or gear is not confimred /packed 
+    <div class="ha-deploy-row">
+      <button type="button" class="deploy-btn pre-deploy review" id="at-deploy-btn" aria-label="Start trip with 2 incomplete steps" style="grid-column: 1;" data-wired-deploy="">
+      <span class="deploy-icon" aria-hidden="true">⚠️</span>
+      <span class="deploy-label">START TRIP</span>
+    </button>
+  </div>
 
-- [x] Gear Pack widget shows main categories even with no items
+by default, the evverything else´s section ´s widgets should be set as collapsed (mini mode). (focus section´s widgets are expanded by default). when changing mission step (weather-> gear, depart ... etc should apply this rule)
+ 
 
-- [x] Score ring made canonical without /100 text
+ don´t allow to start the trip multiple times
 
-- [x] Subtitle phrase pool expanded (7 phrases per time bucket)
+<div class="ha-step done rm-confirmed" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
+      <span class="ha-si">🚀</span>
+      <span class="ha-sl">Depart</span>
+      <span class="ha-sb rm-pop" data-bind="rm-step-badge-start">✓</span>
+    </div> 
 
-- [x] Weather unavailable: hero weather card hidden instead of showing fake data
+s
+  Weather step 
+    - on the focus section , we need to show the forecast widget
+    - everything else, we need the Active Trip widget, Trail Tips
 
-- [x] Gear Pack forecast collapse/expand removed (always expanded)
+
+
+- if finish trip , we need to move the user to the summary  scenario, we activate teh left´s sidebar related to summary and the right panel with the summary,  and perhpas instead of "<button type="button" class="deploy-btn complete" id="at-deploy-btn" aria-label="View trip summary" style="grid-column: 9;" data-wired-deploy="">
+      <span class="deploy-icon" aria-hidden="true">📄</span>
+      <span class="deploy-label">VIEW SUMMARY</span>
+    </button>" we could say go back to hte DAshboard.  
+
+- this widget Today´s plan ´s button aren´t cannonical. 
+
+
+- id="at-hero-timer" move it to the right of class="ha-state-badge complete" and remove ha-timer-sub".  the "ha-state-badge .
+
+
+  trip desinger
+
+   - Trip Map Preview shows the map but when I click on it , on the full version, it shows a blank map (black and no errors)
+
+ - Briefing dont´show dummy data, unless we wcannot get some info due to api keys. (use the demo/api key strategy)
+
+
+
+- dashboard
+
+  - id="hist-cat-chips" and class="hist-card trip-item-clickable" is showing on the condesed version of the history right panel
+  - trip detail is very simple, we need to be able to show all the info available of the trip. including gear packed, journal etc.
+
+
+
