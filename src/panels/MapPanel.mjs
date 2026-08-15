@@ -1034,6 +1034,11 @@
           if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
             window.mapLeaflet.switchBaseLayer(_activeTile);
           }
+          if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
+            setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 50);
+            setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
+            setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 450);
+          }
           // Draw waypoint markers for a loaded route — the inline map is
           // initialized async, so markers must be placed here (after the
           // map exists) for both condensed + full views.
@@ -2358,6 +2363,12 @@
         try { window.MapService.close(); } catch (_) {}
       }
       mount(slotEl, props);
+    },
+    onModeChange: function () {
+      if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
+        setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 100);
+        setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 300);
+      }
     },
     getContent: function (props) {
       // Keep the modal fallback consistent with mounted panels: Favourite

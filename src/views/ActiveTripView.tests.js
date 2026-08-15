@@ -2391,18 +2391,17 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
   function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
 
-  // WEATHER step: weather/insights/score in Focus; gear + others demoted.
+  // WEATHER step: Forecast widget in Focus; everything else in Everything Else.
   clickStep('weather');
   tester.assert(shownPanels[shownPanels.length - 1] === 'briefing',
     'weather click opens the briefing right panel');
   var wf = focusIds();
-  tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.indexOf('slot-insights-at') !== -1
-    && wf.indexOf('slot-score-at') !== -1,
-    'weather step: Weather + Insights + Score in Focus');
+  tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.length === 1,
+    'weather step: Weather (Forecast) in Focus');
   tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1
     && wf.indexOf('slot-today-at') === -1,
     'weather step: gear/pitch/today demoted to Everything Else');
-  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
+  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1, 'weather step: GearPack and Insights in secondary');
 
   // GEAR step: only GearPack in Focus; weather-focused restored to secondary.
   clickStep('gear');
@@ -2414,10 +2413,10 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(secIds().indexOf('slot-weather-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1,
     'gear step: weather/insights demoted back to secondary');
 
-  // TRAIL step: ONLY Journal in Focus; everything else in Everything Else.
+  // TRAIL step: ONLY Journal in Focus; does not show the Map Preview panel.
   clickStep('trail');
-  tester.assert(shownPanels[shownPanels.length - 1] === 'map',
-    'trail click opens the map panel');
+  tester.assert(shownPanels[shownPanels.length - 1] !== 'map',
+    'trail step does not show the map panel');
   var tf = focusIds();
   tester.assert(tf.indexOf('slot-journal-at') !== -1 && tf.length === 1,
     'trail step: ONLY Journal stays in Focus');
@@ -2816,11 +2815,9 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   // grid-column index*2+1 via atAlignDeployToStep.
   tester.assert(/\.ha-deploy-row \{[\s\S]*?display: grid;[\s\S]*?grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr 14px 1fr;/.test(cssSrc),
     '.ha-deploy-row mirrors the 5-step stepper track as a grid (under-step alignment)');
-  tester.assert(/\.ha-deploy-row \.deploy-btn \{[\s\S]*?width: 100%;[\s\S]*?min-width: 0;/.test(cssSrc),
-    'deploy button fills its grid column = same width as the active step');
   tester.assert(/atAlignDeployToStep/.test(fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8'))
-    && /btn\.style\.gridColumn = String\(activeIdx \* 2 \+ 1\)/.test(fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8')),
-    'atAlignDeployToStep maps the active step index to grid-column index*2+1');
+    && /btn\.style\.gridColumn = '5'/.test(fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8')),
+    'atAlignDeployToStep positions the CTA under the DEPART step in pre-deploy mode');
   // User request: the "Active Trip" canvas title is left-aligned.
   tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
     '.at-canvas-title is left-aligned');

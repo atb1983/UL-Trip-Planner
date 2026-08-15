@@ -140,6 +140,7 @@ var AT_HERO_TEMPLATE = `
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
     <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
     <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
+    <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
     <div class="ha-spacer"></div>
     <!-- Rich weather block (mockup .trip-weather port): condition icon +
          hi/lo temps + summary line + warning chips. Hydrated by
@@ -152,8 +153,6 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
-    <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
-    <span class="ha-timer-sub" data-bind="at-hero-timer-sub">Loading…</span>
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
          Designer hero — shared SVG + dashoffset). Score-driven color is
          applied inline by atHydrateOverview. -->
@@ -1333,7 +1332,7 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // re-parenting the slot elements; moving a mounted slot carries its widget
 // DOM, so step transitions need no re-mount.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-weather-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-weather-at'],
   'gear': ['slot-gearpack-at'],
   'start': ['slot-today-at', 'slot-pitch-at', 'slot-hydration-at', 'slot-score-at'],
   'trail': ['slot-journal-at'],
@@ -1903,14 +1902,17 @@ function atAlignDeployToStep(canvas) {
   var btn = canvas.querySelector('#at-deploy-btn');
   // style guard: test sandbox stubs have no .style (real DOM always does).
   if (!btn || !btn.style) return;
-  var stepper = canvas.querySelector('#at-rm-stepper');
-  if (!stepper) return;
-  var steps = stepper.querySelectorAll('.ha-step[data-rm-step]');
-  var activeIdx = 0;
-  for (var i = 0; i < steps.length; i++) {
-    if (steps[i].classList && steps[i].classList.contains('active')) { activeIdx = i; break; }
+  var state = atDeriveTripState();
+  if (state === 'pre-deploy') {
+    // Under the DEPART step (index 2 -> column 5: 2*2+1)
+    btn.style.gridColumn = '5';
+  } else if (state === 'active') {
+    // Under the TRAIL step (index 3 -> column 7: 3*2+1)
+    btn.style.gridColumn = '7';
+  } else {
+    // Under the SUMMARY step (index 4 -> column 9: 4*2+1)
+    btn.style.gridColumn = '9';
   }
-  btn.style.gridColumn = String(activeIdx * 2 + 1);
 }
 
 // ── Mission stepper: wire rm-step click handlers ────────────────────
@@ -2029,6 +2031,10 @@ function atWireStepper(canvas) {
         if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
       } else if (step === 'start') {
         var st = atDeriveTripState();
+        if (st === 'active' || st === 'complete') {
+          // Trip already started! Don't allow starting multiple times.
+          return;
+        }
         var cs = tdTripConfirmState || atLoadConfirmState();
         var wxConfirmed = cs && cs.weatherConfirmed;
         var gearDone = cs && cs.packedComplete;
@@ -2068,7 +2074,10 @@ function atWireStepper(canvas) {
           launchTrip();
         }
       } else if (step === 'trail') {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
+        // Trail step: on the trail step, do not show the Trip Map Preview right panel
+        if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.close === 'function') {
+          try { window.globalRightInspector.close(); } catch (_) {}
+        }
       } else if (step === 'summary') {
         if (typeof window.globalHandleDebriefStep === 'function') {
           window.globalHandleDebriefStep();
@@ -2121,9 +2130,9 @@ function atHydrateDeployBtn(canvas) {
     btn.setAttribute('aria-label', 'Finish the trip');
   } else if (state === 'complete') {
     btn.classList.add('complete');
-    if (label) label.textContent = 'VIEW SUMMARY';
-    if (iconEl) iconEl.textContent = '\uD83D\uDCC4';
-    btn.setAttribute('aria-label', 'View trip summary');
+    if (label) label.textContent = 'BACK TO DASHBOARD';
+    if (iconEl) iconEl.textContent = '🏠';
+    btn.setAttribute('aria-label', 'Go back to Dashboard');
   } else {
     // pre-deploy: always show START TRIP.
     btn.classList.add('pre-deploy');
@@ -2153,12 +2162,17 @@ function atWireDeployBtn(canvas) {
     var cs = tdTripConfirmState || atLoadConfirmState();
     if (state === 'active') {
       // Active → finish trip (require confirmation).
+      var _completeTrip = function () {
+        if (typeof window.globalFinishMission === 'function') {
+          try { window.globalFinishMission(); } catch (_) {}
+        }
+        try {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+          if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep();
+          if (typeof atApplyStepWidgetLayout === 'function') atApplyStepWidgetLayout(canvas, 'summary');
+        } catch (_) {}
+      };
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        var _completeTrip = function () {
-          if (typeof window.globalFinishMission === 'function') {
-            try { window.globalFinishMission(); } catch (_) {}
-          }
-        };
         window.globalShowDeleteConfirmModal({
           title: 'Complete Trip',
           message: 'Mark this trip as complete? You can review your trip log afterward.',
@@ -2167,13 +2181,13 @@ function atWireDeployBtn(canvas) {
         });
         return;
       }
-      if (typeof window.globalFinishMission === 'function') {
-        try { window.globalFinishMission(); } catch (_) {}
-      }
+      _completeTrip();
     } else if (state === 'complete') {
-      // Complete → just re-hydrate (open summary).
-      if (typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('Summary', 'Trip summary ready — export coming soon.'); } catch (_) {}
+      // Complete → go back to the Dashboard
+      if (typeof window.globalSwitchShellMode === 'function') {
+        try { window.globalSwitchShellMode('dashboard'); } catch (_) {}
+      } else if (typeof window.globalChangeStep === 'function') {
+        try { window.globalChangeStep(0); } catch (_) {}
       }
     } else {
       // Pre-deploy: if steps are incomplete, show a confirmation modal

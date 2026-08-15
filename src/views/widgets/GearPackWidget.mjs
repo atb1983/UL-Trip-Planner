@@ -977,7 +977,7 @@
       });
     }
 
-    // 5. Thermal Gloves / Mitts (Mandatory for sub-freezing / winter temps <= 3°C)
+    // 5. Thermal Gloves / Mitts (Mandatory for sub-freezing / winter temps at or below 3°C)
     if (!hasGloves && tempLow != null && tempLow <= 3) {
       missing.push({
         _name: 'Thermal Gloves / Wind Mitts',
@@ -990,7 +990,7 @@
       });
     }
 
-    // 6. Warm Beanie / Thermal Hat (Mandatory if cold <= 5°C)
+    // 6. Warm Beanie / Thermal Hat (Mandatory if cold at or below 5°C)
     if (!hasBeanie && isCold) {
       missing.push({
         _name: 'Warm Beanie / Thermal Toque',
@@ -1003,7 +1003,7 @@
       });
     }
 
-    // 7. Insulation Layer (Puffy / Down Jacket - Mandatory if <= 5°C or daytime <= 14°C)
+    // 7. Insulation Layer (Puffy / Down Jacket - Mandatory if at or below 5°C or daytime at or below 14°C)
     if (!hasInsulation && (isCold || (tempHigh != null && tempHigh <= 14))) {
       missing.push({
         _name: 'Insulation Layer (Puffy / Down Jacket)',
