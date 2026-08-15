@@ -1,393 +1,289 @@
 /**
- * JournalService: trip-logging, narrative generation, and external
- * media integrations (Wikipedia / Unsplash).
+ * JournalService.mjs — Shared state, validation, and storage schema for Trip Journal.
+ * =================================================================================
  *
- * Phase 21c ESM migration — single named export. Bare-identifier reads
- * (TripLogsRepository, globalThis.db, HtmlService) stay on the classic
- * shape for those we still need the shim's HtmlService to bridge.
- *
- * Phase 24 — searchWikipedia / searchUnsplash migrated off
- * server/gas-shim.js entirely:
- *   * UrlFetchApp.fetch → Utils/Net.mjs#httpFetch (sync surface
- *     preserved, so the call sites below don't churn).
- *   * PropertiesService.getScriptProperties().getProperty(...) →
- *     Utils/EnvKey.mjs#getApiKey (per-user key override semantics
- *     match the shim's old getProperty() exactly).
- *
- * generateSocialShareHtml() still uses HtmlService — that surface
- * is retained on globalThis until Phase 1E/1F retires
- * server.js renderTemplate's scriptlet-VM evaluator. See
- * server/migration-plans/renderTemplate-scriptlet-VM.md.
+ * Provides:
+ *   - Versioned localStorage persistence ('td_active_trip_journal', schema v1)
+ *   - Migration from legacy schema formats
+ *   - Clean default day state (no fake hardcoded numbers)
+ *   - Metric parsing and validation helpers
+ *   - Stable ID generation for timeline moments and external links
  */
-import { getApiKey } from '../../Utils/EnvKey.mjs';
-import { httpFetch } from '../../Utils/Net.mjs';
-import { WikiService } from './WikiService.mjs';
-// PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md:
-// server/gas-shim.js was retired, so `HtmlService.createTemplateFromFile`
-// is gone. We call `renderTemplate` from server/legacy/render-template.mjs
-// directly — pass the SocialShareCard templateVars through it.
-// ESM-to-ESM import (post-Phase-8b ship-blocker: .js mirror retired + -string suffix dropped):
-// server/legacy/render-template.mjs is pure ESM (no top-level await). server.js's
-// `require('./legacy/render-template.mjs')` at the top of its
-// synchronous boot works because Node 22.12+ added stable `require(esm)`
-// interop for synchronous .mjs modules; the leading require is valid at
-// top-level sync boot. Our ESM `import { renderTemplate } from './server/
-// legacy/render-template.mjs'` here reads the same `export { renderTemplate }`
-// binding Node set up at ESM-load time.
-//
-// PR-R1.4: the evaluator moved under server/legacy/ (temporary
-// compatibility boundary) and now runs a deny-list expression guard.
-//
-// Load-bearing detail: the explicit `.mjs` extension on BOTH the require
-// (server.js) and the import (here) is required — CJS `require` does NOT
-// auto-resolve `.mjs` files without Node 22.12+'s `require(esm)`, and
-// ESM `import` always requires the extension. Don't strip the `.mjs` in
-// future refactors without updating this rationale.
-//
-// Migration history: ARCHITECTURE.md §10 row 8b + `git log --follow --
-// server/legacy/render-template.mjs`.
-import { renderTemplate } from '../../server/legacy/render-template.mjs';
+
+'use strict';
+
+var STORAGE_KEY = 'td_active_trip_journal';
+var CURRENT_SCHEMA_VERSION = 1;
 
 /**
- * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
+ * Generates a unique stable ID.
+ * @param {string} prefix
+ * @returns {string}
  */
-export const JournalService = {
-  // Lazy-loaded repository instance
-  _tripLogsRepo: null,
+function generateId(prefix) {
+  prefix = prefix || 'id';
+  return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
+}
 
-  _getTripLogsRepository() {
-    if (!this._tripLogsRepo) {
-      this._tripLogsRepo = new TripLogsRepository();
+/**
+ * Creates an empty, clean day data structure.
+ * @param {string} dayKey - e.g. 'D0', 'D1'
+ * @param {string} [title] - Optional title
+ * @returns {object}
+ */
+function createEmptyDay(dayKey, title) {
+  dayKey = dayKey || 'D0';
+  return {
+    title: title || '',
+    rating: 0,
+    mood: '',
+    sleep: '',
+    energy: '',
+    crewMorale: '',
+    crewNotes: '',
+    distance: '',
+    elevation: '',
+    movingTime: '',
+    avgPace: '',
+    terrain: '',
+    waterConsumed: '',
+    electrolytes: '',
+    springsFound: '',
+    hydrationNotes: '',
+    plannedWeight: '',
+    actualWeight: '',
+    gearDelta: '',
+    gearNotes: '',
+    predictedCondition: '',
+    predictedMinTemp: '',
+    predictedMaxTemp: '',
+    actualCondition: '',
+    actualMinTemp: '',
+    actualMaxTemp: '',
+    weatherNotes: '',
+    links: [],
+    notes: '',
+    tags: [],
+    moments: []
+  };
+}
+
+/**
+ * Migrates older journal storage schemas to current schema v1.
+ * @param {object} raw
+ * @returns {object}
+ */
+function migrateJournalState(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      version: CURRENT_SCHEMA_VERSION,
+      activeDay: 'D0',
+      days: { D0: createEmptyDay('D0') }
+    };
+  }
+
+  var days = {};
+  var rawDays = raw.days || {};
+  var dayKeys = Object.keys(rawDays);
+  if (dayKeys.length === 0) {
+    dayKeys = ['D0'];
+    rawDays.D0 = {};
+  }
+
+  for (var i = 0; i < dayKeys.length; i++) {
+    var k = dayKeys[i];
+    var src = rawDays[k] || {};
+    var empty = createEmptyDay(k, src.title || '');
+
+    // Migrate fields & legacy names
+    empty.title = typeof src.title === 'string' ? src.title : '';
+    empty.rating = typeof src.rating === 'number' ? src.rating : (parseFloat(src.rating) || 0);
+    empty.mood = src.mood || '';
+    empty.sleep = src.sleep || '';
+    empty.energy = src.energy || '';
+    empty.crewMorale = src.crewMorale || '';
+    empty.crewNotes = src.crewNotes || '';
+    empty.distance = src.distance || '';
+    empty.elevation = src.elevation || '';
+    empty.movingTime = src.movingTime || '';
+    empty.avgPace = src.avgPace || '';
+    empty.terrain = src.terrain || '';
+    empty.waterConsumed = src.waterConsumed || '';
+    empty.electrolytes = src.electrolytes || '';
+    empty.springsFound = src.springsFound || '';
+    empty.hydrationNotes = src.hydrationNotes || '';
+    empty.plannedWeight = src.plannedWeight || '';
+    empty.actualWeight = src.actualWeight || '';
+    empty.gearDelta = src.gearDelta || '';
+    empty.gearNotes = src.gearNotes || '';
+
+    // Weather migration
+    empty.predictedCondition = src.predictedCondition || '';
+    empty.predictedMinTemp = src.predictedMinTemp || '';
+    empty.predictedMaxTemp = src.predictedMaxTemp || '';
+    empty.actualCondition = src.actualCondition || src.weatherCondition || '';
+    empty.actualMinTemp = src.actualMinTemp || '';
+    empty.actualMaxTemp = src.actualMaxTemp || '';
+    empty.weatherNotes = src.weatherNotes || '';
+
+    // Arrays with stable IDs
+    empty.notes = src.notes || '';
+    empty.tags = Array.isArray(src.tags) ? src.tags.slice() : [];
+
+    empty.moments = [];
+    if (Array.isArray(src.moments)) {
+      for (var m = 0; m < src.moments.length; m++) {
+        var mom = src.moments[m];
+        if (mom && typeof mom === 'object') {
+          empty.moments.push({
+            id: mom.id || generateId('mom'),
+            icon: mom.icon || '📍',
+            text: mom.text || '',
+            time: mom.time || ''
+          });
+        }
+      }
     }
-    return this._tripLogsRepo;
-  },
 
-  async saveLog(logEntry) {
+    empty.links = [];
+    if (Array.isArray(src.links)) {
+      for (var l = 0; l < src.links.length; l++) {
+        var lnk = src.links[l];
+        if (lnk && typeof lnk === 'object') {
+          empty.links.push({
+            id: lnk.id || generateId('lnk'),
+            provider: lnk.provider || '🔗 Link',
+            url: lnk.url || ''
+          });
+        }
+      }
+    }
+
+    days[k] = empty;
+  }
+
+  var activeDay = raw.activeDay || 'D0';
+  if (!days[activeDay]) activeDay = dayKeys[0] || 'D0';
+
+  return {
+    version: CURRENT_SCHEMA_VERSION,
+    tripName: raw.tripName || '',
+    activeDay: activeDay,
+    days: days
+  };
+}
+
+/**
+ * Reads journal state from storage with migration and designer draft integration.
+ * @returns {object}
+ */
+function readJournalState() {
+  var state = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        state = migrateJournalState(parsed);
+      }
+    }
+  } catch (_) {}
+
+  if (!state) {
+    state = migrateJournalState(null);
+  }
+
+  // Check if trip designer has destination / name
+  if (!state.tripName) {
     try {
-      const repo = new TripLogsRepository(globalThis.db);
-      // If it's a history entry, remove any previous one to keep only the last
-      if (logEntry.isHistory) {
-        await repo.deleteMany({ isHistory: true });
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var draftRaw = window.localStorage.getItem('td_shell_designer_draft');
+        if (draftRaw) {
+          var draft = JSON.parse(draftRaw);
+          if (draft) {
+            state.tripName = draft.name || draft.locationName || draft.destination || '';
+          }
+        }
       }
+    } catch (_) {}
+  }
 
-      globalThis._Logger?.info('> [TRIP] JournalService.saveLog — saving trip log to MongoDB...', { isHistory: !!logEntry.isHistory, activity: logEntry.missionParams?.activity });
-      const id = await repo.save(logEntry);
-      globalThis._Logger?.info(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
-      return { success: true, id: id };
-    } catch (e) {
-      console.error(`> [JOURNAL] Failed to save trip log: ${e.message}`);
-      return { success: false, error: e.message };
+  return state;
+}
+
+/**
+ * Saves journal state to storage.
+ * @param {object} state
+ */
+function saveJournalState(state) {
+  if (!state || typeof state !== 'object') return;
+  state.version = CURRENT_SCHEMA_VERSION;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
-  },
+  } catch (_) {}
+}
 
-  async getLogs(lastOnly = false) {
-    try {
-      const repo = new TripLogsRepository(globalThis.db);
-      let logs;
-      if (lastOnly) {
-        const results = await repo.find({ isHistory: true }, { sort: { timestamp: -1 }, limit: 1 });
-        logs = results.length > 0 ? results[0] : null;
-      } else {
-        logs = await repo.getAll();
-      }
-      const logCount = Array.isArray(logs) ? logs.length : (logs ? 1 : 0);
-      globalThis._Logger?.info(`> [JOURNAL] Retrieved ${logCount} trip logs from database.`);
-      return logs;
-    } catch (e) {
-      console.error(`> [JOURNAL] Failed to fetch trip logs: ${e.message}`);
-      return [];
-    }
-  },
+/**
+ * Calculates pack weight delta between planned and actual.
+ * @param {string|number} planned
+ * @param {string|number} actual
+ * @returns {string} e.g. '-0.3 kg' or '+0.5 kg'
+ */
+function calculateGearDelta(planned, actual) {
+  var p = parseFloat(String(planned || '').replace(/[^0-9.-]/g, ''));
+  var a = parseFloat(String(actual || '').replace(/[^0-9.-]/g, ''));
+  if (isNaN(p) || isNaN(a)) return '';
+  var diff = a - p;
+  var sign = diff > 0 ? '+' : '';
+  return sign + diff.toFixed(1) + ' kg';
+}
 
-  async deleteLog(index) {
-    try {
-      const repo = this._getTripLogsRepository();
-      const logs = await repo.getAll();
+/**
+ * Counts how many sections need attention in a day's journal.
+ * @param {object} dayData
+ * @returns {number}
+ */
+function countSectionsNeedingAttention(dayData) {
+  if (!dayData) return 10;
+  var pending = 0;
+  if (!dayData.title && !dayData.rating) pending++;
+  if (!dayData.mood && !dayData.sleep && !dayData.energy) pending++;
+  if (!dayData.moments || dayData.moments.length === 0) pending++;
+  if (!dayData.crewMorale && !dayData.crewNotes) pending++;
+  if (!dayData.distance && !dayData.elevation && !dayData.movingTime) pending++;
+  if (!dayData.waterConsumed && !dayData.electrolytes) pending++;
+  if (!dayData.actualWeight && !dayData.gearNotes) pending++;
+  if (!dayData.actualCondition && !dayData.weatherNotes) pending++;
+  if (!dayData.links || dayData.links.length === 0) pending++;
+  if (!dayData.notes && (!dayData.tags || dayData.tags.length === 0)) pending++;
+  return pending;
+}
 
-      if (index < 0 || index >= logs.length) {
-        console.warn(`> [JOURNAL] Invalid log index: ${index}`);
-        return false;
-      }
+// Global attachment for script/browser compatibility
+if (typeof window !== 'undefined') {
+  window.JournalService = {
+    STORAGE_KEY: STORAGE_KEY,
+    CURRENT_SCHEMA_VERSION: CURRENT_SCHEMA_VERSION,
+    generateId: generateId,
+    createEmptyDay: createEmptyDay,
+    migrateJournalState: migrateJournalState,
+    readJournalState: readJournalState,
+    saveJournalState: saveJournalState,
+    calculateGearDelta: calculateGearDelta,
+    countSectionsNeedingAttention: countSectionsNeedingAttention
+  };
+}
 
-      const logToDelete = logs[index];
-      const success = await repo.deleteById(logToDelete._id || logToDelete.id);
-
-      if (success) {
-        globalThis._Logger?.info(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
-      } else {
-        console.warn(`> [JOURNAL] Failed to delete trip log at index ${index}`);
-      }
-      return success;
-    } catch (e) {
-      console.error(`> [JOURNAL] Failed to delete trip log: ${e.message}`);
-      return false;
-    }
-  },
-
-  /**
-   * Automatically constructs a readable narrative from structured journal data.
-   */
-  generateAdventureNarrative(j, r, isLivePreview = false) {
-    if (!j || Object.keys(j).length < 2) return isLivePreview ? "Start logging to see your narrative..." : "";
-
-    const parts = [];
-    const rData = r || {};
-
-    // 1. Vibe & Experience (Phase 2 entry)
-    const vibeMap = {
-      'meh': 'was a challenging day of grit 😞',
-      'good': 'was a solid, rewarding journey 🙂',
-      'epic': 'was an absolute legend of an adventure 🤩'
-    };
-    if (j.trip) parts.push(`The trip ${vibeMap[j.trip] || 'was a great experience'} 🏞️.`);
-
-    // 2. Weather & Comfort (Phase 3 entry)
-    const cond = [];
-    if (j.fcst === 'spoton') cond.push("the forecast was exceptionally accurate ✅");
-    else if (j.fcst === 'close') cond.push("conditions stayed mostly true to the plan 🌤️");
-    else if (j.fcst === 'wrong') cond.push("the elements were more unpredictable than expected ❌");
-
-    if (j.comfort === 'perfect') cond.push("maintaining a perfect temperature 🌡️");
-    else if (j.comfort === 'cold') cond.push("pushing through some significant cold 🥶");
-    else if (j.comfort === 'hot') cond.push("managing through high-heat exposure 🥵");
-
-    if (cond.length > 0) parts.push(`Atmospherically, ${cond.join(' and ')} 🌬️.`);
-
-    // 3. Technical Performance (Phase 2 entry)
-    const tech = [];
-    const terrainMap = {
-      'easy': 'the route was smooth and fast 🛣️',
-      'moderate': 'the terrain offered a balanced challenge 🥾',
-      'brutal': 'the terrain was extremely technical and demanding 🧗'
-    };
-    if (j.terrainRating) tech.push(terrainMap[j.terrainRating]);
-
-    const gearMap = {
-      'fail': 'some gear reached its limits ❌',
-      'good': 'the equipment proved reliable 🛠️',
-      'perfect': 'the gear loadout performed with flawless precision 💎'
-    };
-    if (j.gearRating) tech.push(gearMap[j.gearRating]);
-
-    if (tech.length > 0) parts.push(`On the technical side, ${tech.join(', while ')} 🌍.`);
-
-    // 4. Resource & Pack Management
-    const resourceMap = {
-      'critical': 'I cut it close with water and fuel 💀',
-      'ideal': 'hydration and calories were perfectly balanced ✅',
-      'excess': 'I finished with a comfortable margin of resources 💧'
-    };
-    if (j.water || j.food) parts.push(`Regarding sustainment, ${resourceMap[j.water] || 'supplies were adequate'} 🔋.`);
-
-    const weightMap = {
-      'heavy': 'a bit heavy 🎒',
-      'ideal': 'perfectly balanced ✅',
-      'technical': 'lean and efficient ⚡'
-    };
-    if (j.packPerformanceRating) parts.push(`The pack felt ${weightMap[j.packPerformanceRating]} at the actual weight of ${j.actualWeight || '--'}kg.`);
-
-    // 5. Overnight Logic
-    if (rData.duration === 'overnight' && j.sleepQuality) {
-      const sleepMap = {
-        'fragmented': 'somewhat restless 😵',
-        'restorative': 'good 😴',
-        'recharged': 'highly restorative 🔋'
-      };
-      const shelterMap = {
-        'compromised': 'some shelter challenges ⚠️',
-        'solid': 'a solid setup 🏠',
-        'impervious': 'a bomber pitch 🛡️'
-      };
-      parts.push(`The camp phase featured ${shelterMap[j.shelterPerf] || 'a standard setup'} and ${sleepMap[j.sleepQuality] || 'adequate'} rest 🏕️.`);
-    }
-
-    // 6. Movement & Statistics
-    if (j.dist || j.dur) {
-      parts.push(`Final metrics logged ${j.dist || '--'}km 📏 in approximately ${j.dur || '--'} hours ⏱️.`);
-    }
-
-    // 7. Overall Reflection
-    const winMap = {
-      'learning': 'was a valuable learning experience 🧠',
-      'success': 'stands as a clear success ✅',
-      'epic': 'was a defining win for the log 🏆'
-    };
-    if (j.overallReflection) {
-      parts.push(`Ultimately, this adventure ${winMap[j.overallReflection] || 'was a great addition to the history'}.`);
-    }
-
-    // 8. Goal Achievement
-    if (j.goalAchievement) {
-      const goalMap = {
-        'low': 'fell short of the intended objectives 📉',
-        'met': 'perfectly met the mission goals 🎯',
-        'exceeded': 'surpassed all planned objectives 🚀'
-      };
-      parts.push(`In terms of objectives, I ${goalMap[j.goalAchievement]}.`);
-    }
-
-    if (j.unexpectedEvents) {
-      parts.push(`Note: ${j.unexpectedEvents}`);
-    }
-
-    return parts.join('<br><br>');
-  },
-
-  /**
-   * Generates a short, emoji-rich version of the adventure narrative for social sharing.
-   */
-  generateShortAdventureNarrative(j, r) {
-    if (!j || Object.keys(j).length < 3) return "";
-
-    const emojis = [];
-    const phrases = [];
-    const rData = r || {};
-
-    // Vibe
-    if (j.trip === 'epic') emojis.push('🤩');
-    else if (j.trip === 'good') emojis.push('🙂');
-    else if (j.trip === 'meh') emojis.push('😞');
-
-    // Weather
-    if (j.fcst === 'spoton') emojis.push('✅');
-    else if (j.fcst === 'wrong') emojis.push('❌');
-    if (j.comfort === 'cold') emojis.push('🥶');
-    else if (j.comfort === 'hot') emojis.push('🥵');
-
-    // Terrain
-    if (j.terrainRating === 'brutal') emojis.push('🧗');
-    else if (j.terrainRating === 'easy') emojis.push('🛣️');
-
-    // Gear
-    if (j.gearRating === 'perfect') emojis.push('💎');
-    else if (j.gearRating === 'fail') emojis.push('❌');
-
-    // Pack Weight
-    if (j.packPerformanceRating === 'heavy') emojis.push('🎒');
-    else if (j.packPerformanceRating === 'technical') emojis.push('⚡');
-
-    // Water/Food
-    if (j.water === 'critical' || j.food === 'hungry') emojis.push('💀');
-
-    // Overnight
-    if (rData.duration === 'overnight' && j.sleepQuality === 'fragmented') emojis.push('😵');
-
-    // Overall Win
-    if (j.overallReflection === 'epic') emojis.push('🏆');
-    else if (j.overallReflection === 'learning') emojis.push('🧠');
-
-    // Add tags to the narrative if available
-    if (j.tags && j.tags.length > 0) {
-      emojis.push(...j.tags.map(tag => tag.replace('#', ''))); // Remove '#' for emoji representation
-    }
-
-    // Main phrase
-    let mainPhrase = `My adventure to ${rData.weather?.location || 'the wild'} was a ${j.trip || 'unique'} experience!`;
-    if (j.title && j.title.length > 0) mainPhrase = `"${j.title}"`;
-
-    phrases.push(mainPhrase);
-    if (j.dist) phrases.push(`${j.dist}km 📏`);
-    if (j.actualWeight) phrases.push(`${j.actualWeight}kg ⚖️`);
-
-    return `${emojis.join('')} ${phrases.join(' • ')} #ULAdventurePlanner`;
-  },
-
-  /**
-   * Wikipedia Search proxy.
-   * Delegates to WikiService.search() for centralized caching.
-   */
-  searchWikipedia(query) {
-    return WikiService.search(query);
-  },
-
-  /**
-   * Unsplash Search proxy.
-   * Phase 24: getApiKey('UNSPLASH_KEY') (Utils/EnvKey.mjs) replaces
-   * PropertiesService.getScriptProperties().getProperty('UNSPLASH_KEY').
-   * httpFetch (Utils/Net.mjs) replaces UrlFetchApp.fetch. Same sync
-   * surface, identical error shape.
-   */
-  searchUnsplash(query) {
-    const unsplashKey = getApiKey("UNSPLASH_KEY");
-    if (!unsplashKey) return "";
-    try { // No change here
-      const encodedQuery = encodeURIComponent(query);
-      const url = `https://api.unsplash.com/search/photos?query=${encodedQuery}&per_page=1&client_id=${unsplashKey}`;
-      const response = httpFetch(url, { muteHttpExceptions: true });
-      const data = JSON.parse(response.getContentText());
-      if (data && data.results && data.results.length > 0) return data.results[0].urls.regular;
-    } catch (e) { console.error("Unsplash search failed: " + e.message); }
-    return "";
-  },
-
-  /**
-   * Generates an HTML string for a social share card.
-   *
-   * STILL USES HtmlService. The trim target for Phase 1E/1F
-   * (server/migration-plans/renderTemplate-scriptlet-VM.md) will
-   * replace this with a small direct render-helper so that even
-   * HtmlService can be removed. src/views/SocialShareCard.html has a
-   * `<? var tagList = tags.split(' '); for ... ?>` loop that vm.runInContext
-   * currently evaluates against the context; that's why this method
-   * itself can't trivially be ported to a plain `replace()` until the
-   * template is restructured or the render helper supports scoped
-   * for-loop blocks.
-   *
-   * @param {Object} journalData - The current journal draft.
-   * @param {Object} missionData - The last mission result.
-   * @returns {string} HTML content for the social share card.
-   */
-  generateSocialShareHtml(journalData, missionData) {
-    const j = journalData || {};
-    const r = missionData || {};
-
-    const loc = r.weather?.location || r.cityInput || "The Wild";
-    const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    const title = j.title || `${r.activity || 'Adventure'} in ${loc}`;
-    const photoUrl = j.photoUrl || 'https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=600&q=80'; // Default image if none uploaded
-
-    const score = r.briefing?.score?.value || 'N/A';
-    const scoreColor = r.briefing?.score?.color || '#3498db';
-    const weight = r.weight || 'N/A';
-    const distance = j.dist || 'N/A';
-    const duration = r.duration || 'N/A';
-    const tags = (j.tags && j.tags.length > 0) ? j.tags.join(' ') : '#Adventure';
-
-    // PR 3 / Step C of the renderTemplate migration. Pre-compute the
-    // tags HTML so src/views/SocialShareCard.html's loop block + script block can
-    // be deleted (legacy/render-template.mjs follows GAS-marker semantics
-    // and only resolves `<?!= ... ?>` / `<?= ... ?>` markers — not the
-    // plain `<? var … ?>` script blocks the old template used). Matches
-    // the previous loop's inline `<span><?= tagList[i] ?></span>` output
-    // byte-for-byte: 10-space indent, per-line HTML auto-escape, empty
-    // entries (e.g. double spaces) filtered out.
-    const tagsArr = tags.split(' ').filter(Boolean);
-    const escapeHtml = (s) => String(s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    const tagsHtml = tagsArr.map(t => `          <span class="tag">${escapeHtml(t)}</span>`).join('\n');
-
-    // PR 5 / Step D: server/gas-shim.js was retired. The legacy
-    // HtmlService.createTemplateFromFile + Proxy-based template.evaluate()
-    // dance is gone. We call `renderTemplate('SocialShareCard', {…})`
-    // directly. src/views/SocialShareCard.html has only `<?= ?>` (auto-escape) and
-    // `<?!= tagsHtml ?>` (force-print) markers after PR 3 — no include
-    // directives, no loop blocks — so the marker-only renderTemplate
-    // handles it cleanly. `tagsHtml` is set as a force-print marker so
-    // its pre-rendered HTML lands exactly as built above; everything
-    // else is auto-escaped.
-    return renderTemplate('SocialShareCard', {
-      photoUrl,
-      title,
-      location: loc,
-      date,
-      score,
-      scoreColor,
-      weight,
-      distance,
-      duration,
-      tags,
-      tagsHtml,
-    });
-  },
+export {
+  STORAGE_KEY,
+  CURRENT_SCHEMA_VERSION,
+  generateId,
+  createEmptyDay,
+  migrateJournalState,
+  readJournalState,
+  saveJournalState,
+  calculateGearDelta,
+  countSectionsNeedingAttention
 };

@@ -45,8 +45,20 @@ function buildMockSlot() {
     _listeners: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); },
-    querySelectorAll() { return []; },
-    querySelector() { return null; }
+    addEventListener(type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    },
+    dispatchEvent(event) {
+      const fns = this._listeners[event.type] || [];
+      fns.forEach(fn => fn(event));
+    },
+    querySelectorAll(sel) {
+      return [];
+    },
+    querySelector(sel) {
+      return null;
+    }
   };
   return slot;
 }
@@ -66,7 +78,7 @@ function buildSandbox(storage) {
     console: console,
     document: {
       querySelector() { return null; },
-      createElement() { return { setAttribute() {}, textContent: '' }; },
+      createElement() { return { setAttribute() {}, textContent: '', appendChild() {}, remove() {} }; },
       head: { appendChild() {} }
     },
     window: win,
@@ -79,12 +91,12 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('JournalWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'has no ESM import statements');
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'has no ESM import statements for legacy inlining');
     t.assert(/window\.mountJournalWidget\s*=/.test(mjsSrc), 'mount function attached to window.mountJournalWidget');
     t.assert(/WidgetRegistry\.register\('Journal'/.test(mjsSrc), 'registered as Journal in WidgetRegistry');
   });
 
-  await tester.group('mountJournalWidget: renders day nav, sections, and moments', (t) => {
+  await tester.group('mountJournalWidget: progressive disclosure with mini-TOC and one-tap chips', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
 
@@ -92,16 +104,20 @@ async function runTests() {
     sb.window.mountJournalWidget(slot);
     const html = slot._innerHTML;
 
-    t.assert(html.indexOf('Journal') !== -1, 'renders Journal title');
-    t.assert(html.indexOf('journal-day-nav') !== -1, 'renders day nav');
-    t.assert(html.indexOf('Entry Title') !== -1, 'renders title section');
-    t.assert(html.indexOf('Mood') !== -1, 'renders mood section');
-    t.assert(html.indexOf('Moments') !== -1, 'renders trail moments section');
-    t.assert(html.indexOf('Reflections') !== -1 || html.indexOf('Notes') !== -1, 'renders notes section');
-    t.assert(html.indexOf('Crew') !== -1, 'renders crew section');
-    t.assert(html.indexOf('Hydration') !== -1, 'renders hydration section');
-    t.assert(html.indexOf('Gear') !== -1, 'renders gear section');
-    t.assert(html.indexOf('Links') !== -1 || html.indexOf('Photos') !== -1, 'renders links section');
+    t.assert(html.indexOf('jw-mini-toc-bar') !== -1, 'renders sticky mini-TOC navigation bar');
+    t.assert(html.indexOf('data-toc-target') !== -1, 'TOC buttons have data-toc-target links');
+    t.assert(html.indexOf('jw-quick-moment-chips') !== -1, 'renders one-tap quick moment chips');
+    t.assert(html.indexOf('data-quick-moment') !== -1, 'chips have data-quick-moment targets');
+    t.assert(html.indexOf('jw-sec-core') !== -1, 'renders core cards');
+    t.assert(html.indexOf('jw-sec-moments') !== -1, 'renders moments section');
+    t.assert(html.indexOf('jw-sec-activity') !== -1, 'renders activity section');
+    t.assert(html.indexOf('jw-sec-gear') !== -1, 'renders gear section');
+    t.assert(html.indexOf('jw-sec-crew') !== -1, 'renders crew section');
+    t.assert(html.indexOf('jw-sec-hydration') !== -1, 'renders hydration section');
+    t.assert(html.indexOf('jw-sec-weather') !== -1, 'renders weather section');
+    t.assert(html.indexOf('jw-sec-links') !== -1, 'renders links section');
+    t.assert(html.indexOf('jw-sec-reflections') !== -1, 'renders story reflections section');
+    t.assert(html.indexOf('data-j-toggle') !== -1, 'has data-j-toggle for event delegation');
   });
 
   await tester.group('unmountJournalWidget: clears innerHTML', (t) => {

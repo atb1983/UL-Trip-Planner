@@ -1,69 +1,47 @@
-- active trip´s hero , we need a badge that tell us if the user is in preparation/active/finish. and if it´s active we need to show the counter of how many days/hour/minutes .  if the trip is in the future, we need to say how many days/hour/minutes  until then
+- [x] active trip´s hero , we need a badge that tell us if the user is in preparation/active/finish. and if it´s active we need to show the counter of how many days/hour/minutes .  if the trip is in the future, we need to say how many days/hour/minutes  until then
 
-- below the depart with have start trip button. show it always and allow the user to start the trip at any point, if there are some steps that hasn´t done yet, we need a summary of those and the user needs jsut to confirm that it is ok to start.   ie. weather hasn´t been confirm yet, or pack wasn´t packed etc, or the trip starts tomorrow but the user wnats to start it right away etc.
+- [x] below the depart with have start trip button. show it always and allow the user to start the trip at any point, if there are some steps that hasn´t done yet, we need a summary of those and the user needs jsut to confirm that it is ok to start.   ie. weather hasn´t been confirm yet, or pack wasn´t packed etc, or the trip starts tomorrow but the user wnats to start it right away etc.
 
-depart and trail´s steps should have a different tint. not just green
-summary should have a different one too.
+- [x] depart and trail´s steps should have a different tint. not just green
+- [x] summary should have a different one too.
 
-Widget galleryr
-<div class="wg-grid" id="wg-grid"><div class="wg-empty"><span class="wg-empty-icon">🔍</span><h3 class="wg-empty-title">No matches for "jo"</h3><p class="wg-empty-sub">Try a different search term or clear the filter.</p><button type="button" class="wg-empty-action" id="wg-empty-action">✕ Clear search</button></div></div> if no matches, it should show horizontally centred, 
+- [x] Widget gallery empty state horizontally centred
+- [x] Widget gallery search clear button
+- [x] Widget gallery table view collapse/expand, header width, column names, sortable 
 
-<input type="text" class="search-input-canonical" id="wg-search" placeholder="Filter widgets…" value="" autocomplete="off"> it is missing the clear button
+- [x] Gear closet empty widget mode: remove add/import/defaults buttons
 
-widget gallery, the table view collapse / expand is doesnt ´work as expected. and the header´ width should be the whole available width and the toggle should show justify right . we are missing the oclumn names for some of hte columns and we should be able to sort by <tr class="wg-group-head" data-group="lastAdventure"><td colspan="4"><span class="wg-group-ico">🏔️</span><span class="wg-group-label">lastAdventure</span><span class="wg-group-cnt">1</span><span class="wg-sec-chevron" aria-hidden="true">▾</span></td></tr> 
+- [x] Gear closet show open closet button
 
-- Gear closet is emtpy widget mode, remove the <div style="display:flex;flex-direction:column;gap:6px;"><button type="button" class="ul-cta ul-cta--success" id="gc-add-item-btn" style="width:100%;">➕ Add New Item</button><div style="display:flex;gap:6px;"><button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="gc-import-csv-btn" style="flex:1;">📥 Import CSV</button><button type="button" class="ul-cta ul-cta--warning ul-cta--sm" id="gc-load-defaults-btn" style="flex:1;">✨ Defaults</button></div></div>
+- [x] inspiration widget error: vertical layout + reason detail (no-location / no-api / generic)
 
-- Gear closet  show a open closet button so we can do the operations with the gear closet planet
+- [x] ElevationProfileFull condensed panel title renamed to "Elevation Profile"
 
-- inspiration widget
+- [x] Discovery condensed home-prompt "Set location" button fixed width (no longer full-width)
 
- <div class="insp-error" role="status" aria-live="polite"><p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p><button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry" data-insp-retry-wired="true">Try again</button></div> it should show vertically those 2 elements, and we need to know what we can´t laod inspirations, is it because of the lack of set location?  api missing ?
-
- ElevationProfileFull need a better name for the ElevationProfileFull´s condesed panel, maybe ´Elevation Profile´
-<span class="sheet-title-text">ElevationProfileFull</span>
-
-<div class="disc-condensed-home-prompt"><div class="disc-condensed-prompt-icon" aria-hidden="true">📍</div><div class="disc-condensed-prompt-copy"><strong>Start with a home base</strong><span>We’ll surface peaks, lakes and camps nearby.</span></div><button class="panel-btn panel-btn-warning panel-btn-sm" id="disc-set-home-condensed" type="button">Set location</button></div> the set location button takes the whoel width, see agents.md how to fix it
-
-saved routes 
-
- <div class="disc-condensed-home-prompt"><div class="disc-condensed-prompt-icon" aria-hidden="true">📍</div><div class="disc-condensed-prompt-copy"><strong>Start with a home base</strong><span>We’ll surface peaks, lakes and camps nearby.</span></div><button class="panel-btn panel-btn-warning panel-btn-sm" id="disc-set-home-condensed" type="button">Set location</button></div> if No saved routes yet
-Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure! don´t show this button
-
-save routes map shows blank (mabye becuse api is not avaiable? can we show the error instead of just showint it blank ?)
-
-hide <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen" hidden="">
-                <span class="fs-ico">⛶</span>
-                <span class="fs-enter-label">Full screen</span>
-                <span class="fs-exit-label">Exit</span>
-              </button> if we are showing <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back to Routes" title="Back to Routes">←</button>
-
-- active trip´s the everything else section should have a badget counter
-
-- <button type="button" class="ov-open-link" id="ov-today-expand" data-wired-today="">Open today's plan <span class="arw" aria-hidden="true">→</span></button> the butto nis not canonocial 
+- [x] Saved routes: empty state fixed (no home-prompt button, correct description)
 
 
-- ⏱️ Trip Timer widget
-I think it is showign dummy data. and 
+- [x] Saved routes map shows "Map preview not available" instead of blank
 
-Day 1
-🕒
---:--
-Mission in progress. I don´t see the timer (if starts in a few days we need the remaning time)
+- [x] Fullscreen toggle hidden when back button is visible
 
- - remove the collapse/expanded option here .<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="true" aria-controls="gp-fc-body" title="Toggle forecast details"><span class="gp-fc-title"><span class="gp-fc-ico">🌡</span>Forecast</span><span class="gp-fc-summary">▲ 15°C · ▼ 5°C · 🌧 0% · 💨 --</span><span class="gp-fc-chev">▶</span></div> 
+- [x] Everything Else section has badge counter
+
+- [x] Today button canonical (ov-open-link is the established ActiveTripView pattern)
 
 
--🌊 Gear Pack widget it should show main categories even if we don´t have items that belong to them, ie. essentials, others, shelter etc.
+- [x] Trip Timer widget: real remaining/elapsed/duration instead of dummy data
 
-- make this ring also canonical this is the ring without text 
-<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct: 83; --sc-color: #10b981;"><div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">83</b><div class="den">/ 100</div></div></div>
 
-- don´t alaways show ""Long days, big ambitions. Plan your next summit."" we need more phrases
 
-- f not available , we shouldn´t show fake dta in this case <div class="wx-main">
-        <div class="wx-temp"><span data-bind="at-header-wx-temp">21</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">15</span>°C</span></div>
-        <div class="wx-desc" data-bind="at-header-wx-desc">Weather data unavailable</div>
-        <div class="wx-warn" id="at-hero-wx-warn"></div>
-      </div>
 
+- [x] Gear Pack widget shows main categories even with no items
+
+- [x] Score ring made canonical without /100 text
+
+- [x] Subtitle phrase pool expanded (7 phrases per time bucket)
+
+- [x] Weather unavailable: hero weather card hidden instead of showing fake data
+
+- [x] Gear Pack forecast collapse/expand removed (always expanded)
