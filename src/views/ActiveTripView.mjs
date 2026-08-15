@@ -197,23 +197,39 @@ var AT_HERO_TEMPLATE = `
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-gear" data-rm-step="gear">
       <span class="ha-step-stack">
-        <span class="ha-si">🎒</span>
-        <span class="ha-sl">Gear</span>
+        <span class="ha-step-stack-row">
+          <span class="ha-si">🎒</span>
+          <span class="ha-sl">Gear</span>
+        </span>
         <span class="ha-step-count" data-bind="rm-step-gear-count" hidden></span>
       </span>
       <span class="ha-sb" data-bind="rm-step-badge-gear">--</span>
     </div>
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-start" data-rm-step="start">
-      <span class="ha-si">🧭</span>
-      <span class="ha-sl">Trail</span>
+      <span class="ha-step-stack">
+        <span class="ha-step-stack-row">
+          <span class="ha-si">🧭</span>
+          <span class="ha-sl">Trail</span>
+        </span>
+        <!-- Elapsed-since-deploy sublabel — filled by atHydrateStepper once
+             the step is done (LOG MY TRIP tapped); hidden otherwise. -->
+        <span class="ha-step-count" data-bind="rm-step-start-count" hidden></span>
+      </span>
       <span class="ha-sb" data-bind="rm-step-badge-start">--</span>
       <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
     <span class="ha-arw">▶</span>
-    <div class="ha-step" id="rm-step-trail" data-rm-step="trail">
-      <span class="ha-si">📓</span>
-      <span class="ha-sl">Journal</span>
+    <div class="ha-step" id="rm-step-journal" data-rm-step="trail">
+      <span class="ha-step-stack">
+        <span class="ha-step-stack-row">
+          <span class="ha-si">📓</span>
+          <span class="ha-sl">Journal</span>
+        </span>
+        <!-- Overall-score sublabel — filled by atHydrateStepper once the
+             step is done (trip complete); hidden otherwise. -->
+        <span class="ha-step-count" data-bind="rm-step-trail-count" hidden></span>
+      </span>
       <span class="ha-sb" data-bind="rm-step-badge-trail">--</span>
     </div>
     <span class="ha-arw">▶</span>
@@ -240,6 +256,21 @@ var AT_HERO_TEMPLATE = `
     <button type="button" class="confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing">
       <span class="cta-ico" aria-hidden="true">🎒</span>
       <span class="cta-label">Confirm Gear</span>
+    </button>
+    <!-- User request: once the trip is LIVE the trail step's deploy row
+         shows this CTA instead of the deploy button — LOG MY TRIP is what
+         moves the user to the Journal (deploy itself keeps them on the
+         trail step). Shown/hidden by atHydrateDeployBtn. -->
+    <button type="button" class="confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip">
+      <span class="cta-ico" aria-hidden="true">📓</span>
+      <span class="cta-label">Log My Trip</span>
+    </button>
+    <!-- User request: once LOG MY TRIP marks the trail step done, this CTA
+         replaces it under the JOURNAL chip (rm-step-journal, column 7) —
+         the final action of a live trip. Shown/hidden by atHydrateDeployBtn. -->
+    <button type="button" class="confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip">
+      <span class="cta-ico" aria-hidden="true">🏁</span>
+      <span class="cta-label">Finish Trip</span>
     </button>
   </div>
 </section>
@@ -385,12 +416,10 @@ var AT_CANVAS_TEMPLATE =
     '</div>' +
     '<div class="at-canvas-side" id="at-canvas-side">' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
-      // + inline copy styles moved to token classes (.at-side-briefing*);
-      // the badge gets the mode-chroma treatment with a live pulse dot.
+      // + inline copy styles moved to token classes (.at-side-briefing*).
       '<div class="at-side-panel at-side-briefing">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
-          '<span class="at-side-badge active"><span class="dot" aria-hidden="true"></span> Active</span>' +
         '</div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content">' +
           '<p class="at-side-briefing-hint">Select a panel from the sidebar to view details.</p>' +
@@ -423,7 +452,6 @@ var AT_CANVAS_TEMPLATE =
       '<div class="at-side-panel at-side-gear" id="at-side-gear-panel" style="display:none;">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
-          '<span class="at-side-badge active"><span class="dot" aria-hidden="true"></span> Checklist</span>' +
         '</div>' +
         '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
           '<div id="at-side-weight-content"></div>' +
@@ -458,6 +486,27 @@ function atReadTripDraft() {
       }
     }
   } catch (_) { /* malformed JSON — fall through */ }
+  return null;
+}
+
+// Resolve the draft backing the Trip Summary panel (user request: real
+// data). The live draft when the trip is in flight; for a COMPLETED trip
+// the draft key is cleared at finish (atClearActiveTripState), so fall
+// back to the most recent ARCHIVED history entry's missionParams — it
+// carries the real distance/ascent/durationDays from the trip.
+function atResolveTripSummaryDraft() {
+  var draft = atReadTripDraft();
+  if (draft) return draft;
+  try {
+    var raw = window.localStorage && (window.localStorage.getItem('mission_history_logs') ||
+      window.localStorage.getItem('trip_dialed_pastLogs_cache'));
+    if (raw) {
+      var logs = JSON.parse(raw);
+      if (Array.isArray(logs) && logs.length && logs[0] && logs[0].missionParams) {
+        return logs[0].missionParams;
+      }
+    }
+  } catch (_) { /* malformed history — fall through */ }
   return null;
 }
 
@@ -1508,6 +1557,13 @@ var AT_STEP_PANEL_DEFAULTS = {
 // layout then follows the canonical step again).
 var tdStepFocusOverride = null;
 
+// Session flag: the user has tapped LOG MY TRIP on a live trip, so the
+// Trail & Depart step is considered done (✓) and the Journal step becomes
+// the current one. Session-only (like tdStepFocusOverride) — a fresh mount
+// of a live trip resumes on the Trail step again. Cleared on deploy/confirm
+// advances (the machine re-derives from scratch).
+var tdTrailLaunched = false;
+
 // Single source of truth for the GEAR step — mirrors atHydrateStepper's
 // active-step rule (gear is the active step once weather is confirmed and
 // gear is not yet packed, while still in pre-deploy). Keep in sync if the
@@ -1535,6 +1591,27 @@ function atResolveActiveStep(step) {
     return 'weather';
   }
   return 'weather';
+}
+
+// Human-readable time elapsed since the trip deployed (e.g. "3h 12m",
+// "2d 4h") — shown under the Trail & Depart chip once LOG MY TRIP marks
+// the step done (user request: the completed start step carries the
+// elapsed sublabel). Returns null when no deploy timestamp is available.
+function atElapsedSinceDeploy() {
+  try {
+    var raw = (typeof window !== 'undefined' && window.mission_deployed_at) ||
+      (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+    if (!raw) return null;
+    var dep = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+    if (isNaN(dep.getTime())) return null;
+    var sec = Math.max(0, Math.floor((Date.now() - dep.getTime()) / 1000));
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    return m + 'm';
+  } catch (_) { return null; }
 }
 
 // Resolve the slots that should be in Focus for a step.
@@ -2014,9 +2091,14 @@ function atHydrateStepper(canvas) {
   // but they look like static progress badges — add explicit affordance
   // labels so the interactivity is discoverable (hover title + accessible
   // name). The click action per step lives in atWireStepper.
+  // Skipped treatment (user request): when the trip started WITHOUT the
+  // weather/gear confirm (warning dialog accepted), the unconfirmed prep
+  // steps show an ORANGE tint + a "Skipped" badge instead of a ✓.
+  var weatherSkipped = state === 'active' && !wxConfirmed;
+  var gearSkipped = state === 'active' && !gearDone;
   var steps = [
-    { key: 'weather', afford: 'Weather briefing (click to view)', badge: wxConfirmed ? '✓' : '--', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : '') },
-    { key: 'gear',    afford: 'Gear list (click to view)', badge: gearDone ? '✓' : (state === 'active' ? 'Packed' : '--'), cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')) },
+    { key: 'weather', afford: 'Weather briefing (click to view)', badge: wxConfirmed ? '✓' : (weatherSkipped ? 'Skipped' : '--'), cls: wxConfirmed ? 'done' : (weatherSkipped ? 'skipped' : (state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'gear',    afford: 'Gear list (click to view)', badge: gearDone ? '✓' : (gearSkipped ? 'Skipped' : '--'), cls: gearDone ? 'done' : (gearSkipped ? 'skipped' : (wxConfirmed && state === 'pre-deploy' ? 'active' : '')) },
     // Trail & Depart: always unlocked (tapping it navigates to the Active
     // Trip panel — it never starts the trip or asks). Only the summary
     // (complete) state locks the chip, since the trip is over. The badge
@@ -2026,10 +2108,19 @@ function atHydrateStepper(canvas) {
     // panel + Active rail tab). Only one chip is ever highlighted — the
     // Journal chip stays unlocked (available for logging) but is NOT the
     // current step, so the rail-sync picks start → the 🚀 Active tab,
-    // matching the resumed trip's at-side-activetrip-panel.
-    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', badge: state === 'complete' ? '✓' : (state === 'active' ? '✓' : (wxConfirmed && gearDone ? 'Ready' : '--')), cls: state === 'complete' ? 'locked' : (state === 'active' ? 'active' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : '')) },
-    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', badge: state === 'complete' ? '✓' : (state === 'active' ? 'Log' : '🔒'), cls: state === 'active' ? '' : (state === 'complete' ? 'done' : 'locked') },
-    { key: 'summary', afford: 'Trip summary (click to view)', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'active' : 'locked' }
+    // matching the resumed trip's at-side-activetrip-panel. After the user
+    // taps LOG MY TRIP (session flag tdTrailLaunched) the Trail step is
+    // marked COMPLETE (✓ done) and the Journal chip becomes the current
+    // step (user request: logging moves the user to the journal).
+    // Trail & Depart is NEVER locked — even a completed trip shows it as
+    // done (✓ green), never dimmed (user request: don't lock the start
+    // step; a finished trip still shows its launch step complete).
+    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', badge: state === 'complete' ? '✓' : (state === 'active' ? (tdTrailLaunched ? '✓' : 'Started') : (wxConfirmed && gearDone ? 'Ready' : '--')), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', badge: state === 'complete' ? '✓' : (state === 'active' ? 'Log' : '🔒'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
+    // Completed summary: green ✓ done like every other completed step
+    // (user request: rm-step-summary completed shows green, not the amber
+    // active treatment).
+    { key: 'summary', afford: 'Trip summary (click to view)', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'done' : 'locked' }
   ];
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
@@ -2061,6 +2152,31 @@ function atHydrateStepper(canvas) {
         } else if (countEl) {
           if (countEl.hidden !== undefined) countEl.hidden = true;
           else if (countEl.setAttribute) countEl.setAttribute('hidden', '');
+        }
+      }
+      // Completed start step (user request): once LOG MY TRIP marks the
+      // trail step done, its sublabel shows the time elapsed since deploy
+      // (e.g. "3h 12m") — the same hidden-by-default count element pattern
+      // as the gear chip. No deploy timestamp → stays hidden.
+      if (s.key === 'start' && (tdTrailLaunched || state === 'complete')) {
+        var elCount = rm.querySelector('.ha-step-count');
+        var elapsed = atElapsedSinceDeploy();
+        if (elCount && elapsed != null) {
+          elCount.textContent = elapsed;
+          if (elCount.hidden !== undefined) elCount.hidden = false;
+          else if (elCount.removeAttribute) elCount.removeAttribute('hidden');
+        }
+      }
+      // Completed journal step (user request): when the trip is complete the
+      // Journal chip's sublabel shows the overall trip score. Uses the same
+      // summary-draft resolution (archived entry for completed trips).
+      if (s.key === 'trail' && state === 'complete') {
+        var jCount = rm.querySelector('.ha-step-count');
+        var tripSc = atComputeWeatherScore(atResolveTripSummaryDraft());
+        if (jCount && typeof tripSc === 'number') {
+          jCount.textContent = 'Score ' + tripSc;
+          if (jCount.hidden !== undefined) jCount.hidden = false;
+          else if (jCount.removeAttribute) jCount.removeAttribute('hidden');
         }
       }
       var chip = rm.querySelector('.ha-sb');
@@ -2207,8 +2323,10 @@ function atAlignDeployToStep(canvas) {
     // Under the DEPART step (index 2 -> column 5: 2*2+1)
     btn.style.gridColumn = '5';
   } else if (state === 'active') {
-    // Under the TRAIL step (index 3 -> column 7: 3*2+1)
-    btn.style.gridColumn = '7';
+    // Under the TRAIL & DEPART chip (index 2 -> column 5) — a started trip
+    // KEEPS the user on the Trail step (atResolveActiveStep -> 'start'), so
+    // the deploy row's live CTA (LOG MY TRIP, .confirm-log) aligns here.
+    btn.style.gridColumn = '5';
   } else {
     // Under the SUMMARY step (index 4 -> column 9: 4*2+1)
     btn.style.gridColumn = '9';
@@ -2482,11 +2600,23 @@ function atHydrateDeployBtn(canvas) {
   var ctaActive = state !== 'active' && state !== 'complete';
   var showWxCta = currentStep === 'weather' && !wxConfirmed && ctaActive;
   var showGearCta = currentStep === 'gear' && !gearDone && ctaActive;
+  // User request: once the trip is LIVE the trail step (current step) shows
+  // the LOG MY TRIP CTA instead of the deploy button — the CTA is what
+  // moves the user to the Journal; deploy itself keeps them on the trail
+  // step. Same replace-the-button pattern as the weather/gear confirm CTAs.
+  // After LOG MY TRIP (tdTrailLaunched) the trail step is done: the log CTA
+  // hides and the FINISH TRIP CTA takes its place under the Journal chip.
+  var showLogCta = state === 'active' && !tdTrailLaunched;
+  var showFinishCta = state === 'active' && tdTrailLaunched;
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   var gearCta = canvas.querySelector('#at-confirm-gear-cta');
+  var logCta = canvas.querySelector('#at-log-trip-cta');
+  var finishCta = canvas.querySelector('#at-finish-trip-cta');
   if (wxCta && wxCta.style) wxCta.style.display = showWxCta ? '' : 'none';
   if (gearCta && gearCta.style) gearCta.style.display = showGearCta ? '' : 'none';
-  if (btn && btn.style) btn.style.display = (showWxCta || showGearCta) ? 'none' : '';
+  if (logCta && logCta.style) logCta.style.display = showLogCta ? '' : 'none';
+  if (finishCta && finishCta.style) finishCta.style.display = showFinishCta ? '' : 'none';
+  if (btn && btn.style) btn.style.display = (showWxCta || showGearCta || showLogCta || showFinishCta) ? 'none' : '';
   if (showWxCta && wxCta) {
     var wxWarn = atWeatherWarningCounts();
     if (typeof wxCta.querySelector === 'function') {
@@ -2534,6 +2664,33 @@ function atHydrateDeployBtn(canvas) {
   }
 }
 
+// Finish the ACTIVE trip — shared by the deploy button's FINISH TRIP state
+// and the trail-done FINISH TRIP CTA (under the Journal chip). Confirms
+// through the shared modal, then archives via globalFinishMission and
+// routes to the summary/debrief.
+function atCompleteTrip(canvas) {
+  var _completeTrip = function () {
+    if (typeof window.globalFinishMission === 'function') {
+      try { window.globalFinishMission(); } catch (_) {}
+    }
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+      if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep();
+      if (typeof atApplyStepWidgetLayout === 'function') atApplyStepWidgetLayout(canvas, 'summary');
+    } catch (_) {}
+  };
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Complete Trip',
+      message: 'Mark this trip as complete? You can review your trip log afterward.',
+      confirmLabel: 'Complete',
+      onConfirm: function () { _completeTrip(); }
+    });
+    return;
+  }
+  _completeTrip();
+}
+
 function atWireDeployBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -2544,26 +2701,7 @@ function atWireDeployBtn(canvas) {
     var cs = tdTripConfirmState || atLoadConfirmState();
     if (state === 'active') {
       // Active → finish trip (require confirmation).
-      var _completeTrip = function () {
-        if (typeof window.globalFinishMission === 'function') {
-          try { window.globalFinishMission(); } catch (_) {}
-        }
-        try {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
-          if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep();
-          if (typeof atApplyStepWidgetLayout === 'function') atApplyStepWidgetLayout(canvas, 'summary');
-        } catch (_) {}
-      };
-      if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        window.globalShowDeleteConfirmModal({
-          title: 'Complete Trip',
-          message: 'Mark this trip as complete? You can review your trip log afterward.',
-          confirmLabel: 'Complete',
-          onConfirm: function () { _completeTrip(); }
-        });
-        return;
-      }
-      _completeTrip();
+      atCompleteTrip(canvas);
     } else if (state === 'complete') {
       // Complete → go back to the Dashboard
       if (typeof window.globalSwitchShellMode === 'function') {
@@ -2572,38 +2710,58 @@ function atWireDeployBtn(canvas) {
         try { window.globalChangeStep(0); } catch (_) {}
       }
     } else {
-      // Pre-deploy: if steps are incomplete, show a confirmation modal
-      // listing them so the user can choose to start anyway.
-      var _incomplete = [];
-      if (!cs.weatherConfirmed) _incomplete.push('Weather forecast not confirmed');
-      if (!cs.packedComplete) _incomplete.push('Gear list not packed');
-      if (_incomplete.length > 0 && typeof window.globalShowDeleteConfirmModal === 'function') {
-        var _items = _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; });
-        window.globalShowDeleteConfirmModal({
-          title: 'Start trip with incomplete steps?',
-          message: 'The following prep steps are not complete:',
-          items: _items.slice(0, 5),
-          confirmLabel: 'Start Anyway',
-          onConfirm: function () {
-            if (typeof window.globalDeployMission === 'function') {
-              try { window.globalDeployMission(); } catch (_) {}
-            }
-            if (typeof window.globalUpdateTripUI === 'function') {
-              try { window.globalUpdateTripUI(canvas); } catch (_) {}
-            }
-          }
-        });
-      } else {
-        // All ready → deploy!
-        if (typeof window.globalDeployMission === 'function') {
-          try { window.globalDeployMission(); } catch (_) {}
-        }
-        if (typeof window.globalUpdateTripUI === 'function') {
-          try { window.globalUpdateTripUI(canvas); } catch (_) {}
-        }
+      // Pre-deploy → start the trip. The incomplete-steps warning dialog
+      // (with auto-confirm of weather + gear on accept) lives INSIDE
+      // globalDeployMission — the single choke point every start path
+      // (this button + the ActiveTrip widget's START TRIP CTA) goes through.
+      if (typeof window.globalDeployMission === 'function') {
+        try { window.globalDeployMission(); } catch (_) {}
+      }
+      if (typeof window.globalUpdateTripUI === 'function') {
+        try { window.globalUpdateTripUI(canvas); } catch (_) {}
       }
     }
   });
+
+  // Wire the LOG MY TRIP CTA (trail step, live trips) → move the user to
+  // the Journal step (user request: the CTA is the deliberate next action
+  // that moves the user off the trail step; deploy never auto-opens
+  // journal). Mirrors a Journal chip tap exactly: set the session step
+  // override, apply the step's focus layout, re-sync the deploy row, then
+  // atSyncStepChrome highlights the 📓 Journal rail tab and opens the
+  // journal right panel (at-side-journal-panel).
+  var logCta = canvas.querySelector('#at-log-trip-cta');
+  if (logCta && typeof logCta.getAttribute === 'function' && logCta.getAttribute('data-wired-log-cta') === null) {
+    logCta.setAttribute('data-wired-log-cta', '');
+    logCta.addEventListener('click', function () {
+      try {
+        tdStepFocusOverride = 'trail';
+        // User request: logging marks the Trail & Depart step as COMPLETE
+        // (✓ done chip) and the Journal step becomes the current one —
+        // re-hydrate the stepper so the ✓ pop plays and the rail sync
+        // pushes depart:done / trail:active to the sidebar.
+        tdTrailLaunched = true;
+        try { atHydrateStepper(canvas); } catch (_) {}
+        try { atApplyStepWidgetLayout(canvas, 'trail'); } catch (_) {}
+        try { atHydrateDeployBtn(canvas); } catch (_) {}
+      } catch (_) {}
+      atSyncStepChrome('trail');
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('\uD83D\uDCD3 Journal', 'Log your trip progress and reflections.'); } catch (_) {}
+      }
+    });
+  }
+
+  // Wire the FINISH TRIP CTA (trail step done, live trips) → the final
+  // action of a live trip: same confirm-then-finish flow as the deploy
+  // button's FINISH TRIP state (shared atCompleteTrip).
+  var finishCta = canvas.querySelector('#at-finish-trip-cta');
+  if (finishCta && typeof finishCta.getAttribute === 'function' && finishCta.getAttribute('data-wired-finish-cta') === null) {
+    finishCta.setAttribute('data-wired-finish-cta', '');
+    finishCta.addEventListener('click', function () {
+      atCompleteTrip(canvas);
+    });
+  }
 
   // Wire the weather-confirm CTA in the deploy row.
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
@@ -4575,6 +4733,7 @@ function globalConfirmWeather() {
   // stepper-click layout override so the Focus section follows the
   // canonical step machine again (gear is now the active step).
   tdStepFocusOverride = null;
+  tdTrailLaunched = false;
   // Update all UI components that depend on confirm state.
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
@@ -4598,6 +4757,7 @@ function globalFinishPacking() {
   // Packing finished — clear the session stepper-click layout override so
   // the canonical (depart) layout re-applies on the next UI sync.
   tdStepFocusOverride = null;
+  tdTrailLaunched = false;
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
@@ -4613,26 +4773,57 @@ function globalFinishPacking() {
 // Deploy / activate the mission. Transitions pre-deploy → active.
 function globalDeployMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
-  tdTripConfirmState.tripState = 'active';
-  atSaveConfirmState();
-  // Deploying leaves the pre-deploy steps behind — clear the session
-  // stepper-click layout override so the active-state profile's full
-  // Focus arrangement applies (a stale 'gear' override would otherwise
-  // keep only GearPack in Focus for the whole trip).
-  tdStepFocusOverride = null;
-  var canvas = document.getElementById('shell-canvas');
-  if (canvas) {
-    window.globalUpdateTripUI(canvas);
-    // User request: starting the trip KEEPS the user on the Trail & Depart
-    // step (the dedicated Active Trip panel) — the Journal is reached via
-    // the step's LOG MY TRIP CTA, not auto-opened on deploy.
-    if (typeof window.globalShowPanel === 'function') {
-      try { window.globalShowPanel('activetrip'); } catch (_) {}
+  // User request: starting the trip with weather or gear NOT confirmed shows
+  // a warning dialog — accepting AUTO-CONFIRMS both steps and then starts.
+  // Centralized here (NOT in the deploy button) so EVERY start path — the
+  // deploy button AND the ActiveTrip widget's 🚀 START TRIP CTA — gets the
+  // protection (the widget used to call this directly, bypassing the button's
+  // dialog entirely).
+  var _doDeploy = function () {
+    tdTripConfirmState.tripState = 'active';
+    atSaveConfirmState();
+    // Deploying leaves the pre-deploy steps behind — clear the session
+    // stepper-click layout override so the active-state profile's full
+    // Focus arrangement applies (a stale 'gear' override would otherwise
+    // keep only GearPack in Focus for the whole trip).
+    tdStepFocusOverride = null;
+    tdTrailLaunched = false;
+    var canvas = document.getElementById('shell-canvas');
+    if (canvas) {
+      window.globalUpdateTripUI(canvas);
+      // User request: starting the trip KEEPS the user on the Trail & Depart
+      // step (the dedicated Active Trip panel) — the Journal is reached via
+      // the step's LOG MY TRIP CTA, not auto-opened on deploy.
+      if (typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('activetrip'); } catch (_) {}
+      }
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('\uD83C\uDFC1 Trip started', 'Your adventure is underway! Tap LOG MY TRIP to journal your progress.'); } catch (_) {}
+      }
     }
-    if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\uD83C\uDFC1 Trip started', 'Your adventure is underway! Tap LOG MY TRIP to journal your progress.'); } catch (_) {}
+  };
+  if (!tdTripConfirmState.weatherConfirmed || !tdTripConfirmState.packedComplete) {
+    if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      var _incomplete = [];
+      if (!tdTripConfirmState.weatherConfirmed) _incomplete.push('Weather forecast not confirmed');
+      if (!tdTripConfirmState.packedComplete) _incomplete.push('Gear list not packed');
+      window.globalShowDeleteConfirmModal({
+        title: 'Start trip with incomplete steps?',
+        message: 'Weather briefing and gear packing are not confirmed yet. Starting the trip will mark both as confirmed.',
+        items: _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; }).slice(0, 5),
+        confirmLabel: 'Confirm & Start',
+        onConfirm: function () {
+          // Accepting auto-confirms BOTH prep steps, then starts.
+          tdTripConfirmState.weatherConfirmed = true;
+          tdTripConfirmState.packedComplete = true;
+          atSaveConfirmState();
+          _doDeploy();
+        }
+      });
+      return;
     }
   }
+  _doDeploy();
 }
 
 // Archive the completed trip into BOTH history stores the UI reads:
@@ -5174,19 +5365,24 @@ function atRoutePanelToSideInspector(panelName) {
     if (mountFnName && typeof window[mountFnName] === 'function') {
       panel = {
         mount: function (el) {
-          window[mountFnName](el, {});
+          // Real data (user request): the summary panel gets the trip's
+          // actual draft — for a COMPLETED trip the draft key is cleared at
+          // finish, so fall back to the archived history entry's params.
+          var summaryDraft = (mountFnName === 'mountSummaryFull')
+            ? atResolveTripSummaryDraft() : null;
+          window[mountFnName](el, summaryDraft ? { draft: summaryDraft } : {});
         }
       };
     }
   }
   if (!panel) return false;
 
-  // Update side panel header.
+  // Update side panel header (no status badge — user request: the
+  // hardcoded "Active" badge is gone; the panel state reads from content).
   var sidePanel = target.closest('.at-side-panel');
   if (sidePanel) {
     var iconEl = sidePanel.querySelector('.at-side-title .emoji');
     var titleEl = sidePanel.querySelector('.at-side-title');
-    var badgeEl = sidePanel.querySelector('.at-side-badge');
     var ico = AT_SIDE_ICONS[panelName] || '📋';
     if (iconEl) iconEl.textContent = ico;
     if (titleEl) {
@@ -5194,7 +5390,6 @@ function atRoutePanelToSideInspector(panelName) {
       var titleText = titleEl.childNodes[1];
       if (titleText) titleText.textContent = ' ' + panelName.charAt(0).toUpperCase() + panelName.slice(1).replace(/-/g, ' ');
     }
-    if (badgeEl) badgeEl.textContent = 'Active';
   }
 
   // Mount panel content into target with enter animation.
@@ -5376,6 +5571,7 @@ if (typeof window !== 'undefined') {
   window.atDerivePitches = atDerivePitches;
   window.atSetBind = atSetBind;
   window.atReadTripDraft = atReadTripDraft;
+  window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
   window.atLoadConfirmState = atLoadConfirmState;
   // NEXT/confirm deploy button — hydrate + wire are exported so tests can

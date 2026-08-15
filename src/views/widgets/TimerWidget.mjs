@@ -91,6 +91,8 @@
     return 'pre-deploy';
   }
 
+  var _timerInterval = null;
+
   function mountTimerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -184,6 +186,28 @@
     var card = slotEl.querySelector('#ov-timer-card');
     if (card && card.style) card.style.borderLeft = '4px solid #10b981';
 
+    // ── Live interval: tick the elapsed timer every second when active
+    if (_timerInterval) clearInterval(_timerInterval);
+    if (state === 'active') {
+      _timerInterval = setInterval(function () {
+        if (!slotEl || !slotEl.querySelector) {
+          clearInterval(_timerInterval); _timerInterval = null; return;
+        }
+        var dr = window.mission_deployed_at || (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+        if (!dr) { clearInterval(_timerInterval); _timerInterval = null; return; }
+        try {
+          var dep = new Date(isNaN(Number(dr)) ? dr : Number(dr));
+          if (isNaN(dep.getTime())) { clearInterval(_timerInterval); _timerInterval = null; return; }
+          var el = Math.max(0, Math.floor((Date.now() - dep.getTime()) / 1000));
+          var h = Math.floor(el / 3600);
+          var mm = Math.floor((el % 3600) / 60);
+          var ss = el % 60;
+          setBind(slotEl, 'ov-timer', (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss);
+          setBind(slotEl, 'ov-timer-sub', 'Elapsed since deployment');
+        } catch (_) { clearInterval(_timerInterval); _timerInterval = null; }
+      }, 1000);
+    }
+
     // ── Wire: Open trip timer button ────────────────────────────────
     var expandBtn = slotEl.querySelector('#ov-timer-expand');
     if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-timer') === null) {
@@ -193,11 +217,17 @@
           if (typeof window.globalShowPanel === 'function') window.globalShowPanel('timer');
         } catch (_) {}
       });
-    }
-  }
+     }
+   }
 
-  function unmountTimerWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+   function unmountTimerWidget(slotEl) {
+    if (slotEl) {
+      try { slotEl.innerHTML = ''; } catch (_) {}
+    }
+    if (_timerInterval) {
+      clearInterval(_timerInterval);
+      _timerInterval = null;
+    }
   }
 
   if (typeof window !== 'undefined') {

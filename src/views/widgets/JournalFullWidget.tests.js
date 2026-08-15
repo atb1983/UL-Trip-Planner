@@ -75,6 +75,7 @@ function buildSandbox(opts) {
     },
     WidgetRegistry: { register() {} },
   };
+  if (opts.inspector) win.globalRightInspector = opts.inspector;
   const sb = {
     console: console,
     document: doc,
@@ -104,7 +105,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Day Readiness') !== -1, 'renders readiness progress bar');
     t.assert(slot._innerHTML.indexOf('jf-section-pills') !== -1, 'renders chromatic quick-jump section tags');
     t.assert(slot._innerHTML.indexOf('Active Day Synthesis') !== -1, 'renders active day synthesis stats grid');
-    t.assert(slot._innerHTML.indexOf('Focus Full Journal on Canvas') !== -1, 'renders Focus CTA button');
+    // User request: the companion's "Focus Full Journal on Canvas" button was
+    // removed (the summary view's Focus button was removed earlier) — the
+    // canvas journal stays reachable via the section jump tags.
+    t.assert(slot._innerHTML.indexOf('Focus Full Journal on Canvas') === -1
+      && slot._innerHTML.indexOf('data-jf-action="focus-canvas"') === -1,
+      'Focus Full Journal on Canvas button is gone from the companion view');
     t.assert(slot._innerHTML.indexOf('Copy Day Log Summary') !== -1, 'renders Copy summary CTA button');
   });
 
@@ -135,6 +141,121 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1, 'renders Edit Trip Log header');
     t.assert(slot._innerHTML.indexOf('Save Changes') !== -1, 'renders Save Changes button');
     t.assert(slot._innerHTML.indexOf('Cancel') !== -1, 'renders Cancel button');
+  });
+
+  await tester.group('registerIfReady: mounts the canonical journal panel as trip details', (t) => {
+    const registrations = {};
+    const inspector = {
+      registerIfReady(id, loader) { registrations[id] = loader(); },
+    };
+    const sb = buildSandbox({ inspector });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    t.assert(typeof registrations['journal'] === 'object', 'journal panel is registered');
+    t.assert(registrations['journal']._isBridge === true, 'journal bridge mounts in the rail (not modal)');
+    t.assert(typeof registrations['journal'].mount === 'function', 'journal panel exposes mount');
+
+    // Mount through the registered panel object with a past trip → summary view.
+    const slot = buildMockSlot();
+    const mockTrip = {
+      name: 'Lakes Loop',
+      km: 14.2,
+      elevationGain: 860,
+      durationHrs: 6,
+      journal: ['Crisp morning climb', 'Alpine lunch', 'Storm rolled in']
+    };
+    registrations['journal'].mount(slot, { mode: 'summary', readOnly: true, trip: mockTrip });
+
+    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'registers a summary-mode trip-details view');
+    t.assert(slot._innerHTML.indexOf('Lakes Loop') !== -1, 'trip-details view renders the trip name');
+    t.assert(slot._innerHTML.indexOf('D1') !== -1 && slot._innerHTML.indexOf('D3') !== -1,
+      'day pills derive from the trip journal entries (D1..D3)');
+  });
+
+  await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    // Past trip object → no Edit affordance anywhere.
+    const pastSlot = buildMockSlot();
+    sb.window.mountJournalFull(pastSlot, {
+      mode: 'summary', readOnly: true,
+      trip: { name: 'Old Ridge', km: 9, elevationGain: 300 },
+    });
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="edit"') === -1
+      && pastSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') === -1
+      && pastSlot._innerHTML.indexOf('Edit Trip Log') === -1,
+      'past trip summary hides every Edit affordance');
+    t.assert(pastSlot._innerHTML.indexOf('Copy Summary') !== -1 && pastSlot._innerHTML.indexOf('Copy') !== -1,
+      'past trip summary keeps Copy');
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="close"') !== -1,
+      'past trip summary keeps Close');
+
+    // Live summary (no trip object) keeps Edit for the active journal.
+    const liveSlot = buildMockSlot();
+    sb.window.mountJournalFull(liveSlot, { mode: 'summary' });
+    t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
+      && liveSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
+      'live summary keeps the Edit affordances');
+  });
+
+  await tester.group('summary close: in a sub-panel closes the overlay, not the whole inspector', (t) => {
+    const mjs = stripEsm(mjsSrc);
+    t.assert(/closeSubPanel/.test(mjs) && /\.insp-subpanel-overlay/.test(mjs),
+      'the close handler targets the sub-panel overlay when mounted inside one');
+    t.assert(/\n\s+if \(inside\) \{[\s\S]*?closeSubPanel\(\); return;/.test(mjs),
+      'closing an overlay sub-panel returns early (never closes the inspector)');
+
+    // Functional: slot inside a sub-panel → closeSubPanel wins; standalone
+    // slot → falls back to inspector.close().
+    const sb = buildSandbox({});
+    vm.runInContext(mjs, sb);
+    let subClosed = 0;
+    let inspClosed = 0;
+    sb.window.globalRightInspector = {
+      closeSubPanel: function () { subClosed++; },
+      close: function () { inspClosed++; },
+    };
+    const inOverlay = buildMockSlot();
+    inOverlay.closest = function (sel) { return sel === '.insp-subpanel-overlay' ? {} : null; };
+    sb.window.mountJournalFull(inOverlay, { mode: 'summary', trip: { name: 'T', km: 1 } });
+    inOverlay._listeners['[data-jfs-action="close"]:click']();
+    t.assert(subClosed === 1 && inspClosed === 0,
+      'close inside a sub-panel closes the overlay only');
+
+    const standalone = buildMockSlot();
+    sb.window.mountJournalFull(standalone, { mode: 'summary' });
+    standalone._listeners['[data-jfs-action="close"]:click']();
+    t.assert(inspClosed === 1 && subClosed === 1,
+      'close on a standalone summary closes the inspector');
+  });
+
+  await tester.group('pending queue: when InspectorSlot loads later, journal registration is queued and drains', (t) => {
+    // No globalRightInspector at eval time → must NOT be silently dropped:
+    // the loader is queued on window.__pendingRegistrations for InspectorSlot
+    // to drain at its own module evaluation (mountPanel('journal') regression).
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const queue = sb.window.__pendingRegistrations || [];
+    t.assert(Array.isArray(queue) && queue.length >= 1, 'a pending registration was queued');
+    const entry = queue.filter((q) => q && q.id === 'journal')[0];
+    t.assert(!!entry, 'journal is in the pending queue');
+    t.assert(typeof entry.loader === 'function', 'queued journal loader is a function');
+
+    // Simulate InspectorSlot's P5.12 drain: registerIfReady(id, loader) → the
+    // panel becomes mountable via mountPanel('journal', props).
+    const registered = {};
+    const inspector = { registerIfReady(id, loader) { registered[id] = loader(); } };
+    sb.window.globalRightInspector = inspector;
+    inspector.registerIfReady(entry.id, entry.loader);
+    t.assert(!!registered['journal'] && typeof registered['journal'].mount === 'function',
+      'drained journal loader registers a mountable panel');
+
+    const slot = buildMockSlot();
+    registered['journal'].mount(slot, { mode: 'summary', readOnly: true, trip: { name: 'Queued Trip', km: 8 } });
+    t.assert(slot._innerHTML.indexOf('Queued Trip') !== -1 && slot._innerHTML.indexOf('jf-summary-view') !== -1,
+      'drained panel mounts the summary trip-details view');
   });
 
   await tester.group('mountJournalFull: past trip object renders trip details directly', (t) => {

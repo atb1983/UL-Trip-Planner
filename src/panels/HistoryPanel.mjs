@@ -126,8 +126,29 @@ function _historyPanelReadYearBuckets(trips) {
   return years;
 }
 
+/** Compact number formatting for trip stat tiles (1 decimal below 100, rounded above). */
+function _historyPanelFmtNum(n) {
+  if (n === null || n === undefined || isNaN(n)) return null;
+  if (n >= 1000) return Math.round(n).toLocaleString();
+  if (n >= 100) return Math.round(n).toString();
+  return (Math.round(n * 10) / 10).toString();
+}
+
+/** Derive a visual activity emoji from a trip's activity string (deterministic fallback). */
+function _historyPanelActivityEmoji(activity, idx) {
+  var a = String(activity || '').toLowerCase();
+  if (a.indexOf('climb') !== -1 || a.indexOf('mount') !== -1) return '🧗';
+  if (a.indexOf('bike') !== -1 || a.indexOf('cycl') !== -1) return '🚵';
+  if (a.indexOf('ski') !== -1 || a.indexOf('snow') !== -1) return '🎿';
+  if (a.indexOf('paddle') !== -1 || a.indexOf('kayak') !== -1 || a.indexOf('canoe') !== -1) return '🛶';
+  if (a.indexOf('trail') !== -1 || a.indexOf('walk') !== -1) return '🥾';
+  if (a.indexOf('summit') !== -1 || a.indexOf('peak') !== -1) return '🏔️';
+  var pool = ['🥾', '🏔️', '🧭', '🏕️', '⛰️', '🌲', '🚶', '🏞️'];
+  return pool[Math.abs(idx || 0) % pool.length];
+}
+
 /** Extract a single trip row's display fields. */
-function _historyPanelTripFields(t) {
+function _historyPanelTripFields(t, idx) {
   var name = t.name || t.locationName || 'Trip';
   var ts = t.endTs || t.startTs || t.date || t.timestamp;
   if (typeof ts !== 'number') {
@@ -137,6 +158,7 @@ function _historyPanelTripFields(t) {
   var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var day = dateObj ? String(dateObj.getDate()) : '—';
   var month = dateObj ? months[dateObj.getMonth()] : '';
+  var year = dateObj ? String(dateObj.getFullYear()) : '';
   var km = (typeof t.km === 'number') ? t.km
     : (typeof t.distanceKm === 'number' ? t.distanceKm : null);
   var elev = (typeof t.elevationGain === 'number') ? t.elevationGain
@@ -152,13 +174,18 @@ function _historyPanelTripFields(t) {
   if (loc) subBits.push('📍 ' + loc);
   if (crew) subBits.push('with ' + crew);
   var statBits = [];
-  if (km !== null) statBits.push('📏 ' + Math.round(km) + ' km');
-  if (elev !== null) statBits.push('⛰️ ' + Math.round(elev) + ' m');
-  if (hrs !== null) statBits.push('⏱️ ' + Math.round(hrs) + ' hrs');
+  if (km !== null) statBits.push('📏 ' + _historyPanelFmtNum(km) + ' km');
+  if (elev !== null) statBits.push('⛰️ ' + _historyPanelFmtNum(elev) + ' m');
+  if (hrs !== null) statBits.push('⏱️ ' + _historyPanelFmtNum(hrs) + ' hrs');
+  var photo = t.photoUrl || t.coverPhoto || t.photo || '';
   return {
-    name: name, day: day, month: month,
+    name: name, day: day, month: month, year: year,
     sub: subBits.join(' · '),
     stats: statBits.join(' '),
+    km: km, elev: elev, hrs: hrs,
+    photo: (typeof photo === 'string') ? photo : '',
+    activity: (typeof t.activity === 'string') ? t.activity : '',
+    emoji: _historyPanelActivityEmoji(t.activity, idx),
   };
 }
 
@@ -196,13 +223,27 @@ function _historyPanelReadTrips() {
   return trips;
 }
 
-/** Open the shared trip-detail summary panel for a selected trip log. */
+/** Open the canonical JournalFullWidget trip-detail view for a trip log. */
 function _openTripDetailSubpanel(tripObj) {
-  if (!tripObj) return;
-  if (typeof window !== 'undefined' && window.globalRightInspector &&
-      typeof window.globalRightInspector.mountPanel === 'function') {
+  if (!tripObj || typeof window === 'undefined') return;
+  var insp = window.globalRightInspector;
+  // Preferred: nested sub-panel overlay — the history panel (even when
+  // fullscreen) stays mounted beneath; the journal details slide over it
+  // and closing them reveals the history sheet again (user request).
+  if (insp && typeof insp.openSubPanel === 'function') {
     try {
-      window.globalRightInspector.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
+      var opened = insp.openSubPanel('journal', {
+        title: 'Trip Details',
+        icon: '📓',
+        props: { mode: 'summary', readOnly: true, trip: tripObj }
+      });
+      if (opened) return;
+    } catch (_) {}
+  }
+  // Fallback: replace the current panel (hosts without openSubPanel).
+  if (insp && typeof insp.mountPanel === 'function') {
+    try {
+      insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
       return;
     } catch (_) {}
   }
@@ -242,37 +283,15 @@ function _historyPanelBuildBodyHtml(props) {
     + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
     + '</div>' : '');
 
-  // Distance by year
-  if (years.length) {
-    html += '<div class="mini-section hist-pad-0-20-10"><div class="hist-mini-h"><span>Distance by year</span></div>';
-    var maxYearKm = 0;
-    for (var y = 0; y < years.length; y++) {
-      if (years[y].km > maxYearKm) maxYearKm = years[y].km;
-    }
-    for (var yi = 0; yi < years.length; yi++) {
-      var yr = years[yi];
-      var pct = maxYearKm > 0 ? Math.round((yr.km / maxYearKm) * 100) : 0;
-      html += '<div class="hist-bar-row"><span class="hist-bar-label">' + yr.year + '</span>'
-        + '<div class="hist-bar-track"><div class="hist-bar-fill" style="width:' + pct + '%;"></div></div>'
-        + '<span class="hist-bar-val">' + yr.count + ' ' + (yr.count === 1 ? 'trip' : 'trips') + '</span></div>';
-    }
-    html += '</div>';
+  // Compact count hint — the condensed drawer is a digest ONLY. Trip-level
+  // data (year grouping, cards, table) lives in the FULL view so nothing is
+  // duplicated between the two panes.
+  if (hasTrips) {
+    html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-drawer-hint">'
+      + '<span class="hist-drawer-hint-ico" aria-hidden="true">📚</span>'
+      + '<span class="hist-drawer-hint-txt">' + trips.length + ' ' + (trips.length === 1 ? 'trip' : 'trips') + ' logged — open full history for the complete log.</span>'
+      + '</div></div>';
   }
-
-  // Recent trips (top 3)
-  html += '<div class="mini-section hist-pad-0-20"><div class="hist-mini-h"><span>Recent Trips</span></div><div class="hist-mini-list">';
-  for (var i = 0; i < Math.min(trips.length, 3); i++) {
-    var rc = _historyPanelTripFields(trips[i]);
-    html += '<div class="hist-trip-row trip-item-clickable" data-idx="' + i + '" data-trip-idx="' + i + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rc.name) + '">'
-      + '<div class="hist-trip-day">' + _escH(rc.day) + '</div>'
-      + '<div class="hist-trip-body">'
-      + '<div class="hist-trip-name">' + _escH(rc.name) + '</div>'
-      + (rc.sub ? '<div class="hist-trip-sub">' + _escH(rc.sub) + '</div>' : '')
-      + '</div>'
-      + (rc.stats ? '<div class="hist-trip-stats">' + _escH(rc.stats) + '</div>' : '')
-      + '</div>';
-  }
-  html += '</div></div>';
 
   html += '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>'
     + '</div>';
@@ -312,9 +331,6 @@ function _historyPanelBuildBodyHtml(props) {
     +     '<span class="hist-search-icon">🔍</span>'
       +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
     +   '</div>'
-    +   (S ? S.buildViewToggle('▦ Grid', '☰ Table', 'grid') : '<div class="panel-view-toggle">'
-      +     '<button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button>'
-      +     '<button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>') +
     +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
@@ -327,9 +343,15 @@ function _historyPanelBuildBodyHtml(props) {
                   '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
                 '</div>' +
               '</div>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>' +
+                '<div class="panel-overflow-row">' +
+                  '<button class="panel-overflow-chk" id="hist-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>' +
+                  '<button class="panel-overflow-chk" id="hist-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>' +
+                '</div>' +
+              '</div>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
                 '<div class="panel-overflow-row">' +
-                  '<label class="panel-overflow-toggle-label"><input type="checkbox" class="panel-overflow-toggle-cb" id="hist-group-toggle" checked><span class="panel-overflow-toggle-slider"></span> Group by year</label>' +
+                  '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by year</button>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -347,29 +369,56 @@ function _historyPanelBuildBodyHtml(props) {
     html += '</div>';
   }
 
-  // Grid / Cards View Container
-  html += '<div class="hist-grid-cont" id="hist-view-grid-container">';
+  // Grid / Cards View Container — grouped by year when "Group by year"
+  // is on: full-width year headers (2026 / 2025 / …) sit above their cards
+  // in the same CSS grid (headers span all columns via grid-column 1 / -1).
+  var groupByOn = false;
+  try { groupByOn = _tdsGet('td_hist_group', 'year') === 'year'; } catch (_) {}
+  html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container">';
+  var byYear = {};
   for (var j = 0; j < trips.length; j++) {
-    var rf = _historyPanelTripFields(trips[j]);
-    var yrVal = trips[j].date ? new Date(trips[j].date).getFullYear() : '2026';
-    html += '<div class="hist-card trip-item-clickable" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + yrVal + '">'
-      + '<div>'
-      +   '<div class="hist-card-row">'
+    var rf = _historyPanelTripFields(trips[j], j);
+    var yrVal = rf.year || (trips[j].date ? new Date(trips[j].date).getFullYear() : '2026');
+    var coverStyle = rf.photo
+      ? ' style="background-image:url(&quot;' + _escH(rf.photo) + '&quot;);"'
+      : '';
+    var tiles = '';
+    if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' km</span></div>';
+    if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⛰️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' m</span></div>';
+    if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' hrs</span></div>';
+    if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">✓</span><span class="hct-val">Completed</span></div>';
+    var cardHtml = '<div class="hist-card trip-item-clickable" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
+      +   '<div class="hist-card-cover"' + coverStyle + '>'
+      +     '<div class="hist-card-cover-shade"></div>'
+      +     '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>'
+      +     (yrVal ? '<span class="hist-card-cover-year">' + _escH(String(yrVal)) + '</span>' : '')
       +     '<div class="hist-card-date">'
       +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
       +       '<span class="hist-card-date-mon">' + _escH(rf.month) + '</span>'
       +     '</div>'
-      +     '<div class="hist-card-info">'
-      +       '<div class="hist-card-title">' + _escH(rf.name) + '</div>'
-      +       (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
-      +     '</div>'
       +   '</div>'
-      + '</div>'
-      + '<div class="hist-card-footer">'
-      +   '<span class="hist-card-stats">' + _escH(rf.stats || 'Completed') + '</span>'
-      +   '<span class="hist-card-cta">● Details →</span>'
-      + '</div>'
+      +   '<div class="hist-card-body">'
+      +     '<div class="hist-card-title">' + _escH(rf.name) + '</div>'
+      +     (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
+      +   '</div>'
+      +   '<div class="hist-card-tiles">' + tiles + '</div>'
+      +   '<div class="hist-card-footer">'
+      +     '<span class="hist-card-status">Completed ✓</span>'
+      +     '<span class="hist-card-cta">View details →</span>'
+      +   '</div>'
       + '</div>';
+    if (!byYear[yrVal]) byYear[yrVal] = [];
+    byYear[yrVal].push(cardHtml);
+  }
+  var groupYears = Object.keys(byYear).sort(function (a, b) { return Number(b) - Number(a); });
+  for (var gy = 0; gy < groupYears.length; gy++) {
+    var gYear = groupYears[gy];
+    var gCount = byYear[gYear].length;
+    html += '<div class="hist-group-head" data-group-year="' + _escH(gYear) + '">'
+      + '<span class="hgh-year">' + _escH(gYear) + '</span>'
+      + '<span class="hgh-count">' + gCount + ' ' + (gCount === 1 ? 'trip' : 'trips') + '</span>'
+      + '</div>';
+    html += byYear[gYear].join('');
   }
   html += '</div>';
 
@@ -457,29 +506,30 @@ function historyPanelMount(slotEl, props) {
   // ── Wire search filter ─────────────────────────────────────────────
   if (S && typeof S.wireSearch === 'function') {
     S.wireSearch(slotEl, 'hist-panel-search', '.sheet-full-only .trip-item-clickable');
+    // Keep year-group headers in sync when the search hides whole groups.
+    var searchInput = slotEl.querySelector('#hist-panel-search');
+    if (searchInput && typeof searchInput.addEventListener === 'function') {
+      searchInput.addEventListener('input', function () { _histSyncGroupHeaders(slotEl); });
+    }
   }
 
   // ── Wire year filter chips ─────────────────────────────────────────
   if (S && typeof S.wireCatChips === 'function') {
-    S.wireCatChips(slotEl, '.hist-filter-btn', '.sheet-full-only .trip-item-clickable', 'data-year');
+    S.wireCatChips(slotEl, '.hist-filter-btn', '.sheet-full-only .trip-item-clickable', 'data-year', function () { _histSyncGroupHeaders(slotEl); });
   }
 
-  // ── Wire Grid ⇄ Table View Toggle ──────────────────────────────────
-  if (S && typeof S.wireViewToggle === 'function') {
-    S.wireViewToggle(slotEl, function (view) {
-      var grid = slotEl.querySelector('#hist-view-grid-container');
-      var table = slotEl.querySelector('#hist-view-table-container');
-      if (grid) grid.style.display = view === 'grid' ? '' : 'none';
-      if (table) table.style.display = view === 'table' ? '' : 'none';
-    });
-  }
-
-  // ── Wire overflow menu (⋯) ─────────────────────────────────────────
+  // ── Wire overflow menu (⋯) — view, sort, group ────────────────────
+  // The Grid ⇄ Table switch lives in the ⋯ menu (the toolbar toggle was
+  // removed by user request); _wireOverflowMenu applies the persisted view.
   _wireOverflowMenu(slotEl);
 
   // ── Wire item click → inspect trip detail ──────────────────────────
+  // Explicit buttonSelector (NO [role="button"]): the cards carry
+  // role="button" for a11y, and wireCardClicks' default excludes
+  // [role="button"] elements — which would swallow the card itself and
+  // kill both click and Enter/Space activation.
   if (S && typeof S.wireCardClicks === 'function') {
-    S.wireCardClicks(slotEl, '.trip-item-clickable', null, function (item) {
+    S.wireCardClicks(slotEl, '.trip-item-clickable', 'button, a, input, select, label', function (item) {
       var idx = parseInt(item.getAttribute('data-trip-idx'), 10);
       if (!isNaN(idx) && trips[idx]) {
         _openTripDetailSubpanel(trips[idx]);
@@ -489,6 +539,23 @@ function historyPanelMount(slotEl, props) {
 
   // Apply i18n to all [data-i18n] elements in the panel
   if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
+}
+
+/** Hide year-group headers whose cards are all filtered out (search or
+ *  year chips) so an empty group never leaves a dangling header. */
+function _histSyncGroupHeaders(slotEl) {
+  if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+  var heads = slotEl.querySelectorAll('.hist-group-head');
+  for (var i = 0; i < heads.length; i++) {
+    var h = heads[i];
+    var year = h.getAttribute('data-group-year');
+    var cards = year ? slotEl.querySelectorAll('.hist-grid-cont .trip-item-clickable[data-year="' + year + '"]') : [];
+    var visible = false;
+    for (var c = 0; c < cards.length; c++) {
+      if (cards[c].style.display !== 'none') { visible = true; break; }
+    }
+    h.style.display = visible ? '' : 'none';
+  }
 }
 
 /** Overflow menu (⋯) — view toggle, sort, group by year. */
@@ -502,9 +569,11 @@ function _wireOverflowMenu(slotEl) {
   // Read persisted state
   var sortOrder = 'newest';
   var groupBy = 'year';
+  var viewMode = 'grid';
   try {
     sortOrder = _tdsGet('td_hist_sort', 'newest');
     groupBy = _tdsGet('td_hist_group', 'year');
+    viewMode = _tdsGet('td_hist_view', 'grid');
   } catch (_) {}
 
   // Toggle popover open/close
@@ -566,18 +635,48 @@ function _wireOverflowMenu(slotEl) {
     }
   }
 
-  // ── Group by year toggle ───────────────────────────────────────────
+  // ── Group by year toggle (canonical .panel-overflow-toggle button) ─
   var groupToggle = slotEl.querySelector('#hist-group-toggle');
   if (groupToggle) {
-    groupToggle.checked = groupBy === 'year';
-    groupToggle.addEventListener('change', function () {
-      var val = groupToggle.checked ? 'year' : 'none';
+    groupToggle.setAttribute('aria-checked', groupBy === 'year' ? 'true' : 'false');
+    groupToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var val = groupToggle.getAttribute('aria-checked') === 'true' ? 'none' : 'year';
+      groupToggle.setAttribute('aria-checked', val === 'year' ? 'true' : 'false');
       _tdsSet('td_hist_group', val);
       if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
         historyPanelMount(slotEl, {});
       }
     });
   }
+
+  // ── View (Grid ⇄ Table) ───────────────────────────────────────────
+  var viewBtns = popover.querySelectorAll('[id^="hist-view-"]');
+  var applyView = function (view) {
+    var grid = slotEl.querySelector('#hist-view-grid-container');
+    var table = slotEl.querySelector('#hist-view-table-container');
+    if (grid) grid.style.display = view === 'grid' ? '' : 'none';
+    if (table) table.style.display = view === 'table' ? '' : 'none';
+    for (var v = 0; v < viewBtns.length; v++) {
+      var isActive = viewBtns[v].id === 'hist-view-' + view;
+      viewBtns[v].setAttribute('aria-checked', isActive ? 'true' : 'false');
+      if (isActive) viewBtns[v].classList.add('active');
+      else viewBtns[v].classList.remove('active');
+    }
+  };
+  for (var vi = 0; vi < viewBtns.length; vi++) {
+    (function (vb) {
+      vb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var view = vb.id.replace('hist-view-', '');
+        _tdsSet('td_hist_view', view);
+        applyView(view);
+        popover.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+      });
+    })(viewBtns[vi]);
+  }
+  applyView(viewMode);
 }
 
 function historyPanelUnmount() { /* no-op */ }

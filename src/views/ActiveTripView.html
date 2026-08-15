@@ -2102,6 +2102,21 @@
     transform: translateY(-1px);
   }
 
+  /* pre-deploy REVIEW (user request): while weather/gear remain unconfirmed
+     the START TRIP button is tinted ORANGE (with its ⚠️ icon + tooltip) to
+     signal the Confirm & Start dialog that tapping it will show. Higher
+     specificity than the base pre-deploy cyan so the tint always wins. */
+  .deploy-btn.pre-deploy.review {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.10));
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.40);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
+  }
+  .deploy-btn.pre-deploy.review:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.32), rgba(245, 158, 11, 0.16));
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.28);
+  }
+
   /* active: green, pulsing dot, non-interactive */
   .deploy-btn.active {
     background: rgba(16, 185, 129, 0.15);
@@ -5119,17 +5134,26 @@
     border-color: color-mix(in srgb, var(--success, #10b981) 38%, transparent);
     box-shadow: 0 0 12px color-mix(in srgb, var(--success, #10b981) 14%, transparent);
   }
-  .ha-step[data-rm-step="start"].done {
+  /* Skipped step (user request): when the trip started WITHOUT the weather
+     or gear confirm, the unconfirmed prep step reads ORANGE with a
+     "Skipped" badge instead of the green ✓ done treatment. */
+  .ha-step.skipped {
     background: linear-gradient(180deg,
-      color-mix(in srgb, #3b82f6 12%, transparent) 0%,
-      color-mix(in srgb, #3b82f6 4%, transparent) 100%);
-    border-color: color-mix(in srgb, #3b82f6 38%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, #3b82f6 14%, transparent);
+      color-mix(in srgb, #f59e0b 16%, transparent) 0%,
+      color-mix(in srgb, #f59e0b 5%, transparent) 100%);
+    border-color: color-mix(in srgb, #f59e0b 45%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, #f59e0b 12%, transparent);
   }
-  .ha-step[data-rm-step="start"].done .ha-sl { color: #3b82f6; }
-  .ha-step[data-rm-step="start"].done .ha-si {
-    filter: drop-shadow(0 0 5px color-mix(in srgb, #3b82f6 55%, transparent));
+  .ha-step.skipped .ha-sl {
+    color: color-mix(in srgb, #f59e0b 72%, #fff);
   }
+  .ha-step.skipped .ha-sb {
+    background: color-mix(in srgb, #f59e0b 20%, transparent);
+    color: #fde68a;
+  }
+  /* The Trail & Depart chip inherits the generic green .ha-step.done
+     treatment (user request: a done step reads GREEN like every other
+     done step — the previous blue #3b82f6 override was removed). */
   .ha-step[data-rm-step="trail"].active {
     background: linear-gradient(180deg,
       color-mix(in srgb, #a78bfa 22%, transparent) 0%,
@@ -5228,8 +5252,9 @@
   }
 
   .ha-si { font-size: 12px; line-height: 1; flex-shrink: 0; }
-  /* Gear step: icon + label + tiny packed/unpacked count stacked vertically
-     so the confirmation count sits under the label (user request). */
+  /* Stacked chip content: the icon + label sit on ONE line (user request:
+     the gear/trail/journal chips show the emoji beside the text, not above
+     it), with the tiny count sublabel on its own line beneath. */
   .ha-step-stack {
     display: flex;
     flex-direction: column;
@@ -5237,6 +5262,13 @@
     gap: 2px;
     min-width: 0;
     line-height: 1.1;
+  }
+  .ha-step-stack-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
   }
   .ha-step-count {
     display: inline-block;
@@ -5422,6 +5454,21 @@
     /* Same green as the weather CTA — the gear step sits in the same
        column slot, only its grid position differs. */
   }
+  /* LOG MY TRIP CTA (user request): the live trip's trail-step CTA — sits
+     under the TRAIL chip (rm-step-start, column 5) because a started trip
+     KEEPS the user on the Trail & Depart step; the CTA is what moves them
+     to the Journal. GREEN like the other confirm CTAs (user request: the
+     log CTA is a primary action, not a warning). */
+  .ha-deploy-row .confirm-cta.confirm-log {
+    grid-column: 5;
+  }
+  /* FINISH TRIP CTA (user request): once LOG MY TRIP marks the trail step
+     done, the deploy row swaps to this CTA under the JOURNAL chip
+     (rm-step-journal, column 7 = 3*2+1) — the final action of a live
+     trip. Green like the prep confirms (a deliberate completion action). */
+  .ha-deploy-row .confirm-cta.confirm-finish {
+    grid-column: 7;
+  }
   .ha-deploy-row .confirm-cta.warn-amber {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
     border-color: #fbbf24;
@@ -5528,11 +5575,14 @@
     margin-top: 46px;
   }
   .at-side-panel {
-    background: var(--glass-strong, rgba(7,10,19,0.75));
-    border: 1px solid rgba(255,255,255,0.08);
+    /* Lighter slate glass (user request: not-so-dark surfaces) — the
+       near-black --glass-strong token is overridden here for the AT side
+       panels only. */
+    background: rgba(24, 33, 54, 0.72);
+    border: 1px solid rgba(255,255,255,0.09);
     border-radius: var(--radius-lg, 16px);
     padding: 14px 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.28);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
@@ -5600,28 +5650,17 @@
     gap: 8px;
   }
   .at-side-title .emoji { font-size: 16px; }
-  .at-side-badge {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06);
-    padding: 3px 9px;
-    border-radius: 99px;
-    font-size: 9px;
-    font-weight: 800;
-    color: var(--text-secondary, #94a3b8);
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-  }
 
   /* Briefing side panel — TODO-item polish: the top border now reads the
      deployed mode chroma (var(--shell-chroma), was a hardcoded hex) and
-     the copy styles moved out of inline attributes into classes. */
+     the copy styles moved out of inline attributes into classes. The base
+     is a LIGHTER slate than the shared .at-side-panel glass (user request:
+     not-so-dark surfaces) with a faint deployed-mode chroma wash. */
   .at-side-briefing {
     border-top: 3px solid var(--shell-chroma, #06b6d4);
-    /* A bit more presence than the shared .at-side-panel glass: deeper
-       opacity + a faint deployed-mode chroma wash under the border. */
     background:
       linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
-      rgba(7, 10, 19, 0.9);
+      rgba(26, 36, 58, 0.78);
   }
   .at-side-briefing-copy {
     font-size: 12px;
@@ -5631,24 +5670,6 @@
   .at-side-briefing-hint {
     margin: 0 0 10px;
     color: var(--text-tertiary, #94a3b8);
-  }
-  .at-side-badge.active {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--shell-chroma, #06b6d4);
-    border-color: rgba(6, 182, 212, 0.3);
-    background: rgba(6, 182, 212, 0.1);
-  }
-  .at-side-badge.active .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--shell-chroma, #06b6d4);
-    animation: at-pulse 2s infinite ease-in-out;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .at-side-badge.active .dot { animation: none; }
   }
 
   /* ── Journal side panel (mockup-matched header) ───────────────────── */

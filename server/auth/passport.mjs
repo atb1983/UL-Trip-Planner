@@ -74,8 +74,26 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '' } = {}) {
   });
 
   passport.deserializeUser((id, done) => {
-    User.findById(id).then(user => {
-      done(null, user);
-    }).catch(err => done(err));
+    // A session may reference a user that no longer exists — deleted account,
+    // wiped database, or a stale/corrupt session (e.g. after a dev DB reset).
+    // Passport treats a deserializer resolving `null`/`false` as "user
+    // removed": it clears the session user and passes the request through
+    // unauthenticated. Resolving `undefined` instead throws
+    // "Failed to deserialize user out of session" (500). Normalize every
+    // not-found case (missing id, malformed ObjectId, no matching document)
+    // to done(null, false); genuine lookup errors (e.g. a DB outage) still
+    // surface via done(err) so the session is preserved rather than silently
+    // cleared.
+    if (!id || typeof id !== 'string') {
+      return done(null, false);
+    }
+    User.findById(id).then((user) => {
+      done(null, user || false);
+    }).catch((err) => {
+      if (err && err.name === 'CastError') {
+        return done(null, false);
+      }
+      done(err);
+    });
   });
 }

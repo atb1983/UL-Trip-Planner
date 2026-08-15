@@ -101,7 +101,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb);
 
     const slot = buildMockSlot();
-    sb.window.mountJournalWidget(slot);
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
     const html = slot._innerHTML;
 
     t.assert(html.indexOf('trip-name-input') !== -1, 'renders editable trip title input');

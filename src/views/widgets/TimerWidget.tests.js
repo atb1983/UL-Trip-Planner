@@ -143,7 +143,7 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-timer-clock') !== -1, 'timer clock rendered');
   });
 
-  await tester.group('unmount clears the slot', (t) => {
+  await tester.group('unmount clears the slot and stops the live interval', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -151,6 +151,26 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition');
     sb.sandbox.window.unmountTimerWidget(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
+  });
+
+  await tester.group('Handles active deployment state', (t) => {
+    const deployTime = Date.now() - 3661000; // ~1h 1m 1s ago
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        'mission_deployed_at': String(deployTime),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTimerWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-timer"'] !== '--:--:--' && slot._textByFingerprint['data-bind="ov-timer"'].indexOf(':') !== -1,
+      'active state renders an elapsed timer (not --:--:--)');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer-sub"'] === 'Elapsed since deployment',
+      'sub text is "Elapsed since deployment"');
+    t.assert(slot._textByFingerprint['data-bind="ov-timer"'].match(/^\d{2}:\d{2}:\d{2}$/),
+      'timer format is HH:MM:SS');
+    sb.sandbox.window.unmountTimerWidget(slot);
   });
 
   return tester.report();

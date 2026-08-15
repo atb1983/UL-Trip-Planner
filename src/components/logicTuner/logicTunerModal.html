@@ -26,7 +26,6 @@
       <!-- Current vs New row -->
       <div class="ltm-compare-row">
         <div class="ltm-compare-block ltm-compare-current" style="position: relative;">
-          <span class="ltm-block-edit ltm-pencil-icon" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editGearElement(document.getElementById('tuner-current-item').textContent,event)}" title="Edit current item" role="button" tabindex="0" aria-label="Edit current item">✏️</span>
           <div class="ltm-compare-icon" id="tuner-current-item-icon"></div>
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">Current</div>
@@ -40,7 +39,6 @@
         </div>
         <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
           <div style="position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 10;">
-            <span class="ltm-block-edit ltm-pencil-icon" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event, 'tuner-new-preview')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editGearElement(document.getElementById('tuner-new-preview').textContent,event,'tuner-new-preview')}" title="Edit new override item" role="button" tabindex="0" aria-label="Edit new override item">✏️</span>
             <span class="ltm-block-clear ltm-clear-icon" onclick="
               event.stopPropagation();
               document.getElementById('tuner-search-input').value = '-';
@@ -351,14 +349,28 @@
     }
     globalShowSharedModal({
       id: 'smc-logic-tuner',
-      icon: '⚙️',
-      title: 'LOGIC TUNER',
+       icon: '🔄',
+      title: 'Swap Item',
       bodyHtml: _buildLogicTunerBodyHtml()
     });
 
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
-    const range = gearRange || apiResult?.gearRange || "Unknown Range";
+    let range = gearRange || apiResult?.gearRange;
+    if (!range) {
+      const br = apiResult?.briefing || (window.parent && window.parent.lastApiResult?.briefing);
+      if (br && (br.tempLow != null || br.tempHigh != null)) {
+        const lo = br.tempLow != null ? Math.round(br.tempLow) + '°C' : '—';
+        const hi = br.tempHigh != null ? Math.round(br.tempHigh) + '°C' : '—';
+        range = lo + ' / ' + hi;
+      } else if (apiResult?.weather) {
+        const w = apiResult.weather;
+        const lo = w.lo != null ? Math.round(w.lo) + '°C' : (w.tempLow != null ? Math.round(w.tempLow) + '°C' : '—');
+        const hi = w.hi != null ? Math.round(w.hi) + '°C' : (w.tempHigh != null ? Math.round(w.tempHigh) + '°C' : '—');
+        range = lo + ' / ' + hi;
+      }
+    }
+    if (!range) range = "Unknown Range";
     const activeActivity = ruleActivity || apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
 
     currentActiveActivity = activeActivity;
@@ -670,6 +682,11 @@
       } else if (field === 'temp') {
         valA = getTempValueFromLabel(a.tempRange);
         valB = getTempValueFromLabel(b.tempRange);
+      } else if (field === 'delta') {
+        const curMetaEl = document.getElementById('tuner-current-meta');
+        const curWt = curMetaEl ? parseFloat(curMetaEl.getAttribute('data-weight') || '') : null;
+        valA = (curWt != null && !isNaN(curWt) && a.weight < 999999) ? (a.weight - curWt) : Infinity;
+        valB = (curWt != null && !isNaN(curWt) && b.weight < 999999) ? (b.weight - curWt) : Infinity;
       }
 
       if (valA < valB) return alternativesSortAsc ? -1 : 1;
@@ -707,7 +724,8 @@
           <th><button type="button" class="ltm-sort-header" data-sort="name" aria-sort="${getAriaSort('name')}">Alternative Item${alternativesSortField === 'name' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
           <th><button type="button" class="ltm-sort-header" data-sort="category" aria-sort="${getAriaSort('category')}" style="text-align:left; width:100px;">Category${alternativesSortField === 'category' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
           <th><button type="button" class="ltm-sort-header" data-sort="temp" aria-sort="${getAriaSort('temp')}" style="text-align:center; width:110px;">Temp Range${alternativesSortField === 'temp' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
-          <th><button type="button" class="ltm-sort-header" data-sort="weight" aria-sort="${getAriaSort('weight')}" style="text-align:right; width:90px;">Weight${alternativesSortField === 'weight' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
+           <th><button type="button" class="ltm-sort-header" data-sort="weight" aria-sort="${getAriaSort('weight')}" style="text-align:right; width:90px;">Weight${alternativesSortField === 'weight' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
+           <th><button type="button" class="ltm-sort-header" data-sort="delta" aria-sort="${getAriaSort('delta')}" style="text-align:right; width:100px;">Delta${alternativesSortField === 'delta' ? (alternativesSortAsc ? ' ▴' : ' ▾') : ' ⇅'}</button></th>
         </tr>
       </thead>
       <tbody id="tuner-alternatives-tbody"></tbody>
@@ -718,7 +736,9 @@
     });
 
     const tbody = table.querySelector('#tuner-alternatives-tbody');
-
+ 
+    const curMetaEl = document.getElementById('tuner-current-meta');
+    const curWt = curMetaEl ? parseFloat(curMetaEl.getAttribute('data-weight') || '') : null;
     const lightestIdx = currentAlternatives.findIndex(a => a.weight < 999999);
 
     currentAlternatives.forEach((alt, idx) => {
@@ -741,6 +761,10 @@
       const isLightest = idx === lightestIdx;
       const weightDisplay = alt.weight < 999999 ? `${alt.weight}g` : '-';
       const featherMark = isLightest ? `<span class="ltm-feather" title="Lightest Suggested Alternative" style="margin-right: 4px; font-size: 11px;">🪶</span>` : '';
+      const deltaClass = (curWt != null && alt.weight < 999999) ? (alt.weight < curWt ? 'ltm-delta-saved' : 'ltm-delta-heavier') : '';
+      const deltaDisplay = (curWt != null && !isNaN(curWt) && alt.weight < 999999)
+        ? (alt.weight - curWt >= 0 ? `+${alt.weight - curWt}g` : `${alt.weight - curWt}g`)
+        : '-';
 
       const cleanItem = alt.name.replace(/'/g, "\\'");
       const brandPrefix = alt.brand ? `<span style="color:var(--text-tertiary); font-weight:400; margin-right:4px;">${alt.brand}</span>` : '';
@@ -752,8 +776,7 @@
               <span style="margin-right: 8px; font-size: 14px; flex-shrink: 0;">${alt.icon || '👕'}</span>
               ${brandPrefix}<span style="font-weight: 500; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${alt.name}</span>
             </div>
-            <span class="ltm-pencil-icon" onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();editGearElement('${cleanItem}',event)}" title="Edit item details" role="button" tabindex="0" aria-label="Edit item details">✏️</span>
-          </div>
+             </div>
         </td>
         <td style="padding: 6px 12px; vertical-align: middle; color: var(--text-secondary); text-transform: capitalize;">
           ${alt.category || '-'}
@@ -761,6 +784,9 @@
         <td style="padding: 6px 12px; text-align: center; vertical-align: middle;">${tempBadge}</td>
         <td style="padding: 6px 12px; text-align: right; font-weight: 700; color: ${isLightest ? 'var(--success)' : 'var(--text-secondary)'}; vertical-align: middle;">
           ${featherMark}${weightDisplay}
+        </td>
+        <td style="padding: 6px 12px; text-align: right; font-weight: 600; vertical-align: middle;" class="${deltaClass}">
+          ${deltaDisplay}
         </td>
       `;
 
@@ -1276,11 +1302,13 @@
     border: 1px solid rgba(16, 185, 129, 0.35);
     color: #34d399;
   }
-  .ltm-compare-delta.heavier {
+   .ltm-compare-delta.heavier {
     background: rgba(245, 158, 11, 0.15);
     border: 1px solid rgba(245, 158, 11, 0.35);
     color: #fbbf24;
   }
+  .ltm-delta-saved { color: #34d399; font-weight: 700; }
+  .ltm-delta-heavier { color: #fbbf24; font-weight: 700; }
 
   .ltm-pencil-icon:hover,
   .ltm-pencil-icon:focus-visible {

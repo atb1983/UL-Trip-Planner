@@ -2340,6 +2340,18 @@ async function runTests() {
     t.assert(showLog[showLog.length - 1] === 'gear-checklist',
       'after unlock, the gear tab navigates again');
 
+    // User request: a COMPLETED trip marks the Summary tab done — the
+    // stepper push (summary:'done' + every other step done) mirrors to
+    // rail-done on the Summary tab, with no leftover rail-active / lock.
+    sb.window.syncDeployedRailState({
+      weather: 'done', gear: 'done', depart: 'done', trail: 'done', summary: 'done',
+    });
+    t.assert(buttons['summary'].classList.contains('rail-done')
+      && !buttons['summary'].classList.contains('rail-active')
+      && !buttons['summary'].classList.contains('rail-locked')
+      && buttons['summary'].getAttribute('aria-disabled') === null,
+      'completed trip: Summary rail tab mirrors DONE (green ✓), not active/locked');
+
     // User request: done steps are VISIBLE on the sidebar — rail-done must
     // carry a green icon tile + ✓ corner marker (compact) and a labels-mode
     // glyph-tile treatment, not just an invisible class.
@@ -2351,6 +2363,17 @@ async function runTests() {
     t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-done/.test(railHtmlSrc)
       && /content: '✓'/.test(railHtmlSrc),
       'rail-done has a labels-mode treatment (glyph tile + ✓ marker)');
+
+    // User request: disabled sidebar buttons show a lock badge — the
+    // rail-locked tab carries a 🔒 corner marker on the icon tile (compact,
+    // mirroring the ✓ done marker) and a glyph-tile marker in labels mode.
+    // Keys off the semantic aria-disabled marker too, so ANY disabled rail
+    // tab gets the badge, not just stepper-locked ones.
+    t.assert(/\.rail-tab\.rail-locked \.rail-icon-wrap::after[\s\S]*content: '🔒'/.test(railHtmlSrc)
+      && /\.rail-tab\[aria-disabled="true"\] \.rail-icon-wrap::after/.test(railHtmlSrc),
+      'disabled rail tab shows a 🔒 lock badge on the icon tile (compact)');
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-locked \.rail-icon-wrap > \[aria-hidden="true"\]::after[\s\S]*content: '🔒'/.test(railHtmlSrc),
+      'disabled rail tab shows a 🔒 lock badge in labels mode (glyph tile)');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────

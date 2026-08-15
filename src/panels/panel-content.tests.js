@@ -3112,14 +3112,13 @@ async function runTests() {
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
   });
 
-  // ─── HistoryPanel condensed/full separation + clickable rows ──────
-  // The condensed drawer must only carry the digest (mini-stats, distance
-  // bars, recent trips, open-full CTA). All full-panel chrome (hero,
-  // toolbar, year chips, grid/table) lives in the .sheet-full-only section
-  // the shell hides until .fullscreen applies. Recent-trip rows in the
-  // condensed drawer must be clickable (trip-item-clickable) so a user can
-  // open the shared trip-detail view without expanding the panel.
-  await tester.group('HistoryPanel: condensed digest excludes full-only content + rows are clickable', (t) => {
+  // ─── HistoryPanel condensed/full separation ───────────────────────
+  // The condensed drawer is a DIGEST ONLY (mini-stats + count hint + open
+  // CTA). All trip-level data (hero, toolbar, year chips, grid, table) lives
+  // in the .sheet-full-only section the shell hides until .fullscreen
+  // applies — nothing is duplicated between the two panes, and the drawer
+  // never shows full-panel trip rows or year bars.
+  await tester.group('HistoryPanel: condensed drawer is a digest — no full-panel data, no NaN artifact', (t) => {
     const trips = [
       { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, notes: 'Clear ridge line', date: '2026-07-20' },
       { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, crew: 'solo', date: '2025-09-01' },
@@ -3143,14 +3142,203 @@ async function runTests() {
     t.assert(condHtml.indexOf('hist-grid-cont') === -1 && condHtml.indexOf('hist-table-wrap') === -1,
       'condensed drawer has no grid/table view');
     t.assert(condHtml.indexOf('hist-filters') === -1, 'condensed drawer has no year-filter chips');
+    t.assert(condHtml.indexOf('hist-trip-row') === -1, 'condensed drawer has no recent-trip rows (no duplication of the grid)');
+    t.assert(condHtml.indexOf('hist-bar-row') === -1, 'condensed drawer has no distance-by-year bars (no duplication of the year chips)');
+    t.assert(condHtml.indexOf('hist-drawer-hint') !== -1, 'condensed drawer keeps the compact count hint');
 
     t.assert(fullHtml.indexOf('hist-hero') !== -1, 'full section keeps the hero banner');
     t.assert(fullHtml.indexOf('hist-toolbar') !== -1, 'full section keeps the toolbar');
     t.assert(fullHtml.indexOf('hist-filters') !== -1, 'full section keeps the year-filter chips');
+    t.assert(fullHtml.indexOf('hist-grid-cont') !== -1, 'full section keeps the trip grid');
 
-    const condRows = condHtml.match(/class="hist-trip-row[^"]*trip-item-clickable"/g) || [];
-    t.assert(condRows.length === Math.min(trips.length, 3),
-      'every condensed recent-trip row is clickable (got ' + condRows.length + ')');
+    // Regression: the toolbar used a double-unary-plus concat that rendered
+    // a literal "NaN" between the view toggle and the overflow button.
+    t.assert(fullHtml.indexOf('NaN') === -1, 'toolbar renders no NaN artifact');
+
+    // Regression: wireCardClicks must exclude real controls only — the
+    // cards carry role="button" and the default buttonSelector would
+    // swallow them, killing trip-detail clicks.
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    t.assert(/wireCardClicks\(slotEl, '\.trip-item-clickable', 'button, a, input, select, label'/.test(panelSrc),
+      'wireCardClicks uses a buttonSelector that does not exclude role="button" cards');
+  });
+
+  // Reskin: the grid cards are visual cover cards — cover band with activity
+  // emoji + year badge, overlapping date tile, stat tiles (km/elev/hrs), and
+  // a details CTA. Cards stay keyboard-operable (role=button + tabindex) and
+  // keep the data-year attribute wireCatChips filters on.
+  await tester.group('HistoryPanel: grid cards render the reskinned cover/tile/CTA markup', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, notes: 'Clear ridge line', date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, crew: 'solo', date: '2025-09-01' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+
+    t.assert(html.indexOf('hist-card-cover') !== -1, 'cards render a cover band');
+    t.assert(html.indexOf('hist-card-cover-year') !== -1, 'cover carries a year badge');
+    t.assert(html.indexOf('hist-card-tiles') !== -1 && html.indexOf('hist-card-tile') !== -1,
+      'cards render the stat tiles row');
+    t.assert(html.indexOf('View details') !== -1 && html.indexOf('hist-card-cta') !== -1,
+      'cards render the details CTA');
+    t.assert(html.indexOf('role="button"') !== -1 && html.indexOf('tabindex="0"') !== -1,
+      'cards are keyboard-operable');
+    t.assert(html.indexOf('data-year="2026"') !== -1 && html.indexOf('data-year="2025"') !== -1,
+      'cards keep the data-year filter attribute');
+    t.assert(html.indexOf('12.5 km') !== -1 || html.indexOf('13 km') !== -1,
+      'km stat tile renders the distance');
+    t.assert(html.indexOf('1400 m') !== -1 || html.indexOf('1,400 m') !== -1,
+      'elevation stat tile renders the elevation');
+    t.assert(html.indexOf('hist-card-cover-shade') !== -1, 'cover carries the legibility shade');
+  });
+
+  // User request: the Grid/Table toolbar toggle was removed — the view
+  // switch lives in the ⋯ overflow menu now. The popover must also paint
+  // ABOVE the grid cards, so the toolbar must not be an overflow scroll
+  // container (overflow-x:auto clips the absolutely-positioned popover).
+  await tester.group('HistoryPanel: view switch moved into the ⋯ menu, popover paints above cards', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+
+    t.assert(html.indexOf('panel-view-toggle') === -1,
+      'the Grid/Table toolbar toggle is gone (view switch moved into the ⋯ menu)');
+    t.assert(html.indexOf('id="hist-view-grid"') !== -1 && html.indexOf('id="hist-view-table"') !== -1,
+      'the ⋯ popover carries Grid/Table view options');
+    t.assert(html.indexOf('hist-overflow-popover') !== -1, 'the ⋯ popover renders');
+    t.assert(html.indexOf('>View<') !== -1 && html.indexOf('>Group<') !== -1
+      && html.indexOf('>View<') < html.indexOf('>Group<'),
+      'the View section renders right after Sort (Grid/Table are not buried below Group)');
+    t.assert(html.indexOf('panel-overflow-toggle-track') !== -1
+      && html.indexOf('panel-overflow-toggle-knob') !== -1
+      && html.indexOf('panel-overflow-toggle-label') === -1
+      && html.indexOf('panel-overflow-toggle-cb') === -1,
+      'the Group toggle uses the canonical styled switch (no unstyled checkbox)');
+
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    t.assert(!/\.hist-toolbar \{[^}]*overflow-x/.test(cssSrc),
+      'toolbar is not an overflow scroll container (popover would be clipped)');
+    t.assert(/\.hist-toolbar \.panel-overflow-popover \{[^}]*z-index: 40[^}]*max-height: ?min\(480px, 60vh\)[^}]*overflow-y: ?auto/.test(cssSrc),
+      'popover z-index is elevated above the grid cards and scrolls internally on short viewports');
+
+    // Alignment: every toolbar control is 40px tall and vertically centered;
+    // the search input must neutralize the legacy `_forms.css` margin-top:10px
+    // leak (otherwise it drops below the ⋯ button inside its wrapper).
+    t.assert(/\.hist-toolbar \{[^}]*align-items: ?center/.test(cssSrc),
+      'toolbar row vertically centers its children');
+    t.assert(/\.hist-toolbar \.search-input-canonical \{[^}]*height: ?40px;[^}]*margin: ?0/.test(cssSrc),
+      'search input is 40px with margin:0 (no legacy margin-top push)');
+    t.assert(/\.hist-toolbar \.panel-overflow-btn \{[^}]*height: ?40px[^}]*align-items: ?center/.test(cssSrc),
+      '⋯ button is 40px and centers its glyph');
+
+    // Functional: the menu wiring applies the selected view (grid hidden,
+    // table shown) via the persisted td_hist_view key.
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    t.assert(/applyView\(viewMode\)/.test(panelSrc) && /td_hist_view/.test(panelSrc),
+      'the menu wires view buttons and applies the persisted view');
+  });
+
+  // User request: "Group by year" needs headers. When td_hist_group is
+  // 'year' (the default), the grid renders full-width year headers
+  // (2026 / 2025 / …) above their cards, sorted newest-first, with a trip
+  // count; the container carries hist-grouping-on. _histSyncGroupHeaders
+  // hides any header whose cards are all filtered out by search/chips.
+  await tester.group('HistoryPanel: year-group headers render above their cards, newest first', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'South Loop', locationName: 'Yosemite', km: 8, date: '2026-03-10' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+
+    t.assert(html.indexOf('hist-grouping-on') !== -1, 'grid container marks grouping as on (default is group by year)');
+    const h2026 = html.indexOf('data-group-year="2026"');
+    const h2025 = html.indexOf('data-group-year="2025"');
+    t.assert(h2026 !== -1 && h2025 !== -1 && h2026 < h2025,
+      'year headers render, sorted newest first (2026 before 2025)');
+    t.assert(html.indexOf('class="hgh-year"') !== -1 && html.indexOf('class="hgh-count"') !== -1,
+      'each header carries the year label + count elements');
+    t.assert(html.indexOf('>2 trips<') !== -1 && html.indexOf('>1 trip<') !== -1,
+      'header counts pluralize correctly (2 trips / 1 trip)');
+
+    // Cards sit under their own year header: the 2026 cards render between
+    // the 2026 header and the 2025 header (absolute positions in the full
+    // html — the table view below also carries data-year rows, so slice
+    // between the two headers rather than scanning the whole document).
+    const seg2026 = html.slice(h2026, h2025);
+    t.assert(seg2026.indexOf('data-year="2026"') !== -1 && seg2026.indexOf('data-year="2025"') === -1,
+      '2026 cards render under the 2026 header, before the 2025 header');
+    const seg2025 = html.slice(h2025);
+    t.assert(seg2025.indexOf('data-year="2025"') !== -1,
+      '2025 card renders under the 2025 header');
+
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    t.assert(/function _histSyncGroupHeaders/.test(panelSrc)
+      && /_histSyncGroupHeaders\(slotEl\)/.test(panelSrc),
+      'search/chip filters re-sync headers so empty groups never dangle');
+    t.assert(/\.hist-group-head \{[^}]*grid-column: 1 \/ -1[^}]*display: none/.test(cssSrc),
+      'headers span the full grid width and stay hidden in the flat grid');
+    t.assert(/\.hist-grouping-on \.hist-group-head \{[^}]*display: flex/.test(cssSrc),
+      'headers become visible only when grouping is on');
+  });
+
+  // User request: clicking a trip must NOT close the history panel — the
+  // journal details open as a nested sub-panel OVER the history sheet via
+  // openSubPanel('journal', …), and the widget's own header is hidden so
+  // the sub-panel chrome is the only header.
+  await tester.group('HistoryPanel: trip details open as a sub-panel over the open history sheet', (t) => {
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+
+    t.assert(/openSubPanel\('journal', \{[^}]*title: 'Trip Details'/.test(panelSrc),
+      'trip details open via openSubPanel(journal) so the history panel stays mounted');
+    t.assert(/props: \{ mode: 'summary', readOnly: true, trip: tripObj \}/.test(panelSrc),
+      'the sub-panel mounts the canonical journal summary with the trip object');
+    const ospIdx = panelSrc.indexOf("openSubPanel('journal'");
+    const mpIdx = panelSrc.indexOf("insp.mountPanel('journal'");
+    t.assert(ospIdx !== -1 && mpIdx !== -1 && ospIdx < mpIdx,
+      'openSubPanel is attempted before the mountPanel fallback (history stays open)');
+    t.assert(/#shell-inspector \.insp-subpanel-overlay\[data-subpanel="journal"\] \.insp-subpanel-body \{[^}]*padding: 0/.test(cssSrc),
+      'journal sub-panel body has no double padding');
+    t.assert(/#shell-inspector \.insp-subpanel-overlay\[data-subpanel="journal"\] \.journal-full-widget \.drawer-chrome-head \{[^}]*display: none/.test(cssSrc),
+      'the widget header is hidden inside the sub-panel (sub-panel owns the chrome)');
+  });
+
+  // User request: the year-filter chips (All Time / year) are a FULL-view
+  // affordance — they must never render in the condensed drawer. Belt-and-
+  // suspenders: HistoryPanel.css hides #hist-cat-chips at its own level and
+  // only restores it (display:flex) under a genuinely fullscreen sheet.
+  await tester.group('HistoryPanel: year-filter chips gated to the fullscreen full view only', (t) => {
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.css'), 'utf8');
+    t.assert(/\.hist-root #hist-cat-chips \{[^}]*display: none !important;/.test(cssSrc),
+      'chips row is hidden at its own level (never leaks into the condensed drawer)');
+    t.assert(/\.rail-sheet-wrapper\.fullscreen \.hist-root #hist-cat-chips[\s\S]*?display: flex !important;/.test(cssSrc),
+      'chips row is restored only when a rail-sheet wrapper is fullscreen');
+    // Alignment: chip buttons must neutralize the legacy _forms.css leaks
+    // (`button { margin-top:25px }` pushes them down, `width:100%` stretches
+    // them) so they sit centered in the filter row at content width.
+    t.assert(/\.hist-filter-btn \{[^}]*margin: ?0[^}]*width: ?auto/.test(cssSrc),
+      'chip buttons neutralize the legacy button margin/width leaks (fit content, not pushed down)');
   });
 
   const ok = tester.report();

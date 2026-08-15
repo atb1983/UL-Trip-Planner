@@ -1186,22 +1186,43 @@
     // draft weather is available, surface an amber "weather unavailable"
     // banner instead of a misleading nominal-conditions copy.
     if (!hasWeather) {
-      return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
+      var demoNkAttr = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+          demoNkAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+        } else {
+          var PKA3 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+          if (PKA3 && typeof PKA3.getBadgeClickHandler === 'function') {
+            demoNkAttr = ' onclick="' + String(PKA3.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+          }
+        }
+      } catch (_) {}
+      return '<div class="gp-wx-ctx gp-wx-ctx--nw"' + demoNkAttr + '>' +
         '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
         '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; The Detailed Forecast plugin is disabled or your API key is missing. ' +
         '<span class="gp-txt-missing">No auto-flags or weather-driven pins are applied.</span></div>' +
+        '<span class="gp-wx-demo-link" aria-hidden="true">&#128273; ADD API KEY &rarr;</span>' +
         '</div>';
     }
     var tempLow = ctx.tempLow;
     var tempHigh = ctx.tempHigh;
+    var wxIcon = '🌤️';
+    var ruleDetail = '';
     var desc = '';
     if (tempLow != null && tempLow < 0) {
-      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong> triggers sub-zero rules: ';
+      wxIcon = '🌡️';
+      ruleDetail = 'overnight warmth & rain protection';
+      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C triggers sub-zero rules: ';
     } else if (tempHigh != null && tempHigh > 25) {
-      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong> triggers sun protection: ';
+      wxIcon = '☀️';
+      ruleDetail = 'sun protection';
+      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C triggers heat rules: ';
     } else if (ctx.rain != null && ctx.rain > 30) {
-      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong> triggers shell precaution: ';
+      wxIcon = '🌧️';
+      ruleDetail = 'rain protection';
+      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% triggers shell rules: ';
     } else {
+      wxIcon = '🌤️';
       desc = 'Conditions nominal · ';
     }
 
@@ -1217,9 +1238,14 @@
     if (mustCount > 0) parts.push('<span class="gp-txt-must">' + mustCount + ' items auto-flagged</span>');
     if (autoCount > 0) parts.push('<span class="gp-txt-auto">' + autoCount + ' auto-recommended</span>');
 
+    var summaryTxt = parts.join(' · ') || 'all gear ready';
+    if (ruleDetail) {
+      summaryTxt += ' for ' + ruleDetail;
+    }
+
     return '<div class="gp-wx-ctx">' +
-      '<span class="gp-wx-ico">' + (notOwned > 0 ? '⚠️' : (inCloset > 0 ? '🎒' : '🌤️')) + '</span>' +
-      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + (parts.join(' · ') || 'all gear ready') + '</div>' +
+      '<span class="gp-wx-ico">' + wxIcon + '</span>' +
+      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + summaryTxt + '</div>' +
       '</div>';
   }
 
@@ -1276,6 +1302,8 @@
         var match = m._closetMatch || null;
         var mWornCls = WORN_LAYER_CLS[m._layer.cls] === 1;
         var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
+        var _wo = _getWeightOverrides();
+        if (_wo && _wo[m._name] != null) mWt = Number(_wo[m._name]) || 0;
         var mIsWorn = match
           ? ((wornState[(match.name || match.item || '')] === true) || (_wtType(match) === 'worn'))
           : mWornCls;
@@ -1293,15 +1321,11 @@
         // Speed path (user request): NOT-IN-CLOSET recommendations can be
         // packed DIRECTLY without creating the item first — the row packs the
         // ghost item (typical weight) and the weight widget warns. "+ Add to
-        // Closet" stays as the secondary action for users who want to create
-        // it properly.
-        var actionHtml = match
-          ? '<span class="gp-missing-act gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</span>'
-          : '<span class="gp-missing-act gp-missing-add" data-gp-action="open-gear-closet">+ Add to Closet</span>';
-        // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
+         // Closet" stays as the secondary action for users who want to create
+         // it properly.
+         // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
         // tapping the row itself does NOT pack/unpack — only the checkbox does.
-        var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
-        var mSubColor = _catColor(cn);
+         var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
@@ -1315,10 +1339,10 @@
           '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
-            '<span class="gp-sub" style="color:' + mSubColor + ';">' + _esc(mSubTxt) + '</span>' +
+             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#128146; Carry') + '</span>' +
-          '<span class="gp-weight">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
+           '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover" hidden>' +
             '<div class="dh-head"><div class="dt">' + _esc(match ? (match.name || match.item) : m._name) + ' ' + badgeHtml + '</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button></div>' +
@@ -1328,7 +1352,7 @@
             '<div class="dh-meta dm gp-dp-meta">&#9878;&#65039; ' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '<br>' + _esc(mSubTxt) + ' &middot; ' + _esc(m._reason || 'Auto-flagged') + '</div>' +
             '<div class="dla gp-dp-actions">' +
               '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
-              (match ? '<button type="button" class="pack gp-dpa gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>') +
+              (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>') +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1352,8 +1376,7 @@
         // Layer' instead of 'Accessory · Detail'); layer label is the
         // fallback for items without a subcategory. Carries the category
         // tint (same canonical color as the Gear Category widgets).
-        var subTxt = _subCaption(g) || lyr.label;
-        var subColor = _catColor(cn);
+         var subTxt = _subCaption(g) || lyr.label;
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
@@ -1375,7 +1398,7 @@
           '</div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
-            '<span class="gp-sub" style="color:' + subColor + ';">' + _esc(subTxt) + '</span>' +
+             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +
           '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>' +
@@ -2013,6 +2036,9 @@
   var _weightTriggerEl = null;
   var _weightPickerApi = null;
   var _lastMountProps = {};
+  // Current missing recommendations — set each mount so the checkbox toggle
+  // handler can look up layer/typical-weight for ghost packs.
+  var _currentMissing = [];
 
   // The picker's DOM ids come from a prefix baked into the HTML at mount
   // time and reused at open/close, so every widget instance (AT slot +
@@ -2037,7 +2063,12 @@
           hideFooter: false,
           hidePresets: true
         });
-        if (h) return h;
+         if (h) return '<div class="gwp-row">' +
+           '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="Decrease 10 grams">&#8722;10</button>' +
+           '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="Increase 10 grams">+10</button>' +
+         '</div>' +
+         '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
+         h;
       } catch (_) {}
     }
     // Bespoke fallback (test VMs / pre-boot): same slider + steppers + num
@@ -2064,7 +2095,10 @@
     var val = ov.querySelector ? ov.querySelector('[data-gp-weight-val]') : null;
     if (slider) slider.value = Math.min(3000, v);
     if (num) num.value = v;
-    if (val) val.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
+     if (val) val.textContent = v >= 1000 ? (v/1000).toFixed(2) + ' kg' : v + ' g';
+     if (_weightPickerApi && typeof _weightPickerApi.setValue === 'function') {
+       try { _weightPickerApi.setValue(v); } catch (_) {}
+     }
   }
 
   function _openWeightPicker(slotEl, name, grams) {
@@ -2080,8 +2114,15 @@
     if (typeof window !== 'undefined' && typeof window.globalInitTripWeightPicker === 'function') {
       try {
         if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') _weightPickerApi.destroy();
-        _weightPickerApi = window.globalInitTripWeightPicker(prefix, {
-          onCancel: function () { _closeWeightPicker(slotEl); },
+         _weightPickerApi = window.globalInitTripWeightPicker(prefix, {
+           onChange: function (g) {
+             var ov2 = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
+             if (ov2) {
+               var num2 = ov2.querySelector ? ov2.querySelector('[data-gp-weight-num]') : null;
+               if (num2) num2.value = Math.max(0, Math.round(g) || 0);
+             }
+           },
+           onCancel: function () { _closeWeightPicker(slotEl); },
           onConfirm: function (g) {
             var wName = _weightActiveName;
             if (wName) {
@@ -2141,57 +2182,41 @@
       if (!categorized.hasOwnProperty(cat)) continue;
       var list = categorized[cat] || [];
       if (list.length > 0) {
-        catChips.push('<span class="gp-summary-cat-chip" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:4px 9px; border-radius:6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#f8fafc;">' +
-          _catIcon(cat) + ' ' + _esc(_catLabel(cat)) + ' <strong style="color:#06b6d4;">(' + list.length + ')</strong>' +
-          '</span>');
+         catChips.push('<span class="gp-summary-cat-chip">' +
+           _catIcon(cat) + ' ' + _esc(_catLabel(cat)) + ' <strong class="gp-summary-cat-count">(' + list.length + ')</strong>' +
+           '</span>');
       }
     }
 
-    var html = '<div class="at-card widget gp-card gp-summary-card" style="padding:14px;">' +
-      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
-        '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<span style="font-size:18px;">🎒</span>' +
+    var html = '<div class="at-card widget gp-card gp-summary-card">' +
+      '<div class="gp-summary-head">' +
+        '<div class="gp-summary-head-brand">' +
+          '<span class="gp-summary-brand-ico">🎒</span>' +
           '<div>' +
-            '<h3 style="font-size:14px; font-weight:800; color:#f8fafc; margin:0;">Gear Pack</h3>' +
-            '<span style="font-size:10.5px; color:var(--text-secondary,#94a3b8);">' + (confirmState.packedComplete ? 'Packed &amp; Finalized' : 'Pack Summary') + '</span>' +
+            '<h3 class="gp-summary-title">Gear Pack</h3>' +
+            '<span class="gp-summary-subtitle">' + (confirmState.packedComplete ? 'Packed &amp; Finalized' : 'Pack Summary') + '</span>' +
           '</div>' +
         '</div>' +
-        '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">' +
-            '✏️ Edit Pack' +
-          '</button>' +
-          '<span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span>' +
+        '<div class="gp-summary-actions">' +
+          '<button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button>' +
+          '<span class="gp-summary-badge">✓ Packed</span>' +
         '</div>' +
       '</div>' +
 
-      '<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:12px;">' +
-        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
-          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Total Pack</div>' +
-          '<div style="font-size:13px; font-weight:800; color:#06b6d4; margin-top:2px;">' + _fmtWt(totalG) + '</div>' +
-        '</div>' +
-        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
-          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Base Wt</div>' +
-          '<div style="font-size:13px; font-weight:800; color:#10b981; margin-top:2px;">' + _fmtWt(baseG) + '</div>' +
-        '</div>' +
-        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
-          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Worn Wt</div>' +
-          '<div style="font-size:13px; font-weight:800; color:#f59e0b; margin-top:2px;">' + _fmtWt(wornG) + '</div>' +
-        '</div>' +
-        '<div style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center;">' +
-          '<div style="font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase;">Consumables</div>' +
-          '<div style="font-size:13px; font-weight:800; color:#a855f7; margin-top:2px;">' + _fmtWt(consG) + '</div>' +
-        '</div>' +
+      '<div class="gp-summary-metrics">' +
+        '<div class="gp-summary-tile"><span class="gp-st-label">Total Pack</span><span class="gp-st-value gp-st-total">' + _fmtWt(totalG) + '</span></div>' +
+        '<div class="gp-summary-tile"><span class="gp-st-label">Base Wt</span><span class="gp-st-value gp-st-base">' + _fmtWt(baseG) + '</span></div>' +
+        '<div class="gp-summary-tile"><span class="gp-st-label">Worn Wt</span><span class="gp-st-value gp-st-worn">' + _fmtWt(wornG) + '</span></div>' +
+        '<div class="gp-summary-tile"><span class="gp-st-label">Consumables</span><span class="gp-st-value gp-st-cons">' + _fmtWt(consG) + '</span></div>' +
       '</div>' +
 
-      '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">' +
+      '<div class="gp-summary-cats">' +
         catChips.join('') +
       '</div>' +
 
-      '<div style="display:flex; align-items:center; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">' +
-        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">' +
-          '✏️ Edit Pack' +
-        '</button>' +
-        '<span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span>' +
+      '<div class="gp-summary-actions gp-summary-actions--footer">' +
+        '<button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button>' +
+        '<span class="gp-summary-badge">✓ Packed</span>' +
       '</div>' +
     '</div>';
 
@@ -2280,6 +2305,35 @@
 
     // Detect missing mandatory gear
     var missingItems = _detectMissingMandatory(allItems, wxCtx, draft);
+
+    // Promote packed owned-match recommendations into the real item list so
+    // they render as checked gp-item rows (data-gp-item) instead of staying as
+    // missing rows. When the user packs their real closet item via the
+    // recommendation checkbox, the row should move from "still need" to
+    // "your gear – packed".
+    var promoted = [];
+    for (var pm = 0; pm < missingItems.length; pm++) {
+      var mm = missingItems[pm];
+      var match = mm._closetMatch;
+      if (match && packed[(match.name || match.item || '')] === true) {
+        var mcName = match.name || match.item || '';
+        var alreadyInList = false;
+        for (var ali = 0; ali < allItems.length; ali++) {
+          if ((allItems[ali].name || allItems[ali].item || '') === mcName) { alreadyInList = true; break; }
+        }
+        if (!alreadyInList) promoted.push(match);
+      }
+    }
+    for (var pi = 0; pi < promoted.length; pi++) {
+      promoted[pi]._name = promoted[pi].name || promoted[pi].item;
+      promoted[pi]._badge = _tagItem(promoted[pi], wxCtx);
+      allItems.push(promoted[pi]);
+    }
+    missingItems = missingItems.filter(function (m) {
+      var mt = m._closetMatch;
+      return !(mt && packed[(mt.name || mt.item || '')] === true);
+    });
+    _currentMissing = missingItems;
 
     // Normalize names and keep EVERY gear item that belongs to an allowed category.
     var filtered = [];
@@ -2784,12 +2838,17 @@
         return;
       }
 
-      // Checkbox toggle
+      // Checkbox toggle (standard items use data-gp-cb; missing-item
+      // checkboxes use data-gp-cb-pack — both toggle pack state). Regular item
+      // rows carry data-gp-item; missing/recommendation rows carry data-gp-missing.
       var cb = e.target.closest('[data-gp-cb]');
-      if (cb) {
-        var itemEl = cb.closest('[data-gp-item]');
+      var recCb = cb ? null : e.target.closest('[data-gp-cb-pack]');
+      if (cb || recCb) {
+        var itemEl = (cb || recCb).closest('[data-gp-item]');
+        // Missing/recommendation rows use data-gp-missing instead of data-gp-item
+        if (!itemEl) itemEl = (cb || recCb).closest('[data-gp-missing]');
         if (!itemEl) return;
-        var itemName = itemEl.getAttribute('data-gp-item');
+        var itemName = itemEl.getAttribute('data-gp-item') || itemEl.getAttribute('data-gp-missing');
         if (!itemName) return;
         var state = _getPackedState();
         state[itemName] = !(state[itemName] === true);
@@ -2801,6 +2860,37 @@
           try {
             var gm2 = _getGhostPacked();
             if (gm2[itemName]) { delete gm2[itemName]; _setGhostPacked(gm2); }
+          } catch (_) {}
+        }
+        // Packing a NOT-IN-CLOSET recommendation (no closet match): ghost-pack
+        // it so the row survives reloads, surfaces a warning toast, and renders
+        // as a real packed row. Owned-match rows (item IS in the closet) just
+        // write the checklist entry — no ghost, no warning.
+        if (recCb && state[itemName] === true) {
+          try {
+            var _closetItems = _getOwnedClosetItems();
+            var _inCloset = false;
+            for (var ci = 0; ci < _closetItems.length; ci++) {
+              if ((_closetItems[ci].name || _closetItems[ci].item || '') === itemName) { _inCloset = true; break; }
+            }
+            if (!_inCloset) {
+              var _gm = _getGhostPacked();
+              if (!_gm[itemName]) {
+                var _mItem = null;
+                for (var mi = 0; mi < _currentMissing.length; mi++) {
+                  if (_currentMissing[mi]._name === itemName) { _mItem = _currentMissing[mi]; break; }
+                }
+                var _gWt = _mItem ? _typicalWeight(_mItem) : 0;
+                _gm[itemName] = { cat: 'Clothing', wt: _gWt };
+                _setGhostPacked(_gm);
+                if (window.globalShowToast) {
+                  window.globalShowToast('\u26A0 Packed \u2014 not in your closet', {
+                    message: itemName + ' isn\u2019t in your gear closet (' + _fmtWt(_gWt) + '). Add it there to track it properly.',
+                    variant: 'warn'
+                  });
+                }
+              }
+            }
           } catch (_) {}
         }
         // Also update lastApiResult if available
@@ -3381,6 +3471,30 @@
       // Inside the unified banner the advisory is a plain text row (the
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
+      '.gp-summary-actions { display:flex; align-items:center; gap:8px; } ' +
+      '.gp-summary-actions--footer { padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); } ' +
+      '.gp-summary-edit-btn { font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; border:none; font-family:inherit; } ' +
+      '.gp-summary-edit-btn:hover { background:rgba(255,255,255,0.15); } ' +
+      '.gp-summary-badge { font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px; } ' +
+      '.gp-summary-card { padding:14px; display:flex; flex-direction:column; gap:12px; } ' +
+      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; } ' +
+      '.gp-summary-head-brand { display:flex; align-items:center; gap:8px; } ' +
+      '.gp-summary-brand-ico { font-size:18px; } ' +
+      '.gp-summary-title { font-size:14px; font-weight:800; color:#f8fafc; margin:0; } ' +
+      '.gp-summary-subtitle { font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-summary-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; } ' +
+      '@media (max-width:480px) { .gp-summary-metrics { grid-template-columns:1fr; } } ' +
+      '@media (max-width:640px) { .gp-summary-metrics { grid-template-columns:repeat(2,1fr); } } ' +
+      '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center; } ' +
+      '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +
+      '.gp-st-value { font-size:13px; font-weight:800; margin-top:2px; } ' +
+      '.gp-st-total { color:#06b6d4; } ' +
+      '.gp-st-base { color:#10b981; } ' +
+      '.gp-st-worn { color:#f59e0b; } ' +
+      '.gp-st-cons { color:#a855f7; } ' +
+      '.gp-summary-cats { display:flex; flex-wrap:wrap; gap:6px; } ' +
+      '.gp-summary-cat-chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:4px 9px; border-radius:6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#f8fafc; } ' +
+      '.gp-summary-cat-count { color:#06b6d4; } ' +
       // Demo/API-key notice — canonical yellow treatment (mirrors the
       // fav-demo-banner + mission-card-demo-badge): user sees it when the
       // weather plugin has no validated key, and clicking routes to
@@ -3388,6 +3502,7 @@
       '.gp-wx-demo { display:flex; align-items:center; gap:8px; margin:0; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; text-transform:uppercase; letter-spacing:0.6px; cursor:pointer; user-select:none; transition:background 0.15s ease, transform 0.15s ease; } ' +
       '.gp-wx-demo:hover { background:rgba(241,196,15,0.18); border-color:rgba(241,196,15,0.55); transform:translateX(2px); } ' +
       '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
+      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; cursor:pointer; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
@@ -3467,6 +3582,19 @@
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle { text-decoration:line-through; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
+      '.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; } ' +
+      '.gp-layer-strip.gp-ls-bottom ~ .gp-info .gp-sub { color:#6ee7b7; } ' +
+      '.gp-layer-strip.gp-ls-shoes ~ .gp-info .gp-sub { color:#fcd34d; } ' +
+      '.gp-layer-strip.gp-ls-socks ~ .gp-info .gp-sub { color:#c4b5fd; } ' +
+      '.gp-layer-strip.gp-ls-gloves ~ .gp-info .gp-sub { color:#93c5fd; } ' +
+      '.gp-layer-strip.gp-ls-insulation ~ .gp-info .gp-sub { color:#fca5a5; } ' +
+      '.gp-layer-strip.gp-ls-shell ~ .gp-info .gp-sub { color:#93c5fd; } ' +
+      '.gp-layer-strip.gp-ls-pad ~ .gp-info .gp-sub { color:#67e8f9; } ' +
+      '.gp-layer-strip.gp-ls-bag ~ .gp-info .gp-sub { color:#fdba74; } ' +
+      '.gp-layer-strip.gp-ls-tent ~ .gp-info .gp-sub { color:#d8b4fe; } ' +
+      '.gp-layer-strip.gp-ls-accessory ~ .gp-info .gp-sub { color:#7dd3fc; } ' +
+      '.gp-layer-strip.gp-ls-cook ~ .gp-info .gp-sub { color:#f472b6; } ' +
+      '.gp-layer-strip.gp-ls-companion ~ .gp-info .gp-sub { color:#5eead4; } ' +
       '.gp-worn-toggle { width:56px; font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
@@ -3573,7 +3701,7 @@
       '.gp-weight-popover { width:min(300px, 100%); margin:auto; background:#131d2f; border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
       '.gwp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; } ' +
       '.gwp-title { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); } ' +
-      '.gwp-close { background:none; border:none; color:var(--text-tertiary,#64748b); font-size:15px; cursor:pointer; padding:2px 6px; border-radius:6px; } ' +
+      '.gwp-close { background:none; border:none; color:var(--text-tertiary,#64748b); font-size:15px; cursor:pointer; padding:2px 6px; border-radius:6px; flex-shrink:0; font-family:inherit; line-height:1; } ' +
       '.gwp-close:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); } ' +
       '.gwp-display { text-align:center; margin-bottom:10px; } ' +
       '.gwp-value { font-family:Outfit,sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.5px; color:var(--text-primary,#f8fafc); } ' +
