@@ -364,5 +364,40 @@ t.group('12. Missing storage');
   t.assert(true, 'writes with null storage do not throw');
 })();
 
+// ══════════════════════════════════════════════════════════════════════
+// Group 13: Server sync (injected fetch)
+// ══════════════════════════════════════════════════════════════════════
+t.group('13. Server sync');
+(function () {
+  var ms = makeMockStorage();
+  var syncPayloads = [];
+  var mockFetch = function (url, opts) {
+    if (url === '/api/auth/preferences' && opts && opts.body) {
+      try { syncPayloads.push(JSON.parse(opts.body).preferences); } catch (_) {}
+    }
+    return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ success: true }); } });
+  };
+  var store = createStore({ storage: ms, fetch: mockFetch });
+
+  store.setUnit('oz');
+  t.assert(syncPayloads.length === 1 && syncPayloads[0].pref_unit === 'oz', 'setUnit triggers server sync');
+
+  store.setLocale('es');
+  t.assert(syncPayloads.length === 2 && syncPayloads[1].td_locale === 'es', 'setLocale triggers server sync');
+
+  store.setActivity('hiking', false);
+  t.assert(syncPayloads.length === 3 && syncPayloads[2].activity_hiking === 'false', 'setActivity triggers server sync');
+
+  store.setNotificationPref('weatherAdvisory', false);
+  t.assert(syncPayloads.length === 4 && syncPayloads[3].pref_notifications.weatherAdvisory === false, 'setNotificationPref triggers server sync');
+
+  store.setPluginState('weather', false);
+  t.assert(syncPayloads.length === 5 && syncPayloads[4].plugin_weather === 'false', 'setPluginState triggers server sync');
+
+  store.setInspirationSource('moon', false);
+  t.assert(syncPayloads.length === 6 && syncPayloads[5].insp_moon === 'false', 'setInspirationSource triggers server sync');
+})();
+
 // ── Summary ───────────────────────────────────────────────────────────
 t.summary();
+

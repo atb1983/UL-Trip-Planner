@@ -115,15 +115,13 @@ var AT_OV_SCORE_MARKUP =
     ? window.HeroRing.html({
         idPrefix: 'at-ov-score', value: 0, total: 100, label: 'Mission Score',
         ariaLabel: 'Mission score 0 of 100', title: 'Mission score 0 of 100',
-        valueBind: 'at-ov-score-value'
+        valueBind: 'at-ov-score-value', compact: true
       })
     : '<div class="hr-ring" id="at-ov-score" role="img" aria-label="Mission score 0 of 100" title="Mission score 0 of 100" data-hr-ring="1">' +
         '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />' +
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="at-ov-score-fill" transform="rotate(-90 50 50)" />' +
         '</svg>' +
-        '<div class="hr-num" data-bind="at-ov-score-value">0<span class="hr-total">/100</span></div>' +
-        '<div class="hr-label">Mission Score</div>' +
       '</div>';
 
 var atHeroTimerInterval = null;
@@ -203,6 +201,7 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-si">🚀</span>
       <span class="ha-sl">Depart</span>
       <span class="ha-sb" data-bind="rm-step-badge-start">--</span>
+      <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-trail" data-rm-step="trail">
@@ -1429,16 +1428,33 @@ function atApplyStepWidgetLayout(canvas, step) {
       secGrid.appendChild(slot);
     }
   }
-  // Trail step: Journal is the sole focus widget — reset any prior mini
-  // collapse so it renders expanded and the Focus count shows 1.
-  var isTrailOnly = step === 'trail' && focusSet && focusSet.length === 1 && focusSet[0] === 'slot-journal-at';
-  if (isTrailOnly) {
-    try {
+  // Collapse/expand rule: focus-grid widgets are expanded by default,
+  // secondary-grid widgets are collapsed (mini mode). Re-applied on every
+  // step change so the layout follows the current focus.
+  try {
+    var allSlots = focusGrid.querySelectorAll('[data-widget]');
+    for (var si = 0; si < allSlots.length; si++) {
+      var fSlot = allSlots[si];
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState('Journal', '');
+        window.WidgetRegistry.setWidgetState(fSlot, 'expanded');
+      } else if (fSlot) {
+        fSlot.removeAttribute('data-widget-state');
+        var fWrap = fSlot.querySelector(':scope > .widget, :scope > [class*="widget"]');
+        if (fWrap) fWrap.removeAttribute('data-widget-state');
       }
-    } catch (_) {}
-  }
+    }
+    var secSlots = secGrid.querySelectorAll('[data-widget]');
+    for (var sj = 0; sj < secSlots.length; sj++) {
+      var sSlot = secSlots[sj];
+      if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
+        window.WidgetRegistry.setWidgetState(sSlot, 'mini');
+      } else if (sSlot) {
+        sSlot.setAttribute('data-widget-state', 'mini');
+        var sWrap = sSlot.querySelector(':scope > .widget, :scope > [class*="widget"]');
+        if (sWrap) sWrap.setAttribute('data-widget-state', 'mini');
+      }
+    }
+  } catch (_) {}
   // Re-apply per-grid order + visibility after the relocation.
   try { globalArrangeActiveTripWidgets(); } catch (_) {}
 }
@@ -1862,6 +1878,16 @@ function atHydrateStepper(canvas) {
         }
       }
     } catch (_) { /* animation pulse is cosmetic — never break hydrate */ }
+  }
+  // DEPART step warning: show a warning chip under Depart when weather or
+  // gear is not yet confirmed in pre-deploy state.
+  if (state === 'pre-deploy') {
+    var startWarn = canvas.querySelector('#rm-step-start-warn');
+    if (startWarn) {
+      var incomplete = !wxConfirmed || !gearDone;
+      startWarn.hidden = !incomplete;
+      if (startWarn.setAttribute) startWarn.setAttribute('aria-hidden', incomplete ? 'false' : 'true');
+    }
   }
   atAlignDeployToStep(canvas);
 }
@@ -4537,7 +4563,14 @@ function atRoutePanelToSideInspector(panelName) {
   // legend). Not a routed inspector panel: it has its own chrome in the
   // side column, so reveal it here and hide the briefing panel while it's
   // active. Any other panel name hides it again (handled below).
-  if (panelName === 'gear-checklist') {
+  if (panelName === 'map') {
+    if (briefPanel && briefPanel.style) briefPanel.style.display = '';
+    if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
+    if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
+    if (mapCard && mapCard.style) mapCard.style.display = 'none';
+    var briefCopy = document.getElementById('at-side-briefing-content');
+    if (briefCopy) briefCopy.style.display = 'none';
+  } else if (panelName === 'gear-checklist') {
     if (gearPanel && gearPanel.style) {
       gearPanel.style.display = '';
       if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
@@ -4547,13 +4580,15 @@ function atRoutePanelToSideInspector(panelName) {
       return true;
     }
   }
-  // Any non-gear, non-journal panel: restore the briefing panel, hide the
+  // Any non-gear, non-journal, non-map panel: restore the briefing panel, hide the
   // gear + journal panels, and bring the Trip Map Preview card back.
   if (gearPanel && gearPanel.style) gearPanel.style.display = 'none';
   if (briefPanel && briefPanel.style) briefPanel.style.display = '';
   if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
   if (mapCard && mapCard.style) {
     mapCard.style.display = '';
+    var briefCopyRestore = document.getElementById('at-side-briefing-content');
+    if (briefCopyRestore) briefCopyRestore.style.display = '';
     // The Leaflet host may have initialized (or re-sized) while the card
     // was display:none — tiles render 0×0 until the map is told its real
     // size again. Wake it once the card is visible (mirrors the

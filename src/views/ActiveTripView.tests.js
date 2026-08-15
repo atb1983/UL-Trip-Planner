@@ -655,8 +655,8 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(/HeroRing\.html\(/.test(mjsSrc) && /idPrefix: 'at-ov-score'/.test(mjsSrc),
     'mission score markup comes from the canonical HeroRing.html');
-  tester.assert(/data-bind="at-ov-score-value"/.test(mjsSrc) && /Mission Score/.test(mjsSrc),
-    'mission ring keeps the value bind hook + Mission Score caption');
+  tester.assert(/compact:\s*true/.test(mjsSrc) && /Mission Score/.test(mjsSrc),
+    'mission ring is compact (no inner text) with tooltip aria-label');
   tester.assert(/window\.HeroRing\.sync\(/.test(mjsSrc),
     'mission score hydrates through HeroRing.sync');
   tester.assert(/aria-label="Mission score /.test(mjsSrc),

@@ -677,7 +677,8 @@
       // whether to show the PRO badge + Pro-only UI. Without it, all the
       // plugin_* flags above are set but the tier never flips, so the
       // Pro-only surfaces stay hidden after the user picks Pro.
-      user_tier: isPro ? 'pro' : 'basic'
+      user_tier: isPro ? 'pro' : 'basic',
+      has_seen_welcome_message: 'true'
     };
 
     Object.keys(preferences).forEach(k => {
@@ -1184,10 +1185,15 @@
     document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
       applySelectedPreset();
       globalCloseTopmostModal();
-      localStorage.setItem(
-        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
-        'true'
-      );
+      const welcomeKey = (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message');
+      localStorage.setItem(welcomeKey, 'true');
+      try {
+        fetch('/api/auth/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { has_seen_welcome_message: 'true' } })
+        }).catch(() => {});
+      } catch (_) {}
       // No mission to refresh yet; window.load restores any cached state.
       if (typeof window.globalChangeStep === 'function') {
         window.globalChangeStep(0);
@@ -1331,10 +1337,15 @@
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
       globalCloseTopmostModal();
-      localStorage.setItem(
-        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
-        'true'
-      );
+      const welcomeKey = (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message');
+      localStorage.setItem(welcomeKey, 'true');
+      try {
+        fetch('/api/auth/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { has_seen_welcome_message: 'true' } })
+        }).catch(() => {});
+      } catch (_) {}
       // No mission to refresh yet; window.load restores any cached state.
       if (typeof window.globalChangeStep === 'function') {
         window.globalChangeStep(0);

@@ -107,7 +107,7 @@ async function handleFirstRun() {
     const welcomeSeenKey = (typeof window.getWelcomeSeenKey === 'function')
       ? window.getWelcomeSeenKey()
       : (userEmail ? ('has_seen_welcome_message_' + String(userEmail).replace(/[^a-zA-Z0-9@._-]/g, '_')) : 'has_seen_welcome_message');
-    hasCompletedWelcome = localStorage.getItem(welcomeSeenKey) === 'true';
+    hasCompletedWelcome = (localStorage.getItem(welcomeSeenKey) === 'true') || (localStorage.getItem('has_seen_welcome_message') === 'true');
     signedInOnce = (localStorage.getItem('td_signed_in_once') === 'true') || Boolean(userEmail);
   } catch (e) { /* localStorage may be unavailable */ }
 

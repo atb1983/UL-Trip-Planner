@@ -59,10 +59,11 @@
     var bind = opts.valueBind ? ' data-bind="' + opts.valueBind + '"' : '';
     var aria = opts.ariaLabel ? ' role="img" aria-label="' + opts.ariaLabel + '"' : '';
     var title = opts.title ? ' title="' + opts.title + '"' : '';
-    var label = opts.label ? '<div class="hr-label">' + opts.label + '</div>' : '';
+    var numHtml = opts.compact ? '' : ('<div class="hr-num"' + numId + bind + '>' + val + (total !== null ? '<span class="hr-total">/' + total + '</span>' : '') + '</div>');
+    var label = opts.compact ? '' : (opts.label ? '<div class="hr-label">' + opts.label + '</div>' : '');
     return '<div class="hr-ring"' + rootId + aria + title + ' data-hr-ring="1">' +
       svgMarkup(prefix) +
-      '<div class="hr-num"' + numId + bind + '>' + val + (total !== null ? '<span class="hr-total">/' + total + '</span>' : '') + '</div>' +
+      numHtml +
       label +
     '</div>';
   }

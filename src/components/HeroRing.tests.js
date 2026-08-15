@@ -115,6 +115,15 @@ tester.group('Group 3 — html() total/label variants', function () {
   tester.assert(noLabel.indexOf('hr-label') === -1, 'no label node when label omitted');
 });
 
+tester.group('Group 3-B — html() compact mode omits number + label', function () {
+  const compact = HR.html({ idPrefix: 'at-ov-score', value: 95, total: 100, label: 'Mission Score', ariaLabel: 'Mission score 95 of 100', title: 'Mission score 95 of 100', valueBind: 'at-ov-score-value', compact: true });
+  tester.assert(compact.indexOf('class="hr-num"') === -1, 'compact mode omits the number node');
+  tester.assert(compact.indexOf('class="hr-label"') === -1, 'compact mode omits the label node');
+  tester.assert(compact.indexOf('aria-label="Mission score 95 of 100"') !== -1, 'compact mode keeps aria-label for tooltip');
+  tester.assert(compact.indexOf('title="Mission score 95 of 100"') !== -1, 'compact mode keeps title for tooltip');
+  tester.assert(compact.indexOf('id="at-ov-score"') !== -1 && compact.indexOf('id="at-ov-score-fill"') !== -1, 'compact mode keeps idPrefix ids');
+});
+
 tester.group('Group 4 — sync() hydrates fill + number + state', function () {
   const el = makeRingEl();
   HR.sync(el, 50, { total: 100, color: '#10b981', ariaLabel: 'Mission score 50 of 100', title: 'Mission score 50 of 100', completeClass: false });
