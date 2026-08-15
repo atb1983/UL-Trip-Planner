@@ -314,6 +314,27 @@ function _brBuildOverview(draft) {
   var routeFrom = originName;
   var routeTo = destName;
 
+  var isConfirmed = false;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var rawCs = window.localStorage.getItem('td_active_trip_confirm_state');
+      if (rawCs) {
+        var parsedCs = JSON.parse(rawCs);
+        if (parsedCs && parsedCs.weatherConfirmed) isConfirmed = true;
+      }
+    }
+  } catch (_) {}
+
+  var confirmBtnHtml = '';
+  if (!isConfirmed) {
+    confirmBtnHtml = ''
+      + '<div class="br-confirm-wrap" style="margin-top:14px;">'
+      +   '<button type="button" id="br-confirm-weather-btn" style="width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#10b981 0%,#059669 100%);border:1px solid #34d399;box-shadow:0 4px 16px rgba(16,185,129,0.25);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
+      +     '<span>✅</span> <span>Confirm Weather Briefing</span>'
+      +   '</button>'
+      + '</div>';
+  }
+
   return ''
     + '<div id="briefing-overview">'
 
@@ -370,7 +391,7 @@ function _brBuildOverview(draft) {
     // 4) Lunar & Celestial
     + '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar & Celestial</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span>'
     +     '<span class="br-card-action">View details →</span>'
     +   '</div>'
     +   '<div class="br-lunar-row">'
@@ -403,6 +424,8 @@ function _brBuildOverview(draft) {
     +   '</div>'
     + '</div>'
 
+    + confirmBtnHtml
+
     + '</div>';
 }
 
@@ -415,7 +438,17 @@ function _brMount(slotEl) {
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
 
-  // Wire detail-view clicks if needed
+  var btn = slotEl.querySelector('#br-confirm-weather-btn');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      if (typeof window.globalConfirmWeather === 'function') {
+        try { window.globalConfirmWeather(); } catch (_) {}
+      }
+      btn.innerHTML = '<span>✓</span> <span>Weather Confirmed</span>';
+      btn.style.background = 'rgba(16, 185, 129, 0.2)';
+      btn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+    });
+  }
 }
 
 function _brUnmount() { /* no-op */ }

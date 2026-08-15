@@ -1685,7 +1685,7 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
   tester.assert(steps.weather._attrs['title'] === 'Weather briefing (click to view)'
     && steps.weather._attrs['aria-label'] === 'Weather briefing (click to view)'
     && steps.gear._attrs['title'] === 'Gear list (click to view)'
-    && steps.start._attrs['title'] === 'Depart (click to start the trip when ready)',
+    && steps.start._attrs['title'] === 'Trail & Depart (click to view live navigation & launch)',
     'steps carry the affordance title + aria-label (Rec 3)');
   // animationend (ha-step-attention) removes the class.
   activeStep._fireEnd('ha-step-attention');
@@ -2432,44 +2432,31 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     && sf.indexOf('slot-today-at') !== -1 && sf.length === 3,
     'summary step: debrief, score, today in Focus');
 
-  // START step (prep NOT complete): tapping Depart before the weather
-  // briefing / gear packing were confirmed asks first (user request) but
-  // still allows starting. No dialog stub exists yet → the handler falls
-  // back to launching directly, so install a globalShowConfirmDialogV2
-  // stub and confirm-state to capture the real branch.
+  // START step: tapping the start stepper chip navigates to the activetrip
+  // panel without launching or showing a dialog — the trip only starts when
+  // the user explicitly clicks the 🚀 START TRIP CTA inside the panel.
+  const panelLog = [];
+  sandbox.window.globalShowPanel = function (p) { panelLog.push(p); };
+  clickStep('start');
+  tester.assert(panelLog.indexOf('activetrip') !== -1,
+    'start tap opens the activetrip panel (got ' + JSON.stringify(panelLog) + ')');
+
+  // Ensure no deploy / dialog was triggered.
   const deployLog = [];
   sandbox.window.globalDeployMission = function () { deployLog.push('deploy'); };
   const dialogOpts = [];
   sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts.push(opts); };
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  panelLog.length = 0;
   clickStep('start');
-  tester.assert(dialogOpts.length === 1,
-    'unprepared start tap shows the confirm dialog (got ' + dialogOpts.length + ')');
   tester.assert(deployLog.length === 0,
-    'unprepared start tap does NOT deploy before the user confirms');
-  const dlg = dialogOpts[0] || {};
-  tester.assertEq(dlg.type, 'warning', 'depart confirm dialog uses the warning type');
-  tester.assert(/weather/i.test(dlg.message) && /pack/i.test(dlg.message),
-    'depart confirm message mentions the unconfirmed weather briefing + packing');
-  dlg.onConfirm && dlg.onConfirm();
-  tester.assert(deployLog.length === 1,
-    'confirming the depart dialog starts the trip (user is allowed to proceed)');
-
-  // START step (prep COMPLETE): weather + gear confirmed → launch directly,
-  // no dialog. Reset the module's cached confirm state first so the fresh
-  // localStorage value is picked up.
-  sandbox.window.atClearActiveTripState();
-  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
-    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
-  clickStep('start');
-  tester.assert(dialogOpts.length === 1,
-    'prepared start tap skips the dialog');
-  tester.assert(deployLog.length === 2,
-    'prepared start tap deploys immediately');
+    'start tap does NOT deploy the trip');
+  tester.assert(dialogOpts.length === 0,
+    'start tap does NOT show a confirm dialog');
+  tester.assert(panelLog.indexOf('activetrip') !== -1,
+    'start tap still opens the activetrip panel regardless of confirm state');
   sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
-  // Restore a fresh confirm state so the group's later confirm-state checks
-  // start from the same pre-deploy baseline they assumed before this block.
   sandbox.window.atClearActiveTripState();
 
   // Confirm-state advance clears the session override: after a weather
