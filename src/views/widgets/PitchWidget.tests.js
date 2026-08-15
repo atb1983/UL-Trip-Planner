@@ -55,10 +55,22 @@ const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), '
 function buildMockSlot() {
   const slot = {
     _innerHTML: '',
+    _clickHandlers: {},
     _textByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     querySelector(selector) {
+      if (selector === '.widget') {
+        return {
+          style: {},
+          addEventListener: function (type, fn) {
+            if (type === 'click') {
+              slot._clickHandlers['widget-click'] = fn;
+            }
+          },
+          querySelector: function () { return null; },
+        };
+      }
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
         const fp = 'data-bind="' + attrMatch[1] + '"';
@@ -141,6 +153,27 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('class="widget pitch-widget"') !== -1, 'renders widget container');
     t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('pw-score-ring') !== -1, 'renders score ring');
+  });
+
+  await tester.group('clicking the widget opens the full Pitch Guide in a right-side subpanel overlay', (t) => {
+    const subpanelCalls = [];
+    const sb = buildSandbox({});
+    sb.sandbox.window.openWidgetSubPanel = function (id, opts) { subpanelCalls.push({ id: id, opts: opts }); };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const clickFn = slot._clickHandlers['widget-click'];
+    t.assert(typeof clickFn === 'function', 'widget click handler attached');
+    if (typeof clickFn === 'function') {
+      clickFn({ type: 'click', target: { closest: function () { return null; } } });
+    }
+    t.assert(subpanelCalls.length === 1 && subpanelCalls[0].id === 'pitch',
+      'click calls openWidgetSubPanel("pitch")');
+    t.assert(subpanelCalls[0].opts.title === 'Pitch Guide',
+      'subpanel title is Pitch Guide');
+    t.assert(subpanelCalls[0].opts.icon === '🏕️',
+      'subpanel icon is tent');
   });
 
   await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {

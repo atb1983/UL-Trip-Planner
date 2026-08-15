@@ -260,6 +260,19 @@ const DEPLOYED_PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences' },
 ];
 
+// Assemble the deployed (active trip) rail tabs in DOM order — the list the
+// ⋯ customize trigger shows in Active Trip mode (RailContextMenu.mjs).
+// Every entry is pinned: the deployed sidebar is a fixed trip list (same
+// treatment as structural dashboard tabs, so the menu lists them read-only
+// with a 📌 pin instead of hide/reorder toggles). Signature mirrors
+// buildDashboardTabs(includeHidden) for a uniform menu contract; deployed
+// tabs are never hidden so both modes return the full list.
+function buildDeployedTabs() {
+  return [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM].map(function (t) {
+    return Object.assign({}, t, { pinned: true, hidden: false, category: '' });
+  });
+}
+
 // Stepper-parity map: each deployed middle rail tab corresponds to one
 // step in the Active Trip roadmap stepper (#at-rm-stepper). Lock state,
 // icons, and hover highlight all mirror the stepper (user request). The
@@ -1428,4 +1441,11 @@ if (typeof window !== 'undefined') {
   // menu (RailContextMenu.mjs) can list ALL tabs (including hidden ones)
   // and re-show them from the same source of truth.
   TripDialed.register('buildDashboardTabs', buildDashboardTabs);
+  // Expose the deployed (active trip) tab list for the same menu (user
+  // request: in Active Trip mode the ⋯ trigger lists the ACTIVE TRIP's
+  // sidebar buttons — Briefing/Gear Pack/Active/Journal/Summary +
+  // Preferences — not the dashboard's). The deployed rail is a fixed trip
+  // list, so every entry is pinned (read-only in the menu, same treatment
+  // as the structural dashboard tabs).
+  TripDialed.register('buildDeployedTabs', buildDeployedTabs);
 }

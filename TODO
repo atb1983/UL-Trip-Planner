@@ -1,60 +1,29 @@
-Active trip 
-  - if we are on the trail step 
-      don´t show the Trip Map Preview right panel 
+⚖️ Item Weight 
+  - <button type="button" class="gwp-close" data-gp-weight-cancel="" aria-label="Close">✕</button> it should fit to content, and it is pushed downards, see agents.md how to fix it 
+  - if the user types a number the the weight should change, not just with the slider
+  - add some fine tune -10gr  and + 10 buttons side by side 
 
-  - <div class="hr-ring" id="at-ov-score" role="img" aria-label="Mission score 95 of 100" title="Mission score 95 of 100" data-hr-ring="1"><svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7"></circle><circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" id="at-ov-score-fill" class="hr-fill" transform="rotate(-90 50 50)" style="stroke-dashoffset: 12.5664px; stroke: rgb(16, 185, 129);"></circle></svg><div class="hr-num" id="at-ov-score-num" data-bind="at-ov-score-value">95<span class="hr-total">/100</span></div><div class="hr-label">Mission Score</div></div> use the simpler version  withput text (it needs tooltip)
-
-
-
-this should show under the DEPART step. it should dhow a warning icon if weather or gear is not confimred /packed 
-    <div class="ha-deploy-row">
-      <button type="button" class="deploy-btn pre-deploy review" id="at-deploy-btn" aria-label="Start trip with 2 incomplete steps" style="grid-column: 1;" data-wired-deploy="">
-      <span class="deploy-icon" aria-hidden="true">⚠️</span>
-      <span class="deploy-label">START TRIP</span>
-    </button>
-  </div>
-
-by default, the evverything else´s section ´s widgets should be set as collapsed (mini mode). (focus section´s widgets are expanded by default). when changing mission step (weather-> gear, depart ... etc should apply this rule)
- 
-
- don´t allow to start the trip multiple times
-
-<div class="ha-step done rm-confirmed" id="rm-step-start" data-rm-step="start" title="Depart (click to start the trip when ready)" aria-label="Depart (click to start the trip when ready)">
-      <span class="ha-si">🚀</span>
-      <span class="ha-sl">Depart</span>
-      <span class="ha-sb rm-pop" data-bind="rm-step-badge-start">✓</span>
-    </div> 
-
-s
-  Weather step 
-    - on the focus section , we need to show the forecast widget
-    - everything else, we need the Active Trip widget, Trail Tips
+- item weight edit should work with not in closet items, same as with the ... button
+sub categories have their own tint. but it is not showing here gp-sub
 
 
-
-- if finish trip , we need to move the user to the summary  scenario, we activate teh left´s sidebar related to summary and the right panel with the summary,  and perhpas instead of "<button type="button" class="deploy-btn complete" id="at-deploy-btn" aria-label="View trip summary" style="grid-column: 9;" data-wired-deploy="">
-      <span class="deploy-icon" aria-hidden="true">📄</span>
-      <span class="deploy-label">VIEW SUMMARY</span>
-    </button>" we could say go back to hte DAshboard.  
-
-- this widget Today´s plan ´s button aren´t cannonical. 
+- gear pack weather brefing, is good but we need to justify why we are showing it. and it is to say to the user that we calculated his clothing based on the minimun temperature x and the maximun temeprature y. (add icons) and that is why also recommend ....  on the mockup we have some text   Packing Advisory · Min temp -4°C triggers sub-zero rules: 2 items auto-flagged for overnight warmth & rain protection. 
+also wweather briefing needs some icons and color grading
 
 
-- id="at-hero-timer" move it to the right of class="ha-state-badge complete" and remove ha-timer-sub".  the "ha-state-badge .
+- remove <div style="display:flex; align-items:center; gap:8px;"><button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">✏️ Edit Pack</button><span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span></div>
+
+- the gear pack  (not editable/summary) should fit in 1 column 
 
 
-  trip desingerx1x
+LOGIC TUNER 
+  it looks like a modal inside of another modal,  see mockup can you do a 1:1 migration ?
 
-   - Trip Map Preview shows the map but when I click on it , on the full version, it shows a blank map (black and no errors)
+  the title shoudld be renamed to Swap Item
+  - delta is missing (see mockup)
+  - Tune Gear Suggestion we need to have a range that comes from teh gear pack (based on the weather). do not just show 🌡️ Unknown Range 
 
- - Briefing dont´show dummy data, unless we wcannot get some info due to api keys. (use the demo/api key strategy)
+  
+-  remove <span class="ltm-block-edit ltm-pencil-icon" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editGearElement(document.getElementById('tuner-current-item').textContent,event)}" title="Edit current item" role="button" tabindex="0" aria-label="Edit current item" style="display: inline-block;">✏️</span>
 
-
-
-- dashboard
-
-  - id="hist-cat-chips" and class="hist-card trip-item-clickable" is showing on the condesed version of the history right panel
-  - trip detail is very simple, we need to be able to show all the info available of the trip. including gear packed, journal etc.
-
-
-
+-if the user starts teh trip teh --:--:-- sould show the counter working

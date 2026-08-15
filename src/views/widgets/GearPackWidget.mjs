@@ -24,6 +24,11 @@
 
   // Module-scope state for forecast fold
   var _gpFoldState = false;
+  // Weather banner fold — canonical collapsible head (label + rule + right
+  // chevron, mirrors .ov-section-head). Persisted so reloads keep the
+  // user's collapse choice; same namespace pattern as the other td_gear_* keys.
+  var _gpWxBannerCollapsed = false;
+  var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
 
   // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -92,6 +97,34 @@
       for (var k in cur) { if (cur.hasOwnProperty(k)) next[k] = cur[k]; }
       for (var uk in (update || {})) { if (update.hasOwnProperty(uk)) next[uk] = update[uk]; }
       window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
+    } catch (_) {}
+  }
+
+  // Persist the live checklist AND invalidate the gear confirmation. Every
+  // pack mutation funnels through here, so any change after "Gear checklist
+  // confirmed" forces a re-confirmation (user request): clearing
+  // packedComplete brings the widget's confirm bar back and re-enables the
+  // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string
+  // (the undo-restore path stores the checklist verbatim).
+  function _writeChecklist(state) {
+    try {
+      window.localStorage.setItem('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state));
+    } catch (_) {}
+    _invalidateGearConfirmation();
+  }
+
+  function _invalidateGearConfirmation() {
+    try {
+      var cs = _readConfirmState();
+      if (!cs || !cs.packedComplete) return;
+      _persistConfirm({ packedComplete: false });
+      // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm
+      // CTA) so the invalidation is visible immediately. Guarded for
+      // non-AT / early-boot contexts where the canvas isn't mounted yet.
+      if (typeof window.globalUpdateTripUI === 'function') {
+        var c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
+        if (c) { try { window.globalUpdateTripUI(c); } catch (_) {} }
+      }
     } catch (_) {}
   }
 
@@ -1124,9 +1157,19 @@
 
     var onClickAttr = '';
     try {
-      var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-      if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
-        onClickAttr = ' onclick="' + String(PKA2.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+      // User request: clicking the DEMO notice should open the right
+      // inspector's API-keys sub-panel DIRECTLY and highlight the
+      // OpenWeather card (the key this banner says is missing) — the same
+      // flow as the topbar weather pill (globalOpenWeatherApiKeyConfig).
+      // Fall back to the shared PluginKeyAvailability handler when the
+      // shell chrome global isn't loaded yet (early boot / tests).
+      if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+      } else {
+        var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+        if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
+          onClickAttr = ' onclick="' + String(PKA2.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+        }
       }
     } catch (_) {}
 
@@ -1255,21 +1298,14 @@
         var actionHtml = match
           ? '<span class="gp-missing-act gp-act-pack" data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</span>'
           : '<span class="gp-missing-act gp-missing-add" data-gp-action="open-gear-closet">+ Add to Closet</span>';
-        // The whole row is clickable (Pack) so it is not a dead zone; the
-        // explicit Pack button is the labelled CTA for a11y.
-        var rowPackAttr = match
-          ? ' data-gp-pack-closet="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '"'
-          : ' data-gp-pack-missing="' + _esc(m._name) + '" data-gp-pack-cat="' + _esc(m.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(mWt) || 0) + '"';
-        // Real category · subcategory caption (user: missing rows must show
-        // the same subcategory line as real item rows). Owned matches use the
-        // closet item's own subcategory; unowned recs have no taxonomy yet,
-        // so fall back to the layer label exactly like real rows do.
+        // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
+        // tapping the row itself does NOT pack/unpack — only the checkbox does.
         var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
         var mSubColor = _catColor(cn);
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
-        html += '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '"' + rowPackAttr + ' title="' + _esc(mTitle) + '">' +
+        html += '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
@@ -1350,10 +1386,10 @@
             (g.url ? '<a class="dh-link" href="' + _esc(_safeUrl(g.url)) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>' : '') +
             '<div class="dh-tags">' + _tagChips(g, subTxt) + '</div>' +
             '<div class="dh-meta dm gp-dp-meta">&#9878;&#65039; ' + wtStr + (g.brand ? ' &middot; &#127991;&#65039; ' + _esc(g.brand) : '') + '<br>' + _esc(subTxt) + '</div>' +
-            '<button type="button" class="dh-detail-btn" data-gp-action="open-gear-closet">&#128203; Full Details</button>' +
+            '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>' +
             '<div class="dla gp-dp-actions">' +
               '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
-              '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-action="open-gear-closet">&#9999;&#65039; Edit</button>' +
+              '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>' +
               '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>' +
             '</div>' +
           '</div>' +
@@ -1428,8 +1464,11 @@
   function _restorePackSnapshot(snap) {
     if (!snap) return;
     try {
-      if (snap.checklist != null) window.localStorage.setItem('td_gear_checklist', snap.checklist);
-      else window.localStorage.removeItem('td_gear_checklist');
+      if (snap.checklist != null) _writeChecklist(snap.checklist);
+      else {
+        window.localStorage.removeItem('td_gear_checklist');
+        _invalidateGearConfirmation();
+      }
     } catch (_) {}
     try {
       if (snap.worn != null) window.localStorage.setItem('td_gear_worn_state', snap.worn);
@@ -1518,7 +1557,7 @@
     try {
       var curPackState = _getPackedState();
       curPackState[name] = true;
-      window.localStorage.setItem('td_gear_checklist', JSON.stringify(curPackState));
+      _writeChecklist(curPackState);
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
@@ -1563,7 +1602,7 @@
     try {
       var curPackState = _getPackedState();
       curPackState[name] = true;
-      window.localStorage.setItem('td_gear_checklist', JSON.stringify(curPackState));
+      _writeChecklist(curPackState);
     } catch (_) {}
     try {
       var ghostMap = _getGhostPacked();
@@ -1652,6 +1691,53 @@
       if (filtered[i] && filtered[i]._name === name) return filtered[i];
     }
     return null;
+  }
+
+  // Normalize a pack item into the GearEditDialog payload shape (the dialog
+  // reads item/name, brand, category, subcategory, weight, description,
+  // imageUrl/photo, url, tags). Pack items carry the closet fields already;
+  // the name fallback chain covers ghost-shaped entries (item + _name only).
+  function _itemForDialog(it) {
+    if (!it) return null;
+    var n = it.name || it.item || it._name || '';
+    return {
+      name: n,
+      item: it.item || it.name || n,
+      brand: it.brand || '',
+      category: it.category || '',
+      subcategory: it.subcategory || '',
+      weight: (it.weight != null) ? it.weight : (it.weightG || 0),
+      desc: it.desc || it.description || '',
+      description: it.description || it.desc || '',
+      imgUrl: it.imgUrl || it.photo || '',
+      photo: it.photo || it.imgUrl || '',
+      url: it.url || '',
+      tags: it.tags || [],
+      quantity: it.quantity || 1,
+      unit: it.unit || 'g'
+    };
+  }
+
+  // Open the LogicTuner swap dialog for a packed item (user request: the
+  // popover 🔄 Swap opens the logic tuner — the richest picker, with a
+  // searchable library table + temp badges). Phase 18.3 iframe-aware
+  // opener lookup, mirroring gearDialogs.globalOpenSwapDialog. Returns true
+  // when the tuner opened; callers fall back to the in-widget swap drawer.
+  function _openTunerSwap(item, ev) {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (!w) return false;
+    var tunerFn = null;
+    try {
+      if (w !== w.parent && w.parent && typeof w.parent.globalOpenSwapDialog === 'function') tunerFn = w.parent.globalOpenSwapDialog;
+      else if (typeof w.globalOpenSwapDialog === 'function') tunerFn = w.globalOpenSwapDialog;
+      if (!tunerFn && w.top && typeof w.top.globalOpenSwapDialog === 'function') tunerFn = w.top.globalOpenSwapDialog;
+    } catch (_) {}
+    if (typeof tunerFn !== 'function') return false;
+    try {
+      var lyr = _layer(item);
+      tunerFn(lyr.cls, lyr.cls, (item.name || item.item || item._name || ''), {}, 'clothing', ev);
+      return true;
+    } catch (_) { return false; }
   }
 
   function _refreshSideWidgets() {
@@ -1778,7 +1864,7 @@
       // recommended-but-missing items had no visible way to pack them).
       if (p[srcName] === true || wasPacked || srcMissing) p[newName] = true;
       delete p[srcName];
-      window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
+      _writeChecklist(p);
     } catch (_) {}
     // A swapped-out GHOST leaves a stale ghost-map entry behind — clear it so
     // the weight widget stops warning about a name the pack no longer holds.
@@ -1834,7 +1920,7 @@
       try {
         var p = _getPackedState();
         delete p[name];
-        window.localStorage.setItem('td_gear_checklist', JSON.stringify(p));
+        _writeChecklist(p);
       } catch (_) {}
       try {
         var w = _getWornState();
@@ -2101,13 +2187,11 @@
         catChips.join('') +
       '</div>' +
 
-      '<div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">' +
-        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; color:#94a3b8; cursor:pointer;">' +
-          '✏️ Re-open Checklist' +
+      '<div style="display:flex; align-items:center; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">' +
+        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="edit-pack" style="font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer;">' +
+          '✏️ Edit Pack' +
         '</button>' +
-        '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" data-gp-action="open-gear-closet" style="font-size:11px; font-weight:700; color:#06b6d4; cursor:pointer;">' +
-          'Inspect in Side Panel →' +
-        '</button>' +
+        '<span style="font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px;">✓ Packed</span>' +
       '</div>' +
     '</div>';
 
@@ -2141,6 +2225,13 @@
     props = props || {};
     if (!slotEl) return;
     _lastMountProps = props;
+    // Best-effort restore of the weather-banner fold state (guarded like the
+    // other widget storage reads; '1' = collapsed).
+    try {
+      if (window.localStorage) {
+        _gpWxBannerCollapsed = window.localStorage.getItem(GP_WX_BANNER_FOLD_KEY) === '1';
+      }
+    } catch (_) {}
     // A stale picker instance (open during a re-mount) would keep listeners
     // on detached DOM; destroy it up front. The overlay markup is rebuilt
     // below, so a fresh instance is inited on next open.
@@ -2237,7 +2328,13 @@
     }
 
     var confirmState = _readConfirmState();
-    var isSummary = props.mode === 'summary' || props.readOnly === true;
+    // Read-only summary once packing is confirmed in the Active Trip
+    // context (user request: the 3rd step shows Gear Pack as a summary).
+    // forceEdit (the summary card's ✏️ Edit Pack escape) re-opens the
+    // interactive checklist; the dashboard slot (showConfirm false) and the
+    // unconfirmed gear step stay interactive.
+    var isSummary = props.mode === 'summary' || props.readOnly === true ||
+      (showConfirm === true && confirmState.packedComplete === true && !props.forceEdit);
     if (isSummary) {
       _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized);
       return;
@@ -2273,18 +2370,27 @@
     // ONE banner so the weather surface reads as a single unit instead of
     // three stacked boxes. No-weather Scenario B keeps the standalone amber
     // banner (gp-wx-banner--nw carries the amber chrome).
-    body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + '">';
+    body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + (_gpWxBannerCollapsed ? ' gp-wx-collapsed' : '') + '">';
+    // Canonical collapsible head (mirrors .ov-section-head): label + flex
+    // rule + chevron pinned to the RIGHT. Click / Enter / Space toggles the
+    // banner body (advisory + demo notice + forecast fold) below.
+    body += '<div class="gp-wx-head" data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (_gpWxBannerCollapsed ? 'false' : 'true') + '">' +
+      '<span class="lbl"><span class="ic" aria-hidden="true">' + (hasWeather ? '🌤️' : '⚠️') + '</span>Weather Briefing</span>' +
+      '<span class="rule" aria-hidden="true"></span>' +
+      '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
+      '</div>';
+    body += '<div class="gp-wx-body" id="gp-wx-body">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
     if (hasWeather) {
       body += _weatherDemoNotice();
       body += '<div class="gp-fc' + (_gpFoldState ? ' gp-fc-closed' : '') + '" data-gp-fc="1">' +
         '<div class="gp-fc-head" data-gp-fc-toggle="1" role="button" tabindex="0" aria-expanded="' + (_gpFoldState ? 'false' : 'true') + '">' +
           '<span class="gp-fc-summary">' + _esc((wxCtx && (wxCtx.summary || wxCtx.condition)) || 'Forecast Window') + '</span>' +
-          '<span class="gp-fc-chevron">▾</span>' +
         '</div>' +
         '<div class="gp-fc-body" id="gp-fc-body">' + _forecastPills(wxCtx) + '</div>' +
       '</div>';
     }
+    body += '</div>';
     body += '</div>';
 
     body += '<div class="gp-progress-wrap">' +
@@ -2298,20 +2404,6 @@
 
     // Gear items
     body += _buildItems(categorized, packed, wxCtx, missingItems, draft);
-
-    if (hasWeather) {
-      body += '<div class="gp-pin-row">' +
-        '<span class="gp-pin-ico">&#128274;</span>' +
-        '<span><strong>' + mustCount + ' auto-flagged</strong> from forecast conditions. ' +
-        '<span class="gp-pin-link" data-gp-action="open-gear-closet">Open Gear Closet</span> &#8594;</span>' +
-        '</div>';
-    } else {
-      // V3 parity — Scenario B pin row.
-      body += '<div class="gp-pin-row gp-pin-row--nw">' +
-        '<span class="gp-pin-ico">&#128274;</span>' +
-        '<span><strong>No auto-pins</strong> — weather data is unavailable. Review your pack manually or enable the forecast plugin to get smart recommendations.</span>' +
-        '</div>';
-    }
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
@@ -2480,7 +2572,7 @@
 
       // Clear all packed button
       if (e.target.closest('[data-gp-clear-all]')) {
-        try { window.localStorage.setItem('td_gear_checklist', JSON.stringify({})); } catch (_) {}
+        _writeChecklist({});
         try {
           if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
             window.lastApiResult.totalList.forEach(function(it) { it.packed = false; });
@@ -2524,7 +2616,7 @@
             }
             if (abItem.packed !== undefined) abItem.packed = true;
           }
-          try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(autoState)); } catch (_) {}
+          _writeChecklist(autoState);
           try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(autoWorn)); } catch (_) {}
           if (window.globalShowToast) window.globalShowToast('\u2696 Balanced Pack', 'Recommended gear packed and worn layers set.');
         } else if (stratKey === 'ultralight') {
@@ -2541,7 +2633,7 @@
               ulWorn[ulItem._name] = true;
             }
           }
-          try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(ulState)); } catch (_) {}
+          _writeChecklist(ulState);
           try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(ulWorn)); } catch (_) {}
           if (window.globalShowToast) window.globalShowToast('\uD83E\uDEB6 Ultralight Pack', 'Optimized for sub-4.5kg base weight.');
         } else {
@@ -2602,6 +2694,19 @@
         return;
       }
 
+      // Weather banner fold — canonical head toggle (chevron on the right)
+      var wxToggle = e.target.closest('[data-gp-wx-toggle]');
+      if (wxToggle) {
+        var wxBanner = wxToggle.closest('.gp-wx-banner');
+        if (wxBanner) {
+          var wxClosed = wxBanner.classList.toggle('gp-wx-collapsed');
+          wxToggle.setAttribute('aria-expanded', wxClosed ? 'false' : 'true');
+          _gpWxBannerCollapsed = wxClosed;
+          try { window.localStorage.setItem(GP_WX_BANNER_FOLD_KEY, wxClosed ? '1' : '0'); } catch (_) {}
+        }
+        return;
+      }
+
       // Forecast fold toggle
       var fcToggle = e.target.closest('[data-gp-fc-toggle]');
       if (fcToggle) {
@@ -2620,13 +2725,10 @@
         return;
       }
 
-      // Detail popover close button
-      if (e.target.closest('[data-gp-detail-close]')) {
-        if (e.stopPropagation) e.stopPropagation();
-        var popToClose = e.target.closest('.gp-detail-pop');
-        if (popToClose) popToClose.hidden = true;
-        return;
-      }
+      // (Detail popover ✕ close is handled further down with the other
+      // detail-pop branches: it must ALSO drop the row's .popover-open class
+      // — hidden alone can't hide the pop, because the row-open rule uses
+      // display:block !important which overrides the hidden attribute.)
 
       // Quick add clear button
       if (e.target.closest('.gp-qa-clear')) {
@@ -2691,9 +2793,7 @@
         if (!itemName) return;
         var state = _getPackedState();
         state[itemName] = !(state[itemName] === true);
-        try {
-          window.localStorage.setItem('td_gear_checklist', JSON.stringify(state));
-        } catch (_) {}
+        _writeChecklist(state);
         // Unpacking a ghost (packed-not-in-closet item) removes it from the
         // ghost map too, or it would re-merge as an unchecked row on every
         // reload until deleted (reviewer nit).
@@ -2737,7 +2837,7 @@
               if (pItems[pi2].packed !== undefined) pItems[pi2].packed = true;
             }
           }
-          try { window.localStorage.setItem('td_gear_checklist', JSON.stringify(pState)); } catch (_) {}
+          _writeChecklist(pState);
           _capturePackSnapshot();
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
@@ -2754,18 +2854,6 @@
           packBtn.getAttribute('data-gp-pack'),
           packBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
           Number(packBtn.getAttribute('data-gp-pack-wt') || 100),
-          allItems);
-        return;
-      }
-
-      // Pack a recommendation the user ALREADY owns (in closet, not packed):
-      // adds the real closet item to the pack via the shared helper.
-      var packClosetBtn = e.target.closest('[data-gp-pack-closet]');
-      if (packClosetBtn) {
-        _addItemToPack(slotEl, props,
-          packClosetBtn.getAttribute('data-gp-pack-closet'),
-          packClosetBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
-          Number(packClosetBtn.getAttribute('data-gp-pack-wt') || 100),
           allItems);
         return;
       }
@@ -2814,7 +2902,7 @@
                 try {
                   var pkState = _getPackedState();
                   pkState[missingName] = true;
-                  window.localStorage.setItem('td_gear_checklist', JSON.stringify(pkState));
+                  _writeChecklist(pkState);
                 } catch (_) {}
                 // Re-mount so the newly added item replaces its missing row.
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
@@ -2847,7 +2935,7 @@
                 try {
                   var pkState2 = _getPackedState();
                   pkState2[missingName] = true;
-                  window.localStorage.setItem('td_gear_checklist', JSON.stringify(pkState2));
+                  _writeChecklist(pkState2);
                 } catch (_) {}
                 try { mountGearPackWidget(slotEl, props); } catch (_) {}
                 _refreshSideWidgets();
@@ -2861,22 +2949,6 @@
             window.globalShowPanel('gear');
           }
         } catch (_) {}
-        return;
-      }
-
-      // Pack a NOT-IN-CLOSET recommendation DIRECTLY (speed path, user
-      // request): adds a ghost item (typical weight, flagged for the weight
-      // widget warning) without forcing the user to create it in the closet
-      // first — they're never stuck. Runs AFTER the open-gear-closet check
-      // above so the "+ Add to Closet" span (inside the same row) still
-      // opens the dialog instead of matching the row's pack-missing attr.
-      var missPackBtn = e.target.closest('[data-gp-pack-missing]');
-      if (missPackBtn) {
-        _addGhostItemToPack(slotEl, props,
-          missPackBtn.getAttribute('data-gp-pack-missing'),
-          missPackBtn.getAttribute('data-gp-pack-cat') || 'Essentials',
-          Number(missPackBtn.getAttribute('data-gp-pack-wt') || 100),
-          allItems);
         return;
       }
 
@@ -2898,11 +2970,47 @@
         return;
       }
 
-      // Swap item (row button or detail-popover button)
+      // Swap item (detail-popover button): open the LogicTuner swap dialog
+      // (user request — the richest picker: searchable library table + temp
+      // badges). Falls back to the in-widget swap drawer when the tuner
+      // opener isn't loaded in the current context.
       var swapBtn = e.target.closest('[data-gp-swap]');
       if (swapBtn) {
         var swName = swapBtn.getAttribute('data-gp-swap');
-        if (swName) _openSwapDrawer(slotEl, _findFilteredItem(swName, filtered), filtered, wxCtx);
+        var swItem = swName ? _findFilteredItem(swName, filtered) : null;
+        if (swItem && _openTunerSwap(swItem, e)) return;
+        if (swItem) _openSwapDrawer(slotEl, swItem, filtered, wxCtx);
+        return;
+      }
+
+      // Edit the packed item in the canonical GearEditDialog (user request:
+      // the popover ✏️ Edit previously only opened the gear panel). Mirrors
+      // GearClosetPanel._openEditForm — same item payload, and the widget
+      // re-mounts on save so the pack reflects the edit.
+      var editBtn = e.target.closest('[data-gp-edit]');
+      if (editBtn) {
+        var editName = editBtn.getAttribute('data-gp-edit');
+        var editItem = editName ? _findFilteredItem(editName, filtered) : null;
+        if (editItem && typeof window.globalShowEditGearModal === 'function') {
+          try {
+            window.globalShowEditGearModal(_itemForDialog(editItem), function () {
+              try { mountGearPackWidget(slotEl, props); } catch (_) {}
+              _refreshSideWidgets();
+            });
+          } catch (_) {}
+        }
+        return;
+      }
+
+      // Full Details (detail-popover): open the canonical item modal — it
+      // shows every field (photo, brand, category, weight, temp, tags, link).
+      var fullBtn = e.target.closest('[data-gp-detail-full]');
+      if (fullBtn) {
+        var fullName = fullBtn.getAttribute('data-gp-detail-full');
+        var fullItem = fullName ? _findFilteredItem(fullName, filtered) : null;
+        if (fullItem && typeof window.globalShowEditGearModal === 'function') {
+          try { window.globalShowEditGearModal(_itemForDialog(fullItem)); } catch (_) {}
+        }
         return;
       }
 
@@ -3142,6 +3250,10 @@
         if (ovK && !ovK.hidden) { _closeSwapDrawer(slotEl); return; }
       }
       if (e.key === 'Enter' || e.key === ' ') {
+        // Weather banner head is a role=button — Enter/Space toggles the fold
+        // via the same delegated click path (the click bubbles to the card).
+        var wxHead = e.target.closest('[data-gp-wx-toggle]');
+        if (wxHead) { e.preventDefault(); wxHead.click(); return; }
         var cb = e.target.closest('[data-gp-cb]');
         // Recommendation-row pack checkboxes (data-gp-cb-pack) behave like
         // the real ones: Enter/Space clicks them, and the click bubbles to
@@ -3195,18 +3307,19 @@
       '.gp-strategy-trigger { font-size:14px; letter-spacing:1px; padding:2px 10px; line-height:1.6; } ' +
       '.gp-strategy-menu { position:absolute; right:0; top:calc(100% + 6px); min-width:230px; max-width:calc(100vw - 16px); z-index:120; background:#131d2f; border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:6px; box-shadow:0 16px 40px rgba(0,0,0,0.6); } ' +
       '.gp-strategy-menu[hidden] { display:none; } ' +
-      '.strategy-item { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
-      '.strategy-item:hover { background:rgba(255,255,255,0.06); } ' +
+      // .gp-strategy-action (Gear Closet / Gear Optimizer rows) shares the
+      // strategy-item structure — base + inner (s-ico / s-txt / s-desc)
+      // rules are grouped so the action rows render with the same styling.
+      '.strategy-item, .gp-strategy-action { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
+      '.strategy-item:hover, .gp-strategy-action:hover { background:rgba(255,255,255,0.06); } ' +
       '.strategy-item.active { background:rgba(16,185,129,0.08); } ' +
-      '.strategy-item .s-ico { font-size:14px; flex-shrink:0; } ' +
-      '.strategy-item .s-txt { flex:1; min-width:0; } ' +
-      '.strategy-item .s-txt strong { display:block; font-size:11px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
-      '.strategy-item .s-desc { font-size:9.5px; color:var(--text-tertiary,#64748b); line-height:1.4; } ' +
+      '.strategy-item .s-ico, .gp-strategy-action .s-ico { font-size:14px; flex-shrink:0; } ' +
+      '.strategy-item .s-txt, .gp-strategy-action .s-txt { flex:1; min-width:0; } ' +
+      '.strategy-item .s-txt strong, .gp-strategy-action .s-txt strong { display:block; font-size:11px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
+      '.strategy-item .s-desc, .gp-strategy-action .s-desc { font-size:9.5px; color:var(--text-tertiary,#64748b); line-height:1.4; } ' +
       '.strategy-item .s-check { font-size:12px; font-weight:900; color:var(--success,#34d399); opacity:0; flex-shrink:0; } ' +
       '.strategy-item.active .s-check { opacity:1; } ' +
       '.gp-strategy-divider { height:1px; background:rgba(255,255,255,0.06); margin:4px 0; } ' +
-      '.gp-strategy-action { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
-      '.gp-strategy-action:hover { background:rgba(255,255,255,0.06); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
@@ -3253,6 +3366,18 @@
       '.gp-qa-add-new:hover { background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.6); color:#ddd6fe; } ' +
       '.gp-wx-banner { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(15,23,42,0.6)); border:1px solid rgba(6,182,212,0.14); border-radius:var(--radius,12px); } ' +
       '.gp-wx-banner--nw { background:linear-gradient(135deg,rgba(245,158,11,0.06),transparent 100%); border:1px solid rgba(245,158,11,0.12); } ' +
+      // Canonical collapsible head — mirrors the dashboard/AT .ov-section-head
+      // (label + flex rule + chevron pinned right; collapsed rotates the chevron
+      // and hides the body).
+      '.gp-wx-head { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; border-radius:8px; padding:2px 4px; margin:-4px -4px 0; transition:background 0.15s ease; } ' +
+      '.gp-wx-head:hover { background:rgba(255,255,255,0.04); } ' +
+      '.gp-wx-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-wx-head .lbl { font-family:\'Sora\'; font-weight:850; font-size:10px; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); display:flex; align-items:center; gap:6px; white-space:nowrap; } ' +
+      '.gp-wx-head .lbl .ic { font-size:13px; } ' +
+      '.gp-wx-head .rule { flex:1; height:1px; background:linear-gradient(90deg,rgba(6,182,212,0.25),rgba(255,255,255,0.04)); } ' +
+      '.gp-wx-head .gp-wx-chevron { font-size:10px; opacity:0.4; transition:transform 0.2s ease; } ' +
+      '.gp-wx-banner.gp-wx-collapsed .gp-wx-chevron { transform:rotate(-90deg); } ' +
+      '.gp-wx-banner.gp-wx-collapsed .gp-wx-body { display:none; } ' +
       // Inside the unified banner the advisory is a plain text row (the
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
@@ -3272,6 +3397,16 @@
       '.gp-hl-warm { color:#fdba74; font-weight:700; } ' +
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
       '.gp-fc { margin:0; } ' +
+      // Forecast fold header — the clickable summary row that toggles the
+      // pills. Styled as a subtle pill row (dark wash + border) with a
+      // hover/focus state; the chevron was removed per UX (the header's
+      // affordance reads from its box + cursor). The .gp-fc-closed rule
+      // hides the pills so the toggle actually collapses the section.
+      '.gp-fc-head { display:flex; align-items:center; gap:6px; padding:6px 8px; margin:0; border-radius:var(--radius-sm,8px); background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.05); font-size:10px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-secondary,#94a3b8); cursor:pointer; transition:all 0.15s; font-family:inherit; } ' +
+      '.gp-fc-head:hover { border-color:rgba(6,182,212,0.25); background:rgba(0,0,0,0.3); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-fc-head:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gp-fc-head .gp-fc-summary { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-fc-closed .gp-fc-body { display:none; } ' +
       '.gp-fc-body { display:flex; flex-direction:column; gap:6px; } ' +
       '.gp-fc .gp-fc-strip { margin-bottom:0; } ' +
       '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
@@ -3367,10 +3502,6 @@
       '.gp-missing-act:hover { background:rgba(6,182,212,0.2); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
       '.gp-empty { text-align:center; padding:20px; font-size:12px; color:var(--text-tertiary); } ' +
-      '.gp-pin-row { display:flex; align-items:center; gap:8px; padding:10px 14px; margin-top:14px; background:linear-gradient(135deg,rgba(6,182,212,0.04),transparent 100%); border:1px solid rgba(6,182,212,0.08); border-radius:var(--radius-sm,8px); font-size:10.5px; color:var(--text-secondary); } ' +
-      '.gp-pin-ico { font-size:14px; } ' +
-      '.gp-pin-link { color:var(--accent,#06b6d4); font-weight:600; cursor:pointer; } ' +
-      '.gp-pin-link:hover { text-decoration:underline; } ' +
       '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius,12px); } ' +
       '.gp-confirm-btn { width:100%; height:40px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 16px rgba(16,185,129,0.25); transition:all .18s ease; } ' +
       '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
@@ -3382,7 +3513,7 @@
       '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover { display:block !important; } ' +
       '.detail-hover .dh-head, .gp-detail-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px; } ' +
       '.detail-hover .dt, .gp-detail-pop .dt { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); line-height:1.3; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
-      '.detail-hover .dh-close, .gp-detail-pop .dh-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
+      '.detail-hover .dh-close, .gp-detail-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
       '.detail-hover .dh-close:hover, .gp-detail-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
       '.detail-hover .dh-photo, .gp-detail-pop .dh-photo { width:100%; height:75px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--text-tertiary,#64748b); } ' +
       '.detail-hover .dh-link, .gp-detail-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
@@ -3393,7 +3524,7 @@
       '.detail-hover .dh-detail-btn, .gp-detail-pop .dh-detail-btn { width:100%; padding:7px 10px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; margin-top:6px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; } ' +
       '.detail-hover .dh-detail-btn:hover, .gp-detail-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.20); border-color:rgba(96,165,250,0.40); } ' +
       '.detail-hover .dla, .gp-detail-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
-      '.detail-hover .dla button, .gp-detail-pop .dla button { flex:1; padding:7px 8px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:none; transition:filter 0.15s, background 0.15s; font-family:inherit; } ' +
+      '.detail-hover .dla button, .gp-detail-pop .dla button { flex:1; margin:0; padding:7px 8px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:none; transition:filter 0.15s, background 0.15s; font-family:inherit; } ' +
       '.detail-hover .dla .swap, .gp-detail-pop .dla .swap { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); } ' +
       '.detail-hover .dla .swap:hover, .gp-detail-pop .dla .swap:hover { filter:brightness(1.3); background:rgba(6,182,212,0.22); } ' +
       '.detail-hover .dla .edit, .gp-detail-pop .dla .edit { background:rgba(96,165,250,0.10); color:#93c5fd; } ' +
@@ -3464,7 +3595,6 @@
       '.gwp-confirm:hover { background:rgba(6,182,212,0.28); } ' +
       '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); transition:background 0.4s ease; } ' +
       '.gp-wx-ctx--nw .gp-wx-ico { color:var(--warning,#f59e0b); } ' +
-      '.gp-pin-row--nw { border-color:rgba(245,158,11,0.1); background:linear-gradient(135deg,rgba(245,158,11,0.03),transparent 100%); } ' +
       '.gp-mobile-summary { display:none; position:fixed; left:0; right:0; bottom:0; z-index:1200; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,0.94); border-top:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); } ' +
       '.gp-mss-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
       '.gp-mss-bpw { font-family:Outfit,sans-serif; font-weight:850; font-size:14px; color:var(--accent,#06b6d4); white-space:nowrap; } ' +

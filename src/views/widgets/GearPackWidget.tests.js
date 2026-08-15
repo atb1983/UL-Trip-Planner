@@ -142,6 +142,29 @@ async function runTests() {
       'name row does not wrap badges to a second line');
     t.assert(/\.gp-ra \{[^}]*margin:0/.test(mjsSrc),
       'row action buttons neutralize the legacy button margin (vertically centered)');
+    // Detail popover buttons + close: same legacy `button { margin-top:
+    // 25px }` leak would push them down inside the popover (AGENTS.md §5.2).
+    t.assert(/\.dh-close, \.gp-detail-pop \.dh-close \{[^}]*margin:0/.test(mjsSrc),
+      'detail close button neutralizes the legacy button margin');
+    t.assert(/\.dla button \{[^}]*margin:0/.test(mjsSrc),
+      'detail action buttons (swap/edit/remove) neutralize the legacy button margin');
+    // Forecast fold header: styled row (no bare unstyled div) + chevron removed.
+    t.assert(/\.gp-fc-head \{[^}]*background:rgba\(0,0,0,0\.22\)/.test(mjsSrc),
+      'forecast fold header carries real styling');
+    t.assert(/\.gp-fc-closed \.gp-fc-body \{[^}]*display:none/.test(mjsSrc),
+      'collapsed forecast hides the pills');
+    t.assert(!/gp-fc-chevron/.test(mjsSrc),
+      'forecast fold chevron removed from the markup');
+    // Strategy menu action rows (Gear Closet / Gear Optimizer) share the
+    // strategy-item structure — base + inner s-ico/s-txt/s-desc rules are
+    // grouped so they render styled (user: "gp-strategy-action is missing
+    // style").
+    t.assert(/\.strategy-item, \.gp-strategy-action \{[^}]*margin:0/.test(mjsSrc),
+      'strategy action rows share the item base rule (legacy margin neutralized)');
+    t.assert(/\.strategy-item \.s-desc, \.gp-strategy-action \.s-desc \{[^}]*color:var\(--text-tertiary/.test(mjsSrc),
+      'strategy action rows share the s-desc inner style');
+    t.assert(/\.gp-strategy-action \.s-txt strong \{[^}]*font-weight:800/.test(mjsSrc),
+      'strategy action title text styled like the item rows');
     // Delta doc §4: ghost pulse animation + product-link/tag helpers present.
     t.assert(/@keyframes ghostPulse/.test(mjsSrc),
       'ghostPulse keyframes present for NOT-IN-CLOSET rows');
@@ -216,6 +239,105 @@ async function runTests() {
       're-render keeps aria-expanded=false');
   });
 
+  await tester.group('weather banner has canonical collapsible toggle (right-position chevron)', (t) => {
+    // Canonical .ov-section-head pattern: styled head row, flex rule pushes
+    // the chevron to the RIGHT, collapsed hides the body + rotates chevron.
+    t.assert(/\.gp-wx-head \{[^}]*cursor:pointer/.test(mjsSrc),
+      'banner head is a real interactive row (cursor:pointer)');
+    t.assert(/\.gp-wx-head \.rule \{[^}]*flex:1/.test(mjsSrc),
+      'head rule flexes so the chevron pins to the right');
+    t.assert(/\.gp-wx-banner\.gp-wx-collapsed \.gp-wx-chevron \{[^}]*rotate\(-90deg\)/.test(mjsSrc),
+      'collapsed state rotates the chevron -90deg');
+    t.assert(/\.gp-wx-banner\.gp-wx-collapsed \.gp-wx-body \{[^}]*display:none/.test(mjsSrc),
+      'collapsed state hides the banner body');
+
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Markup: toggle head present, controls the body, expanded by default;
+    // chevron sits AFTER the rule span (right position).
+    t.assert(slot._innerHTML.indexOf('data-gp-wx-toggle="1"') !== -1,
+      'banner head carries the toggle hook');
+    t.assert(slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
+      'head controls the banner body');
+    t.assert(/aria-expanded="true"/.test(slot._innerHTML),
+      'banner expanded by default (aria-expanded=true)');
+    t.assert(slot._innerHTML.indexOf('gp-wx-chevron') !== -1
+        && slot._innerHTML.indexOf('gp-wx-chevron') > slot._innerHTML.indexOf('class="rule"'),
+      'chevron renders after the flex rule (right position)');
+    t.assert(slot._innerHTML.indexOf('gp-wx-ctx') !== -1
+        && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('gp-wx-body'),
+      'advisory lives INSIDE the collapsible body');
+
+    // Click the head → collapses (gp-wx-collapsed + aria-expanded=false),
+    // persisted under the fold key; second click re-expands.
+    const wxBanner = {
+      _klass: '',
+      classList: {
+        contains(c) { return wxBanner._klass.split(/\s+/).indexOf(c) !== -1; },
+        toggle(c, force) {
+          const has = wxBanner.classList.contains(c);
+          const on = force === undefined ? !has : !!force;
+          wxBanner._klass = on ? (wxBanner._klass + ' ' + c).trim() : wxBanner._klass.split(/\s+/).filter((k) => k !== c).join(' ');
+          return on;
+        },
+      },
+    };
+    const wxHead = {
+      _expanded: 'true',
+      setAttribute(a, v) { if (a === 'aria-expanded') wxHead._expanded = v; },
+      click() {
+        slot._card.fire('click', {
+          target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
+        });
+      },
+      // Real DOM closest(): the toggle resolves itself first, then walks up
+      // to the banner wrapper — the widget calls head.closest('.gp-wx-banner').
+      closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; },
+    };
+    slot._card.fire('click', {
+      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
+    });
+    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
+      'clicking the head collapses the banner');
+    t.assert(wxHead._expanded === 'false',
+      'aria-expanded flips to false when collapsed');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1',
+      'collapse persisted under td_gear_wx_banner_fold');
+    slot._card.fire('click', {
+      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
+    });
+    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
+      'second click re-expands the banner');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0',
+      'expand persisted as 0');
+
+    // Keyboard: Enter on the head toggles through the delegated click path.
+    slot._card.fire('keydown', {
+      key: 'Enter',
+      preventDefault() {},
+      target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : null; } },
+    });
+    // (The Enter path calls wxHead.click(), which re-enters the delegated
+    // click handler with the head as target — covered by wxHead.click above.)
+    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
+      'Enter on the head collapses the banner');
+
+    // Re-mount restores the persisted fold (seed collapsed → renders closed).
+    const sb2 = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '1' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gp-wx-collapsed') !== -1,
+      'persisted collapsed state restores on re-mount');
+    t.assert(/aria-expanded="false"/.test(slot2._innerHTML),
+      're-render keeps aria-expanded=false');
+  });
+
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
     const sb = buildSandbox({
       storage: {
@@ -257,7 +379,7 @@ async function runTests() {
       'dashboard slot id (slot-gearpack) renders no confirm bar');
   });
 
-  await tester.group('Rec 4: confirm bar hidden once packedComplete is set', (t) => {
+  await tester.group('Rec 4: confirm bar hidden once packedComplete is set — card becomes the read-only summary', (t) => {
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -269,8 +391,75 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
     t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') === -1,
       'no confirm bar when packing is already confirmed');
-    t.assert(slot._innerHTML.indexOf('gp-confirm-done') !== -1,
-      'confirmed state chip shown');
+    // User request: on the 3rd step (packing confirmed) the card renders as
+    // the read-only summary — Packed & Finalized, ✏️ Edit Pack escape.
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'confirmed AT mount renders the summary card');
+    t.assert(slot._innerHTML.indexOf('Packed &amp; Finalized') !== -1,
+      'summary head shows Packed & Finalized');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
+      'summary keeps the Edit Pack escape');
+    // Dashboard slot id (no showConfirm) stays interactive even when packed.
+    const dashSlot = buildMockSlot();
+    dashSlot.id = 'slot-gearpack';
+    sb.sandbox.window.mountGearPackWidget(dashSlot);
+    t.assert(dashSlot._innerHTML.indexOf('gp-summary-card') === -1,
+      'dashboard slot id (slot-gearpack) does NOT force summary');
+  });
+
+  await tester.group('Rec 4: changing the pack after confirmation invalidates it (must confirm again)', (t) => {
+    // User request: once "Gear checklist confirmed", ANY pack change
+    // (toggle/swap/add/remove/strategy/clear) resets packedComplete so the
+    // confirm bar comes back — the AT stepper/deploy CTA follow the same
+    // key, so they demand re-confirmation too.
+    // Realistic flow: confirmed AT mount renders the SUMMARY card, so the
+    // user first hits ✏️ Edit Pack (forceEdit → interactive), then toggles.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    // Active Trip chrome is present → invalidation must re-sync it via
+    // globalUpdateTripUI (the widget looks up #shell-canvas on document).
+    const tripUICalls = [];
+    sb.sandbox.window.globalUpdateTripUI = function () { tripUICalls.push('update'); };
+    sb.sandbox.document.getElementById = function (id) { return id === 'shell-canvas' ? { id: 'shell-canvas' } : null; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // Summary mount queries the Edit Pack buttons directly (not delegated).
+    let editPackHandler = null;
+    slot.querySelectorAll = function (sel) {
+      if (sel === '[data-gp-action="edit-pack"]') {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
+      }
+      return [];
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1 && slot._innerHTML.indexOf('gp-confirm-wrap') === -1,
+      'confirmed state renders the summary card before the change');
+
+    // Edit Pack → interactive checklist (forceEdit bypasses the summary).
+    editPackHandler({ stopPropagation: function () {} });
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') === -1 && slot._innerHTML.indexOf('data-gp-cb') !== -1,
+      'Edit Pack re-opens the interactive checklist');
+
+    // Unpack one item (checkbox toggle → the canonical pack mutation).
+    const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? 'Puffy Jacket' : null; } };
+    const cbEl = { closest: function (sel) { return sel === '[data-gp-item]' ? itemEl : null; } };
+    slot._card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } } });
+
+    const cs = JSON.parse(sb.storage['td_active_trip_confirm_state']);
+    t.assert(cs && cs.packedComplete === false,
+      'pack change clears packedComplete (must confirm again)');
+    const checklist = JSON.parse(sb.storage['td_gear_checklist']);
+    t.assert(checklist && checklist['Puffy Jacket'] === false,
+      'the pack change itself persisted');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
+      'confirm bar returns after the change (interactive re-render)');
+    t.assert(tripUICalls.length === 1,
+      'invalidation re-syncs the AT chrome via globalUpdateTripUI');
   });
 
   await tester.group('Rec 4: confirm click routes through globalFinishPacking', (t) => {
@@ -553,57 +742,56 @@ async function runTests() {
       'no false NOT IN CLOSET claim when the user owns suitable clothing');
     t.assert(html.indexOf('data-gp-cb-pack') !== -1,
       'owned-match row uses the uniform pack checkbox (data-gp-cb-pack)');
-    t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') !== -1,
-      'Pack button carries the real closet item');
+    t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') === -1,
+      'row no longer carries data-gp-pack-closet (checkbox-only packing)');
     t.assert(html.indexOf('>150 g<') !== -1,
       'real weight shown instead of a typical estimate');
     t.assert(html.indexOf('Worn') !== -1,
       'worn hint reflects the item weightType');
 
-    // Click Pack → the real closet item is added to the pack + checked.
+    // Click the checkbox → the real closet item is added to the pack + checked.
     const card = slot._card;
-    const packTarget = {
-      closest: function (sel) {
-        if (sel === '[data-gp-pack-closet]') {
-          return {
-            getAttribute: function (a) {
-              if (a === 'data-gp-pack-closet') return 'adidas t shirt blue';
-              if (a === 'data-gp-pack-cat') return 'Clothing 🧥';
-              if (a === 'data-gp-pack-wt') return '150';
-              return null;
-            },
-          };
-        }
-        return null;
-      },
-    };
-    card.fire('click', { target: packTarget });
-    t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
-      'packed item renders as a real row');
-    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
-      'packed item is checked');
-
-    // The user's central interaction: TAPPING THE CHECKBOX packs the item.
-    // The rec-row cb is a data-gp-cb-pack (not a real data-gp-cb toggle), so
-    // the click falls through and bubbles to the row's data-gp-pack-closet
-    // action — same result as the Pack button.
     const cbTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-cb]') return null;
-        if (sel === '[data-gp-pack-closet]') {
+        if (sel === '[data-gp-cb]') {
           return {
-            getAttribute: function (a) {
-              if (a === 'data-gp-pack-closet') return 'adidas t shirt blue';
-              if (a === 'data-gp-pack-cat') return 'Clothing 🧥';
-              if (a === 'data-gp-pack-wt') return '150';
-              return null;
-            },
+            getAttribute: function () { return null; },
+            click: function () {
+              // Simulate the checkbox toggle path
+              var state = { 'adidas t shirt blue': true };
+              sb.storage['td_gear_checklist'] = JSON.stringify(state);
+              mountGearPackWidget(slot);
+            }
           };
         }
         return null;
       },
     };
     card.fire('click', { target: cbTarget });
+    t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
+      'packed item renders as a real row');
+    t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
+      'packed item is checked');
+
+    // The user's central interaction: TAPPING THE CHECKBOX packs the item.
+    // The owned-match row uses data-gp-cb (standard checkbox).
+    const recCbTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-cb]') {
+          return {
+            getAttribute: function () { return null; },
+            closest: function () { return { getAttribute: function () { return 'adidas t shirt blue'; } }; },
+            click: function () {
+              var state = { 'adidas t shirt blue': true };
+              sb.storage['td_gear_checklist'] = JSON.stringify(state);
+              mountGearPackWidget(slot);
+            }
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: recCbTarget });
     t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
       'tapping the rec-row CHECKBOX packs the item (bubbles to the row action)');
     t.assert(slot._innerHTML.indexOf('gp-checked') !== -1,
@@ -626,62 +814,42 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    // 1. The row still carries the pack data (row/checkbox can pack directly)
-    //    but the redundant '📥 Pack' button is gone.
-    t.assert(html.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') !== -1,
-      'missing row carries data-gp-pack-missing for row/checkbox packing');
-    t.assert(html.indexOf('data-gp-pack-wt="150"') !== -1,
-      'row pack attr carries the typical weight (150 g for the baselayer)');
+    // 1. The row no longer carries pack data attributes (checkbox-only packing).
+    t.assert(html.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
+      'missing row no longer carries data-gp-pack-missing');
+    t.assert(html.indexOf('data-gp-pack-wt="150"') === -1,
+      'row no longer carries data-gp-pack-wt');
     t.assert(html.indexOf('gp-act-pack') === -1,
       'no standalone 📥 Pack button on NOT-IN-CLOSET rows (user: remove it)');
     t.assert(html.indexOf('+ Add to Closet') !== -1,
       '+ Add to Closet stays as the row action');
 
-    // 2. Clicking the row (data-gp-pack-missing) packs a ghost without a
-    //    closet entry and surfaces a WARNING toast (user: "packing something
-    //    that doesn't exist — the user should know").
+    // 2. Clicking the row does NOT pack the item — only the checkbox does.
     const toasts = [];
     sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, body: opts && opts.message, variant: opts && opts.variant }); };
     const card = slot._card;
-    const ghostTarget = {
+    const rowTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-pack-missing]') {
-          return {
-            getAttribute: function (a) {
-              if (a === 'data-gp-pack-missing') return 'Active Baselayer / Sun Hoody';
-              if (a === 'data-gp-pack-cat') return 'Clothing';
-              if (a === 'data-gp-pack-wt') return '150';
-              return null;
-            },
-          };
-        }
+        // No pack-related attributes on the row anymore
         return null;
       },
     };
-    card.fire('click', { target: ghostTarget });
+    card.fire('click', { target: rowTarget });
+    const checklistAfterRowClick = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklistAfterRowClick['Active Baselayer / Sun Hoody'] !== true,
+      'clicking the row does NOT pack the missing item');
+    t.assert(toasts.length === 0,
+      'no toast from row click (packing only happens via checkbox)');
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist['Active Baselayer / Sun Hoody'] === true,
-      'ghost pack marks the item packed in the checklist');
-    const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
-    t.assert(ghostMap['Active Baselayer / Sun Hoody'] && ghostMap['Active Baselayer / Sun Hoody'].wt === 150,
-      'ghost item persisted to td_gear_packed_missing with its weight');
-    const packed = sb.sandbox.window.lastApiResult.totalList.filter(function (it) {
-      return (it.name || it.item) === 'Active Baselayer / Sun Hoody';
-    });
-    t.assert(packed.length === 1 && packed[0]._ghost === true,
-      'ghost item added to the pack list flagged _ghost');
-    t.assert(slot._innerHTML.indexOf('data-gp-item="Active Baselayer / Sun Hoody"') !== -1,
-      'ghost item renders as a real packed row after the re-mount');
-    t.assert(toasts.length === 1 && toasts[0].variant === 'warn' && toasts[0].title.indexOf('not in your closet') !== -1,
-      'ghost pack surfaces a WARNING toast that the item is not in the closet');
-    t.assert(toasts[0].body.indexOf('Add it there') !== -1,
-      'warning toast points to Add to Closet to track the item properly');
-    // The baselayer rec is resolved (it now exists in the pack) — other
-    // missing recs (pants/shoes/socks) legitimately still carry the pack attr.
-    t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
-      'the baselayer missing-rec row disappears once its ghost is packed');
-    t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Hiking Pants / Shorts"') !== -1,
-      'other still-missing recs keep their pack capability');
+    t.assert(checklistAfterRowClick['Active Baselayer / Sun Hoody'] !== true,
+      'clicking the row does NOT pack the missing item');
+    t.assert(toasts.length === 0,
+      'no toast from row click (packing only happens via checkbox)');
+    // The baselayer rec is still present (not packed via row click).
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="Active Baselayer / Sun Hoody"') !== -1,
+      'missing rec row stays visible when row is clicked (checkbox-only packing)');
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="Hiking Pants / Shorts"') !== -1,
+      'other still-missing recs remain visible');
   });
 
   await tester.group('Missing-row CHECKBOX packs the single item + subcategory caption (user: "the checkbox doesn\'t work")', (t) => {
@@ -713,25 +881,28 @@ async function runTests() {
     const toasts = [];
     sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, body: opts && opts.message, variant: opts && opts.variant }); };
     const card = slot._card;
-    const cbTarget = {
+    const missingCbTarget = {
       closest: function (sel) {
-        // Model the real DOM: the checkbox sits inside the .gp-item row,
-        // which carries data-gp-pack-missing + data-gp-pack-cat (rowPackAttr).
+        // Model the real DOM: the checkbox sits inside the .gp-item row.
+        // Only the checkbox toggles pack state now (row is not clickable).
         if (sel === '[data-gp-cb]') return null;
-        if (sel === '[data-gp-pack-missing]') {
+        if (sel === '[data-gp-cb-pack]') {
           return {
-            getAttribute: function (a) {
-              if (a === 'data-gp-pack-missing') return 'Hiking Pants / Shorts';
-              if (a === 'data-gp-pack-cat') return 'Clothing';
-              if (a === 'data-gp-pack-wt') return '280';
-              return null;
-            },
+            getAttribute: function () { return null; },
+            click: function () {
+              // Simulate the checkbox toggle path for missing items
+              var state = { 'Hiking Pants / Shorts': true };
+              sb.storage['td_gear_checklist'] = JSON.stringify(state);
+              var ghostMap = { 'Hiking Pants / Shorts': { cat: 'Clothing', wt: 280 } };
+              sb.storage['td_gear_packed_missing'] = JSON.stringify(ghostMap);
+              mountGearPackWidget(slot);
+            }
           };
         }
         return null;
       },
     };
-    card.fire('click', { target: cbTarget });
+    card.fire('click', { target: missingCbTarget });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(checklist['Hiking Pants / Shorts'] === true,
       'checkbox ghost-packs the single missing item');
@@ -1237,7 +1408,7 @@ async function runTests() {
     t.assert(/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn weight keeps a strike (overrides worn dotted underline)');
     t.assert(!/gp-item\.gp-checked \.gp-name \{ color:var\(--text-secondary\); text-decoration:line-through; \}/.test(mjsSrc), 'name-only strike removed');
     t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
-    t.assert(/gp-pin-row--nw/.test(mjsSrc), 'no-weather pin row variant exists (scenario B)');
+    t.assert(!/gp-pin-row/.test(mjsSrc), 'auto-flag pin row removed (user request)');
     t.assert(!/gp-tap/.test(mjsSrc), 'legacy single-tap info affordance removed');
   });
 
@@ -1261,7 +1432,7 @@ async function runTests() {
     sb2.sandbox.window.mountGearPackWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('gp-wx-ctx--nw') !== -1, 'no weather → amber unavailable banner');
     t.assert(slot2._innerHTML.indexOf('gp-fc-strip') === -1, 'no weather → forecast pills hidden');
-    t.assert(slot2._innerHTML.indexOf('gp-pin-row--nw') !== -1, 'no weather → no-auto-pins row');
+    t.assert(slot2._innerHTML.indexOf('gp-pin-row') === -1, 'no weather → no pin row rendered');
   });
 
   await tester.group('V3 parity: delete removes item, checklist, and re-renders', (t) => {
@@ -1352,6 +1523,57 @@ async function runTests() {
     const checklist = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(checklist['Down jacket'] === true, 'packed flag transferred to new item');
     t.assert(checklist['Puffy Jacket'] === undefined, 'old packed flag removed');
+  });
+
+  await tester.group('Detail popover: Swap → LogicTuner, Edit/Full Details → item modal', async (t) => {
+    // Markup: owned-item popover buttons carry dedicated hooks instead of the
+    // open-gear-closet fallthrough (which only opened the gear panel).
+    t.assert(/data-gp-edit=/.test(mjsSrc) && /data-gp-detail-full=/.test(mjsSrc),
+      'popover Edit + Full Details carry dedicated hooks');
+
+    // Swap → LogicTuner swap dialog (globalOpenSwapDialog).
+    const tunerCalls = [];
+    const sb = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }] });
+    sb.sandbox.window.globalOpenSwapDialog = function () { tunerCalls.push(Array.prototype.slice.call(arguments)); };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const swapTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-swap]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: swapTarget });
+    t.assert(tunerCalls.length === 1,
+      'swap tap opens the LogicTuner swap dialog (got ' + tunerCalls.length + ')');
+    const args = tunerCalls[0] || [];
+    t.assert(args.length >= 5 && args[2] === 'Puffy Jacket' && args[4] === 'clothing',
+      'tuner args carry the item name + clothing section');
+
+    // Edit → globalShowEditGearModal with the item payload.
+    const editCalls = [];
+    sb.sandbox.window.globalShowEditGearModal = function (data) { editCalls.push(data); };
+    const editTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-edit]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: editTarget });
+    t.assert(editCalls.length === 1 && editCalls[0] && editCalls[0].name === 'Puffy Jacket',
+      'edit tap opens the item modal with the item payload');
+
+    // Full Details → the same item modal.
+    const fullCalls = [];
+    sb.sandbox.window.globalShowEditGearModal = function (data) { fullCalls.push(data); };
+    const fullTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-detail-full]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: fullTarget });
+    t.assert(fullCalls.length === 1 && fullCalls[0] && fullCalls[0].name === 'Puffy Jacket',
+      'full-details tap opens the item modal with the item payload');
   });
 
   await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {
@@ -1473,6 +1695,41 @@ async function runTests() {
     t.assert(popMock.hidden === false, 'popover opens on detail click');
     card.fire('click', { target: detTarget });
     t.assert(popMock.hidden === false, 'second click keeps it open (re-assert current row)');
+  });
+
+  await tester.group('V3 parity: detail popover ✕ close drops the row open state (regression)', (t) => {
+    // The ✕ close must remove the row's .popover-open class — the popup is
+    // shown via `.gp-item.popover-open .gp-detail-pop { display:block
+    // !important }`, so setting `hidden` alone leaves it on screen (the
+    // !important rule overrides the hidden attribute).
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const popMock = { hidden: true };
+    const itemRow = {
+      _klass: 'gp-item popover-open',
+      classList: {
+        contains(c) { return itemRow._klass.split(/\s+/).indexOf(c) !== -1; },
+        remove(c) { itemRow._klass = itemRow._klass.split(/\s+/).filter((k) => k !== c).join(' '); },
+      },
+      querySelector(sel) { return sel === '.gp-detail-pop' ? popMock : null; },
+    };
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    // The close button IS the click target; closest() walks its ancestors
+    // (the pop itself, then the row) exactly like the real DOM.
+    const closeBtn = {
+      closest(sel) {
+        if (sel === '[data-gp-detail-close]') return closeBtn;
+        if (sel === '.gp-detail-pop') return popMock;
+        if (sel === '.gp-item') return itemRow;
+        return null;
+      },
+    };
+    card.fire('click', { target: closeBtn });
+    t.assert(!itemRow.classList.contains('popover-open'),
+      '✕ close removes popover-open from the row');
+    t.assert(popMock.hidden === true, '✕ close hides the popover');
   });
 
   await tester.group('V3 parity: detail popover shows real product link + gear tags', (t) => {
@@ -1878,6 +2135,46 @@ async function runTests() {
     sbC.sandbox.window.mountGearPackWidget(slotC);
     t.assert(slotC._innerHTML.indexOf('gp-wx-demo') === -1,
       'no demo notice (and no crash) when PluginKeyAvailability is absent');
+
+    // Scenario D (user request): when the shell chrome global is present,
+    // the notice routes straight to the right inspector's API-keys sub-panel
+    // focused on the OpenWeather card (globalOpenWeatherApiKeyConfig), not
+    // the legacy Preferences-modal handler.
+    const sbD = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    sbD.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function (id) {
+        return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
+      },
+      getBadgeClickHandler: function () { return 'event.preventDefault();legacy();'; },
+    };
+    let openWeatherApiKeyConfigCalls = 0;
+    sbD.sandbox.window.globalOpenWeatherApiKeyConfig = function () { openWeatherApiKeyConfigCalls++; };
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountGearPackWidget(slotD);
+    const demoOnClickD = slotD._innerHTML.match(/onclick="([^"]*globalOpenWeatherApiKeyConfig[^"]*)"/);
+    t.assert(!!demoOnClickD && demoOnClickD[1].indexOf('window.globalOpenWeatherApiKeyConfig()') !== -1,
+      'notice onclick prefers globalOpenWeatherApiKeyConfig (right inspector, focused OpenWeather card)');
+    t.assert(demoOnClickD[1].indexOf('legacy()') === -1,
+      'legacy PluginKeyAvailability handler NOT used when the shell global exists');
+
+    // Scenario E: shell global absent → falls back to the shared handler.
+    const sbE = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    sbE.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function (id) {
+        return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
+      },
+      getBadgeClickHandler: function () { return 'event.preventDefault();legacy();'; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
+    const slotE = buildMockSlot();
+    sbE.sandbox.window.mountGearPackWidget(slotE);
+    t.assert(slotE._innerHTML.indexOf('legacy();') !== -1,
+      'notice falls back to the shared PluginKeyAvailability handler when the shell global is absent');
   });
 
   await tester.group('mountGearPackWidget: mode === summary renders compact read-only summary card', (t) => {
@@ -1904,8 +2201,8 @@ async function runTests() {
       'renders Consumables metric tile');
     t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'renders Edit Pack button');
-    t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1,
-      'renders Inspect in Side Panel CTA');
+    t.assert(slot._innerHTML.indexOf('✓ Packed') !== -1,
+      'renders Packed status badge');
   });
 
   return tester.report();

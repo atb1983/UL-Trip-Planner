@@ -2339,6 +2339,18 @@ async function runTests() {
     buttons['gear-checklist'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'gear-checklist',
       'after unlock, the gear tab navigates again');
+
+    // User request: done steps are VISIBLE on the sidebar — rail-done must
+    // carry a green icon tile + ✓ corner marker (compact) and a labels-mode
+    // glyph-tile treatment, not just an invisible class.
+    const railHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+    t.assert(/\.rail-tab\.rail-done \.rail-icon-wrap/.test(railHtmlSrc)
+      && /\.rail-tab\.rail-done \.rail-icon-wrap::after/.test(railHtmlSrc)
+      && /content: '✓'/.test(railHtmlSrc),
+      'rail-done has visible styling — green icon tile + ✓ corner marker (compact)');
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-done/.test(railHtmlSrc)
+      && /content: '✓'/.test(railHtmlSrc),
+      'rail-done has a labels-mode treatment (glyph tile + ✓ marker)');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
@@ -2486,6 +2498,12 @@ async function runTests() {
       'RailMounts.mjs invokes globalWireRailContextMenu from globalMountRail');
     t.assert(/buildDashboardTabs\(true\)/.test(ctxMenuSrc),
       'RailContextMenu lists ALL tabs (includeHidden=true) so hidden ones can be re-shown');
+    // User request: in Active Trip (deployed) mode the ⋯ trigger shows the
+    // ACTIVE TRIP's sidebar buttons, not the dashboard's customizable set.
+    t.assert(/buildDeployedTabs/.test(ctxMenuSrc) && /mode === 'deployed'/.test(ctxMenuSrc),
+      'RailContextMenu lists the ACTIVE TRIP tabs (buildDeployedTabs) when mode is deployed');
+    t.assert(/buildDeployedTabs/.test(railMountsSrc),
+      'RailMounts.mjs exposes buildDeployedTabs (the Active Trip tab assembler)');
     t.assert(/rail-ctx-trigger/.test(railMountsSrc),
       'RailMounts.mjs renders the inline ⋯ top-of-rail trigger for touch users');
     t.assert(railMountsSrc.includes('rail-ctx-dots')
@@ -2521,6 +2539,24 @@ async function runTests() {
     const pinnedVisible = visible.find(function (tab) { return tab.id === 'overview'; });
     t.assert(!!pinnedVisible && pinnedVisible.hidden === false,
       'pinned overview tab is never hideable');
+
+    // (b2) buildDeployedTabs: the Active Trip sidebar's fixed tab list — what
+    // the ⋯ trigger shows in deployed mode (user request). All pinned.
+    const sbDeployed = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
+    vm.runInContext(combined, sbDeployed);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.buildDeployedTabs = buildDeployedTabs;\n',
+      sbDeployed
+    );
+    const deployedTabs = sbDeployed.buildDeployedTabs();
+    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 6,
+      'buildDeployedTabs returns the 6 Active Trip sidebar tabs (got ' + (deployedTabs && deployedTabs.length) + ')');
+    const deployedIds = deployedTabs.map(function (tab) { return tab.id; });
+    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,summary,preferences',
+      'buildDeployedTabs lists the Active Trip buttons in rail order (got ' + deployedIds.join(',') + ')');
+    t.assert(deployedTabs.every(function (tab) { return tab.pinned === true; }),
+      'buildDeployedTabs marks every Active Trip tab pinned (fixed trip list — read-only in the menu)');
 
     // (c) Persistence contract: sidebar_hide_<tabId> hides + unhides the rail.
     const store2 = {};

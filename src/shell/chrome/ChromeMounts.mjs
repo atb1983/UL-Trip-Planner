@@ -2356,4 +2356,8 @@ if (typeof window !== 'undefined') {
   TripDialed.register('_computeSunTimes', _computeSunTimes);
   TripDialed.register('_isWeatherPluginEnabled', _isWeatherPluginEnabled);  // NOAA solar calculator for runtime use
   TripDialed.register('globalAnimateCanvasEnter', globalAnimateCanvasEnter);
+  // Exposed so widget/panel demo banners (e.g. Gear Pack's DEMO-data
+  // notice) can route straight to the right inspector's API-keys sub-panel
+  // focused on the OpenWeather card — same flow as the topbar weather pill.
+  TripDialed.register('globalOpenWeatherApiKeyConfig', _openWeatherApiKeyConfig);
 }

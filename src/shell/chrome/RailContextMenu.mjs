@@ -187,8 +187,16 @@ function globalOpenRailContextMenu(anchorEl) {
 /** Shared popover builder — the real implementation. */
 function _openRailContextMenuAt(clientX, clientY) {
   if (typeof document === 'undefined' || !document.body) return;
-  const allTabs = (typeof window.buildDashboardTabs === 'function')
-    ? window.buildDashboardTabs(true) : [];
+  // User request: in Active Trip (deployed) mode the ⋯ trigger lists the
+  // ACTIVE TRIP's sidebar buttons (buildDeployedTabs — a fixed trip list),
+  // not the dashboard's customizable set. Dashboard/designing keep the
+  // dashboard list. Same globalShellMode.currentMode read the rail's own
+  // contextmenu guard uses.
+  const mode = (typeof window !== 'undefined' && window.globalShellMode)
+    ? window.globalShellMode.currentMode : 'dashboard';
+  const allTabs = (mode === 'deployed' && typeof window.buildDeployedTabs === 'function')
+    ? window.buildDeployedTabs(true)
+    : ((typeof window.buildDashboardTabs === 'function') ? window.buildDashboardTabs(true) : []);
   if (!allTabs.length) return;
 
   // Remove any stale popover from a previous right-click.

@@ -1,0 +1,313 @@
+/**
+ * ActiveTripFullWidget.tests.js — Active Trip & Launch widget tests.
+ *
+ * Coverage:
+ *   1. Static source check — compact mode + registry registration.
+ *   2. Compact mode (Focus-grid slot): head + Go/No-Go + launch CTA, no tabs.
+ *   3. Full mode (right inspector): tabbed panel, no compact chrome.
+ *   4. Launch CTA click routes through globalDeployMission.
+ *
+ * Run:    node src/views/widgets/ActiveTripFullWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ActiveTripFullWidget.mjs'), 'utf8');
+
+/** Slot mock: captures innerHTML + a card with addEventListener/fire. */
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _card: null,
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    querySelector(sel) {
+      if (sel === '.at-card') return this._card;
+      if (this._els && Object.prototype.hasOwnProperty.call(this._els, sel)) return this._els[sel];
+      return null;
+    },
+    querySelectorAll() { return []; },
+    _els: {},
+  };
+  slot._card = {
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: null }); },
+    closest() { return null; },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const deployCalls = { count: 0 };
+  const panelCalls = [];
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
+    },
+    globalDeployMission: opts.deployMission !== false ? function () { deployCalls.count++; } : undefined,
+    globalShowPanel: function (p) { panelCalls.push(p); },
+    console: console,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: { createElement() { return { id: '', textContent: '', appendChild() {}, setAttribute() {} }; }, getElementById() { return null; }, head: { appendChild() {} } },
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb, deployCalls: deployCalls, panelCalls: panelCalls, storage: storage };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('ActiveTripFullWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'has NO `import ...;` statements');
+    t.assert(/window\.mountActiveTripFull\s*=/.test(mjsSrc),
+      'mount function attached to window.mountActiveTripFull');
+    t.assert(/WidgetRegistry\.register\('ActiveTripFull'/.test(mjsSrc),
+      'registered as ActiveTripFull in WidgetRegistry');
+    // Compact Focus-card mode (user request: ActiveTrip widget in the Focus
+    // grid on the depart step) — branch + card chrome + launch CTA.
+    t.assert(/props\.compact\)/.test(mjsSrc),
+      'compact mode branch exists');
+    t.assert(/\.atf-compact \{/.test(mjsSrc),
+      'compact card chrome styled');
+    t.assert(/atf-launch-btn/.test(mjsSrc),
+      'compact card carries the launch CTA');
+    // User request: no dummy data. The panel must not hardcode mockup
+    // values — fabricated gear, times, distances, or telemetry.
+    ['9.35 kg', 'Montbell Plasma', 'Snoqualmie', 'Kendall Katwalk', 'Cascades Quad',
+      'Garmin inReach', '14h 42m', 'Pacific Crest Trail', '96% Maps', '5.40 kg', '2.10 kg']
+      .forEach(function (dummy) {
+        t.assert(mjsSrc.indexOf(dummy) === -1,
+          'dummy data removed from source: ' + dummy);
+      });
+    t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPack\(\)/.test(mjsSrc)
+      && /_getRoute\(\)/.test(mjsSrc),
+      'real-data helpers wired (weather / gear / route)');
+  });
+
+  await tester.group('compact mode renders the Focus card (head + go/no-go + launch CTA)', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"name":"Sierra Loop"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-compact') !== -1,
+      'compact wrapper class applied');
+    t.assert(html.indexOf('Sierra Loop') !== -1,
+      'trip name rendered in the card head');
+    t.assert(html.indexOf('atf-gonogo-grid') !== -1,
+      'Go/No-Go pillars rendered');
+    t.assert(html.indexOf('atf-launch-btn') !== -1 && html.indexOf('START TRIP') !== -1,
+      'launch CTA rendered');
+    t.assert(html.indexOf('atf-tabs-bar') === -1,
+      'compact card omits the full tab bar');
+  });
+
+  await tester.group('full mode (right inspector) keeps the tabbed panel', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"name":"Sierra Loop"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('atf-tabs-bar') !== -1,
+      'full widget renders the tabs bar');
+    t.assert(html.indexOf('atf-compact') === -1,
+      'full widget does NOT use the compact chrome');
+  });
+
+  await tester.group('full widget renders REAL data (weather, gear, confirm)', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Sierra', activity: 'hike', startDate: '2026-08-16', distance: 24 }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Quilt': false }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return {
+          current: { temp: 14, condition: 'Clear', rain: 0, wind: 6 },
+          sunrise: '05:14', sunset: '20:24',
+          sunriseRaw: 1787000000, sunsetRaw: 1787050000,
+          days: [{ peak: { temp: 18 }, cold: { temp: 6 } }],
+        };
+      },
+    };
+    sb.sandbox.window.lastApiResult = {
+      totalList: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450, _badge: 'must' },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+      score: 86,
+      advice: [],
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Sierra Loop') !== -1,
+      'real trip name rendered');
+    t.assert(html.indexOf('Clear (0%)') !== -1,
+      'weather pillar shows the real condition + precip');
+    t.assert(html.indexOf('50% Pkd') !== -1,
+      'gear pillar shows the real packed % (1/2 packed)');
+    t.assert(html.indexOf('86/100') !== -1,
+      'safety pillar shows the real readiness score');
+    t.assert(html.indexOf('✓ Ready') !== -1,
+      'prep pillar shows both confirmations');
+    t.assert(html.indexOf('05:14') !== -1 && html.indexOf('20:24') !== -1,
+      'real sunrise/sunset rendered in the solar hero');
+    t.assert(html.indexOf('Puffy Jacket') !== -1 && html.indexOf('Quilt') !== -1,
+      'real gear items rendered in the pack tab');
+    t.assert(html.indexOf('data-weight="450"') !== -1,
+      'gear rows carry real weights for the math wiring');
+    t.assert(html.indexOf('📍 24.0 km') !== -1,
+      'route badge uses the real draft distance');
+  });
+
+  await tester.group('full widget shows honest empty states when data is absent', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('My Trip') !== -1,
+      'no fabricated trip name — neutral fallback');
+    t.assert(html.indexOf('Unavailable') !== -1,
+      'weather pillar says Unavailable instead of fake conditions');
+    t.assert(html.indexOf('Weather data unavailable') !== -1,
+      'solar hero explains the missing weather data');
+    t.assert(html.indexOf('No gear items yet') !== -1,
+      'pack tab explains the empty pack');
+    t.assert(html.indexOf('No route waypoints yet') !== -1 || html.indexOf('No saved route applied') !== -1,
+      'route surfaces show the real empty state');
+  });
+
+  await tester.group('compact launch CTA routes through globalDeployMission (pre-deploy)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    // The launch button is queried by id and wired with addEventListener.
+    const launchBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    slot._els['#atf-launch-btn'] = launchBtn;
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    // The second mount re-renders and re-queries; the mock returns the same
+    // launchBtn (its handler gets overwritten with the same function).
+    t.assert(typeof launchBtn._handler === 'function',
+      'launch button wired on compact mount');
+    launchBtn.fire();
+    t.assert(sb.deployCalls.count === 1 && sb.panelCalls.length === 0,
+      'pre-deploy launch tap calls globalDeployMission (no panel routing)');
+  });
+
+  // User request: once the trip is LIVE the trail-step CTA becomes
+  // LOG MY TRIP — the tap opens the Journal panel (the user stays on the
+  // trail step after launching; the journal is a deliberate next action).
+  await tester.group('active trip: CTA says LOG MY TRIP and routes to the journal panel, never re-deploys', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Compact (Focus grid) card.
+    const compactSlot = buildMockSlot();
+    const compactBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    compactSlot._els['#atf-launch-btn'] = compactBtn;
+    sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
+    t.assert(compactSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
+      && compactSlot._innerHTML.indexOf('START TRIP') === -1,
+      'active trip compact CTA reads LOG MY TRIP (not START TRIP)');
+    compactBtn.fire();
+    t.assert(sb.panelCalls.indexOf('journal') !== -1 && sb.deployCalls.count === 0,
+      'active compact tap opens the journal panel and does NOT re-deploy');
+
+    // Full (trail-side inspector) panel.
+    const fullSlot = buildMockSlot();
+    const fullBtn = {
+      _handler: null,
+      addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+      fire() { if (this._handler) this._handler(); },
+    };
+    fullSlot._els['#atf-launch-btn'] = fullBtn;
+    sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
+    t.assert(fullSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
+      && fullSlot._innerHTML.indexOf('START TRIP') === -1,
+      'active trip full CTA reads LOG MY TRIP (not START TRIP)');
+    fullBtn.fire();
+    t.assert(sb.panelCalls.indexOf('journal') !== -1 && sb.deployCalls.count === 0,
+      'active full tap opens the journal panel and does NOT re-deploy');
+  });
+
+  await tester.group('completed trip: launch CTA is hidden (trip is over)', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'complete' });
+    const html = slot._innerHTML;
+    t.assert(/atf-launch-btn"[^>]*style="display:none;"/.test(html),
+      'complete trip hides the launch CTA (display:none — no start/log action left)');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => { process.exit(ok ? 0 : 1); });

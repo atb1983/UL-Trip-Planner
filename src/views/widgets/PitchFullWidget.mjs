@@ -197,7 +197,7 @@
       : '';
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
       '<span>🎭 ' + msg + '</span>' +
-      (action ? '<button type="button" data-wf-demo-action="apikeys" style="flex-shrink:0;padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="padding:2px 8px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
     '</div>';
   }
 
@@ -701,6 +701,35 @@
     if (slotEl) slotEl.innerHTML = '';
   }
 
+  // ─── Generic subpanel mount (right-side modal overlay) ──────────
+  // Used by openWidgetSubPanel / globalRightInspector.openSubPanel so
+  // the full Pitch Guide can appear as a stacked overlay without
+  // replacing the inspector content beneath it.
+  function mountPitchSubPanel(bodyEl, props) {
+    if (!bodyEl) return;
+    var data = _fetchPitchData();
+    var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
+    var html = _buildPanelHtml(data, demoReason);
+    bodyEl.innerHTML = html;
+    if (demoReason) {
+      if (bodyEl && typeof bodyEl.insertAdjacentHTML === 'function') {
+        try { bodyEl.insertAdjacentHTML('afterbegin', _demoBannerHtml(demoReason)); } catch (_) {}
+      }
+      var demoBtn = bodyEl && typeof bodyEl.querySelector === 'function'
+        ? bodyEl.querySelector('[data-wf-demo-action]') : null;
+      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+        demoBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openApiKeys();
+        });
+      }
+    }
+  }
+
+  function unmountPitchSubPanel(bodyEl) {
+    if (bodyEl) bodyEl.innerHTML = '';
+  }
+
   // ─── Template exposure ──────────────────────────────────────────
   // Build a static template string for AT_INSPECTOR_TEMPLATE (runtime-hydrated via mount)
   var HEADER_TEMPLATE = '' +
@@ -717,12 +746,20 @@
     window.PitchFullTemplate = HEADER_TEMPLATE;
     window.mountPitchFull = mountPitchFull;
     window.unmountPitchFull = unmountPitchFull;
+    window.mountPitchSubPanel = mountPitchSubPanel;
+    window.unmountPitchSubPanel = unmountPitchSubPanel;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      // Register as 'PitchFull' (full inspector panel variant).
-      // The dashboard grid card registers as 'Pitch' via PitchWidget.mjs.
       window.WidgetRegistry.register('PitchFull', {
         mount: mountPitchFull,
         unmount: unmountPitchFull
+      });
+    }
+    if (window.globalRightInspector && typeof window.globalRightInspector.registerIfReady === 'function') {
+      window.globalRightInspector.registerIfReady('pitch', function () {
+        return {
+          mount: mountPitchSubPanel,
+          unmount: unmountPitchSubPanel
+        };
       });
     }
   }
