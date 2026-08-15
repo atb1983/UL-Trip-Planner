@@ -591,7 +591,21 @@
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 16px;
+    line-height: 1;
     color: var(--text-primary, #f8fafc);
+  }
+
+  /* Vertical centering in the subpanel header: the icon (often an emoji
+     with its own glyph metrics) and the title must sit on the same visual
+     center line as the 44px close button. Normalizing line-height + making
+     each span an inline-flex box stops the inherited tall line-height from
+     pushing the title off-center relative to the icon/button (AGENTS.md
+     §5.2 — consistent control alignment). */
+  #shell-inspector .insp-subpanel-head .h .insp-subpanel-icon,
+  #shell-inspector .insp-subpanel-head .h .insp-subpanel-title {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
   }
 
   #shell-inspector .insp-subpanel-close {

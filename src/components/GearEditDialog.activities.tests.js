@@ -2,12 +2,14 @@
  * GearEditDialog.activities.tests.js
  *
  * Best-For-Activity availability in the gear item dialog (user request):
- * - With the "Activities Customisation" plugin OFF every default activity
- *   pill shows (unchanged behavior).
+ * - With the "Activities Customisation" plugin OFF only the "Any Activity"
+ *   pill shows (specific activities are hidden — user request).
  * - With the plugin ON only activities the user left enabled
  *   (activity_<Label> !== 'false') show, plus a custom-activity pill when
  *   one is defined (flat customActivityName key OR designer's
  *   td_custom_activity JSON — same two seams as tdHasCustomActivity).
+ * - The plugin is Pro-tier (fails closed via globalGetUserTier): a stale
+ *   'true' flag without a pro tier behaves like OFF.
  * - Stored selections whose pills are hidden are pruned from the hidden
  *   edit-gear-best-activity value, falling back to 'any'.
  *
@@ -45,7 +47,7 @@ function makeLs(seed) {
   };
 }
 
-function openDialog(seed, itemData) {
+function openDialog(seed, itemData, tier) {
   let captured = null;
   const fakeDoc = makeDoc();
   const sandbox = {
@@ -66,6 +68,7 @@ function openDialog(seed, itemData) {
     setTimeout: () => {},
     window: null,
   };
+  if (tier !== undefined) sandbox.__tier = tier;
   sandbox.window = sandbox;
   sandbox.globalSplitGearMultiValue = (v) =>
     String(v == null ? '' : v).split(';').map((s) => s.trim()).filter(Boolean);
@@ -74,6 +77,10 @@ function openDialog(seed, itemData) {
   sandbox.globalValidProductUrl = () => false;
   sandbox.globalGetActiveDocument = () => fakeDoc;
   sandbox.globalShowSharedModal = (opts) => { captured = opts; };
+  // Pro-tier gate: the Activities plugin fails closed for non-pro users.
+  // Default the stub to 'pro' so plugin-ON cases exercise the pill logic;
+  // CASE 8 overrides it to exercise the non-pro fail-closed path.
+  sandbox.globalGetUserTier = () => sandbox.__tier || 'pro';
   vm.createContext(sandbox);
   vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
   sandbox.window.globalShowEditGearModal(itemData, () => {});
@@ -91,13 +98,14 @@ function hiddenActivityValue(bodyHtml) {
   return m ? m[1] : null;
 }
 
-// ── CASE 1: plugin OFF → all five default pills, untouched stored value ──
+// ── CASE 1: plugin OFF (non-pro tier, no plugin flag) → only the Any
+// Activity pill, untouched stored value ──
 {
-  const { html: body } = openDialog({}, { name: 'x' });
+  const { html: body } = openDialog({}, { name: 'x' }, 'basic');
   assert.deepEqual(
     pillIds(body),
-    ['any', 'hiking', 'walk', 'cycling', 'running'],
-    'plugin off shows every default activity'
+    ['any'],
+    'plugin off hides the specific activity pills'
   );
   assert.strictEqual(hiddenActivityValue(body), 'any', 'fresh create defaults to any');
 }
@@ -149,17 +157,34 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(body.includes('>✨ Trail Running</button>'), 'custom pill shows the designer name');
 }
 
-// ── CASE 6: plugin explicitly OFF ignores per-activity toggles ──
+// ── CASE 6: plugin explicitly OFF hides all specific activity pills ──
 {
   const { html: body } = openDialog(
     { plugin_activities: 'false', activity_Run: 'false' },
-    { name: 'x' }
+    { name: 'x', bestForActivity: 'hiking;walk' }
   );
   assert.deepEqual(
     pillIds(body),
-    ['any', 'hiking', 'walk', 'cycling', 'running'],
-    'plugin explicitly off shows every default despite a disabled Run toggle'
+    ['any'],
+    'plugin explicitly off shows only the Any Activity pill'
   );
+  assert.strictEqual(hiddenActivityValue(body), 'any', 'hidden pills are pruned and fall back to any');
+}
+
+// ── CASE 8: plugin is Pro-tier — a stale 'true' flag without a pro tier
+// behaves like OFF (fails closed), and a pro tier re-enables the pills ──
+{
+  const { html: body } = openDialog(
+    { plugin_activities: 'true', activity_Run: 'false' },
+    { name: 'x', bestForActivity: 'walk' },
+    'basic'
+  );
+  assert.deepEqual(
+    pillIds(body),
+    ['any'],
+    'non-pro tier fails closed: stale true flag still hides the specific pills'
+  );
+  assert.strictEqual(hiddenActivityValue(body), 'any', 'pruned to any for non-pro');
 }
 
 // ── CASE 5: custom pill is active when stored value already has it ──

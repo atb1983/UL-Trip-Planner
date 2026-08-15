@@ -10,6 +10,7 @@
 | `RESEND_API_KEY` | `.env` / deployment env | Transactional email stops working |
 | `OPENWEATHER_KEY` | User-stored (encrypted in DB) | Users must re-enter key in Preferences |
 | `NASA_API_KEY` | User-stored (encrypted in DB) | Users must re-enter key in Preferences |
+| `OPENTRIPMAP_KEY` | User-stored (encrypted in DB) | Users must re-enter key in Preferences |
 
 ## SESSION_SECRET Rotation
 ```bash

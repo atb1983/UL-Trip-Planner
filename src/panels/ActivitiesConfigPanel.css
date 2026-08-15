@@ -5,9 +5,130 @@
 .act-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
 .act-cfg-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .act-cfg-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
-.act-cfg-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Switch: keeps the canonical 44×44 touch target (.pref-switch) while the
+   width/height/margin/padding resets neutralize the legacy unscoped
+   `button { width: 100%; padding: 20px; margin-top: 25px }` leak from
+   _forms.css (same pattern as .insp-cfg-row/.notif-cfg-row). */
+.act-cfg-row .pref-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  align-self: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+/* Label: overrides the legacy unscoped `label { display:block;
+   margin-top:20px; text-transform:uppercase }` leak from _forms.css so the
+   activity names keep their canonical case (Walk/Hike/Run/Cycle) and stay on
+   the switch's center line. */
+.act-cfg-label {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eee;
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1;
+  text-transform: none;
+}
 .act-cfg-custom { margin-top: 14px; padding: 14px; background: rgba(6,182,212,0.05); border: 1px solid rgba(6,182,212,0.18); border-radius: 12px; }
 .act-cfg-custom-title { font-size: 12px; font-weight: 800; color: #67e8f9; margin-bottom: 8px; }
+
+/* Saved custom activity pill — mirrors the Trip Designer's ✏️ Custom opt:
+   name + intensity badge + pencil edit affordance (user request). */
+.act-cfg-custom-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  border-radius: 10px;
+}
+.act-cfg-custom-pill-ico { font-size: 15px; line-height: 1; flex-shrink: 0; }
+.act-cfg-custom-pill-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.act-cfg-custom-pill-int {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.act-cfg-custom-pill-int--low {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.act-cfg-custom-pill-int--mod {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.act-cfg-custom-pill-int--high {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+/* Pencil edit button — canonical 44×44 touch target, legacy unscoped
+   `button { width:100%; padding:20px; margin-top:25px }` leak from
+   _forms.css neutralized (same reset as the row switches above). */
+.act-cfg-custom-pill-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  outline: none;
+  transition: background 0.15s ease;
+}
+.act-cfg-custom-pill-edit:hover,
+.act-cfg-custom-pill-edit:focus-visible {
+  background: rgba(6, 182, 212, 0.12);
+}
+.act-cfg-custom-pill-edit:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
 /* The custom name input stacks full-width above the intensity segmented
    control (override the shared 2-col .act-cfg-custom-row grid so the
    removed <select> column doesn't leave a dead 126px lane). */

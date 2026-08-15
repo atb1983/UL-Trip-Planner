@@ -111,6 +111,12 @@ function request(port, options, body) {
     assert.ok(calls.some(c => c.url.includes('api.ipgeolocation.io') && c.url.includes('apiKey=ipg-key-1234567890abcdef')));
     assert.ok(!JSON.stringify(ipgVerify.body).includes('ipg-key-1234567890abcdef'));
 
+    const otmVerify = await request(port, { path: '/api/providers/opentripmap/verify' }, { key: 'otm-key-1234567890' });
+    assert.equal(otmVerify.status, 200);
+    assert.equal(otmVerify.body.valid, true);
+    assert.ok(calls.some(c => c.url.includes('api.opentripmap.com/0.1/en/places/radius') && c.url.includes('apikey=otm-key-1234567890')));
+    assert.ok(!JSON.stringify(otmVerify.body).includes('otm-key-1234567890'));
+
     // Invalid key → PROVIDER_AUTH_FAILED, still HTTP 200 with valid:false
     // (same contract as the ORS verify flow).
     const badVerify = await request(port, { path: '/api/providers/openweather/verify' }, { key: 'BAD_KEY' });

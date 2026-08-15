@@ -291,6 +291,12 @@ async function runTests() {
       'slider 0–10000 g so small items are reachable');
     t.assert(html.indexOf('>200<') !== -1, '200 g initial value in the hero readout');
     t.assert(html.indexOf('twt-footer') === -1, 'hideFooter omits the footer');
+    // − / + steppers (user request): fine-tune buttons flank the readout by
+    // default and can be opted out.
+    t.assert(html.indexOf('id="gw-step-minus"') !== -1 && html.indexOf('id="gw-step-plus"') !== -1,
+      'steppers render by default (minus + plus flank the readout)');
+    const noSteps = w.globalGetTripWeightPickerHtml({ prefix: 'gw0', unitSystem: 'g', unit: 'g', value: 200, hideFooter: true, steppers: false });
+    t.assert(noSteps.indexOf('twt-step') === -1, 'steppers:false omits the − / + buttons');
 
     // init: small-item values + onChange emits GRAMS.
     sb.doc._html = w.globalGetTripWeightPickerHtml({ prefix: 'gw2', unitSystem: 'g', unit: 'g', value: 200, hideFooter: true });
@@ -302,6 +308,27 @@ async function runTests() {
     (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
     t.assert(api.getValue() === 5, 'small item: slider 5 → 5 g (got ' + api.getValue() + ')');
     t.assert(changes[changes.length - 1] === 5, 'onChange emits 5 g');
+
+    // Stepper nudges: − and + adjust by the fine-tune step (10 g in grams
+    // mode) and stay clamped to [min, max]. Nudge from a grid-aligned
+    // value (the slider's arbitrary 5 g above is off-grid for the 10 g
+    // stepper; 10/20/0 are on it).
+    const minusEl = sb.doc.getElementById('gw2-step-minus');
+    const plusEl = sb.doc.getElementById('gw2-step-plus');
+    t.assert(minusEl && plusEl, 'stepper buttons are wired in the DOM');
+    rangeEl.value = '10';
+    (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
+    (plusEl._clickHandlers.click || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 20, 'plus nudges +10 g (10 → 20)');
+    (minusEl._clickHandlers.click || []).forEach((fn) => fn());
+    (minusEl._clickHandlers.click || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 0, 'minus nudges −10 g twice (20 → 0)');
+    // Clamp: nudging below the 0 default min floors at 0.
+    (minusEl._clickHandlers.click || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 0, 'minus clamps at min 0 g');
+    // And back up: + from 0 lands on the grid.
+    (plusEl._clickHandlers.click || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 10, 'plus from 0 lands on the 10 g grid');
 
     // min/max clamp in GRAMS (a 200 g item must be expressible; a 300 g cap
     // must hold).

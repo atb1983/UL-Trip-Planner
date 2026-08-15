@@ -239,6 +239,34 @@ function run() {
   }
 
   {
+    // Blur must NOT fill the rich extras (brand / weight grams) — those
+    // apply ONLY on an explicit 🪄 Auto-Fill click (force=true). Regression
+    // for the user request: typing a product name must not auto-fill grams
+    // or brand until Auto-Fill is clicked. The name still gets its light
+    // recommendations (category etc.) on blur.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    const fields = {};
+    const requested = [];
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    fakeDoc.getElementById = (id) => {
+      requested.push(id);
+      if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
+      if (!fields[id]) fields[id] = makeFieldMock();
+      return fields[id];
+    };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    window.globalAutoRecommendGearFields();
+    // The rich extras block is gated on force=true, so the brand + weight
+    // fields are never even QUERIED on the silent blur path.
+    assert.equal(requested.indexOf('edit-gear-brand'), -1, 'blur does NOT touch the brand field');
+    assert.equal(requested.indexOf('edit-gear-weight'), -1, 'blur does NOT touch the weight/grams field');
+    assert.equal(toasts.length, 0, 'blur stays silent (no toast)');
+  }
+
+  {
     // Empty name + explicit click → warning toast, nothing else.
     const { window, fakeDoc } = loadDialog();
     const toasts = [];
@@ -455,6 +483,88 @@ function run() {
     assert.equal(fields['edit-gear-brand'], undefined, 'existing brand is never overwritten');
     assert.equal(fields['edit-gear-weight'], undefined, 'existing weight is never overwritten');
     assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'empty photo field still receives the search URL');
+  }
+
+  // ── 9. Weight fine-tune range by category (user request) ───────────
+  // Clothing / Companion / Essentials get a tight 0–1.5 kg slider range;
+  // any heavy category (Sleep, Shelter, Cook & Hydration, Other) widens it
+  // to 0–5 kg. Evaluated straight from the dialog's inline script so the
+  // helper + constants stay in sync with what the popover actually uses.
+  {
+    const src = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
+    const m = src.match(/const _GEAR_LIGHT_MAX_G[\s\S]*?return anyHeavy \? _GEAR_WIDE_MAX_G : _GEAR_LIGHT_MAX_G;\n  \};/);
+    assert.ok(m, 'weight-range helper block present in the dialog script');
+    const sandbox = {};
+    vm.createContext(sandbox);
+    // Expose the helper via a function that closes over the block's consts
+    // (top-level const bindings don't land on the sandbox global object).
+    vm.runInContext(m[0] + '\nthis.__maxForCats = (cats) => _gearWeightMaxForCats(cats);', sandbox);
+
+    assert.equal(sandbox.__maxForCats(['Clothing 🧥']), 1500, 'Clothing → tight 1.5 kg range');
+    assert.equal(sandbox.__maxForCats(['Companion 🐕', 'Essentials 🧭']), 1500, 'Companion + Essentials → tight 1.5 kg range');
+    assert.equal(sandbox.__maxForCats(['Sleep 🛌']), 5000, 'Sleep → full 5 kg range');
+    assert.equal(sandbox.__maxForCats(['Shelter ⛺', 'Clothing 🧥']), 5000, 'any heavy category widens the range (multi-select)');
+    assert.equal(sandbox.__maxForCats('Essentials 🧭'), 1500, 'string input (single category) handled');
+  }
+
+  // ── 10. Tag suggestions are category-strict (user request) ──────────
+  // With Clothing selected, cooking/camping tags must NOT be suggested;
+  // subcategory selection adds even more specific tags; no selection falls
+  // back to the small generic pool.
+  {
+    const { window, fakeDoc } = loadDialog();
+    const box = { hidden: false, innerHTML: '' };
+    const categoryInput = { value: 'Clothing 🧥' };
+    const subInput = { value: 'Clothing 🧥>Active Layer' };
+    window.parent.document = {
+      getElementById: (id) => {
+        if (id === 'edit-gear-tag-suggestions') return box;
+        if (id === 'edit-gear-category') return categoryInput;
+        if (id === 'edit-gear-subcategory') return subInput;
+        return null;
+      },
+    };
+    window._editingGearItemData = { tags: ['warm'] };
+    window._allAvailableGearTags = ['cooking', 'ultralight', 'dog'];
+
+    // Clothing + Active Layer: only clothing / sub-layer tags + library.
+    window.globalRenderEditGearTagSuggestions();
+    const tags1 = Array.from(box.innerHTML.matchAll(/data-suggest="([^"]+)"/g), (m) => m[1]);
+    assert.ok(tags1.length > 0, 'suggestions render for Clothing');
+    assert.ok(!tags1.includes('cooking') && !tags1.includes('camping') && !tags1.includes('kitchen'),
+      'Clothing item never gets cooking/camping/kitchen tags (got ' + tags1.join(',') + ')');
+    assert.ok(tags1.includes('apparel') && tags1.includes('merino'), 'clothing pool tags are suggested');
+    assert.ok(tags1.includes('base-layer') && tags1.includes('moisture-wicking'),
+      'Active Layer subcategory adds specific tags');
+    assert.ok(!tags1.includes('cooking') && !tags1.includes('dog') && !tags1.includes('ultralight'),
+      'library tags unrelated to Clothing are filtered out (cooking/dog/ultralight)');
+
+    // Cook & Hydration: cooking tags appear, clothing ones don't.
+    categoryInput.value = 'Cook & Hydration 🍳';
+    subInput.value = 'Cook & Hydration 🍳>Stove';
+    box.innerHTML = '';
+    window.globalRenderEditGearTagSuggestions();
+    const tags2 = Array.from(box.innerHTML.matchAll(/data-suggest="([^"]+)"/g), (m) => m[1]);
+    assert.ok(tags2.includes('cooking') && tags2.includes('kitchen'), 'cook pool tags are suggested');
+    assert.ok(tags2.includes('canister') && tags2.includes('boil-time'), 'Stove subcategory adds specific tags');
+    assert.ok(!tags2.includes('merino') && !tags2.includes('apparel'), 'no clothing tags for a cook item');
+
+    // No category selection → generic fallback, still never cooking.
+    categoryInput.value = '';
+    subInput.value = '';
+    box.innerHTML = '';
+    window.globalRenderEditGearTagSuggestions();
+    const tags3 = Array.from(box.innerHTML.matchAll(/data-suggest="([^"]+)"/g), (m) => m[1]);
+    assert.ok(tags3.length > 0, 'generic fallback still offers tags with no selection');
+    assert.ok(!tags3.includes('cooking'), 'generic fallback never includes cooking');
+
+    // Already-added tags are never re-suggested ('warm' is in the pool AND
+    // already in _editingGearItemData.tags).
+    categoryInput.value = 'Clothing 🧥';
+    box.innerHTML = '';
+    window.globalRenderEditGearTagSuggestions();
+    const tags4 = Array.from(box.innerHTML.matchAll(/data-suggest="([^"]+)"/g), (m) => m[1]);
+    assert.ok(!tags4.includes('warm'), 'already-added tag is excluded from suggestions');
   }
 
   console.log('gearAutofill.tests.js: all assertions passed');

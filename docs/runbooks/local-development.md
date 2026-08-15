@@ -34,6 +34,7 @@ Optional for full functionality:
 - `RESEND_API_KEY` — transactional email (dev simulates without it)
 - `OPENWEATHER_KEY` — weather data
 - `NASA_API_KEY` — celestial events
+- `OPENTRIPMAP_KEY` — nearby discovery (optional; users can bring their own key via Preferences → API Keys)
 
 ## Running Tests
 ```bash

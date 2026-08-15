@@ -23,7 +23,7 @@
  * I/O, no globals.
  */
 
-const API_KEY_NAMES = ['openweather', 'nasa', 'ipgeolocation', 'unsplash', 'openrouteservice'];
+const API_KEY_NAMES = ['openweather', 'nasa', 'ipgeolocation', 'unsplash', 'openrouteservice', 'opentripmap'];
 
 /** Mask a key to '••••' + last 4 characters. Empty input → ''. */
 function maskKey(value) {
@@ -35,7 +35,7 @@ function maskKey(value) {
 
 /**
  * Build the status DTO for an apiKeys object (plaintext or the merged
- * effective shape). Guarantees the canonical 5 provider keys are present.
+ * effective shape). Guarantees the canonical provider keys are present.
  */
 function buildApiKeyStatusDto(apiKeys) {
   const src = apiKeys || {};

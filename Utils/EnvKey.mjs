@@ -37,7 +37,8 @@ const USER_KEY_MAP = {
   'NASA_API_KEY': 'nasa',
   'IPGEOLOCATION_KEY': 'ipgeolocation',
   'UNSPLASH_KEY': 'unsplash',
-  'OPEN_ROUTE_KEY': 'openrouteservice'
+  'OPEN_ROUTE_KEY': 'openrouteservice',
+  'OPENTRIPMAP_KEY': 'opentripmap'
 };
 
 function normalizeEnv(raw) {
