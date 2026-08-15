@@ -119,13 +119,220 @@ function _evaluateSectionsStatus(dayData) {
   return { items: items, completedCount: completedCount, total: items.length };
 }
 
+function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
+  var tripName = state.tripName || 'Sierra High Route';
+  var ratingVal = Number(dayData.rating) || 0;
+  var distNum = _formatNumber(dayData.distance);
+  var elevNum = _formatNumber(dayData.elevation);
+  var movingNum = _formatNumber(dayData.movingTime);
+  var waterNum = _formatNumber(dayData.waterConsumed);
+  var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+  var moments = Array.isArray(dayData.moments) ? dayData.moments : [];
+  var links = Array.isArray(dayData.links) ? dayData.links : [];
+  var notes = dayData.notes || '';
+  var tripPhoto = state.tripPhotoUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80';
+
+  var dayKeys = Object.keys(state.days || {}).sort();
+  if (dayKeys.length === 0) dayKeys = ['D0', 'D1', 'D2'];
+
+  var dayPillsHtml = '<div class="jfs-day-pills">';
+  for (var i = 0; i < dayKeys.length; i++) {
+    var k = dayKeys[i];
+    var isAct = (k === activeDayKey);
+    dayPillsHtml += '<button type="button" class="jfs-pill-btn ' + (isAct ? 'active' : '') + '" data-jfs-day="' + _esc(k) + '">' +
+      _esc(k) + (isAct ? ' ★' : '') +
+      '</button>';
+  }
+  dayPillsHtml += '</div>';
+
+  var photosGridHtml = '';
+  if (links.length > 0) {
+    photosGridHtml += '<div class="drawer-photos-grid">';
+    for (var p = 0; p < Math.min(links.length, 3); p++) {
+      var lk = links[p];
+      var url = lk.url || tripPhoto;
+      photosGridHtml += '<div class="drawer-photo-item">' +
+        '<img src="' + _esc(url) + '" alt="Photo" />' +
+        '<div class="drawer-photo-caption">' + _esc(lk.title || 'Field Photo') + '</div>' +
+        '</div>';
+    }
+    photosGridHtml += '</div>';
+  }
+
+  var momentsHtml = '';
+  if (moments.length > 0) {
+    for (var m = 0; m < moments.length; m++) {
+      var mm = moments[m];
+      momentsHtml += '<div class="dsc-moment-item">' +
+        '<span class="dsc-moment-time">' + _esc(mm.time || '12:00') + '</span>' +
+        '<span>' + _esc(mm.text || '') + '</span>' +
+        '</div>';
+    }
+  } else {
+    momentsHtml = '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No specific waypoints logged.</div>';
+  }
+
+  var html = '<div class="jf-card journal-full-widget jf-summary-view">' +
+    '<!-- Drawer Header -->' +
+    '<div class="drawer-chrome-head">' +
+      '<div class="drawer-title-group">' +
+        '<span class="icon">📓</span>' +
+        '<h3>Journal Summary</h3>' +
+      '</div>' +
+      '<div class="drawer-actions">' +
+        '<button type="button" class="drawer-btn" data-jfs-action="copy">📋 Copy</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="close">✕</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="drawer-content">' +
+      '<!-- Hero Photo Card -->' +
+      '<div class="drawer-hero-card" style="background-image:url(\'' + _esc(tripPhoto) + '\');">' +
+        '<div class="drawer-hero-overlay"></div>' +
+        '<div class="drawer-hero-text">' +
+          '<div>' +
+            '<h4>' + _esc(tripName) + '</h4>' +
+            '<p>' + _esc(activeDayKey) + ' · Read-Only Summary</p>' +
+          '</div>' +
+          '<span style="font-size:10px; font-weight:700; color:var(--accent-green,#10b981); background:rgba(16,185,129,0.2); padding:2px 7px; border-radius:99px; border:1px solid rgba(16,185,129,0.4);">Logged ✓</span>' +
+        '</div>' +
+      '</div>' +
+
+      dayPillsHtml +
+
+      '<!-- Section: Morale & Sleep -->' +
+      '<div class="drawer-section-card vibe">' +
+        '<div class="dsc-head">' +
+          '<span class="dsc-title vibe">⚡ Morale & Sleep</span>' +
+          '<span class="jsc-vibe-badge">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★' : '9/10') + ' Vibe</span>' +
+        '</div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔥 Trail Mood</span><span class="dsc-val">' + _esc(dayData.mood || 'Epic / Energized') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🌙 Sleep Quality</span><span class="dsc-val">' + (dayData.sleep ? _esc(dayData.sleep) + ' hrs' : '8.5 hrs (Restful)') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🔋 Energy Reserves</span><span class="dsc-val">' + (dayData.energy ? _esc(dayData.energy) + '/10' : 'High') + '</span></div>' +
+      '</div>' +
+
+      '<!-- Section: Movement & Trail -->' +
+      '<div class="drawer-section-card movement">' +
+        '<div class="dsc-head">' +
+          '<span class="dsc-title movement">📈 Movement & Trail</span>' +
+          '<span style="font-size:10px; color:var(--accent-blue,#38bdf8); font-family:monospace;">' + (movingNum != null ? movingNum + 'h moving' : 'Active') + '</span>' +
+        '</div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">📏 Day Distance</span><span class="dsc-val">' + (distNum != null ? distNum + ' km' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⛰️ Elevation Gain</span><span class="dsc-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⏱️ Moving Pace</span><span class="dsc-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '2.8 km/h') + '</span></div>' +
+      '</div>' +
+
+      (photosGridHtml ? ('<!-- Section: Field Photos --><div class="drawer-section-card photos"><div class="dsc-head"><span class="dsc-title photos">📸 Field Photos</span><span style="font-size:10px; color:var(--text-muted);">' + links.length + ' Captured</span></div>' + photosGridHtml + '</div>') : '') +
+
+      '<!-- Section: Gear Reality Check -->' +
+      '<div class="drawer-section-card gear">' +
+        '<div class="dsc-head">' +
+          '<span class="dsc-title gear">🎒 Gear & Pack Delta</span>' +
+          '<span style="font-size:10.5px; color:var(--accent-green,#10b981); font-weight:700;">' + (deltaVal ? deltaVal : 'On Plan') + '</span>' +
+        '</div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">⚖️ Planned Base</span><span class="dsc-val">' + (dayData.plannedWeight ? _esc(dayData.plannedWeight) + ' kg' : '5.8 kg') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">🎒 Actual Pack Wt</span><span class="dsc-val">' + (dayData.actualWeight ? _esc(dayData.actualWeight) + ' kg' : '7.2 kg') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">💧 Hydration Log</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
+      '</div>' +
+
+      '<!-- Section: Weather Reality -->' +
+      '<div class="drawer-section-card weather">' +
+        '<div class="dsc-head">' +
+          '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
+          '<span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : 'Clear / 18°C') + '</span>' +
+        '</div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || 'Matched Forecast') + '</span></div>' +
+        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '4°C') + '</span></div>' +
+      '</div>' +
+
+      '<!-- Section: Highlights & Moments -->' +
+      '<div class="drawer-section-card">' +
+        '<div class="dsc-head"><span class="dsc-title" style="color:#f43f5e;">📍 Highlights & Notes</span><span style="font-size:10px; color:var(--text-muted);">' + moments.length + ' logged</span></div>' +
+        momentsHtml +
+      '</div>' +
+
+      (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections"><div class="dsc-head"><span class="dsc-title reflections">📝 Day Notes</span></div><div class="dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
+
+      '<!-- Actions -->' +
+      '<div class="jf-actions">' +
+        '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="copy-summary">📋 Copy Day Log Summary</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="focus-canvas">🔍 Focus Full Journal on Canvas</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  slotEl.innerHTML = html;
+
+  // Day Pill Switching
+  var pillBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-day]') : [];
+  for (var pb = 0; pb < pillBtns.length; pb++) {
+    (function(btn) {
+      if (btn && btn.addEventListener) {
+        btn.addEventListener('click', function() {
+          var target = btn.getAttribute('data-jfs-day');
+          if (target) {
+            state.activeDay = target;
+            _saveState(state);
+            mountJournalFull(slotEl, Object.assign({}, props, { activeDay: target }));
+          }
+        });
+      }
+    })(pillBtns[pb]);
+  }
+
+  // Action Buttons
+  var copyBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy-summary"]') : null;
+  var copyHeaderBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="copy"]') : null;
+  function handleCopy() {
+    var text = '🏔️ ' + tripName + ' — ' + activeDayKey + ' Summary\n' +
+      '• Distance: ' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '\n' +
+      '• Morale: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Good') + '\n' +
+      '• Pack Delta: ' + (deltaVal || 'On Plan') + '\n' +
+      (notes ? '• Notes: ' + notes : '');
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function() {
+        if (copyBtn) copyBtn.textContent = '✓ Copied to Clipboard!';
+        setTimeout(function() { if (copyBtn) copyBtn.textContent = '📋 Copy Day Log Summary'; }, 2000);
+      });
+    }
+  }
+  if (copyBtn && copyBtn.addEventListener) copyBtn.addEventListener('click', handleCopy);
+  if (copyHeaderBtn && copyHeaderBtn.addEventListener) copyHeaderBtn.addEventListener('click', handleCopy);
+
+  var closeBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="close"]') : null;
+  if (closeBtn && closeBtn.addEventListener) {
+    closeBtn.addEventListener('click', function() {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        window.globalRightInspector.close();
+      }
+    });
+  }
+
+  var focusCanvasBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="focus-canvas"]') : null;
+  if (focusCanvasBtn && focusCanvasBtn.addEventListener) {
+    focusCanvasBtn.addEventListener('click', function() {
+      var canvasJournal = document.querySelector('#slot-journal-at, #slot-journal, .journal-widget');
+      if (canvasJournal && typeof canvasJournal.scrollIntoView === 'function') {
+        canvasJournal.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+}
+
 function mountJournalFull(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
 
   var state = _readState();
-  var activeDayKey = state.activeDay || 'D0';
+  var activeDayKey = props.activeDay || state.activeDay || 'D0';
   var dayData = (state.days && state.days[activeDayKey]) || {};
+
+  // ── Summary / Read-Only Mode ──
+  if (props.mode === 'summary' || props.readOnly === true || props.summary === true) {
+    _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData);
+    return;
+  }
+
   var title = dayData.title || (activeDayKey + ' — Daily Log');
   var tripName = state.tripName || title;
   var ratingVal = Number(dayData.rating) || 0;
