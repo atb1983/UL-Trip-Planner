@@ -640,9 +640,9 @@
 
       html += '<div class="stats-trip-toolbar">'
         + '<div class="stats-trip-section-title">' + _t('panel.stats.logTitle', 'Adventure Log') + ' (' + trips.length + ')</div>'
-        + '<div class="stats-view-toggle" style="display:flex;gap:4px;">'
-        +   '<button type="button" class="hist-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="stats-view-grid-btn" data-view="grid" title="Grid View">\u25A6 Grid</button>'
-        +   '<button type="button" class="hist-view-chip' + (viewMode === 'table' ? ' active' : '') + '" id="stats-view-table-btn" data-view="table" title="Table View">\u2630 Table</button>'
+        + '<div class="stats-view-toggle">'
+        +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="stats-view-grid-btn" data-view="grid" title="Grid View">\u25A6 Grid</button>'
+        +   '<button type="button" class="stats-view-chip' + (viewMode === 'table' ? ' active' : '') + '" id="stats-view-table-btn" data-view="table" title="Table View">\u2630 Table</button>'
         + '</div>'
         + '</div>';
 

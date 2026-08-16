@@ -60,17 +60,45 @@
   }
 
   function _readStats() {
-    var tripsCount = 0, totalDistance = 0;
+    var tripsCount = 0, totalDistance = 0, level = null;
     if (typeof window !== 'undefined' && window.UserStatsRepository) {
       try {
         var data = window.UserStatsRepository.get();
         if (data && typeof data === 'object') {
           tripsCount = data.tripsCount || 0;
           totalDistance = data.totalDistance || data.totalKm || 0;
+          if (data.level) level = data.level;
         }
       } catch (_) {}
     }
-    return { tripsCount: tripsCount, totalDistance: totalDistance };
+    if (typeof window !== 'undefined') {
+      try {
+        var logs = null;
+        if (window.TripLogsRepository && typeof window.TripLogsRepository.getAll === 'function') {
+          logs = window.TripLogsRepository.getAll();
+        }
+        if (!logs || !logs.length) {
+          var keys = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
+          for (var ki = 0; ki < keys.length; ki++) {
+            var raw = window.localStorage && window.localStorage.getItem(keys[ki]);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed) && parsed.length > 0) { logs = parsed; break; }
+            }
+          }
+        }
+        if (Array.isArray(logs) && logs.length > 0) {
+          if (!tripsCount || tripsCount < logs.length) tripsCount = logs.length;
+          var calcKm = 0;
+          for (var li = 0; li < logs.length; li++) {
+            var k = (typeof logs[li].km === 'number') ? logs[li].km : (typeof logs[li].distanceKm === 'number' ? logs[li].distanceKm : 0);
+            calcKm += k;
+          }
+          if (!totalDistance) totalDistance = Math.round(calcKm);
+        }
+      } catch (_) {}
+    }
+    return { tripsCount: tripsCount, totalDistance: totalDistance, level: level };
   }
 
   function _findNearestUnlock(badges, stats) {
@@ -82,11 +110,14 @@
       var t = b.threshold;
       if (!t) continue;
       var progress = 0;
-      if (t.type === 'trips' && stats.tripsCount < t.target) progress = stats.tripsCount / t.target;
-      else if (t.type === 'km' && stats.totalDistance < t.target) progress = stats.totalDistance / t.target;
+      if (t.type === 'trips') {
+        progress = t.target > 0 ? (stats.tripsCount / t.target) : 0;
+      } else if (t.type === 'km') {
+        progress = t.target > 0 ? (stats.totalDistance / t.target) : 0;
+      }
       if (progress > bestProgress) {
         bestProgress = progress;
-        best = { badge: b, progress: progress, threshold: t };
+        best = { badge: b, progress: Math.min(0.99, progress), threshold: t };
       }
     }
     return best;
@@ -232,36 +263,61 @@
     html += '<div class="sheet-full-only"><div class="stats-manager">';
     html += '<div class="stats-main stats-main-content">';
 
-    // Header
-    var heroHtml = (typeof S.buildHeroBanner === 'function') ? S.buildHeroBanner({
-      classPrefix: 'stats',
-      icon: '\u{1F3C6}',
-      title: _esc(level) + ' ' + _t('panel.stats.level', 'Level'),
-      stats: [
-        { icon: '\u{1F3C6}', value: earnedCount, label: _t('panel.stats.achievements', 'achievements') },
-        { icon: '\u{1F4CF}', value: totalCount, label: _t('panel.stats.total', 'Total'), accent: true }
-      ]
-    }) : '';
-    html += '<div class="stats-header">'
-      + '<div>'
-      +   '<div class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
-      +   '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + ' \u00B7 ' + _esc(level) + '</div>'
+    var nPct = 0;
+    var nLabel = '';
+    if (nearest && earnedCount < totalCount) {
+      var nb = nearest.badge;
+      var nt = nearest.threshold;
+      var nRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
+      nLabel = nRemaining + ' ' + (nt.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + (nb.name || nb.id);
+      nPct = Math.min(99, Math.round(nearest.progress * 100));
+    }
+
+    // ── Unified Level-ring header & hero ──
+    html += '<div class="stats-hero stats-hero-v2 ach-hero-v2">'
+      + '<div class="stats-hero-ring-wrap">'
+      +   '<div class="stats-progress-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
+      +     '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
+      +   '</div>'
       + '</div>'
-      + '<div class="header-aside">'
-      +   heroHtml
+      + '<div class="stats-hero-body">'
+      +   '<div class="stats-hero-top-row">'
+      +     '<div>'
+      +       '<div class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
+      +       '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + ' \u00B7 ' + _esc(level) + ' ' + _t('panel.stats.level', 'Level') + '</div>'
+      +     '</div>'
+      +     '<div class="header-aside">'
+      +       '<button class="stats-btn stats-btn-ghost" id="achievements-refresh-btn" type="button" title="' + _t('panel.stats.refresh', 'Refresh achievements') + '" aria-label="' + _t('panel.stats.refresh', 'Refresh achievements') + '">\u{1F504}</button>'
+      +     '</div>'
+      +   '</div>'
+      +   (nearest && earnedCount < totalCount
+      ?     '<div class="stats-hero-next"><b>\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next') + ':</b> ' + _esc(nLabel)
+      +       '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
+      :     '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
       + '</div>'
       + '</div>';
 
-    // Toolbar
-    html += '<div class="stats-toolbar">'
-      + '<div class="stats-search-wrap">'
+    // ── Search & View Toggle Toolbar ──
+    var viewMode = 'grid';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var saved = window.localStorage.getItem('td_achievements_view');
+        if (saved === 'list' || saved === 'grid') viewMode = saved;
+      }
+    } catch (_) {}
+
+    html += '<div class="stats-toolbar" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">'
+      + '<div class="stats-search-wrap" style="flex:1;">'
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
       + '</div>'
-      + '<button class="stats-btn stats-btn-ghost" id="achievements-refresh-btn" type="button" title="' + _t('panel.stats.refresh', 'Refresh achievements') + '" aria-label="' + _t('panel.stats.refresh', 'Refresh achievements') + '">\u{1F504}</button>'
+      + '<div class="stats-view-toggle">'
+      +   '<button type="button" class="stats-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" id="achievements-view-grid-btn" data-view="grid" title="Grid View">\u25A6 Grid</button>'
+      +   '<button type="button" class="stats-view-chip' + (viewMode === 'list' ? ' active' : '') + '" id="achievements-view-list-btn" data-view="list" title="List View">\u2630 List</button>'
+      + '</div>'
       + '</div>';
 
-    // Category chips
+    // ── Category Filter Chips ──
     html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="Badge category filter">'
       + '<button class="stats-cat-chip active" data-cat="all" type="button">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
     for (var ci = 0; ci < catMeta.list.length; ci++) {
@@ -270,47 +326,52 @@
     }
     html += '</div>';
 
-    // Progress card
-    html += '<div class="stats-progress-card">'
-      + '<div class="stats-progress-row">'
-      +   '<div class="stats-progress-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
-      +     '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
-      +   '</div>'
-      +   '<div class="stats-progress-info">'
-      +     '<div class="stats-progress-tier">' + _esc(level) + ' ' + _t('panel.stats.tier', 'Tier') + '</div>'
-      +     '<div class="stats-progress-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievementsUnlocked', 'achievements unlocked') + '</div>'
-      +   '</div>'
-      + '</div>';
-    if (nearest && earnedCount < totalCount) {
-      var nb = nearest.badge;
-      var nt = nearest.threshold;
-      var nRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
-      var nLabel = nRemaining + ' ' + (nt.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + (nb.name || nb.id);
-      var nPct = Math.min(99, Math.round(nearest.progress * 100));
-      html += '<div class="stats-next-badge">'
-        + '<div class="stats-next-label">\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next Achievement') + '</div>'
-        + '<div class="stats-next-name">' + _esc(nLabel) + '</div>'
-        + '<div class="stats-next-track"><div class="stats-next-fill" style="width:' + nPct + '%;"></div></div>'
-        + '</div>';
-    }
-    html += '</div>'; // end progress card
-
     // ── BADGE GRID VIEW ──
-    html += '<div id="achievements-grid-view">';
+    html += '<div id="achievements-grid-view" style="' + (viewMode === 'grid' ? '' : 'display:none;') + '">';
     html += '<div class="stats-badge-grid">';
     for (var bi = 0; bi < badges.length; bi++) {
       var bd = badges[bi];
       var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
+      var catName = (bd.cat || 'milestone').toUpperCase();
       html += '<div class="' + cardCls + '" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
-        + '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
-        + '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
-        + '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
-        + '<div class="' + statusCls + '">' + statusText + '</div>'
+        + '<div class="stats-badge-stage">'
+        +   '<span class="stats-badge-cat-tag">' + _esc(catName) + '</span>'
+        +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
+        + '</div>'
+        + '<div class="stats-badge-body">'
+        +   '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
+        +   '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
+        + '</div>'
+        + '<div class="stats-badge-footer">'
+        +   '<div class="' + statusCls + '">' + statusText + '</div>'
+        + '</div>'
         + '</div>';
     }
     html += '</div></div>'; // end badge grid
+
+    // ── BADGE LIST VIEW ──
+    html += '<div id="achievements-list-view" style="' + (viewMode === 'list' ? '' : 'display:none;') + '">';
+    html += '<table class="stats-table">'
+      + '<thead><tr>'
+      + '<th>' + _t('panel.stats.badge', 'Badge') + '</th>'
+      + '<th>' + _t('panel.stats.category', 'Category') + '</th>'
+      + '<th>' + _t('panel.stats.criteria', 'Criteria') + '</th>'
+      + '<th>' + _t('panel.stats.status', 'Status') + '</th>'
+      + '</tr></thead><tbody>';
+    for (var li = 0; li < badges.length; li++) {
+      var lbd = badges[li];
+      var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
+      var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
+      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '">'
+        + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.earned ? lbd.emoji : '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
+        + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc((lbd.cat || 'milestone').toUpperCase()) + '</span></td>'
+        + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
+        + '<td><div class="' + lstatusCls + '">' + lstatusText + '</div></td>'
+        + '</tr>';
+    }
+    html += '</tbody></table></div>'; // end list
 
     html += '</div>'; // end stats-main
     html += '</div></div>'; // end stats-manager / sheet-full-only
@@ -344,16 +405,53 @@
       });
     }
 
-    // Search
+    // View toggle (Grid / List)
+    var gridBtn = slotEl.querySelector('#achievements-view-grid-btn');
+    var listBtn = slotEl.querySelector('#achievements-view-list-btn');
+    var gridWrap = slotEl.querySelector('#achievements-grid-view');
+    var listWrap = slotEl.querySelector('#achievements-list-view');
+
+    function applyAchView(v) {
+      if (gridWrap) gridWrap.style.display = v === 'grid' ? '' : 'none';
+      if (listWrap) listWrap.style.display = v === 'list' ? '' : 'none';
+      if (gridBtn) {
+        if (v === 'grid') gridBtn.classList.add('active');
+        else gridBtn.classList.remove('active');
+      }
+      if (listBtn) {
+        if (v === 'list') listBtn.classList.add('active');
+        else listBtn.classList.remove('active');
+      }
+      try { window.localStorage.setItem('td_achievements_view', v); } catch (_) {}
+    }
+
+    if (gridBtn) gridBtn.addEventListener('click', function () { applyAchView('grid'); });
+    if (listBtn) listBtn.addEventListener('click', function () { applyAchView('list'); });
+
+    // Search filter function
+    var currentCat = 'all';
+    var currentQuery = '';
+
+    function filterBadges() {
+      var cards = slotEl.querySelectorAll('.stats-badge-card');
+      var rows = slotEl.querySelectorAll('.stats-badge-list-row');
+      function applyFilter(el) {
+        var cat = el.getAttribute('data-cat') || 'milestone';
+        var txt = el.textContent.toLowerCase();
+        var catMatch = (currentCat === 'all' || cat === currentCat);
+        var qMatch = (!currentQuery || txt.indexOf(currentQuery) !== -1);
+        el.style.display = (catMatch && qMatch) ? '' : 'none';
+      }
+      cards.forEach(applyFilter);
+      rows.forEach(applyFilter);
+    }
+
+    // Search input
     var searchInput = slotEl.querySelector('#achievements-search');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        var q = searchInput.value.toLowerCase().trim();
-        var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
-        for (var si = 0; si < badgeCards.length; si++) {
-          var txt = badgeCards[si].textContent.toLowerCase();
-          badgeCards[si].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
-        }
+        currentQuery = searchInput.value.toLowerCase().trim();
+        filterBadges();
       });
     }
 
@@ -364,45 +462,49 @@
         chip.addEventListener('click', function () {
           catChips.forEach(function (c) { c.classList.remove('active'); });
           chip.classList.add('active');
-          var cat = chip.getAttribute('data-cat');
-          var items = slotEl.querySelectorAll('.stats-badge-card');
-          for (var ii = 0; ii < items.length; ii++) {
-            items[ii].style.display = (cat === 'all' || items[ii].getAttribute('data-cat') === cat) ? '' : 'none';
-          }
+          currentCat = chip.getAttribute('data-cat') || 'all';
+          filterBadges();
         });
       })(catChips[cc]);
     }
 
-    // Badge card click → side panel update
+    // Badge item clicks (cards & list rows)
+    function onBadgeClick(idx) {
+      if (!isNaN(idx) && badges[idx]) {
+        _openBadgeDetailSubpanel(badges[idx]);
+        if (typeof window.globalShowToast === 'function') {
+          var name = badges[idx].name || badges[idx].id;
+          var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+          window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
+        }
+      }
+    }
+
     var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
     for (var bc = 0; bc < badgeCards.length; bc++) {
       (function (card) {
         card.addEventListener('click', function () {
           var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-          if (!isNaN(idx) && badges[idx]) {
-            _openBadgeDetailSubpanel(badges[idx]);
-            if (typeof window.globalShowToast === 'function') {
-              var name = badges[idx].name || badges[idx].id;
-              var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
-              window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
-            }
-          }
+          onBadgeClick(idx);
         });
         card.addEventListener('keydown', function (ev) {
           if (ev.key === 'Enter' || ev.key === ' ') {
             ev.preventDefault();
             var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
-            if (!isNaN(idx) && badges[idx]) {
-              _openBadgeDetailSubpanel(badges[idx]);
-              if (typeof window.globalShowToast === 'function') {
-                var name = badges[idx].name || badges[idx].id;
-                var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
-                window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
-              }
-            }
+            onBadgeClick(idx);
           }
         });
       })(badgeCards[bc]);
+    }
+
+    var badgeRows = slotEl.querySelectorAll('.stats-badge-list-row');
+    for (var br = 0; br < badgeRows.length; br++) {
+      (function (row) {
+        row.addEventListener('click', function () {
+          var idx = parseInt(row.getAttribute('data-badge-idx'), 10);
+          onBadgeClick(idx);
+        });
+      })(badgeRows[br]);
     }
   }
 

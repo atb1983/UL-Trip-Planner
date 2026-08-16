@@ -1623,6 +1623,27 @@ function _renderTopbarUserPill(userPillEl, identity) {
         avatar.appendChild(devPill);
       }
     }
+
+    // Achievements plugin — display user level badge pill next to name
+    var isAchPlugin = (typeof window.globalIsPluginActive === 'function')
+      ? window.globalIsPluginActive('achievements')
+      : true;
+    var existingLevelPill = userPillEl.querySelector('.topbar-user-level-pill');
+    if (isAchPlugin) {
+      var userStats = (typeof window.UserStatsRepository !== 'undefined' && typeof window.UserStatsRepository.get === 'function')
+        ? window.UserStatsRepository.get()
+        : null;
+      var level = (userStats && userStats.level) || 'Scout';
+      if (!existingLevelPill) {
+        existingLevelPill = document.createElement('span');
+        existingLevelPill.className = 'topbar-user-level-pill';
+        userPillEl.appendChild(existingLevelPill);
+      }
+      existingLevelPill.textContent = '\u{1F3C6} ' + level;
+      existingLevelPill.setAttribute('title', 'Achievement Level: ' + level);
+    } else if (existingLevelPill) {
+      existingLevelPill.remove();
+    }
   } catch (_) { /* best-effort */ }
 }
 

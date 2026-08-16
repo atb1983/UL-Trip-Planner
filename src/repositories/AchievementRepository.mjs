@@ -559,7 +559,14 @@
   function getAll() {
     if (typeof window === 'undefined') return _zeroBadges();
 
-    // 1. Cached aggregate.
+    // 1. Live logs aggregation (MongoDB sync cache or local trip caches).
+    var fromArrays = _aggregateFromArrays();
+    if (fromArrays && fromArrays.length > 0) {
+      _cache(fromArrays);
+      return fromArrays;
+    }
+
+    // 2. Cached aggregate.
     try {
       var cached = window.localStorage && window.localStorage.getItem(CACHE_KEY);
       if (cached) {
@@ -567,10 +574,6 @@
         if (Array.isArray(parsed) && parsed.length === BADGE_RULES.length) return _enrichBadges(parsed);
       }
     } catch (_) { /* fall through */ }
-
-    // 2. Offline fallback — compute from localStorage arrays.
-    var fromArrays = _aggregateFromArrays();
-    if (fromArrays && fromArrays.length > 0) return fromArrays;
 
     // 3. Zeros.
     return _zeroBadges();
@@ -588,11 +591,20 @@
   }
 
   function _aggregateFromArrays() {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
+    if (typeof window === 'undefined') return null;
     try {
-      for (var ki = 0; ki < 2; ki++) {
-        var key = ki === 0 ? 'td_trips' : 'td_trip_logs';
-        var raw = window.localStorage.getItem(key);
+      if (window.TripLogsRepository && typeof window.TripLogsRepository.getAll === 'function') {
+        var repoLogs = window.TripLogsRepository.getAll();
+        if (Array.isArray(repoLogs) && repoLogs.length > 0) {
+          return computeFromLogs(repoLogs);
+        }
+      }
+    } catch (_) {}
+    if (!window.localStorage) return null;
+    try {
+      var keys = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
+      for (var ki = 0; ki < keys.length; ki++) {
+        var raw = window.localStorage.getItem(keys[ki]);
         if (raw) {
           var parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
