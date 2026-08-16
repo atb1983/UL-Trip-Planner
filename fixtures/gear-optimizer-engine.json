@@ -140,11 +140,9 @@
   ],
   "coverageModel": {
     "Clothing": {
-      "baseRequiredLayers": ["active", "bottom", "acc"],
+      "baseRequiredLayers": ["active", "bottom", "shoes", "socks", "acc"],
       "temperatureTiers": [
-        { "atBandIndex": 5, "maxTempBand": "range12_15", "addRequiredLayers": ["shoes"] },
         { "atBandIndex": 4, "maxTempBand": "range8_12", "addRequiredLayers": ["gloves"] },
-        { "atBandIndex": 3, "maxTempBand": "range5_8", "addRequiredLayers": ["socks"] },
         { "atBandIndex": 1, "maxTempBand": "range0_2", "addRequiredLayers": ["shell", "static"] }
       ],
       "anyOfRule": []
@@ -1083,7 +1081,7 @@
         "weightGrams": 150,
         "weightDisplay": "150 g",
         "tempBands": ["lt0", "range0_2", "range2_5"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Next-to-skin temperature regulation and natural odor resistance for cold environments."
       },
@@ -1095,7 +1093,7 @@
         "weightGrams": 56,
         "weightDisplay": "56 g",
         "tempBands": ["lt0", "range0_2", "range2_5", "range5_8"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Breathable high-CFM wind protection for active high-output mountain ascents."
       },
@@ -1107,9 +1105,33 @@
         "weightGrams": 180,
         "weightDisplay": "180 g",
         "tempBands": ["range8_12", "range12_15", "range15_18", "gt18"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "UPF 50+ breathable hooded shirt protecting head, neck, and arms from solar radiation."
+      },
+      {
+        "id": "suggest-cycling-jersey",
+        "name": "Cycling Jersey",
+        "icon": "🚴",
+        "layer": "active",
+        "weightGrams": 150,
+        "weightDisplay": "150 g",
+        "tempBands": ["range8_12", "range12_15", "range15_18", "gt18"],
+        "activities": ["cycling"],
+        "isMust": false,
+        "description": "Breathable aerodynamic cycling jersey with rear pockets — the maillot for warm rides."
+      },
+      {
+        "id": "suggest-cycling-base",
+        "name": "Merino Cycling Base",
+        "icon": "👕",
+        "layer": "active",
+        "weightGrams": 180,
+        "weightDisplay": "180 g",
+        "tempBands": ["lt0", "range0_2", "range2_5", "range5_8"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Thermal merino base layer worn under the jersey for cold rides."
       },
       {
         "id": "suggest-insulated-pants",
@@ -1119,7 +1141,7 @@
         "weightGrams": 120,
         "weightDisplay": "120 g",
         "tempBands": ["lt0", "range0_2"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Synthetic or high-loft down insulated pants for freezing static stops and sub-zero camps."
       },
@@ -1131,7 +1153,7 @@
         "weightGrams": 280,
         "weightDisplay": "280 g",
         "tempBands": ["range2_5", "range5_8", "range8_12"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Durable stretch-woven alpine pants balancing air permeability and weather resistance."
       },
@@ -1143,9 +1165,33 @@
         "weightGrams": 220,
         "weightDisplay": "220 g",
         "tempBands": ["range12_15", "range15_18", "gt18"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Quick-drying ventilated running or hiking shorts for warm and fair weather."
+      },
+      {
+        "id": "suggest-cycling-shorts",
+        "name": "Padded Cycling Shorts",
+        "icon": "🩳",
+        "layer": "bottom",
+        "weightGrams": 230,
+        "weightDisplay": "230 g",
+        "tempBands": ["range8_12", "range12_15", "range15_18", "gt18"],
+        "activities": ["cycling"],
+        "isMust": false,
+        "description": "Chamois-padded cycling shorts or bibs for saddle comfort on warm rides."
+      },
+      {
+        "id": "suggest-cycling-tights",
+        "name": "Cycling Tights",
+        "icon": "👖",
+        "layer": "bottom",
+        "weightGrams": 320,
+        "weightDisplay": "320 g",
+        "tempBands": ["lt0", "range0_2", "range2_5", "range5_8"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Thermal cycling tights for cold rides — windproof knees and full leg coverage."
       },
       {
         "id": "suggest-trail-shoes",
@@ -1155,9 +1201,33 @@
         "weightGrams": 520,
         "weightDisplay": "520 g",
         "tempBands": ["lt0", "range0_2", "range2_5", "range5_8", "range8_12", "range12_15"],
-        "activities": ["any"],
-        "isMust": false,
+        "activities": ["walk", "hiking", "running"],
+        "isMust": true,
         "description": "High-traction quick-draining trail footwear engineered for rocky and muddy terrain."
+      },
+      {
+        "id": "suggest-trail-sandals",
+        "name": "Trail Sandals",
+        "icon": "🩴",
+        "layer": "shoes",
+        "weightGrams": 420,
+        "weightDisplay": "420 g",
+        "tempBands": ["range15_18", "gt18"],
+        "activities": ["walk", "hiking", "running"],
+        "isMust": false,
+        "description": "Open breathable trail sandals for hot weather — quick-drying foot protection without the heat retention of closed shoes."
+      },
+      {
+        "id": "suggest-cycling-shoes",
+        "name": "Cycling Shoes",
+        "icon": "👟",
+        "layer": "shoes",
+        "weightGrams": 750,
+        "weightDisplay": "750 g",
+        "tempBands": ["lt0", "range0_2", "range2_5", "range5_8", "range8_12", "range12_15", "range15_18", "gt18"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Stiff-soled cycling shoes for pedaling efficiency and foot protection — never open sandals on a bike."
       },
       {
         "id": "suggest-waterproof-shoes",
@@ -1167,7 +1237,7 @@
         "weightGrams": 680,
         "weightDisplay": "680 g",
         "tempBands": ["lt0", "range0_2", "range2_5"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Membrane-protected trail shoes providing thermal insulation and moisture protection in snow/ice."
       },
@@ -1179,9 +1249,33 @@
         "weightGrams": 60,
         "weightDisplay": "60 g",
         "tempBands": ["lt0", "range0_2", "range2_5", "range5_8"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Cushioned moisture-wicking merino wool socks preventing friction blisters and convective heat loss."
+      },
+      {
+        "id": "suggest-ankle-liner-socks",
+        "name": "Ankle Liner Socks",
+        "icon": "🧦",
+        "layer": "socks",
+        "weightGrams": 30,
+        "weightDisplay": "30 g",
+        "tempBands": ["range8_12", "range12_15", "range15_18", "gt18"],
+        "activities": ["walk", "hiking", "running"],
+        "isMust": false,
+        "description": "Featherweight low-cut liner socks for warm weather — blister defense and moisture wicking without thermal insulation."
+      },
+      {
+        "id": "suggest-cycling-socks",
+        "name": "Cycling Socks",
+        "icon": "🧦",
+        "layer": "socks",
+        "weightGrams": 40,
+        "weightDisplay": "40 g",
+        "tempBands": ["lt0", "range0_2", "range2_5", "range5_8", "range8_12", "range12_15", "range15_18", "gt18"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Thin cycling socks — foot comfort, ventilation, and blister defense at every band."
       },
       {
         "id": "suggest-softshell-jacket",
@@ -1191,9 +1285,33 @@
         "weightGrams": 210,
         "weightDisplay": "210 g",
         "tempBands": ["lt0", "range0_2", "range2_5"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Highly breathable wind- and snow-shedding outer layer for active freezing ascents."
+      },
+      {
+        "id": "suggest-cycling-windbreaker",
+        "name": "Cycling Windbreaker",
+        "icon": "🌬️",
+        "layer": "shell",
+        "weightGrams": 180,
+        "weightDisplay": "180 g",
+        "tempBands": ["range5_8", "range8_12", "range12_15", "range15_18"],
+        "activities": ["cycling"],
+        "isMust": false,
+        "description": "Packable windproof cycling shell for fast descents and breezy rides."
+      },
+      {
+        "id": "suggest-cycling-softshell",
+        "name": "Cycling Softshell",
+        "icon": "🧥",
+        "layer": "shell",
+        "weightGrams": 300,
+        "weightDisplay": "300 g",
+        "tempBands": ["lt0", "range0_2", "range2_5"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Windproof insulating cycling jacket for freezing rides."
       },
       {
         "id": "suggest-rain-shell",
@@ -1203,7 +1321,7 @@
         "weightGrams": 195,
         "weightDisplay": "195 g",
         "tempBands": ["range2_5", "range5_8", "range8_12", "range12_15"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Packable 2.5 or 3-layer waterproof-breathable storm jacket with taped seams."
       },
@@ -1239,9 +1357,21 @@
         "weightGrams": 35,
         "weightDisplay": "35 g",
         "tempBands": ["range5_8", "range8_12", "range12_15"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Breathable liner gloves for mild-cool conditions and early-morning starts."
+      },
+      {
+        "id": "suggest-cycling-gloves",
+        "name": "Cycling Gloves",
+        "icon": "🧤",
+        "layer": "gloves",
+        "weightGrams": 70,
+        "weightDisplay": "70 g",
+        "tempBands": ["lt0", "range0_2", "range2_5", "range5_8", "range8_12"],
+        "activities": ["cycling"],
+        "isMust": true,
+        "description": "Padded cycling gloves — grip, wind, and cold protection for the bars."
       },
       {
         "id": "suggest-warm-gloves",
@@ -1251,7 +1381,7 @@
         "weightGrams": 65,
         "weightDisplay": "65 g",
         "tempBands": ["range2_5", "range5_8"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Insulated gloves balancing dexterity and warmth for cold active outings."
       },
@@ -1263,7 +1393,7 @@
         "weightGrams": 75,
         "weightDisplay": "75 g",
         "tempBands": ["lt0", "range0_2"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Layered liner gloves paired with weather-resistant ultralight overmitts."
       },
@@ -1275,9 +1405,21 @@
         "weightGrams": 45,
         "weightDisplay": "45 g",
         "tempBands": ["range12_15", "range15_18", "gt18"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Brimmed sun cap protecting head, face, and neck from solar radiation in warm weather."
+      },
+      {
+        "id": "suggest-cycling-cap",
+        "name": "Cycling Cap",
+        "icon": "🧢",
+        "layer": "acc",
+        "weightGrams": 30,
+        "weightDisplay": "30 g",
+        "tempBands": ["range12_15", "range15_18", "gt18"],
+        "activities": ["cycling"],
+        "isMust": false,
+        "description": "Ventilated cycling cap worn under the helmet — sun and sweat protection."
       },
       {
         "id": "suggest-buff",
@@ -1287,7 +1429,7 @@
         "weightGrams": 35,
         "weightDisplay": "35 g",
         "tempBands": ["range2_5", "range5_8", "range8_12"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": false,
         "description": "Versatile head and neck coverage for wind, sun, and light cold."
       },
@@ -1299,7 +1441,7 @@
         "weightGrams": 40,
         "weightDisplay": "40 g",
         "tempBands": ["lt0", "range0_2", "range2_5"],
-        "activities": ["any"],
+        "activities": ["walk", "hiking", "running"],
         "isMust": true,
         "description": "Insulated thermal headwear preventing vital heat loss at freezing temperatures."
       },

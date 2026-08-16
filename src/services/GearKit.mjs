@@ -81,6 +81,8 @@ var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5
 function normTempKey(key) {
   var k = String(key == null ? '' : key).toLowerCase().trim();
   if (TEMP_KEY_NORM[k]) return TEMP_KEY_NORM[k];
+  // Canonical short keys ('lt0', 'range0_2', …) are already normalized.
+  if (TEMP_IDX[k] != null) return k;
   if (TEMP_LEGACY[k]) return TEMP_KEY_NORM[TEMP_LEGACY[k]];
   return 'any';
 }
@@ -191,6 +193,32 @@ function anyLabel(item) {
   return 'any act';
 }
 
+// ═══ Badge-chip vocabulary — single source of truth ═════════════════════
+// The emoji + label format shared by the Gear Closet detail chips, the
+// optimizer's temp tags and the pack's picker temp column. Accepts BOTH the
+// short canonical keys ('lt0') and the legacy 'range_lt0' tokens the gear
+// forms store, so every surface can label a stored value identically.
+function tempBadgeLabel(raw) {
+  var key = normTempKey(raw);
+  if (key === 'any') return '\uD83C\uDF21\uFE0F Any Temp';
+  var band = tempByKey(key);
+  return band ? band.icon + ' ' + band.label : String(raw == null ? '' : raw);
+}
+
+// Activity badge chip — same emoji + title format as the temp chips.
+function actBadgeLabel(raw) {
+  var id = String(raw == null ? '' : raw).toLowerCase().trim();
+  if (id === 'any') return '\uD83C\uDF1F Any Activity';
+  var norm = normActivityId(id);
+  var ico = ACT_BASE_ICONS[norm];
+  if (!ico) {
+    if (norm === 'camping') ico = '\uD83C\uDFD5\uFE0F';
+    else if (norm === 'climbing') ico = '\uD83E\uDDD7';
+    else ico = '\uD83C\uDFC3\u200D\u2642\uFE0F';
+  }
+  return ico + ' ' + actDisplay(norm);
+}
+
 // ═══ Weight formatting — one formatter everywhere ═══════════════════════
 // Raw closet item → grams (0 when absent). Accepts the DTO `weight` field.
 function wtNum(item) {
@@ -290,15 +318,13 @@ function layerFor(item, catKey) {
 var LAYER_SETS = {
   'Clothing': {
     anyOf: [],
-    // Headwear (acc) is ALWAYS required — a sun cap when warm, beanie/buff
-    // when cold (matches the activity rules: caps/sunglasses in the heat,
-    // beanies in the cold). Shoes from 12–15°C down; thin gloves from
-    // 8–12°C down; socks from 5–8°C; shell+static from 0–2°C.
-    base: ['active', 'bottom', 'acc'],
+    // Footwear + socks are ALWAYS required (sandals/liner socks when hot,
+    // boots/merino when cold — the SUGGEST catalog picks by band). Headwear
+    // (acc) too — a sun cap when warm, beanie/buff when cold. Thin gloves
+    // from 8–12°C down; shell+static from 0–2°C.
+    base: ['active', 'bottom', 'shoes', 'socks', 'acc'],
     tiers: [
-      { at: 5, add: ['shoes'] },
       { at: 4, add: ['gloves'] },
-      { at: 3, add: ['socks'] },
       { at: 1, add: ['shell', 'static'] }
     ]
   },
@@ -325,6 +351,97 @@ function requiredLayers(catKey, tempKey) {
     if (idx <= spec.tiers[t].at) req = req.concat(spec.tiers[t].add);
   }
   return { req: req, anyOf: spec.anyOf || [] };
+}
+
+// ═══ Weather + strategy plan — the SINGLE data fetch for both surfaces ══
+// The Gear Optimizer's simulator and the Gear Pack's trip forecast both
+// feed ONE canonical weather token, so the weather-adjusted requirement
+// spec (and the suggestion catalog lookup) is IDENTICAL on both sides.
+// normWeather accepts the simulator's own tokens ('clear'|'rain'|'wind'|
+// 'snow'), loose condition strings, and a numeric rain % (the pack's
+// forecast). The pack's cold+light-rain rule (>10% when the low is ≤ 8°C)
+// is folded in here — it used to live only in the pack.
+function normWeather(raw, tempLow) {
+  if (raw == null || raw === '') return 'clear';
+  var s = String(raw).trim().toLowerCase();
+  if (s === 'clear' || s === 'dry' || s === 'none' || s === 'sunny') return 'clear';
+  if (s === 'rain' || s === 'snow' || s === 'wind') return s;
+  if (s.indexOf('snow') !== -1 || s.indexOf('sleet') !== -1 || s.indexOf('blizzard') !== -1) return 'snow';
+  if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 ||
+      s.indexOf('storm') !== -1 || s.indexOf('wet') !== -1) return 'rain';
+  if (s.indexOf('wind') !== -1) return 'wind';
+  // Numeric input is a rain % — canonical wet threshold (the pack's rule).
+  var n = parseFloat(s);
+  if (!isNaN(n)) {
+    if (n >= 20) return 'rain';
+    if (n > 10 && tempLow != null && Number(tempLow) <= 8) return 'rain';
+    return 'clear';
+  }
+  return 'clear';
+}
+
+// Weather-adjusted requirement spec — the SAME function both surfaces call
+// with the same canonical weather token (previously each hand-rolled its own
+// override with subtly different triggers). rain/snow force the shell (+
+// gloves + headwear at freezing-cold bands); wind forces the shell through
+// mild bands. Non-Clothing categories are weather-independent (base spec).
+function requiredLayersForBand(catKey, tempKey, weather) {
+  var base = requiredLayers(catKey, tempKey);
+  var req = base.req.slice();
+  var w = normWeather(weather);
+  var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
+  if (catKey === 'Clothing') {
+    if (w === 'rain' || w === 'snow') {
+      if (req.indexOf('shell') === -1) req.push('shell');
+      if (idx <= 2) {
+        if (req.indexOf('gloves') === -1) req.push('gloves');
+        if (req.indexOf('acc') === -1) req.push('acc');
+      }
+    } else if (w === 'wind') {
+      if (idx <= 5 && req.indexOf('shell') === -1) req.push('shell');
+    }
+  }
+  return { req: req, anyOf: base.anyOf || [] };
+}
+
+// SUGGEST catalog entries matching a band × activity — the SAME lookup the
+// optimizer's matrix cells and the pack's gap-fill rows consume (previously
+// each surface re-implemented the filter loop). Returns a fresh array.
+function suggestFor(catKey, tempKey, actKey) {
+  var list = SUGGEST[catKey] || [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    if (matchForBandActivity(list[i], tempKey, actKey)) out.push(list[i]);
+  }
+  return out;
+}
+
+// ═══ Strategy plan — the single entry point for mode × weather × activity ═
+// Both the Gear Optimizer and the Gear Pack call this with the SAME three
+// mode parameters ('manual' | 'recommended' | 'ultralight'), their weather
+// context and the trip activity, and receive the SAME data back: the
+// resolved canonical band/activity/weather tokens, the weather-adjusted
+// requirement spec, and the band × activity suggestion set. Mode semantics
+// (which of these render / get packed) are surface decisions; the DATA they
+// decide over is now one source.
+function strategyPlan(mode, opts) {
+  opts = opts || {};
+  var m = String(mode == null ? '' : mode).toLowerCase().trim();
+  if (m !== 'manual' && m !== 'recommended' && m !== 'ultralight') m = 'recommended';
+  var tempLow = opts.tempLow != null ? opts.tempLow : null;
+  var tempHigh = opts.tempHigh != null ? opts.tempHigh : null;
+  var tempKey = normTempKey(opts.tempKey != null ? opts.tempKey
+    : bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)));
+  var actKey = normActivityId(opts.activity || 'any');
+  var weather = normWeather(opts.weather != null ? opts.weather : (opts.rain != null ? opts.rain : ''), tempLow);
+  return {
+    mode: m,
+    bandKey: tempKey,
+    actKey: actKey,
+    weatherToken: weather,
+    required: requiredLayersForBand('Clothing', tempKey, weather),
+    suggestions: suggestFor('Clothing', tempKey, actKey)
+  };
 }
 
 // ═══ Best-for matcher — the shared recommendation engine ═════════════════
@@ -354,41 +471,68 @@ function matchForBandActivity(item, tempKey, actKey) {
 // same MUST/rec entries in the optimizer's cells and the pack's swap /
 // missing rows. `must` = essential for the temperature (red), plain = rec.
 var SUGGEST = {
-  // Clothing gap-fill catalog — one suggestion per required layer × band,
-  // mirroring LAYER_SETS (base active+bottom+acc always — sun hat when hot,
-  // beanie/buff when cold; shoes from 12–15°C down; thin gloves from
-  // 8–12°C down; socks from 5–8°C; shell+static from 0–2°C). `must` marks
-  // the layer as essential AT those bands (red MUST badge); warm bands get
-  // their own picks (Sun Hoody / Trail Pants / Sun Hat) so a warm trip
-  // never falls back to a single windshirt.
+  // Clothing gap-fill catalog — one suggestion per required layer × band ×
+  // activity family, mirroring LAYER_SETS (base active+bottom+shoes+socks+acc
+  // always — sandals + liner socks when hot, boots + merino when cold, sun
+  // hat when hot, beanie/buff when cold; thin gloves from 8–12°C down;
+  // shell+static from 0–2°C). `must` marks the layer as essential AT those
+  // bands (red MUST badge). Generic picks are scoped to foot activities
+  // (walk/hiking/running); cycling gets its own family — jersey, padded
+  // shorts, cycling socks, stiff-soled shoes, fingerless/warm gloves,
+  // windbreaker, cycling cap — at every band, never trail gear (user
+  // reports: "trail sandals for cycling???", "do the same for socks pants
+  // maillot etc"). Static insulation (parka/fleece) is activity-agnostic.
   'Clothing': [
-    // active — cold merino base, mild windshirt, warm sun hoody
-    { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
-    { name: 'Windshirt',            icon: '👕', layer: 'active', wt: '56 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['any'] },
-    { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'] },
-    // bottom — insulated deep cold, softshell mild, trail pants warm
-    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
-    { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
-    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
-    // shoes — required from 12–15°C down
-    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['any'] },
-    // socks — required from 5–8°C down
-    { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['any'], must: true },
-    // shell — softshell deep cold, rain shell mild/wet
-    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
-    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['any'] },
-    // static — down parka deep cold, fleece mild
+    // active — cold merino base, mild windshirt, warm sun hoody (foot
+    // activities); cycling jersey when hot, merino base when cold (cycling)
+    { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Windshirt',            icon: '👕', layer: 'active', wt: '56 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Cycling Jersey',       icon: '🚴', layer: 'active', wt: '150 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
+    { name: 'Merino Cycling Base',  icon: '👕', layer: 'active', wt: '180 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], must: true },
+    // bottom — insulated deep cold, softshell mild, trail pants warm (foot
+    // activities); padded cycling shorts/bibs when mild-hot, tights when cold
+    // (cycling)
+    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Padded Cycling Shorts', icon: '🩳', layer: 'bottom', wt: '230 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
+    { name: 'Cycling Tights',       icon: '👖', layer: 'bottom', wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'], must: true },
+    // shoes — ALWAYS required: boots/trail runners for the cold/mild bands,
+    // sandals for the hot bands (foot activities). Cycling needs stiff-soled
+    // shoes, NOT sandals (user report) — the cycling rows get their own pick
+    // at every band.
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], must: true },
+    // socks — ALWAYS required: merino for the cold/mild bands, liner socks
+    // for the hot bands (foot activities); cycling socks at every band
+    // (cycling)
+    { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], must: true },
+    // shell — softshell deep cold, rain shell mild/wet (foot activities);
+    // cycling windbreaker mild-hot, softshell deep cold (cycling)
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['cycling'] },
+    { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], must: true },
+    // static — down parka deep cold, fleece mild (activity-agnostic)
     { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
-    // deep cold (thermal gloves are the only must)
-    { name: 'Light Gloves / Liners', icon: '🧤', layer: 'gloves', wt: '35 g',  temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'] },
-    { name: 'Warm Gloves',           icon: '🧤', layer: 'gloves', wt: '65 g',  temp: ['range2_5', 'range5_8'], act: ['any'] },
-    { name: 'Thermal Gloves / Wind Mitts', icon: '🧤', layer: 'gloves', wt: '80 g',  temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    // deep cold (thermal gloves are the only must); cycling gloves follow
+    // the same tiers
+    { name: 'Light Gloves / Liners', icon: '🧤', layer: 'gloves', wt: '35 g',  temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Warm Gloves',           icon: '🧤', layer: 'gloves', wt: '65 g',  temp: ['range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Thermal Gloves / Wind Mitts', icon: '🧤', layer: 'gloves', wt: '80 g',  temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Cycling Gloves',       icon: '🧤', layer: 'gloves', wt: '70 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['cycling'], must: true },
     // acc — ALWAYS required (headwear): sun hat when hot, buff/gaiter mid,
-    // warm beanie deep cold (beanie is the only must)
-    { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
-    { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
-    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+    // warm beanie deep cold (beanie is the only must); cycling cap when hot
+    // (cycling)
+    { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
+    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], must: true },
+    { name: 'Cycling Cap',          icon: '🧢', layer: 'acc',    wt: '30 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
@@ -414,6 +558,10 @@ var GearKit = {
   tempByKey: tempByKey,
   tempGradient: tempGradient,
   bandForTemp: bandForTemp,
+  normWeather: normWeather,
+  requiredLayersForBand: requiredLayersForBand,
+  suggestFor: suggestFor,
+  strategyPlan: strategyPlan,
   ACT_BASE_ICONS: ACT_BASE_ICONS,
   ACT_BASE_CLS: ACT_BASE_CLS,
   ACT_ID_LABELS: ACT_ID_LABELS,
@@ -423,6 +571,8 @@ var GearKit = {
   actDisplay: actDisplay,
   actLabels: actLabels,
   anyLabel: anyLabel,
+  tempBadgeLabel: tempBadgeLabel,
+  actBadgeLabel: actBadgeLabel,
   wtNum: wtNum,
   wtLabel: wtLabel,
   fmtWt: fmtWt,

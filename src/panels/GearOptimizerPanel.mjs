@@ -10,6 +10,25 @@
   // contract as the window.GearTaxonomy bridge).
   var GK = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
 
+  // ── Shared gear-item detail popover styles ────────────────────────────
+  // The cell-hover dialog is the SAME dialog the Gear Pack shows on row hover
+  // (src/components/GearItemDetail.mjs — user request: "make this shareable").
+  // Inject the shared css once (id 'gid-styles'); the pack reuses it when
+  // present instead of duplicating. Injected at module init like the pack's
+  // own style element; absent (test sandbox without the include) → the
+  // popover falls back to its compact markup.
+  (function _injectGidStyles() {
+    try {
+      if (typeof document === 'undefined') return;
+      if (document.getElementById('gid-styles')) return;
+      if (typeof window === 'undefined' || !window.GearItemDetail || typeof window.GearItemDetail.css !== 'function') return;
+      var st = document.createElement('style');
+      st.id = 'gid-styles';
+      st.textContent = window.GearItemDetail.css();
+      (document.head || document.documentElement).appendChild(st);
+    } catch (_) { /* best-effort */ }
+  })();
+
   // ═══ Gear Optimizer v2 — Gear Matrix ═══════════════════════════════════
   // 1:1 port of proposal/gear-optimizer-v2-mockup.html into the real panel.
   // The optimizer is a matrix derived LIVE from the Gear Closet — the single
@@ -35,7 +54,6 @@
   var _docWired = false;
   var _chipPopItem = null;         // { id } (closet item) | { sug } (suggestion)
   var _popHideTimer = null;
-  var _openPickerEl = null;        // currently open matrix cell assign picker
 
   // ── v3 Simulator & Guides State ──
   var _simEnabled = false;
@@ -430,8 +448,15 @@
   }
 
   function _requiredLayers(catKey, tempKey) {
-    // Base required layers from the shared coverage model (GearKit) + the
-    // simulator's weather overrides (rain/snow/wind force the shell layer).
+    // Weather-adjusted requirement spec — the SAME canonical function the
+    // Gear Pack's missing-mandatory detection calls (GearKit
+    // requiredLayersForBand with the same normalized weather token), so
+    // both surfaces flag the SAME required layers. Previously each surface
+    // hand-rolled its own override with subtly different triggers.
+    if (GK && typeof GK.requiredLayersForBand === 'function') {
+      return GK.requiredLayersForBand(catKey, tempKey, _simWeather);
+    }
+    // No GearKit (early boot / exotic test) — legacy inline fallback.
     var base = GK ? GK.requiredLayers(catKey, tempKey) : { req: [], anyOf: [] };
     var req = base.req.slice();
     var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
@@ -679,8 +704,12 @@
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
       '<span class="gop-c-ico">' + ico + '</span>' +
-      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      // gop-c-main: icon left, vertically centred; name on top, weight as
+      // the sublabel below (user request — chip text no longer runs flat).
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '</span>' +
       (isAny ? '' : '<span class="gop-x" data-m-x="' + item.id + '" title="Remove this item from the closet" aria-label="Remove ' + _escAttr(item.name) + ' from the closet">✕</span>') +
     '</span>';
   }
@@ -689,11 +718,15 @@
     var barCls = _tempBarStyle(s.temp);
     return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" title="' + _esc(s.name) + ' · suggested — not in your closet · hover for options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
+      // Badges first, then the icon — same order as the ANY-group chips
+      // (user request: badges before icon everywhere).
       '<span class="gop-c-badge ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
       (s.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
-      '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(s.wt) + '</span>' +
+      '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(s.wt) + '</span>' +
+      '</span>' +
     '</span>';
   }
 
@@ -703,10 +736,12 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · already in your closet — rated for ' + _esc(_actLabels(item)) + ', works here too · hover for options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-badge gop-b-reuse">reuse</span>' +
-      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '</span>' +
     '</span>';
   }
 
@@ -715,10 +750,12 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
-      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '</span>' +
     '</span>';
   }
 
@@ -729,12 +766,14 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + '" ' + chipData + ' title="' + _esc(item.name) + (risk ? ' · lightest pick, but rated for warmer temps · hover for options' : ' · lightest pick · hover for options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-badge gop-b-feather">🪶</span>' +
       (isSug ? '<span class="gop-c-badge gop-b-rec">rec</span>' : '') +
       (risk ? '<span class="gop-c-badge gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">⚠️</span>' : '') +
-      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '</span>' +
     '</span>';
   }
 
@@ -744,10 +783,12 @@
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
-      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
-      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
-      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-main">' +
+        '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+        '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '</span>' +
       '<span class="gop-compact-x" data-c-x="' + item.id + '" title="Remove ' + _esc(item.name) + '">✕</span>' +
     '</span>';
   }
@@ -759,37 +800,6 @@
       '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
       '</button></div>';
-  }
-
-  // Options for a matrix cell's assign picker — closet items + suggestions
-  // for the same layer, respecting an active search.
-  function _matrixPickOptionsHtml(idx) {
-    var ctx = _matrixCtx[idx];
-    if (!ctx) return '';
-    var cat = CATS[_activeCat];
-    var closetSource = _searchQ ? _searchFiltered(cat.items) : cat.items;
-    // Always offer to CREATE a new item for this exact cell — opens the gear
-    // dialog prefilled with category + temperature + activity + layer.
-    var tempLbl = _tempByKey(ctx.tempKey);
-    var html = '<button type="button" class="gop-compact-pick gop-compact-pick--create" data-m-create="' + idx + '" title="Create a new gear item for this layer">' +
-      '<span class="gop-c-ico" aria-hidden="true">➕</span><span class="gop-c-name">Create new item…</span>' +
-      '<span class="gop-c-create-hint">' + _esc((tempLbl ? tempLbl.label : ctx.tempKey)) + ' · ' + _esc(_actDisplay(ctx.actKey)) + '</span>' +
-      '</button>';
-    for (var i = 0; i < closetSource.length; i++) {
-      var it = closetSource[i];
-      if (it.layer !== ctx.layer) continue;
-      html += '<button type="button" class="gop-compact-pick" data-m-pick="' + idx + '" data-m-id="' + it.id + '" title="Assign ' + _esc(it.name) + '">' +
-        '<span class="gop-c-ico">' + (it.icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(it.name) + '</span><span class="gop-c-wt">' + _esc(it.wt) + '</span></button>';
-    }
-    var sugs = SUGGEST[_activeCat] || [];
-    for (var s = 0; s < sugs.length; s++) {
-      if (sugs[s].layer !== ctx.layer || !_searchOk(sugs[s])) continue;
-      html += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-m-pick="' + idx + '" data-m-sug="' + _esc(sugs[s].name) + '" title="Suggested — not in your closet">' +
-        '<span class="gop-c-badge ' + (sugs[s].must ? 'gop-b-must' : 'gop-b-rec') + '">' + (sugs[s].must ? 'MUST' : 'rec') + '</span>' +
-        '<span class="gop-c-ico">' + (sugs[s].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugs[s].name) + '</span><span class="gop-c-wt">' + _esc(sugs[s].wt) + '</span></button>';
-    }
-    if (!html) html = '<span class="gop-compact-pick-title">Nothing to add — create it in the Gear Closet</span>';
-    return html;
   }
 
   function _cellHtml(catKey, items, layer, tempKey, actKey, anyOnly) {
@@ -826,7 +836,13 @@
       }
     }
     var sugArr = [];
-    var sugs = SUGGEST[catKey] || [];
+    // Canonical SUGGEST lookup (GearKit suggestFor) — the SAME band ×
+    // activity filter the Gear Pack's gap-fill uses, so both surfaces
+    // recommend the SAME suggestions. The any-temp row fetches the
+    // any-temp subset (all activities — matches the pre-shared behavior).
+    var sugs = (GK && typeof GK.suggestFor === 'function')
+      ? GK.suggestFor(catKey, anyOnly ? 'any' : tempKey, anyOnly ? 'any' : actKey)
+      : SUGGEST[catKey] || [];
     for (var s = 0; s < sugs.length; s++) {
       if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
       if (anyOnly ? sugs[s].temp.indexOf('any') !== -1 : _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
@@ -936,7 +952,17 @@
     // contradict what the cells show, so hide them (search = pure lookup).
     var showState = !_searchQ;
     var nCols = cat.cols.length + (showAct ? 2 : 1);
-    var html = '<thead><tr><th>Temperature</th>' + (showAct ? '<th style="min-width:92px">Activity</th>' : '');
+    // Row-sort controls live on the headers: Temperature toggles
+    // coldest-first ⇄ warmest-first (▲/▼), Activity cycles canonical order
+    // → A–Z → Z–A. Only row EMISSION is affected — coverage math stays on
+    // the canonical axes (order-independent).
+    var tempArrow = _sortTempDir === 'asc' ? '▲' : '▼';
+    var tempSortTxt = _sortTempDir === 'asc' ? 'Coldest first — click to sort warmest first' : 'Warmest first — click to sort coldest first';
+    var actArrow = _sortActDir === 'order' ? '⇅' : (_sortActDir === 'asc' ? '▲' : '▼');
+    var actSortTxt = _sortActDir === 'order' ? 'Canonical order — click for A–Z' : (_sortActDir === 'asc' ? 'A–Z — click for Z–A' : 'Z–A — click to restore canonical order');
+    var html = '<thead><tr>' +
+      '<th aria-sort="' + (_sortTempDir === 'asc' ? 'ascending' : 'descending') + '"><button type="button" class="gop-th-sort" data-sort-temp="1" title="Sort rows by temperature — ' + tempSortTxt + '">Temperature <span class="gop-th-sort-arrow" aria-hidden="true">' + tempArrow + '</span></button></th>' +
+      (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="Sort activities — ' + actSortTxt + '">Activity <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
     for (var c = 0; c < cat.cols.length; c++) {
       var col = cat.cols[c];
       var n = 0;
@@ -1010,7 +1036,7 @@
                 : '') +
               (showAct ? '' : '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>') +
             '</div>' +
-            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🧥</span></button>' +
+            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + tr.key + '" data-open-anatomy-act="' + ar2.key + '" title="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(tr.label) + ' ' + _esc(ar2.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar2.cls + '">' + ar2.icon + ' ' + _esc(ar2.label) + '</span></span>' +
@@ -1086,7 +1112,7 @@
         '<div class="gop-compact-head">' +
           '<div class="gop-compact-act-id">' +
             '<span class="gop-act-badge gop-ab-lg gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + ' System</span>' +
-            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="Preview Layering Anatomy for ' + _esc(ar.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(ar.label) + '"><span aria-hidden="true">🧥</span></button>' +
+            '<button type="button" class="btn-row-preview" data-open-anatomy-temp="' + simBand + '" data-open-anatomy-act="' + ar.key + '" title="Preview Layering Anatomy for ' + _esc(ar.label) + '" aria-label="Preview Layering Anatomy for ' + _esc(ar.label) + '"><span aria-hidden="true">🥼</span></button>' +
           '</div>' +
           '<div class="compact-span-badge"><span class="span-lbl">Span:</span><span class="span-gradient-track">' + spanLabel + '</span></div>' +
         '</div>' +
@@ -1373,7 +1399,7 @@
         '</div>' +
         '<div style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
           '<button type="button" class="btn-pack-summary" id="btn-open-sim-pack"><span>🎒 Pack Summary</span></button>' +
-          '<button type="button" class="btn-anatomy-preview" id="btn-open-sim-anatomy"><span>🧥 Layering Anatomy</span></button>' +
+          '<button type="button" class="btn-anatomy-preview" id="btn-open-sim-anatomy"><span>🥼 Layering Anatomy</span></button>' +
           '<button type="button" class="btn-pack-summary" id="btn-auto-optimize" style="border-color:#34d399; color:#34d399;"><span>⚡ Auto-Optimize Kit</span></button>' +
         '</div>' +
       '</div>' +
@@ -1413,45 +1439,117 @@
       bandChips += '<button type="button" class="preset-btn' + active + '" data-anatomy-band="' + TEMPS[t].key + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
     }
 
-    return '<div class="gop-anatomy-modal-overlay" id="anatomy-modal" hidden>' +
-      '<div class="anatomy-modal">' +
-        '<div class="anatomy-modal-header">' +
-          '<div class="anatomy-modal-title">' +
-            '<span>🧥 Simulated Layering Anatomy</span>' +
-            '<span class="summary-condition-badge">' + matchedTemp.label + ' · ' + _actDisplay(targetAct) + ' · ' + weatherLabel + '</span>' +
-          '</div>' +
-          '<button type="button" class="gop-mcp-close" id="btn-close-anatomy-modal">✕</button>' +
+    return '<div class="gop-anatomy-modal-overlay" id="anatomy-modal" hidden>' + _anatomyModalCardHtml() + '</div>';
+  }
+
+  // The modal CARD (header + body + footer) only — band-chip switching
+  // re-renders this in place so the overlay stays mounted and its entrance
+  // animation never replays (the old full-panel refresh destroyed + rebuilt
+  // the whole modal on every band change, which flickered).
+  function _anatomyModalCardHtml() {
+    var matchedTemp = _tempByKey(_anatomyTemp) || TEMPS[3];
+    var targetAct = _activitiesPluginEnabled() ? (_anatomyAct || 'hiking') : 'any';
+    var weatherLabel = _simWeather.toUpperCase();
+    var items = CATS['Clothing'].items.filter(function (i) { return _matches(i, matchedTemp.key, targetAct); });
+    var baseItems = items.filter(function (i) { return i.layer === 'active'; });
+    var midItems = items.filter(function (i) { return i.layer === 'static'; });
+    var shellItems = items.filter(function (i) { return i.layer === 'shell'; });
+    var bottomItems = items.filter(function (i) { return i.layer === 'bottom'; });
+    var sockItems = items.filter(function (i) { return i.layer === 'socks'; });
+    var shoeItems = items.filter(function (i) { return i.layer === 'shoes'; });
+    var accItems = items.filter(function (i) { return i.layer === 'acc' || i.layer === 'gloves'; });
+    var baseText = baseItems.map(function (i) { return i.name; }).join(', ') || 'None equipped';
+    var midText = midItems.map(function (i) { return i.name; }).join(', ') || (_simTemp <= 8 ? 'Missing Midlayer!' : 'Not needed');
+    var shellText = shellItems.map(function (i) { return i.name; }).join(', ') || (_simWeather === 'rain' ? '⚠️ Missing 20k Hardshell!' : 'Not needed');
+    var bottomText = bottomItems.map(function (i) { return i.name; }).join(', ') || 'None equipped';
+    var feetText = (sockItems.concat(shoeItems)).map(function (i) { return i.name; }).join(', ') || 'None equipped';
+    var headText = accItems.map(function (i) { return i.name; }).join(', ') || 'Standard Buff / Beanie';
+    var isRain = _simWeather === 'rain' || _simWeather === 'snow';
+    var isWind = _simWeather === 'wind';
+    var torsoHighlight = isRain || isWind ? ' weather-highlight' : '';
+    var bandChips = '';
+    for (var t = 0; t < TEMPS.length; t++) {
+      var active = TEMPS[t].key === matchedTemp.key ? ' active' : '';
+      bandChips += '<button type="button" class="preset-btn' + active + '" data-anatomy-band="' + TEMPS[t].key + '">' + TEMPS[t].icon + ' ' + _esc(TEMPS[t].label) + '</button>';
+    }
+    return '<div class="anatomy-modal">' +
+      '<div class="anatomy-modal-header">' +
+        '<div class="anatomy-modal-title">' +
+          '<span>🥼 Simulated Layering Anatomy</span>' +
+          '<span class="summary-condition-badge">' + matchedTemp.label + ' · ' + _actDisplay(targetAct) + ' · ' + weatherLabel + '</span>' +
         '</div>' +
-        '<div class="anatomy-modal-body">' +
-          '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
-            '<span style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--text-secondary,#94a3b8);">Switch Temperature Band:</span>' +
-            bandChips +
-          '</div>' +
-          '<div class="anatomy-mannequin-grid">' +
-            '<div class="mannequin-column">' +
-              '<div class="mannequin-diagram">' +
-                '<div class="body-zone zone-head"><span class="body-zone-title">Head &amp; Neck</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
-                '<div class="body-zone zone-torso' + torsoHighlight + '">' +
-                  '<span class="body-zone-title">Torso &amp; Core' + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
-                  '<span class="body-zone-items">' + _esc(baseText + ' ➔ ' + midText + ' ➔ ' + shellText) + '</span>' +
-                '</div>' +
-                '<div class="body-zone zone-legs"><span class="body-zone-title">Lower Body</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
-                '<div class="body-zone zone-feet"><span class="body-zone-title">Feet &amp; Trail</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +
+        '<button type="button" class="gop-mcp-close" id="btn-close-anatomy-modal">✕</button>' +
+      '</div>' +
+      '<div class="anatomy-modal-body">' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
+          '<span style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--text-secondary,#94a3b8);">Switch Temperature Band:</span>' +
+          bandChips +
+        '</div>' +
+        '<div class="anatomy-mannequin-grid">' +
+          '<div class="mannequin-column">' +
+            '<div class="mannequin-diagram">' +
+              '<div class="body-zone zone-head"><span class="body-zone-title">Head &amp; Neck</span><span class="body-zone-items">' + _esc(headText) + '</span></div>' +
+              '<div class="body-zone zone-torso' + torsoHighlight + '">' +
+                '<span class="body-zone-title">Torso &amp; Core' + (isRain ? ' (🌧️ 20,000mm DWR)' : isWind ? ' (💨 0 CFM Windblock)' : '') + '</span>' +
+                '<span class="body-zone-items">' + _esc(baseText + ' ➔ ' + midText + ' ➔ ' + shellText) + '</span>' +
               '</div>' +
-            '</div>' +
-            '<div class="thermal-prog-stack">' +
-              '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">Active Base Layer</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(baseText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">Moisture Wicking</span></div>' +
-              '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">Mid / Active Insulation</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(midText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">Thermal Loft</span></div>' +
-              '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">Static Parka / Outer Shield</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(shellText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : 'Weather Barrier') + '</span></div>' +
+              '<div class="body-zone zone-legs"><span class="body-zone-title">Lower Body</span><span class="body-zone-items">' + _esc(bottomText) + '</span></div>' +
+              '<div class="body-zone zone-feet"><span class="body-zone-title">Feet &amp; Trail</span><span class="body-zone-items">' + _esc(feetText) + '</span></div>' +
             '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="summary-modal-footer">' +
-          '<span style="font-size:11px; color:var(--text-secondary,#94a3b8);">Mannequin actively adapts to weather and temperature.</span>' +
-          '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-anatomy-modal" style="max-width:120px;">Done</button>' +
+          '<div class="thermal-prog-stack">' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">1</span><div><div style="font-weight:800; color:#fff;">Active Base Layer</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(baseText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#34d399;">Moisture Wicking</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">2</span><div><div style="font-weight:800; color:#fff;">Mid / Active Insulation</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(midText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#fbbf24;">Thermal Loft</span></div>' +
+            '<div class="thermal-layer-row"><div style="display:flex; align-items:center; gap:10px;"><span class="thermal-order-badge">3</span><div><div style="font-weight:800; color:#fff;">Static Parka / Outer Shield</div><div style="font-size:11px; color:var(--text-secondary,#94a3b8);">' + _esc(shellText) + '</div></div></div><span style="font-size:10px; font-weight:800; color:#38bdf8;">' + (isRain ? '🌧️ 20k Hardshell' : isWind ? '💨 0 CFM Windblock' : 'Weather Barrier') + '</span></div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
+      '<div class="summary-modal-footer">' +
+        '<span style="font-size:11px; color:var(--text-secondary,#94a3b8);">Mannequin actively adapts to weather and temperature.</span>' +
+        '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" id="btn-done-anatomy-modal" style="max-width:120px;">Done</button>' +
+      '</div>' +
     '</div>';
+  }
+
+  // Swap the modal card's content in place for a new band/activity — keeps
+  // the overlay + card elements mounted so neither entrance animation
+  // replays and the dialog never flickers (user report). Re-binds the card's
+  // buttons since they were recreated.
+  function _refreshAnatomyModal() {
+    if (!_mountedSlot || !_mountedSlot.querySelector) return;
+    var overlay = _mountedSlot.querySelector('#anatomy-modal');
+    if (!overlay) return;
+    var wasOpen = !overlay.hasAttribute('hidden');
+    var card = overlay.querySelector('.anatomy-modal');
+    if (!card) return;
+    card.innerHTML = _anatomyModalCardHtml();
+    if (wasOpen) overlay.removeAttribute('hidden');
+    _bindAnatomyModal(overlay);
+  }
+
+  // Bind the anatomy modal's internal controls (close / done / band chips).
+  // Called on every render AND after each in-place card refresh, because
+  // _refreshAnatomyModal re-creates the card's buttons. Band clicks update
+  // the modal in place — the dialog stays open, nothing else refreshes.
+  function _bindAnatomyModal(overlay) {
+    if (!overlay || !overlay.querySelector) return;
+    var closeBtn = overlay.querySelector('#btn-close-anatomy-modal');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); });
+    }
+    var doneBtn = overlay.querySelector('#btn-done-anatomy-modal');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', function () { overlay.setAttribute('hidden', ''); });
+    }
+    var bandBtns = overlay.querySelectorAll('[data-anatomy-band]');
+    for (var bb = 0; bb < bandBtns.length; bb++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          _anatomyTemp = btn.getAttribute('data-anatomy-band');
+          _refreshAnatomyModal();
+        });
+      })(bandBtns[bb]);
+    }
   }
 
   function _renderPackSummaryModal() {
@@ -1580,24 +1678,6 @@
             '<button type="button" class="gop-ov-chk' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact">📏 Compact Spans</button>' +
           '</div>' +
         '</div>' +
-        // Row Sort is a Full Matrix feature — the compact spans and kit
-        // checklists have their own canonical ordering, so the section is
-        // only offered in table view.
-        (function () {
-          if (_viewMode !== 'table') return '';
-          return '<div class="gop-ov-section">' +
-            '<div class="gop-ov-section-label">Row Sort</div>' +
-            '<div class="gop-ov-row">' +
-              '<button type="button" class="gop-ov-chk' + (_sortTempDir === 'asc' ? ' active' : '') + '" data-sort-temp="asc" role="menuitemradio" aria-checked="' + (_sortTempDir === 'asc') + '">🥶 Coldest first</button>' +
-              '<button type="button" class="gop-ov-chk' + (_sortTempDir === 'desc' ? ' active' : '') + '" data-sort-temp="desc" role="menuitemradio" aria-checked="' + (_sortTempDir === 'desc') + '">🔥 Warmest first</button>' +
-            '</div>' +
-            '<div class="gop-ov-row">' +
-              '<button type="button" class="gop-ov-chk' + (_sortActDir === 'order' ? ' active' : '') + '" data-sort-act="order" role="menuitemradio" aria-checked="' + (_sortActDir === 'order') + '">📋 Order</button>' +
-              '<button type="button" class="gop-ov-chk' + (_sortActDir === 'asc' ? ' active' : '') + '" data-sort-act="asc" role="menuitemradio" aria-checked="' + (_sortActDir === 'asc') + '">🔤 A–Z</button>' +
-              '<button type="button" class="gop-ov-chk' + (_sortActDir === 'desc' ? ' active' : '') + '" data-sort-act="desc" role="menuitemradio" aria-checked="' + (_sortActDir === 'desc') + '">🔄 Z–A</button>' +
-            '</div>' +
-          '</div>';
-        })() +
         '<div class="gop-ov-section">' +
           '<div class="gop-ov-section-label">Trip Simulation</div>' +
           '<div class="gop-ov-row">' +
@@ -1666,6 +1746,17 @@
         '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="Don’t show mode tips again" aria-label="Dismiss mode tips">✕</button></div>';
     }
     html += modeNoteHtml;
+    // Badge legend (user request): explains the unified badge palette so the
+    // MUST/rec/any/not-in-closet/cold chips read at a glance. Colors mirror
+    // the badge CSS (red must, yellow rec, blue any, purple not-in-closet,
+    // cyan cold-relevant).
+    html += '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Badge legend">' +
+      '<span class="gop-bl-item gop-bl-must">🔴 MUST — essential</span>' +
+      '<span class="gop-bl-item gop-bl-rec">🟡 rec — suggested</span>' +
+      '<span class="gop-bl-item gop-bl-any">🔵 any — counts everywhere</span>' +
+      '<span class="gop-bl-item gop-bl-missing">🟣 not in closet</span>' +
+      '<span class="gop-bl-item gop-bl-cold">❄️ cold-relevant</span>' +
+    '</div>';
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
 
     if (kit) {
@@ -1978,65 +2069,175 @@
     var name = cur.name;
     var ico = cur.icon || cat.icon;
     var layerLbl = _layerLabel(_activeCat, cur.layer);
-    var badges = [];
-    if (layerLbl) badges.push(layerLbl);
+    // The cell-hover dialog is the SAME dialog the Gear Pack shows on row
+    // hover (user request: "make this shareable") — shared body markup +
+    // styles from window.GearItemDetail. Tier badges use the pack's
+    // gp-badge classes (unified palette: MUST red, rec yellow, NOT IN CLOSET
+    // purple, any blue, cold cyan); the dh-tags row carries the layer label +
+    // the item's real tags (like the pack) or the Recommendation chip.
+    var badgeHtml = '';
+    var chips = [];
+    if (layerLbl) chips.push('<span class="dh-tag">' + _esc(layerLbl) + '</span>');
     if (isSug) {
-      badges.push(cur.must ? 'MUST — essential' : 'rec — suggested');
-      if (cur.cold) badges.push('❄️ cold-relevant');
+      badgeHtml += cur.must
+        ? '<span class="gp-badge gp-badge-must">MUST — essential</span>'
+        : '<span class="gp-badge gp-badge-rec">rec — suggested</span>';
+      // Suggestions are by definition not in the closet — first-class purple
+      // badge (same as the pack's missing rows).
+      badgeHtml += '<span class="gp-badge gp-badge-missing">NOT IN CLOSET</span>';
+      if (cur.cold) badgeHtml += '<span class="gp-badge gp-badge-cold">❄️ cold-relevant</span>';
+      chips.push('<span class="dh-tag">Recommendation</span>');
     } else {
-      if (cur.temp.indexOf('any') !== -1 || cur.act.indexOf('any') !== -1) badges.push(_anyLabel(cur));
-      if (cur.cold) badges.push('❄️ cold-relevant');
+      if (cur.temp.indexOf('any') !== -1 || cur.act.indexOf('any') !== -1) {
+        badgeHtml += '<span class="gp-badge gp-badge-any">' + _esc(_anyLabel(cur)) + '</span>';
+      }
+      if (cur.cold) badgeHtml += '<span class="gp-badge gp-badge-cold">❄️ cold-relevant</span>';
+      // Real item tags as dh-tag chips (same as the pack's popover); fall
+      // back to the layer chip already added.
+      var rawTags = cur.raw && cur.raw.tags;
+      if (rawTags) {
+        var tArr = Array.isArray(rawTags) ? rawTags : String(rawTags).split(/[,;]/);
+        for (var ti = 0; ti < tArr.length && ti < 4; ti++) {
+          var tVal = String(tArr[ti] || '').trim();
+          if (tVal) chips.push('<span class="dh-tag">' + _esc(tVal) + '</span>');
+        }
+      }
     }
-    var meta = [];
+    var tagsHtml = chips.join('');
+    var metaHtml = '';
     if (isSug) {
-      if (cur.wt) meta.push('<strong>' + _esc(cur.wt) + '</strong>');
-      meta.push('Not in your closet — add it to use it');
+      if (cur.wt) metaHtml += '<strong>' + _esc(cur.wt) + '</strong>';
+      // Purple NOT-IN-CLOSET marker — same signal the pack's missing rows
+      // carry, so the popover's missing status reads at a glance.
+      metaHtml += '<br><span class="gop-mcp-meta-missing">Not in your closet — add it to use it</span>';
     } else {
-      if (cur.wt) meta.push('<strong>' + _esc(cur.wt) + '</strong>');
-      if (cur.brand) meta.push('🏷️ ' + _esc(cur.brand));
-      if (cur.act) meta.push('· ' + _esc(_actLabels(cur)));
+      if (cur.wt) metaHtml += '<strong>' + _esc(cur.wt) + '</strong>';
+      if (cur.brand) metaHtml += ' &middot; &#127991;&#65039; ' + _esc(cur.brand);
+      var extra = [];
+      if (cur.act) extra.push(_actLabels(cur));
       if (cur.temp && cur.temp.indexOf('any') === -1) {
         var tNames = [];
         for (var i = 0; i < cur.temp.length; i++) {
           var tf = _tempByKey(cur.temp[i]);
           tNames.push(tf ? tf.label : cur.temp[i]);
         }
-        meta.push('· ' + _esc(tNames.join(' / ')));
+        extra.push(tNames.join(' / '));
       }
-      meta.push('In your closet');
+      if (extra.length) metaHtml += '<br>' + _esc(extra.join(' &middot; '));
+      metaHtml += '<br>In your closet';
     }
     // Swap is a Full Matrix power action — the compact/condensed view is a
     // glanceable packing surface and must NOT open the Swap Item dialog
-    // (user request). Edit/Remove stay available in both views.
+    // (user request). Edit/Remove stay available in both views. Buttons use
+    // the shared pack-style classes (dla/.swap/.edit/.unpin/.add) so the
+    // dialog looks identical; data-pop-action keeps the existing delegation.
     var actions = isSug
-      ? '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" data-pop-action="add">🛒 Add to Closet</button>'
+      ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add">🛒 Add to Closet</button>'
       : (_viewMode === 'table'
-          ? '<button type="button" class="gop-mcp-btn gop-mcp-btn--swap" data-pop-action="swap">🔄 Swap</button>'
+          ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-pop-action="swap">🔄 Swap</button>'
           : '') +
-        '<button type="button" class="gop-mcp-btn gop-mcp-btn--edit" data-pop-action="edit">✏️ Edit</button>' +
-        '<button type="button" class="gop-mcp-btn gop-mcp-btn--danger" data-pop-action="remove">✕ Remove</button>';
-    pop.innerHTML =
-      '<div class="gop-mcp-head">' +
-        '<span class="gop-mcp-title"><span class="gop-mcp-ico">' + ico + '</span><span class="gop-mcp-name">' + _esc(name) + '</span></span>' +
-        '<button type="button" class="gop-mcp-close" data-pop-action="close" aria-label="Close">✕</button>' +
-      '</div>' +
-      '<div class="gop-mcp-tags">' + _badgesHtml(badges) + '</div>' +
-      '<div class="gop-mcp-meta">' + meta.join(' ') + '</div>' +
-      '<div class="gop-mcp-actions">' + actions + '</div>';
+        '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ Edit</button>' +
+        '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove">✕ Remove</button>';
+    // Full Details opens the item's full Gear Item dialog — the pack's
+    // popover carries the same button; here it reuses the Edit flow.
+    var fullHtml = isSug ? '' : '<button type="button" class="dh-detail-btn" data-pop-action="full">&#128203; Full Details</button>';
+    var closeHtml = '<button type="button" class="dh-close gp-dp-close" data-pop-action="close" aria-label="Close">\u2715</button>';
+    var body = (typeof window !== 'undefined' && window.GearItemDetail && typeof window.GearItemDetail.render === 'function')
+      ? window.GearItemDetail.render({
+          name: name,
+          badgeHtml: badgeHtml,
+          closeHtml: closeHtml,
+          photoHtml: ico,
+          url: cur.raw ? (cur.raw.url || cur.raw.imgUrl || '') : '',
+          tagsHtml: tagsHtml,
+          metaHtml: metaHtml,
+          fullHtml: fullHtml,
+          actionsHtml: actions,
+        })
+      : // Fallback (shared module absent — test sandbox): compact summary.
+        '<div class="gop-mcp-head">' +
+          '<span class="gop-mcp-title"><span class="gop-mcp-ico">' + ico + '</span><span class="gop-mcp-name">' + _esc(name) + '</span></span>' +
+          closeHtml +
+        '</div>' +
+        '<div class="gop-mcp-tags">' + badgeHtml + '</div>' +
+        '<div class="gop-mcp-meta">' + metaHtml.replace(/<br>/g, ' ') + '</div>' +
+        (fullHtml ? '<div class="gop-mcp-full">' + fullHtml + '</div>' : '') +
+        '<div class="gop-mcp-actions">' + actions + '</div>';
+    pop.innerHTML = body;
     _chipPopBind(pop);
-  }
-
-  function _badgesHtml(badges) {
-    var html = '';
-    for (var i = 0; i < badges.length; i++) html += '<span class="gop-mcp-tag">' + badges[i] + '</span>';
-    return html;
   }
 
   // ═══ Swap Item dialog — modal overlay with closet alternatives ══════════
   // Mirrors the Gear Pack's swap drawer (the rules-based Logic Tuner is
   // retired): picking an alternative exchanges the two items' rated
   // conditions — single source of truth, the items themselves.
-  var _swapDialogCur = null;
+  // Closet-swap hook for the Logic Tuner modal (the tuner's own Save writes
+  // legacy gear-logic overrides, which the closet-derived matrix ignores).
+  // When the tuner is opened from this panel it calls this hook on Save,
+  // which swaps the two closet items' rated conditions (bestForTemp /
+  // bestForActivity) — the same effect the old swap dialog had, inside the
+  // tuner's richer UI. Exposed on window because the tuner modal lives in
+  // the shell scope, outside this module.
+  function _gopTunerSwap(currentName, selectedName) {
+    if (!currentName || !selectedName || currentName === selectedName) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Pick a different item to swap in.', 'warning');
+      }
+      return;
+    }
+    var findByName = function (name) {
+      for (var c = 0; c < CATS[_activeCat].items.length; c++) {
+        var it = CATS[_activeCat].items[c];
+        if ((it.name || it.raw && (it.raw.name || it.raw.item)) === name) return it;
+      }
+      return null;
+    };
+    var cur = findByName(currentName);
+    var src = findByName(selectedName);
+    if (!cur || !cur.raw || !src || !src.raw) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Could not find both items in your Gear Closet.', 'error');
+      }
+      return;
+    }
+    _swapBestFor(cur, src);
+  }
+
+  function _openTunerSwap(cur) {
+    var layerLbl = _layerLabel(_activeCat, cur.layer) || cur.layer || 'item';
+    var range = '';
+    if (cur.temp && cur.temp.length) {
+      var names = [];
+      for (var ti = 0; ti < cur.temp.length; ti++) {
+        var tb = _tempByKey(cur.temp[ti]);
+        names.push(tb ? tb.label : cur.temp[ti]);
+      }
+      range = names.join(' / ');
+    } else if (_simTemp != null) {
+      range = Math.round(_simTemp) + '°C';
+    }
+    // Bridge to the shell-scoped Logic Tuner modal (legacy component, kept
+    // for its swap/add UI). The tuner Save routes through __gopTunerSwap so
+    // it persists to the CLOSET, not the retired rule overrides.
+    try { window.__gopTunerSwap = _gopTunerSwap; } catch (_) { }
+    try { window.__gopTunerClosetMode = true; } catch (_) { }
+    var openFn = null;
+    try {
+      openFn = (window !== window.parent && window.parent && window.parent.openLogicTunerModal)
+        ? window.parent.openLogicTunerModal
+        : window.openLogicTunerModal;
+    } catch (_) { openFn = window.openLogicTunerModal; }
+    if (typeof openFn === 'function') {
+      openFn('closet', layerLbl, cur.name, {}, range, 'clothing', null, false);
+    } else if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Logic Tuner unavailable in this view.', 'error');
+    }
+  }
+  // Assign dialog target: picks gear for an EMPTY cell — closet items +
+  // suggestions for the layer; picking assigns (or creates) instead of
+  // swapping. The old swap-item dialog is retired (user request: Swap now
+  // opens the Logic Tuner modal in closet mode via _openTunerSwap).
+  var _swapAssignCtx = null;
 
   function _ensureSwapDialog(slot) {
     if (!slot || typeof document === 'undefined') return;
@@ -2046,12 +2247,12 @@
     else ov.className = 'gop-swap-overlay';
     ov.setAttribute('hidden', '');
     ov.innerHTML =
-      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="Swap item alternative">' +
+      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="Assign gear">' +
         '<div class="gop-swap-head">' +
-          '<span class="gop-swap-title"><span class="gop-swap-ico" aria-hidden="true">🔄</span>Swap Item Alternative</span>' +
+          '<span class="gop-swap-title" data-gop-swap-title=""><span class="gop-swap-ico" aria-hidden="true">➕</span>Assign Gear</span>' +
           '<button type="button" class="gop-swap-close" data-gop-swap-close="" aria-label="Close" title="Close">✕</button>' +
         '</div>' +
-        '<div class="gop-swap-source">Replace <strong data-gop-swap-source="">&mdash;</strong> with another <span data-gop-swap-layer="">layer</span> item — it swaps their rated conditions.</div>' +
+        '<div class="gop-swap-source">Pick gear for <strong data-gop-swap-source="">&mdash;</strong> <span data-gop-swap-layer="">layer</span></div>' +
         '<div class="gop-swap-options" data-gop-swap-options=""></div>' +
       '</div>';
     // Bind the STATIC close/backdrop handlers exactly once, here at creation:
@@ -2076,19 +2277,25 @@
     slot.appendChild(ov);
   }
 
-  function _openSwapDialog(cur) {
+  // Empty-cell assign flow: the header reads "Assign gear…", the source line
+  // shows the cell's band × activity × layer, and picking a closet item
+  // ASSIGNS it to that cell (merges the band × activity into its ratings).
+  function _openAssignDialog(ctx) {
     var slot = _mountedSlot;
-    if (!slot || !cur || !cur.raw) return;
+    if (!slot || !ctx) return;
+    _swapAssignCtx = ctx;
     var ov = slot.querySelector ? slot.querySelector('.gop-swap-overlay') : null;
     if (!ov) { _ensureSwapDialog(slot); ov = slot.querySelector ? slot.querySelector('.gop-swap-overlay') : null; }
     if (!ov) return;
-    _swapDialogCur = cur;
+    var titleEl = ov.querySelector('[data-gop-swap-title]');
+    if (titleEl) titleEl.innerHTML = '<span class="gop-swap-ico" aria-hidden="true">➕</span>Assign gear&hellip;';
     var srcEl = ov.querySelector('[data-gop-swap-source]');
-    if (srcEl) srcEl.textContent = cur.name;
+    var tempLbl = _tempByKey(ctx.tempKey);
+    if (srcEl) srcEl.textContent = 'Pick gear for ' + (tempLbl ? tempLbl.label : ctx.tempKey) + ' · ' + _actDisplay(ctx.actKey);
     var layerEl = ov.querySelector('[data-gop-swap-layer]');
-    if (layerEl) layerEl.textContent = _layerLabel(_activeCat, cur.layer) || 'layer';
+    if (layerEl) layerEl.textContent = _layerLabel(_activeCat, ctx.layer) || ctx.layer;
     ov.removeAttribute('hidden');
-    _renderSwapOptions(ov, cur);
+    _renderSwapOptions(ov, { layer: ctx.layer, id: -1, name: '—' });
     try {
       var closeBtn = ov.querySelector('.gop-swap-close');
       if (closeBtn && closeBtn.focus) closeBtn.focus();
@@ -2112,8 +2319,12 @@
         '<span class="gop-c-ico">' + (cands[c].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(cands[c].name) + '</span><span class="gop-c-wt">' + _esc(cands[c].wt) + '</span></button>';
     }
     for (var s2 = 0; s2 < sugArr.length; s2++) {
+      // Suggestions are by definition NOT in the closet — carry the purple
+      // NOT-IN-CLOSET badge next to the must/rec badge (user request),
+      // mirroring the chip popover.
       list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-gop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
         '<span class="gop-c-badge ' + (sugArr[s2].must ? 'gop-b-must' : 'gop-b-rec') + '">' + (sugArr[s2].must ? 'MUST' : 'rec') + '</span>' +
+        '<span class="gop-c-badge gop-b-missing">NOT IN CLOSET</span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
     if (!list) list = '<span class="gop-compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
@@ -2131,10 +2342,10 @@
       (function (btn) {
         btn.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
-          var cur = _swapDialogCur;
+          var ctx = _swapAssignCtx;
           var src = _findMappedById(Number(btn.getAttribute('data-gop-swap-id')));
           _closeSwapDialog();
-          if (cur && cur.raw && src) _swapBestFor(cur, src);
+          if (ctx && src) _assignItemToCell(src, ctx.tempKey, ctx.actKey);
         });
       })(opts[j]);
     }
@@ -2143,20 +2354,23 @@
       (function (btn) {
         btn.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
-          var cur = _swapDialogCur;
+          var ctx = _swapAssignCtx;
           var sname = btn.getAttribute('data-gop-swap-sug');
           var sug = null;
           var sugs = SUGGEST[_activeCat] || [];
           for (var i = 0; i < sugs.length; i++) if (sugs[i].name === sname) { sug = sugs[i]; break; }
           _closeSwapDialog();
-          if (cur && cur.raw && sug) _openNewItemFlow(_activeCat, sug.temp[0] || 'gt18', sug.act[0] || 'hiking', sug.layer, _suggestPrefill(sug));
+          if (sug && ctx) {
+            // Empty-cell suggestion: create prefilled with the CELL context
+            // (band × activity × layer) + the suggestion's name/weight span.
+            _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer, _suggestPrefill(sug));
+          }
         });
       })(sugOpts[k]);
     }
   }
 
   function _closeSwapDialog() {
-    _swapDialogCur = null;
     if (!_mountedSlot || !_mountedSlot.querySelector) return;
     var ov = _mountedSlot.querySelector('.gop-swap-overlay');
     if (ov) ov.setAttribute('hidden', '');
@@ -2212,16 +2426,19 @@
       // Swap is gated to the Full Matrix (table) view — the compact view
       // never renders the button, so a stale click can't open the dialog.
       if (_viewMode !== 'table') { _chipPopClose(); return; }
-      // Open the Swap Item dialog (modal overlay) — the inline popover list
-      // is gone; the dialog mirrors the Gear Pack's swap drawer.
+      // Open the Logic Tuner modal in closet-swap mode (user request: the
+      // tune gear dialog replaces the old swap dialog; its Save swaps the
+      // rated conditions in the CLOSET via __gopTunerSwap).
       var curS = _chipPopFind();
       _chipPopClose();
-      if (curS && curS.raw) _openSwapDialog(curS);
+      if (curS && curS.raw) _openTunerSwap(curS);
       return;
     }
-    if (a === 'edit') {
+    if (a === 'edit' || a === 'full') {
       // Open the full Gear Item dialog in edit mode (the same modal as
       // Create New Gear Item, prefilled + saving back to the same item).
+      // 'full' is the popover's Full Details button — same dialog, matching
+      // the Gear Pack's Full Details behavior.
       var curE = _chipPopFind();
       _chipPopClose();
       if (curE && curE.raw) _openEditItemModal(curE.raw);
@@ -2246,79 +2463,13 @@
   function _ensureChipPop(slot) {
     if (!slot || typeof document === 'undefined') return;
     var pop = document.createElement('div');
-    if (typeof pop.classList.add === 'function') pop.classList.add('gop-chip-pop');
-    else pop.className = 'gop-chip-pop';
+    // gid-pop scopes the SHARED detail-popover styles (GearItemDetail.css())
+    // — the same dialog the Gear Pack shows on row hover.
+    if (typeof pop.classList.add === 'function') { pop.classList.add('gop-chip-pop'); pop.classList.add('gid-pop'); }
+    else pop.className = 'gop-chip-pop gid-pop';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', 'Item options');
     slot.appendChild(pop);
-  }
-
-  function _detachPicker() {
-    if (_openPickerEl && _openPickerEl.parentElement) {
-      var par = _openPickerEl.parentElement;
-      if (typeof par.removeChild === 'function') {
-        try { par.removeChild(_openPickerEl); } catch (_) { }
-      } else if (Array.isArray(par.children)) {
-        var i = par.children.indexOf(_openPickerEl);
-        if (i >= 0) par.children.splice(i, 1);
-      }
-    }
-    _openPickerEl = null;
-  }
-
-  function _openMatrixPicker(container, idx) {
-    var ctx = _matrixCtx[idx];
-    if (!ctx) return;
-    var cell = container.querySelector('[data-gop-cell="' + ctx.cellKey + '"]');
-    if (!cell) return;
-    _detachPicker();
-    var pk = document.createElement('div');
-    if (typeof pk.classList.add === 'function') pk.classList.add('gop-matrix-picker');
-    else pk.className = 'gop-matrix-picker';
-    pk.innerHTML = '<span class="gop-compact-pick-title">Assign gear…</span>' + _matrixPickOptionsHtml(idx);
-    cell.appendChild(pk);
-    _openPickerEl = pk;
-    var picks = pk.querySelectorAll('[data-m-pick]');
-    for (var i = 0; i < picks.length; i++) {
-      (function (p) {
-        p.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          _onMatrixPick(container, p, idx);
-        });
-      })(picks[i]);
-    }
-    var creates = pk.querySelectorAll('[data-m-create]');
-    for (var c = 0; c < creates.length; c++) {
-      (function (p) {
-        p.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          var ctxC = _matrixCtx[idx];
-          _detachPicker();
-          if (ctxC) _openNewItemFlow(_activeCat, ctxC.tempKey, ctxC.actKey, ctxC.layer);
-        });
-      })(creates[c]);
-    }
-  }
-
-  function _onMatrixPick(container, btn, idx) {
-    var ctx = _matrixCtx[idx];
-    if (!ctx) return;
-    var id = btn.getAttribute('data-m-id');
-    if (id) {
-      var mapped = _findMappedById(Number(id));
-      if (mapped) _assignItemToCell(mapped, ctx.tempKey, ctx.actKey);
-    } else {
-      var sname = btn.getAttribute('data-m-sug');
-      if (sname) {
-        var sugs = SUGGEST[_activeCat] || [];
-        for (var i = 0; i < sugs.length; i++) {
-          if (sugs[i].name === sname) { _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer); break; }
-        }
-      }
-    }
-    _detachPicker();
   }
 
   function _bindEvents(container, props) {
@@ -2457,34 +2608,6 @@
             _softRefreshAll();
           });
         })(modeBtns[mb]);
-      }
-      // Row Sort (Full Matrix): temperature band order + activity order
-      // within each band. Re-render applies the new order; the choice
-      // persists with the rest of the panel state.
-      var sortTempBtns = ovPop.querySelectorAll('[data-sort-temp]');
-      for (var stb = 0; stb < sortTempBtns.length; stb++) {
-        (function (btn) {
-          btn.addEventListener('click', function () {
-            _sortTempDir = btn.getAttribute('data-sort-temp') === 'desc' ? 'desc' : 'asc';
-            _saveState();
-            ovPop.setAttribute('hidden', '');
-            ovBtn.setAttribute('aria-expanded', 'false');
-            _softRefreshAll();
-          });
-        })(sortTempBtns[stb]);
-      }
-      var sortActBtns = ovPop.querySelectorAll('[data-sort-act]');
-      for (var sab = 0; sab < sortActBtns.length; sab++) {
-        (function (btn) {
-          btn.addEventListener('click', function () {
-            var v = btn.getAttribute('data-sort-act');
-            _sortActDir = (v === 'asc' || v === 'desc') ? v : 'order';
-            _saveState();
-            ovPop.setAttribute('hidden', '');
-            ovBtn.setAttribute('aria-expanded', 'false');
-            _softRefreshAll();
-          });
-        })(sortActBtns[sab]);
       }
       var simToggleBtn = ovPop.querySelector('#gop-sim-toggle');
       if (simToggleBtn) {
@@ -2658,7 +2781,14 @@
           if (deltaVal) deltaVal.textContent = 'Add ' + found.name + ' (' + found.wt + ') for ' + matchedTemp.label;
         }
         if (found) {
-          _openNewItemFlow('Clothing', matchedTemp.key, targetAct, found.layer);
+          // Pass the suggestion itself so the create dialog prefills the
+          // name + typical weight too, not just category/subcategory/band.
+          _openNewItemFlow('Clothing', matchedTemp.key, targetAct, found.layer, {
+            name: found.name,
+            weight: found.wt,
+            bestForTemp: found.temp.join(';'),
+            bestForActivity: found.act.join(';')
+          });
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('⚡ Auto-optimized layering kit for ' + _simTemp + '°C ' + _simWeather + '!');
           }
@@ -2670,28 +2800,20 @@
 
     var openAnatomyBtn = container.querySelector('#btn-open-sim-anatomy');
     var anatomyModal = container.querySelector('#anatomy-modal');
-    var closeAnatomyBtn = container.querySelector('#btn-close-anatomy-modal');
-    var doneAnatomyBtn = container.querySelector('#btn-done-anatomy-modal');
 
     function openAnatomy(tempK, actK) {
       if (tempK) _anatomyTemp = tempK;
       if (actK) _anatomyAct = actK;
+      // Render the card for the requested band/activity BEFORE showing it
+      // (the modal is built with the default band at panel render) — an
+      // in-place card swap keeps the overlay mounted, so no flicker.
+      _refreshAnatomyModal();
       if (anatomyModal) anatomyModal.removeAttribute('hidden');
     }
     if (openAnatomyBtn) {
       // From the simulator drawer, preview the LIVE sim band + activity.
       openAnatomyBtn.addEventListener('click', function () {
         openAnatomy(_bandForTemp(_simTemp), _activeAct === 'all' ? 'hiking' : _activeAct);
-      });
-    }
-    if (closeAnatomyBtn) {
-      closeAnatomyBtn.addEventListener('click', function () {
-        if (anatomyModal) anatomyModal.setAttribute('hidden', '');
-      });
-    }
-    if (doneAnatomyBtn) {
-      doneAnatomyBtn.addEventListener('click', function () {
-        if (anatomyModal) anatomyModal.setAttribute('hidden', '');
       });
     }
 
@@ -2706,17 +2828,40 @@
       })(rowPrevs[rp]);
     }
 
-    var bandBtns = container.querySelectorAll('[data-anatomy-band]');
-    for (var bb = 0; bb < bandBtns.length; bb++) {
+    // Row Sort lives on the matrix HEADERS (Full Matrix only): the
+    // Temperature header toggles coldest-first ⇄ warmest-first, the Activity
+    // header cycles canonical order → A–Z → Z–A. The ⋯ overflow's Row Sort
+    // section is gone — the header buttons ARE the control (user request).
+    var thSortTemps = container.querySelectorAll('[data-sort-temp="1"]');
+    for (var tst = 0; tst < thSortTemps.length; tst++) {
       (function (btn) {
-        btn.addEventListener('click', function () {
-          _anatomyTemp = btn.getAttribute('data-anatomy-band');
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _sortTempDir = _sortTempDir === 'asc' ? 'desc' : 'asc';
+          _saveState();
           _softRefreshAll();
-          var m = container.querySelector('#anatomy-modal');
-          if (m) m.removeAttribute('hidden');
         });
-      })(bandBtns[bb]);
+      })(thSortTemps[tst]);
     }
+    var thSortActs = container.querySelectorAll('[data-sort-act="1"]');
+    for (var tsa = 0; tsa < thSortActs.length; tsa++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _sortActDir = _sortActDir === 'order' ? 'asc' : (_sortActDir === 'asc' ? 'desc' : 'order');
+          _saveState();
+          _softRefreshAll();
+        });
+      })(thSortActs[tsa]);
+    }
+
+    // Anatomy modal internal controls (close / done / band chips). Shared by
+    // the initial render and _refreshAnatomyModal — band switching re-creates
+    // the card, so its buttons must be re-bound there (user report: switching
+    // bands rebuilt the whole panel and the dialog flickered).
+    if (anatomyModal) _bindAnatomyModal(anatomyModal);
 
     var openPackBtn = container.querySelector('#btn-open-sim-pack');
     var packModal = container.querySelector('#pack-summary-modal');
@@ -2790,7 +2935,10 @@
         btn.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
-          _openMatrixPicker(container, Number(btn.getAttribute('data-m-add')));
+          // The + button opens the swap-style dialog in assign mode (user
+          // report: show the Swap gear dialog instead of the inline picker).
+          var ctx = _matrixCtx[Number(btn.getAttribute('data-m-add'))];
+          _openAssignDialog(ctx);
         });
       })(addBtns[ai]);
     }
@@ -2923,7 +3071,6 @@
     if (!_mountedSlot) return;
     var slot = _mountedSlot;
     _chipPopClose();
-    _detachPicker();
     slot.innerHTML = _buildHtml(window.__gopProps || {});
     _ensureChipPop(slot);
     _ensureSwapDialog(slot);

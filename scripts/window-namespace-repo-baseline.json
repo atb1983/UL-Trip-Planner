@@ -150,6 +150,9 @@
     "src/components/DurationSelection.html": [
       "globalRenderDurationOptions"
     ],
+    "src/components/GearItemDetail.mjs": [
+      "GearItemDetail"
+    ],
     "src/components/FavouritesPanel.html": [
       "globalOpenFavouritesPanelInline"
     ],

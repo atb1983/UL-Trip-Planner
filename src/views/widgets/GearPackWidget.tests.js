@@ -55,6 +55,11 @@ const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'),
 // injected alongside the taxonomy so `window.GearKit` resolves to the REAL
 // module (the production shell imports it in the module block).
 const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+// Shared gear-item detail popover (GearItemDetail.mjs) — the row-hover
+// dialog the widget renders (the SAME dialog the Gear Optimizer shows on
+// cell hover; the production shell includes it in the module block).
+const GID_DIR = path.join(__dirname, '..', '..', 'components');
+const gidSrc = fs.readFileSync(path.join(GID_DIR, 'GearItemDetail.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + the single card click handler. The real
  *  widget queries `.at-card` for wiring and fires one delegated handler. */
@@ -81,6 +86,58 @@ function buildMockSlot() {
     closest() { return null; },
   };
   return slot;
+}
+
+// Gear Picker (V3 mockup parity) swap-drawer mock: mirrors the drawer's
+// querySelector API so tests can drive open → pick row → Replace.
+function buildSwapOverlayMock() {
+  const tbody = { _html: '', get innerHTML() { return this._html; }, set innerHTML(v) { this._html = String(v); } };
+  const applyBtn = { disabled: true, getAttribute() { return null; } };
+  const searchInp = {
+    value: '',
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    focus() { this._focused = true; },
+  };
+  const mk = () => ({ textContent: '', innerHTML: '', className: '', hidden: false, disabled: false });
+  // Stable element references: the widget mutates the SAME node the test
+  // inspects (apply disabled state, selected-card meta text, chip toggles).
+  const selMeta = mk();
+  const selCard = mk();
+  const selVal = mk();
+  const selIco = mk();
+  const deltaBadge = mk();
+  const deltaVal = mk();
+  const chipSub = mk();
+  const chipCat = mk();
+  const chipPacked = mk();
+  const sortBtns = [
+    { getAttribute: () => 'name', querySelector: () => mk() },
+    { getAttribute: () => 'category', querySelector: () => mk() },
+    { getAttribute: () => 'weight', querySelector: () => mk() },
+    { getAttribute: () => 'delta', querySelector: () => mk() },
+  ];
+  const overlay = {
+    _searchInp: searchInp,
+    hidden: true,
+    querySelector(sel) {
+      const map = {
+        '[data-gp-cur-val]': mk(), '[data-gp-cur-ico]': mk(), '[data-gp-cur-meta]': mk(),
+        '[data-gp-sel-val]': selVal, '[data-gp-sel-meta]': selMeta, '[data-gp-sel-ico]': selIco,
+        '[data-gp-sel-card]': selCard, '[data-gp-delta-badge]': deltaBadge, '[data-gp-delta-val]': deltaVal,
+        '[data-gp-apply]': applyBtn, '[data-gp-context-pill]': mk(), '[data-gp-search]': searchInp,
+        '[data-gp-clear]': mk(), '[data-gp-chip-sub]': chipSub, '[data-gp-chip-cat]': chipCat,
+        '[data-gp-chip-packed]': chipPacked, '[data-gp-tbody]': tbody, '[data-gp-empty]': mk(),
+        '[data-gp-swap-close]': mk(),
+      };
+      return map[sel] || null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-gp-sort]') return sortBtns;
+      return [];
+    },
+  };
+  return { overlay, tbody, applyBtn, searchInp };
 }
 
 function buildSandbox(opts) {
@@ -120,6 +177,10 @@ function buildSandbox(opts) {
   // production module-block imports).
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* gear-kit is best-effort in tests */ }
+  // Inject the SHARED gear-item detail popover (GearItemDetail.mjs) — the
+  // row-hover dialog the widget renders (same dialog the Gear Optimizer
+  // shows on cell hover; mirrors the production module-block include).
+  try { vm.runInContext(stripEsm(gidSrc), sb); } catch (e) { /* detail popover is best-effort in tests */ }
   return { sandbox: sb, finishCalls: finishCalls, storage: storage };
 }
 
@@ -148,17 +209,36 @@ async function runTests() {
       'name row does not wrap badges to a second line');
     t.assert(/\.gp-ra \{[^}]*margin:0/.test(mjsSrc),
       'row action buttons neutralize the legacy button margin (vertically centered)');
-    // Detail popover buttons + close: same legacy `button { margin-top:
-    // 25px }` leak would push them down inside the popover (AGENTS.md §5.2).
-    t.assert(/\.dh-close, \.gp-detail-pop \.dh-close \{[^}]*margin:0/.test(mjsSrc),
-      'detail close button neutralizes the legacy button margin');
-    t.assert(/\.dla button \{[^}]*margin:0/.test(mjsSrc),
-      'detail action buttons (swap/edit/remove) neutralize the legacy button margin');
-    // Forecast fold header: styled row (no bare unstyled div) + chevron removed.
-    t.assert(/\.gp-fc-head \{[^}]*background:rgba\(0,0,0,0\.22\)/.test(mjsSrc),
-      'forecast fold header carries real styling');
-    t.assert(/\.gp-fc-closed \.gp-fc-body \{[^}]*display:none/.test(mjsSrc),
-      'collapsed forecast hides the pills');
+    // Detail popover buttons + close: the SHARED dialog styles live in
+    // src/components/GearItemDetail.mjs (same dialog the Gear Optimizer shows
+    // on cell hover — user request). The pack must consume the shared css()
+    // (not carry a second copy), and the shared module must neutralize the
+    // legacy `button { margin-top:25px }` leak (AGENTS.md §5.2).
+    t.assert(/GearItemDetail\.css\(\)/.test(mjsSrc),
+      'pack appends the SHARED detail-popover css (no second copy)');
+    t.assert(/\.gid-pop \.dh-close \{[^}]*margin:0/.test(gidSrc),
+      'shared detail close button neutralizes the legacy button margin');
+    t.assert(/\.gid-pop \.dla button \{[^}]*margin:0/.test(gidSrc),
+      'shared detail action buttons (swap/edit/remove) neutralize the legacy button margin');
+    // Pack summary close button — canonical close treatment (bordered
+    // centered ✕ like .gp-close/.dh-close) + margin:0/padding:0 to defeat
+    // the legacy `button { margin-top:25px; width:100%; padding:20px }`
+    // leak (user: summary ✕ was pushed down and not canonical).
+    t.assert(/\.gp-sm-header \.gp-sd-close \{[^}]*margin:0/.test(mjsSrc),
+      'summary close neutralizes the legacy button margin');
+    t.assert(/\.gp-sm-header \.gp-sd-close \{[^}]*display:flex/.test(mjsSrc) && /\u2715|\.gp-sm-header \.gp-sd-close[^}]*width:30px/.test(mjsSrc),
+      'summary close is the canonical centered square ✕');
+    // Forecast strip is ALWAYS visible (the collapsible 'Forecast Window'
+    // header was removed on user request) — no fold state, toggle, or
+    // collapse styling remains anywhere in the widget.
+    t.assert(!/gp-fc-head/.test(mjsSrc),
+      'forecast fold header fully removed from markup + CSS');
+    t.assert(!/gp-fc-toggle/.test(mjsSrc),
+      'forecast toggle handler removed');
+    t.assert(!/_gpFoldState/.test(mjsSrc),
+      'forecast fold state removed');
+    t.assert(!/gp-fc-closed/.test(mjsSrc),
+      'forecast collapse styling removed');
     t.assert(!/gp-fc-chevron/.test(mjsSrc),
       'forecast fold chevron removed from the markup');
     // Strategy menu action rows (Gear Closet / Gear Optimizer) share the
@@ -193,56 +273,71 @@ async function runTests() {
       'renders forecast pills strip');
   });
 
-  await tester.group('forecast section is collapsible/expandable', (t) => {
+  await tester.group('forecast strip is always visible (no collapsible header)', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Collapsible wrapper + header with the pills inside (expanded default).
-    t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') !== -1,
-      'forecast renders inside a collapsible wrapper');
-    t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle="1"') !== -1,
-      'forecast header is the toggle');
-    t.assert(slot._innerHTML.indexOf('gp-fc-summary') !== -1,
-      'collapsed summary line rendered in the header');
-    t.assert(/aria-expanded="true"/.test(slot._innerHTML),
-      'expanded by default (aria-expanded=true)');
+    // Pills render unconditionally — no wrapper, no toggle, no aria-expanded.
     t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
-      'forecast pills still rendered inside the wrapper');
+      'forecast pills strip rendered');
+    t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') === -1,
+      'no collapsible wrapper around the forecast');
+    t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle') === -1,
+      'no toggle header rendered');
+    t.assert(slot._innerHTML.indexOf('gp-fc-summary') === -1,
+      'no collapsed summary line rendered');
+    t.assert(!/aria-expanded="false"/.test(slot._innerHTML),
+      'forecast is never rendered collapsed');
+  });
 
-    // Click the header → collapses (gp-fc-closed + aria-expanded=false).
-    const wrap = {
-      _klass: '',
-      classList: {
-        contains(c) { return wrap._klass.split(/\s+/).indexOf(c) !== -1; },
-        toggle(c, force) {
-          const has = wrap.classList.contains(c);
-          const on = force === undefined ? !has : !!force;
-          wrap._klass = on ? (wrap._klass + ' ' + c).trim() : wrap._klass.split(/\s+/).filter((k) => k !== c).join(' ');
-          return on;
-        },
-      },
-    };
-    const toggleEl = {
-      _expanded: 'true',
-      setAttribute(a, v) { if (a === 'aria-expanded') toggleEl._expanded = v; },
-      closest(sel) { return sel === '[data-gp-fc]' ? wrap : null; },
-    };
-    slot._card.fire('click', {
-      target: { closest(sel) { return sel === '[data-gp-fc-toggle]' ? toggleEl : null; } },
+  await tester.group('forecast pills grade icons + colors (canonical GearKit temps + local severity tiers)', (t) => {
+    // Draft with varied conditions: Max 21°C → gt18 band (🔥 #fb923c),
+    // Min 1°C → range0_2 (🧊 #d8b4fe), wind 38 km/h → strong (amber
+    // #fcd34d), precip 65% → rain (strong blue #60a5fa), sky Rainy → 🌧
+    // (blue #93c5fd). The temp band colors MUST come from the canonical
+    // GearKit TEMPS (single source of truth with the optimizer matrix).
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 21, tempLow: 1, windMax: 38, precipChance: 65, weatherCondition: 'Rainy' }) },
     });
-    t.assert(wrap.classList.contains('gp-fc-closed'),
-      'clicking the header collapses the forecast');
-    t.assert(toggleEl._expanded === 'false',
-      'aria-expanded flips to false when collapsed');
-
-    // Re-mount preserves the fold (module-scope state, no storage key).
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(slot._innerHTML.indexOf('gp-fc-closed') !== -1,
-      'collapse state survives re-mount');
-    t.assert(/aria-expanded="false"/.test(slot._innerHTML),
-      're-render keeps aria-expanded=false');
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('background:rgba(251,146,60,0.1)') !== -1 && html.indexOf('color:#fb923c') !== -1,
+      'max temp grades with the canonical gt18 band color (#fb923c — GearKit TEMPS)');
+    t.assert(html.indexOf('background:rgba(216,180,254,0.1)') !== -1 && html.indexOf('color:#d8b4fe') !== -1,
+      'min temp grades with the canonical range0_2 band color (#d8b4fe — GearKit TEMPS)');
+    t.assert(html.indexOf('#fcd34d') !== -1 && /&#128168;/.test(html),
+      'wind 38 km/h grades amber (strong tier) with the 💨 icon');
+    t.assert(html.indexOf('#60a5fa') !== -1 && /&#127783;/.test(html),
+      'precip 65% grades strong blue with the 🌧 icon');
+    t.assert(html.indexOf('#93c5fd') !== -1 && /&#127783;/.test(html),
+      'rainy sky grades blue with the 🌧 icon');
+    t.assert(html.indexOf('gp-fc-ico') !== -1,
+      'every pill renders an icon row');
+    t.assert(html.indexOf('Max Temp') !== -1 && html.indexOf('Min Temp') !== -1 && html.indexOf('Wind') !== -1 && html.indexOf('Precip') !== -1 && html.indexOf('Sky') !== -1,
+      'all five pill labels render');
+
+    // Neutral tier: calm wind (10 km/h), dry (10%), cloudy → NO severity
+    // grade on those pills (no inline color / tint), while the temp pills
+    // still grade from their bands.
+    const sbN = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 15, tempLow: 5, windMax: 10, precipChance: 10, weatherCondition: 'Cloudy' }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbN.sandbox);
+    const slotN = buildMockSlot();
+    sbN.sandbox.window.mountGearPackWidget(slotN);
+    const htmlN = slotN._innerHTML;
+    // Scope to the strip: the same amber hex legitimately appears in the
+    // card's consumable-role chips, so assert against the strip region only.
+    const stripN = htmlN.substring(htmlN.indexOf('gp-fc-strip'), htmlN.indexOf('gp-fc-strip') + 1400);
+    t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#60a5fa') === -1 && stripN.indexOf('#93c5fd') === -1,
+      'calm/dry/cloudy pills stay neutral (no severity tint or value color)');
+    t.assert(stripN.indexOf('#5eead4') !== -1 && stripN.indexOf('#c4b5fd') !== -1,
+      'neutral-tier temps still grade from their GearKit bands (15°C teal, 5°C indigo)');
   });
 
   await tester.group('weather banner has canonical collapsible toggle (right-position chevron)', (t) => {
@@ -589,6 +684,42 @@ async function runTests() {
       'does NOT show missing badges when user has all essential clothing in closet');
   });
 
+  await tester.group('Manual mode hides NOT-IN-CLOSET / recommended rows (optimizer parity)', (t) => {
+    // Same sparse closet as the detection test above — but with the pack
+    // strategy forced to MANUAL. The Gear Optimizer's manual mode shows only
+    // closet gear (no suggestion chips), so the pack must not inject the
+    // missing-recommendation rows either (user request: "we don't do that on
+    // the gear optimizer — we need to show the same!").
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const sbManual = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'manual' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbManual.sandbox);
+    const slotManual = buildMockSlot();
+    sbManual.sandbox.window.mountGearPackWidget(slotManual);
+    t.assert(slotManual._innerHTML.indexOf('NOT IN CLOSET') === -1,
+      'manual mode: no NOT IN CLOSET badge rows');
+    t.assert(slotManual._innerHTML.indexOf('data-gp-missing=') === -1 && slotManual._innerHTML.indexOf('gp-item-missing') === -1,
+      'manual mode: no missing-recommendation rows at all');
+    t.assert(slotManual._innerHTML.indexOf('gp-badge-must') === -1 && slotManual._innerHTML.indexOf('MUST') === -1,
+      'manual mode: no MUST recommendation badges either');
+    t.assert(slotManual._innerHTML.indexOf('Puffy Jacket') !== -1 && slotManual._innerHTML.indexOf('Rain Shell') !== -1,
+      'manual mode: owned closet gear still renders');
+
+    // Same closet, default strategy (recommended) → the rows DO appear
+    // (contrast — recommended keeps the suggestions).
+    const sbRec = buildSandbox({ gear: gear });
+    vm.runInContext(stripEsm(mjsSrc), sbRec.sandbox);
+    const slotRec = buildMockSlot();
+    sbRec.sandbox.window.mountGearPackWidget(slotRec);
+    t.assert(slotRec._innerHTML.indexOf('NOT IN CLOSET') !== -1,
+      'recommended mode: NOT IN CLOSET rows still render (contrast)');
+  });
+
   await tester.group('Quick-add with emoji-suffixed category renders after add (filter regression)', (t) => {
     // User report: adding an item via the quick-add search showed nothing —
     // closet/dialog items carry emoji-suffixed categories ('Clothing 🧥'), and
@@ -655,6 +786,12 @@ async function runTests() {
   });
 
   await tester.group('Swap from a missing recommendation replaces it with a closet alternative', (t) => {
+    // The pack unions the owned closet into the trip list, so an owned
+    // active-layer item (Sun Hoody) now satisfies the baselayer requirement
+    // — no duplicate recommendation. A cold trip's GLOVES layer is still
+    // uncovered (the closet has no gloves), so the 'Thermal Gloves / Wind
+    // Mitts' missing row renders and is the swap source; Sun Hoody (same
+    // Clothing category) is the offered alternative.
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
@@ -662,44 +799,42 @@ async function runTests() {
           { name: 'Sun Hoody', category: 'Clothing 🧥', weight: 180 },
           { name: 'Trekking poles', category: 'Essentials', weight: 420 },
         ]),
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2}',
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
-    const overlay = {
-      hidden: true,
-      querySelector: function (sel) {
-        if (sel === '[data-gp-swap-source]') return { textContent: '' };
-        if (sel === '[data-gp-swap-options]') return optBox;
-        return null;
-      },
-    };
+    const { overlay, tbody } = buildSwapOverlayMock();
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-missing="Thermal Gloves / Wind Mitts"') !== -1,
+      'precondition: cold trip renders the uncovered gloves missing row');
+    t.assert(html.indexOf('data-gp-item="Sun Hoody"') !== -1,
+      'owned Sun Hoody is a real pack row (closet union, not a duplicate recommendation)');
     const card = slot._card;
     const swapTarget = {
       closest: function (sel) {
         if (sel === '[data-gp-missing-swap]') {
-          return { getAttribute: function () { return 'Active Baselayer / Sun Hoody'; } };
+          return { getAttribute: function () { return 'Thermal Gloves / Wind Mitts'; } };
         }
         return null;
       },
     };
     card.fire('click', { target: swapTarget });
     t.assert(overlay.hidden === false, 'missing-row swap opens the swap drawer');
-    const optionsHtml = overlay.querySelector('[data-gp-swap-options]').innerHTML;
-    t.assert(optionsHtml.indexOf('Sun Hoody') !== -1,
-      'same-category closet items offered (prefix match on emoji-suffixed key)');
+    t.assert(tbody.innerHTML.indexOf('Sun Hoody') !== -1 && tbody.innerHTML.indexOf('gp-row') !== -1,
+      'same-category closet items offered in the picker table (prefix match on emoji-suffixed key)');
 
-    const optTarget = {
+    // Pick the Sun Hoody row, then Replace.
+    const pickTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-swap-opt]') {
+        if (sel === '[data-gp-pick]') {
           return {
             getAttribute: function (a) {
-              if (a === 'data-gp-swap-name') return 'Sun Hoody';
-              if (a === 'data-gp-swap-cat') return 'Clothing 🧥';
-              if (a === 'data-gp-swap-wt') return '180';
+              if (a === 'data-gp-pick-name') return 'Sun Hoody';
+              if (a === 'data-gp-pick-cat') return 'Clothing 🧥';
+              if (a === 'data-gp-pick-wt') return '180';
               return null;
             },
           };
@@ -707,7 +842,13 @@ async function runTests() {
         return null;
       },
     };
-    card.fire('click', { target: optTarget });
+    card.fire('click', { target: pickTarget });
+    t.assert(overlay.querySelector('[data-gp-apply]').disabled === false,
+      'picking a row enables Replace');
+    const applyTarget = {
+      closest: function (sel) { return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null; },
+    };
+    card.fire('click', { target: applyTarget });
     const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
     t.assert(names.indexOf('Sun Hoody') !== -1,
       'replacement pushed into the pack list (missing source was never in totalList)');
@@ -795,17 +936,92 @@ async function runTests() {
       'prefill carries the suggested weight in grams (got ' + (captured && captured.weight) + ')');
     t.assert(captured && captured.bestForTemp === 'range12_15;range15_18;range_gt18',
       'prefill carries the FULL rated temperature span (got ' + (captured && captured.bestForTemp) + ')');
-    t.assert(captured && captured.bestForActivity === 'any',
-      'prefill carries the rated activity (got ' + (captured && captured.bestForActivity) + ')');
+    t.assert(captured && captured.bestForActivity === 'walk;hiking;running',
+      'prefill carries the rated activity — foot activities, not cycling (got ' + (captured && captured.bestForActivity) + ')');
     t.assert(captured && captured.subcategory === 'Accessories',
       'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
   });
 
-  await tester.group('Owned closet item satisfies a recommendation (IN CLOSET — Pack, not NOT IN CLOSET)', (t) => {
+  await tester.group('Pack Summary button + modal (quick summary of packed items)', (t) => {
+    // User request: a 🎒 Pack Summary affordance (reusing the Gear
+    // Optimizer's simulator pack-summary idea) that lists every packed item
+    // with its weight + worn/carry role, grouped by category, plus
+    // in-bag / worn / consumed / total metrics.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+        { name: 'Trail Snacks', category: 'Nutrition', weight: 300, weightType: 'consumable' },
+        { name: 'Headlamp', category: 'Essentials', weight: 90 },
+      ],
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Quilt': true, 'Trail Snacks': true }),
+        'plugin_nutrition': 'true', 'plugin_hydration': 'true',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // Inject the summary overlay mock (same convention as the swap drawer:
+    // the mock slot only resolves .at-card; _els supplies the rest).
+    const overlay = {
+      hidden: true,
+      setAttribute: function (k) { if (k === 'hidden') this.hidden = true; },
+      removeAttribute: function (k) { if (k === 'hidden') this.hidden = false; },
+      hasAttribute: function (k) { return k === 'hidden' ? this.hidden : false; },
+    };
+    slot._els['.gp-summary-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-summary="1"') !== -1 && html.indexOf('Pack Summary') !== -1,
+      'the progress row ships the 🎒 Pack Summary button');
+    t.assert(overlay.hasAttribute('hidden'), 'summary modal renders hidden by default');
+    // The summary CONTENT is static markup built at render time (packed
+    // items + metrics), so assert it lives in the rendered HTML.
+    t.assert(html.indexOf('Packed Items Summary') !== -1
+      && html.indexOf('Sun Hoody') !== -1 && html.indexOf('Quilt') !== -1,
+      'modal lists the packed items (Sun Hoody + Quilt)');
+    t.assert(html.indexOf('540 g') !== -1 && html.indexOf('180 g') !== -1,
+      'modal shows each packed item weight');
+    t.assert(html.indexOf('In Bag') !== -1 && html.indexOf('Worn') !== -1
+      && html.indexOf('Consumed') !== -1 && html.indexOf('Total') !== -1,
+      'modal ships the in-bag / worn / consumed / total metric ribbon');
+    t.assert(html.indexOf('consumable') !== -1,
+      'consumable items carry their role badge');
+    // Open via the 🎒 button, close via ✕.
+    const card = slot._card;
+    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-summary]' ? {} : null) } });
+    t.assert(overlay.hidden === false, 'clicking Pack Summary opens the modal');
+    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-summary-close]' ? {} : null) } });
+    t.assert(overlay.hidden === true, 'the ✕ close button hides the modal');
+  });
+
+  await tester.group('Pack Summary shows the empty state when nothing is packed', (t) => {
+    const sb = buildSandbox({
+      gear: [{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const overlay = {
+      hidden: true,
+      setAttribute: function (k) { if (k === 'hidden') this.hidden = true; },
+      removeAttribute: function (k) { if (k === 'hidden') this.hidden = false; },
+      hasAttribute: function (k) { return k === 'hidden' ? this.hidden : false; },
+    };
+    slot._els['.gp-summary-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Nothing packed yet') !== -1,
+      'empty pack renders the nothing-packed hint inside the modal');
+    const card = slot._card;
+    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-summary]' ? {} : null) } });
+    t.assert(overlay.hidden === false, 'summary opens with nothing packed');
+  });
+
+  await tester.group('Owned closet items are real rows — no false NOT-IN-CLOSET for owned gear', (t) => {
     // User report: a valid t-shirt in the closet was still flagged
-    // "Active Baselayer / Sun Hoody ⚠️ NOT IN CLOSET". A recommendation the
-    // user already OWNS must render as a green "✓ IN CLOSET — Pack" row with
-    // the real item's weight + worn/carry state.
+    // "Active Baselayer / Sun Hoody ⚠️ NOT IN CLOSET". The pack now unions
+    // the owned closet into the trip list, so a suitable owned baselayer is a
+    // REAL pack row — the pack never flags a layer as NOT IN CLOSET when you
+    // own an item that covers it (no duplicate baselayer recommendation).
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
@@ -814,6 +1030,9 @@ async function runTests() {
           { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
           { name: 'Trail Running Shoes', category: 'Clothing 🧥', weight: 600 },
           { name: 'Running Cap', category: 'Clothing 🧥', weight: 45 },
+          // Socks are now ALWAYS required (shoes+socks base) — an owned pair
+          // keeps this test focused on the owned rows, not sock gaps.
+          { name: 'Ankle Socks', category: 'Clothing 🧥', weight: 30 },
         ]),
       },
     });
@@ -821,18 +1040,14 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('adidas t shirt blue') !== -1,
-      'closet t-shirt appears in the clothing group');
-    t.assert(html.indexOf('IN CLOSET') === -1,
-      'no IN CLOSET badge — only tier badges are shown');
-    t.assert(html.indexOf('class="gp-badge gp-badge-must" title="Mandatory Essential · You need to wear this"') !== -1,
-      'owned match shows the red ⚠ MUST badge (reason as tooltip)');
-    t.assert(html.indexOf('gp-item-must') !== -1,
-      'owned-match row carries the red MUST tint + border');
+    t.assert(html.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
+      'owned t-shirt appears as a real pack row (closet union)');
+    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
+      'no duplicate baselayer recommendation when the user owns a suitable top');
     t.assert(html.indexOf('NOT IN CLOSET') === -1,
       'no false NOT IN CLOSET claim when the user owns suitable clothing');
-    t.assert(html.indexOf('data-gp-cb-pack') !== -1,
-      'owned-match row uses the uniform pack checkbox (data-gp-cb-pack)');
+    t.assert(html.indexOf('data-gp-cb=""') !== -1,
+      'real rows use the uniform pack checkbox (data-gp-cb)');
     t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') === -1,
       'row no longer carries data-gp-pack-closet (checkbox-only packing)');
     t.assert(html.indexOf('>150 g<') !== -1,
@@ -1260,11 +1475,14 @@ async function runTests() {
       'boolean isConsumable is carried, not worn');
   });
 
-  await tester.group('Dashboard trip list takes priority over the closet (no merge)', (t) => {
-    // Protects the priority contract: when lastApiResult.totalList EXISTS and
-    // is non-empty, the Gear Pack shows exactly the trip's gear — closet items
-    // in other categories must NOT be merged in (a regression could silently
-    // pollute the dashboard pack with the whole closet).
+  await tester.group('Trip plan + closet union: owned Sleep/Shelter gear renders, Companion stays gated', (t) => {
+    // New contract (user report: "I still don't see more main categories"):
+    // when lastApiResult.totalList EXISTS, the pack unions the owned closet
+    // in (deduped by name) so a day/overnight trip shows the user's shelter &
+    // sleep system instead of a clothing-only plan — MissionPlanner strips
+    // overnight-only gear from day-trip plans, so without the union the
+    // categories never appeared. Companion stays pet/plugin-gated, and a
+    // quick trip hides Sleep/Shelter entirely (see the quick-trip test).
     const sb = buildSandbox({
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
@@ -1282,8 +1500,70 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('data-gp-item="Puffy Jacket"') !== -1,
       'trip gear renders');
-    t.assert(html.indexOf('data-gp-item="Therm-a-Rest XTherm"') === -1 && html.indexOf('data-gp-item="Dog Harness"') === -1,
-      'closet-only categories are NOT merged into the dashboard pack');
+    t.assert(html.indexOf('data-gp-item="Therm-a-Rest XTherm"') !== -1 && html.indexOf('data-gp-cat="Sleep"') !== -1,
+      'owned Sleep gear merges in (plan + closet union) so the category shows');
+    t.assert(html.indexOf('data-gp-item="Dog Harness"') !== -1 && html.indexOf('data-gp-cat="Companion"') !== -1,
+      'Companion gear renders too (no hiding rules — user request)');
+  });
+
+  await tester.group('Quick trips show ALL main categories too (no hiding rules)', (t) => {
+    // TEMPORARY contract (user request): "no rules to hide any of them for
+    // now" — a quick session shows the same full category set as any trip.
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 'quick', tripType: 'quick', durationHours: 3 }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Sun Hoody', category: 'Clothing 🧥', weight: 180 },
+          { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
+          { name: 'Lanshan Tent', category: 'Sleep 🛌', weight: 1100 },
+          { name: 'Titanium Pot', category: 'Nutrition 🍳', weight: 95 },
+          { name: 'Headlamp', category: 'Essentials 🧭', weight: 45 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1 && html.indexOf('data-gp-item="Therm-a-Rest XTherm"') !== -1,
+      'quick trip shows the Sleep category + owned pad (no duration rule)');
+    t.assert(html.indexOf('data-gp-cat="Shelter"') !== -1 && html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
+      && html.indexOf('data-gp-cat="Essentials"') !== -1 && html.indexOf('data-gp-cat="Clothing"') !== -1,
+      'quick trip shows Shelter, Cook & Hydration, Essentials and Clothing');
+  });
+
+  await tester.group('Planned items with categoryType land in their real category group', (t) => {
+    // MissionPlanner's planned items carry `categoryType` ('clothing',
+    // 'sleep', 'nutrition', 'base', 'safety', 'dog') and no taxonomy
+    // `category` — they must resolve to the real group, not dump into
+    // 'Other' (that made the pack look clothing-only).
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', categoryType: 'clothing', weight: 450 },
+        { name: 'Quilt', categoryType: 'sleep', weight: 540 },
+        { name: 'Trail Snacks', categoryType: 'nutrition', weight: 300 },
+        { name: 'First Aid Kit', categoryType: 'safety', weight: 120 },
+        { name: 'Headlamp', categoryType: 'base', weight: 60 },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ duration: 'overnight', durationDays: 2 }),
+        'plugin_nutrition': 'true',
+        'plugin_hydration': 'true',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1 && html.indexOf('data-gp-item="Puffy Jacket"') !== -1,
+      'categoryType clothing lands in the Clothing group');
+    t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1 && html.indexOf('data-gp-item="Quilt"') !== -1,
+      'categoryType sleep lands in the Sleep group');
+    t.assert(html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1 && html.indexOf('data-gp-item="Trail Snacks"') !== -1,
+      'categoryType nutrition lands in Cook & Hydration');
+    t.assert(html.indexOf('data-gp-cat="Essentials"') !== -1 && html.indexOf('data-gp-item="First Aid Kit"') !== -1 && html.indexOf('data-gp-item="Headlamp"') !== -1,
+      'categoryType safety/base land in Essentials');
   });
 
   await tester.group('Active-Trip context renders ALL main category groups from the closet', (t) => {
@@ -1374,15 +1654,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
-    const overlay = {
-      hidden: true,
-      querySelector: function (sel) {
-        if (sel === '[data-gp-swap-source]') return { textContent: '' };
-        if (sel === '[data-gp-swap-options]') return optBox;
-        return null;
-      },
-    };
+    const { overlay, applyBtn } = buildSwapOverlayMock();
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
@@ -1401,12 +1673,12 @@ async function runTests() {
     t.assert(overlay.hidden === false, 'swap drawer opened');
     const optTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-swap-opt]') {
+        if (sel === '[data-gp-pick]') {
           return {
             getAttribute: function (a) {
-              if (a === 'data-gp-swap-name') return 'adidas t shirt blue';
-              if (a === 'data-gp-swap-cat') return 'Clothing 🧥';
-              if (a === 'data-gp-swap-wt') return '150';
+              if (a === 'data-gp-pick-name') return 'adidas t shirt blue';
+              if (a === 'data-gp-pick-cat') return 'Clothing 🧥';
+              if (a === 'data-gp-pick-wt') return '150';
               return null;
             },
           };
@@ -1415,6 +1687,11 @@ async function runTests() {
       },
     };
     card.fire('click', { target: optTarget });
+    t.assert(applyBtn.disabled === false, 'picking a row enables Replace');
+    const applyTarget = {
+      closest: function (sel) { return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null; },
+    };
+    card.fire('click', { target: applyTarget });
     t.assert(Array.isArray(sb.sandbox.window.lastApiResult.totalList),
       'lastApiResult.totalList initialized (widget self-seeds in AT context)');
     t.assert(slot._innerHTML.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
@@ -1455,20 +1732,21 @@ async function runTests() {
     // 3. Overnight categories render
     t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
 
-    // 4. Balanced strategy (strategy menu) packs items and sets worn state
+    // 4. Recommended strategy (strategy menu — Gear Optimizer parity) packs
+    // items and sets worn state. No trip temps → every owned item fits.
     const card = slot._card;
     const balanceBtn = {
       closest: function (sel) {
         return sel === '[data-gp-strategy]'
-          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'balanced' : null; } }
+          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
           : null;
       },
     };
     card.fire('click', { target: balanceBtn });
     const packedState = JSON.parse(sb.storage['td_gear_checklist']);
-    t.assert(packedState['Sun Hoody'] === true, 'balanced strategy packs Sun Hoody');
+    t.assert(packedState['Sun Hoody'] === true, 'recommended strategy packs Sun Hoody');
     const wornState = JSON.parse(sb.storage['td_gear_worn_state']);
-    t.assert(wornState['Sun Hoody'] === true, 'balanced strategy marks Sun Hoody as worn');
+    t.assert(wornState['Sun Hoody'] === true, 'recommended strategy marks Sun Hoody as worn');
 
     // 5. Clear all button resets checklist
     const clearBtn = { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute() { return '1'; } } : null; } };
@@ -1482,7 +1760,8 @@ async function runTests() {
     t.assert(/data-gp-delete=/.test(mjsSrc), 'row/detail delete buttons carry data-gp-delete');
     t.assert(/data-gp-detail=/.test(mjsSrc), 'row detail button carries data-gp-detail');
     t.assert(/gp-swap-overlay/.test(mjsSrc), 'fast-swap drawer overlay markup exists');
-    t.assert(/gp-swap-opt/.test(mjsSrc), 'swap option buttons rendered');
+    t.assert(/gp-picker/.test(mjsSrc) && /data-gp-tbody/.test(mjsSrc), 'swap dialog is the V3 gear picker (compare cards + table)');
+    t.assert(/data-gp-apply/.test(mjsSrc) && /data-gp-magic/.test(mjsSrc), 'picker has Replace + magic lightest buttons');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
     t.assert(/gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle/.test(mjsSrc), 'packed rows strike the whole row (name+sub+weight+worn pill)');
@@ -1543,6 +1822,228 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Gear Pack') !== -1, 'widget re-rendered after delete');
   });
 
+  await tester.group('Gear Picker: search, sort, chips, magic (mockup parity)', (t) => {
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280, bestForTemp: 'range_lt0' },
+          { name: 'Rain Shell', category: 'Clothing', weight: 350, bestForTemp: 'any' },
+          { name: 'Trekking poles', category: 'Essentials', weight: 420 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody, searchInp } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    // The mount wires the search input listener via slotEl.querySelector —
+    // register it so the picker search is live in the sandbox too.
+    slot._els['[data-gp-search]'] = searchInp;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const swapTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-swap]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: swapTarget });
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1 && tbody.innerHTML.indexOf('Rain Shell') !== -1,
+      'closet candidates offered by default (same category first)');
+    t.assert(tbody.innerHTML.indexOf('gp-temp') !== -1 && tbody.innerHTML.indexOf('LIGHTEST') !== -1 && tbody.innerHTML.indexOf('&#129430;') === -1,
+      'rows carry temp badges + lightest marker (🪶 as surrogate pair, not the legacy HTML entity)');
+    t.assert(tbody.innerHTML.indexOf('range_lt0') === -1 || tbody.innerHTML.indexOf('0\u20132\u00b0C') !== -1 || tbody.innerHTML.indexOf('0–2°C') !== -1,
+      'rated items show a real band label in the Temp column');
+
+    // Search narrows the table.
+    searchInp.value = 'down';
+    searchInp._handlers.input({ target: searchInp });
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1 && tbody.innerHTML.indexOf('Rain Shell') === -1,
+      'search filters rows by name');
+
+    // Same-category chip ON keeps only Clothing rows (source is Clothing).
+    // The handler toggles the chip's className on the SAME element — click
+    // the real mock element so the toggle state round-trips like the DOM.
+    // (Search 'down' is still active, so the toggle keeps only matching rows;
+    // the chip state itself round-trips on the element.)
+    const chipCat = overlay.querySelector('[data-gp-chip-cat]');
+    t.assert(chipCat.className.indexOf('on') !== -1, 'category chip starts ON (same category first)');
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-chip-cat]' ? chipCat : null; } } });
+    t.assert(chipCat.className.indexOf('on') === -1, 'category chip toggles OFF on click');
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1,
+      'search still narrows after the chip toggle (only the matching row remains)');
+
+    // Magic ✨ picks the lightest visible item → Replace enabled.
+    const magicTarget = { closest: function (sel) { return sel === '[data-gp-magic]' ? { getAttribute() { return null; } } : null; } };
+    card.fire('click', { target: magicTarget });
+    t.assert(overlay.querySelector('[data-gp-apply]').disabled === false,
+      'magic enables Replace with the lightest item');
+    const selMeta = overlay.querySelector('[data-gp-sel-meta]').innerHTML;
+    t.assert(selMeta.indexOf('280') !== -1, 'lightest pick (Down jacket 280 g) shown in the Selected card');
+  });
+
+  await tester.group('Gear Picker: quick-add Swap opens the picker pre-seeded with the candidate', (t) => {
+    // Mockup parity: the quick-add collision button ('Swap out X (+340 g)')
+    // opens the Gear Picker with the candidate PRE-SELECTED instead of
+    // swapping inline — the user confirms in the full picker (Replace armed).
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody, applyBtn } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const qaSwapTarget = {
+      closest: function (sel) {
+        if (sel === '[data-gp-qa-swap]') {
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-qa-swap') return 'Puffy Jacket';
+              if (a === 'data-gp-qa-swap-new') return 'Down jacket';
+              if (a === 'data-gp-qa-cat') return 'Clothing';
+              if (a === 'data-gp-qa-wt') return '280';
+              return null;
+            },
+          };
+        }
+        return null;
+      },
+    };
+    card.fire('click', { target: qaSwapTarget });
+    t.assert(overlay.hidden === false, 'QA swap opens the Gear Picker (no inline swap)');
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1, 'candidate listed in the picker table');
+    t.assert(tbody.innerHTML.indexOf('picked') !== -1, 'candidate row pre-selected');
+    t.assert(applyBtn.disabled === false, 'Replace armed with the pre-seeded candidate');
+    const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
+    t.assert(names.indexOf('Puffy Jacket') !== -1 && names.indexOf('Down jacket') === -1,
+      'pack unchanged until the user confirms Replace');
+    const applyTarget = {
+      closest: function (sel) { return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null; },
+    };
+    card.fire('click', { target: applyTarget });
+    const names2 = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
+    t.assert(names2.indexOf('Down jacket') !== -1 && names2.indexOf('Puffy Jacket') === -1,
+      'Replace applies the swap through the picker');
+  });
+
+  await tester.group('Pack strategies mirror the Gear Optimizer modes (manual / recommended / ultralight)', async (t) => {
+    // Vocabulary parity: the strategy menu must carry the optimizer's three
+    // modes with the same icons + order — no 'Balanced Pack' / 'Manual
+    // Checklist' legacy labels.
+    const sb0 = buildSandbox({
+      // Raw string value (the widget reads the key directly, not JSON).
+      storage: { 'td_gear_pack_strategy': 'balanced' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb0.sandbox);
+    const slot0 = buildMockSlot();
+    sb0.sandbox.window.mountGearPackWidget(slot0);
+    const m0 = slot0._innerHTML;
+    t.assert(m0.indexOf('data-gp-strategy="manual"') !== -1 && m0.indexOf('data-gp-strategy="recommended"') !== -1 && m0.indexOf('data-gp-strategy="ultralight"') !== -1,
+      'strategy menu has Manual / Recommended / Ultralight (optimizer vocabulary)');
+    t.assert(m0.indexOf('Balanced Pack') === -1 && m0.indexOf('Manual Checklist') === -1,
+      'legacy Balanced / Manual Checklist labels removed');
+    t.assert(m0.indexOf('>Manual</strong>') !== -1 && m0.indexOf('>Recommended</strong>') !== -1 && m0.indexOf('>Ultralight</strong>') !== -1,
+      'menu item names match the optimizer exactly');
+    t.assert(m0.indexOf('data-gp-strategy="recommended" class="strategy-item active"') !== -1 ||
+      m0.indexOf("class=\"strategy-item active\" data-gp-strategy=\"recommended\"") !== -1,
+      "legacy 'balanced' storage value migrates to 'recommended' (active item)");
+
+    // ── Recommended: trip-rated gear + suggestion ghosts for uncovered
+    // required layers. Cold trip → gloves + beanie layers are required but
+    // owned by nobody, so they arrive as packed ghosts.
+    const sbR = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }) },
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Down Vest', category: 'Clothing', weight: 300 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+        { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
+        { name: 'Merino Socks', category: 'Clothing', weight: 60 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    const slotR = buildMockSlot();
+    sbR.sandbox.window.mountGearPackWidget(slotR);
+    const cardR = slotR._card;
+    const recTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } } : null;
+      },
+    };
+    cardR.fire('click', { target: recTarget });
+    const recPack = JSON.parse(sbR.storage['td_gear_checklist']);
+    t.assert(recPack['Puffy Jacket'] === true && recPack['Down Vest'] === true && recPack['Rain Shell'] === true,
+      'recommended packs ALL fitting owned gear (no temps → everything fits)');
+    const recGhost = JSON.parse(sbR.storage['td_gear_packed_missing'] || '{}');
+    t.assert(recGhost['Thermal Gloves / Wind Mitts'] !== undefined && recGhost['Warm Beanie / Thermal Toque'] !== undefined,
+      'recommended adds suggestion ghosts for required layers with no owned pick');
+    const recWorn = JSON.parse(sbR.storage['td_gear_worn_state']);
+    t.assert(recWorn['Hiking Pants'] === true && recWorn['Trail Shoes'] === true && recWorn['Merino Socks'] === true,
+      'recommended marks on-body layers worn');
+
+    // ── Ultralight: ONE lightest pick per layer → Down Vest (300g) wins
+    // over Puffy Jacket (450g); uncovered required layers get ghosts.
+    const sbU = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }) },
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Down Vest', category: 'Clothing', weight: 300 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+        { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
+        { name: 'Merino Socks', category: 'Clothing', weight: 60 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
+    const slotU = buildMockSlot();
+    sbU.sandbox.window.mountGearPackWidget(slotU);
+    const cardU = slotU._card;
+    const ulTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
+      },
+    };
+    cardU.fire('click', { target: ulTarget });
+    const ulPack = JSON.parse(sbU.storage['td_gear_checklist']);
+    t.assert(ulPack['Down Vest'] === true && ulPack['Puffy Jacket'] === undefined,
+      'ultralight keeps only the LIGHTEST insulation pick (Down Vest 300g, not Puffy Jacket 450g)');
+    t.assert(ulPack['Rain Shell'] === true && ulPack['Quilt'] === true,
+      'ultralight keeps one pick for the other owned layers');
+    const ulGhost = JSON.parse(sbU.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ulGhost['Thermal Gloves / Wind Mitts'] !== undefined && ulGhost['Warm Beanie / Thermal Toque'] !== undefined,
+      'ultralight fills uncovered required layers with the lightest suggestions');
+
+    // ── Manual: leaves the checklist untouched.
+    const sbM = buildSandbox({
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Rain Shell': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
+    const slotM = buildMockSlot();
+    sbM.sandbox.window.mountGearPackWidget(slotM);
+    const cardM = slotM._card;
+    const manualTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'manual' : null; } } : null;
+      },
+    };
+    cardM.fire('click', { target: manualTarget });
+    const manualPack = JSON.parse(sbM.storage['td_gear_checklist']);
+    t.assert(Object.keys(manualPack).length === 1 && manualPack['Rain Shell'] === true,
+      'manual leaves the checklist exactly as the user left it');
+  });
+
   await tester.group('V3 parity: swap opens drawer and replaces the item', (t) => {
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true },
@@ -1555,15 +2056,7 @@ async function runTests() {
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
-    const overlay = {
-      hidden: true,
-      querySelector: function (sel) {
-        if (sel === '[data-gp-swap-source]') return { textContent: '' };
-        if (sel === '[data-gp-swap-options]') return optBox;
-        return null;
-      },
-    };
+    const { overlay, tbody, applyBtn } = buildSwapOverlayMock();
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
@@ -1574,19 +2067,21 @@ async function runTests() {
     };
     card.fire('click', { target: swapTarget });
     t.assert(overlay.hidden === false, 'swap drawer revealed');
-    const optionsHtml = overlay.querySelector('[data-gp-swap-options]').innerHTML;
-    t.assert(optionsHtml.indexOf('gp-swap-opt') !== -1, 'closet alternatives rendered');
-    t.assert(optionsHtml.indexOf('saved') !== -1 || optionsHtml.indexOf('heavier') !== -1, 'weight delta labels rendered');
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1 && tbody.innerHTML.indexOf('gp-row') !== -1,
+      'closet alternatives rendered as picker rows');
+    t.assert(tbody.innerHTML.indexOf('saved') !== -1 || tbody.innerHTML.indexOf('heavier') !== -1,
+      'weight delta labels rendered');
+    t.assert(applyBtn.disabled === true, 'Replace disabled before a pick');
 
-    // Pick the first option (closet fallback: Down jacket, 280g)
+    // Pick the Down jacket row, then Replace.
     const optTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-swap-opt]') {
+        if (sel === '[data-gp-pick]') {
           return {
             getAttribute: function (a) {
-              if (a === 'data-gp-swap-name') return 'Down jacket';
-              if (a === 'data-gp-swap-cat') return 'Clothing';
-              if (a === 'data-gp-swap-wt') return '280';
+              if (a === 'data-gp-pick-name') return 'Down jacket';
+              if (a === 'data-gp-pick-cat') return 'Clothing';
+              if (a === 'data-gp-pick-wt') return '280';
               return null;
             },
           };
@@ -1595,6 +2090,11 @@ async function runTests() {
       },
     };
     card.fire('click', { target: optTarget });
+    t.assert(applyBtn.disabled === false, 'picking a row enables Replace');
+    const applyTarget = {
+      closest: function (sel) { return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null; },
+    };
+    card.fire('click', { target: applyTarget });
     const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
     t.assert(names[0] === 'Down jacket', 'item replaced with chosen alternative');
     t.assert(sb.sandbox.window.lastApiResult.totalList[0].weight === 280, 'alternative weight applied');
@@ -1620,19 +2120,7 @@ async function runTests() {
     const sb = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }] });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
-    const overlay = {
-      hidden: true,
-      querySelector: function (sel) {
-        if (sel === '.gp-sd-source') return { innerHTML: '' };
-        if (sel === '[data-gp-swap-source]') return { textContent: '' };
-        if (sel === '.gp-sd-header h3') return { textContent: '' };
-        if (sel === '.gp-swap-drawer') return { setAttribute: function () {} };
-        if (sel === '[data-gp-swap-options]') return optBox;
-        if (sel === '.gp-sd-close') return { focus: function () {} };
-        return null;
-      },
-    };
+    const { overlay } = buildSwapOverlayMock();
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
@@ -1886,82 +2374,50 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1, 'group data-gp-cat normalized to canonical key');
   });
 
-  await tester.group('Category visibility gating: Companion, Sleep, and Cook & Hydration rules', (t) => {
-    // 1. DAY trip without companion pet -> Sleep and Companion groups are hidden
-    const sbDay = buildSandbox({
+  await tester.group('ALL main categories always render — no hiding rules (user request)', (t) => {
+    // TEMPORARY contract (user request): "always show all the main
+    // categories there; no rules to hide any of them for now." Every
+    // canonical main category header renders on EVERY trip — even empty
+    // ones (0 items) — and no pet/plugin/duration rule hides Companion,
+    // Sleep, Shelter or Cook & Hydration.
+    const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': JSON.stringify({ duration: 1, tripType: 'day', dogComing: false }) },
       gear: [
         { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-        { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
         { name: 'Quilt', category: 'Sleep', weight: 540 },
-        { name: 'Trail Snacks', category: 'Nutrition', weight: 300 },
         { name: 'Headlamp', category: 'Essentials', weight: 90 },
         { name: 'Whistle', category: 'Other', weight: 10 },
       ],
     });
-    vm.runInContext(stripEsm(mjsSrc), sbDay.sandbox);
-    const slotDay = buildMockSlot();
-    sbDay.sandbox.window.mountGearPackWidget(slotDay);
-    const htmlDay = slotDay._innerHTML;
-    t.assert(htmlDay.indexOf('data-gp-cat="Sleep"') === -1, 'day trip hides the Sleep group');
-    t.assert(htmlDay.indexOf('data-gp-cat="Companion"') === -1, 'trip without companion pet hides Companion group');
-    t.assert(htmlDay.indexOf('data-gp-cat="Clothing"') !== -1, 'Clothing group renders on day trip');
-    t.assert(htmlDay.indexOf('data-gp-cat="Essentials"') !== -1, 'Essentials group renders on day trip');
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    for (const cat of ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook &amp; Hydration', 'Essentials', 'Other']) {
+      t.assert(html.indexOf('data-gp-cat="' + cat + '"') !== -1,
+        'main category renders: ' + cat + ' (no hiding rules)');
+    }
+    t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1 && html.indexOf('data-gp-item="Sun Hoody"') !== -1,
+      'Clothing group renders its items');
+    t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1 && html.indexOf('data-gp-item="Quilt"') !== -1,
+      'Sleep group renders its items even on a day trip (no duration rule)');
 
-    // 2. OVERNIGHT trip + Companion pet + AdventureTeam ON -> Sleep & Companion render
-    const sbOvernight = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': JSON.stringify({ duration: 2, durationDays: 2, tripType: 'overnight', dogComing: true }),
-        'plugin_adventureTeam': 'true',
-        'plugin_nutrition': 'true',
-        'plugin_hydration': 'true',
-      },
-      gear: [
-        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-        { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
-        { name: 'Quilt', category: 'Sleep', weight: 540 },
-        { name: 'Trail Snacks', category: 'Nutrition', weight: 300 },
-        { name: 'Headlamp', category: 'Essentials', weight: 90 },
-      ],
+    // 2. Empty categories render the header with 0 items — the user must see
+    //    the full category set even when owning nothing in a category.
+    const sbEmptyCats = buildSandbox({
+      storage: {},
+      gear: [{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }],
     });
-    vm.runInContext(stripEsm(mjsSrc), sbOvernight.sandbox);
-    const slotOvernight = buildMockSlot();
-    sbOvernight.sandbox.window.mountGearPackWidget(slotOvernight);
-    const htmlOvernight = slotOvernight._innerHTML;
-    t.assert(htmlOvernight.indexOf('data-gp-cat="Sleep"') !== -1, 'overnight trip renders the Sleep group');
-    t.assert(htmlOvernight.indexOf('data-gp-cat="Companion"') !== -1, 'trip with companion pet and adventureTeam plugin renders Companion group');
-
-    // 3. Companion pet present but AdventureTeam plugin OFF -> Companion group hidden
-    const sbNoPlug = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': JSON.stringify({ duration: 2, dogComing: true }),
-        'plugin_adventureTeam': 'false',
-      },
-      gear: [
-        { name: 'Trail Dog Bowl', category: 'Companion', weight: 40 },
-        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-      ],
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbNoPlug.sandbox);
-    const slotNoPlug = buildMockSlot();
-    sbNoPlug.sandbox.window.mountGearPackWidget(slotNoPlug);
-    t.assert(slotNoPlug._innerHTML.indexOf('data-gp-cat="Companion"') === -1, 'Companion group hidden when adventureTeam plugin is false');
-
-    // 4. Cook & Hydration plugin OFF -> Cook & Hydration group hidden
-    const sbNoCook = buildSandbox({
-      storage: {
-        'td_shell_designer_draft': JSON.stringify({ duration: 1 }),
-        'plugin_nutrition': 'false',
-      },
-      gear: [
-        { name: 'Trail Snacks', category: 'Nutrition', weight: 300 },
-        { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-      ],
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbNoCook.sandbox);
-    const slotNoCook = buildMockSlot();
-    sbNoCook.sandbox.window.mountGearPackWidget(slotNoCook);
-    t.assert(slotNoCook._innerHTML.indexOf('data-gp-cat="Cook &amp; Hydration"') === -1, 'Cook & Hydration group hidden when nutrition plugin is false');
+    vm.runInContext(stripEsm(mjsSrc), sbEmptyCats.sandbox);
+    const slotEmptyCats = buildMockSlot();
+    sbEmptyCats.sandbox.window.mountGearPackWidget(slotEmptyCats);
+    const htmlEmpty = slotEmptyCats._innerHTML;
+    for (const cat of ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook &amp; Hydration', 'Essentials', 'Other']) {
+      t.assert(htmlEmpty.indexOf('data-gp-cat="' + cat + '"') !== -1,
+        'empty category still renders its header: ' + cat);
+    }
+    t.assert(/data-gp-cat="Sleep"[\s\S]*?0 item/.test(htmlEmpty) || /0 item/.test(htmlEmpty),
+      'empty categories show the 0-item count');
 
     // 5. Dummy data removed: empty trip & empty closet renders empty message
     const sbEmpty = buildSandbox({
@@ -2183,14 +2639,17 @@ async function runTests() {
     t.assert(toasts[3].title.indexOf('Gear closet changed') !== -1, 'summary toast reports remaining changes');
   });
 
-  await tester.group('Demo/API-key notice renders when weather key is missing (canonical demo strategy)', (t) => {
+  await tester.group('Demo/API-key badge renders top-right when weather key is missing (canonical demo strategy)', (t) => {
     // Scenario A: PluginKeyAvailability says weather is demo (no validated
     // OpenWeather key) + a trip draft exists (so weather is shown) → the
-    // yellow DEMO notice renders and routes to API keys.
+    // canonical 🎭 DEMO badge renders in the header's actions (top-right),
+    // using the helper's own class/label constants, and routes to API keys.
     const sbA = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     sbA.sandbox.window.PluginKeyAvailability = {
+      DEMO_BADGE_CLASS: 'plugin-demo-badge',
+      DEMO_BADGE_LABEL: 'DEMO',
       computeStatus: function (id) {
         return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
       },
@@ -2199,45 +2658,58 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountGearPackWidget(slotA);
-    t.assert(slotA._innerHTML.indexOf('gp-wx-demo') !== -1,
-      'renders the demo notice when weather is in demo mode');
-    t.assert(/DEMO data/.test(slotA._innerHTML) && /ADD API KEY/.test(slotA._innerHTML),
-      'demo notice tells the user the forecast is demo data + routes to API keys');
-    t.assert(/onclick="/.test(slotA._innerHTML),
-      'demo notice carries the canonical badge click handler (→ Preferences → API Keys)');
+    t.assert(slotA._innerHTML.indexOf('plugin-demo-badge') !== -1,
+      'renders the canonical .plugin-demo-badge when weather is in demo mode');
+    t.assert(slotA._innerHTML.indexOf('data-gp-action="demo-api-keys"') !== -1,
+      'badge carries the demo-api-keys action hook');
+    t.assert(slotA._innerHTML.indexOf('gp-wx-demo') === -1 && slotA._innerHTML.indexOf('ADD API KEY') === -1,
+      'full-width demo banner removed (badge replaces it)');
+    t.assert(/role="status"/.test(slotA._innerHTML) && /onclick="/.test(slotA._innerHTML),
+      'badge is a live region + carries the canonical click handler (→ Preferences → API Keys)');
+    // The badge must sit in the header actions (top-right), NOT in the
+    // weather banner body.
+    const badgeIdxA = slotA._innerHTML.indexOf('plugin-demo-badge');
+    const actionsIdxA = slotA._innerHTML.indexOf('gp-main-actions');
+    const bannerIdxA = slotA._innerHTML.indexOf('gp-wx-banner');
+    t.assert(actionsIdxA !== -1 && badgeIdxA > actionsIdxA && badgeIdxA < bannerIdxA,
+      'badge renders in the header actions, above the weather banner');
 
-    // Scenario B: key configured (demo:false) → NO demo notice.
+    // Scenario B: key configured (demo:false) → NO demo badge.
     const sbB = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     sbB.sandbox.window.PluginKeyAvailability = {
+      DEMO_BADGE_CLASS: 'plugin-demo-badge',
+      DEMO_BADGE_LABEL: 'DEMO',
       computeStatus: function () { return { available: true, demo: false, keyName: 'openweather', reason: 'server-status' }; },
       getBadgeClickHandler: function () { return 'event.preventDefault();'; },
     };
     vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountGearPackWidget(slotB);
-    t.assert(slotB._innerHTML.indexOf('gp-wx-demo') === -1,
-      'does NOT render the demo notice when the weather key is configured');
+    t.assert(slotB._innerHTML.indexOf('plugin-demo-badge') === -1,
+      'does NOT render the demo badge when the weather key is configured');
 
-    // Scenario C: PluginKeyAvailability missing entirely → no crash, no notice.
+    // Scenario C: PluginKeyAvailability missing entirely → no crash, no badge.
     const sbC = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
     const slotC = buildMockSlot();
     sbC.sandbox.window.mountGearPackWidget(slotC);
-    t.assert(slotC._innerHTML.indexOf('gp-wx-demo') === -1,
-      'no demo notice (and no crash) when PluginKeyAvailability is absent');
+    t.assert(slotC._innerHTML.indexOf('plugin-demo-badge') === -1,
+      'no demo badge (and no crash) when PluginKeyAvailability is absent');
 
     // Scenario D (user request): when the shell chrome global is present,
-    // the notice routes straight to the right inspector's API-keys sub-panel
+    // the badge routes straight to the right inspector's API-keys sub-panel
     // focused on the OpenWeather card (globalOpenWeatherApiKeyConfig), not
     // the legacy Preferences-modal handler.
     const sbD = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     sbD.sandbox.window.PluginKeyAvailability = {
+      DEMO_BADGE_CLASS: 'plugin-demo-badge',
+      DEMO_BADGE_LABEL: 'DEMO',
       computeStatus: function (id) {
         return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
       },
@@ -2250,7 +2722,7 @@ async function runTests() {
     sbD.sandbox.window.mountGearPackWidget(slotD);
     const demoOnClickD = slotD._innerHTML.match(/onclick="([^"]*globalOpenWeatherApiKeyConfig[^"]*)"/);
     t.assert(!!demoOnClickD && demoOnClickD[1].indexOf('window.globalOpenWeatherApiKeyConfig()') !== -1,
-      'notice onclick prefers globalOpenWeatherApiKeyConfig (right inspector, focused OpenWeather card)');
+      'badge onclick prefers globalOpenWeatherApiKeyConfig (right inspector, focused OpenWeather card)');
     t.assert(demoOnClickD[1].indexOf('legacy()') === -1,
       'legacy PluginKeyAvailability handler NOT used when the shell global exists');
 
@@ -2259,6 +2731,8 @@ async function runTests() {
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
     sbE.sandbox.window.PluginKeyAvailability = {
+      DEMO_BADGE_CLASS: 'plugin-demo-badge',
+      DEMO_BADGE_LABEL: 'DEMO',
       computeStatus: function (id) {
         return id === 'weather' ? { available: false, demo: true, keyName: 'openweather', reason: 'key-missing' } : { available: true, demo: false };
       },
@@ -2268,7 +2742,7 @@ async function runTests() {
     const slotE = buildMockSlot();
     sbE.sandbox.window.mountGearPackWidget(slotE);
     t.assert(slotE._innerHTML.indexOf('legacy();') !== -1,
-      'notice falls back to the shared PluginKeyAvailability handler when the shell global is absent');
+      'badge falls back to the shared PluginKeyAvailability handler when the shell global is absent');
   });
 
   await tester.group('mountGearPackWidget: mode === summary renders compact read-only summary card', (t) => {
@@ -2333,17 +2807,20 @@ async function runTests() {
       'shared weight formatter resolves through the GearKit bridge');
   });
 
-  await tester.group('Missing-mandatory is band-scaled (shared requiredLayers, not always-on shoes)', async (t) => {
+  await tester.group('Missing-mandatory is band-scaled (shared requiredLayers; shoes+socks always)', async (t) => {
     // The pack's mandatory set now comes from GearKit.requiredLayers(band):
-    // active+bottom+acc always (sun hat when hot, beanie/buff when cold);
-    // shoes only from 12–15°C down; thin gloves from 8–12°C down; socks
-    // from 5–8°C; shell+static from 0–2°C — the EXACT set the optimizer
-    // matrix row shows for the same band. Name recognition
-    // (_layer/_satisfiesLayer) still decides whether the user HAS the layer.
+    // active+bottom+shoes+socks+acc ALWAYS (trail sandals + liner socks
+    // when hot, boots + merino when cold, sun hat when hot, beanie/buff
+    // when cold); thin gloves from 8–12°C down; shell+static from 0–2°C —
+    // the EXACT set the optimizer matrix row shows for the same band. Name
+    // recognition (_layer/_satisfiesLayer) still decides whether the user
+    // HAS the layer.
 
-    // 1. Warm trip (tempLow 18 → range15_18): base on-body layers + headwear
-    //    — the old "shoes always mandatory" rule is gone; no socks/gloves/
-    //    beanie/puffy rows; the headwear row is now a SUN HAT.
+    // 1. Warm trip (tempLow 18 → range15_18): base on-body layers +
+    //    footwear + socks + headwear — shoes/socks are ALWAYS required (the
+    //    user report: >18º and 15–18º showed no shoe/sock recommendation),
+    //    shown band-appropriately as Trail Sandals + Ankle Liner Socks. No
+    //    gloves/beanie/puffy rows; the headwear row is a SUN HAT.
     const warm = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 18, tempHigh: 26 }) },
@@ -2355,6 +2832,9 @@ async function runTests() {
     t.assert(warmHtml.indexOf('Active Baselayer / Sun Hoody') !== -1
       && warmHtml.indexOf('Hiking Pants / Shorts') !== -1,
       'warm trip still requires the base on-body layers (active + bottom)');
+    t.assert(warmHtml.indexOf('Trail Sandals') !== -1
+      && warmHtml.indexOf('Ankle Liner Socks') !== -1,
+      'warm trip (18°C) requires footwear + socks — Trail Sandals + Ankle Liner Socks (user report)');
     t.assert(warmHtml.indexOf('Sun Hat / Cap') !== -1,
       'warm trip (18°C) requires headwear — shown as Sun Hat / Cap (was missing entirely)');
     t.assert(warmHtml.indexOf('Trail Running Shoes / Boots') === -1
@@ -2362,7 +2842,7 @@ async function runTests() {
       && warmHtml.indexOf('Warm Beanie / Thermal Toque') === -1
       && warmHtml.indexOf('Light Gloves / Liners') === -1
       && warmHtml.indexOf('Insulation Layer (Puffy / Down Jacket)') === -1,
-      'warm trip (18°C) does NOT require shoes/socks/beanie/gloves/insulation — band-scaled, matches the optimizer');
+      'warm trip (18°C) does NOT require boots/merino socks/beanie/gloves/insulation — band-scaled picks, matches the optimizer');
 
     // 2. Sub-freezing trip (tempLow -2 → lt0): the full 8-layer set — the
     //    same row-state the optimizer's <0°C column counts (1/8 layers).
@@ -2381,10 +2861,34 @@ async function runTests() {
     t.assert(missingCold.length === 8,
       'sub-freezing trip requires all 8 layers, matching the optimizer lt0 row (got ' + missingCold.length + ': ' + missingCold.join(', ') + ')');
 
+    // 4. Cycling never recommends Trail Sandals — a warm cycling trip gets
+    //    stiff-soled Cycling Shoes instead (user report).
+    const cyc = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 22, tempHigh: 28, activity: 'cycling' }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), cyc.sandbox);
+    const cycSlot = buildMockSlot();
+    cyc.sandbox.window.mountGearPackWidget(cycSlot);
+    const cycHtml = cycSlot._innerHTML;
+    t.assert(cycHtml.indexOf('Cycling Shoes') !== -1 && cycHtml.indexOf('Trail Sandals') === -1
+      && cycHtml.indexOf('Trail Running Shoes / Boots') === -1,
+      'warm cycling trip recommends Cycling Shoes, never Trail Sandals (got ' + (cycHtml.indexOf('Cycling Shoes') !== -1 ? 'Cycling Shoes' : 'sandals/trail shoes') + ')');
+    // The full cycling family — same treatment for jersey, shorts, socks,
+    // gloves and shell (user report: "do the same for socks pants maillot").
+    t.assert(cycHtml.indexOf('Cycling Jersey') !== -1 && cycHtml.indexOf('Active Baselayer / Sun Hoody') === -1,
+      'warm cycling trip recommends a Cycling Jersey, not the trail baselayer');
+    t.assert(cycHtml.indexOf('Padded Cycling Shorts') !== -1 && cycHtml.indexOf('Hiking Pants / Shorts') === -1,
+      'warm cycling trip recommends Padded Cycling Shorts, not hiking pants');
+    t.assert(cycHtml.indexOf('Cycling Socks') !== -1 && cycHtml.indexOf('Ankle Liner Socks') === -1,
+      'warm cycling trip recommends Cycling Socks, not liner socks');
+    t.assert(cycHtml.indexOf('Sun Hat / Cap') === -1 && cycHtml.indexOf('Cycling Cap') !== -1,
+      'warm cycling trip recommends a Cycling Cap, not a sun hat');
+
     // 3. The requirement set is the SAME GearKit instance the optimizer uses.
-    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'range15_18').req.join(',') === 'active,bottom,acc',
-      'shared model: range15_18 requires active,bottom,acc (headwear always)');
-    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'lt0').req.join(',') === 'active,bottom,acc,shoes,gloves,socks,shell,static',
+    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'range15_18').req.join(',') === 'active,bottom,shoes,socks,acc',
+      'shared model: range15_18 requires active,bottom,shoes,socks,acc (footwear + socks always)');
+    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'lt0').req.join(',') === 'active,bottom,shoes,socks,acc,gloves,shell,static',
       'shared model: lt0 requires the full 8-layer set (incl. gloves from 8–12°C down)');
   });
 

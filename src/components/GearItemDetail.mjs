@@ -1,0 +1,127 @@
+(function () {
+  'use strict';
+
+  // ═══ GearItemDetail — SHARED gear-item detail popover ═══════════════════
+  // One dialog for every surface that hovers a gear item. The Gear Pack
+  // renders it on row hover (inside its `.gp-detail-pop` container) and the
+  // Gear Optimizer renders it on cell hover (inside its `.gop-chip-pop`
+  // container), so both show the SAME dialog (user request: "make this
+  // shareable — show the same dialog on the gear optimizer when we hover over
+  // a cell").
+  //
+  // Why a window bridge: both consumers run on the legacy include pipeline —
+  // the pack is an ESM side-effect import (`/js/widgets/GearPackWidget.mjs`)
+  // and the optimizer is an inlined classic include — so the shared renderer
+  // is attached to `window` (same contract as the GearTaxonomy / GearKit
+  // bridges; recorded in scripts/window-namespace-repo-baseline.json). It is
+  // a UI component, not a service.
+  //
+  // Contract:
+  //   render(o) → popover BODY html (head / photo / link / tags / meta /
+  //               full-details / actions). Each surface wraps the body in its
+  //               OWN positioned container (`gp-detail-pop` in the pack,
+  //               `gop-chip-pop` in the optimizer) and adds the shared
+  //               `gid-pop` class so css() scopes cleanly. Each surface binds
+  //               its own data-* actions and passes them in as HTML
+  //               fragments.
+  //   css()     → the shared popover styles (dh-*, gp-badge, dla actions).
+  //               Consumers inject it once (the pack appends it to its style
+  //               element, the optimizer creates a `<style id="gid-styles">`).
+  //
+  // Output-safety: every user-controlled value is escaped at the boundary
+  // (AGENTS.md §3.6); URLs are protocol-guarded to http/https only. Fragments
+  // the caller passes (badges, chips, actions) are built by the caller's own
+  // escaping helpers.
+
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _safeUrl(u) {
+    var s = String(u == null ? '' : u).trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) return '';
+    return s;
+  }
+
+  function render(o) {
+    o = o || {};
+    var name = _esc(o.name || '');
+    var badge = o.badgeHtml || '';
+    var close = o.closeHtml ||
+      '<button type="button" class="dh-close gp-dp-close" data-gid-close aria-label="Close details">\u2715</button>';
+    var photo = o.photoHtml || '';
+    var url = _safeUrl(o.url);
+    var link = url
+      ? '<a class="dh-link" href="' + _esc(url) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>'
+      : '';
+    var tags = o.tagsHtml || '';
+    var meta = o.metaHtml || '';
+    var full = o.fullHtml || '';
+    var actions = o.actionsHtml || '';
+    var html =
+      '<div class="dh-head">' +
+        '<div class="dt">' + name + ' ' + badge + '</div>' +
+        close +
+      '</div>' +
+      (photo ? '<div class="dh-photo" aria-hidden="true">' + photo + '</div>' : '') +
+      link +
+      (tags ? '<div class="dh-tags">' + tags + '</div>' : '') +
+      (meta ? '<div class="dh-meta dm gp-dp-meta">' + meta + '</div>' : '') +
+      full +
+      (actions ? '<div class="dla gp-dp-actions">' + actions + '</div>' : '');
+    return html;
+  }
+
+  // Shared popover styles. Scoped under `.gid-pop` (added by BOTH containers)
+  // so the rules never leak onto other `.dt` / `.dm` / `.dla` usages and the
+  // css() output works identically inside the pack's and the optimizer's
+  // popover containers. Position/display of the container itself stays with
+  // each surface (row-relative in the pack, fixed in the optimizer).
+  function css() {
+    return '' +
+      '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px; } ' +
+      '.gid-pop .dt { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); line-height:1.3; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
+      '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
+      '.gid-pop .dh-photo { width:100%; height:75px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--text-tertiary,#64748b); } ' +
+      '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
+      '.gid-pop .dh-link:hover { text-decoration:underline; } ' +
+      '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; } ' +
+      '.gid-pop .dh-tag { font-size:7.5px; font-weight:800; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); color:var(--text-secondary,#94a3b8); } ' +
+      '.gid-pop .dm { font-size:10px; color:var(--text-secondary,#94a3b8); line-height:1.5; margin-bottom:6px; } ' +
+      '.gid-pop .dm strong { color:#f8fafc; font-family:Outfit,sans-serif; } ' +
+      '.gid-pop .dh-detail-btn { width:100%; padding:7px 10px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; margin-top:6px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; } ' +
+      '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.20); border-color:rgba(96,165,250,0.40); } ' +
+      '.gid-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
+      '.gid-pop .dla button { flex:1; margin:0; padding:7px 8px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:none; transition:filter 0.15s, background 0.15s; font-family:inherit; } ' +
+      '.gid-pop .dla .swap { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); } ' +
+      '.gid-pop .dla .swap:hover { filter:brightness(1.3); background:rgba(6,182,212,0.22); } ' +
+      '.gid-pop .dla .edit { background:rgba(96,165,250,0.10); color:#93c5fd; } ' +
+      '.gid-pop .dla .edit:hover { filter:brightness(1.3); background:rgba(96,165,250,0.20); } ' +
+      '.gid-pop .dla .unpin { background:rgba(239,68,68,0.08); color:#fca5a5; } ' +
+      '.gid-pop .dla .unpin:hover { filter:brightness(1.3); background:rgba(239,68,68,0.16); } ' +
+      '.gid-pop .dla .add { background:rgba(52,211,153,0.10); color:#6ee7b7; } ' +
+      '.gid-pop .dla .add:hover { filter:brightness(1.3); background:rgba(52,211,153,0.20); } ' +
+      '.gid-pop .dla .pack { background:rgba(16,185,129,0.12); color:#34d399; } ' +
+      '.gid-pop .dla .pack:hover { filter:brightness(1.3); background:rgba(16,185,129,0.22); } ' +
+      // Unified tier badges (user request): MUST red, rec yellow, NOT IN
+      // CLOSET purple, any-temp blue, cold-relevant cyan. Same classes in
+      // the pack rows, the pack popover and the optimizer popover.
+      '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
+      '.gp-badge[title] { cursor:help; } ' +
+      '.gp-badge-must { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.15); } ' +
+      '.gp-badge-rec { background:rgba(245,158,11,0.12); color:#fbbf24; border:1px solid rgba(245,158,11,0.25); } ' +
+      '.gp-badge-missing { background:rgba(168,85,247,0.15); color:#c4b5fd; border:1px solid rgba(168,85,247,0.35); } ' +
+      '.gp-badge-any { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +
+      '.gp-badge-cold { background:rgba(34,211,238,0.12); color:#67e8f9; border:1px solid rgba(34,211,238,0.35); } ' +
+      '';
+  }
+
+  window.GearItemDetail = { render: render, css: css };
+})();

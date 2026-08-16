@@ -1,0 +1,144 @@
+/**
+ * GearKit.tests.js — unit tests for the canonical gear recommendation
+ * vocabulary (src/services/GearKit.mjs).
+ *
+ * Covers the single-source-of-truth contracts that the Gear Closet detail
+ * chips, the Gear Optimizer temp tags and the Gear Pack picker all consume:
+ *   • tempBadgeLabel / actBadgeLabel — the emoji + label chip format,
+ *     accepting BOTH the short canonical keys ('lt0') and the legacy
+ *     'range_*' tokens the gear forms store;
+ *   • normTempKey / tempByKey — the token shapes resolve to the SAME band;
+ *   • TEMPS — the 8-band grading (every band its own tone) that surfaces
+ *     must NOT re-color in their own CSS.
+ */
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function loadKit() {
+  const source = fs.readFileSync(path.join(__dirname, 'GearKit.mjs'), 'utf8')
+    .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
+  const window = {};
+  window.window = window;
+  const sandbox = { window, console };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'GearKit.mjs' });
+  return window.GearKit;
+}
+
+function run() {
+  const k = loadKit();
+  assert.ok(k, 'window.GearKit bridge is set');
+
+  // ── TEMPS: 8 bands, every band its own tone (no repeated colors) ────
+  assert.equal(k.TEMPS.length, 8, 'eight canonical temperature bands');
+  const colors = k.TEMPS.map((b) => b.color);
+  assert.equal(new Set(colors).size, 8, 'every band has its own color (repeated colors were the user bug)');
+
+  // ── Key normalization: short + legacy tokens resolve identically ────
+  assert.equal(k.normTempKey('lt0'), 'lt0', 'short lt0 key');
+  assert.equal(k.normTempKey('range_lt0'), 'lt0', 'legacy range_lt0 token → lt0');
+  assert.equal(k.normTempKey('range_gt18'), 'gt18', 'legacy range_gt18 token → gt18');
+  assert.equal(k.normTempKey('any'), 'any', 'any token stays any');
+  const a = k.tempByKey(k.normTempKey('range5_8'));
+  const b = k.tempByKey(k.normTempKey('range5_8'));
+  assert.ok(a && b && a === b, 'both token shapes resolve to the SAME band object');
+
+  // ── tempBadgeLabel: the chip format the Gear Closet detail uses ─────
+  // Must match the exact emoji + label strings the detail panel renders.
+  assert.equal(k.tempBadgeLabel('any'), '🌡️ Any Temp', 'any temp chip label');
+  assert.equal(k.tempBadgeLabel('range_lt0'), '🏔️ <0°C', 'legacy cold token chip label');
+  assert.equal(k.tempBadgeLabel('lt0'), '🏔️ <0°C', 'short cold key chip label (same label)');
+  assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 >18°C', 'legacy hot token chip label');
+  assert.equal(k.tempBadgeLabel('range0_2'), '🧊 0–2°C', '0–2 band chip label');
+
+  // ── actBadgeLabel: activity chips, same emoji + title format ────────
+  assert.equal(k.actBadgeLabel('any'), '🌟 Any Activity', 'any activity chip label');
+  assert.equal(k.actBadgeLabel('hiking'), '🏔️ Hiking', 'hiking chip label');
+  assert.equal(k.actBadgeLabel('walk'), '🚶 Walk', 'walk chip label');
+  assert.equal(k.actBadgeLabel('cycling'), '🚴 Cycling', 'cycling chip label');
+  assert.equal(k.actBadgeLabel('running'), '🏃 Running', 'running chip label');
+
+  // ── bandForTemp: live temps land on the row the optimizer shows ─────
+  assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
+  assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
+  assert.equal(k.bandForTemp(8), 'range5_8', '8°C → 5–8 band (top edge)');
+  assert.equal(k.bandForTemp(18), 'range15_18', '18°C → 15–18 band (top edge)');
+  assert.equal(k.bandForTemp(25), 'gt18', '25°C → gt18');
+
+  // ── normWeather: one canonical token from BOTH surfaces' raw inputs ──
+  // The optimizer passes its dropdown token; the pack passes the forecast's
+  // rain % (+ cold low). Both must resolve to the SAME token so the
+  // requirement spec is identical.
+  assert.equal(k.normWeather('clear'), 'clear', 'simulator clear token');
+  assert.equal(k.normWeather('rain'), 'rain', 'simulator rain token');
+  assert.equal(k.normWeather('wind'), 'wind', 'simulator wind token');
+  assert.equal(k.normWeather('snow'), 'snow', 'simulator snow token');
+  assert.equal(k.normWeather('Rainy'), 'rain', 'condition string → rain');
+  assert.equal(k.normWeather('Freezing Snow'), 'snow', 'condition string → snow');
+  assert.equal(k.normWeather('High Wind'), 'wind', 'condition string → wind');
+  assert.equal(k.normWeather(60), 'rain', 'rain 60% → rain (pack forecast)');
+  assert.equal(k.normWeather(10), 'clear', 'rain 10% → clear');
+  assert.equal(k.normWeather(15, 3), 'rain', 'cold (≤8°C) + 15% rain → rain (pack cold+light-rain rule)');
+  assert.equal(k.normWeather(15, 20), 'clear', 'mild + 15% rain → clear');
+  assert.equal(k.normWeather(null), 'clear', 'no weather → clear');
+
+  // ── requiredLayersForBand: the weather-adjusted spec both surfaces use ──
+  const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
+  assert.ok(base5.req.indexOf('active') !== -1 && base5.req.indexOf('socks') !== -1 && base5.req.indexOf('acc') !== -1,
+    'mild band: base layers always required');
+  assert.ok(base5.req.indexOf('shell') === -1, 'clear weather at 5–8°C: no shell forced');
+  assert.ok(base5.req.indexOf('gloves') !== -1, '5–8°C base model already requires thin gloves');
+  const wetMild = k.requiredLayersForBand('Clothing', 'range12_15', 'rain');
+  assert.ok(wetMild.req.indexOf('shell') !== -1, 'rain forces the shell');
+  assert.ok(wetMild.req.indexOf('gloves') === -1,
+    'rain at mild band: gloves NOT forced (freezing-only override)');
+  const wetCold = k.requiredLayersForBand('Clothing', 'range0_2', 'snow');
+  assert.ok(wetCold.req.indexOf('shell') !== -1 && wetCold.req.indexOf('gloves') !== -1,
+    'snow at freezing band: shell + gloves forced');
+  const windy = k.requiredLayersForBand('Clothing', 'range8_12', 'wind');
+  assert.ok(windy.req.indexOf('shell') !== -1, 'wind through mild bands forces the shell');
+  const windyHot = k.requiredLayersForBand('Clothing', 'gt18', 'wind');
+  assert.ok(windyHot.req.indexOf('shell') === -1, 'wind at hot band does NOT force the shell');
+  const kit = k.requiredLayersForBand('Essentials', 'lt0', 'rain');
+  assert.equal(kit.req.join(','), 'nav,first', 'non-Clothing categories are weather-independent');
+
+  // ── suggestFor: the SAME band × activity catalog lookup both surfaces ──
+  const sugHikeCold = k.suggestFor('Clothing', 'range0_2', 'hiking');
+  assert.ok(sugHikeCold.length > 0, 'cold hiking has gap-fill suggestions');
+  const layerNames = sugHikeCold.map((s) => s.layer);
+  assert.ok(layerNames.indexOf('active') !== -1 && layerNames.indexOf('shoes') !== -1 && layerNames.indexOf('socks') !== -1,
+    'cold hiking suggestions cover active + shoes + socks layers');
+  const sugCycle = k.suggestFor('Clothing', 'range8_12', 'cycling');
+  const cycleNames = sugCycle.map((s) => s.name).join(' ');
+  assert.ok(/Cycling/i.test(cycleNames), 'cycling activity returns cycling-family suggestions');
+  assert.ok(cycleNames.indexOf('Trail Sandals') === -1, 'cycling never suggests trail sandals');
+
+  // ── strategyPlan: ONE method, same 3 modes + weather + activity ──────
+  // Both surfaces call this with the same conditions and MUST receive the
+  // same data back (optimizer simulator vs pack forecast inputs).
+  const p1 = k.strategyPlan('manual', { tempKey: 'range2_5', activity: 'hiking', weather: 'rain' });
+  assert.equal(p1.mode, 'manual', 'mode passes through (manual)');
+  assert.equal(k.strategyPlan('RECOMMENDED', {}).mode, 'recommended', 'mode normalized (case-insensitive)');
+  assert.equal(k.strategyPlan('weird', {}).mode, 'recommended', 'unknown mode falls back to recommended');
+  assert.equal(k.strategyPlan('ultralight', {}).mode, 'ultralight', 'mode passes through (ultralight)');
+  assert.equal(p1.bandKey, 'range2_5', 'bandKey resolved');
+  assert.equal(p1.actKey, 'hiking', 'activity normalized');
+  assert.equal(p1.weatherToken, 'rain', 'weatherToken normalized');
+  assert.ok(p1.required.req.indexOf('shell') !== -1, 'rain trip plan forces the shell');
+  assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–5°C forces gloves');
+  // Equivalent inputs from both sides → identical plan data.
+  const fromOptimizer = k.strategyPlan('recommended', { tempKey: 'range0_2', activity: 'hiking', weather: 'rain' });
+  const fromPack = k.strategyPlan('recommended', { tempLow: 1, tempHigh: 8, activity: 'hiking', rain: 60 });
+  assert.equal(fromOptimizer.bandKey, fromPack.bandKey, 'band agrees (optimizer token vs pack temps)');
+  assert.equal(fromOptimizer.weatherToken, fromPack.weatherToken, 'weather agrees (optimizer token vs pack rain %)');
+  assert.deepEqual(fromOptimizer.required.req, fromPack.required.req, 'required spec identical on both sides');
+  assert.equal(fromOptimizer.suggestions.length, fromPack.suggestions.length, 'suggestion set identical on both sides');
+
+  console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
+}
+
+run();

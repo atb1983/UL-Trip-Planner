@@ -300,27 +300,60 @@
       + '</div>';
   }
 
-  // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
-  // (GearEditDialog) pill values so the item detail panel shows the SAME
-  // vocabulary the form uses.
-  var TEMP_LABELS = {
-    'any': '🌡️ Any Temp',
-    'range_gt18': '🔥 >18°C',
-    'range15_18': '☀️ 15–18°C',
-    'range12_15': '🍃 12–15°C',
-    'range8_12': '🌤️ 8–12°C',
-    'range5_8': '🥶 5–8°C',
-    'range2_5': '❄️ 2–5°C',
-    'range0_2': '🧊 0–2°C',
-    'range_lt0': '🏔️ <0°C'
-  };
-  var ACT_LABELS = {
-    'any': '🌟 Any Activity',
-    'hiking': '🏔️ Hiking',
-    'walk': '🚶 Walk',
-    'cycling': '🚴 Cycling',
-    'running': '🏃 Running'
-  };
+  // Best-for-temp / best-for-activity label maps — derived from the CANONICAL
+  // vocabulary (window.GearKit.tempBadgeLabel / actBadgeLabel, the same
+  // emoji + label format the Gear Optimizer temp tags and the pack's picker
+  // column use). The Add Gear dialog stores ';'-joined multi-values with the
+  // legacy 'range_*' tokens; the kit normalizes both key shapes. Inline
+  // fallbacks keep the pre-kit classic surfaces working when the module
+  // block hasn't run (mirrors the GearTaxonomy/GearKit fallback pattern).
+  var TEMP_LABELS = null;
+  var ACT_LABELS = null;
+  (function () {
+    var kit = (typeof window !== 'undefined') ? window.GearKit : null;
+    if (kit && typeof kit.tempBadgeLabel === 'function') {
+      TEMP_LABELS = {
+        'any': kit.tempBadgeLabel('any'),
+        'range_gt18': kit.tempBadgeLabel('range_gt18'),
+        'range15_18': kit.tempBadgeLabel('range15_18'),
+        'range12_15': kit.tempBadgeLabel('range12_15'),
+        'range8_12': kit.tempBadgeLabel('range8_12'),
+        'range5_8': kit.tempBadgeLabel('range5_8'),
+        'range2_5': kit.tempBadgeLabel('range2_5'),
+        'range0_2': kit.tempBadgeLabel('range0_2'),
+        'range_lt0': kit.tempBadgeLabel('range_lt0')
+      };
+    } else {
+      TEMP_LABELS = {
+        'any': '🌡️ Any Temp',
+        'range_gt18': '🔥 >18°C',
+        'range15_18': '☀️ 15–18°C',
+        'range12_15': '🍃 12–15°C',
+        'range8_12': '🌤️ 8–12°C',
+        'range5_8': '🥶 5–8°C',
+        'range2_5': '❄️ 2–5°C',
+        'range0_2': '🧊 0–2°C',
+        'range_lt0': '🏔️ <0°C'
+      };
+    }
+    if (kit && typeof kit.actBadgeLabel === 'function') {
+      ACT_LABELS = {
+        'any': kit.actBadgeLabel('any'),
+        'hiking': kit.actBadgeLabel('hiking'),
+        'walk': kit.actBadgeLabel('walk'),
+        'cycling': kit.actBadgeLabel('cycling'),
+        'running': kit.actBadgeLabel('running')
+      };
+    } else {
+      ACT_LABELS = {
+        'any': '🌟 Any Activity',
+        'hiking': '🏔️ Hiking',
+        'walk': '🚶 Walk',
+        'cycling': '🚴 Cycling',
+        'running': '🏃 Running'
+      };
+    }
+  })();
 
   // Multi-value label resolver for best-for-temp / best-for-activity.
   // The Add Gear dialog stores MULTI-SELECT values joined with ';' (e.g.
