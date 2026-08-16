@@ -5253,7 +5253,7 @@ var AT_SIDE_ICONS = {
   timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
   pitch: '⛺', advisory: '🚩', 'trip-history': '📜',
   'gear-checklist': '🎒',
-  plan: '📅'
+  plan: '📅', sponsor: '💎'
 };
 
 // Deployed rail tab IDs that route to a window mount function instead of a
@@ -5264,7 +5264,8 @@ var AT_RAIL_MOUNT_FNS = {
   'activetrip': 'mountActiveTripFull',
   'depart': 'mountActiveTripFull',
   'summary': 'mountSummaryFull',
-  'pitch': 'mountPitchFull'
+  'pitch': 'mountPitchFull',
+  'sponsor': 'mountSponsorFull'
 };
 
 // Mount the gear weight/category widgets into the Gear Pack right panel

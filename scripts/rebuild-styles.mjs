@@ -35,6 +35,7 @@ const IMPORT_ORDER = [
   '_base.css',         // body / typography base rules
   '_tooltips.css',     // .custom-tooltip, .score-tooltip, .floating-tooltip
   '_cards.css',        // advice cards, briefing, badges, status
+  '_flow-card.css',    // canonical generic 3D flow card & carousel track
   '_buttons.css',      // .header-btn, .segmented-control, .tab-btn, .filter-btn
   '_forms.css',        // input, select, button base styles
   '_gear.css',         // gear rows, strike-label, weight breakdown

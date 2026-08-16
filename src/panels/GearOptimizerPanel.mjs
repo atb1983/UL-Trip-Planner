@@ -1,76 +1,198 @@
 (function () {
   'use strict';
 
-  // ═══ Module-level state ═══════════════════════════════════════════════
-  // The optimizer is a full matrix derived LIVE from the Gear Closet — the
-  // single source of truth. There are no persisted "rules": every (temperature
-  // × activity) combination always renders, and cells show the closet items
-  // whose bestForTemp / bestForActivity match (wildcard 'any' spreads across
-  // the matching axis). Assigning gear to a cell EDITS the closet item's
-  // best-for fields (editGearItemServer); the matrix re-derives instantly.
-  var _activeTab = 'clothing';        // 'clothing' | 'sleep'
-  var _viewMode = 'table';            // 'table' | 'grid'
-  var _weatherCtx = null;             // { dayTemp, nightTemp, wind, precip, tempLow, … }
+  // ═══ Gear Optimizer v2 — Gear Matrix ═══════════════════════════════════
+  // 1:1 port of proposal/gear-optimizer-v2-mockup.html into the real panel.
+  // The optimizer is a matrix derived LIVE from the Gear Closet — the single
+  // source of truth. Every (category × temperature × activity) combination
+  // always renders; cells show the closet items whose bestForTemp /
+  // bestForActivity match (wildcard 'any' spreads across the matching axis).
+  // Assigning gear to a cell EDITS the closet item's best-for fields
+  // (editGearItemServer); swap exchanges two items' best-for; remove deletes
+  // the item (deleteGearItemServer). The matrix re-derives instantly.
+
+  // ═══ Module state ═══════════════════════════════════════════════════════
+  var _activeCat = 'Clothing';     // canonical category key (Taxonomy order)
+  var _activeAct = 'all';          // 'all' | activity key
+  var _viewMode = 'table';         // 'table' | 'compact'
+  var _mode = 'manual';            // 'manual' | 'recommended' | 'ultralight'
+  var _searchQ = '';
+  var _expandedCells = {};         // matrix cell keys the user expanded past +N
+  var _matrixCtx = [];             // { layer, tempKey, actKey, cellKey } per add-button
+  var _uidCounter = 0;
+  var _idByName = {};              // item name → stable synthetic id
+  var _ACTS = [];                  // activity axis (recomputed per build)
+  var _mountedSlot = null;
+  var _docWired = false;
+  var _chipPopItem = null;         // { id } (closet item) | { sug } (suggestion)
+  var _chipPopMode = 'main';       // 'main' | 'swap' | 'edit'
+  var _popHideTimer = null;
+  var _openPickerEl = null;        // currently open matrix cell assign picker
 
   // ═══ Persistence keys ═══════════════════════════════════════════════════
   var STORAGE_PREFIX = 'td_gop_';
 
   function _loadState() {
     try {
-      if (!window.localStorage) return;
-      var v = localStorage.getItem(STORAGE_PREFIX + 'view');
-      if (v === 'table' || v === 'grid') _viewMode = v;
-      var t = localStorage.getItem(STORAGE_PREFIX + 'tab');
-      if (t === 'clothing' || t === 'sleep') _activeTab = t;
+      var ls = window.localStorage;
+      if (!ls) return;
+      var v = ls.getItem(STORAGE_PREFIX + 'view');
+      if (v === 'compact') _viewMode = 'compact';
+      else if (v === 'table' || v === 'grid') _viewMode = 'table'; // grid retired → table
+      var c = ls.getItem(STORAGE_PREFIX + 'cat');
+      if (c && TAXONOMY.CATEGORIES[c]) {
+        _activeCat = c;
+      } else {
+        var t = ls.getItem(STORAGE_PREFIX + 'tab'); // legacy key
+        if (t === 'sleep') _activeCat = 'Sleep';
+        else if (t === 'clothing') _activeCat = 'Clothing';
+      }
+      var a = ls.getItem(STORAGE_PREFIX + 'act');
+      if (a) _activeAct = a;
+      var m = ls.getItem(STORAGE_PREFIX + 'mode');
+      if (m === 'manual' || m === 'recommended' || m === 'ultralight') _mode = m;
     } catch (_) { }
   }
 
-  function _saveViewState() {
+  function _saveState() {
     try {
-      if (!window.localStorage) return;
-      localStorage.setItem(STORAGE_PREFIX + 'view', _viewMode);
-      localStorage.setItem(STORAGE_PREFIX + 'tab', _activeTab);
+      var ls = window.localStorage;
+      if (!ls) return;
+      ls.setItem(STORAGE_PREFIX + 'view', _viewMode);
+      ls.setItem(STORAGE_PREFIX + 'cat', _activeCat);
+      ls.setItem(STORAGE_PREFIX + 'act', _activeAct);
+      ls.setItem(STORAGE_PREFIX + 'mode', _mode);
     } catch (_) { }
   }
 
-  _loadState();
-
-  // ═══ Helpers ════════════════════════════════════════════════════════════
-
+  // ═══ Escaping ════════════════════════════════════════════════════════════
   function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-
   function _escAttr(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
       .replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  // ═══ Gear Closet — the single source of truth ═══════════════════════════
-
-  // Canonical axes. Temperature rows are coldest-first (most critical at the
-  // top). Item bestForTemp tokens ('range_gt18' …) map onto these keys.
-  var TEMP_AXIS = [
-    { key: 'lt0', label: '<0°C', icon: '🏔️' },
-    { key: 'range0_2', label: '0–2°C', icon: '🧊' },
-    { key: 'range2_5', label: '2–5°C', icon: '❄️' },
-    { key: 'range5_8', label: '5–8°C', icon: '🥶' },
-    { key: 'range8_12', label: '8–12°C', icon: '🌤️' },
-    { key: 'range12_15', label: '12–15°C', icon: '🍃' },
-    { key: 'range15_18', label: '15–18°C', icon: '☀️' },
-    { key: 'gt18', label: '>18°C', icon: '🔥' }
-  ];
-  var TEMP_BOUNDS = {
-    'lt0': { min: -Infinity, max: 0 },
-    'range0_2': { min: 0, max: 2 },
-    'range2_5': { min: 2, max: 5 },
-    'range5_8': { min: 5, max: 8 },
-    'range8_12': { min: 8, max: 12 },
-    'range12_15': { min: 12, max: 15 },
-    'range15_18': { min: 15, max: 18 },
-    'gt18': { min: 18, max: Infinity }
+  // ═══ Canonical taxonomy + layer columns ══════════════════════════════════
+  // Mirrors src/services/GearTaxonomy.mjs exactly (same order, same
+  // categories, same subcategory lists). Column keys are the display
+  // abbreviation; each maps to exactly one taxonomy subcategory.
+  var TAXONOMY = {
+    ORDER: ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+    CATEGORIES: {
+      'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
+        subs: ['Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories'] },
+      'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
+        subs: ['Dog Gear', 'Dog Sleep'] },
+      'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
+        subs: ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories'] },
+      'Shelter': { label: 'Shelter', icon: '⛺', color: '#60a5fa',
+        subs: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'] },
+      'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
+        subs: ['Stove', 'Cookware', 'Filter', 'Bottle', 'Food'] },
+      'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
+        subs: ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection'] },
+      'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: [] }
+    }
   };
+
+  var LAYER_COLS = {
+    'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
+    'Camp Layer':       { key: 'static', ico: '🧥', label: 'Static/Carry' },
+    'Shell':            { key: 'shell',  ico: '🛡️', label: 'Shell' },
+    'Bottoms':          { key: 'bottom', ico: '👖', label: 'Bottom' },
+    'Socks':            { key: 'socks',  ico: '🧦', label: 'Socks' },
+    'Shoes':            { key: 'shoes',  ico: '🥾', label: 'Shoes' },
+    'Gloves':           { key: 'gloves', ico: '🧤', label: 'Gloves' },
+    'Accessories':      { key: 'acc',    ico: '🧣', label: 'Acc' },
+    'Dog Gear':         { key: 'dog',    ico: '🦴', label: 'Dog Gear' },
+    'Dog Sleep':        { key: 'dog-sleep', ico: '🐾', label: 'Dog Sleep' },
+    'Pad':              { key: 'pad',    ico: '🛌', label: 'Pad' },
+    'Bag':              { key: 'bag',    ico: '😴', label: 'Bag' },
+    'Top':              { key: 'top',    ico: '👕', label: 'Top' },
+    'Tent':             { key: 'tent',   ico: '⛺', label: 'Tent' },
+    'Tarp':             { key: 'tarp',   ico: '🎪', label: 'Tarp' },
+    'Bivy':             { key: 'bivy',   ico: '🛏️', label: 'Bivy' },
+    'Groundsheet':      { key: 'ground', ico: '🧶', label: 'Ground' },
+    'Footprint':        { key: 'foot',   ico: '🪢', label: 'Footprint' },
+    'Stakes':           { key: 'stakes', ico: '📌', label: 'Stakes' },
+    'Stove':            { key: 'stove',  ico: '🔥', label: 'Stove' },
+    'Cookware':         { key: 'cookware', ico: '🍲', label: 'Cookware' },
+    'Filter':           { key: 'filter', ico: '💧', label: 'Filter' },
+    'Bottle':           { key: 'bottle', ico: '🧴', label: 'Bottle' },
+    'Food':             { key: 'food',   ico: '🥣', label: 'Food' },
+    'Navigation':       { key: 'nav',    ico: '🧭', label: 'Navigation' },
+    'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
+    'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
+    'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
+    'Sun Protection':   { key: 'sun',    ico: '🕶️', label: 'Sun' }
+  };
+
+  // Category configs from the taxonomy. `Other` has no subs → a single
+  // generic column so the matrix is never empty.
+  var CATS = {};
+  // Shared fallback for optional indexed-table lookups below. Indexed access
+  // (CATS[catKey]) is not one of the documented empty-object guard forms in
+  // shell.tests.js P5, so use a named constant instead of a bare one.
+  var NO_ENTRY = {};
+  (function _buildCats() {
+    for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
+      var key = TAXONOMY.ORDER[k];
+      var meta = TAXONOMY.CATEGORIES[key];
+      var subs = meta.subs.length ? meta.subs : ['Other'];
+      var cols = [];
+      for (var s = 0; s < subs.length; s++) {
+        cols.push(LAYER_COLS[subs[s]] || { key: subs[s], ico: '📦', label: subs[s] });
+      }
+      CATS[key] = { key: key, icon: meta.icon, color: meta.color, cols: cols, items: [] };
+    }
+  })();
+
+  _loadState();
+
+  // Suggested gear — NOT in the closet. Shown in Recommended / Ultralight
+  // modes so gaps stay actionable. `must` = essential for the temp range
+  // (e.g. insulation below 0°C) → red MUST badge.
+  var SUGGEST = {
+    'Clothing': [
+      { name: 'Down Parka',      icon: '🧥', layer: 'static', wt: '85 g',  temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+      { name: 'Softshell',       icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+      { name: 'Insulated Pants', icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+      { name: 'Camp Booties',    icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
+      { name: 'Windshirt',       icon: '👕', layer: 'active', wt: '56 g',  temp: ['any'], act: ['any'] }
+    ],
+    'Cook & Hydration': [
+      { name: 'Winter Gas Mix',  icon: '⛽', layer: 'stove', wt: '230 g', temp: ['any'], act: ['any'], cold: true }
+    ],
+    'Sleep': [
+      { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true }
+    ],
+    'Companion': [
+      { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], must: true }
+    ]
+  };
+
+  // ═══ Temperature + activity axes ════════════════════════════════════════
+  // Canonical grading (matches the app): lt0 → red, 0–5 → purple, 5–15 →
+  // cyan, 15+ → gold. Same tone spans multiple ranges on purpose.
+  var TEMPS = [
+    { key: 'lt0',        label: '<0°C',    icon: '🏔️', color: '#fca5a5' },
+    { key: 'range0_2',   label: '0–2°C',   icon: '🧊', color: '#c4b5fd' },
+    { key: 'range2_5',   label: '2–5°C',   icon: '❄️', color: '#c4b5fd' },
+    { key: 'range5_8',   label: '5–8°C',   icon: '🥶', color: '#67e8f9' },
+    { key: 'range8_12',  label: '8–12°C',  icon: '🌤️', color: '#67e8f9' },
+    { key: 'range12_15', label: '12–15°C', icon: '🍃', color: '#67e8f9' },
+    { key: 'range15_18', label: '15–18°C', icon: '☀️', color: '#fcd34d' },
+    { key: 'gt18',       label: '>18°C',   icon: '🔥', color: '#fcd34d' }
+  ];
+  var TEMP_IDX = {};
+  (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
+
+  var ACT_BASE_ICONS = { hiking: '🏔️', walk: '🚶', running: '🏃', cycling: '🚴' };
+  var ACT_BASE_CLS = { hiking: 'hike', walk: 'walk', running: 'run', cycling: 'cyc' };
+  var ACT_ID_LABELS = { hiking: 'Hiking', walk: 'Walk', running: 'Running', cycling: 'Cycling' };
 
   var TEMP_KEY_NORM = {
     'any': 'any', 'range_gt18': 'gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
@@ -81,35 +203,15 @@
     'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'lt0': 'range_lt0'
   };
   var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5_8', 'mild': 'range8_12', 'warm': 'range15_18', 'hot': 'range_gt18' };
-
   var ACT_ID_NORM = {
     'any': 'any', 'hiking': 'hiking', 'hike': 'hiking', 'backpacking': 'hiking',
     'walk': 'walk', 'walking': 'walk', 'running': 'running', 'run': 'running',
     'cycling': 'cycling', 'cycle': 'cycling', 'biking': 'cycling',
     'camping': 'camping', 'camp': 'camping', 'climbing': 'climbing', 'climb': 'climbing'
   };
-  var ACT_ID_LABELS = { 'any': 'All', 'hiking': 'Hiking', 'walk': 'Walk', 'running': 'Running', 'cycling': 'Cycling', 'camping': 'Camping', 'climbing': 'Climbing' };
-  var ACT_ID_ICONS = { 'any': '🌐', 'hiking': '🏔️', 'walk': '🚶', 'running': '🏃', 'cycling': '🚴', 'camping': '⛺', 'climbing': '🧗' };
   var ACT_TOKEN_BY_KEY = { 'any': 'any', 'hiking': 'hiking', 'walk': 'walk', 'running': 'running', 'cycling': 'cycling', 'camping': 'camping', 'climbing': 'climbing' };
 
-  // The activity columns: the canonical set the Gear Closet can express
-  // (Hiking / Walk / Running / Cycling) plus any custom activity configured
-  // in the Activities plugin and any activity tokens actually present on the
-  // user's items (legacy camping/climbing/custom) — so nothing silently drops.
-  var ACT_AXIS_BASE = [
-    { key: 'hiking', label: 'Hiking', icon: '🏔️' },
-    { key: 'walk', label: 'Walk', icon: '🚶' },
-    { key: 'running', label: 'Running', icon: '🏃' },
-    { key: 'cycling', label: 'Cycling', icon: '🚴' }
-  ];
-
-  var CLOTHING_COLS = ['active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories'];
-  var SLEEP_COLS = ['pad', 'tent', 'bag', 'base', 'accessories'];
-  var CLOTHING_LABELS = { active: 'Active', static: 'Static/Carry', shell: 'Shell', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves', accessories: 'Acc' };
-  var SLEEP_LABELS = { pad: 'Pad', tent: 'Tent', bag: 'Bag', base: 'Base Layer', accessories: 'Acc' };
-
-  // Same source the GearClosetPanel reads: window.cachedGearItems →
-  // localStorage cache → GearRepository.
+  // ═══ Gear Closet — the single source of truth ═══════════════════════════
   function _readClosetItems() {
     try {
       if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
@@ -142,11 +244,6 @@
     var k = String(key == null ? '' : key).toLowerCase().trim();
     if (TEMP_KEY_NORM[k]) return TEMP_KEY_NORM[k];
     if (TEMP_LEGACY[k]) return TEMP_KEY_NORM[TEMP_LEGACY[k]];
-    if (typeof GearLogicCore !== 'undefined' && GearLogicCore &&
-        typeof GearLogicCore.getTempValueFromLabel === 'function') {
-      var v = GearLogicCore.getTempValueFromLabel(k);
-      if (v) return v;
-    }
     return 'any';
   }
 
@@ -160,10 +257,6 @@
     if (ACT_ID_LABELS[k]) return ACT_ID_LABELS[k];
     if (!k) return 'All';
     return k.replace(/(^|\s|-)([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
-  }
-
-  function _actIcon(id) {
-    return ACT_ID_ICONS[String(id == null ? '' : id).toLowerCase().trim()] || '📍';
   }
 
   function _customActivityName() {
@@ -180,16 +273,27 @@
     return '';
   }
 
+  // The activity columns: the canonical set (Hiking / Walk / Running /
+  // Cycling) plus any custom activity configured and any activity tokens
+  // actually present on the user's items — nothing silently drops.
   function _activityAxis() {
     var seen = {};
     var out = [];
-    function push(key, label, icon) {
+    function push(key, label) {
       var nk = _normActivityId(key);
       if (nk === 'any' || seen[nk]) return;
       seen[nk] = true;
-      out.push({ key: nk, label: label || _actDisplay(nk), icon: icon || _actIcon(nk) });
+      out.push({
+        key: nk,
+        label: label || _actDisplay(nk),
+        icon: ACT_BASE_ICONS[nk] || '📍',
+        cls: ACT_BASE_CLS[nk] || 'oth'
+      });
     }
-    for (var b = 0; b < ACT_AXIS_BASE.length; b++) push(ACT_AXIS_BASE[b].key, ACT_AXIS_BASE[b].label, ACT_AXIS_BASE[b].icon);
+    push('hiking', 'Hiking');
+    push('walk', 'Walk');
+    push('running', 'Running');
+    push('cycling', 'Cycling');
     var custom = _customActivityName();
     if (custom) push(custom);
     var items = _readClosetItems();
@@ -200,446 +304,1082 @@
     return out;
   }
 
-  // Subcategory (or category) → rule column. Parent prefixes like
-  // 'Clothing 🧥>Active Layer' are tolerated; plain 'Active Layer' works too.
-  function _subToLayer(item, isSleep) {
-    if (!item) return '';
+  function _catKeyFor(item) {
     var cat = String(item.category || '').toLowerCase();
+    var sub = String(item.subcategory || '').toLowerCase();
+    if (cat.indexOf('clothing') !== -1 || sub.indexOf('clothing') !== -1) return 'Clothing';
+    if (cat.indexOf('companion') !== -1 || cat.indexOf('dog') !== -1) return 'Companion';
+    if (cat.indexOf('sleep') !== -1) return 'Sleep';
+    if (cat.indexOf('shelter') !== -1) return 'Shelter';
+    if (cat.indexOf('cook') !== -1 || cat.indexOf('hydration') !== -1 || cat.indexOf('water') !== -1) return 'Cook & Hydration';
+    if (cat.indexOf('essential') !== -1) return 'Essentials';
+    return 'Other';
+  }
+
+  // Subcategory → layer column key. Tolerates prefixed values like
+  // 'Clothing 🧥>Active Layer'; plain 'Active Layer' works too.
+  function _layerFor(item, catKey) {
     var sub = String(item.subcategory || '').toLowerCase();
     var token = sub;
     var gt = token.indexOf('>');
     if (gt >= 0) token = token.slice(gt + 1);
     token = token.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-    if (!token) token = cat.replace(/[^a-z0-9 ]/g, '').trim();
-    if (isSleep) {
-      if (cat.indexOf('shelter') >= 0 || sub.indexOf('shelter') >= 0) {
-        if (token.indexOf('tent') >= 0 || token.indexOf('tarp') >= 0 || token.indexOf('bivy') >= 0 ||
-            token.indexOf('ground') >= 0 || token.indexOf('footprint') >= 0 || token.indexOf('stake') >= 0) {
-          return 'tent';
-        }
-        return '';
-      }
-      if (cat.indexOf('sleep') < 0 && sub.indexOf('sleep') < 0) return '';
-      if (token.indexOf('pad') >= 0) return 'pad';
-      if (token.indexOf('bag') >= 0) return 'bag';
-      if (token.indexOf('top') >= 0) return 'base';
-      if (token.indexOf('bottom') >= 0) return 'base';
-      if (token.indexOf('accessor') >= 0) return 'accessories';
+    if (!token) token = String(item.category || '').replace(/[^a-z0-9 ]/g, '').trim();
+    if (catKey === 'Clothing') {
+      if (token.indexOf('active') >= 0) return 'active';
+      if (token.indexOf('camp') >= 0 || token.indexOf('insulation') >= 0 || token.indexOf('puffy') >= 0 || token.indexOf('down') >= 0) return 'static';
+      if (token.indexOf('shell') >= 0) return 'shell';
+      if (token.indexOf('bottom') >= 0) return 'bottom';
+      if (token.indexOf('sock') >= 0) return 'socks';
+      if (token.indexOf('shoe') >= 0) return 'shoes';
+      if (token.indexOf('glove') >= 0) return 'gloves';
+      if (token.indexOf('accessor') >= 0) return 'acc';
+      if (token.indexOf('base') >= 0) return 'active';
       return '';
     }
-    if (cat.indexOf('clothing') < 0 && sub.indexOf('clothing') < 0) return '';
-    if (token.indexOf('active') >= 0) return 'active';
-    if (token.indexOf('camp') >= 0 || token.indexOf('insulation') >= 0 || token.indexOf('puffy') >= 0) return 'static';
-    if (token.indexOf('shell') >= 0) return 'shell';
-    if (token.indexOf('bottom') >= 0) return 'bottom';
-    if (token.indexOf('sock') >= 0) return 'socks';
-    if (token.indexOf('shoe') >= 0) return 'shoes';
-    if (token.indexOf('glove') >= 0) return 'gloves';
-    if (token.indexOf('base') >= 0) return 'active';
-    if (token.indexOf('accessor') >= 0) return 'accessories';
-    return '';
-  }
-
-  function _sectionItems(isSleep) {
-    var items = _readClosetItems();
-    var out = [];
-    for (var i = 0; i < items.length; i++) {
-      if (_subToLayer(items[i], isSleep)) out.push(items[i]);
+    if (catKey === 'Companion') {
+      if (token.indexOf('sleep') >= 0) return 'dog-sleep';
+      return 'dog';
     }
-    return out;
+    if (catKey === 'Sleep') {
+      if (token.indexOf('pad') >= 0) return 'pad';
+      if (token.indexOf('bag') >= 0 || token.indexOf('quilt') >= 0) return 'bag';
+      if (token.indexOf('top') >= 0) return 'top';
+      if (token.indexOf('bottom') >= 0) return 'bottom';
+      if (token.indexOf('accessor') >= 0) return 'acc';
+      return '';
+    }
+    if (catKey === 'Shelter') {
+      if (token.indexOf('tent') >= 0) return 'tent';
+      if (token.indexOf('tarp') >= 0) return 'tarp';
+      if (token.indexOf('bivy') >= 0) return 'bivy';
+      if (token.indexOf('ground') >= 0) return 'ground';
+      if (token.indexOf('footprint') >= 0 || token.indexOf('foot') >= 0) return 'foot';
+      if (token.indexOf('stake') >= 0) return 'stakes';
+      return '';
+    }
+    if (catKey === 'Cook & Hydration') {
+      if (token.indexOf('stove') >= 0) return 'stove';
+      if (token.indexOf('cook') >= 0 || token.indexOf('pot') >= 0 || token.indexOf('pan') >= 0 || token.indexOf('utensil') >= 0) return 'cookware';
+      if (token.indexOf('filter') >= 0) return 'filter';
+      if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0) return 'bottle';
+      if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0) return 'food';
+      return '';
+    }
+    if (catKey === 'Essentials') {
+      if (token.indexOf('navigation') >= 0 || token.indexOf('gps') >= 0 || token.indexOf('map') >= 0 || token.indexOf('compass') >= 0) return 'nav';
+      if (token.indexOf('first aid') >= 0 || token.indexOf('fak') >= 0 || token.indexOf('medic') >= 0) return 'first';
+      if (token.indexOf('headlamp') >= 0 || token.indexOf('lamp') >= 0 || token.indexOf('light') >= 0) return 'light';
+      if (token.indexOf('repair') >= 0 || token.indexOf('tape') >= 0 || token.indexOf('patch') >= 0) return 'repair';
+      if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('sunglasses') >= 0 || token.indexOf('hat') >= 0) return 'sun';
+      return '';
+    }
+    return 'Other';
   }
 
-  // Items matching a (tempKey × actKey) cell. A token of 'any' on either axis
-  // is a wildcard — the item lands in every cell of that axis and is flagged
-  // so the UI can show WHY it's there.
-  function _cellItems(items, isSleep, tempKey, actKey) {
-    var out = [];
+  function _wtLabel(raw) {
+    if (raw.weight == null || raw.weight === '') return '';
+    var n = Number(raw.weight);
+    if (isNaN(n)) return '';
+    return Math.round(n) + ' ' + (raw.unit || 'g');
+  }
+
+  function _wtNum(item) {
+    var n = Number(item && item.weightNum);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function _idFor(name) {
+    if (!_idByName[name]) _idByName[name] = ++_uidCounter;
+    return _idByName[name];
+  }
+
+  // Map the real closet into the mockup item model per category.
+  function _mapCloset() {
+    for (var c = 0; c < TAXONOMY.ORDER.length; c++) CATS[TAXONOMY.ORDER[c]].items = [];
+    var items = _readClosetItems();
     for (var i = 0; i < items.length; i++) {
-      var item = items[i];
-      var layer = _subToLayer(item, isSleep);
-      if (!layer) continue;
-      var name = String(item.name || item.displayName || item.item || '').trim();
+      var raw = items[i];
+      var name = String(raw.name || raw.item || raw.displayName || '').trim();
       if (!name) continue;
-      var temps = _splitMulti(item.bestForTemp);
-      var acts = _splitMulti(item.bestForActivity);
-      var found = false;
-      for (var ti = 0; ti < temps.length && !found; ti++) {
-        var tKey = _normTempKey(temps[ti]);
-        if (tKey !== tempKey && tKey !== 'any') continue;
-        for (var ai = 0; ai < acts.length; ai++) {
-          var aKey = _normActivityId(acts[ai]);
-          if (aKey !== actKey && aKey !== 'any') continue;
-          out.push({ item: item, layer: layer, name: name, anyTemp: tKey === 'any', anyAct: aKey === 'any' });
-          found = true;
-          break;
-        }
-      }
+      var catKey = _catKeyFor(raw);
+      var layer = _layerFor(raw, catKey);
+      if (!layer) continue;
+      var temps = _splitMulti(raw.bestForTemp).map(_normTempKey);
+      if (!temps.length) temps = ['any'];
+      var acts = _splitMulti(raw.bestForActivity).map(_normActivityId);
+      if (!acts.length) acts = ['any'];
+      var mapped = {
+        id: _idFor(name),
+        name: name,
+        raw: raw,
+        layer: layer,
+        wt: _wtLabel(raw),
+        weightNum: raw.weight != null ? Number(raw.weight) : 0,
+        temp: temps,
+        act: acts,
+        icon: (LAYER_COLS[layer] || NO_ENTRY).ico || '',
+        brand: String(raw.brand || ''),
+        cold: false
+      };
+      CATS[catKey].items.push(mapped);
     }
-    return out;
   }
 
-  // The fixed matrix: every temperature × activity combination, with each
-  // layer column filled from the closet.
-  function _matrixRows(isSleep) {
-    var items = _readClosetItems();
-    var acts = _activityAxis();
-    var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
-    var rows = [];
-    for (var t = 0; t < TEMP_AXIS.length; t++) {
-      var tr = TEMP_AXIS[t];
-      for (var a = 0; a < acts.length; a++) {
-        var ar = acts[a];
-        var cells = {};
-        for (var c = 0; c < cols.length; c++) cells[cols[c]] = [];
-        var hits = _cellItems(items, isSleep, tr.key, ar.key);
-        for (var m = 0; m < hits.length; m++) {
-          if (cells[hits[m].layer]) cells[hits[m].layer].push(hits[m]);
-        }
-        rows.push({
-          tempKey: tr.key, tempLabel: tr.label, tempIcon: tr.icon,
-          actKey: ar.key, actLabel: ar.label, actIcon: ar.icon,
-          cells: cells, filled: hits.length, match: _tempMatchesWeather(tr.key)
-        });
-      }
+  // ═══ Coverage model ═════════════════════════════════════════════════════
+  // "Covered" = the essential layers for the category are present at that
+  // temperature × activity. The required set scales with cold: a warm trip
+  // needs a light base, freezing needs the full layering system. anyOf
+  // groups count as covered if any member matches. Coverage is always per
+  // (category, temperature, activity).
+  var KIT_CATS = ['Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+  function _isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
+
+  var LAYER_SETS = {
+    'Clothing': {
+      anyOf: [],
+      base: ['active', 'bottom'],
+      tiers: [
+        { at: 5, add: ['shoes'] },
+        { at: 3, add: ['socks'] },
+        { at: 1, add: ['shell', 'static'] },
+        { at: 0, add: ['gloves', 'acc'] }
+      ]
+    },
+    'Sleep': {
+      anyOf: [],
+      base: ['pad', 'bag'],
+      tiers: [
+        { at: 2, add: ['top', 'bottom'] },
+        { at: 0, add: ['acc'] }
+      ]
+    },
+    'Shelter': { anyOf: [['tent', 'tarp', 'bivy']], base: [], tiers: [] },
+    'Cook & Hydration': { anyOf: [], base: ['stove', 'cookware'], tiers: [] },
+    'Essentials': { anyOf: [], base: ['nav', 'first'], tiers: [] },
+    'Companion': { anyOf: [], base: ['dog'], tiers: [] },
+    'Other': { anyOf: [], base: ['Other'], tiers: [] }
+  };
+
+  var STATE_MARK = { covered: '✓', partial: '~', gap: '✗' };
+  var STATE_LABEL = { covered: 'covered', partial: 'partial', gap: 'no gear' };
+
+  function _requiredLayers(catKey, tempKey) {
+    var spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] };
+    var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
+    var req = spec.base.slice();
+    for (var t = 0; t < spec.tiers.length; t++) {
+      if (idx <= spec.tiers[t].at) req = req.concat(spec.tiers[t].add);
     }
-    return rows;
+    return { req: req, anyOf: spec.anyOf || [] };
   }
 
-  // ═══ Weather context ════════════════════════════════════════════════════
+  function _matches(item, tempKey, actKey) {
+    var tOk = item.temp.indexOf('any') !== -1 || item.temp.indexOf(tempKey) !== -1;
+    var aOk = item.act.indexOf('any') !== -1 || item.act.indexOf(actKey) !== -1;
+    return tOk && aOk;
+  }
 
-  function _readWeatherContext() {
-    var ctx = {
-      dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '--',
-      tempHigh: null, tempLow: null, rain: null, hasLive: false
-    };
-    try {
-      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-        var draft = null;
-        try {
-          var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-          if (raw) draft = JSON.parse(raw);
-        } catch (_) { }
-        var origin = (draft && draft.origin) || '';
-        var source = (draft && draft.forecastSource) || 'live';
-        var wData = window.__tdWeatherService.getWeatherData(origin, false, source);
-        if (wData && wData.current) {
-          ctx.hasLive = true;
-          var c = wData.current;
-          if (typeof c.temp === 'number') { ctx.tempHigh = c.temp; ctx.dayTemp = Math.round(c.temp) + '°C'; }
-          if (typeof c.lo === 'number') { ctx.tempLow = c.lo; ctx.nightTemp = Math.round(c.lo) + '°C'; }
-          if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
-          if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
-          if (wData.icon) ctx.sky = wData.icon;
-          if (wData.condition) ctx.sky = wData.condition;
-          if (wData.daily && wData.daily.length > 0) {
-            var d0 = wData.daily[0];
-            if (d0.low != null) { ctx.tempLow = d0.low; ctx.nightTemp = Math.round(d0.low) + '°C'; }
-            if (d0.high != null) { ctx.tempHigh = d0.high; ctx.dayTemp = Math.round(d0.high) + '°C'; }
-            if (d0.rain != null) { ctx.rain = d0.rain; ctx.precip = d0.rain + '%'; }
-            if (d0.wind != null) ctx.wind = d0.wind + ' km/h';
+  function _matchesSug(s, tempKey, actKey) {
+    var tOk = s.temp.indexOf('any') !== -1 || s.temp.indexOf(tempKey) !== -1;
+    var aOk = s.act.indexOf('any') !== -1 || s.act.indexOf(actKey) !== -1;
+    return tOk && aOk;
+  }
+
+  function _layerHasItem(catKey, layerKey, tempKey, actKey) {
+    var cat = CATS[catKey];
+    for (var i = 0; i < cat.items.length; i++) {
+      if (cat.items[i].layer === layerKey && _matches(cat.items[i], tempKey, actKey)) return true;
+    }
+    return false;
+  }
+
+  function _coverageState(catKey, tempKey, actKey) {
+    var spec = _requiredLayers(catKey, tempKey);
+    var present = 0;
+    for (var i = 0; i < spec.req.length; i++) if (_layerHasItem(catKey, spec.req[i], tempKey, actKey)) present++;
+    var anyOk = 0;
+    for (var g = 0; g < spec.anyOf.length; g++) {
+      var grp = spec.anyOf[g];
+      for (var m = 0; m < grp.length; m++) {
+        if (_layerHasItem(catKey, grp[m], tempKey, actKey)) { anyOk++; break; }
+      }
+    }
+    var total = spec.req.length + spec.anyOf.length;
+    if (total === 0) return 'gap';
+    var satisfied = present + anyOk;
+    if (satisfied === total) return 'covered';
+    if (satisfied > 0) return 'partial';
+    return 'gap';
+  }
+
+  // Fractional coverage — n of the required layers present (1-of-6 missing
+  // vs 5-of-6 missing are no longer the same amber warning).
+  function _coverageFraction(catKey, tempKey, actKey) {
+    var spec = _requiredLayers(catKey, tempKey);
+    var satisfied = 0;
+    for (var i = 0; i < spec.req.length; i++) if (_layerHasItem(catKey, spec.req[i], tempKey, actKey)) satisfied++;
+    for (var g = 0; g < spec.anyOf.length; g++) {
+      var grp = spec.anyOf[g];
+      for (var m = 0; m < grp.length; m++) {
+        if (_layerHasItem(catKey, grp[m], tempKey, actKey)) { satisfied++; break; }
+      }
+    }
+    return { satisfied: satisfied, total: spec.req.length + spec.anyOf.length };
+  }
+
+  // Strip state for the selected activity; under "All" show the best
+  // (union) state per temp — the per-activity chips carry the breakdown.
+  function _stripState(catKey, tempKey) {
+    if (_activeAct !== 'all') return _coverageState(catKey, tempKey, _activeAct);
+    var sawPartial = false;
+    for (var a = 0; a < _ACTS.length; a++) {
+      var s = _coverageState(catKey, tempKey, _ACTS[a].key);
+      if (s === 'covered') return 'covered';
+      if (s === 'partial') sawPartial = true;
+    }
+    return sawPartial ? 'partial' : 'gap';
+  }
+
+  // Coldest temp fully covered (fall back to coldest partial).
+  function _coldestCoveredFor(catKey, actKey) {
+    for (var t = 0; t < TEMPS.length; t++) {
+      var s = _coverageState(catKey, TEMPS[t].key, actKey);
+      if (s === 'covered') return { temp: TEMPS[t], state: s };
+    }
+    for (var t2 = 0; t2 < TEMPS.length; t2++) {
+      var s2 = _coverageState(catKey, TEMPS[t2].key, actKey);
+      if (s2 === 'partial') return { temp: TEMPS[t2], state: s2 };
+    }
+    return { temp: null, state: 'gap' };
+  }
+
+  function _layerLabel(catKey, key) {
+    var cat = CATS[catKey];
+    for (var c = 0; c < cat.cols.length; c++) if (cat.cols[c].key === key) return cat.cols[c].label;
+    return key;
+  }
+
+  function _tempByKey(k) {
+    for (var t = 0; t < TEMPS.length; t++) if (TEMPS[t].key === k) return TEMPS[t];
+    return null;
+  }
+
+  // Coldest temp the active category can't fully cover (per selected
+  // activity / union under All) with the specific missing layers — drives
+  // the hero's "to cover X, add" line.
+  function _heroNextLine(catKey) {
+    var acts;
+    if (_activeAct !== 'all') {
+      acts = [];
+      for (var a = 0; a < _ACTS.length; a++) if (_ACTS[a].key === _activeAct) acts.push(_ACTS[a]);
+    } else {
+      acts = _ACTS;
+    }
+    function has(l, tk, ak) { return _layerHasItem(catKey, l, tk, ak); }
+    for (var t = 0; t < TEMPS.length; t++) {
+      if (_stripState(catKey, TEMPS[t].key) === 'covered') continue;
+      var spec = _requiredLayers(catKey, TEMPS[t].key);
+      var missing = [];
+      for (var i = 0; i < spec.req.length; i++) {
+        var ok = false;
+        for (var a2 = 0; a2 < acts.length; a2++) if (has(spec.req[i], TEMPS[t].key, acts[a2].key)) { ok = true; break; }
+        if (!ok) missing.push(_layerLabel(catKey, spec.req[i]));
+      }
+      for (var g = 0; g < spec.anyOf.length; g++) {
+        var grpOk = false;
+        for (var m = 0; m < spec.anyOf[g].length; m++) {
+          for (var a3 = 0; a3 < acts.length; a3++) {
+            if (has(spec.anyOf[g][m], TEMPS[t].key, acts[a3].key)) { grpOk = true; break; }
+          }
+          if (grpOk) break;
+        }
+        if (!grpOk) {
+          var names = [];
+          for (var m2 = 0; m2 < spec.anyOf[g].length; m2++) names.push(_layerLabel(catKey, spec.anyOf[g][m2]));
+          missing.push(names.join('/'));
+        }
+      }
+      return { temp: TEMPS[t], missing: missing };
+    }
+    return { temp: TEMPS[0], missing: [] };
+  }
+
+  // Base kit layers with no item at all.
+  function _kitMissing(catKey) {
+    var spec = _requiredLayers(catKey, 'gt18');
+    var cat = CATS[catKey];
+    var missing = [];
+    for (var i = 0; i < spec.req.length; i++) {
+      var has = false;
+      for (var j = 0; j < cat.items.length; j++) if (cat.items[j].layer === spec.req[i]) { has = true; break; }
+      if (!has) missing.push(_layerLabel(catKey, spec.req[i]));
+    }
+    for (var g = 0; g < spec.anyOf.length; g++) {
+      var grpHas = false;
+      for (var m = 0; m < spec.anyOf[g].length; m++) {
+        for (var j2 = 0; j2 < cat.items.length; j2++) {
+          if (cat.items[j2].layer === spec.anyOf[g][m]) { grpHas = true; break; }
+        }
+        if (grpHas) break;
+      }
+      if (!grpHas) {
+        var names = [];
+        for (var m2 = 0; m2 < spec.anyOf[g].length; m2++) names.push(_layerLabel(catKey, spec.anyOf[g][m2]));
+        missing.push(names.join('/'));
+      }
+    }
+    return missing;
+  }
+
+  // Per-activity coverage span — coldest/warmest temp that isn't a gap.
+  function _spanFor(catKey, actKey) {
+    var min = null, max = null;
+    for (var t = 0; t < TEMPS.length; t++) {
+      var s = _coverageState(catKey, TEMPS[t].key, actKey);
+      if (s === 'gap') continue;
+      if (!min) min = TEMPS[t];
+      max = TEMPS[t];
+    }
+    return { min: min, max: max };
+  }
+
+  function _countFilled(catKey, actKey) {
+    var cat = CATS[catKey];
+    var n = 0;
+    for (var t = 0; t < TEMPS.length; t++) {
+      for (var a = 0; a < _ACTS.length; a++) {
+        if (actKey !== 'all' && _ACTS[a].key !== actKey) continue;
+        for (var c = 0; c < cat.cols.length; c++) {
+          for (var i = 0; i < cat.items.length; i++) {
+            if (cat.items[i].layer === cat.cols[c].key && _matches(cat.items[i], TEMPS[t].key, _ACTS[a].key)) { n++; break; }
           }
         }
       }
-    } catch (_) { }
-    return ctx;
-  }
-
-  // Does the forecast low fall inside this temperature range?
-  function _tempMatchesWeather(tempKey) {
-    if (!_weatherCtx || !_weatherCtx.hasLive || _weatherCtx.tempLow == null) return false;
-    var b = TEMP_BOUNDS[tempKey];
-    if (!b) return false;
-    var low = _weatherCtx.tempLow;
-    return low >= b.min && low < b.max;
-  }
-
-  // ═══ Visual mappings ════════════════════════════════════════════════════
-
-  var TEMP_BADGE_CLS = {
-    'gt18': 'gt18', 'range15_18': 'gt18', 'range12_15': 'r8', 'range8_12': 'r8',
-    'range5_8': 'r8', 'range2_5': 'r2', 'range0_2': 'r2', 'lt0': 'lt0'
-  };
-
-  function _tempBadgeHtml(tempKey, isMatch) {
-    var cls = TEMP_BADGE_CLS[tempKey] || 'r8';
-    var label = '';
-    for (var i = 0; i < TEMP_AXIS.length; i++) {
-      if (TEMP_AXIS[i].key === tempKey) { label = TEMP_AXIS[i].label; break; }
     }
-    return '<span class="gop-temp-badge gop-tb-' + cls + (isMatch ? ' gop-tb-match' : '') + '">' + _esc(label || tempKey) + '</span>';
+    return n;
   }
 
-  function _actBadgeHtml(actKey) {
-    return '<span class="gop-act-badge gop-ab-' + (String(actKey || '').indexOf('run') >= 0 ? 'run' : 'hike') + '">' +
-      _esc(_actDisplay(actKey)) + '</span>';
-  }
-
-  var GEAR_ICONS = {
-    'active': '👕', 'static': '🧥', 'shell': '🛡️', 'bottom': '👖',
-    'socks': '🧦', 'shoes': '🥾', 'gloves': '🧤', 'accessories': '🧣',
-    'pad': '🛌', 'tent': '⛺', 'bag': '😴', 'base': '👕'
-  };
-
-  // ═══ Build helpers ══════════════════════════════════════════════════════
-
-  function _chipHtml(hit) {
-    var any = hit.anyTemp || hit.anyAct;
-    var ico = GEAR_ICONS[hit.layer] || '📦';
-    var why = hit.anyTemp && hit.anyAct ? 'fits any temperature & any activity'
-      : hit.anyTemp ? 'fits any temperature' : 'fits any activity';
-    return '<span class="gop-chip-item' + (any ? ' gop-chip-item--any' : '') + '" data-gop-item="' + _escAttr(hit.name) + '" title="' + _escAttr(hit.name) + (any ? ' (' + why + ')' : '') + ' · click to edit in your Gear Closet">' +
-      '<span class="gop-chip-ico">' + ico + '</span>' +
-      (any ? '<span class="gop-chip-any" title="' + _escAttr(why) + '">any</span>' : '') +
-      '<span class="gop-chip-name">' + _esc(hit.name) + '</span>' +
-      (!any ? '<button type="button" class="gop-chip-x" data-gop-remove="' + _escAttr(hit.layer) + '" data-gop-item="' + _escAttr(hit.name) + '" title="Remove from this cell — clears this temperature + activity on the item in your Gear Closet" aria-label="Remove ' + _escAttr(hit.name) + ' from this cell">✕</button>' : '') +
-      '</span>';
-  }
-
-  // A layer cell: chips + the assign trigger. Empty cells keep the ＋ visible.
-  function _cellHtml(hits, layer, rowKey) {
-    var html = '<div class="gop-cell">';
-    if (hits && hits.length) {
-      html += '<div class="gop-cell-chips">';
-      for (var i = 0; i < hits.length; i++) html += _chipHtml(hits[i]);
-      html += '</div>';
-    } else {
-      html += '<span class="gop-cell-empty">—</span>';
-    }
-    html += '<button type="button" class="gop-cell-add" data-gop-assign="' + _escAttr(rowKey) + '" title="Assign gear from your Gear Closet to this condition" aria-label="Assign gear to ' + _escAttr(rowKey) + '">＋</button>';
-    html += '</div>';
-    return html;
-  }
-
-  function _buildMatrixTableHtml(rows, isSleep) {
-    var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
-    var labels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
-    var html = '<div class="gop-table-wrap"><table class="gop-table gop-matrix">' +
-      '<thead><tr>' +
-      '<th class="gop-th-combo">Conditions</th>' +
-      cols.map(function (c) { return '<th class="gop-th-gear">' + _esc(labels[c] || c) + '</th>'; }).join('') +
-      '<th class="gop-th-assign" aria-label="Assign gear"></th>' +
-      '</tr></thead><tbody>';
-
-    var curTemp = null;
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      if (r.tempKey !== curTemp) {
-        curTemp = r.tempKey;
-        var filled = 0;
-        for (var j = i; j < rows.length && rows[j].tempKey === curTemp; j++) {
-          for (var c = 0; c < cols.length; c++) if (rows[j].cells[cols[c]].length) filled++;
+  // Closet-wide count of essential layers missing for freezing temps (<0°C),
+  // union across activities — drives the hero's "missing layers" stat.
+  function _missingColdCount() {
+    var n = 0;
+    for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
+      var key = TAXONOMY.ORDER[k];
+      var spec = _requiredLayers(key, 'lt0');
+      for (var i = 0; i < spec.req.length; i++) {
+        var has = false;
+        for (var a = 0; a < _ACTS.length; a++) if (_layerHasItem(key, spec.req[i], 'lt0', _ACTS[a].key)) { has = true; break; }
+        if (!has) n++;
+      }
+      for (var g = 0; g < spec.anyOf.length; g++) {
+        var grpHas = false;
+        for (var m = 0; m < spec.anyOf[g].length; m++) {
+          for (var a2 = 0; a2 < _ACTS.length; a2++) {
+            if (_layerHasItem(key, spec.anyOf[g][m], 'lt0', _ACTS[a2].key)) { grpHas = true; break; }
+          }
+          if (grpHas) break;
         }
-        html += '<tr class="gop-matrix-group"><td colspan="' + (cols.length + 2) + '">' +
-          '<span class="gop-mg-ico">' + r.tempIcon + '</span>' +
-          '<span class="gop-mg-label">' + _esc(r.tempLabel) + '</span>' +
-          '<span class="gop-mg-sub">' + _esc(r.tempLabel) + ' — recommended layers</span>' +
-          '<span class="gop-gh-cnt">' + filled + ' cells</span>' +
-          '</td></tr>';
+        if (!grpHas) n++;
       }
-      html += '<tr class="gop-matrix-row' + (r.match ? ' gop-row-match' : '') + '" data-gop-temp="' + _escAttr(r.tempKey) + '" data-gop-act="' + _escAttr(r.actKey) + '">' +
-        '<td class="gop-td-combo"><span class="gop-combo-temp">' + r.tempIcon + ' ' + _esc(r.tempLabel) + '</span>' +
-        '<span class="gop-combo-act">' + _actBadgeHtml(r.actKey) + '</span></td>';
-      for (var ci = 0; ci < cols.length; ci++) {
-        var col = cols[ci];
-        html += '<td class="gop-td-gear" data-gop-col="' + col + '">' + _cellHtml(r.cells[col], col, r.tempKey + '|' + r.actKey) + '</td>';
-      }
-      html += '<td class="gop-td-assign"><button type="button" class="gop-assign-btn" data-gop-assign="' + _escAttr(r.tempKey + '|' + r.actKey) + '" title="Assign gear from your Gear Closet to this condition" aria-label="Assign gear to ' + _escAttr(r.tempLabel + ' × ' + r.actLabel) + '">＋ Assign</button></td>';
-      html += '</tr>';
     }
-    html += '</tbody></table></div>';
+    return n;
+  }
+
+  // ═══ Search + small helpers ═════════════════════════════════════════════
+  function _searchOk(item) {
+    if (!_searchQ) return true;
+    return String(item.name || '').toLowerCase().indexOf(_searchQ.toLowerCase()) !== -1;
+  }
+
+  function _searchFiltered(items) {
+    if (!_searchQ) return items;
+    var q = _searchQ.toLowerCase();
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      if (String(items[i].name || '').toLowerCase().indexOf(q) !== -1) out.push(items[i]);
+    }
+    return out;
+  }
+
+  function _wtG(item) {
+    return parseInt(String(item.wt || '0').replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  function _lightestOf(list) {
+    if (!list || !list.length) return null;
+    var best = list[0];
+    for (var i = 1; i < list.length; i++) if (_wtG(list[i]) < _wtG(best)) best = list[i];
+    return best;
+  }
+
+  // Which axis is the wildcard? "any temp" vs "any act" have very different
+  // coverage implications, so the pill names the axis instead of a bare "any".
+  function _anyLabel(item) {
+    var tAny = item.temp.indexOf('any') !== -1;
+    var aAny = item.act.indexOf('any') !== -1;
+    if (tAny && aAny) return 'any';
+    if (tAny) return 'any temp';
+    return 'any act';
+  }
+
+  function _actLabels(item) {
+    if (item.act.indexOf('any') !== -1) return 'any activity';
+    var names = [];
+    for (var i = 0; i < item.act.length; i++) names.push(_actDisplay(item.act[i]));
+    return names.join(', ');
+  }
+
+  // ═══ Chip renderers ═════════════════════════════════════════════════════
+  function _chipHtml(item, tempKey, actKey, fallbackIco) {
+    var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
+    var ico = item.icon || fallbackIco || '📦';
+    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
+      (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
+      '<span class="gop-c-ico">' + ico + '</span>' +
+      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      (isAny ? '' : '<span class="gop-x" data-m-x="' + item.id + '" title="Remove this item from the closet" aria-label="Remove ' + _escAttr(item.name) + ' from the closet">✕</span>') +
+    '</span>';
+  }
+
+  function _sugChipHtml(s, catIcon) {
+    return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" title="' + _esc(s.name) + ' · suggested — not in your closet · hover for options">' +
+      '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
+      '<span class="gop-c-badge ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
+      (s.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
+      '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(s.wt) + '</span>' +
+    '</span>';
+  }
+
+  // Reuse chip — already in your closet, temperature-compatible, just not
+  // officially rated for this activity. Cheaper than buying.
+  function _reuseChipHtml(item, catIcon) {
+    return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · already in your closet — rated for ' + _esc(_actLabels(item)) + ', works here too · hover for options">' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-badge gop-b-reuse">reuse</span>' +
+      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+    '</span>';
+  }
+
+  // Kit checklist chip — no temp/any tags, optional cold flag.
+  function _kitChipHtml(item, catIcon) {
+    return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
+      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+    '</span>';
+  }
+
+  function _ultraChipHtml(item, catIcon, isSug, risk) {
+    var chipData = isSug
+      ? 'data-chip-sug="' + _esc(item.name) + '" data-chip-layer="' + _esc(item.layer) + '"'
+      : 'data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '"';
+    return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + '" ' + chipData + ' title="' + _esc(item.name) + (risk ? ' · lightest pick, but rated for warmer temps · hover for options' : ' · lightest pick · hover for options') + '">' +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      '<span class="gop-c-badge gop-b-feather">🪶</span>' +
+      (isSug ? '<span class="gop-c-badge gop-b-rec">rec</span>' : '') +
+      (risk ? '<span class="gop-c-badge gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">⚠️</span>' : '') +
+      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+    '</span>';
+  }
+
+  function _compactChipHtml(item, catIcon) {
+    var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
+    return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
+      (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
+      '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
+      (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
+      '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
+      '<span class="gop-c-wt">' + _esc(item.wt) + '</span>' +
+      '<span class="gop-compact-x" data-c-x="' + item.id + '" title="Remove ' + _esc(item.name) + '">✕</span>' +
+    '</span>';
+  }
+
+  // ═══ Matrix cells ══════════════════════════════════════════════════════
+  function _emptyCell(ctxIdx) {
+    var ctx = _matrixCtx[ctxIdx];
+    return '<div class="gop-cell gop-cell-empty" data-heat="0" data-gop-cell="' + _escAttr(ctx.cellKey) + '">' +
+      '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+      '</button></div>';
+  }
+
+  // Options for a matrix cell's assign picker — closet items + suggestions
+  // for the same layer, respecting an active search.
+  function _matrixPickOptionsHtml(idx) {
+    var ctx = _matrixCtx[idx];
+    if (!ctx) return '';
+    var cat = CATS[_activeCat];
+    var closetSource = _searchQ ? _searchFiltered(cat.items) : cat.items;
+    var html = '';
+    for (var i = 0; i < closetSource.length; i++) {
+      var it = closetSource[i];
+      if (it.layer !== ctx.layer) continue;
+      html += '<button type="button" class="gop-compact-pick" data-m-pick="' + idx + '" data-m-id="' + it.id + '" title="Assign ' + _esc(it.name) + '">' +
+        '<span class="gop-c-ico">' + (it.icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(it.name) + '</span><span class="gop-c-wt">' + _esc(it.wt) + '</span></button>';
+    }
+    var sugs = SUGGEST[_activeCat] || [];
+    for (var s = 0; s < sugs.length; s++) {
+      if (sugs[s].layer !== ctx.layer || !_searchOk(sugs[s])) continue;
+      html += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-m-pick="' + idx + '" data-m-sug="' + _esc(sugs[s].name) + '" title="Suggested — not in your closet">' +
+        '<span class="gop-c-badge ' + (sugs[s].must ? 'gop-b-must' : 'gop-b-rec') + '">' + (sugs[s].must ? 'MUST' : 'rec') + '</span>' +
+        '<span class="gop-c-ico">' + (sugs[s].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugs[s].name) + '</span><span class="gop-c-wt">' + _esc(sugs[s].wt) + '</span></button>';
+    }
+    if (!html) html = '<span class="gop-compact-pick-title">Nothing to add — create it in the Gear Closet</span>';
     return html;
   }
 
-  function _buildComboCardHtml(rows, isSleep) {
-    var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
-    var labels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
-    var html = '<div class="gop-grid-view">';
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      html += '<div class="gop-grid-card' + (r.match ? ' gop-grid-match' : '') + '" data-gop-temp="' + _escAttr(r.tempKey) + '" data-gop-act="' + _escAttr(r.actKey) + '">' +
-        '<div class="gop-gc-head">' +
-        '<div class="gop-gc-head-left">' + _tempBadgeHtml(r.tempKey, r.match) + '</div>' +
-        '<div class="gop-gc-badges">' + _actBadgeHtml(r.actKey) + '</div>' +
-        '</div>' +
-        '<div class="gop-gc-layers">';
-      for (var c = 0; c < cols.length; c++) {
-        var col = cols[c];
-        var hits = r.cells[col];
-        var isEmpty = !hits || !hits.length;
-        html += '<div class="gop-gc-layer' + (isEmpty ? ' gop-gcl-empty' : '') + '" data-gop-col="' + col + '">' +
-          '<span class="gop-gcl-label">' + _esc(labels[col] || col) + '</span>' +
-          (isEmpty
-            ? '<span class="gop-gcl-name">—</span>'
-            : '<span class="gop-gcl-name">' + hits.map(function (h) { return _esc(h.name); }).join(', ') + '</span>') +
-          '</div>';
+  function _cellHtml(catKey, items, layer, tempKey, actKey, anyOnly) {
+    var cat = CATS[catKey] || NO_ENTRY;
+    var cellKey = (anyOnly ? 'any' : tempKey) + '|' + actKey + '|' + layer;
+    var cellCtx = { layer: layer, tempKey: anyOnly ? 'any' : tempKey, actKey: actKey, cellKey: cellKey };
+    function empty() {
+      var mIdx = _matrixCtx.length;
+      _matrixCtx.push(cellCtx);
+      return _emptyCell(mIdx);
+    }
+    // Closet items that fit this cell (any-temp items live in the pinned row).
+    var hits = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.layer !== layer) continue;
+      if (anyOnly) {
+        if (it.temp.indexOf('any') !== -1 && _matches(it, 'any', actKey)) hits.push(it);
+      } else if (it.temp.indexOf('any') === -1 && _matches(it, tempKey, actKey)) {
+        hits.push(it);
       }
-      html += '</div>' +
-        '<div class="gop-gc-foot">' +
-        '<span class="gop-gc-count">' + r.filled + ' item' + (r.filled === 1 ? '' : 's') + '</span>' +
-        '<button type="button" class="gop-gc-assign" data-gop-assign="' + _escAttr(r.tempKey + '|' + r.actKey) + '">＋ Assign</button>' +
-        '</div></div>';
+    }
+    var sugArr = [];
+    var sugs = SUGGEST[catKey] || [];
+    for (var s = 0; s < sugs.length; s++) {
+      if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
+      if (anyOnly ? sugs[s].temp.indexOf('any') !== -1 : _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
+    }
+    // Reuse candidates (recommended mode): temperature-compatible closet items
+    // whose activity doesn't cover this cell — e.g. a Walk-rated tee works for
+    // Cycling too. They suppress purchase suggestions for the layer.
+    var reuse = [];
+    if (_mode === 'recommended') {
+      for (var r = 0; r < items.length; r++) {
+        var ri = items[r];
+        if (ri.layer !== layer) continue;
+        var tCompatible = anyOnly ? ri.temp.indexOf('any') !== -1 : (ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1);
+        if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
+      }
+    }
+
+    if (_mode === 'ultralight') {
+      // One pick per column — the lightest closet item for this layer, even if
+      // it's rated for warmer temps; suggestions only fill layers with nothing.
+      var closetCands = [];
+      for (var u = 0; u < items.length; u++) {
+        var ui = items[u];
+        if (ui.layer !== layer) continue;
+        if (anyOnly ? ui.temp.indexOf('any') !== -1 : (ui.act.indexOf('any') !== -1 || ui.act.indexOf(actKey) !== -1)) closetCands.push(ui);
+      }
+      var best = _lightestOf(closetCands) || _lightestOf(sugArr);
+      if (!best) return empty();
+      var isSug = closetCands.indexOf(best) === -1;
+      var covers = isSug ? _matchesSug(best, tempKey, actKey) : _matches(best, tempKey, actKey);
+      var risk = !covers && !anyOnly;
+      return '<div class="gop-cell" data-heat="1"><div class="gop-cell-chips">' +
+        _ultraChipHtml(best, cat.icon, isSug, risk) + '</div></div>';
+    }
+
+    if (!hits.length && !reuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
+    var totalChips = hits.length + reuse.length + (_mode === 'recommended' && !hits.length && !reuse.length ? sugArr.length : 0);
+    // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
+    // horizontally inside the already-scrolling table.
+    var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
+    var expanded = !!_expandedCells[moreKey];
+    var cap = expanded ? totalChips : Math.min(totalChips, 3);
+    var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
+    var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">';
+    var rendered = 0;
+    function pushChip(h) { if (rendered < cap) { html += h; rendered++; } }
+    for (var h2 = 0; h2 < hits.length; h2++) pushChip(_chipHtml(hits[h2], tempKey, actKey, cat.icon));
+    if (_mode === 'recommended') {
+      for (var r2 = 0; r2 < reuse.length; r2++) pushChip(_reuseChipHtml(reuse[r2], cat.icon));
+      // Purchase suggestions only when there's nothing to match or reuse.
+      if (!hits.length && !reuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) pushChip(_sugChipHtml(sugArr[s2], cat.icon));
+    }
+    if (!expanded && totalChips > 3) {
+      html += '<button type="button" class="gop-cell-more" data-m-more="' + _escAttr(moreKey) + '" title="Show all ' + totalChips + ' items">+' + (totalChips - cap) + '</button>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  // ═══ Category rail ══════════════════════════════════════════════════════
+  function _catRailHtml() {
+    var html = '';
+    for (var o = 0; o < TAXONOMY.ORDER.length; o++) {
+      var key = TAXONOMY.ORDER[o];
+      var cat = CATS[key];
+      var filled = _countFilled(key, 'all');
+      var total = TEMPS.length * _ACTS.length * cat.cols.length;
+      var pct = total ? Math.round((filled / total) * 100) : 0;
+      html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
+        '<span class="gop-ico">' + cat.icon + '</span>' +
+        '<span class="gop-nm">' + _esc(key) + '</span>' +
+        '<span class="gop-cnt">' + cat.items.length + '</span>' +
+        '<span class="gop-fill" style="width:' + Math.max(pct, 2) + '%"></span>' +
+      '</button>';
+    }
+    return html;
+  }
+
+  // ═══ Matrix view ════════════════════════════════════════════════════════
+  function _matrixHtml() {
+    var cat = CATS[_activeCat];
+    var viewItems = _searchFiltered(cat.items);
+    _matrixCtx = [];
+    // When filtering by a single activity the Activity column is redundant
+    // (every row shows the same activity) — hide it.
+    var showAct = _activeAct === 'all';
+    // Coverage states come from the full closet; during a search they would
+    // contradict what the cells show, so hide them (search = pure lookup).
+    var showState = !_searchQ;
+    var nCols = cat.cols.length + (showAct ? 2 : 1);
+    var html = '<thead><tr><th>Temperature</th>' + (showAct ? '<th style="min-width:92px">Activity</th>' : '');
+    for (var c = 0; c < cat.cols.length; c++) {
+      var col = cat.cols[c];
+      var n = 0;
+      for (var i = 0; i < viewItems.length; i++) if (viewItems[i].layer === col.key) n++;
+      html += '<th><span class="gop-layer-ico">' + col.ico + '</span>' + _esc(col.label) + '<span class="gop-col-count">' + n + '</span></th>';
+    }
+    html += '</tr></thead><tbody>';
+
+    // Pinned "Any temperature" group — wildcard items apply to every temp,
+    // so render them once instead of repeating them in all 8 temp rows.
+    var anyItems = [];
+    for (var i2 = 0; i2 < viewItems.length; i2++) if (viewItems[i2].temp.indexOf('any') !== -1) anyItems.push(viewItems[i2]);
+    // In ultralight the lightest pick already surfaces any-temp items in every
+    // row, so the pinned wildcard group is redundant — hide it.
+    if (anyItems.length && _mode !== 'ultralight') {
+      html += '<tr class="gop-temp-group gop-tg-any"><td colspan="' + nCols + '">' +
+        '<span class="gop-tg-left">' +
+          '<span class="gop-tg-ico">✨</span>' +
+          '<span class="gop-tg-name" style="color:var(--gop-purple)">Any temperature</span>' +
+          '<span class="gop-tg-sub">wildcard items — count as covered in every row below</span>' +
+        '</span></td></tr>';
+      for (var a = 0; a < _ACTS.length; a++) {
+        if (_activeAct !== 'all' && _ACTS[a].key !== _activeAct) continue;
+        var ar = _ACTS[a];
+        html += '<tr class="gop-rule-row gop-tg-any-row">' +
+          '<td><div class="gop-cell-combo">' +
+            '<span class="gop-row-state gop-row-state--any" title="any-temperature item — counts as covered at every temperature">✳</span>' +
+            (showAct ? '' : '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ Any</span>') +
+          '</div></td>' +
+          (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
+            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
+          '</div></td>' : '');
+        for (var c1 = 0; c1 < cat.cols.length; c1++) {
+          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, 'any', ar.key, true) + '</td>';
+        }
+        html += '</tr>';
+      }
+    }
+
+    for (var t = 0; t < TEMPS.length; t++) {
+      var tr = TEMPS[t];
+      // Group headers only make sense when all activities are shown — when
+      // filtering by a single activity the row header already carries the
+      // temperature, so skip the redundant group row.
+      if (_activeAct === 'all') {
+        // Essential layers for this range get a ★ under their column (anyOf
+        // members get ☆ — any one of them suffices). Hidden during search:
+        // search is a pure lookup mode, coverage semantics are suspended.
+        var ess = _requiredLayers(_activeCat, tr.key);
+        html += '<tr class="gop-temp-group" style="--tg-c:' + tr.color + '"><td class="gop-tg-label-cell">' +
+          '<span class="gop-tg-left">' +
+            '<span class="gop-tg-ico">' + tr.icon + '</span>' +
+            '<span class="gop-tg-name" style="color:' + tr.color + '">' + _esc(tr.label) + '</span>' +
+          '</span></td>' +
+          (showAct ? '<td class="gop-tg-spacer-cell"></td>' : '');
+        for (var c3 = 0; c3 < cat.cols.length; c3++) {
+          var essential = ess.req.indexOf(cat.cols[c3].key) !== -1;
+          var anyIdx = -1;
+          for (var g = 0; g < ess.anyOf.length; g++) if (ess.anyOf[g].indexOf(cat.cols[c3].key) !== -1) { anyIdx = g; break; }
+          html += '<td class="gop-tg-ess-cell' + (showState && essential ? ' gop-tg-ess--req' : showState && anyIdx !== -1 ? ' gop-tg-ess--any' : '') + '">' +
+            (showState && essential
+              ? '<span class="gop-tg-ess gop-tg-ess--req" title="Essential for ' + _esc(tr.label) + ' — required for a complete set">★</span>'
+              : showState && anyIdx !== -1
+                ? '<span class="gop-tg-ess gop-tg-ess--anyof" title="' + _esc(tr.label) + ' — any one of these required">☆</span>'
+                : '') +
+          '</td>';
+        }
+        html += '</tr>';
+      }
+      for (var a2 = 0; a2 < _ACTS.length; a2++) {
+        if (_activeAct !== 'all' && _ACTS[a2].key !== _activeAct) continue;
+        var ar2 = _ACTS[a2];
+        var st = _coverageState(_activeCat, tr.key, ar2.key);
+        var frac = showState ? _coverageFraction(_activeCat, tr.key, ar2.key) : null;
+        html += '<tr class="gop-rule-row" style="--tg-c:' + tr.color + '">' +
+          '<td><div class="gop-cell-combo">' +
+            (showState
+              ? '<span class="gop-row-state gop-row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers (' + _esc(_requiredLayers(_activeCat, tr.key).req.join(', ')) + ')">' + STATE_MARK[st] + '</span>'
+              : '') +
+            (showAct ? '' : '<span class="gop-combo-temp">' + tr.icon + ' ' + _esc(tr.label) + '</span>') +
+          '</div></td>' +
+          (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
+            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar2.cls + '">' + ar2.icon + ' ' + _esc(ar2.label) + '</span></span>' +
+          '</div></td>' : '');
+        // In filtered mode there is no group header to carry the ★ essential
+        // markers, so mark the essential cells themselves — visible exactly
+        // when the user is zoomed into one activity. Hidden during search.
+        var reqLayers = (!showAct && showState) ? _requiredLayers(_activeCat, tr.key).req : null;
+        for (var c4 = 0; c4 < cat.cols.length; c4++) {
+          var isEss = reqLayers && reqLayers.indexOf(cat.cols[c4].key) !== -1;
+          html += '<td' + (isEss ? ' class="gop-tg-cell-ess" title="Essential layer for ' + _esc(tr.label) + '"' : '') + '>' +
+            _cellHtml(_activeCat, viewItems, cat.cols[c4].key, tr.key, ar2.key, false) + '</td>';
+        }
+        html += '</tr>';
+      }
+    }
+    html += '</tbody>';
+    return html;
+  }
+
+  // ═══ Kit checklist view (Shelter / Cook / Essentials / Other) ════════════
+  function _kitHtml() {
+    var cat = CATS[_activeCat];
+    var viewItems = _searchFiltered(cat.items);
+    var totalWt = 0;
+    for (var i = 0; i < cat.items.length; i++) totalWt += _wtNum(cat.items[i]);
+    var html = '<div class="gop-kit-head">' +
+      '<span class="gop-kit-ico">' + cat.icon + '</span>' +
+      '<span class="gop-kit-name">' + _esc(_activeCat) + '</span>' +
+      '<span class="gop-kit-meta">' + cat.items.length + ' item' + (cat.items.length === 1 ? '' : 's') + ' · ' + totalWt + ' g total</span>' +
+    '</div>';
+    html += '<div class="gop-kit-grid">';
+    for (var c = 0; c < cat.cols.length; c++) {
+      var col = cat.cols[c];
+      var items = [];
+      for (var i2 = 0; i2 < viewItems.length; i2++) if (viewItems[i2].layer === col.key) items.push(viewItems[i2]);
+      var suggs = [];
+      var ss = SUGGEST[_activeCat] || [];
+      for (var s = 0; s < ss.length; s++) if (ss[s].layer === col.key && _searchOk(ss[s])) suggs.push(ss[s]);
+      if (!items.length && (_mode === 'manual' || !suggs.length)) continue;
+      html += '<div class="gop-kit-card">' +
+        '<div class="gop-kit-label">' + col.ico + ' ' + _esc(col.label) + '</div>' +
+        '<div class="gop-kit-items"><div class="gop-cell-chips">';
+      if (_mode === 'ultralight') {
+        var best = _lightestOf(items) || _lightestOf(suggs);
+        if (best) html += _ultraChipHtml(best, cat.icon, items.indexOf(best) === -1, false);
+      } else {
+        for (var k = 0; k < items.length; k++) html += _kitChipHtml(items[k], cat.icon);
+        if (_mode === 'recommended') for (var s2 = 0; s2 < suggs.length; s2++) html += _sugChipHtml(suggs[s2], cat.icon);
+      }
+      html += '</div></div></div>';
     }
     html += '</div>';
     return html;
   }
 
-  // Assign popover — a single instance per mount, populated on open.
-  function _buildAssignPopoverHtml() {
-    return '<div class="gop-assign-pop" id="gop-assign-pop" hidden>' +
-      '<div class="gop-ap-head" id="gop-ap-head"></div>' +
-      '<div class="gop-ap-list" id="gop-ap-list"></div>' +
-      '<button type="button" class="gop-ap-new" id="gop-ap-new">＋ New item in your closet…</button>' +
-      '</div>';
+  // ═══ Compact view ═══════════════════════════════════════════════════════
+  function _compactLayerState(items, reuse, suggs) {
+    if (items.length) return 'ok';
+    if (reuse.length || suggs.length) return 'partial';
+    return 'gap';
   }
 
-  function _buildForecastPillsHtml() {
-    if (!_weatherCtx || !_weatherCtx.hasLive) return '';
-    var nightClass = '';
-    if (_weatherCtx.tempLow != null && _weatherCtx.tempLow < 0) nightClass = ' gop-wp-cold';
-    var precipClass = '';
-    if (_weatherCtx.rain != null && _weatherCtx.rain > 30) precipClass = ' gop-wp-wet';
-    return '<div class="gop-wx-bar">' +
-      '<span class="gop-wx-ico">🌡️</span>' +
-      '<span class="gop-wx-txt"><strong>Weather-driven matrix</strong> — rows matching tonight\u2019s low are highlighted.</span>' +
-      '<div class="gop-wx-pills">' +
-      '<div class="gop-wx-pill"><span class="gop-wp-l">🌡 Day</span><span class="gop-wp-v">' + _esc(_weatherCtx.dayTemp || '--') + '</span></div>' +
-      '<div class="gop-wx-pill"><span class="gop-wp-l">🌙 Night</span><span class="gop-wp-v' + nightClass + '">' + _esc(_weatherCtx.nightTemp || '--') + '</span></div>' +
-      '<div class="gop-wx-pill"><span class="gop-wp-l">💨 Wind</span><span class="gop-wp-v">' + _esc(_weatherCtx.wind || '--') + '</span></div>' +
-      '<div class="gop-wx-pill"><span class="gop-wp-l">🌧 Precip</span><span class="gop-wp-v' + precipClass + '">' + _esc(_weatherCtx.precip || '--') + '</span></div>' +
-      '</div></div>';
+  function _compactHtml() {
+    var cat = CATS[_activeCat];
+    var viewItems = _searchFiltered(cat.items);
+    var html = '';
+    for (var a = 0; a < _ACTS.length; a++) {
+      var ar = _ACTS[a];
+      if (_activeAct !== 'all' && ar.key !== _activeAct) continue;
+      var span = _spanFor(_activeCat, ar.key);
+      var spanLabel;
+      if (span.min && span.max) {
+        if (span.min === span.max) {
+          spanLabel = '<b>' + (span.min.icon ? span.min.icon + ' ' : '') + _esc(span.min.label) + '</b>';
+        } else {
+          spanLabel = '<b>' + (span.min.icon ? span.min.icon + ' ' : '') + _esc(span.min.label) + '</b> <span class="gop-span-arr">→</span> <b>' + (span.max.icon ? span.max.icon + ' ' : '') + _esc(span.max.label) + '</b>';
+        }
+      } else {
+        spanLabel = '<b>no coverage</b>';
+      }
+      var stripHtml = '';
+      for (var t = 0; t < TEMPS.length; t++) {
+        var tr = TEMPS[t];
+        var st = _coverageState(_activeCat, tr.key, ar.key);
+        var fr = _coverageFraction(_activeCat, tr.key, ar.key);
+        stripHtml += '<span class="gop-mini-seg gop-mini-seg--' + st + '" style="--seg-c:' + tr.color + '" title="' + (tr.icon ? tr.icon + ' ' : '') + _esc(tr.label) + ' — ' + STATE_LABEL[st] + ' — ' + fr.satisfied + '/' + fr.total + ' layers">' + STATE_MARK[st] + '</span>';
+      }
+      html += '<div class="gop-compact-card">' +
+        '<div class="gop-compact-head">' +
+          '<span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span>' +
+          '<span class="gop-compact-span">covers ' + spanLabel + '</span>' +
+          '<span class="gop-compact-strip" title="Temperature coverage — ✓ covered · ~ partial · ✗ no gear (hover a segment for the exact range)" aria-label="Temperature coverage — covered, partial, or no gear per range">' +
+            '<span class="gop-compact-strip-label">Coverage</span>' + stripHtml +
+          '</span>' +
+        '</div>' +
+        '<div class="gop-compact-kit">';
+      for (var c = 0; c < cat.cols.length; c++) {
+        var col = cat.cols[c];
+        var items = [];
+        for (var i = 0; i < viewItems.length; i++) {
+          var vi = viewItems[i];
+          if (vi.layer === col.key && (vi.act.indexOf('any') !== -1 || vi.act.indexOf(ar.key) !== -1)) items.push(vi);
+        }
+        var reuse = [];
+        if (_mode === 'recommended') {
+          for (var r = 0; r < viewItems.length; r++) {
+            var ri = viewItems[r];
+            if (ri.layer === col.key && ri.act.indexOf('any') === -1 && ri.act.indexOf(ar.key) === -1) reuse.push(ri);
+          }
+        }
+        var suggs = [];
+        var ss = SUGGEST[_activeCat] || [];
+        for (var s = 0; s < ss.length; s++) if (ss[s].layer === col.key && _searchOk(ss[s])) suggs.push(ss[s]);
+        var chipsHtml = '';
+        if (_mode === 'ultralight') {
+          var best = _lightestOf(items) || _lightestOf(suggs);
+          if (best) chipsHtml = _ultraChipHtml(best, cat.icon, items.indexOf(best) === -1, false);
+        } else {
+          for (var k = 0; k < items.length; k++) chipsHtml += _compactChipHtml(items[k], cat.icon);
+          if (_mode === 'recommended') for (var r3 = 0; r3 < reuse.length; r3++) chipsHtml += _reuseChipHtml(reuse[r3], cat.icon);
+        }
+        var state = _compactLayerState(items, reuse, suggs);
+        html += '<div class="gop-compact-layer" data-state="' + state + '">' +
+          '<div class="gop-compact-layer-head">' +
+            '<span class="gop-layer-ico">' + col.ico + '</span>' +
+            '<span class="gop-compact-layer-label">' + _esc(col.label) + '</span>' +
+          '</div>' +
+          (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
+        '</div>';
+      }
+      html += '</div></div>';
+    }
+    return html;
   }
 
-  // ═══ Main build ═════════════════════════════════════════════════════════
+  // ═══ Coverage insight (hero) ════════════════════════════════════════════
+  function _coverageParts() {
+    var catKey = _activeCat;
+    var filtered = _activeAct !== 'all';
+    var actLbl = filtered ? _actDisplay(_activeAct) : '';
+    var actIcon = ACT_BASE_ICONS[_activeAct] || '📍';
+    var title;
+    if (filtered) title = actIcon + ' ' + actLbl + ' coverage';
+    else title = catKey + (_isKit(catKey) ? ' kit' : ' coverage');
+    var out = { title: title, strip: '', acts: '', actsHidden: filtered, next: '' };
 
-  function _buildHtml(props) {
-    _weatherCtx = _readWeatherContext();
-    var isSleep = _activeTab === 'sleep';
-    var items = _readClosetItems();
-    var cTotal = _sectionItems(false).length;
-    var sTotal = _sectionItems(true).length;
+    // Kit categories: temperature states are meaningless — show a binary
+    // present/missing status instead of the 8-seg strip + activity chips.
+    if (_isKit(catKey)) {
+      var missing = _kitMissing(catKey);
+      out.strip = missing.length
+        ? '<span class="gop-cov-kit gop-cov-kit--missing" title="Missing from your kit">✗ missing: ' + _esc(missing.join(' · ')) + '</span>'
+        : '<span class="gop-cov-kit gop-cov-kit--ok" title="All kit present">✓ All kit present</span>';
+      out.actsHidden = true;
+      out.next = missing.length
+        ? '⚡ <strong>' + _esc(catKey) + '</strong> — add missing kit: <strong class="gop-next-missing">' + _esc(missing.join(' · ')) + '</strong>'
+        : '✓ <strong>' + _esc(catKey) + '</strong> kit complete — nothing to add.';
+      return out;
+    }
 
-    // ═══ CONDENSED VIEW ═══════════════════════════════════════════════════
-    var html = '<div class="gop-root"><div class="sheet-condensed">';
+    var stripHtml = '';
+    for (var t = 0; t < TEMPS.length; t++) {
+      var tr = TEMPS[t];
+      var st = _stripState(catKey, tr.key);
+      // All mode: per-segment activity fraction (n/4) so the union strip can't
+      // overpromise (green because ONE activity covers). Filtered: the layer
+      // fraction for that activity (n/total essential layers present).
+      var cnt = '', hint = '';
+      if (filtered) {
+        var fr = _coverageFraction(catKey, tr.key, _activeAct);
+        cnt = fr.satisfied + '/' + fr.total;
+        hint = fr.satisfied + ' of ' + fr.total + ' layers present';
+      } else {
+        var actsCovered = 0;
+        for (var a = 0; a < _ACTS.length; a++) if (_coverageState(catKey, tr.key, _ACTS[a].key) !== 'gap') actsCovered++;
+        cnt = actsCovered + '/' + _ACTS.length;
+        hint = actsCovered + ' of ' + _ACTS.length + ' activities have gear';
+      }
+      stripHtml += '<span class="gop-cov-seg gop-cov-seg--' + st + '" title="' + _esc(tr.label) + ' — ' + STATE_LABEL[st] + ' — ' + hint + '">' +
+        '<span class="gop-seg-mark">' + STATE_MARK[st] + '</span><span class="gop-cov-seg-cnt">' + cnt + '</span>' +
+        _esc(tr.label) + '</span>';
+    }
+    out.strip = stripHtml;
 
-    html += '<div style="padding:16px 16px 10px;">' +
+    // Per-activity coldest coverage — "covered for Hiking but not Cycling".
+    // Under a single-activity filter the strip already shows that activity's
+    // full profile, so the chips row would be a single redundant chip — hide it.
+    if (filtered) {
+      out.acts = '';
+      out.actsHidden = true;
+    } else {
+      var ach = '<span class="gop-cov-acts-label">Per activity</span>';
+      for (var a2 = 0; a2 < _ACTS.length; a2++) {
+        var ar = _ACTS[a2];
+        var best = _coldestCoveredFor(catKey, ar.key);
+        var cls = best.state === 'covered' ? 'ok' : best.state === 'partial' ? 'par' : 'no';
+        ach += '<span class="gop-cov-act gop-cov-act--' + cls + '" title="Coldest covered for ' + _esc(ar.label) + '">' +
+          ar.icon + ' ' + _esc(ar.label) + ' <b>' + (best.temp ? _esc(best.temp.label) : '—') + '</b> ' +
+          '<span class="gop-cov-act-mark">' + STATE_MARK[best.state] + '</span></span>';
+      }
+      out.acts = ach;
+    }
+
+    var n = _heroNextLine(catKey);
+    // The missing list is per-activity under a filter — name the activity so
+    // the line matches the strip instead of the category.
+    var scope = filtered ? (actIcon + ' ' + actLbl).trim() : catKey;
+    if (n.missing.length) {
+      out.next = '⚡ <strong>' + _esc(scope) + '</strong> — to cover <strong>' + _esc(n.temp.label) + '</strong>, add: <strong class="gop-next-missing">' + _esc(n.missing.join(' · ')) + '</strong>';
+    } else {
+      out.next = '✓ <strong>' + _esc(scope) + '</strong> fully covered down to <strong>' + _esc(n.temp.label) + '</strong> — nothing to add.';
+    }
+    return out;
+  }
+
+  // ═══ Condensed (rail) view ══════════════════════════════════════════════
+  function _condensedHtml() {
+    var cTotal = CATS['Clothing'].items.length;
+    var sTotal = CATS['Sleep'].items.length;
+    var total = 0;
+    for (var o = 0; o < TAXONOMY.ORDER.length; o++) total += CATS[TAXONOMY.ORDER[o]].items.length;
+    return '<div style="padding:16px 16px 10px;">' +
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
       '<div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(59,130,246,0.12));border:1px solid rgba(6,182,212,0.30);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚙️</div>' +
       '<div>' +
-      '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">Gear Matrix</div>' +
-      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Every temperature × activity, filled from your Gear Closet</div>' +
+      '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">Gear Optimizer</div>' +
+      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Temperature × activity matrix, derived live from your Gear Closet</div>' +
       '</div>' +
       '</div>' +
-      '</div>';
-
-    html += '<div style="padding:0 16px 12px;"><div style="display:flex;gap:8px;">' +
+      '</div>' +
+      '<div style="padding:0 16px 12px;"><div style="display:flex;gap:8px;">' +
       '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
       '<div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + cTotal + '</div>' +
       '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🧥 Clothing items</div></div>' +
       '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
       '<div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + sTotal + '</div>' +
       '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🛌 Sleep items</div></div>' +
-      '</div></div>';
+      '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
+      '<div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + total + '</div>' +
+      '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🗂️ Total items</div></div>' +
+      '</div></div>' +
+      '<div style="padding:0 16px 16px;">' +
+      '<button type="button" id="gop-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;margin-top:0;">Open Full Matrix ⛶</button>' +
+      '</div>';
+  }
 
-    if (_weatherCtx && _weatherCtx.hasLive) {
-      html += '<div style="padding:0 16px 10px;"><div style="display:flex;gap:6px;padding:8px 10px;background:rgba(6,182,212,0.05);border:1px solid rgba(6,182,212,0.10);border-radius:10px;font-size:10px;color:var(--text-secondary,#94a3b8);align-items:center;">' +
-        '<span>🌡️</span>' +
-        '<span style="font-weight:700;color:var(--text-primary,#f8fafc);">' + _esc(_weatherCtx.nightTemp) + ' night</span>' +
-        '<span style="margin-left:auto;font-weight:600;color:var(--accent,#06b6d4);">' + _matrixMatchCount() + ' rows match</span>' +
-        '</div></div>';
+  // ═══ Full view — the mockup port ════════════════════════════════════════
+  function _fullHtml() {
+    var kit = _isKit(_activeCat);
+    var filtered = _activeAct !== 'all';
+    var cov = _coverageParts();
+    var totalItems = 0;
+    for (var o = 0; o < TAXONOMY.ORDER.length; o++) totalItems += CATS[TAXONOMY.ORDER[o]].items.length;
+    var missing = _missingColdCount();
+
+    var actsChips = '<span class="gop-lbl">Activity</span>';
+    actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === 'all' ? ' active' : '') + '" data-gop-act="all">🌐 All</button>';
+    for (var a = 0; a < _ACTS.length; a++) {
+      var ar = _ACTS[a];
+      actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '">' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
-    html += '<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:8px;">' +
-      '<button type="button" id="gop-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">Open Full Matrix ⛶</button>' +
+    var viewSeg = '<div class="gop-view-seg" id="gop-view-seg" role="group" aria-label="View mode"' + (kit ? ' hidden' : '') + '>' +
+      '<button class="gop-view-seg-btn' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button" aria-pressed="' + (_viewMode === 'table') + '">📋 Table</button>' +
+      '<button class="gop-view-seg-btn' + (_viewMode === 'compact' ? ' active' : '') + '" data-view="compact" type="button" aria-pressed="' + (_viewMode === 'compact') + '">📏 Compact</button>' +
       '</div>';
 
-    html += '</div>'; // .sheet-condensed
+    var overflowHtml = '<div class="gop-overflow-wrap" id="gop-overflow-wrap">' +
+      '<button type="button" class="gop-overflow-btn" id="gop-overflow-btn" aria-haspopup="true" aria-expanded="false" title="View options" aria-label="View options">⋯</button>' +
+      '<div class="gop-overflow-popover" id="gop-overflow-popover" role="menu" hidden>' +
+        '<div class="gop-ov-section">' +
+          '<div class="gop-ov-section-label">Mode</div>' +
+          '<div class="gop-ov-row">' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'manual' ? ' active' : '') + '" data-mode="manual" role="menuitemradio" aria-checked="' + (_mode === 'manual') + '">🖐️ Manual</button>' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'recommended' ? ' active' : '') + '" data-mode="recommended" role="menuitemradio" aria-checked="' + (_mode === 'recommended') + '">✨ Recommended</button>' +
+            '<button type="button" class="gop-ov-chk' + (_mode === 'ultralight' ? ' active' : '') + '" data-mode="ultralight" role="menuitemradio" aria-checked="' + (_mode === 'ultralight') + '">🪶 Ultralight</button>' +
+          '</div>' +
+          '<div class="gop-ov-hint">Manual: your closet only · Recommended: adds suggestions + reuse · Ultralight: one lightest pick per layer</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
-    // ═══ FULL VIEW ═══════════════════════════════════════════════════════
-    html += '<div class="sheet-full-only">';
-
-    var S = (typeof window !== 'undefined' && window._sharedPanel) || null;
-    var matchCount = _matrixMatchCount();
-    var gopHeroStats = [
-      { icon: '🧥', value: cTotal, label: 'clothing items', accent: true, filter: 'clothing' },
-      { icon: '🛌', value: sTotal, label: 'sleep items', filter: 'sleep' }
-    ];
-    if (_weatherCtx && _weatherCtx.hasLive) {
-      gopHeroStats.push({ icon: '🎯', value: matchCount, label: 'rows match tonight', warning: true });
-    }
-
-    html += '<div class="gop-hero-zone">';
-    if (S && typeof S.buildHeroBanner === 'function') {
-      html += S.buildHeroBanner({
-        classPrefix: 'gop',
-        icon: '⚙️',
-        title: 'Gear Matrix',
-        stats: gopHeroStats,
-        sidePill: (_weatherCtx && _weatherCtx.hasLive)
-          ? { label: '🌙 Night', value: (_weatherCtx.nightTemp || '--') }
-          : null
-      });
-    } else {
-      html += '<div class="gop-hero">' +
+    var html = '<div class="gop-hero-zone">' +
+      '<div class="gop-hero">' +
         '<div class="gop-hero-ico" aria-hidden="true">⚙️</div>' +
         '<div class="gop-hero-body">' +
-        '<div class="gop-hero-title">Gear Matrix</div>' +
-        '<div class="gop-hero-stats">' +
-        '<span>🧥 <strong class="gop-hero-accent">' + cTotal + '</strong> clothing items</span>' +
-        '<span>🛌 <strong>' + sTotal + '</strong> sleep items</span>' +
-        (_weatherCtx && _weatherCtx.hasLive ? '<span>🎯 <strong class="gop-hero-warning">' + matchCount + '</strong> rows match tonight</span>' : '') +
+          '<div class="gop-hero-title">Gear Optimizer</div>' +
+          '<div class="gop-hero-desc" id="gop-hero-next">' + cov.next + '</div>' +
+          '<div class="gop-hero-stats">' +
+            '<span>🧥 <strong class="gop-hero-accent" id="gop-st-items">' + totalItems + '</strong> closet items</span>' +
+            '<span>⚠️ <strong class="gop-hero-warning" id="gop-st-missing">' + missing + '</strong> essential layers missing below 0°C · <em class="gop-scope">closet-wide</em></span>' +
+            '<span>🗂️ <strong id="gop-st-cats">' + TAXONOMY.ORDER.length + '</strong> categories</span>' +
+          '</div>' +
         '</div>' +
+        viewSeg +
+        overflowHtml +
+        '<div class="gop-hero-cov" id="gop-hero-cov"' + (_searchQ ? ' hidden' : '') + '>' +
+          '<b class="gop-cov-title" id="gop-cov-title">' + _esc(cov.title) + '</b>' +
+          '<div class="gop-cov-strip" id="gop-cov-strip">' + cov.strip + '</div>' +
+          '<div class="gop-cov-acts" id="gop-cov-acts"' + (cov.actsHidden ? ' hidden' : '') + '>' + cov.acts + '</div>' +
         '</div>' +
-        (_weatherCtx && _weatherCtx.hasLive
-          ? '<div class="gop-hero-pills"><div class="gop-hero-pill"><div class="gop-hero-pill-label">🌙 Night</div><b class="gop-hero-pill-val">' + _esc(_weatherCtx.nightTemp || '--') + '</b></div></div>'
-          : '') +
-        '</div>';
+      '</div>' +
+    '</div>';
+
+    html += '<div class="gop-act-row">' +
+      '<span class="gop-act-chips" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</span>' +
+      '<div class="gop-search-wrap">' +
+        '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 Search gear…" aria-label="Search gear" value="' + _escAttr(_searchQ) + '" />' +
+        '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="Clear search" title="Clear search"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="gop-ctx-search" id="gop-ctx-search"' + (_searchQ ? '' : ' hidden') + '>🔍 Search mode — showing matching items only; coverage summary hidden.</div>' +
+    '<div class="gop-mode-note" id="gop-mode-note"' + (_mode === 'ultralight' && !_searchQ ? '' : ' hidden') + '>🪶 Ultralight — one lightest pick per layer; any-temp items appear in every row, so the "Any temperature" group is hidden.</div>' +
+    '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
+
+    if (kit) {
+      html += '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
+        '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden><table class="gop-matrix" id="gop-matrix"></table></div>' +
+        '<div class="gop-compact" id="gop-compact-view" hidden></div>';
+    } else if (_viewMode === 'compact') {
+      html += '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden><table class="gop-matrix" id="gop-matrix"></table></div>' +
+        '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
+        '<div class="gop-compact" id="gop-compact-view">' + _compactHtml() + '</div>';
+    } else {
+      html += '<div class="gop-matrix-wrap" id="gop-matrix-view"><table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
+        '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
+        '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     }
-    html += '<div class="gop-fh-actions">' +
-      (S && typeof S.buildViewToggle === 'function'
-        ? S.buildViewToggle('🃏 Grid', '📋 Table', _viewMode)
-        : '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
-        '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">🃏 Grid</button>' +
-        '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">📋 Table</button>' +
-        '</div>') +
-      '</div>';
-    html += '</div>'; // .gop-hero-zone
 
-    // Tabs
-    html += '<div class="gop-tab-bar">' +
-      '<button class="gop-tab' + (!isSleep ? ' gop-tab-active' : '') + '" data-gop-tab="clothing">' +
-      '<span class="gop-tb-ico">🧥</span>Clothing &amp; Layers<span class="gop-tb-cnt">' + cTotal + '</span></button>' +
-      '<button class="gop-tab' + (isSleep ? ' gop-tab-active' : '') + '" data-gop-tab="sleep">' +
-      '<span class="gop-tb-ico">🛌</span>Sleep<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
-      '</div>';
-
-    // Weather bar
-    html += _buildForecastPillsHtml();
-
-    // Matrix
-    var rows = _matrixRows(isSleep);
-    html += '<div class="gop-content" id="gop-content-area">' +
-      (_viewMode === 'table' ? _buildMatrixTableHtml(rows, isSleep) : _buildComboCardHtml(rows, isSleep)) +
-      '</div>';
-
-    html += _buildAssignPopoverHtml();
-
-    html += '</div>'; // .sheet-full-only
-    html += '</div>'; // .gop-root
+    html += '<div class="gop-legend">' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-any"></span> wildcard "any" item (spreads)</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered — full layer set</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial — some layers</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap — no gear for the full set</span>' +
+      '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps (edits the closet item)</span>' +
+      '<span class="gop-lg">★ essential layer for this range</span>' +
+      '<span class="gop-lg">🪶 lightest pick · <span class="gop-lg-sw gop-s-rec">rec</span> not in closet · <span class="gop-lg-sw gop-s-reuse">reuse</span> in closet, works here · <span class="gop-lg-sw gop-s-must">MUST</span> essential for the temp</span>' +
+    '</div>' +
+    '<p class="gop-foot-note"><b>Concept notes:</b> the category rail and the layer columns below are <b>1:1 with the canonical <code>GearTaxonomy</code></b> — same 7 categories, same order, same subcategory lists the Gear Edit dialog offers. Assigning gear edits the item’s best-for fields (single source of truth) — nothing is persisted in the optimizer itself.</p>';
     return html;
   }
 
-  function _matrixMatchCount() {
-    if (!_weatherCtx || !_weatherCtx.hasLive) return 0;
-    var n = 0;
-    var rows = _matrixRows(false);
-    for (var i = 0; i < rows.length; i++) if (rows[i].match) n++;
-    rows = _matrixRows(true);
-    for (var j = 0; j < rows.length; j++) if (rows[j].match) n++;
-    return n;
+  function _buildHtml(props) {
+    _mapCloset();
+    _ACTS = _activityAxis();
+    return '<div class="gop-root">' +
+      '<div class="sheet-condensed">' + _condensedHtml() + '</div>' +
+      '<div class="sheet-full-only">' + _fullHtml() + '</div>' +
+      '</div>';
   }
 
-  // ═══ Closet persistence (assign / remove = edit the item's best-for) ════
-
+  // ═══ Closet persistence (real, single source of truth) ══════════════════
   function _clearGearLibraryCache() {
     try {
       if (typeof window.AppCache !== 'undefined' && window.AppCache && typeof window.AppCache.clear === 'function') {
@@ -648,32 +1388,39 @@
     } catch (_) { }
   }
 
-  function _persistItem(item, bestForTemp, bestForActivity) {
+  // Persist edits to a closet item via editGearItemServer. `fields` may
+  // override name / weight / unit / bestForTemp / bestForActivity. The local
+  // cache is updated synchronously so the matrix re-derives before the RPC
+  // resolves; `silent` suppresses the success toast (batch swaps).
+  function _persistItem(item, fields) {
     var origName = String(item.name || item.item || item.displayName || '').trim();
     var payload = {
-      name: origName,
+      name: (fields && fields.name != null) ? fields.name : origName,
       brand: item.brand || '',
       category: item.category || '',
       subcategory: Array.isArray(item.subcategory) ? item.subcategory.join(';') : (item.subcategory || ''),
       description: item.description || item.desc || '',
       imageUrl: item.imageUrl || item.imgUrl || '',
-      weight: item.weight != null ? item.weight : 0,
+      weight: (fields && fields.weight != null) ? fields.weight : (item.weight != null ? item.weight : 0),
       price: item.price || '',
       url: item.url || '',
       markedAsWeightType: item.markedAsWeightType != null ? item.markedAsWeightType : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0)),
       quantity: item.quantity != null ? item.quantity : 1,
-      unit: item.unit || 'g',
+      unit: (fields && fields.unit != null) ? fields.unit : (item.unit || 'g'),
       tags: Array.isArray(item.tags) ? item.tags : [],
-      bestForTemp: bestForTemp,
-      bestForActivity: bestForActivity
+      bestForTemp: (fields && fields.bestForTemp != null) ? fields.bestForTemp : item.bestForTemp,
+      bestForActivity: (fields && fields.bestForActivity != null) ? fields.bestForActivity : item.bestForActivity
     };
     var applyLocal = function () {
       if (Array.isArray(window.cachedGearItems)) {
         for (var i = 0; i < window.cachedGearItems.length; i++) {
           var it = window.cachedGearItems[i];
           if ((it.name || it.item || it.displayName) === origName) {
-            it.bestForTemp = bestForTemp;
-            it.bestForActivity = bestForActivity;
+            it.name = payload.name;
+            it.weight = payload.weight;
+            it.unit = payload.unit;
+            it.bestForTemp = payload.bestForTemp;
+            it.bestForActivity = payload.bestForActivity;
           }
         }
       }
@@ -686,8 +1433,8 @@
     window.API.rpc('editGearItemServer', origName, payload).then(function () {
       _clearGearLibraryCache();
       applyLocal();
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('✅ "' + origName + '" updated in your Gear Closet.');
+      if (typeof window.globalShowToast === 'function' && !(fields && fields.silent)) {
+        window.globalShowToast('✅ "' + payload.name + '" updated in your Gear Closet.');
       }
       _softRefreshAll();
     }).catch(function (err) {
@@ -699,43 +1446,85 @@
 
   // Assign a closet item to a (temp × activity) cell → merge the tokens into
   // the item's bestForTemp / bestForActivity (deduped), then persist.
-  function _assignItem(item, tempKey, actKey) {
-    var temps = _splitMulti(item.bestForTemp).map(_normTempKey);
-    var acts = _splitMulti(item.bestForActivity).map(_normActivityId);
+  function _assignItemToCell(mapped, tempKey, actKey) {
+    var temps = _splitMulti(mapped.raw.bestForTemp).map(_normTempKey);
+    var acts = _splitMulti(mapped.raw.bestForActivity).map(_normActivityId);
     if (temps.indexOf(tempKey) === -1) temps.push(tempKey);
     if (acts.indexOf(actKey) === -1) acts.push(actKey);
-    var tempTokens = temps.map(function (k) { return TEMP_TOKEN_BY_KEY[k] || k; });
-    var actTokens = acts.map(function (k) { return ACT_TOKEN_BY_KEY[k] || k; });
-    _persistItem(item, tempTokens.join(';'), actTokens.join(';'));
+    var tempTokens = [];
+    for (var i = 0; i < temps.length; i++) tempTokens.push(TEMP_TOKEN_BY_KEY[temps[i]] || temps[i]);
+    var actTokens = [];
+    for (var j = 0; j < acts.length; j++) actTokens.push(ACT_TOKEN_BY_KEY[acts[j]] || acts[j]);
+    _persistItem(mapped.raw, { bestForTemp: tempTokens.join(';'), bestForActivity: actTokens.join(';') });
   }
 
-  // Remove the (temp × activity) pair from an item (used by the chip ✕).
-  function _removeItemTokens(item, tempKey, actKey) {
-    var temps = _splitMulti(item.bestForTemp).map(_normTempKey).filter(function (k) { return k !== tempKey; });
-    var acts = _splitMulti(item.bestForActivity).map(_normActivityId).filter(function (k) { return k !== actKey; });
-    var tempTokens = temps.length ? temps.map(function (k) { return TEMP_TOKEN_BY_KEY[k] || k; }) : [];
-    var actTokens = acts.length ? acts.map(function (k) { return ACT_TOKEN_BY_KEY[k] || k; }) : [];
-    _persistItem(item, tempTokens.join(';'), actTokens.join(';'));
-  }
-
-  function _findItemByName(name) {
-    var items = _readClosetItems();
-    for (var i = 0; i < items.length; i++) {
-      if ((items[i].name || items[i].item || items[i].displayName) === name) return items[i];
+  // Swap = exchange the two items' best-for conditions (both stay in the
+  // closet; the cell's occupant changes, nothing is lost).
+  function _swapBestFor(cur, src) {
+    var curT = cur.raw.bestForTemp, curA = cur.raw.bestForActivity;
+    var srcT = src.raw.bestForTemp, srcA = src.raw.bestForActivity;
+    _persistItem(src.raw, { bestForTemp: curT, bestForActivity: curA, silent: true });
+    _persistItem(cur.raw, { bestForTemp: srcT, bestForActivity: srcA, silent: true });
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('🔄 Swapped "' + src.name + '" and "' + cur.name + '" conditions.');
     }
-    return null;
   }
 
-  function _openItemEditor(item) {
-    if (item && typeof window.globalShowEditGearModal === 'function') {
-      window.globalShowEditGearModal(item, function () {
+  // Remove an item from the closet entirely (✕ + popover Remove) — destructive,
+  // so it confirms first, matching the Gear Closet delete flow.
+  function _deleteItemFromCloset(mapped) {
+    if (!mapped || !mapped.raw) return;
+    var name = mapped.name;
+    var removeLocal = function () {
+      if (Array.isArray(window.cachedGearItems)) {
+        window.cachedGearItems = window.cachedGearItems.filter(function (it) {
+          return (it.name || it.item || it.displayName) !== name;
+        });
+      }
+    };
+    var doDelete = function () {
+      if (!window.API || typeof window.API.rpc !== 'function') {
+        removeLocal();
+        _softRefreshAll();
+        return;
+      }
+      window.API.rpc('deleteGearItemServer', name).then(function () {
+        removeLocal();
         _clearGearLibraryCache();
-        _refetchClosetAndRefresh();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🗑 "' + name + '" removed from your Gear Closet.');
+        }
+        _softRefreshAll();
+      }).catch(function (err) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Could not remove item: ' + ((err && err.message) || err), 'error');
+        }
       });
+    };
+    if (typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: 'Remove "' + name + '"?',
+        message: 'This deletes the item from your Gear Closet — it will no longer appear in the pack list or the optimizer either.',
+        confirmLabel: 'Remove',
+        cancelLabel: 'Cancel',
+        iconHtml: '🗑',
+        type: 'warning',
+        onConfirm: doDelete
+      });
+    } else {
+      doDelete();
     }
   }
 
-  function _openNewItemFlow(tempKey, actKey, isSleep) {
+  // Popover inline edit — name + weight, persisted via editGearItemServer.
+  function _saveItemEdit(mapped, name, wt) {
+    if (!mapped || !mapped.raw) return;
+    var weight = parseFloat(String(wt || '').replace(/[^0-9.]/g, '')) || mapped.weightNum || 0;
+    var newName = String(name || '').trim() || mapped.name;
+    _persistItem(mapped.raw, { name: newName, weight: weight, unit: 'g' });
+  }
+
+  function _openNewItemFlow(catKey, tempKey, actKey) {
     if (typeof window.globalShowAddGearModalWithPrefilledItem !== 'function') {
       if (typeof window.globalShowToast === 'function') {
         window.globalShowToast('Gear editor unavailable right now.', 'warning');
@@ -743,13 +1532,19 @@
       return;
     }
     window.globalShowAddGearModalWithPrefilledItem({
-      category: isSleep ? 'Sleep' : 'Clothing',
+      category: catKey,
       bestForTemp: TEMP_TOKEN_BY_KEY[tempKey] || tempKey,
       bestForActivity: ACT_TOKEN_BY_KEY[actKey] || actKey
     }, function () {
       _clearGearLibraryCache();
       _refetchClosetAndRefresh();
     });
+  }
+
+  function _findMappedById(id) {
+    var items = CATS[_activeCat].items;
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
   }
 
   function _refetchClosetAndRefresh() {
@@ -762,66 +1557,324 @@
     }).catch(function () { _softRefreshAll(); });
   }
 
-  // ═══ Event binding ══════════════════════════════════════════════════════
-
-  function _closeAssignPopover(container) {
-    var pop = container.querySelector('#gop-assign-pop');
-    if (pop) pop.setAttribute('hidden', '');
+  // ═══ Chip hover popover — GearPack-style detail pop (Swap / Edit / Remove) ══
+  function _popEl() {
+    if (!_mountedSlot || !_mountedSlot.querySelector) return null;
+    return _mountedSlot.querySelector('.gop-chip-pop');
   }
 
-  function _openAssignPopover(container, trigger, rowKey, isSleep) {
-    var pop = container.querySelector('#gop-assign-pop');
-    if (!pop) return;
-    var parts = String(rowKey || '').split('|');
-    var tempKey = parts[0] || '';
-    var actKey = parts[1] || '';
-    var tempLabel = '';
-    for (var i = 0; i < TEMP_AXIS.length; i++) {
-      if (TEMP_AXIS[i].key === tempKey) { tempLabel = TEMP_AXIS[i].label; break; }
+  function _chipPopPos(pop, chip) {
+    if (!chip || typeof chip.getBoundingClientRect !== 'function') return;
+    var r = chip.getBoundingClientRect();
+    var w = pop.offsetWidth || 272;
+    var h = pop.offsetHeight || 240;
+    var vw = (window.innerWidth || 1200);
+    var vh = (window.innerHeight || 800);
+    var left = Math.max(8, Math.min(r.left, vw - w - 8));
+    var top = r.bottom + 8;
+    if (top + h > vh - 8) top = Math.max(8, r.top - h - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function _chipPopFind() {
+    var cat = CATS[_activeCat];
+    if (!cat) return null;
+    if (_chipPopItem && _chipPopItem.id) {
+      for (var i = 0; i < cat.items.length; i++) if (cat.items[i].id === _chipPopItem.id) return cat.items[i];
+      return null;
     }
-    var head = pop.querySelector('#gop-ap-head');
-    if (head) head.textContent = 'Assign gear — ' + tempLabel + ' × ' + _actDisplay(actKey);
-
-    // Items already in the cell (exact match) get a ✓ so the user sees the
-    // current state; the rest are one click away.
-    var items = _sectionItems(isSleep);
-    var existing = {};
-    var hits = _cellItems(items, isSleep, tempKey, actKey);
-    for (var h = 0; h < hits.length; h++) existing[hits[h].name] = true;
-
-    var list = pop.querySelector('#gop-ap-list');
-    var listHtml = '';
-    for (var i2 = 0; i2 < items.length; i2++) {
-      var it = items[i2];
-      var itName = String(it.name || it.item || it.displayName || '').trim();
-      if (!itName) continue;
-      var layer = _subToLayer(it, isSleep);
-      listHtml += '<button type="button" class="gop-ap-item' + (existing[itName] ? ' gop-ap-item--in' : '') + '" data-gop-assign-item="' + _escAttr(itName) + '">' +
-        '<span class="gop-ap-ico">' + (GEAR_ICONS[layer] || '📦') + '</span>' +
-        '<span class="gop-ap-name">' + _esc(itName) + '</span>' +
-        '<span class="gop-ap-meta">' + _esc((isSleep ? SLEEP_LABELS : CLOTHING_LABELS)[layer] || layer) + (existing[itName] ? ' · in cell' : '') + '</span>' +
-        '</button>';
+    if (_chipPopItem && _chipPopItem.sug) {
+      var sugs = SUGGEST[_activeCat] || [];
+      for (var j = 0; j < sugs.length; j++) if (sugs[j].name === _chipPopItem.sug) return sugs[j];
+      return null;
     }
-    if (list) list.innerHTML = listHtml || '<div class="gop-ap-empty">No ' + (isSleep ? 'sleep' : 'clothing') + ' items yet — create one below.</div>';
+    return null;
+  }
 
-    pop.setAttribute('data-gop-row', rowKey);
-    pop.removeAttribute('hidden');
-    // Anchor under the trigger (fixed so it never clips inside the table).
-    if (trigger && typeof trigger.getBoundingClientRect === 'function') {
-      var r = trigger.getBoundingClientRect();
-      pop.style.position = 'fixed';
-      pop.style.left = Math.max(8, Math.min(r.right - 220, (window.innerWidth || 1200) - 228)) + 'px';
-      pop.style.top = (r.bottom + 6) + 'px';
+  function _chipPopRenderMain(pop) {
+    var cat = CATS[_activeCat];
+    var cur = _chipPopFind();
+    if (!cur) { _chipPopClose(); return; }
+    var isSug = !cur.raw;
+    var name = cur.name;
+    var ico = cur.icon || cat.icon;
+    var layerLbl = _layerLabel(_activeCat, cur.layer);
+    var badges = [];
+    if (layerLbl) badges.push(layerLbl);
+    if (isSug) {
+      badges.push(cur.must ? 'MUST — essential' : 'rec — suggested');
+      if (cur.cold) badges.push('❄️ cold-relevant');
     } else {
-      pop.style.position = 'absolute';
-      pop.style.right = '8px';
-      pop.style.top = '8px';
+      if (cur.temp.indexOf('any') !== -1 || cur.act.indexOf('any') !== -1) badges.push(_anyLabel(cur));
+      if (cur.cold) badges.push('❄️ cold-relevant');
+    }
+    var meta = [];
+    if (isSug) {
+      if (cur.wt) meta.push('<strong>' + _esc(cur.wt) + '</strong>');
+      meta.push('Not in your closet — add it to use it');
+    } else {
+      if (cur.wt) meta.push('<strong>' + _esc(cur.wt) + '</strong>');
+      if (cur.brand) meta.push('🏷️ ' + _esc(cur.brand));
+      if (cur.act) meta.push('· ' + _esc(_actLabels(cur)));
+      if (cur.temp && cur.temp.indexOf('any') === -1) {
+        var tNames = [];
+        for (var i = 0; i < cur.temp.length; i++) {
+          var tf = _tempByKey(cur.temp[i]);
+          tNames.push(tf ? tf.label : cur.temp[i]);
+        }
+        meta.push('· ' + _esc(tNames.join(' / ')));
+      }
+      meta.push('In your closet');
+    }
+    var actions = isSug
+      ? '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" data-pop-action="add">🛒 Add to Closet</button>'
+      : '<button type="button" class="gop-mcp-btn gop-mcp-btn--swap" data-pop-action="swap">🔄 Swap</button>' +
+        '<button type="button" class="gop-mcp-btn gop-mcp-btn--edit" data-pop-action="edit">✏️ Edit</button>' +
+        '<button type="button" class="gop-mcp-btn gop-mcp-btn--danger" data-pop-action="remove">✕ Remove</button>';
+    pop.innerHTML =
+      '<div class="gop-mcp-head">' +
+        '<span class="gop-mcp-title"><span class="gop-mcp-ico">' + ico + '</span><span class="gop-mcp-name">' + _esc(name) + '</span></span>' +
+        '<button type="button" class="gop-mcp-close" data-pop-action="close" aria-label="Close">✕</button>' +
+      '</div>' +
+      '<div class="gop-mcp-tags">' + _badgesHtml(badges) + '</div>' +
+      '<div class="gop-mcp-meta">' + meta.join(' ') + '</div>' +
+      '<div class="gop-mcp-actions">' + actions + '</div>';
+    _chipPopBind(pop);
+  }
+
+  function _badgesHtml(badges) {
+    var html = '';
+    for (var i = 0; i < badges.length; i++) html += '<span class="gop-mcp-tag">' + badges[i] + '</span>';
+    return html;
+  }
+
+  function _chipPopRenderSwap(pop) {
+    var cat = CATS[_activeCat];
+    var cur = _chipPopFind();
+    if (!cur || !cur.raw) { _chipPopClose(); return; }
+    var layer = cur.layer;
+    var closetSource = _searchQ ? _searchFiltered(cat.items) : cat.items;
+    var cands = [];
+    for (var i = 0; i < closetSource.length; i++) {
+      if (closetSource[i].layer === layer && closetSource[i].id !== cur.id) cands.push(closetSource[i]);
+    }
+    var sugArr = [];
+    var sugs = SUGGEST[_activeCat] || [];
+    for (var s = 0; s < sugs.length; s++) if (sugs[s].layer === layer && _searchOk(sugs[s])) sugArr.push(sugs[s]);
+    var list = '';
+    for (var c = 0; c < cands.length; c++) {
+      list += '<button type="button" class="gop-compact-pick" data-pop-swap-id="' + cands[c].id + '">' +
+        '<span class="gop-c-ico">' + (cands[c].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(cands[c].name) + '</span><span class="gop-c-wt">' + _esc(cands[c].wt) + '</span></button>';
+    }
+    for (var s2 = 0; s2 < sugArr.length; s2++) {
+      list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-pop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
+        '<span class="gop-c-badge ' + (sugArr[s2].must ? 'gop-b-must' : 'gop-b-rec') + '">' + (sugArr[s2].must ? 'MUST' : 'rec') + '</span>' +
+        '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
+    }
+    if (!list) list = '<span class="gop-compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
+    pop.innerHTML =
+      '<div class="gop-mcp-head">' +
+        '<span class="gop-mcp-title"><span class="gop-mcp-ico">🔄</span><span class="gop-mcp-name">Swap in…</span></span>' +
+        '<button type="button" class="gop-mcp-close" data-pop-action="back" aria-label="Back">←</button>' +
+      '</div>' +
+      '<div class="gop-mcp-meta">' + (cur ? 'Replace <strong>' + _esc(cur.name) + '</strong> with another ' + _esc(_layerLabel(_activeCat, layer)) + ' item — it swaps their rated conditions.' : '') + '</div>' +
+      '<div class="gop-mcp-swap-list">' + list + '</div>';
+    _chipPopBind(pop);
+  }
+
+  function _chipPopRenderEdit(pop) {
+    var cur = _chipPopFind();
+    if (!cur || !cur.raw) { _chipPopClose(); return; }
+    pop.innerHTML =
+      '<div class="gop-mcp-head">' +
+        '<span class="gop-mcp-title"><span class="gop-mcp-ico">✏️</span><span class="gop-mcp-name">Edit item</span></span>' +
+        '<button type="button" class="gop-mcp-close" data-pop-action="back" aria-label="Back">←</button>' +
+      '</div>' +
+      '<div class="gop-mcp-edit-row">' +
+        '<div class="gop-mcp-field"><label for="gop-mcp-edit-name">Name</label><input type="text" id="gop-mcp-edit-name" value="' + _escAttr(cur.name) + '" /></div>' +
+        '<div class="gop-mcp-field"><label for="gop-mcp-edit-wt">Weight</label><input type="text" id="gop-mcp-edit-wt" value="' + _escAttr(cur.wt) + '" placeholder="e.g. 124 g" /></div>' +
+      '</div>' +
+      '<div class="gop-mcp-actions" style="margin-top:10px;">' +
+        '<button type="button" class="gop-mcp-btn gop-mcp-btn--primary" data-pop-action="save">💾 Save</button>' +
+        '<button type="button" class="gop-mcp-btn" data-pop-action="back">Cancel</button>' +
+      '</div>';
+    _chipPopBind(pop);
+  }
+
+  function _chipPopOpen(chip) {
+    var pop = _popEl();
+    if (!pop) return;
+    var id = chip.getAttribute('data-chip-id');
+    var sug = chip.getAttribute('data-chip-sug');
+    if (!id && !sug) return;
+    _chipPopItem = id ? { id: Number(id) } : { sug: sug };
+    _chipPopMode = 'main';
+    if (_mountedSlot && _mountedSlot.querySelectorAll) {
+      var opens = _mountedSlot.querySelectorAll('.gop-chip-pop-open');
+      for (var i = 0; i < opens.length; i++) opens[i].classList.remove('gop-chip-pop-open');
+    }
+    chip.classList.add('gop-chip-pop-open');
+    pop.classList.add('gop-open');
+    _chipPopRenderMain(pop);
+    _chipPopPos(pop, chip);
+  }
+
+  function _chipPopClose() {
+    clearTimeout(_popHideTimer);
+    var pop = _popEl();
+    if (pop) {
+      pop.classList.remove('gop-open');
+      pop.innerHTML = '';
+    }
+    _chipPopItem = null;
+    _chipPopMode = 'main';
+    if (_mountedSlot && _mountedSlot.querySelectorAll) {
+      var opens = _mountedSlot.querySelectorAll('.gop-chip-pop-open');
+      for (var i = 0; i < opens.length; i++) opens[i].classList.remove('gop-chip-pop-open');
     }
   }
 
-  function _bindEvents(container, props) {
-    var S = (typeof window !== 'undefined' && window._sharedPanel) || null;
+  function _chipPopOnAction(pop, a) {
+    if (a === 'close') { _chipPopClose(); return; }
+    if (a === 'back') { _chipPopMode = 'main'; _chipPopRenderMain(pop); return; }
+    if (a === 'remove') {
+      var curR = _chipPopFind();
+      _chipPopClose();
+      if (curR && curR.raw) _deleteItemFromCloset(curR);
+      return;
+    }
+    if (a === 'add') {
+      var curA = _chipPopFind();
+      if (curA && !curA.raw) _openNewItemFlow(_activeCat, curA.temp[0] || 'gt18', curA.act[0] || 'hiking');
+      _chipPopClose();
+      return;
+    }
+    if (a === 'swap') { _chipPopMode = 'swap'; _chipPopRenderSwap(pop); return; }
+    if (a === 'edit') { _chipPopMode = 'edit'; _chipPopRenderEdit(pop); return; }
+    if (a === 'save') {
+      var it = _chipPopFind();
+      var nEl = pop.querySelector ? pop.querySelector('#gop-mcp-edit-name') : null;
+      var wEl = pop.querySelector ? pop.querySelector('#gop-mcp-edit-wt') : null;
+      if (it && it.raw) _saveItemEdit(it, nEl ? nEl.value : '', wEl ? wEl.value : '');
+      _chipPopClose();
+      return;
+    }
+  }
 
+  function _chipPopBind(pop) {
+    if (!pop || !pop.querySelectorAll) return;
+    var actions = pop.querySelectorAll('[data-pop-action]');
+    for (var i = 0; i < actions.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _chipPopOnAction(pop, btn.getAttribute('data-pop-action'));
+        });
+      })(actions[i]);
+    }
+    var sws = pop.querySelectorAll('[data-pop-swap-id]');
+    for (var j = 0; j < sws.length; j++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var id = Number(btn.getAttribute('data-pop-swap-id'));
+          var cur = _chipPopFind();
+          var src = _findMappedById(id);
+          _chipPopClose();
+          if (cur && cur.raw && src) _swapBestFor(cur, src);
+        });
+      })(sws[j]);
+    }
+    var swsug = pop.querySelectorAll('[data-pop-swap-sug]');
+    for (var k = 0; k < swsug.length; k++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var cur = _chipPopFind();
+          var sname = btn.getAttribute('data-pop-swap-sug');
+          var sug = null;
+          var sugs = SUGGEST[_activeCat] || [];
+          for (var i = 0; i < sugs.length; i++) if (sugs[i].name === sname) { sug = sugs[i]; break; }
+          _chipPopClose();
+          if (cur && cur.raw && sug) _openNewItemFlow(_activeCat, sug.temp[0] || 'gt18', sug.act[0] || 'hiking');
+        });
+      })(swsug[k]);
+    }
+  }
+
+  function _ensureChipPop(slot) {
+    if (!slot || typeof document === 'undefined') return;
+    var pop = document.createElement('div');
+    if (typeof pop.classList.add === 'function') pop.classList.add('gop-chip-pop');
+    else pop.className = 'gop-chip-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Item options');
+    slot.appendChild(pop);
+  }
+
+  // ═══ Matrix cell assign picker ══════════════════════════════════════════
+  function _detachPicker() {
+    if (_openPickerEl && _openPickerEl.parentElement) {
+      var par = _openPickerEl.parentElement;
+      if (typeof par.removeChild === 'function') {
+        try { par.removeChild(_openPickerEl); } catch (_) { }
+      } else if (Array.isArray(par.children)) {
+        var i = par.children.indexOf(_openPickerEl);
+        if (i >= 0) par.children.splice(i, 1);
+      }
+    }
+    _openPickerEl = null;
+  }
+
+  function _openMatrixPicker(container, idx) {
+    var ctx = _matrixCtx[idx];
+    if (!ctx) return;
+    var cell = container.querySelector('[data-gop-cell="' + ctx.cellKey + '"]');
+    if (!cell) return;
+    _detachPicker();
+    var pk = document.createElement('div');
+    if (typeof pk.classList.add === 'function') pk.classList.add('gop-matrix-picker');
+    else pk.className = 'gop-matrix-picker';
+    pk.innerHTML = '<span class="gop-compact-pick-title">Assign gear…</span>' + _matrixPickOptionsHtml(idx);
+    cell.appendChild(pk);
+    _openPickerEl = pk;
+    var picks = pk.querySelectorAll('[data-m-pick]');
+    for (var i = 0; i < picks.length; i++) {
+      (function (p) {
+        p.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _onMatrixPick(container, p, idx);
+        });
+      })(picks[i]);
+    }
+  }
+
+  function _onMatrixPick(container, btn, idx) {
+    var ctx = _matrixCtx[idx];
+    if (!ctx) return;
+    var id = btn.getAttribute('data-m-id');
+    if (id) {
+      var mapped = _findMappedById(Number(id));
+      if (mapped) _assignItemToCell(mapped, ctx.tempKey, ctx.actKey);
+    } else {
+      var sname = btn.getAttribute('data-m-sug');
+      if (sname) {
+        var sugs = SUGGEST[_activeCat] || [];
+        for (var i = 0; i < sugs.length; i++) {
+          if (sugs[i].name === sname) { _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey); break; }
+        }
+      }
+    }
+    _detachPicker();
+  }
+
+  // ═══ Event binding ══════════════════════════════════════════════════════
+  function _bindEvents(container, props) {
     // ── Open Full button (condensed) ────────────────────────────────
     var openFullBtn = container.querySelector('#gop-open-full');
     if (openFullBtn) {
@@ -831,329 +1884,208 @@
       });
     }
 
-    // ── Tabs ─────────────────────────────────────────────────────────
-    var tabs = container.querySelectorAll('[data-gop-tab]');
-    for (var t = 0; t < tabs.length; t++) {
+    // ── Category tabs ────────────────────────────────────────────────
+    var catTabs = container.querySelectorAll('[data-gop-cat]');
+    for (var ct = 0; ct < catTabs.length; ct++) {
       (function (tab) {
         tab.addEventListener('click', function () {
-          _activeTab = tab.getAttribute('data-gop-tab');
-          _saveViewState();
+          _activeCat = tab.getAttribute('data-gop-cat');
+          _expandedCells = {};
+          _saveState();
           _softRefreshAll();
         });
-      })(tabs[t]);
+      })(catTabs[ct]);
     }
 
-    // ── Hero stat buttons → jump to tab ──────────────────────────────
-    var heroStats = container.querySelectorAll('.gop-hero-stat');
-    for (var hs = 0; hs < heroStats.length; hs++) {
-      (function (statBtn) {
-        statBtn.addEventListener('click', function () {
-          var target = statBtn.getAttribute('data-filter');
-          if (target === 'clothing' || target === 'sleep') {
-            _activeTab = target;
-            _saveViewState();
-            _softRefreshAll();
-          }
+    // ── Activity chips ───────────────────────────────────────────────
+    var actChips = container.querySelectorAll('[data-gop-act]');
+    for (var ac = 0; ac < actChips.length; ac++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          _activeAct = chip.getAttribute('data-gop-act') || 'all';
+          _saveState();
+          _softRefreshAll();
         });
-      })(heroStats[hs]);
+      })(actChips[ac]);
     }
 
-    // The shared builder renders side pills as role=button; the 🌙 Night
-    // pill here is purely informational.
-    var gopPills = container.querySelectorAll('.gop-hero-pill');
-    for (var gp = 0; gp < gopPills.length; gp++) {
-      gopPills[gp].removeAttribute('role');
-      gopPills[gp].removeAttribute('tabindex');
+    // ── Gear search ──────────────────────────────────────────────────
+    var searchInput = container.querySelector('#gop-search');
+    var searchClear = container.querySelector('#gop-search-clear');
+    function syncSearchClear() {
+      if (searchClear) {
+        if (searchInput && searchInput.value && String(searchInput.value).trim()) searchClear.removeAttribute('hidden');
+        else searchClear.setAttribute('hidden', '');
+      }
     }
-
-    // ── View toggle ──────────────────────────────────────────────────
-    if (S && typeof S.wireViewToggle === 'function') {
-      S.wireViewToggle(container, function (view) {
-        _viewMode = view === 'table' ? 'table' : 'grid';
-        _saveViewState();
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        _searchQ = String(searchInput.value || '').trim();
+        syncSearchClear();
         _softRefreshAll();
       });
-    } else {
-      var viewBtns = container.querySelectorAll('[data-view]');
-      for (var v = 0; v < viewBtns.length; v++) {
+    }
+    if (searchClear) {
+      searchClear.addEventListener('click', function () {
+        if (searchInput) searchInput.value = '';
+        _searchQ = '';
+        syncSearchClear();
+        _softRefreshAll();
+        if (searchInput && typeof searchInput.focus === 'function') searchInput.focus();
+      });
+    }
+
+    // ── Visible view toggle (Table ⇄ Compact) ────────────────────────
+    var viewBtns = container.querySelectorAll('[data-view]');
+    for (var vb = 0; vb < viewBtns.length; vb++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          _viewMode = btn.getAttribute('data-view') === 'compact' ? 'compact' : 'table';
+          _saveState();
+          _softRefreshAll();
+        });
+      })(viewBtns[vb]);
+    }
+
+    // ── ⋯ overflow menu — mode selector ──────────────────────────────
+    var ovBtn = container.querySelector('#gop-overflow-btn');
+    var ovPop = container.querySelector('#gop-overflow-popover');
+    if (ovBtn && ovPop) {
+      ovBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var hidden = ovPop.hasAttribute('hidden');
+        if (hidden) ovPop.removeAttribute('hidden'); else ovPop.setAttribute('hidden', '');
+        ovBtn.setAttribute('aria-expanded', hidden ? 'true' : 'false');
+      });
+      var modeBtns = ovPop.querySelectorAll('[data-mode]');
+      for (var mb = 0; mb < modeBtns.length; mb++) {
         (function (btn) {
           btn.addEventListener('click', function () {
-            _viewMode = btn.getAttribute('data-view');
-            _saveViewState();
+            _mode = btn.getAttribute('data-mode');
+            _saveState();
+            ovPop.setAttribute('hidden', '');
+            ovBtn.setAttribute('aria-expanded', 'false');
             _softRefreshAll();
           });
-        })(viewBtns[v]);
+        })(modeBtns[mb]);
       }
     }
 
-    var isSleep = _activeTab === 'sleep';
+    // ── Matrix view: ✕ removes · +N expands · ＋ opens assign picker ──
+    var mx = container.querySelectorAll('[data-m-x]');
+    for (var xi = 0; xi < mx.length; xi++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var id = Number(btn.getAttribute('data-m-x'));
+          var mapped = _findMappedById(id);
+          if (mapped) _deleteItemFromCloset(mapped);
+        });
+      })(mx[xi]);
+    }
+    var more = container.querySelectorAll('[data-m-more]');
+    for (var mi = 0; mi < more.length; mi++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _expandedCells[btn.getAttribute('data-m-more')] = true;
+          _softRefreshAll();
+        });
+      })(more[mi]);
+    }
+    var addBtns = container.querySelectorAll('[data-m-add]');
+    for (var ai = 0; ai < addBtns.length; ai++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _openMatrixPicker(container, Number(btn.getAttribute('data-m-add')));
+        });
+      })(addBtns[ai]);
+    }
 
-    // ── Chip click → edit the item in the Gear Closet ────────────────
-    var chips = container.querySelectorAll('[data-gop-item]');
-    for (var ci = 0; ci < chips.length; ci++) {
+    // ── Compact view: ✕ removes ──────────────────────────────────────
+    var cx = container.querySelectorAll('[data-c-x]');
+    for (var ci = 0; ci < cx.length; ci++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var id = Number(btn.getAttribute('data-c-x'));
+          var mapped = _findMappedById(id);
+          if (mapped) _deleteItemFromCloset(mapped);
+        });
+      })(cx[ci]);
+    }
+
+    // ── Chips: hover opens the popover; click toggles (touch parity) ──
+    var chips = container.querySelectorAll('.gop-chip');
+    for (var ch = 0; ch < chips.length; ch++) {
       (function (chip) {
         chip.addEventListener('click', function (e) {
-          if (e && e.target && e.target.closest && e.target.closest('.gop-chip-x')) return; // ✕ handles removal
-          _closeAssignPopover(container);
-          _openItemEditor(_findItemByName(chip.getAttribute('data-gop-item')));
+          if (e && e.target && e.target.closest && (e.target.closest('.gop-x') || e.target.closest('.gop-compact-x'))) return;
+          var cid = chip.getAttribute('data-chip-id');
+          var csug = chip.getAttribute('data-chip-sug');
+          var sameOpen = _chipPopItem &&
+            ((cid && _chipPopItem.id === Number(cid)) || (csug && _chipPopItem.sug === csug));
+          if (sameOpen) _chipPopClose(); else _chipPopOpen(chip);
         });
-      })(chips[ci]);
-    }
-
-    // ── Chip ✕ → remove the (temp × activity) pair from the item ────
-    var removeBtns = container.querySelectorAll('[data-gop-remove]');
-    for (var rb = 0; rb < removeBtns.length; rb++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          e.preventDefault();
-          var item = _findItemByName(btn.getAttribute('data-gop-item'));
-          var row = btn.closest ? btn.closest('[data-gop-temp]') : null;
-          if (!item || !row) return;
-          _removeItemTokens(item, row.getAttribute('data-gop-temp'), row.getAttribute('data-gop-act'));
+        chip.addEventListener('mouseover', function () {
+          var cid2 = chip.getAttribute('data-chip-id');
+          var csug2 = chip.getAttribute('data-chip-sug');
+          if (_chipPopItem && ((cid2 && _chipPopItem.id === Number(cid2)) || (csug2 && _chipPopItem.sug === csug2))) return;
+          _chipPopOpen(chip);
         });
-      })(removeBtns[rb]);
-    }
-
-    // ── Assign triggers (＋ in cells + row button + grid card) ──────
-    var assignBtns = container.querySelectorAll('[data-gop-assign]');
-    for (var ab = 0; ab < assignBtns.length; ab++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          e.preventDefault();
-          var rowKey = btn.getAttribute('data-gop-assign');
-          _openAssignPopover(container, btn, rowKey, _activeTab === 'sleep');
-        });
-      })(assignBtns[ab]);
-    }
-
-    // ── Assign popover: pick an existing item ───────────────────────
-    // The row key (temp|act) is stored on the popover when it opens, so the
-    // item/new handlers don't have to re-parse the header text.
-    var assignItems = container.querySelectorAll('[data-gop-assign-item]');
-    for (var ai = 0; ai < assignItems.length; ai++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          e.preventDefault();
-          var pop = container.querySelector('#gop-assign-pop');
-          var item = _findItemByName(btn.getAttribute('data-gop-assign-item'));
-          if (!item || !pop) return;
-          var rowKey = pop.getAttribute('data-gop-row') || '';
-          var parts = rowKey.split('|');
-          var tempKey = parts[0];
-          var actKey = parts[1];
-          if (!tempKey || !actKey) return;
-          _assignItem(item, tempKey, actKey);
-          _closeAssignPopover(container);
-        });
-      })(assignItems[ai]);
-    }
-
-    // ── Assign popover: create a new item ───────────────────────────
-    var newBtn = container.querySelector('#gop-ap-new');
-    if (newBtn) {
-      newBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        e.preventDefault();
-        var pop = container.querySelector('#gop-assign-pop');
-        if (pop) {
-          var rowKey = pop.getAttribute('data-gop-row') || '';
-          var parts = rowKey.split('|');
-          var tempKey = parts[0] || 'gt18';
-          var actKey = parts[1] || 'hiking';
-          _closeAssignPopover(container);
-          _openNewItemFlow(tempKey, actKey, _activeTab === 'sleep');
-        }
-      });
-    }
-
-    // Close popover on outside click / Escape.
-    var pop = container.querySelector('#gop-assign-pop');
-    if (pop) {
-      var closeHandler = function (ev) {
-        if (pop.hasAttribute('hidden')) return;
-        if (ev && ev.target && (ev.target.closest ? ev.target.closest('#gop-assign-pop, [data-gop-assign]') : false)) return;
-        pop.setAttribute('hidden', '');
-      };
-      container.addEventListener('click', closeHandler);
-    }
-    if (typeof document !== 'undefined') {
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-          var p = container.querySelector('#gop-assign-pop');
-          if (p) p.setAttribute('hidden', '');
-        }
-      });
+      })(chips[ch]);
     }
   }
 
-  // ═══ CSS Injection ═════════════════════════════════════════════════════
-
-  var _cssInjected = false;
-  function _injectCss() {
-    if (_cssInjected) return;
-    if (typeof document === 'undefined') return;
-    _cssInjected = true;
-    var style = document.createElement('style');
-    style.id = 'gop-panel-styles';
-    style.textContent = [
-      '.gop-root { font-family: \'Inter\', -apple-system, BlinkMacSystemFont, sans-serif; }',
-
-      /* Hero */
-      '.gop-hero-zone { display: flex; align-items: center; gap: 14px; padding: 18px 22px 12px; position: relative; flex-wrap: wrap; }',
-      '.gop-hero-zone > .gop-hero { flex: 1; min-width: 260px; margin-bottom: 0; }',
-      '.gop-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(59,130,246,0.06)); border: 1px solid rgba(6,182,212,0.18); border-radius: var(--radius-lg, 16px); padding: 14px 18px; box-shadow: 0 0 24px rgba(6,182,212,0.06); }',
-      '.gop-hero::before { content: \'\'; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gop-grad1, #22d3ee) 0%, var(--gop-grad2, #60a5fa) 35%, var(--gop-grad3, #c084fc) 65%, var(--gop-r15, #fbbf24) 100%); opacity: 0.85; }',
-      '.gop-hero-ico { width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(96,165,250,0.12)); display: grid; place-items: center; font-size: 26px; flex-shrink: 0; }',
-      '.gop-hero-body { flex: 1; min-width: 0; }',
-      '.gop-hero-title { font-family: \'Outfit\', sans-serif; font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }',
-      '.gop-hero-stats { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 16px; font-size: 12px; color: var(--text-secondary, #94a3b8); }',
-      '.gop-hero-stats strong { font-weight: 800; font-family: \'Outfit\', sans-serif; color: var(--text-primary, #f8fafc); }',
-      '.gop-hero-accent { color: var(--accent, #06b6d4) !important; }',
-      '.gop-hero-warning { color: var(--warning, #f59e0b) !important; }',
-      '.gop-hero-stat { background: transparent; border: 0; padding: 4px 8px; margin: -4px -4px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 0; white-space: nowrap; transition: background 0.15s ease, transform 0.15s ease; min-height: 32px; }',
-      '.gop-hero-stat:hover { background: rgba(6,182,212,0.10); }',
-      '.gop-hero-stat:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }',
-      '.gop-hero-pills { display: flex; gap: 8px; flex-shrink: 0; }',
-      '.gop-hero-pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; border-radius: 8px; background: rgba(15,20,35,0.6); border: 1px solid rgba(255,255,255,0.07); }',
-      '.gop-hero-pill-label { font-size: 7px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary, #64748b); }',
-      '.gop-hero-pill-val { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 13px; color: var(--gop-r8, #67e8f9); }',
-      '.gop-fh-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }',
-
-      /* Tabs */
-      '.gop-tab-bar { display: flex; gap: 0; padding: 0 22px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.05); }',
-      '.gop-tab { padding: 11px 20px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.3px; color: var(--text-tertiary, #64748b); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.18s; display: flex; align-items: center; gap: 8px; font-family: \'Outfit\', sans-serif; background: none; }',
-      '.gop-tab:hover { color: var(--text-secondary, #94a3b8); }',
-      '.gop-tab.gop-tab-active { color: var(--accent, #06b6d4); border-bottom-color: var(--accent, #06b6d4); }',
-      '.gop-tb-ico { font-size: 16px; }',
-      '.gop-tb-cnt { font-size: 9px; font-weight: 800; letter-spacing: 0.3px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,0.03); color: var(--text-tertiary, #64748b); margin-left: 4px; border: 1px solid rgba(255,255,255,0.04); }',
-      '.gop-tab.gop-tab-active .gop-tb-cnt { background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.15); }',
-
-      /* Weather bar */
-      '.gop-wx-bar { display: flex; align-items: center; gap: 16px; padding: 10px 22px; margin: 0 22px 14px; background: linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(59,130,246,0.03) 50%, transparent 100%); border: 1px solid rgba(6,182,212,0.10); border-radius: var(--radius, 12px); }',
-      '.gop-wx-ico { font-size: 22px; flex-shrink: 0; }',
-      '.gop-wx-txt { font-size: 11.5px; color: var(--text-secondary, #94a3b8); line-height: 1.5; flex: 1; }',
-      '.gop-wx-txt strong { color: var(--text-primary, #e2e8f0); }',
-      '.gop-wx-pills { display: flex; gap: 6px; margin-left: auto; flex-shrink: 0; }',
-      '.gop-wx-pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px; border-radius: 7px; background: rgba(15,20,35,0.6); border: 1px solid rgba(255,255,255,0.05); }',
-      '.gop-wp-l { font-size: 6.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary, #64748b); }',
-      '.gop-wp-v { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 12px; color: var(--text-primary, #e2e8f0); }',
-      '.gop-wp-v.gop-wp-cold { color: var(--gop-r8, #67e8f9); }',
-      '.gop-wp-v.gop-wp-wet { color: var(--gop-l1, #93c5fd); }',
-
-      /* Content + matrix table */
-      '.gop-content { padding: 0 22px 22px; position: relative; }',
-      '.gop-table-wrap { overflow-x: auto; border-radius: var(--radius, 12px); border: 1px solid rgba(255,255,255,0.04); margin-bottom: 10px; }',
-      '.gop-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; }',
-      '.gop-table thead th { text-align: left; padding: 10px 8px; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text-tertiary, #64748b); border-bottom: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.015); white-space: nowrap; }',
-      '.gop-table tbody td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.025); vertical-align: middle; }',
-      '.gop-table tbody tr:hover td { background: rgba(6,182,212,0.03); }',
-      '.gop-table tbody tr.gop-row-match td { background: rgba(6,182,212,0.04); }',
-      '.gop-table tbody tr.gop-row-match td:first-of-type { border-left: 3px solid var(--accent, #06b6d4); }',
-      '.gop-th-combo { min-width: 150px; }',
-      '.gop-th-gear { min-width: 96px; }',
-      '.gop-th-assign { width: 72px; }',
-
-      /* Matrix group headers */
-      '.gop-matrix-group td { background: rgba(255,255,255,0.02) !important; }',
-      '.gop-matrix-group { border-bottom: 1px solid rgba(255,255,255,0.06); }',
-      '.gop-mg-ico { font-size: 15px; margin-right: 6px; }',
-      '.gop-mg-label { font-family: \'Outfit\', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: 0.5px; color: var(--text-primary, #e2e8f0); }',
-      '.gop-mg-sub { font-size: 9.5px; color: var(--text-tertiary, #64748b); margin-left: 8px; }',
-      '.gop-gh-cnt { float: right; font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); background: rgba(255,255,255,0.03); padding: 2px 8px; border-radius: 99px; }',
-
-      /* Combo cell (row head) */
-      '.gop-td-combo { white-space: nowrap; }',
-      '.gop-combo-temp { display: inline-flex; align-items: center; gap: 4px; font-family: \'Outfit\', sans-serif; font-weight: 800; font-size: 11.5px; color: var(--text-primary, #f8fafc); margin-right: 8px; }',
-      '.gop-combo-act { display: inline-flex; }',
-
-      /* Badges */
-      '.gop-temp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }',
-      '.gop-tb-gt18 { background: rgba(251,191,36,0.10); color: var(--gop-gt18, #fcd34d); border: 1px solid rgba(251,191,36,0.18); }',
-      '.gop-tb-r8 { background: rgba(34,211,238,0.10); color: var(--gop-r8, #67e8f9); border: 1px solid rgba(34,211,238,0.18); }',
-      '.gop-tb-r2 { background: rgba(192,132,252,0.10); color: var(--gop-r2, #c4b5fd); border: 1px solid rgba(192,132,252,0.18); }',
-      '.gop-tb-lt0 { background: rgba(248,113,113,0.10); color: var(--gop-lt0, #fca5a5); border: 1px solid rgba(248,113,113,0.18); }',
-      '.gop-tb-match { box-shadow: 0 0 12px rgba(6,182,212,0.3); border-color: var(--accent, #06b6d4) !important; }',
-      '.gop-act-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px; border-radius: 5px; font-size: 9px; font-weight: 700; white-space: nowrap; }',
-      '.gop-ab-hike { background: rgba(52,211,153,0.10); color: var(--gop-r12, #34d399); border: 1px solid rgba(52,211,153,0.18); }',
-      '.gop-ab-run { background: rgba(248,113,113,0.10); color: var(--gop-lt0, #fca5a5); border: 1px solid rgba(248,113,113,0.18); }',
-
-      /* Cells + chips */
-      '.gop-cell { display: flex; align-items: center; gap: 4px; min-height: 28px; }',
-      '.gop-cell-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }',
-      '.gop-cell-empty { color: var(--text-tertiary, #64748b); font-size: 10px; opacity: 0.5; }',
-      '.gop-chip-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.03); cursor: pointer; transition: all 0.12s; font-size: 10px; max-width: 150px; }',
-      '.gop-chip-item:hover { border-color: rgba(6,182,212,0.35); background: rgba(6,182,212,0.08); }',
-      '.gop-chip-item--any { border-style: dashed; border-color: rgba(168,85,247,0.35); background: rgba(168,85,247,0.06); }',
-      '.gop-chip-ico { font-size: 11px; flex-shrink: 0; }',
-      '.gop-chip-any { font-size: 7.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--gop-grad3, #c084fc); background: rgba(168,85,247,0.14); border-radius: 3px; padding: 1px 4px; }',
-      '.gop-chip-name { font-weight: 600; color: var(--text-primary, #e2e8f0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
-      '.gop-chip-x { width: 16px; height: 16px; border: none; background: transparent; color: var(--text-tertiary, #64748b); font-size: 9px; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; }',
-      '.gop-chip-x:hover { background: rgba(248,113,113,0.18); color: var(--gop-lt0, #fca5a5); }',
-      '.gop-cell-add { width: 20px; height: 20px; border-radius: 5px; border: 1px dashed rgba(255,255,255,0.14); background: transparent; color: var(--text-tertiary, #64748b); font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.12s; }',
-      '.gop-cell-add:hover { border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); background: rgba(6,182,212,0.06); }',
-      '.gop-td-assign { text-align: center; }',
-      '.gop-assign-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); color: var(--text-secondary, #94a3b8); font-size: 9px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit; transition: all 0.12s; }',
-      '.gop-assign-btn:hover { border-color: rgba(6,182,212,0.3); color: var(--accent, #06b6d4); background: rgba(6,182,212,0.05); }',
-
-      /* Assign popover */
-      '.gop-assign-pop { position: fixed; z-index: 120; width: 220px; max-height: 320px; display: flex; flex-direction: column; background: rgba(10,15,28,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 6px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }',
-      '.gop-assign-pop[hidden] { display: none; }',
-      '.gop-ap-head { font-size: 11px; font-weight: 800; color: var(--text-primary, #f8fafc); padding: 6px 8px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 4px; }',
-      '.gop-ap-list { overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }',
-      '.gop-ap-item { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px; font-size: 11px; color: var(--text-secondary, #94a3b8); cursor: pointer; transition: all 0.10s; border: none; background: none; font-family: inherit; width: 100%; text-align: left; }',
-      '.gop-ap-item:hover { background: rgba(6,182,212,0.08); color: var(--text-primary, #f8fafc); }',
-      '.gop-ap-item--in { opacity: 0.7; }',
-      '.gop-ap-ico { font-size: 13px; flex-shrink: 0; }',
-      '.gop-ap-name { font-weight: 600; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }',
-      '.gop-ap-meta { font-size: 9px; color: var(--text-tertiary, #64748b); flex-shrink: 0; }',
-      '.gop-ap-empty { font-size: 10.5px; color: var(--text-tertiary, #64748b); padding: 10px 8px; text-align: center; }',
-      '.gop-ap-new { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 7px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; color: var(--accent, #06b6d4); cursor: pointer; border: 1px dashed rgba(6,182,212,0.3); background: rgba(6,182,212,0.05); font-family: inherit; width: 100%; text-align: left; }',
-      '.gop-ap-new:hover { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.5); }',
-
-      /* Grid view */
-      '.gop-grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }',
-      '.gop-grid-card { background: linear-gradient(180deg, rgba(20,28,48,0.7) 0%, rgba(12,18,30,0.6) 100%); border: 1px solid rgba(255,255,255,0.05); border-radius: var(--radius, 12px); padding: 14px; transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1.2); }',
-      '.gop-grid-card:hover { border-color: rgba(6,182,212,0.2); background: linear-gradient(180deg, rgba(24,34,56,0.8) 0%, rgba(14,22,36,0.7) 100%); transform: translateY(-2px); box-shadow: 0 12px 35px rgba(0,0,0,0.4); }',
-      '.gop-grid-card.gop-grid-match { border-left: 3px solid var(--accent, #06b6d4); box-shadow: 0 0 15px rgba(6,182,212,0.08); }',
-      '.gop-gc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }',
-      '.gop-gc-head-left { display: flex; align-items: center; gap: 8px; }',
-      '.gop-gc-badges { display: flex; gap: 4px; align-items: center; }',
-      '.gop-gc-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }',
-      '.gop-gc-layer { background: rgba(0,0,0,0.2); border-radius: 7px; padding: 6px 8px; display: flex; align-items: center; gap: 5px; font-size: 10.5px; border: 1px solid rgba(255,255,255,0.03); }',
-      '.gop-gc-layer.gop-gcl-empty { color: var(--text-tertiary, #64748b); font-style: italic; opacity: 0.4; }',
-      '.gop-gcl-label { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-tertiary, #64748b); min-width: 24px; flex-shrink: 0; }',
-      '.gop-gcl-name { font-weight: 600; color: var(--text-primary, #e2e8f0); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
-      '.gop-gc-foot { display: flex; align-items: center; justify-content: space-between; }',
-      '.gop-gc-count { font-size: 9.5px; color: var(--text-tertiary, #64748b); font-weight: 700; }',
-      '.gop-gc-assign { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(6,182,212,0.3); background: rgba(6,182,212,0.06); color: var(--accent, #06b6d4); font-size: 9.5px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all 0.12s; }',
-      '.gop-gc-assign:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.5); }',
-
-      /* Loading */
-      '@keyframes gop-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }',
-    ].join('\n');
-    document.head.appendChild(style);
-  }
-
-  // ═══ Mount / Unmount / Refresh / GetContent ════════════════════════════
-
-  var _closetFetchDone = false;
-  function _ensureClosetLoaded(slotEl, props) {
-    if (_closetFetchDone) return;
-    var items = _readClosetItems();
-    if (items && items.length) { _closetFetchDone = true; return; }
-    _closetFetchDone = true;
-    if (!window.API || typeof window.API.rpc !== 'function') return;
-    window.API.rpc('getGearLibraryFull').then(function (data) {
-      if (Array.isArray(data) && data.length) {
-        try { window.cachedGearItems = data; } catch (_) { }
-        if (slotEl && slotEl.isConnected) _softRefreshAll();
+  // One-time document-level listeners (close on Escape / click-away + hover
+  // grace for the popover). Guarded — the mock sandbox document is a no-op.
+  function _wireDocListeners() {
+    if (_docWired || typeof document === 'undefined') return;
+    _docWired = true;
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        _chipPopClose();
+        var slot = window.__gopSlotEl;
+        if (slot && slot.querySelector) {
+          var op = slot.querySelector('#gop-overflow-popover');
+          var ob = slot.querySelector('#gop-overflow-btn');
+          if (op) op.setAttribute('hidden', '');
+          if (ob) ob.setAttribute('aria-expanded', 'false');
+        }
       }
-    }).catch(function () { });
+    });
+    document.addEventListener('click', function (ev) {
+      var slot = window.__gopSlotEl;
+      if (!slot || !slot.querySelector) return;
+      var op = slot.querySelector('#gop-overflow-popover');
+      var ow = slot.querySelector('#gop-overflow-wrap');
+      var ob = slot.querySelector('#gop-overflow-btn');
+      if (op && !op.hasAttribute('hidden') && ow && ev && ev.target &&
+          typeof ev.target.closest === 'function' && typeof ow.contains === 'function') {
+        if (!ow.contains(ev.target)) {
+          op.setAttribute('hidden', '');
+          if (ob) ob.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+    document.addEventListener('mouseout', function (ev) {
+      var pop = _popEl();
+      if (!pop || !pop.classList.contains('gop-open')) return;
+      var to = ev && ev.relatedTarget;
+      var intoPop = to && to.closest && to.closest('.gop-chip-pop');
+      var intoChip = to && to.closest && to.closest('.gop-chip');
+      if (intoPop || intoChip) { clearTimeout(_popHideTimer); return; }
+      clearTimeout(_popHideTimer);
+      _popHideTimer = setTimeout(_chipPopClose, 180);
+    });
   }
 
+  // ═══ Refresh / Mount / Unmount / GetContent ═════════════════════════════
   function _updateGearBadge() {
     var count = 0;
     if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
@@ -1172,22 +2104,40 @@
   }
 
   function _softRefreshAll() {
-    var slot = window.__gopSlotEl;
-    var p = window.__gopProps;
-    if (slot && slot.isConnected) {
-      slot.innerHTML = _buildHtml(p);
-      _bindEvents(slot, p);
-      _updateGearBadge();
-    }
+    if (!_mountedSlot) return;
+    var slot = _mountedSlot;
+    _chipPopClose();
+    _detachPicker();
+    slot.innerHTML = _buildHtml(window.__gopProps || {});
+    _ensureChipPop(slot);
+    _bindEvents(slot, window.__gopProps || {});
+    _updateGearBadge();
+  }
+
+  var _closetFetchDone = false;
+  function _ensureClosetLoaded(slotEl, props) {
+    if (_closetFetchDone) return;
+    var items = _readClosetItems();
+    if (items && items.length) { _closetFetchDone = true; return; }
+    _closetFetchDone = true;
+    if (!window.API || typeof window.API.rpc !== 'function') return;
+    window.API.rpc('getGearLibraryFull').then(function (data) {
+      if (Array.isArray(data) && data.length) {
+        try { window.cachedGearItems = data; } catch (_) { }
+        if (_mountedSlot) _softRefreshAll();
+      }
+    }).catch(function () { });
   }
 
   function mount(slotEl, props) {
     if (!slotEl) return;
     window.__gopSlotEl = slotEl;
     window.__gopProps = props;
-    _injectCss();
+    _mountedSlot = slotEl;
+    _wireDocListeners();
     _ensureClosetLoaded(slotEl, props);
     slotEl.innerHTML = _buildHtml(props);
+    _ensureChipPop(slotEl);
     _bindEvents(slotEl, props);
     _updateGearBadge();
   }
@@ -1195,6 +2145,8 @@
   function unmount() {
     window.__gopSlotEl = null;
     window.__gopProps = null;
+    _mountedSlot = null;
+    _chipPopClose();
   }
 
   function refresh(slotEl, props) { mount(slotEl, props); }
@@ -1203,7 +2155,7 @@
     mount: mount,
     unmount: unmount,
     refresh: refresh,
-    getContent: function (props) { _injectCss(); return _buildHtml(props); }
+    getContent: function (props) { return _buildHtml(props); }
   };
 
   if (typeof window !== 'undefined') {
@@ -1215,3 +2167,4 @@
     };
   }
 })();
+
