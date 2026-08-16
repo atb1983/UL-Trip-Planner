@@ -360,10 +360,15 @@
   .tg-ess { font-size: 11px; line-height: 1; cursor: help; }
   .tg-ess--req { color: var(--amber); }
   .tg-ess--anyof { color: var(--text-muted); opacity: 0.85; }
-  .tg-left { display: flex; align-items: center; gap: 9px; }
-  .tg-ico { font-size: 15px; }
-  .tg-name { font-family: var(--font-display); font-weight: 850; font-size: 12.5px; }
+  /* Keep the whole label (icon + name + strip) on ONE line — the matrix
+     scrolls horizontally if the container is too narrow. */
+  .tg-label-cell { white-space: nowrap; }
+  .tg-left { display: flex; align-items: center; gap: 9px; flex-wrap: nowrap; }
+  .tg-ico { font-size: 15px; flex-shrink: 0; }
+  .tg-name { font-family: var(--font-display); font-weight: 850; font-size: 12.5px; flex-shrink: 0; white-space: nowrap; }
   .tg-sub { font-size: 10px; color: var(--text-muted); margin-left: 10px; }
+  .tg-strip { display: inline-flex; gap: 3px; margin-left: 14px; align-items: center; flex-shrink: 0; }
+  .tg-strip .s { width: 6px; height: 14px; border-radius: 2px; opacity: 0.9; flex-shrink: 0; }
 
   tr.rule-row td {
     padding: 7px 8px; border-bottom: 1px solid var(--row-border); vertical-align: top;
@@ -766,6 +771,15 @@
 
   /* ── renderers ── */
   const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  function tempStrip(key) {
+    const idx = TEMPS.findIndex(t => t.key === key);
+    let html = '<span class="tg-strip">';
+    for (let i = 0; i < TEMPS.length; i++) {
+      html += '<span class="s" style="background:' + (i === idx ? TEMPS[i].color : 'rgba(120,130,150,0.15)') + '"></span>';
+    }
+    return html + '</span>';
+  }
 
   function matches(item, tempKey, actKey) {
     const tOk = item.temp.indexOf('any') !== -1 || item.temp.indexOf(tempKey) !== -1;
@@ -1175,6 +1189,7 @@
           '<span class="tg-left">' +
             '<span class="tg-ico">' + t.icon + '</span>' +
             '<span class="tg-name" style="color:' + t.color + '">' + esc(t.label) + '</span>' +
+            tempStrip(t.key) +
           '</span></td>' +
           (showAct ? '<td class="tg-spacer-cell"></td>' : '');
         for (const col of cat.cols) {
