@@ -106,6 +106,13 @@
     padding: 10px 14px; font-size: 11.5px; color: var(--text-secondary);
   }
   .ctx-search[hidden] { display: none; }
+  /* ultralight explanation — the any-temp group is relocated, not gone */
+  .mode-note {
+    display: flex; align-items: center; gap: 10px; margin: 14px 0 16px;
+    background: var(--cyan-soft); border: 1px dashed rgba(34,211,238,0.4); border-radius: var(--radius);
+    padding: 10px 14px; font-size: 11.5px; color: var(--text-secondary);
+  }
+  .mode-note[hidden] { display: none; }
 
   /* ⋯ overflow menu (canonical popover) */
   .mock-overflow-wrap { position: relative; flex-shrink: 0; align-self: center; }
@@ -140,6 +147,7 @@
   .mock-ov-chk:hover { border-color: var(--border-strong); color: var(--text-primary); }
   .mock-ov-chk.active { background: var(--cyan-soft); border-color: rgba(34,211,238,0.35); color: var(--accent); }
   .mock-ov-chk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mock-ov-hint { font-size: 9px; line-height: 1.55; color: var(--text-muted); margin-top: 6px; max-width: 214px; }
 
   /* ── Kit checklist view (Shelter / Cook / Essentials / Other) ── */
   .mock-kit-view { margin-top: 2px; }
@@ -203,28 +211,11 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
   }
   .mock-compact-layer .cell-chips { flex-wrap: wrap; overflow: visible; }
-  .mock-compact-layer-actions { display: inline-flex; gap: 2px; flex-shrink: 0; }
-  .cl-action {
-    width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--border); border-radius: 5px; background: var(--chip-bg); color: var(--text-secondary);
-    font-size: 9.5px; cursor: pointer; transition: all 0.12s; line-height: 1;
-  }
-  .cl-action:hover { border-color: var(--accent); color: var(--accent); background: var(--cyan-soft); }
-  .cl-action--swap:hover { border-color: var(--accent-2); color: var(--accent-2); background: rgba(96,165,250,0.12); }
-  .cl-action--add:hover { border-color: var(--green); color: var(--green); background: var(--green-soft); }
-  .cl-action svg { width: 10px; height: 10px; transition: transform 0.14s ease; }
-  .cl-action--add:hover svg { transform: scale(1.15); }
   .compact-x {
     width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center;
     border-radius: 3px; color: var(--text-muted); font-size: 7.5px; cursor: pointer; flex-shrink: 0;
   }
   .compact-x:hover { background: var(--red-soft); color: var(--red); }
-  /* Inline picker for add / swap — expands inside the layer card */
-  .mock-compact-picker {
-    margin-top: 2px; border-top: 1px dashed var(--border); padding-top: 6px;
-    display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
-  }
-  .mock-compact-picker[hidden] { display: none; }
   .compact-pick-title { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
   .compact-pick {
     display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 650;
@@ -267,6 +258,7 @@
     text-align: center; font-size: 7px; font-weight: 800; padding: 3px 2px; border-radius: 6px; border: 1px solid transparent;
   }
   .cov-seg .seg-mark { font-size: 10px; line-height: 1; }
+  .cov-seg .cov-seg-cnt { font-size: 6.5px; line-height: 1; opacity: 0.85; color: currentColor; }
   .cov-seg--covered { color: var(--text-primary); background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); }
   .cov-seg--covered .seg-mark { color: var(--green); }
   .cov-seg--partial { color: var(--text-primary); background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); }
@@ -302,6 +294,19 @@
   .act-chips { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .act-chips[hidden] { display: none; }
   .act-row .lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-right: 4px; }
+  /* Visible view toggle — Table ⇄ Compact (kit categories hide it) */
+  .view-seg {
+    display: inline-flex; gap: 2px; background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 9px; padding: 2px; margin-left: 2px; flex-shrink: 0; align-self: center;
+  }
+  .view-seg[hidden] { display: none; }
+  .view-seg-btn {
+    border: none; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 700;
+    font-family: inherit; padding: 5px 11px; border-radius: 7px; cursor: pointer; transition: all 0.14s;
+  }
+  .view-seg-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+  .view-seg-btn.active { background: var(--cyan-soft); color: var(--accent); }
+  .view-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mock-search-wrap { position: relative; flex: 1 1 240px; min-width: 190px; max-width: 460px; margin-left: auto; }
   .mock-search {
     width: 100%; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-primary);
@@ -355,9 +360,11 @@
   tr.temp-group:first-child td { border-top: none; }
   tr.temp-group td.tg-label-cell { padding: 9px 12px; }
   tr.temp-group td.tg-spacer-cell { padding: 0; border-left: none; }
-  tr.temp-group td.tg-ess-cell { padding: 9px 4px; text-align: center; border-left: none; }
-  /* essential-layer marker in the temp-group header: ★ required, ☆ any-one-of */
-  .tg-ess { font-size: 11px; line-height: 1; cursor: help; }
+  tr.temp-group td.tg-ess-cell { padding: 9px 4px; text-align: center; vertical-align: middle; border-left: none; }
+  /* essential-layer marker in the temp-group header: ★ required, ☆ any-one-of.
+     The ★ glyph sits high in its em box, so nudge it down 1px to sit optically
+     centered against the group label text. */
+  .tg-ess { font-size: 11px; line-height: 1; cursor: help; display: inline-block; transform: translateY(1px); }
   .tg-ess--req { color: var(--amber); }
   .tg-ess--anyof { color: var(--text-muted); opacity: 0.85; }
   /* Keep the whole label (icon + name + strip) on ONE line — the matrix
@@ -367,8 +374,6 @@
   .tg-ico { font-size: 15px; flex-shrink: 0; }
   .tg-name { font-family: var(--font-display); font-weight: 850; font-size: 12.5px; flex-shrink: 0; white-space: nowrap; }
   .tg-sub { font-size: 10px; color: var(--text-muted); margin-left: 10px; }
-  .tg-strip { display: inline-flex; gap: 3px; margin-left: 14px; align-items: center; flex-shrink: 0; }
-  .tg-strip .s { width: 6px; height: 14px; border-radius: 2px; opacity: 0.9; flex-shrink: 0; }
 
   tr.rule-row td {
     padding: 7px 8px; border-bottom: 1px solid var(--row-border); vertical-align: top;
@@ -444,6 +449,77 @@
   .chip .c-badge.b-cold { color: #a5f3fc; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.4); }
   .chip.reuse { border-style: dashed; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.10); }
   .chip .c-badge.b-reuse { color: #6ee7b7; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.45); }
+  /* Hovered chip (popover anchor) gets a cyan ring so it's clear what's open */
+  .chip-pop-open { border-color: var(--accent) !important; box-shadow: 0 0 0 2px rgba(34,211,238,0.35); }
+
+  /* ── Chip hover popover — GearPack-style detail pop (Swap / Edit / Remove) ──
+     Mirrors the Gear Pack widget's ⋯ detail popover: item info + the same
+     three actions. Hover a chip to open it near the chip. */
+  .mock-chip-pop {
+    position: fixed; z-index: 1200; width: 272px; max-width: min(272px, calc(100vw - 24px));
+    background: #131d2f; border: 1px solid rgba(255,255,255,0.22); border-radius: 12px;
+    padding: 12px; box-shadow: 0 20px 48px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.08);
+    display: none;
+  }
+  .mock-chip-pop.open { display: block; animation: chipPopIn 0.14s ease; }
+  @keyframes chipPopIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  /* Touch: on narrow viewports the popover becomes a bottom action sheet —
+     hover doesn't exist on phones/tablets, so tap/click opens it instead. */
+  @media (max-width: 639px) {
+    .mock-chip-pop {
+      left: 8px !important; right: 8px !important; bottom: 8px !important; top: auto !important;
+      width: auto !important; max-width: none !important; border-radius: 16px;
+      animation: chipPopSheet 0.22s ease;
+    }
+    @keyframes chipPopSheet {
+      from { opacity: 0; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .mcp-swap-list { max-height: 34vh; }
+  }
+  .mcp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .mcp-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .mcp-ico { font-size: 15px; flex-shrink: 0; }
+  .mcp-name { font-family: var(--font-display); font-weight: 800; font-size: 12.5px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mcp-close {
+    margin: 0; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-muted, #94a3b8); width: 20px; height: 20px; border-radius: 6px; cursor: pointer;
+    font-size: 9px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.15s; padding: 0; line-height: 1;
+  }
+  .mcp-close:hover { background: rgba(239,68,68,0.25); border-color: rgba(239,68,68,0.45); color: #ff7675; }
+  .mcp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .mcp-tag {
+    font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+    padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); color: var(--text-muted, #94a3b8);
+  }
+  .mcp-meta { font-size: 10px; color: var(--text-muted, #94a3b8); line-height: 1.55; margin-bottom: 10px; }
+  .mcp-meta strong { color: #f8fafc; font-family: var(--font-display); }
+  .mcp-actions { display: flex; gap: 6px; }
+  .mcp-btn {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 7px 6px; border-radius: 8px; font-size: 10px; font-weight: 800; white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+    color: #f8fafc; cursor: pointer; transition: all 0.14s;
+  }
+  .mcp-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.25); }
+  .mcp-btn--swap:hover { border-color: rgba(34,211,238,0.5); color: #67e8f9; }
+  .mcp-btn--edit:hover { border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+  .mcp-btn--danger { color: #ff7675; border-color: rgba(239,68,68,0.35); }
+  .mcp-btn--danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.55); }
+  .mcp-btn--primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; color: #fff; }
+  .mcp-btn--primary:hover { filter: brightness(1.1); }
+  .mcp-swap-title { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted, #64748b); margin-top: 6px; }
+  .mcp-swap-list { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; margin-top: 6px; }
+  .mcp-edit-row { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .mcp-field { display: flex; align-items: center; gap: 6px; }
+  .mcp-field label { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted, #64748b); width: 46px; flex-shrink: 0; }
+  .mcp-field input {
+    flex: 1; min-width: 0; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; color: #f8fafc; font-family: inherit;
+  }
+  .mcp-field input:focus { outline: none; border-color: var(--accent); }
 
   .cell-add {
     width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
@@ -455,6 +531,28 @@
   .cell-add:hover { border-color: var(--accent); color: var(--accent); background: var(--cyan-soft); border-style: solid; }
   .cell-add:hover svg { transform: scale(1.15); }
   .cell-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* "+N more" pill — matrix cells cap at 3 chips and expand on click instead
+     of scrolling horizontally inside the (already scrolling) table. */
+  .cell-more {
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px dashed var(--border-strong); background: rgba(255,255,255,0.03);
+    color: var(--text-muted); font-size: 8.5px; font-weight: 800; border-radius: 6px;
+    padding: 3px 6px; cursor: pointer; flex-shrink: 0; transition: all 0.12s; font-family: inherit;
+  }
+  .cell-more:hover { border-color: var(--accent); color: var(--accent); background: var(--cyan-soft); border-style: solid; }
+  /* Inline assign picker inside a matrix cell (opens on ＋) */
+  .matrix-picker {
+    margin-top: 4px; padding-top: 6px; border-top: 1px dashed var(--border);
+    display: flex; flex-direction: column; gap: 4px; align-items: flex-start; width: 100%;
+  }
+  .matrix-picker .compact-pick-title { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  /* Essential-layer marker on cells when filtered (no header row to carry ★) */
+  tr.rule-row td.tg-cell-ess { position: relative; }
+  tr.rule-row td.tg-cell-ess::after {
+    content: '★'; position: absolute; top: 3px; right: 5px; font-size: 8px;
+    color: var(--amber); opacity: 0.9; line-height: 1; pointer-events: none;
+  }
+  .scope { font-style: normal; color: var(--text-muted); font-weight: 600; }
 
   /* Cell heat tint */
   .cell[data-heat="2"] { background: linear-gradient(135deg, rgba(16,185,129,0.10), transparent); border-radius: 7px; }
@@ -490,20 +588,17 @@
         <div class="mock-hero-desc" id="hero-next">⚡ To cover <strong>0–2°C</strong>, add: <strong class="mock-next-missing">Bottom · Shoes · Shell</strong></div>
         <div class="mock-hero-stats">
           <span>🧥 <strong class="mock-hero-accent" id="st-items">18</strong> closet items</span>
-          <span>⚠️ <strong class="mock-hero-warning" id="st-missing">0</strong> essential layers missing below 0°C</span>
+          <span>⚠️ <strong class="mock-hero-warning" id="st-missing">0</strong> essential layers missing below 0°C · <em class="scope">closet-wide</em></span>
           <span>🗂️ <strong id="st-cats">7</strong> categories</span>
         </div>
+      </div>
+      <div class="view-seg" id="view-seg" role="group" aria-label="View mode">
+        <button class="view-seg-btn active" data-view="table" type="button" aria-pressed="true">📋 Table</button>
+        <button class="view-seg-btn" data-view="compact" type="button" aria-pressed="false">📏 Compact</button>
       </div>
       <div class="mock-overflow-wrap" id="mock-overflow-wrap">
         <button class="mock-overflow-btn" id="mock-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" title="View options" aria-label="View options">⋯</button>
         <div class="mock-overflow-popover" id="mock-overflow-popover" role="menu" hidden>
-          <div class="mock-ov-section" id="mock-ov-view-sec">
-            <div class="mock-ov-section-label">View</div>
-            <div class="mock-ov-row">
-              <button class="mock-ov-chk active" data-view="table" type="button" role="menuitemradio" aria-checked="true">📋 Table</button>
-              <button class="mock-ov-chk" data-view="compact" type="button" role="menuitemradio" aria-checked="false">📏 Compact</button>
-            </div>
-          </div>
           <div class="mock-ov-section">
             <div class="mock-ov-section-label">Mode</div>
             <div class="mock-ov-row">
@@ -511,6 +606,7 @@
               <button class="mock-ov-chk" data-mode="recommended" type="button" role="menuitemradio" aria-checked="false">✨ Recommended</button>
               <button class="mock-ov-chk" data-mode="ultralight" type="button" role="menuitemradio" aria-checked="false">🪶 Ultralight</button>
             </div>
+            <div class="mock-ov-hint">Manual: your closet only · Recommended: adds suggestions + reuse · Ultralight: one lightest pick per layer</div>
           </div>
         </div>
       </div>
@@ -544,6 +640,9 @@
 
   <!-- Search mode replaces the coverage summary while a query is active -->
   <div class="ctx-search" id="ctx-search" hidden>🔍 Search mode — showing matching items only; coverage summary hidden.</div>
+
+  <!-- Ultralight explanation — the pinned any-temp group is relocated, not gone -->
+  <div class="mode-note" id="mode-note" hidden>🪶 Ultralight — one lightest pick per layer; any-temp items appear in every row, so the "Any temperature" group is hidden.</div>
 
   <!-- ═══ Dynamic category rail — ALL 7 canonical categories ═══ -->
   <div class="cat-rail" id="cat-rail">
@@ -772,30 +871,38 @@
   /* ── renderers ── */
   const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-  function tempStrip(key) {
-    const idx = TEMPS.findIndex(t => t.key === key);
-    let html = '<span class="tg-strip">';
-    for (let i = 0; i < TEMPS.length; i++) {
-      html += '<span class="s" style="background:' + (i === idx ? TEMPS[i].color : 'rgba(120,130,150,0.15)') + '"></span>';
-    }
-    return html + '</span>';
-  }
-
   function matches(item, tempKey, actKey) {
     const tOk = item.temp.indexOf('any') !== -1 || item.temp.indexOf(tempKey) !== -1;
     const aOk = item.act.indexOf('any') !== -1 || item.act.indexOf(actKey) !== -1;
     return tOk && aOk;
   }
 
+  // Which axis is the wildcard? "any temp" vs "any act" have very different
+  // coverage implications, so the pill names the axis instead of a bare "any".
+  function anyLabel(item) {
+    const tAny = item.temp.indexOf('any') !== -1;
+    const aAny = item.act.indexOf('any') !== -1;
+    if (tAny && aAny) return 'any';
+    if (tAny) return 'any temp';
+    return 'any act';
+  }
+
+  // Suggestions must respect an active search too (match by name) — otherwise
+  // typing a term that matches a suggestion name leaves it invisible.
+  function searchOk(item) {
+    if (!searchQ) return true;
+    return String(item.name || '').toLowerCase().indexOf(searchQ.toLowerCase()) !== -1;
+  }
+
   function chipHtml(item, tempKey, actKey, fallbackIco) {
     const isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
     const ico = item.icon || fallbackIco || (isAny ? '✨' : '📦');
-    return '<span class="chip' + (isAny ? ' any' : '') + '" title="' + esc(item.name) + ' · click to edit in Gear Closet">' +
-      (isAny ? '<span class="any-tag">any</span>' : '') +
+    return '<span class="chip' + (isAny ? ' any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + esc(item.layer) + '" title="' + esc(item.name) + ' · hover for item options">' +
+      (isAny ? '<span class="any-tag">' + anyLabel(item) + '</span>' : '') +
       '<span class="c-ico">' + ico + '</span>' +
       '<span class="c-name">' + esc(item.name) + '</span>' +
       '<span class="c-wt">' + esc(item.wt) + '</span>' +
-      (isAny ? '' : '<span class="x" title="Remove from this cell">✕</span>') +
+      (isAny ? '' : '<span class="x" data-m-x="' + item.id + '" title="Remove this item from the closet">✕</span>') +
     '</span>';
   }
 
@@ -812,7 +919,7 @@
   }
 
   function sugChipHtml(s, catIcon) {
-    return '<span class="chip sug" title="' + esc(s.name) + ' · suggested — not in your closet">' +
+    return '<span class="chip sug" data-chip-sug="' + esc(s.name) + '" data-chip-layer="' + esc(s.layer) + '" title="' + esc(s.name) + ' · suggested — not in your closet · hover for options">' +
       '<span class="c-ico">' + (s.icon || catIcon) + '</span>' +
       '<span class="c-badge ' + (s.must ? 'b-must' : 'b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
       (s.cold ? '<span class="c-badge b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
@@ -830,7 +937,7 @@
   // Reuse chip — already in your closet, temperature-compatible, just not
   // officially rated for this activity. Cheaper than buying.
   function reuseChipHtml(item, catIcon) {
-    return '<span class="chip reuse" title="' + esc(item.name) + ' · already in your closet — rated for ' + esc(actLabels(item)) + ', works here too">' +
+    return '<span class="chip reuse" data-chip-id="' + item.id + '" data-chip-layer="' + esc(item.layer) + '" title="' + esc(item.name) + ' · already in your closet — rated for ' + esc(actLabels(item)) + ', works here too · hover for options">' +
       '<span class="c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="c-badge b-reuse">reuse</span>' +
       '<span class="c-name">' + esc(item.name) + '</span>' +
@@ -840,7 +947,7 @@
 
   // Kit checklist chip — no temp/any tags, optional cold flag.
   function kitChipHtml(item, catIcon) {
-    return '<span class="chip" title="' + esc(item.name) + '">' +
+    return '<span class="chip" data-chip-id="' + item.id + '" data-chip-layer="' + esc(item.layer) + '" title="' + esc(item.name) + ' · hover for item options">' +
       '<span class="c-ico">' + (item.icon || catIcon) + '</span>' +
       (item.cold ? '<span class="c-badge b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
       '<span class="c-name">' + esc(item.name) + '</span>' +
@@ -849,7 +956,10 @@
   }
 
   function ultraChipHtml(item, catIcon, isSug, risk) {
-    return '<span class="chip' + (isSug ? ' sug' : '') + '" title="' + esc(item.name) + (risk ? ' · lightest pick, but rated for warmer temps' : ' · lightest pick') + '">' +
+    const chipData = isSug
+      ? 'data-chip-sug="' + esc(item.name) + '" data-chip-layer="' + esc(item.layer) + '"'
+      : 'data-chip-id="' + item.id + '" data-chip-layer="' + esc(item.layer) + '"';
+    return '<span class="chip' + (isSug ? ' sug' : '') + '" ' + chipData + ' title="' + esc(item.name) + (risk ? ' · lightest pick, but rated for warmer temps · hover for options' : ' · lightest pick · hover for options') + '">' +
       '<span class="c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="c-badge b-feather">🪶</span>' +
       (isSug ? '<span class="c-badge b-rec">rec</span>' : '') +
@@ -890,42 +1000,21 @@
   // Compact view — one card per activity: the min–max coverage span (with
   // temp icons), a mini temp-tinted state strip so gaps stay visible, and the
   // full kit for that activity merged across temperatures — as a responsive
-  // grid of layer cards with add / swap / remove affordances.
-  let _compactCtx = []; // { actKey, layer, items, suggs } — picker state per layer
+  // grid of layer cards. Hover a chip for the swap / edit / remove actions
+  // (same GearPack-style popover as the matrix).
+  let _matrixCtx = [];  // { layer, tempKey, actKey } — matrix cell picker state
+  const _expandedCells = new Set(); // matrix cells the user expanded past the +N cap
 
   function compactChipHtml(item, catIcon) {
     const isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
-    return '<span class="chip' + (isAny ? ' any' : '') + '" title="' + esc(item.name) + (isAny ? ' · any temp — counts everywhere' : '') + '">' +
-      (isAny ? '<span class="any-tag">any</span>' : '') +
+    return '<span class="chip' + (isAny ? ' any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + esc(item.layer) + '" title="' + esc(item.name) + (isAny ? ' · ' + anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
+      (isAny ? '<span class="any-tag">' + anyLabel(item) + '</span>' : '') +
       '<span class="c-ico">' + (item.icon || catIcon) + '</span>' +
       (item.cold ? '<span class="c-badge b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
       '<span class="c-name">' + esc(item.name) + '</span>' +
       '<span class="c-wt">' + esc(item.wt) + '</span>' +
       '<span class="compact-x" data-c-x="' + item.id + '" title="Remove ' + esc(item.name) + '">✕</span>' +
     '</span>';
-  }
-
-  function pickOptionsHtml(ctxIdx) {
-    const ctx = _compactCtx[ctxIdx];
-    if (!ctx) return '';
-    const cat = CATS[activeCat];
-    // Respect an active search: pickers only offer matching items.
-    const closetSource = searchQ ? searchFiltered(cat.items) : cat.items;
-    const closets = closetSource.filter(i => i.layer === ctx.layer &&
-      (i.act.indexOf('any') !== -1 || i.act.indexOf(ctx.actKey) !== -1));
-    const sugArr = ctx.suggs || [];
-    let html = '';
-    for (const i of closets) {
-      html += '<button class="compact-pick" type="button" data-c-pick="' + ctxIdx + '" data-c-id="' + i.id + '" title="Assign ' + esc(i.name) + ' to this layer">' +
-        '<span class="c-ico">' + (i.icon || cat.icon) + '</span><span class="c-name">' + esc(i.name) + '</span><span class="c-wt">' + esc(i.wt) + '</span></button>';
-    }
-    for (const s of sugArr) {
-      html += '<button class="compact-pick compact-pick--sug" type="button" data-c-pick="' + ctxIdx + '" data-c-sug="' + esc(s.name) + '" title="Suggested — not in your closet">' +
-        '<span class="c-badge ' + (s.must ? 'b-must' : 'b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
-        '<span class="c-ico">' + (s.icon || cat.icon) + '</span><span class="c-name">' + esc(s.name) + '</span><span class="c-wt">' + esc(s.wt) + '</span></button>';
-    }
-    if (!html) html = '<span class="compact-pick-title">Nothing to add — create it in the Gear Closet</span>';
-    return html;
   }
 
   function compactLayerState(items, reuse, suggs) {
@@ -939,7 +1028,6 @@
     const wrap = document.getElementById('compact-view');
     const viewItems = searchFiltered(cat.items);
     let html = '';
-    _compactCtx = [];
     for (const a of ACTS) {
       if (activeAct !== 'all' && a.key !== activeAct) continue;
       const { min, max } = spanFor(activeCat, a.key);
@@ -951,7 +1039,8 @@
       let stripHtml = '';
       for (const t of TEMPS) {
         const st = coverageState(activeCat, t.key, a.key);
-        stripHtml += '<span class="mini-seg mini-seg--' + st + '" style="--seg-c:' + t.color + '" title="' + (t.icon ? t.icon + ' ' : '') + esc(t.label) + ' — ' + STATE_LABEL[st] + '">' + STATE_MARK[st] + '</span>';
+        const fr = coverageFraction(activeCat, t.key, a.key);
+        stripHtml += '<span class="mini-seg mini-seg--' + st + '" style="--seg-c:' + t.color + '" title="' + (t.icon ? t.icon + ' ' : '') + esc(t.label) + ' — ' + STATE_LABEL[st] + ' — ' + fr.satisfied + '/' + fr.total + ' layers">' + STATE_MARK[st] + '</span>';
       }
       html += '<div class="mock-compact-card">' +
         '<div class="mock-compact-head">' +
@@ -968,7 +1057,7 @@
           ? viewItems.filter(i => i.layer === col.key && i.act.indexOf('any') === -1 && i.act.indexOf(a.key) === -1)
           : [];
         const suggs = (mode === 'recommended' || mode === 'ultralight')
-          ? (SUGGEST[activeCat] || []).filter(s => s.layer === col.key)
+          ? (SUGGEST[activeCat] || []).filter(s => s.layer === col.key && searchOk(s))
           : [];
         let chipsHtml = '';
         if (mode === 'ultralight') {
@@ -979,27 +1068,12 @@
           if (mode === 'recommended') for (const r of reuse) chipsHtml += reuseChipHtml(r, cat.icon);
         }
         const state = compactLayerState(items, reuse, suggs);
-        const ctxIdx = _compactCtx.length;
-        _compactCtx.push({ actKey: a.key, layer: col.key, items: items.slice(), suggs });
-        const hasGear = items.length > 0;
         html += '<div class="mock-compact-layer" data-state="' + state + '">' +
           '<div class="mock-compact-layer-head">' +
             '<span class="layer-ico">' + col.ico + '</span>' +
             '<span class="mock-compact-layer-label">' + esc(col.label) + '</span>' +
-            '<span class="mock-compact-layer-actions">' +
-              (hasGear
-                ? '<button class="cl-action cl-action--swap" type="button" data-c-toggle="' + ctxIdx + '" data-c-mode="swap" title="Swap gear for this layer">🔄</button>'
-                : '') +
-              '<button class="cl-action cl-action--add" type="button" data-c-toggle="' + ctxIdx + '" data-c-mode="add" title="' + (hasGear ? 'Add more gear for this layer' : 'Add gear for this layer') + '" aria-label="Add gear">' +
-                '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-              '</button>' +
-            '</span>' +
           '</div>' +
           (chipsHtml ? '<span class="cell-chips">' + chipsHtml + '</span>' : '') +
-          '<div class="mock-compact-picker" id="compact-picker-' + ctxIdx + '" data-c-mode="' + (hasGear ? 'swap' : 'add') + '" hidden>' +
-            '<span class="compact-pick-title">' + (hasGear ? 'Swap or add…' : 'Add…') + '</span>' +
-            pickOptionsHtml(ctxIdx) +
-          '</div>' +
         '</div>';
       }
       html += '</div></div>';
@@ -1020,7 +1094,7 @@
     html += '<div class="mock-kit-grid">';
     for (const col of cat.cols) {
       const items = viewItems.filter(i => i.layer === col.key);
-      const suggs = (SUGGEST[activeCat] || []).filter(s => s.layer === col.key);
+      const suggs = (SUGGEST[activeCat] || []).filter(s => s.layer === col.key && searchOk(s));
       if (!items.length && (mode === 'manual' || !suggs.length)) continue;
       html += '<div class="mock-kit-card">' +
         '<div class="mock-kit-label">' + col.ico + ' ' + esc(col.label) + '</div>' +
@@ -1038,20 +1112,49 @@
     wrap.innerHTML = html;
   }
 
-  function emptyCell() {
-    return '<div class="cell empty" data-heat="0"><button class="cell-add" type="button" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
+  function emptyCell(ctxIdx) {
+    return '<div class="cell empty" data-heat="0"><button class="cell-add" type="button" data-m-add="' + ctxIdx + '" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
     '</button></div>';
   }
 
+  // Options for a matrix cell's assign picker — closet items + suggestions for
+  // the same layer, respecting an active search.
+  function matrixPickOptionsHtml(idx) {
+    const ctx = _matrixCtx[idx];
+    if (!ctx) return '';
+    const cat = CATS[activeCat];
+    const closetSource = searchQ ? searchFiltered(cat.items) : cat.items;
+    const closets = closetSource.filter(i => i.layer === ctx.layer);
+    const sugArr = (SUGGEST[activeCat] || []).filter(s => s.layer === ctx.layer && searchOk(s));
+    let html = '';
+    for (const i of closets) {
+      html += '<button class="compact-pick" type="button" data-m-pick="' + idx + '" data-m-id="' + i.id + '" title="Assign ' + esc(i.name) + '">' +
+        '<span class="c-ico">' + (i.icon || cat.icon) + '</span><span class="c-name">' + esc(i.name) + '</span><span class="c-wt">' + esc(i.wt) + '</span></button>';
+    }
+    for (const s of sugArr) {
+      html += '<button class="compact-pick compact-pick--sug" type="button" data-m-pick="' + idx + '" data-m-sug="' + esc(s.name) + '" title="Suggested — not in your closet">' +
+        '<span class="c-badge ' + (s.must ? 'b-must' : 'b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
+        '<span class="c-ico">' + (s.icon || cat.icon) + '</span><span class="c-name">' + esc(s.name) + '</span><span class="c-wt">' + esc(s.wt) + '</span></button>';
+    }
+    if (!html) html = '<span class="compact-pick-title">Nothing to add — create it in the Gear Closet</span>';
+    return html;
+  }
+
   function cellHtml(catKey, items, layer, tempKey, actKey, anyOnly) {
     const cat = CATS[catKey] || {};
+    const cellCtx = { layer, tempKey: anyOnly ? 'any' : tempKey, actKey };
+    const empty = () => {
+      const mIdx = _matrixCtx.length;
+      _matrixCtx.push(cellCtx);
+      return emptyCell(mIdx);
+    };
     // Closet items that fit this cell (any-temp items live in the pinned row).
     let hits = items.filter(i => i.layer === layer &&
       (anyOnly
         ? i.temp.indexOf('any') !== -1 && matches(i, 'any', actKey)
         : i.temp.indexOf('any') === -1 && matches(i, tempKey, actKey)));
-    const sugArr = (SUGGEST[catKey] || []).filter(s => s.layer === layer &&
+    const sugArr = (SUGGEST[catKey] || []).filter(s => s.layer === layer && searchOk(s) &&
       (anyOnly ? s.temp.indexOf('any') !== -1 : matchesSug(s, tempKey, actKey)));
     // Reuse candidates (recommended mode): temperature-compatible closet items
     // whose activity doesn't cover this cell — e.g. a Walk-rated tee works for
@@ -1068,7 +1171,7 @@
       const closetCands = items.filter(i => i.layer === layer &&
         (anyOnly ? i.temp.indexOf('any') !== -1 : (i.act.indexOf('any') !== -1 || i.act.indexOf(actKey) !== -1)));
       const best = lightestOf(closetCands) || lightestOf(sugArr);
-      if (!best) return emptyCell();
+      if (!best) return empty();
       const isSug = closetCands.indexOf(best) === -1;
       const covers = isSug ? matchesSug(best, tempKey, actKey) : matches(best, tempKey, actKey);
       const risk = !covers && !anyOnly;
@@ -1076,14 +1179,25 @@
         ultraChipHtml(best, cat.icon, isSug, risk) + '</div></div>';
     }
 
-    if (!hits.length && !reuse.length && (mode !== 'recommended' || !sugArr.length)) return emptyCell();
-    const heat = hits.length + reuse.length + (mode === 'recommended' && !hits.length && !reuse.length ? sugArr.length : 0) >= 2 ? 2 : 1;
+    if (!hits.length && !reuse.length && (mode !== 'recommended' || !sugArr.length)) return empty();
+    const totalChips = hits.length + reuse.length + (mode === 'recommended' && !hits.length && !reuse.length ? sugArr.length : 0);
+    // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
+    // horizontally inside the already-scrolling table.
+    const moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
+    const expanded = _expandedCells.has(moreKey);
+    const cap = expanded ? totalChips : Math.min(totalChips, 3);
+    const heat = !expanded && totalChips > 3 ? 1 : totalChips >= 2 ? 2 : 1;
     let html = '<div class="cell" data-heat="' + heat + '"><div class="cell-chips">';
-    for (const h of hits) html += chipHtml(h, tempKey, actKey, cat.icon);
+    let rendered = 0;
+    const pushChip = (h) => { if (rendered < cap) { html += h; rendered++; } };
+    for (const h of hits) pushChip(chipHtml(h, tempKey, actKey, cat.icon));
     if (mode === 'recommended') {
-      for (const r of reuse) html += reuseChipHtml(r, cat.icon);
+      for (const r of reuse) pushChip(reuseChipHtml(r, cat.icon));
       // Purchase suggestions only when there's nothing to match or reuse.
-      if (!hits.length && !reuse.length) for (const s of sugArr) html += sugChipHtml(s, cat.icon);
+      if (!hits.length && !reuse.length) for (const s of sugArr) pushChip(sugChipHtml(s, cat.icon));
+    }
+    if (!expanded && totalChips > 3) {
+      html += '<button class="cell-more" type="button" data-m-more="' + esc(moreKey) + '" title="Show all ' + totalChips + ' items">+' + (totalChips - cap) + '</button>';
     }
     html += '</div></div>';
     return html;
@@ -1133,6 +1247,7 @@
     const cat = CATS[activeCat];
     const tbl = document.getElementById('matrix');
     const viewItems = searchFiltered(cat.items);
+    _matrixCtx = [];
     // When filtering by a single activity the Activity column is redundant
     // (every row shows the same activity) — hide it.
     const showAct = activeAct === 'all';
@@ -1189,7 +1304,6 @@
           '<span class="tg-left">' +
             '<span class="tg-ico">' + t.icon + '</span>' +
             '<span class="tg-name" style="color:' + t.color + '">' + esc(t.label) + '</span>' +
-            tempStrip(t.key) +
           '</span></td>' +
           (showAct ? '<td class="tg-spacer-cell"></td>' : '');
         for (const col of cat.cols) {
@@ -1210,10 +1324,11 @@
       for (const a of ACTS) {
         if (activeAct !== 'all' && a.key !== activeAct) continue;
         const st = coverageState(activeCat, t.key, a.key);
+        const frac = showState ? coverageFraction(activeCat, t.key, a.key) : null;
         html += '<tr class="rule-row" style="--tg-c:' + t.color + '">' +
           '<td><div class="cell-combo">' +
             (showState
-              ? '<span class="row-state row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + requiredLayers(activeCat, t.key).req.join(', ') + '">' + STATE_MARK[st] + '</span>'
+              ? '<span class="row-state row-state--' + st + '" title="' + STATE_LABEL[st] + ' — ' + frac.satisfied + '/' + frac.total + ' layers (' + requiredLayers(activeCat, t.key).req.join(', ') + ')">' + STATE_MARK[st] + '</span>'
               : '') +
             // With all activities shown the temp lives in the group header, so
             // the row cell only needs the state badge.
@@ -1222,8 +1337,14 @@
           (showAct ? '<td><div class="cell-combo cell-combo--act">' +
             '<span class="combo-act"><span class="act-badge ' + ACT_CLS[a.key] + '">' + ACT_ICONS[a.key] + ' ' + esc(a.label) + '</span></span>' +
           '</div></td>' : '');
+        // In filtered mode there is no group header to carry the ★ essential
+        // markers, so mark the essential cells themselves — visible exactly
+        // when the user is zoomed into one activity. Hidden during search.
+        const reqLayers = !showAct && showState ? requiredLayers(activeCat, t.key).req : null;
         for (const col of cat.cols) {
-          html += '<td>' + cellHtml(activeCat, viewItems, col.key, t.key, a.key, false) + '</td>';
+          const isEss = reqLayers && reqLayers.indexOf(col.key) !== -1;
+          html += '<td' + (isEss ? ' class="tg-cell-ess" title="Essential layer for ' + esc(t.label) + '"' : '') + '>' +
+            cellHtml(activeCat, viewItems, col.key, t.key, a.key, false) + '</td>';
         }
         html += '</tr>';
       }
@@ -1299,6 +1420,17 @@
   const STATE_MARK = { covered: '✓', partial: '~', gap: '✗' };
   const STATE_LABEL = { covered: 'covered', partial: 'partial', gap: 'no gear' };
 
+  // Fractional coverage — how many essential layers are actually present out
+  // of the total required set for (category, temperature, activity). Turns the
+  // binary "partial" warning into a precise n/total (1-of-6 vs 5-of-6 missing).
+  function coverageFraction(catKey, tempKey, actKey) {
+    const { req, anyOf } = requiredLayers(catKey, tempKey);
+    let satisfied = 0;
+    for (const l of req) if (layerHasItem(catKey, l, tempKey, actKey)) satisfied++;
+    for (const group of anyOf) if (group.some(l => layerHasItem(catKey, l, tempKey, actKey))) satisfied++;
+    return { satisfied: satisfied, total: req.length + anyOf.length };
+  }
+
   // Strip state for the selected activity; under "All" show the best
   // (union) state per temp — the per-activity chips carry the breakdown.
   function stripState(catKey, tempKey) {
@@ -1333,14 +1465,18 @@
 
   // Coldest temp the active category can't fully cover (per selected activity
   // / union under All), with the specific missing layers — drives the hero's
-  // "to cover X, add" line.
+  // "to cover X, add" line. Under a single-activity filter the strip shows
+  // that activity's profile, so the missing layers must match it (not the
+  // union) or the two would contradict.
   function heroNextLine(catKey) {
+    const acts = activeAct !== 'all' ? ACTS.filter(a => a.key === activeAct) : ACTS;
+    const has = (l, tk, ak) => layerHasItem(catKey, l, tk, ak);
     for (const t of TEMPS) {
       if (stripState(catKey, t.key) === 'covered') continue;
       const { req, anyOf } = requiredLayers(catKey, t.key);
       const missing = [];
-      for (const l of req) if (!ACTS.some(a => layerHasItem(catKey, l, t.key, a.key))) missing.push(layerLabel(catKey, l));
-      for (const group of anyOf) if (!group.some(l => ACTS.some(a => layerHasItem(catKey, l, t.key, a.key)))) missing.push(group.map(l => layerLabel(catKey, l)).join('/'));
+      for (const l of req) if (!acts.some(a => has(l, t.key, a.key))) missing.push(layerLabel(catKey, l));
+      for (const group of anyOf) if (!group.some(l => acts.some(a => has(l, t.key, a.key)))) missing.push(group.map(l => layerLabel(catKey, l)).join('/'));
       return { temp: t, missing };
     }
     return { temp: TEMPS[0], missing: [] };
@@ -1352,8 +1488,14 @@
     const titleEl = document.getElementById('cov-title');
     if (!strip) return;
     const catKey = activeCat;
+    const filtered = activeAct !== 'all';
+    const actLbl = filtered ? ((ACTS.find(a => a.key === activeAct) || {}).label || activeAct) : null;
 
-    if (titleEl) titleEl.textContent = catKey + (isKit(catKey) ? ' kit' : ' coverage');
+    if (titleEl) {
+      titleEl.textContent = filtered
+        ? (ACT_ICONS[activeAct] || '') + ' ' + actLbl + ' coverage'
+        : catKey + (isKit(catKey) ? ' kit' : ' coverage');
+    }
 
     // Kit categories: temperature states are meaningless — show a binary
     // present/missing status instead of the 8-seg strip + activity chips.
@@ -1366,8 +1508,8 @@
       const nextEl = document.getElementById('hero-next');
       if (nextEl) {
         nextEl.innerHTML = missing.length
-          ? '⚡ Add missing kit: <strong class="mock-next-missing">' + missing.join(' · ') + '</strong>'
-          : '✓ Kit complete — nothing to add.';
+          ? '⚡ <strong>' + esc(catKey) + '</strong> — add missing kit: <strong class="mock-next-missing">' + missing.join(' · ') + '</strong>'
+          : '✓ <strong>' + esc(catKey) + '</strong> kit complete — nothing to add.';
       }
       return;
     }
@@ -1375,31 +1517,58 @@
     let html = '';
     for (const t of TEMPS) {
       const st = stripState(catKey, t.key);
-      html += '<span class="cov-seg cov-seg--' + st + '" title="' + esc(t.label) + ' — ' + STATE_LABEL[st] + '">' +
-        '<span class="seg-mark">' + STATE_MARK[st] + '</span>' + esc(t.label) + '</span>';
+      // All mode: per-segment activity fraction (n/4) so the union strip can't
+      // overpromise (green because ONE activity covers). Filtered: the layer
+      // fraction for that activity (n/total essential layers present).
+      let cnt = '', hint = '';
+      if (filtered) {
+        const fr = coverageFraction(catKey, t.key, activeAct);
+        cnt = fr.satisfied + '/' + fr.total;
+        hint = fr.satisfied + ' of ' + fr.total + ' layers present';
+      } else {
+        const actsCovered = ACTS.filter(a => coverageState(catKey, t.key, a.key) !== 'gap').length;
+        cnt = actsCovered + '/' + ACTS.length;
+        hint = actsCovered + ' of ' + ACTS.length + ' activities have gear';
+      }
+      html += '<span class="cov-seg cov-seg--' + st + '" title="' + esc(t.label) + ' — ' + STATE_LABEL[st] + ' — ' + hint + '">' +
+        '<span class="seg-mark">' + STATE_MARK[st] + '</span><span class="cov-seg-cnt">' + cnt + '</span>' +
+        esc(t.label) + '</span>';
     }
     strip.innerHTML = html;
 
     // Per-activity coldest coverage — "covered for Hiking but not Cycling".
+    // Under a single-activity filter the strip already shows that activity's
+    // full profile, so the chips row would be a single redundant chip — hide it.
     if (actsEl) {
-      let ach = '<span class="cov-acts-label">Per activity</span>';
-      for (const a of ACTS) {
-        const best = coldestCoveredFor(catKey, a.key);
-        const cls = best.state === 'covered' ? 'ok' : best.state === 'partial' ? 'par' : 'no';
-        ach += '<span class="cov-act cov-act--' + cls + '" title="Coldest covered for ' + esc(a.label) + '">' +
-          a.icon + ' ' + esc(a.label) + ' <b>' + (best.temp ? esc(best.temp.label) : '—') + '</b> ' +
-          '<span class="cov-act-mark">' + STATE_MARK[best.state] + '</span></span>';
+      if (filtered) {
+        actsEl.innerHTML = '';
+        actsEl.hidden = true;
+      } else {
+        actsEl.hidden = false;
+        let ach = '<span class="cov-acts-label">Per activity</span>';
+        for (const a of ACTS) {
+          const best = coldestCoveredFor(catKey, a.key);
+          const cls = best.state === 'covered' ? 'ok' : best.state === 'partial' ? 'par' : 'no';
+          ach += '<span class="cov-act cov-act--' + cls + '" title="Coldest covered for ' + esc(a.label) + '">' +
+            a.icon + ' ' + esc(a.label) + ' <b>' + (best.temp ? esc(best.temp.label) : '—') + '</b> ' +
+            '<span class="cov-act-mark">' + STATE_MARK[best.state] + '</span></span>';
+        }
+        actsEl.innerHTML = ach;
       }
-      actsEl.innerHTML = ach;
     }
 
     const nextEl = document.getElementById('hero-next');
     if (nextEl) {
       const n = heroNextLine(catKey);
+      // The missing list is per-activity under a filter — name the activity so
+      // the line matches the strip ("Hiking — to cover…") instead of the category.
+      const scope = filtered
+        ? ((ACT_ICONS[activeAct] || '') + ' ' + actLbl).trim()
+        : catKey;
       if (n.missing.length) {
-        nextEl.innerHTML = '⚡ To cover <strong>' + esc(n.temp.label) + '</strong>, add: <strong class="mock-next-missing">' + n.missing.join(' · ') + '</strong>';
+        nextEl.innerHTML = '⚡ <strong>' + esc(scope) + '</strong> — to cover <strong>' + esc(n.temp.label) + '</strong>, add: <strong class="mock-next-missing">' + n.missing.join(' · ') + '</strong>';
       } else {
-        nextEl.innerHTML = '✓ Fully covered down to <strong>' + esc(n.temp.label) + '</strong> — nothing to add.';
+        nextEl.innerHTML = '✓ <strong>' + esc(scope) + '</strong> fully covered down to <strong>' + esc(n.temp.label) + '</strong> — nothing to add.';
       }
     }
   }
@@ -1421,6 +1590,9 @@
   }
 
   function render() {
+    // Any state change re-renders the chips — the hover popover's anchor is
+    // gone, so close it (same as GearPack's remount behavior).
+    chipPopClose();
     renderCatRail();
     const kit = isKit(activeCat);
     const matrixView = document.getElementById('matrix-view');
@@ -1452,11 +1624,17 @@
     const ctxSearch = document.getElementById('ctx-search');
     if (covRow) covRow.hidden = !!searchQ;
     if (ctxSearch) ctxSearch.hidden = !searchQ;
-    // Kit categories don't use the activity filter or the Grid/Table toggle.
+    // Ultralight relocates any-temp items into every row — tell the user why
+    // the pinned "Any temperature" group disappeared.
+    const modeNote = document.getElementById('mode-note');
+    if (modeNote) modeNote.hidden = mode !== 'ultralight' || !!searchQ;
+    // Kit categories don't use the activity filter or the view toggle.
     const actChips = document.getElementById('act-chips');
     if (actChips) actChips.hidden = kit;
-    const ovViewSec = document.getElementById('mock-ov-view-sec');
-    if (ovViewSec) ovViewSec.hidden = kit;
+    const viewSeg = document.getElementById('view-seg');
+    if (viewSeg) viewSeg.hidden = kit;
+    document.querySelectorAll('.view-seg-btn').forEach(b =>
+      b.classList.toggle('active', b.getAttribute('data-view') === viewMode));
   }
 
   /* ── interactions ── */
@@ -1491,7 +1669,7 @@
     });
   }
 
-  /* ⋯ overflow menu — switch Grid / Table view */
+  /* ⋯ overflow menu — mode selector (the view toggle lives on the toolbar) */
   const ovWrap = document.getElementById('mock-overflow-wrap');
   const ovBtn = document.getElementById('mock-overflow-btn');
   const ovPop = document.getElementById('mock-overflow-popover');
@@ -1504,13 +1682,7 @@
     });
     ovPop.querySelectorAll('.mock-ov-chk').forEach(chk => {
       chk.addEventListener('click', () => {
-        if (chk.getAttribute('data-view')) {
-          viewMode = chk.getAttribute('data-view');
-          ovPop.querySelectorAll('.mock-ov-chk[data-view]').forEach(c => {
-            c.classList.toggle('active', c === chk);
-            c.setAttribute('aria-checked', c === chk ? 'true' : 'false');
-          });
-        } else if (chk.getAttribute('data-mode')) {
+        if (chk.getAttribute('data-mode')) {
           mode = chk.getAttribute('data-mode');
           ovPop.querySelectorAll('.mock-ov-chk[data-mode]').forEach(c => {
             c.classList.toggle('active', c === chk);
@@ -1536,9 +1708,85 @@
     });
   }
 
-  /* Compact view — add / swap / remove affordances. Mockup-local edits to
-     the closet items; the real panel would persist through the Gear Closet
-     edit (single source of truth). */
+  /* Visible view toggle — Table ⇄ Compact (kit categories hide it) */
+  const viewSeg = document.getElementById('view-seg');
+  if (viewSeg) {
+    viewSeg.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-view]');
+      if (!btn) return;
+      viewMode = btn.getAttribute('data-view');
+      viewSeg.querySelectorAll('[data-view]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+      render();
+    });
+  }
+
+  /* Matrix view — ✕ removes items, ＋ opens an inline assign picker.
+     Mockup-local edits to the closet items (single source of truth). */
+  const matrixWrap = document.getElementById('matrix-view');
+  if (matrixWrap) {
+    matrixWrap.addEventListener('click', (ev) => {
+      const x = ev.target.closest('[data-m-x]');
+      if (x) {
+        const id = Number(x.getAttribute('data-m-x'));
+        if (id) CATS[activeCat].items = CATS[activeCat].items.filter(i => i.id !== id);
+        render();
+        return;
+      }
+      const more = ev.target.closest('[data-m-more]');
+      if (more) {
+        _expandedCells.add(more.getAttribute('data-m-more'));
+        render();
+        return;
+      }
+      const add = ev.target.closest('[data-m-add]');
+      if (add) {
+        const idx = Number(add.getAttribute('data-m-add'));
+        const cell = add.closest('.cell');
+        matrixWrap.querySelectorAll('.matrix-picker').forEach(p => p.remove());
+        if (cell && !cell.querySelector('.matrix-picker')) {
+          const pk = document.createElement('div');
+          pk.className = 'matrix-picker';
+          pk.innerHTML = '<span class="compact-pick-title">Assign gear…</span>' + matrixPickOptionsHtml(idx);
+          cell.appendChild(pk);
+        }
+        return;
+      }
+      const pick = ev.target.closest('[data-m-pick]');
+      if (pick) {
+        const idx = Number(pick.getAttribute('data-m-pick'));
+        const ctx = _matrixCtx[idx];
+        if (ctx) {
+          const cat = CATS[activeCat];
+          let chosen = null;
+          const id = pick.getAttribute('data-m-id');
+          if (id) {
+            const src = cat.items.find(i => i.id === Number(id));
+            if (src) chosen = Object.assign({}, src);
+          } else {
+            const sname = pick.getAttribute('data-m-sug');
+            const s = (SUGGEST[activeCat] || []).find(x => x.name === sname);
+            if (s) chosen = Object.assign({}, s);
+          }
+          if (chosen) {
+            chosen.id = ++_uid;
+            // Assign = edit the item's best-for fields so it lands in this cell.
+            chosen.temp = ctx.tempKey === 'any' ? ['any'] : [ctx.tempKey];
+            chosen.act = [ctx.actKey];
+            cat.items.push(chosen);
+          }
+        }
+        render();
+        return;
+      }
+    });
+  }
+
+  /* Compact view — ✕ on a chip removes the item (swap / edit live in the
+     hover popover). Mockup-local edits to the closet items; the real panel
+     would persist through the Gear Closet edit (single source of truth). */
   const compactWrap = document.getElementById('compact-view');
   if (compactWrap) {
     compactWrap.addEventListener('click', (ev) => {
@@ -1549,57 +1797,251 @@
         render();
         return;
       }
-      const toggle = ev.target.closest('[data-c-toggle]');
-      if (toggle) {
-        const idx = toggle.getAttribute('data-c-toggle');
-        const picker = document.getElementById('compact-picker-' + idx);
-        if (picker) {
-          const wasHidden = picker.hasAttribute('hidden');
-          compactWrap.querySelectorAll('.mock-compact-picker').forEach(p => p.setAttribute('hidden', ''));
-          if (wasHidden) {
-            picker.removeAttribute('hidden');
-            picker.setAttribute('data-c-mode', toggle.getAttribute('data-c-mode') || 'add');
-          } else {
-            // Clicking the open toggle again closes its picker.
-            picker.setAttribute('hidden', '');
-          }
-        }
-        return;
-      }
-      const pick = ev.target.closest('[data-c-pick]');
-      if (pick) {
-        const idx = Number(pick.getAttribute('data-c-pick'));
-        const ctx = _compactCtx[idx];
-        if (ctx) {
-          const cat = CATS[activeCat];
-          const picker = ev.target.closest('.mock-compact-picker');
-          const swapMode = picker && picker.getAttribute('data-c-mode') === 'swap';
-          let chosen = null;
-          const id = pick.getAttribute('data-c-id');
-          if (id) {
-            const src = cat.items.find(i => i.id === Number(id));
-            if (src) chosen = Object.assign({}, src);
-          } else {
-            const sname = pick.getAttribute('data-c-sug');
-            const s = (SUGGEST[activeCat] || []).find(x => x.name === sname);
-            if (s) chosen = Object.assign({}, s);
-          }
-          if (chosen) {
-            chosen.id = ++_uid;
-            if (swapMode) {
-              // Swap replaces the current non-any items for this layer + activity.
-              const drop = cat.items.filter(i => i.layer === ctx.layer &&
-                i.act.indexOf('any') === -1 && i.act.indexOf(ctx.actKey) !== -1);
-              cat.items = cat.items.filter(i => drop.indexOf(i) === -1);
-            }
-            cat.items.push(chosen);
-          }
-        }
-        render();
-        return;
-      }
     });
   }
+
+  /* ── Chip hover popover — GearPack-style detail pop (Swap / Edit / Remove) ──
+     Hover a chip to open it near the chip; mirrors the Gear Pack widget's ⋯
+     detail popover (same three actions). Mockup-local edits — the real panel
+     would persist through the Gear Closet edit (single source of truth). */
+  const chipPop = document.createElement('div');
+  chipPop.className = 'mock-chip-pop';
+  chipPop.setAttribute('role', 'dialog');
+  chipPop.setAttribute('aria-label', 'Item options');
+  document.body.appendChild(chipPop);
+  let _chipPopItem = null;  // { id } | { sug }
+  let _chipPopMode = 'main'; // main | swap | edit
+  let _popHideTimer = null;
+
+  function chipPopPos(chip) {
+    const r = chip.getBoundingClientRect();
+    const w = chipPop.offsetWidth || 272;
+    const h = chipPop.offsetHeight || 240;
+    let left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    let top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    chipPop.style.left = left + 'px';
+    chipPop.style.top = top + 'px';
+  }
+
+  function chipPopRenderMain() {
+    const cat = CATS[activeCat];
+    let item = null, sug = null;
+    if (_chipPopItem && _chipPopItem.id) item = cat.items.find(i => i.id === _chipPopItem.id);
+    if (_chipPopItem && _chipPopItem.sug) sug = (SUGGEST[activeCat] || []).find(s => s.name === _chipPopItem.sug);
+    if (!item && !sug) { chipPopClose(); return; }
+    const name = item ? item.name : sug.name;
+    const ico = item ? (item.icon || cat.icon) : (sug.icon || cat.icon);
+    const layerLbl = layerLabel(activeCat, item ? item.layer : sug.layer);
+    const badges = [];
+    if (layerLbl) badges.push(layerLbl);
+    if (item) {
+      if (item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1) badges.push(anyLabel(item));
+      if (item.cold) badges.push('❄️ cold-relevant');
+    } else {
+      badges.push(sug.must ? 'MUST — essential' : 'rec — suggested');
+      if (sug.cold) badges.push('❄️ cold-relevant');
+    }
+    const meta = [];
+    if (item) {
+      if (item.wt) meta.push('<strong>' + esc(item.wt) + '</strong>');
+      if (item.brand) meta.push('🏷️ ' + esc(item.brand));
+      if (item.act) meta.push('· ' + esc(actLabels(item)));
+      if (item.temp && item.temp.indexOf('any') === -1) {
+        meta.push('· ' + esc(item.temp.map(t => (TEMPS.find(x => x.key === t) || {}).label || t).join(' / ')));
+      }
+      meta.push('In your closet');
+    } else {
+      if (sug.wt) meta.push('<strong>' + esc(sug.wt) + '</strong>');
+      meta.push('Not in your closet — add it to use it');
+    }
+    const actions = item
+      ? '<button type="button" class="mcp-btn mcp-btn--swap" data-pop-action="swap">🔄 Swap</button>' +
+        '<button type="button" class="mcp-btn mcp-btn--edit" data-pop-action="edit">✏️ Edit</button>' +
+        '<button type="button" class="mcp-btn mcp-btn--danger" data-pop-action="remove">✕ Remove</button>'
+      : '<button type="button" class="mcp-btn mcp-btn--primary" data-pop-action="add">🛒 Add to Closet</button>';
+    chipPop.innerHTML =
+      '<div class="mcp-head">' +
+        '<span class="mcp-title"><span class="mcp-ico">' + ico + '</span><span class="mcp-name">' + esc(name) + '</span></span>' +
+        '<button type="button" class="mcp-close" data-pop-action="close" aria-label="Close">✕</button>' +
+      '</div>' +
+      '<div class="mcp-tags">' + badges.map(b => '<span class="mcp-tag">' + b + '</span>').join('') + '</div>' +
+      '<div class="mcp-meta">' + meta.join(' ') + '</div>' +
+      '<div class="mcp-actions">' + actions + '</div>';
+  }
+
+  function chipPopRenderSwap() {
+    const cat = CATS[activeCat];
+    const curId = _chipPopItem && _chipPopItem.id ? _chipPopItem.id : null;
+    const cur = curId ? cat.items.find(i => i.id === curId) : null;
+    const layer = cur ? cur.layer : null;
+    const closetSource = searchQ ? searchFiltered(cat.items) : cat.items;
+    const cands = layer ? closetSource.filter(i => i.layer === layer && i.id !== curId) : [];
+    const sugArr = layer ? (SUGGEST[activeCat] || []).filter(s => s.layer === layer && searchOk(s)) : [];
+    let list = '';
+    for (const i of cands) list += '<button type="button" class="compact-pick" data-pop-swap-id="' + i.id + '">' +
+      '<span class="c-ico">' + (i.icon || cat.icon) + '</span><span class="c-name">' + esc(i.name) + '</span><span class="c-wt">' + esc(i.wt) + '</span></button>';
+    for (const s of sugArr) list += '<button type="button" class="compact-pick compact-pick--sug" data-pop-swap-sug="' + esc(s.name) + '">' +
+      '<span class="c-badge ' + (s.must ? 'b-must' : 'b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
+      '<span class="c-ico">' + (s.icon || cat.icon) + '</span><span class="c-name">' + esc(s.name) + '</span><span class="c-wt">' + esc(s.wt) + '</span></button>';
+    if (!list) list = '<span class="compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
+    chipPop.innerHTML =
+      '<div class="mcp-head">' +
+        '<span class="mcp-title"><span class="mcp-ico">🔄</span><span class="mcp-name">Swap in…</span></span>' +
+        '<button type="button" class="mcp-close" data-pop-action="back" aria-label="Back">←</button>' +
+      '</div>' +
+      '<div class="mcp-meta">' + (cur ? 'Replace <strong>' + esc(cur.name) + '</strong> with another ' + esc(layerLabel(activeCat, layer)) + ' item — it keeps the same best-for conditions.' : '') + '</div>' +
+      '<div class="mcp-swap-list">' + list + '</div>';
+  }
+
+  function chipPopRenderEdit() {
+    const cat = CATS[activeCat];
+    const item = _chipPopItem && _chipPopItem.id ? cat.items.find(i => i.id === _chipPopItem.id) : null;
+    if (!item) { chipPopClose(); return; }
+    chipPop.innerHTML =
+      '<div class="mcp-head">' +
+        '<span class="mcp-title"><span class="mcp-ico">✏️</span><span class="mcp-name">Edit item</span></span>' +
+        '<button type="button" class="mcp-close" data-pop-action="back" aria-label="Back">←</button>' +
+      '</div>' +
+      '<div class="mcp-edit-row">' +
+        '<div class="mcp-field"><label for="mcp-edit-name">Name</label><input type="text" id="mcp-edit-name" value="' + esc(item.name) + '" /></div>' +
+        '<div class="mcp-field"><label for="mcp-edit-wt">Weight</label><input type="text" id="mcp-edit-wt" value="' + esc(item.wt) + '" placeholder="e.g. 124 g" /></div>' +
+      '</div>' +
+      '<div class="mcp-actions" style="margin-top:10px;">' +
+        '<button type="button" class="mcp-btn mcp-btn--primary" data-pop-action="save">💾 Save</button>' +
+        '<button type="button" class="mcp-btn" data-pop-action="back">Cancel</button>' +
+      '</div>';
+  }
+
+  function chipPopOpen(chip) {
+    const id = chip.getAttribute('data-chip-id');
+    const sug = chip.getAttribute('data-chip-sug');
+    if (!id && !sug) return;
+    _chipPopItem = id ? { id: Number(id) } : { sug };
+    _chipPopMode = 'main';
+    document.querySelectorAll('.chip-pop-open').forEach(c => c.classList.remove('chip-pop-open'));
+    chip.classList.add('chip-pop-open');
+    chipPop.classList.add('open');
+    chipPopRenderMain();
+    chipPopPos(chip);
+  }
+
+  function chipPopClose() {
+    clearTimeout(_popHideTimer);
+    if (!chipPop) return;
+    chipPop.classList.remove('open');
+    chipPop.innerHTML = '';
+    _chipPopItem = null;
+    _chipPopMode = 'main';
+    document.querySelectorAll('.chip-pop-open').forEach(c => c.classList.remove('chip-pop-open'));
+  }
+
+  chipPop.addEventListener('click', (ev) => {
+    const act = ev.target.closest('[data-pop-action]');
+    if (act) {
+      const a = act.getAttribute('data-pop-action');
+      if (a === 'close') { chipPopClose(); return; }
+      if (a === 'back') { _chipPopMode = 'main'; chipPopRenderMain(); return; }
+      if (a === 'remove') {
+        if (_chipPopItem && _chipPopItem.id) {
+          CATS[activeCat].items = CATS[activeCat].items.filter(i => i.id !== _chipPopItem.id);
+        }
+        chipPopClose(); render(); return;
+      }
+      if (a === 'add') {
+        const cat = CATS[activeCat];
+        const sug = _chipPopItem && _chipPopItem.sug ? (SUGGEST[activeCat] || []).find(s => s.name === _chipPopItem.sug) : null;
+        if (sug) {
+          const chosen = Object.assign({}, sug, { id: ++_uid, temp: sug.temp.slice(), act: sug.act.slice() });
+          cat.items.push(chosen);
+        }
+        chipPopClose(); render(); return;
+      }
+      if (a === 'swap') { _chipPopMode = 'swap'; chipPopRenderSwap(); return; }
+      if (a === 'edit') { _chipPopMode = 'edit'; chipPopRenderEdit(); return; }
+      if (a === 'save') {
+        const cat = CATS[activeCat];
+        const item = _chipPopItem && _chipPopItem.id ? cat.items.find(i => i.id === _chipPopItem.id) : null;
+        if (item) {
+          const n = document.getElementById('mcp-edit-name');
+          const w = document.getElementById('mcp-edit-wt');
+          if (n && n.value.trim()) item.name = n.value.trim();
+          if (w && w.value.trim()) item.wt = w.value.trim();
+        }
+        chipPopClose(); render(); return;
+      }
+      return;
+    }
+    const sw = ev.target.closest('[data-pop-swap-id]');
+    if (sw) {
+      const id = Number(sw.getAttribute('data-pop-swap-id'));
+      const cat = CATS[activeCat];
+      const src = cat.items.find(i => i.id === id);
+      const cur = _chipPopItem && _chipPopItem.id ? cat.items.find(i => i.id === _chipPopItem.id) : null;
+      if (src && cur) {
+        const chosen = Object.assign({}, src, { id: ++_uid, temp: cur.temp.slice(), act: cur.act.slice() });
+        cat.items = cat.items.filter(i => i.id !== cur.id);
+        cat.items.push(chosen);
+      }
+      chipPopClose(); render(); return;
+    }
+    const sws = ev.target.closest('[data-pop-swap-sug]');
+    if (sws) {
+      const sname = sws.getAttribute('data-pop-swap-sug');
+      const cat = CATS[activeCat];
+      const s = (SUGGEST[activeCat] || []).find(x => x.name === sname);
+      const cur = _chipPopItem && _chipPopItem.id ? cat.items.find(i => i.id === _chipPopItem.id) : null;
+      if (s && cur) {
+        const chosen = Object.assign({}, s, { id: ++_uid, temp: cur.temp.slice(), act: cur.act.slice() });
+        cat.items = cat.items.filter(i => i.id !== cur.id);
+        cat.items.push(chosen);
+      }
+      chipPopClose(); render(); return;
+    }
+  });
+
+  /* Hover open/close — open on entering a chip, close with a small grace
+     period when leaving chip or popover; Escape / click-outside close too. */
+  document.addEventListener('mouseover', (ev) => {
+    const chip = ev.target.closest ? ev.target.closest('.chip') : null;
+    if (!chip || chip.closest('.mock-chip-pop')) return;
+    if (chipPop.classList.contains('open') && _chipPopItem) {
+      const cid = chip.getAttribute('data-chip-id');
+      if (cid && _chipPopItem.id === Number(cid)) { clearTimeout(_popHideTimer); return; }
+      const csug = chip.getAttribute('data-chip-sug');
+      if (csug && _chipPopItem.sug === csug) { clearTimeout(_popHideTimer); return; }
+    }
+    chipPopOpen(chip);
+  });
+  document.addEventListener('mouseout', (ev) => {
+    if (!chipPop.classList.contains('open')) return;
+    const to = ev.relatedTarget;
+    const from = ev.target;
+    const intoPop = to && to.closest && to.closest('.mock-chip-pop');
+    const intoChip = to && to.closest && to.closest('.chip');
+    if (intoPop || intoChip) { clearTimeout(_popHideTimer); return; }
+    clearTimeout(_popHideTimer);
+    _popHideTimer = setTimeout(chipPopClose, 180);
+  });
+  document.addEventListener('click', (ev) => {
+    const chip = ev.target.closest ? ev.target.closest('.chip') : null;
+    if (chip && !(chip.closest && chip.closest('.mock-chip-pop'))) {
+      // Tap/click toggle — hover doesn't exist on touch devices, so clicking
+      // a chip opens the popover (or closes it when it's the same chip).
+      const cid = chip.getAttribute('data-chip-id');
+      const csug = chip.getAttribute('data-chip-sug');
+      const sameOpen = chipPop.classList.contains('open') && _chipPopItem &&
+        ((cid && _chipPopItem.id === Number(cid)) || (csug && _chipPopItem.sug === csug));
+      if (sameOpen) chipPopClose(); else chipPopOpen(chip);
+      return;
+    }
+    if (!chipPop.classList.contains('open')) return;
+    if (chipPop.contains(ev.target)) return;
+    chipPopClose();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') chipPopClose();
+  });
 
   render();
 </script>

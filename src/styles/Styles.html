@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-15T07:25:39.183Z
+  Generated: 2026-08-16T07:33:56.009Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -718,6 +718,339 @@ button, input, select, textarea, label, form { margin: 0; }
     .advice-card.briefing {
       animation: pulse-border 3s infinite ease-in-out;
     }
+</style>
+
+<!-- ── flow-card ──────────────────────────────────── -->
+<style>
+/* SOURCE FILE — edit this, then run: node scripts/rebuild-styles.mjs */
+/* ═══════════════════════════════════════════════════════════════════
+   FlowCard3D — Canonical Generic 3D Product & Showcase Card
+   ═══════════════════════════════════════════════════════════════════ */
+
+.flow-card-3d {
+  --flow-card-accent: var(--accent, #06b6d4);
+  --flow-card-bg: var(--bg-surface, #121a2a);
+  --flow-card-border: var(--border, rgba(255, 255, 255, 0.08));
+  --flow-card-glow: color-mix(in srgb, var(--flow-card-accent, #06b6d4) 22%, transparent);
+  
+  flex: 0 0 320px;
+  max-width: 100%;
+  background: var(--flow-card-bg);
+  border: 1px solid var(--flow-card-border);
+  border-radius: var(--radius-lg, 18px);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  user-select: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.25s ease,
+              background 0.25s ease;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.flow-card-3d:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: var(--flow-card-accent);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65), 0 0 24px var(--flow-card-glow);
+}
+
+.flow-card-3d.active,
+.flow-card-3d[data-active="true"] {
+  background: linear-gradient(160deg, #162238 0%, #0d1422 100%);
+  border-color: var(--flow-card-accent);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7), 0 0 28px var(--flow-card-glow);
+  transform: scale(1.03) translateY(-4px);
+}
+
+.flow-card-3d:focus-visible {
+  outline: 2px solid var(--flow-card-accent);
+  outline-offset: 2px;
+}
+
+/* ── Elevated Stage (Crisp Isolated Visual Container) ─────────────── */
+.flow-card-stage {
+  position: relative;
+  height: 160px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(0, 0, 0, 0.35) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md, 12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.flow-card-glow {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: var(--flow-card-accent);
+  opacity: 0.28;
+  filter: blur(34px);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.flow-card-3d:hover .flow-card-glow,
+.flow-card-3d.active .flow-card-glow {
+  opacity: 0.45;
+}
+
+.flow-card-pedestal {
+  position: absolute;
+  bottom: 12px;
+  width: 65%;
+  height: 12px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.85) 0%, transparent 70%);
+  border-radius: 50%;
+  filter: blur(3px);
+  z-index: 1;
+}
+
+.flow-card-img {
+  position: relative;
+  z-index: 2;
+  max-width: 86%;
+  max-height: 135px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.75));
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-card-3d:hover .flow-card-img {
+  transform: scale(1.08) translateY(-2px);
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.9));
+}
+
+.flow-card-fallback-ico {
+  font-size: 42px;
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+}
+
+/* ── Badges & Meta Row ───────────────────────────────────────────── */
+.flow-card-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.flow-card-brand {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--flow-card-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-card-pill {
+  font-size: 8.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(10, 15, 25, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+.flow-card-badge {
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--flow-card-accent);
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid color-mix(in srgb, var(--flow-card-accent) 45%, transparent);
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+
+/* ── Content & Typography ────────────────────────────────────────── */
+.flow-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.flow-card-title {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.flow-card-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 32px;
+}
+
+/* ── Specs Matrix ────────────────────────────────────────────────── */
+.flow-card-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.flow-card-spec-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm, 6px);
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.flow-card-spec-lbl {
+  font-size: 7.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-muted, #64748b);
+}
+
+.flow-card-spec-val {
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Footer & Actions ────────────────────────────────────────────── */
+.flow-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--flow-card-border);
+}
+
+.flow-card-metric {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-weight: 850;
+  font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.flow-card-spark {
+  color: #38bdf8;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: rgba(6, 182, 212, 0.18);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.flow-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flow-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.flow-card-btn-primary {
+  background: linear-gradient(135deg, var(--flow-card-accent), color-mix(in srgb, var(--flow-card-accent) 70%, #000));
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.flow-card-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: 0 4px 14px var(--flow-card-glow);
+}
+
+.flow-card-btn-icon {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary, #94a3b8);
+  padding: 6px 9px;
+}
+
+.flow-card-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--flow-card-accent);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+/* ── 3D Flow Track Container & Wrapper ────────────────────────────── */
+.flow-track-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  cursor: grab;
+  padding: 12px 0 18px;
+}
+
+.flow-track-wrap:active {
+  cursor: grabbing;
+}
+
+.flow-track {
+  display: flex;
+  gap: 18px;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
 </style>
 
 <!-- ── buttons ──────────────────────────────────── -->
