@@ -2,23 +2,8 @@
  * HistoryPanel — P5.4 / P.1 PR-N — inspector-slot adapter for Trip History.
  * ==========================================================================
  *
- * Renders recent trips from TripLogsRepository into the inspector slot.
- * Shows a list of past trips.
- *
- * P.1: Removed auto-call to globalChangeStep('trip-logs') (opens in the
- * permanently hidden #setup-view). Content now renders in the inspector slot.
- *
- * A.4: Unified with the other panel adapters — extract
- * `_historyPanelBuildBodyHtml()` so `mount()` and `getContent()` both reuse
- * the same HTML builder. Closes the missing-getContent gap.
- *
- * A.4 closeout: removed the "Open Full History" CTA — unlike the other 7
- * panels (CrewEditor, MapView, CelestialDialog, LunarDialog, PreferencesDialog,
- * etc.), HistoryPanel does NOT have a separate full-view destination. The
- * inspector slot IS the full view. Adding a CTA that called globalShowPanel
- * ('trip-history') would loop back to the same panel (a no-op), and no
- * globalOpenPastTripsInline exists. The other panels' CTAs work because
- * they each have a dedicated modal/dialog opener; this one doesn't.
+ * Renders past trips from TripLogsRepository into the inspector slot with
+ * a canonical 3D card grid view, sortable table view, year filters, and search.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
@@ -26,19 +11,6 @@
 
 var HISTORY_PANEL_ID = 'trip-history';
 
-// PR-R1.7: view preferences migrate onto the versioned TripDialedStorage
-// namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
-// keys while the adapter is unavailable so pre-namespace stored values
-// keep working, and retires the flat key on the next write via migrate.
-// PR-N bugfix: these .mjs panels bundle into ONE <script type="module">,
-// which runs in strict mode. Function declarations inside an if-block are
-// BLOCK-scoped in strict mode, so the previous `if (typeof _tdsGet ===
-// 'undefined') { function _tdsGet... function _tdsSet... }` guard never
-// made _tdsGet/_tdsSet visible at module scope → "_tdsSet is not defined"
-// ReferenceError when a user changed the view prefs (celestial/history
-// group/range toggles). var-assigned function expressions hoist to module
-// scope; the typeof guard still lets the first panel define the pair and
-// later panels (same concatenated module) reuse them.
 var _tdsGet = (typeof _tdsGet === 'undefined')
   ? function (key, fallback) {
       try {
@@ -64,7 +36,7 @@ var _tdsSet = (typeof _tdsSet === 'undefined')
 var S = typeof window !== 'undefined' ? window._sharedPanel : null;
 
 function _escH(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
@@ -189,10 +161,6 @@ function _historyPanelTripFields(t, idx) {
   };
 }
 
-// ── Table header sort (user request: click any data header to sort) ──
-// Persisted under `td_hist_table_sort` as `"<col>|<dir>"` (col: date|name|
-// sub|stats; dir: asc|desc). Deliberately separate from the ⋯ menu's
-// `td_hist_sort` (grid ordering) so the two surfaces never fight.
 var HIST_TABLE_SORT_KEY = 'td_hist_table_sort';
 
 function _historyPanelTableSortKey() {
@@ -214,7 +182,7 @@ function _historyPanelSortTrips(trips, col, dir) {
     if (typeof ts !== 'number') {
       ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
     }
-    return ts * (ts > 1e11 ? 1 : 1000); // seconds → ms, same as the field extractor
+    return ts * (ts > 1e11 ? 1 : 1000);
   }
   idxd.sort(function (a, b) {
     var cmp = 0;
@@ -233,14 +201,12 @@ function _historyPanelSortTrips(trips, col, dir) {
       if (cmp === 0) cmp = ((fa.elev !== null ? fa.elev : -1) - (fb.elev !== null ? fb.elev : -1)) * dirMul;
       if (cmp === 0) cmp = ((fa.hrs !== null ? fa.hrs : -1) - (fb.hrs !== null ? fb.hrs : -1)) * dirMul;
     }
-    if (cmp === 0) cmp = a.idx - b.idx; // stable tiebreak — keep original order
+    if (cmp === 0) cmp = a.idx - b.idx;
     return cmp;
   });
   return idxd;
 }
 
-// ⋯ menu sort options (td_hist_sort) mapped to the shared sort machinery:
-// newest → date desc, oldest → date asc, A–Z → name asc, distance → stats desc.
 var OVERFLOW_SORT_COLS = {
   'newest': ['date', 'desc'],
   'oldest': ['date', 'asc'],
@@ -248,9 +214,6 @@ var OVERFLOW_SORT_COLS = {
   'dist': ['stats', 'desc'],
 };
 
-/** Apply the ⋯ menu's persisted sort (td_hist_sort) to a trip list. Pure,
- *  idempotent; used by BOTH the mount (so the data-trip-idx click closure
- *  matches the rendered order) and the body builder. */
 function _historyPanelApplyOverflowSort(trips) {
   if (!Array.isArray(trips) || !trips.length) return trips;
   var sortOrder = 'newest';
@@ -259,17 +222,11 @@ function _historyPanelApplyOverflowSort(trips) {
   return _historyPanelSortTrips(trips, os[0], os[1]).map(function (r) { return r.trip; });
 }
 
-/** Sort indicator for a table header: ↕ idle, ▲/▼ on the active column. */
 function _historyPanelSortIndicator(col, activeCol, activeDir) {
   if (col !== activeCol) return '<span class="hist-th-ind" aria-hidden="true">↕</span>';
   return '<span class="hist-th-ind" aria-hidden="true">' + (activeDir === 'asc' ? '▲' : '▼') + '</span>';
 }
 
-/**
- * Read trips from TripLogsRepository (preferred), localStorage cache, or
- * rich sample trip logs fallback. Pure function without side effects.
- * @returns {Array}
- */
 function _historyPanelReadTrips() {
   var trips = [];
   try {
@@ -283,7 +240,7 @@ function _historyPanelReadTrips() {
         trips = all;
       }
     }
-  } catch (_) { /* fall through */ }
+  } catch (_) {}
 
   if (!trips.length) {
     try {
@@ -292,20 +249,15 @@ function _historyPanelReadTrips() {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) trips = parsed;
       }
-    } catch (_) { /* fall through */ }
+    } catch (_) {}
   }
 
-  // No sample fallback — return empty array when no real trips exist
   return trips;
 }
 
-/** Open the canonical JournalFullWidget trip-detail view for a trip log. */
 function _openTripDetailSubpanel(tripObj) {
   if (!tripObj || typeof window === 'undefined') return;
   var insp = window.globalRightInspector;
-  // Preferred: nested sub-panel overlay — the history panel (even when
-  // fullscreen) stays mounted beneath; the journal details slide over it
-  // and closing them reveals the history sheet again (user request).
   if (insp && typeof insp.openSubPanel === 'function') {
     try {
       var opened = insp.openSubPanel('journal', {
@@ -316,7 +268,6 @@ function _openTripDetailSubpanel(tripObj) {
       if (opened) return;
     } catch (_) {}
   }
-  // Fallback: replace the current panel (hosts without openSubPanel).
   if (insp && typeof insp.mountPanel === 'function') {
     try {
       insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
@@ -330,16 +281,39 @@ function _openTripDetailSubpanel(tripObj) {
   console.warn('[HistoryPanel] Shared trip-detail view unavailable');
 }
 
-/**
- * Build the panel body HTML string.
- * @param {object} [props]
- * @returns {string} HTML markup
- */
+/** Export trips to downloadable CSV. */
+function _exportTripsCsv(trips) {
+  if (!Array.isArray(trips) || !trips.length) return;
+  try {
+    var headers = ['Date', 'Name', 'Location', 'Activity', 'Distance_km', 'Elevation_m', 'Duration_hrs', 'Notes'];
+    var rows = trips.map(function (t) {
+      var rf = _historyPanelTripFields(t);
+      var dateStr = rf.year ? (rf.year + '-' + rf.month + '-' + rf.day) : '';
+      return [
+        '"' + (dateStr || '').replace(/"/g, '""') + '"',
+        '"' + (rf.name || '').replace(/"/g, '""') + '"',
+        '"' + (t.locationName || t.location || '').replace(/"/g, '""') + '"',
+        '"' + (t.activity || '').replace(/"/g, '""') + '"',
+        rf.km !== null ? rf.km : '',
+        rf.elev !== null ? rf.elev : '',
+        rf.hrs !== null ? rf.hrs : '',
+        '"' + (t.notes || t.description || '').replace(/"/g, '""') + '"'
+      ].join(',');
+    });
+    var csvContent = 'data:text/csv;charset=utf-8,' + encodeURIComponent([headers.join(',')].concat(rows).join('\n'));
+    if (typeof document !== 'undefined' && document.createElement) {
+      var link = document.createElement('a');
+      link.setAttribute('href', csvContent);
+      link.setAttribute('download', 'trip-history-' + new Date().toISOString().slice(0, 10) + '.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  } catch (_) {}
+}
+
+/** Build the panel body HTML string. */
 function _historyPanelBuildBodyHtml(props, trips) {
-  // Mount passes the already-sorted list (so data-trip-idx stays aligned
-  // with the click closure); standalone calls (getContent) sort here.
-  // Keep the original array too — table rows store original indices in
-  // data-trip-idx, so table lookups must use the unsorted array.
   var allTrips = trips;
   if (!Array.isArray(trips)) {
     allTrips = _historyPanelReadTrips();
@@ -349,8 +323,6 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var years = _historyPanelReadYearBuckets(trips);
   var hasTrips = trips.length > 0;
 
-  // ── Condensed view (drawer) — the emoji/title/sub header block was
-  // removed (TODO): the lifetime mini-stats below open the drawer directly. ──
   var html = '<div class="sheet-condensed">';
 
   // Lifetime mini-stats
@@ -367,9 +339,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
     + '</div>' : '');
 
-  // Compact count hint — the condensed drawer is a digest ONLY. Trip-level
-  // data (year grouping, cards, table) lives in the FULL view so nothing is
-  // duplicated between the two panes.
+  // Compact count hint
   if (hasTrips) {
     html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-drawer-hint">'
       + '<span class="hist-drawer-hint-ico" aria-hidden="true">📚</span>'
@@ -395,10 +365,15 @@ function _historyPanelBuildBodyHtml(props, trips) {
     // ── Hero banner ──────────────────────────────────────────────
     html += '<div class="hist-hero">'
     + '<div class="hist-hero-row">'
-    +   '<div class="hist-hero-icon">📚</div>'
-    +   '<div class="hist-hero-text">'
-    +     '<div class="hist-hero-title">' + S.t('panel.history.title', 'Trip History') + '</div>'
-    +     '<div class="hist-hero-sub">Your adventure log — every step tracked</div>'
+    +   '<div class="hist-hero-left">'
+    +     '<div class="hist-hero-icon">📚</div>'
+    +     '<div class="hist-hero-text">'
+    +       '<div class="hist-hero-title">' + S.t('panel.history.title', 'Trip History') + ' <span class="hist-hero-badge">' + trips.length + ' logged</span></div>'
+    +       '<div class="hist-hero-sub">Your adventure log — every step tracked</div>'
+    +     '</div>'
+    +   '</div>'
+    +   '<div class="hist-hero-actions">'
+    +     '<button type="button" class="hist-hero-btn" id="hist-export-csv" title="Export CSV"><span aria-hidden="true">📥</span> Export CSV</button>'
     +   '</div>'
     + '</div>'
     + '<div class="hist-hero-chips">'
@@ -410,10 +385,10 @@ function _historyPanelBuildBodyHtml(props, trips) {
     + '</div>'
     + '\n'
     // Single-Row Controls Toolbar (Search + Overflow menu + View toggle)
-  html += '<div class="hist-toolbar">'
+    html += '<div class="hist-toolbar">'
     +   '<div class="hist-search-wrap">'
     +     '<span class="hist-search-icon">🔍</span>'
-      +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
+    +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
     +   '</div>'
     +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
@@ -442,7 +417,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
           '</div>' +
     '</div>';
 
-  // Horizontal Year filter chips (Placed horizontally without wrapping, max-width max-content)
+  // Horizontal Year filter chips
   if (years.length) {
     html += '<div id="hist-cat-chips" class="hist-filters" role="group" aria-label="Filter trips by year">'
       + '<button type="button" class="chip hist-filter-btn hist-chip-active" data-cat="all">All Time (' + trips.length + ')</button>';
@@ -453,9 +428,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '</div>';
   }
 
-  // Grid / Cards View Container — grouped by year when "Group by year"
-  // is on: full-width year headers (2026 / 2025 / …) sit above their cards
-  // in the same CSS grid (headers span all columns via grid-column 1 / -1).
+  // 3D Grid View Container
   var groupByOn = false;
   try { groupByOn = _tdsGet('td_hist_group', 'year') === 'year'; } catch (_) {}
   html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container">';
@@ -474,6 +447,8 @@ function _historyPanelBuildBodyHtml(props, trips) {
     var cardHtml = '<div class="hist-card trip-item-clickable" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
       +   '<div class="hist-card-cover"' + coverStyle + '>'
       +     '<div class="hist-card-cover-shade"></div>'
+      +     '<div class="hist-card-glow" aria-hidden="true"></div>'
+      +     '<div class="hist-card-pedestal" aria-hidden="true"></div>'
       +     '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>'
       +     (yrVal ? '<span class="hist-card-cover-year">' + _escH(String(yrVal)) + '</span>' : '')
       +     '<div class="hist-card-date">'
@@ -482,7 +457,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       +     '</div>'
       +   '</div>'
       +   '<div class="hist-card-body">'
-      +     '<div class="hist-card-title">' + _escH(rf.name) + '</div>'
+      +     '<h4 class="hist-card-title">' + _escH(rf.name) + '</h4>'
       +     (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
       +   '</div>'
       +   '<div class="hist-card-tiles">' + tiles + '</div>'
@@ -506,10 +481,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   }
   html += '</div>';
 
-  // Log Table View Container (hidden by default). Headers are sortable
-  // (user request): each data column is a full-cell button with an ↕/▲/▼
-  // indicator; the active column carries aria-sort. Sorting only affects
-  // the table — rows keep their original data-trip-idx for details.
+  // Table View Container
   var tSort = _historyPanelTableSortKey();
   var tRows = _historyPanelSortTrips(trips, tSort.col, tSort.dir);
   function thSortCell(col, label) {
@@ -549,35 +521,22 @@ function _historyPanelBuildBodyHtml(props, trips) {
   return '<div class="hist-root">' + html + '</div>';
 }
 
-/**
- * Mount the Trip History panel into the inspector slot.
- * @param {HTMLElement} slotEl
- * @param {object} [props]
- */
+/** Mount the Trip History panel into the inspector slot. */
 function historyPanelMount(slotEl, props) {
   if (!slotEl) return;
-  // Apply the ⋯ menu sort here TOO so the wireCardClicks closure (trips[idx]
-  // from data-trip-idx) matches the rendered, sorted order exactly.
-  // Keep the original array for table-row lookups: table rows preserve their
-  // ORIGINAL index in data-trip-idx, while grid cards use the overflow-sorted
-  // index.
   var allTrips = _historyPanelReadTrips();
   var trips = _historyPanelApplyOverflowSort(allTrips);
   slotEl.innerHTML = _historyPanelBuildBodyHtml(props, trips);
 
-  // Update sidebar badge — Phase 1 (reactive badge system): announce on
-  // the app event bus; the rail subscribes to trips:changed and re-syncs.
+  // Update sidebar badge
   if (typeof window !== 'undefined' && window.globalAppEventBus &&
       typeof window.globalAppEventBus.emit === 'function') {
     try {
       window.globalAppEventBus.emit('trips:changed', { tabId: 'trip-history', count: trips.length });
-    } catch (_) { /* best-effort */ }
+    } catch (_) {}
   }
 
-  // ── Wire "Plan your first trip" CTA (full empty state) ──────────────
-  // Closes the history full panel + right inspector, switches the shell to
-  // designing mode and mounts the Trip Designer — the canonical pattern
-  // used by FavouritesPanel / DiscoveryPanel / CrewPanel.
+  // Wire "Plan your first trip" CTA
   var planFirstBtn = slotEl.querySelector('#hist-plan-first');
   if (planFirstBtn) {
     planFirstBtn.addEventListener('click', function () {
@@ -598,7 +557,7 @@ function historyPanelMount(slotEl, props) {
     });
   }
 
-  // ── Wire open full button ───────────────────────────────────────────
+  // Wire open full button
   if (S && typeof S.wireOpenFullBtn === 'function') {
     S.wireOpenFullBtn(slotEl, 'hist-panel-open-full');
   } else {
@@ -611,34 +570,36 @@ function historyPanelMount(slotEl, props) {
     }
   }
 
-  // ── Wire search filter ─────────────────────────────────────────────
+  // Wire Export CSV
+  var exportCsvBtn = slotEl.querySelector('#hist-export-csv');
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      _exportTripsCsv(allTrips);
+    });
+  }
+
+  // Wire search filter
   if (S && typeof S.wireSearch === 'function') {
     S.wireSearch(slotEl, 'hist-panel-search', '.sheet-full-only .trip-item-clickable');
-    // Keep year-group headers in sync when the search hides whole groups.
     var searchInput = slotEl.querySelector('#hist-panel-search');
     if (searchInput && typeof searchInput.addEventListener === 'function') {
       searchInput.addEventListener('input', function () { _histSyncGroupHeaders(slotEl); });
     }
   }
 
-  // ── Wire year filter chips ─────────────────────────────────────────
+  // Wire year filter chips
   if (S && typeof S.wireCatChips === 'function') {
     S.wireCatChips(slotEl, '.hist-filter-btn', '.sheet-full-only .trip-item-clickable', 'data-year', function () { _histSyncGroupHeaders(slotEl); });
   }
 
-  // ── Wire overflow menu (⋯) — view, sort, group ────────────────────
-  // The Grid ⇄ Table switch lives in the ⋯ menu (the toolbar toggle was
-  // removed by user request); _wireOverflowMenu applies the persisted view.
+  // Wire overflow menu (⋯)
   _wireOverflowMenu(slotEl);
 
-  // ── Wire sortable table headers (user request) ─────────────────────
+  // Wire sortable table headers
   _wireTableSort(slotEl);
 
-  // ── Wire item click → inspect trip detail ──────────────────────────
-  // Explicit buttonSelector (NO [role="button"]): the cards carry
-  // role="button" for a11y, and wireCardClicks' default excludes
-  // [role="button"] elements — which would swallow the card itself and
-  // kill both click and Enter/Space activation.
+  // Wire item click → inspect trip detail
   if (S && typeof S.wireCardClicks === 'function') {
     S.wireCardClicks(slotEl, '.trip-item-clickable', 'button, a, input, select, label', function (item) {
       var idx = parseInt(item.getAttribute('data-trip-idx'), 10);
@@ -650,11 +611,7 @@ function historyPanelMount(slotEl, props) {
     });
   }
 
-  // Table Inspect buttons — the row itself opens details via wireCardClicks,
-  // but the button is a REAL control (excluded from the row handler by its
-  // buttonSelector) and was never wired — a dead button (user request).
-  // Each Inspect button carries its own data-trip-idx so the delegated
-  // handler is robust in every DOM shape.
+  // Table Inspect buttons
   var histTableWrap = slotEl.querySelector('#hist-view-table-container');
   if (histTableWrap && typeof histTableWrap.addEventListener === 'function') {
     histTableWrap.addEventListener('click', function (e) {
@@ -668,12 +625,10 @@ function historyPanelMount(slotEl, props) {
     });
   }
 
-  // Apply i18n to all [data-i18n] elements in the panel
+  // Apply i18n
   if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
 }
 
-/** Hide year-group headers whose cards are all filtered out (search or
- *  year chips) so an empty group never leaves a dangling header. */
 function _histSyncGroupHeaders(slotEl) {
   if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
   var heads = slotEl.querySelectorAll('.hist-group-head');
@@ -689,9 +644,6 @@ function _histSyncGroupHeaders(slotEl) {
   }
 }
 
-/** Sortable table headers — click a data column to sort (toggle direction
- *  on repeat clicks), persist under HIST_TABLE_SORT_KEY, re-mount to apply
- *  (mirrors the ⋯ overflow sort). Action column is intentionally inert. */
 function _wireTableSort(slotEl) {
   if (!slotEl || typeof slotEl.querySelector !== 'function') return;
   var table = slotEl.querySelector('#hist-view-table-container .hist-table');
@@ -712,7 +664,6 @@ function _wireTableSort(slotEl) {
   });
 }
 
-/** Overflow menu (⋯) — view toggle, sort, group by year. */
 function _wireOverflowMenu(slotEl) {
   var wrap = slotEl.querySelector('#hist-overflow-wrap');
   if (!wrap) return;
@@ -720,7 +671,6 @@ function _wireOverflowMenu(slotEl) {
   var popover = slotEl.querySelector('#hist-overflow-popover');
   if (!btn || !popover) return;
 
-  // Read persisted state
   var sortOrder = 'newest';
   var groupBy = 'year';
   var viewMode = 'grid';
@@ -730,7 +680,6 @@ function _wireOverflowMenu(slotEl) {
     viewMode = _tdsGet('td_hist_view', 'grid');
   } catch (_) {}
 
-  // Toggle popover open/close
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
     var isOpen = popover.hasAttribute('hidden') === false;
@@ -743,7 +692,6 @@ function _wireOverflowMenu(slotEl) {
     }
   });
 
-  // Close popover on outside click
   document.addEventListener('click', function (e) {
     if (!wrap.contains(e.target)) {
       popover.setAttribute('hidden', '');
@@ -751,7 +699,6 @@ function _wireOverflowMenu(slotEl) {
     }
   });
 
-  // Close popover on Escape
   popover.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       popover.setAttribute('hidden', '');
@@ -760,25 +707,18 @@ function _wireOverflowMenu(slotEl) {
     }
   });
 
-  // ── Sort options ───────────────────────────────────────────────────
-  // Queried from slotEl (not popover) — same elements in the real DOM, and
-  // keeps the radio wiring testable in harnesses whose mock DOM flattens
-  // nesting.
   var sortBtns = slotEl.querySelectorAll('[id^="hist-sort-"]');
   for (var si = 0; si < sortBtns.length; si++) {
     (function (sb) {
       sb.addEventListener('click', function (e) {
         e.stopPropagation();
-        // Uncheck all
         for (var j = 0; j < sortBtns.length; j++) { sortBtns[j].setAttribute('aria-checked', 'false'); }
         sb.setAttribute('aria-checked', 'true');
         var val = (sb.getAttribute ? (sb.getAttribute('id') || sb.id) : sb.id) || '';
         val = String(val).replace('hist-sort-', '');
         _tdsSet('td_hist_sort', val);
-        // Close popover
         popover.setAttribute('hidden', '');
         btn.setAttribute('aria-expanded', 'false');
-        // Refresh to apply sort
         if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
           historyPanelMount(slotEl, {});
         }
@@ -786,16 +726,11 @@ function _wireOverflowMenu(slotEl) {
     })(sortBtns[si]);
   }
 
-  // Set initial checked state — EVERY option is set explicitly. The
-  // template hardcodes aria-checked="true" on Newest, so only touching the
-  // matched option left a second radio checked whenever a different sort
-  // was persisted (user report: the menu "allows selecting both").
   for (var sj = 0; sj < sortBtns.length; sj++) {
     var sbId = sortBtns[sj].getAttribute ? (sortBtns[sj].getAttribute('id') || sortBtns[sj].id) : sortBtns[sj].id;
     sortBtns[sj].setAttribute('aria-checked', sbId === 'hist-sort-' + sortOrder ? 'true' : 'false');
   }
 
-  // ── Group by year toggle (canonical .panel-overflow-toggle button) ─
   var groupToggle = slotEl.querySelector('#hist-group-toggle');
   if (groupToggle) {
     groupToggle.setAttribute('aria-checked', groupBy === 'year' ? 'true' : 'false');
@@ -810,12 +745,6 @@ function _wireOverflowMenu(slotEl) {
     });
   }
 
-  // ── View (Grid ⇄ Table) ───────────────────────────────────────────
-  // NOTE: the prefix selector [id^="hist-view-"] ALSO matches the grid +
-  // table CONTAINERS (#hist-view-grid-container / #hist-view-table-
-  // container), which would attach the view handler to the containers and
-  // hide BOTH views when a button inside them is clicked (e.g. Inspect).
-  // Filter to the two exact view-button ids.
   var viewBtns = [];
   var viewCands = slotEl.querySelectorAll('[id^="hist-view-"]');
   for (var vc = 0; vc < viewCands.length; vc++) {

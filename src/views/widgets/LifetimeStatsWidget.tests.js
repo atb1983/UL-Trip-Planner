@@ -55,8 +55,9 @@ function buildMockSlot() {
     _clickHandlers: {},
     _textByFingerprint: {},
     _classNameByFingerprint: {},
+    _attrsByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._classNameByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._classNameByFingerprint = {}; this._attrsByFingerprint = {}; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
@@ -78,17 +79,11 @@ function buildMockSlot() {
         _clickHandlers: self._clickHandlers,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        // className getter/setter — added for LifetimeStatsWidget trend
-        // indicators (and any future widget that toggles .up / .down classes
-        // via .className assignment). Storage mirrors _textByFingerprint so
-        // subsequent querySelector calls observe the mutation (each _mkNode
-        // returns a fresh node, so the per-node _className field would lose
-        // the value between renderTrend's write and the test's read).
         set className(v) { self._classNameByFingerprint[fp] = String(v); },
         get className() { return self._classNameByFingerprint[fp] || ''; },
         style: { setProperty() {} },
-        setAttribute() {},
-        getAttribute() { return null; },
+        setAttribute(k, v) { self._attrsByFingerprint[fp + ':' + k] = String(v); },
+        getAttribute(k) { return self._attrsByFingerprint[fp + ':' + k] || null; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
@@ -164,7 +159,7 @@ async function runTests() {
   await tester.group('LifetimeStatsWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc),
       'LifetimeStatsWidget.mjs has NO `import ...;` statements');
-    t.assert(/^export\s+\{[^}]*mountLifetimeStatsWidget/.test(mjsSrc),
+    t.assert(/^export\s+\{[^}]*mountLifetimeStatsWidget/m.test(mjsSrc),
       'LifetimeStatsWidget.mjs exposes named ESM widget exports');
     t.assert(/window\.mountLifetimeStatsWidget\s*=/.test(mjsSrc),
       'mount function attached to window.mountLifetimeStatsWidget');

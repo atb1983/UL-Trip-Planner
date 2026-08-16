@@ -59,6 +59,11 @@
   color: var(--text-primary, #e6edf3);
   min-height: 100%;
 }
+/* Small breathing room for the full view — the hero/matrix cards would
+   otherwise sit flush against the container edges. Scoped under .gop-root
+   because sheet-full-only is a shared class. Sections keep their own 20px
+   padding; this just insets the whole full view slightly. */
+.gop-root .sheet-full-only { padding: 4px 8px 12px; }
 .gop-root *, .gop-root *::before, .gop-root *::after { box-sizing: border-box; }
 
 /* ── Hero ─────────────────────────────────────────────── */
