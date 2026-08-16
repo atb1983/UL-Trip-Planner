@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-15T06:15:17.924Z",
+  "updated": "2026-08-15T19:54:26.534Z",
   "files": {
     "src/auth/ForgotPassword.html": {
       "gasIncludes": 0,
@@ -63,11 +63,6 @@
       "esmIncludes": 0
     },
     "src/components/FetchBadge.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
-    "src/components/GearEditDialog.html": {
       "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0

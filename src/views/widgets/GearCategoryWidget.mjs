@@ -53,15 +53,16 @@
     return String((item && item.category) || '').trim() || 'Other';
   }
 
+  // Unit sits directly against the amount (user request): '61g', '1.5kg'.
   function _fmtWt(g) {
     if (g == null || isNaN(g)) return '--';
-    if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
-    return Math.round(g) + ' g';
+    if (g >= 1000) return (g / 1000).toFixed(2) + 'kg';
+    return Math.round(g) + 'g';
   }
 
   function _fmtKg(g) {
     if (g == null || isNaN(g)) return '--';
-    return (g / 1000).toFixed(1) + ' kg';
+    return (g / 1000).toFixed(1) + 'kg';
   }
 
   // Packed-state lookup — mirrors GearWeightWidget's implementation. The

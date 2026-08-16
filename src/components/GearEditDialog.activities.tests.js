@@ -25,8 +25,8 @@ const vm = require('node:vm');
 const assert = require('node:assert');
 
 const DIALOG_SRC = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
-const SCRIPT_MATCH = DIALOG_SRC.match(/<script>([\s\S]*?)<\/script>/);
-assert.ok(SCRIPT_MATCH, 'GearEditDialog.html has an inline <script> block');
+const SCRIPT_MATCH = DIALOG_SRC.match(/<script type="module">([\s\S]*?)<\/script>/);
+assert.ok(SCRIPT_MATCH, 'GearEditDialog.html has an inline <script type="module"> block');
 
 function makeDoc() {
   return {

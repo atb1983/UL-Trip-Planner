@@ -79,9 +79,11 @@
     return [];
   }
 
+  // Unit sits directly against the amount (user request): '61g', '1.5kg'
+  // — no space between the number and the unit.
   function _fmtWeight(g) {
-    if (g >= 1000) return (g / 1000).toFixed(1) + ' kg';
-    return Math.round(g) + ' g';
+    if (g >= 1000) return (g / 1000).toFixed(1) + 'kg';
+    return Math.round(g) + 'g';
   }
   function _fmtCardWt(g) {
     if (g >= 1000) return (g / 1000).toFixed(1) + '<span class="unit">kg</span>';
@@ -146,11 +148,30 @@
    *  (e.g. "rain" or "insulation") finds the item even though tags don't
    *  render on the card itself. */
   function _searchHaystack(item) {
-    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other')]
+    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other'), _subLabel(item)]
       .concat(_itemTags(item))
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
+  }
+
+  // Subcategory label extraction: stored tokens are display-form
+  // ('Clothing 🧥>Active Layer' — parent label > sub label, ';'-joined for
+  // multiple). Renders the sub label(s), falling back to the raw token when
+  // it has no '>' separator. Returns '' when the item has none — shared by
+  // the grid card, table row, and detail spec card (user request: the
+  // subcategory must show in every list surface, not just the detail).
+  function _subLabel(item) {
+    if (!item || item.subcategory == null) return '';
+    var subTokens = Array.isArray(item.subcategory)
+      ? item.subcategory.map(function (s) { return String(s).trim(); }).filter(Boolean)
+      : String(item.subcategory).split(';').map(function (s) { return String(s).trim(); }).filter(Boolean);
+    var subParts = [];
+    for (var st = 0; st < subTokens.length; st++) {
+      var sp = subTokens[st].split('>');
+      subParts.push((sp.length > 1 ? sp.slice(1).join('>') : subTokens[st]).trim());
+    }
+    return subParts.filter(Boolean).join(', ');
   }
 
   // Detail-hero icon resolution: prefer the item's subcategory icon from the
@@ -215,6 +236,70 @@
       || _catIcon(item.category);
   }
 
+  /* ── Visual view (photo-first browse cards) ───────────────────────
+   * Big 3:4 cards where the photo fills the hero; items without a photo get
+   * a rich per-category gradient + big category glyph so nothing looks
+   * broken. Same data-* contract as .gc-card (data-idx/cat/type/name/
+   * weight/search) so search, sort, category chips, and the detail-open
+   * handler work unchanged on the visual surface too. */
+  var VIS_GRADS = {
+    'clothing': 'radial-gradient(ellipse at 30% 25%, rgba(6,182,212,0.28) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(167,139,250,0.18) 0%, transparent 55%), linear-gradient(160deg, #16233f 0%, #0e1730 55%, #0a0f1d 100%)',
+    'companion': 'radial-gradient(ellipse at 30% 25%, rgba(244,63,94,0.26) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(167,139,250,0.16) 0%, transparent 55%), linear-gradient(160deg, #331522 0%, #220f1a 55%, #140a10 100%)',
+    'sleep': 'radial-gradient(ellipse at 30% 25%, rgba(167,139,250,0.3) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(6,182,212,0.14) 0%, transparent 55%), linear-gradient(160deg, #241b3f 0%, #161030 55%, #0b0818 100%)',
+    'cookhydration': 'radial-gradient(ellipse at 30% 25%, rgba(245,158,11,0.26) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(239,68,68,0.12) 0%, transparent 55%), linear-gradient(160deg, #33270f 0%, #201a0c 55%, #120e08 100%)',
+    'nutrition': 'radial-gradient(ellipse at 30% 25%, rgba(245,158,11,0.26) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(239,68,68,0.12) 0%, transparent 55%), linear-gradient(160deg, #33270f 0%, #201a0c 55%, #120e08 100%)',
+    'essentials': 'radial-gradient(ellipse at 30% 25%, rgba(56,189,248,0.26) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(16,185,129,0.14) 0%, transparent 55%), linear-gradient(160deg, #0f2c33 0%, #0b1c21 55%, #071013 100%)',
+    'shelter': 'radial-gradient(ellipse at 30% 25%, rgba(16,185,129,0.26) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(56,189,248,0.16) 0%, transparent 55%), linear-gradient(160deg, #12322b 0%, #0d211d 55%, #081412 100%)',
+    'other': 'radial-gradient(ellipse at 30% 25%, rgba(148,163,184,0.2) 0%, transparent 60%), radial-gradient(ellipse at 75% 75%, rgba(100,116,139,0.12) 0%, transparent 55%), linear-gradient(160deg, #1c2230 0%, #13161f 55%, #0c0e14 100%)'
+  };
+  function _catGradient(cat) {
+    var k = String(cat || '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    return VIS_GRADS[k] || VIS_GRADS['other'];
+  }
+
+  function _visType(item) {
+    var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
+    var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
+    return isW ? { label: 'Worn', cls: 'worn' } : (isC ? { label: 'Cons.', cls: 'cons' } : { label: 'Base', cls: 'base' });
+  }
+
+  function _visCardHtml(item, idx) {
+    var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
+    var t = _visType(item);
+    var name = _esc(item.name || item.displayName || 'Item');
+    var sub = _esc(_subLabel(item));
+    var brand = _esc(item.brand || '');
+    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    var photo;
+    if (img) {
+      // Single-quoted src so _escUrl's quote/backslash escaping applies
+      // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
+      photo = '<img class="vis-photo-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" />';
+    } else {
+      var glyph = _subCatIcon(item)
+        || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
+        || _catIcon(item.category);
+      photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + glyph + '</span>';
+    }
+    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + t.label + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+      + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
+      +   photo
+      +   '<div class="vis-chip-row">'
+      +     '<span class="vis-type-chip vis-type-chip--' + t.cls + '">' + t.label + '</span>'
+      +     '<span class="vis-wt-chip">' + _fmtWeight(w) + '</span>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="vis-body">'
+      +   '<div class="vis-name">' + name + '</div>'
+      +   '<div class="vis-meta">'
+      +     (sub ? '<span class="vis-sub">' + sub + '</span>' : '')
+      +     (sub && brand ? '<span class="vis-dot">·</span>' : '')
+      +     (brand ? '<span class="vis-brand">' + brand + '</span>' : '')
+      +   '</div>'
+      + '</div>'
+      + '</div>';
+  }
+
   // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
   // (GearEditDialog) pill values so the item detail panel shows the SAME
   // vocabulary the form uses.
@@ -275,11 +360,16 @@
       // and canonical 'Hydration' entries merge into one bucket/chip.
       var cat = _catLabel((it.category || 'Other').toString().trim());
       categories[cat] = (categories[cat] || 0) + 1;
+      // Top Categories must reflect EVERY item, not just base-weight items:
+      // worn (👕) and consumable (⚡) items are real categories too, so their
+      // weight contributes to the per-category breakdown as well (user
+      // request: a lone worn Clothing item never appeared in the card).
+      categoryWeight[cat] = (categoryWeight[cat] || 0) + w;
       var isW = it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1);
       var isC = it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2);
       if (isW) wornWeight += w;
       else if (isC) consumableWeight += w;
-      else { packWeight += w; categoryWeight[cat] = (categoryWeight[cat] || 0) + w; }
+      else packWeight += w;
     }
     var totalWeight = packWeight + wornWeight + consumableWeight;
     var basePct = totalWeight > 0 ? Math.round((packWeight / totalWeight) * 100) : 0;
@@ -356,7 +446,7 @@
             + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
             + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + _catIcon(hi.category) + '</span>'
             + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
-            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || 'Gear') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
+            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || '') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
             + '</div></div>'
             + '<span class="gc-heavy-wt">' + _fmtWeight(hi.weight) + '</span></div>';
         }
@@ -415,6 +505,7 @@
         + '<div class="ov-row">'
         + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
         + '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ List</button>'
+        + '<button class="ov-chk gc-ov-view-visual" role="menuitemradio" aria-checked="false">◫ Visual</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
@@ -464,11 +555,14 @@
       }
       html += '</div></div>';
 
-      // Search bar
+      // Search bar — canonical search component (same structure as
+      // Discovery/Favourites: .search-input-canonical + clear button; the
+      // shared buildPanelToolbar helper isn't used here because the panel
+      // composes search into its own full-view flow, not the shared toolbar).
       html += '<div class="gc-search-wrap">'
-        + '<span class="gc-search-icon" aria-hidden="true">🔍</span>'
-        + '<input type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" />'
-        + '<button type="button" class="gc-search-clear" id="gc-search-clear" hidden>✕ Clear</button>'
+        + '<span class="gc-search-ico" aria-hidden="true">🔍</span>'
+        + '<input class="search-input-canonical" type="text" id="gc-panel-search" placeholder="Search gear by name, brand, category, or tags…" aria-label="Search gear by name, brand, category, or tags" />'
+        + '<button type="button" class="gc-search-clear" id="gc-search-clear" aria-label="Clear search" hidden>✕</button>'
         + '</div>';
 
       // Category chips
@@ -501,7 +595,11 @@
         var gisC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
         var gtype = gisW ? 'Worn' : (gisC ? 'Cons.' : 'Base');
         var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
-        var brandCat = (git.brand || 'Gear') + ' · ' + _catLabel(git.category || 'Other');
+        // No 'Gear' placeholder brand (user request): unbranded items show
+        // just their category label. The subcategory renders on its own line
+        // under the brand/category (user request: it's important info).
+        var brandCat = (git.brand ? git.brand + ' · ' : '') + _catLabel(git.category || 'Other');
+        var gitSub = _subLabel(git);
         // data-search = the full search haystack (name · brand · category ·
         // tags, lowercased) so the filter can match tags that aren't
         // rendered on the card body (see the Search filter handler below).
@@ -511,6 +609,7 @@
           + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(git) + '</div>'
           + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
           + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
+          + (gitSub ? '<div class="gc-card-sub">' + _esc(gitSub) + '</div>' : '')
           + '</div>'
           + '</div>'
           + '<div class="gc-card-footer">'
@@ -524,8 +623,9 @@
       }
       html += '</div>';
 
-      // Table view (hidden by default)
-      html += '<div id="gc-view-table" style="display:none;overflow-x:auto;">'
+      // Table view (hidden by default). Overflow/display live in CSS so the
+      // container can carry the card background + rounded corners.
+      html += '<div id="gc-view-table">'
         + '<table class="gc-table"><thead><tr>'
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
         + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
@@ -537,9 +637,13 @@
         var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
         var mtype = misW ? 'Worn' : (misC ? 'Cons.' : 'Base');
         var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
+        var mitSub = _subLabel(mit);
         html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '" data-search="' + _esc(_searchHaystack(mit)) + '">'
           + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
-          + '<td class="gc-td-name">' + _catIcon(mit.category) + ' ' + _esc(mit.name || mit.displayName || 'Item') + '</td>'
+          + '<td class="gc-td-name">' + _catIcon(mit.category) + ' '
+          +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(mit.name || mit.displayName || 'Item') + '</span>'
+          +   (mitSub ? '<span class="gc-td-sub">' + _esc(mitSub) + '</span>' : '')
+          +   '</span></td>'
           + '<td class="gc-td-brand">' + _esc(mit.brand || '—') + '</td>'
           + '<td class="gc-td-cat">' + _esc(_catLabel(mit.category || 'Other')) + '</td>'
           + '<td class="gc-td-wt">' + _fmtWeight(miw) + '</td>'
@@ -548,6 +652,49 @@
           + '</tr>';
       }
       html += '</tbody></table></div>';
+
+      // Visual view (photo-first browse — user request). Hidden by default;
+      // the ⋯ overflow's ◫ Visual choice drives visibility. Contains a
+      // grid (scan everything) and per-category carousels (swipe through one
+      // category). Same data-* contract as .gc-card/.gc-table-row so search,
+      // sort, category chips, and detail-open all work unchanged.
+      html += '<div id="gc-view-visual" class="gc-visual" hidden>'
+        + '<div class="vis-toolbar">'
+        + '<div class="vis-toolbar-title">◫ Visual</div>'
+        + '<div class="vis-mode-toggle" role="group" aria-label="Visual layout">'
+        + '<button type="button" class="active" id="gc-visual-mode-grid">▦ Grid</button>'
+        + '<button type="button" id="gc-visual-mode-carousel">⇆ Carousel</button>'
+        + '</div>'
+        + '</div>'
+        + '<div id="gc-visual-grid-sect">'
+        + '<div class="vis-grid">';
+      for (var vg = 0; vg < items.length; vg++) {
+        html += _visCardHtml(items[vg], vg);
+      }
+      html += '</div></div>'
+        + '<div id="gc-visual-carousel-sect" hidden>';
+      // One carousel track per category (ordered by item count desc).
+      for (var cv = 0; cv < catList.length; cv++) {
+        var cvCat = catList[cv];
+        var cvItems = [];
+        for (var cvi = 0; cvi < items.length; cvi++) {
+          if (_catLabel(items[cvi].category || 'Other') === cvCat) cvItems.push(items[cvi]);
+        }
+        if (!cvItems.length) continue;
+        var cvHtml = '';
+        for (var cvj = 0; cvj < cvItems.length; cvj++) {
+          cvHtml += _visCardHtml(cvItems[cvj], items.indexOf(cvItems[cvj]));
+        }
+        html += '<div class="vis-carousel-section">'
+          + '<div class="vis-section">' + _catIcon(cvCat) + ' ' + _esc(cvCat) + '<span class="vis-section-count">' + cvItems.length + '</span></div>'
+          + '<div class="carousel-wrap">'
+          + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + cv + '" aria-label="Previous ' + _esc(cvCat) + ' items">‹</button>'
+          + '<div class="carousel-track" id="gc-car-track-' + cv + '">' + cvHtml + '</div>'
+          + '<button type="button" class="carousel-arrow carousel-arrow--next" data-car-track="' + cv + '" aria-label="Next ' + _esc(cvCat) + ' items">›</button>'
+          + '</div>'
+          + '</div>';
+      }
+      html += '</div></div>';
 
       // Show more / pagination
       if (items.length > 12) {
@@ -580,7 +727,7 @@
         + '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
         + '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete</div>'
         + '<div class="kbd-item"><span class="kbd-key">⏎</span> Details</div>'
-        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span> Grid/List</div>'
+        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span>/<span class="kbd-key">V</span> Grid/List/Visual</div>'
         + '<div class="kbd-item"><span class="kbd-key">Esc</span> Close</div>'
         + '</div>';
     }
@@ -647,6 +794,7 @@
       }
       if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
       if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
+      if (!inInput && e.key === 'v') { var vb = slotEl.querySelector('.gc-ov-view-visual'); if (vb) vb.click(); }
     });
   }
 
@@ -764,26 +912,43 @@
     // Refresh
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
-    // ── View toggle (Grid / List) ──────────────────────────────
-    // The ⋯ popover's Grid/Table choices are the single surface that drives
-    // the view state. setView() updates the popover aria state + the grid/
-    // table containers, and the persisted key stays the single source of
-    // truth (td_gc_view). (The visible hero segmented control was removed.)
+    // ── View toggle (Grid / List / Visual) ─────────────────────
+    // The ⋯ popover's Grid/Table/Visual choices are the single surface that
+    // drives the view state. setViewMode() updates the popover aria state +
+    // the grid/table/visual containers, and the persisted key stays the
+    // single source of truth (td_gc_view). (The visible hero segmented
+    // control was removed.)
     var gridViewBtn = slotEl.querySelector('.gc-ov-view-grid');
     var tableViewBtn = slotEl.querySelector('.gc-ov-view-table');
+    var visualViewBtn = slotEl.querySelector('.gc-ov-view-visual');
     var gridEl = slotEl.querySelector('#gc-view-grid');
     var tableEl = slotEl.querySelector('#gc-view-table');
-    if ((gridViewBtn || tableViewBtn) && gridEl && tableEl) {
-      function setView(isGrid) {
+    var visualEl = slotEl.querySelector('#gc-view-visual');
+    if ((gridViewBtn || tableViewBtn || visualViewBtn) && gridEl && tableEl && visualEl) {
+      function setViewMode(mode) {
+        var isGrid = mode === 'grid';
+        var isTable = mode === 'table';
+        var isVisual = mode === 'visual';
         gridEl.style.display = isGrid ? 'grid' : 'none';
-        tableEl.style.display = isGrid ? 'none' : 'block';
+        // Table visibility goes through the gc-table-shown class (the base
+        // CSS owns display:none + the card background, so inline display
+        // toggles can't strip the card treatment).
+        if (isTable) tableEl.classList.add('gc-table-shown');
+        else tableEl.classList.remove('gc-table-shown');
+        visualEl.hidden = !isVisual;
         if (gridViewBtn) gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
-        if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isGrid ? 'false' : 'true');
-        try { window.localStorage.setItem('td_gc_view', isGrid ? 'grid' : 'table'); } catch (_) { }
+        if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isTable ? 'true' : 'false');
+        if (visualViewBtn) visualViewBtn.setAttribute('aria-checked', isVisual ? 'true' : 'false');
+        try { window.localStorage.setItem('td_gc_view', mode); } catch (_) { }
       }
-      if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setView(true); });
-      if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setView(false); });
-      try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) { }
+      if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setViewMode('grid'); });
+      if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setViewMode('table'); });
+      if (visualViewBtn) visualViewBtn.addEventListener('click', function () { setViewMode('visual'); });
+      try {
+        var savedView = window.localStorage.getItem('td_gc_view');
+        if (savedView === 'table') setViewMode('table');
+        else if (savedView === 'visual') setViewMode('visual');
+      } catch (_) { }
     }
 
     // ── Sort ────────────────────────────────────────────────────
@@ -816,6 +981,21 @@
             return va.localeCompare(vb);
           });
           rows.forEach(function (r) { tbody.appendChild(r); });
+        }
+      }
+      // Sort visual grid (the per-category carousel tracks keep their
+      // category grouping — sorting a carousel row would be confusing).
+      if (visualEl) {
+        var visGridEl = slotEl.querySelector('#gc-view-visual .vis-grid');
+        if (visGridEl) {
+          var visCards = Array.prototype.slice.call(visGridEl.children);
+          visCards.sort(function (a, b) {
+            var va = a.getAttribute('data-' + key) || '';
+            var vb = b.getAttribute('data-' + key) || '';
+            if (key === 'weight') return parseFloat(va) - parseFloat(vb);
+            return va.localeCompare(vb);
+          });
+          visCards.forEach(function (c) { visGridEl.appendChild(c); });
         }
       }
     }
@@ -909,7 +1089,8 @@
       if (!showMoreBtn) return;
       var visibleCards = slotEl.querySelectorAll('.gc-card:not([style*="display: none"])');
       var visibleRows = slotEl.querySelectorAll('.gc-table-row:not([style*="display: none"])');
-      var visibleCount = visibleCards.length + visibleRows.length;
+      var visibleVis = slotEl.querySelectorAll('.vis-card:not([style*="display: none"])');
+      var visibleCount = visibleCards.length + visibleRows.length + visibleVis.length;
       var total = parseInt(showMoreBtn.getAttribute('data-total') || '0', 10);
       var remaining = Math.max(0, total - visibleCount);
       showMoreBtn.textContent = '↓ Show More · ' + remaining + ' remaining';
@@ -1127,11 +1308,15 @@
         }
         var cards = slotEl.querySelectorAll('.gc-card');
         var rows = slotEl.querySelectorAll('.gc-table-row');
+        var vcards = slotEl.querySelectorAll('.vis-card');
         for (var i = 0; i < cards.length; i++) {
           cards[i].style.display = (!q || matches(cards[i])) ? '' : 'none';
         }
         for (var j = 0; j < rows.length; j++) {
           rows[j].style.display = (!q || matches(rows[j])) ? '' : 'none';
+        }
+        for (var v = 0; v < vcards.length; v++) {
+          vcards[v].style.display = (!q || matches(vcards[v])) ? '' : 'none';
         }
         var clearBtn = slotEl.querySelector('#gc-search-clear');
         if (clearBtn) clearBtn.hidden = !q;
@@ -1155,11 +1340,15 @@
         var selCat = this.getAttribute('data-cat');
         var cards = slotEl.querySelectorAll('.gc-card');
         var rows = slotEl.querySelectorAll('.gc-table-row');
+        var vcards = slotEl.querySelectorAll('.vis-card');
         for (var i = 0; i < cards.length; i++) {
           cards[i].style.display = (selCat === 'all' || cards[i].getAttribute('data-cat') === selCat) ? '' : 'none';
         }
         for (var j = 0; j < rows.length; j++) {
           rows[j].style.display = (selCat === 'all' || rows[j].getAttribute('data-cat') === selCat) ? '' : 'none';
+        }
+        for (var v = 0; v < vcards.length; v++) {
+          vcards[v].style.display = (selCat === 'all' || vcards[v].getAttribute('data-cat') === selCat) ? '' : 'none';
         }
         _updateShowMoreCount();
       });
@@ -1203,6 +1392,48 @@
       });
     }
 
+    // ── Visual card click → detail view ────────────────────────
+    var visCards = slotEl.querySelectorAll('.vis-card');
+    for (var vci = 0; vci < visCards.length; vci++) {
+      visCards[vci].addEventListener('click', function () {
+        var idx = parseInt(this.getAttribute('data-idx'), 10);
+        var items = _readItems();
+        var item = items[idx];
+        if (item) _openDetailPanel(item, idx);
+      });
+    }
+
+    // ── Visual grid / carousel sub-mode ────────────────────────
+    var modeGridBtn = slotEl.querySelector('#gc-visual-mode-grid');
+    var modeCarBtn = slotEl.querySelector('#gc-visual-mode-carousel');
+    var visGridSect = slotEl.querySelector('#gc-visual-grid-sect');
+    var visCarSect = slotEl.querySelector('#gc-visual-carousel-sect');
+    if (modeGridBtn && modeCarBtn && visGridSect && visCarSect) {
+      function setVisualMode(isCarousel) {
+        visGridSect.hidden = isCarousel;
+        visCarSect.hidden = !isCarousel;
+        modeGridBtn.classList.toggle('active', !isCarousel);
+        modeCarBtn.classList.toggle('active', isCarousel);
+        try { window.localStorage.setItem('td_gc_visual_mode', isCarousel ? 'carousel' : 'grid'); } catch (_) { }
+      }
+      modeGridBtn.addEventListener('click', function () { setVisualMode(false); });
+      modeCarBtn.addEventListener('click', function () { setVisualMode(true); });
+      try { if (window.localStorage.getItem('td_gc_visual_mode') === 'carousel') setVisualMode(true); } catch (_) { }
+    }
+
+    // ── Carousel arrows (‹ › per track) ────────────────────────
+    var carArrows = slotEl.querySelectorAll('.carousel-arrow');
+    for (var ca = 0; ca < carArrows.length; ca++) {
+      carArrows[ca].addEventListener('click', function () {
+        var track = slotEl.querySelector('#gc-car-track-' + this.getAttribute('data-car-track'));
+        if (!track) return;
+        var dir = this.classList.contains('carousel-arrow--prev') ? -1 : 1;
+        var card = track.querySelector('.vis-card');
+        var step = (card && card.offsetWidth) ? card.offsetWidth + 14 : 280;
+        if (typeof track.scrollBy === 'function') track.scrollBy({ left: dir * step, behavior: 'smooth' });
+      });
+    }
+
     // Keyboard shortcuts live on the module-level document listener (see
     // _bindDocumentListeners) so remounts never stack duplicate handlers.
   }
@@ -1228,6 +1459,20 @@
     if (titleEl) titleEl.textContent = item.name || item.displayName || 'Gear Item';
     var iconEl = overlay.querySelector('.insp-subpanel-icon');
     if (iconEl && built.icon) iconEl.textContent = built.icon;
+    // Re-render the ⋯ head actions AND the pinned footer (both carry the
+    // item index, so an edit after open must refresh them with the new
+    // payload). The close button is rebuilt alongside the head actions so
+    // its data-subpanel-close wiring is re-established by the shell's
+    // openSubPanel listener set.
+    var actionsEl = overlay.querySelector('.insp-subpanel-head-actions');
+    if (actionsEl && built.headerActions) {
+      actionsEl.innerHTML = built.headerActions
+        + '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>';
+    }
+    var footerEl = overlay.querySelector('.insp-subpanel-footer');
+    if (footerEl && built.footerActions) {
+      footerEl.innerHTML = built.footerActions;
+    }
   }
 
   function _openEditForm(item, idx, slotEl) {
@@ -1296,7 +1541,10 @@
     var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
     var typeBadgeClass = isW ? 'gc-detail-badge--worn' : (isC ? 'gc-detail-badge--consumable' : 'gc-detail-badge--base');
     var typeEmoji = isW ? '👕' : (isC ? '⚡' : '🎒');
-    var brandStr = item.brand || 'Gear';
+    // No 'Gear' placeholder brand (user request): an item without a brand
+    // simply has no brand — the Brand spec card only renders when a real
+    // brand exists (same no-empty-cards rule as Link/Photo).
+    var brandStr = item.brand ? String(item.brand) : '';
     var catName = item.category || 'Other';
     // No-photo hero icon: the canonical subcategory icon wins, then the
     // detected element emoji, then the category emoji (user request — the
@@ -1343,13 +1591,17 @@
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
       + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>';
-    // Header: ONLY the ⋯ overflow button (right-aligned). The item name
-    // lives in the hero visual below (mockup's icon+name hero), and the
-    // category eyebrow is redundant with the specs Category card.
-    var headerHtml = '<div class="sp-detail-header">'
+    // Header actions (user request): the ⋯ overflow button lives in the
+    // INSPECTOR SUBPANEL HEAD (insp-subpanel-head), left of the ✕ close
+    // button — not in the detail body. It's rendered through
+    // openSubPanel's opts.headerActions slot; the menu stays a sibling of
+    // the trigger so the document-delegated handler (parentNode lookup)
+    // keeps working. The item name lives in the hero visual below
+    // (mockup's icon+name hero), and the category eyebrow is redundant
+    // with the specs Category card.
+    var headerActions = ''
       + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
-      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>'
-      + '</div>';
+      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>';
 
     // Hero visual: photo banner when present (name overlay + zoom only),
     // else the mockup's gradient hero panel with the big category icon and
@@ -1399,31 +1651,20 @@
     // Best-for-temp/activity live as BADGES in the hero (see badgeHtml),
     // not spec cards — they are the item's fit summary, not a spec.
     var specCards = '';
-    specCards += '<div class="sp-detail-spec">'
-      + '<div class="sp-spec-ico" aria-hidden="true">🏷️</div>'
-      + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
-      + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
+    if (brandStr) {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🏷️</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
+        + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
+    }
     specCards += '<div class="sp-detail-spec">'
       + '<div class="sp-spec-ico" aria-hidden="true">📂</div>'
       + '<div class="sp-spec-info"><div class="sp-spec-label">Category</div>'
       + '<div class="sp-spec-value">' + _esc(_catLabel(catName)) + '</div></div></div>';
-    // Subcategory spec card (pairs with Category in the 2-col grid). Stored
-    // subcategory tokens are display-form ('Clothing 🧥>Active Layer' — parent
-    // label > sub label, ';'-joined for multiple); render the sub label(s),
-    // falling back to the raw token when it has no '>' separator. Only
-    // renders when the item actually has a subcategory.
-    var subLabel = '';
-    if (item.subcategory) {
-      var subTokens = Array.isArray(item.subcategory)
-        ? item.subcategory.map(function (s) { return String(s).trim(); }).filter(Boolean)
-        : String(item.subcategory).split(';').map(function (s) { return String(s).trim(); }).filter(Boolean);
-      var subParts = [];
-      for (var st = 0; st < subTokens.length; st++) {
-        var sp = subTokens[st].split('>');
-        subParts.push((sp.length > 1 ? sp.slice(1).join('>') : subTokens[st]).trim());
-      }
-      subLabel = subParts.filter(Boolean).join(', ');
-    }
+    // Subcategory spec card (pairs with Category in the 2-col grid). Renders
+    // only when the item actually has a subcategory (shared _subLabel
+    // helper — same extraction the grid card + table row use).
+    var subLabel = _subLabel(item);
     if (subLabel) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true">🗂️</div>'
@@ -1481,22 +1722,24 @@
       notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">No notes added.</div>';
     }
 
-    // Sticky actions (mockup): Edit (secondary) + Duplicate (primary) pinned
-    // to the bottom of the subpanel. All other actions live in the header ⋯
-    // overflow menu above.
+    // Persistent footer actions (mockup): Edit (secondary) + Duplicate
+    // (primary) rendered OUTSIDE the scrollable body via openSubPanel's
+    // footerActions slot — the panel's transform/backdrop-filter create a
+    // containing block that breaks position:sticky, so the footer slot is
+    // the reliable way to pin the bar to the bottom (user request). All
+    // other actions live in the header ⋯ overflow menu above.
+    var footerActions = '<div class="sp-detail-actions">'
+      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
+      + '</div>';
     var html = '<div class="sp-detail-wrap">'
-      + headerHtml
       + heroHtml
       + weightHeroHtml
       + specsHtml
       + tagsHtml
       + notesHtml
-      + '<div class="sp-detail-actions">'
-      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
-      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
-      + '</div>'
       + '</div>';
-    return { html: html, icon: iconHtml };
+    return { html: html, icon: iconHtml, headerActions: headerActions, footerActions: footerActions };
   }
 
   function _openDetailPanel(item, idx) {
@@ -1504,8 +1747,11 @@
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       var built = _buildDetailHtml(item, idx);
       // The subpanel title icon reuses the SAME resolved icon as the hero so
-      // the detail never shows two different glyphs for one item.
-      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: built.icon, props: { html: built.html } });
+      // the detail never shows two different glyphs for one item. The ⋯
+      // overflow goes through the head-actions slot (user request: it
+      // belongs in the subpanel head, left of the ✕ close button); the
+      // Edit/Duplicate bar pins to the bottom through the footer slot.
+      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: built.icon, headerActions: built.headerActions, footerActions: built.footerActions, props: { html: built.html } });
     }
   }
 
@@ -1560,7 +1806,14 @@
         } catch (_) { }
 
         var finishDelete = function () {
-          if (window.globalRightInspector) window.globalRightInspector.close();
+          // Close ONLY the item-detail subpanel (the deleted item's overlay).
+          // Never call globalRightInspector.close() here: it tears down the
+          // whole inspector (removes inspector-open + fullscreen + unmounts
+          // the sheet), which yanks the user out of the Gear Closet full
+          // panel mid-workflow (user request).
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            window.globalRightInspector.closeSubPanel();
+          }
           var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
           if (slotEl) {
             slotEl._gearFetched = true;

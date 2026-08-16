@@ -755,6 +755,19 @@ export class InspectorSlot {
     const title = opts.title != null ? String(opts.title)
       : panelId.replace(/-config$/, '').replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
     const icon = opts.icon != null ? String(opts.icon) : '⚙️';
+    // Optional header actions rendered in the head row between the title and
+    // the ✕ close button (e.g. the gear detail's ⋯ overflow menu). Passed as
+    // an HTML string via opts.headerActions so subpanel hosts keep their own
+    // action markup + delegated wiring while still sitting in the canonical
+    // head (user request: sp-detail-more belongs in the head, left of ✕).
+    const headerActions = opts.headerActions != null ? String(opts.headerActions) : '';
+    // Optional footer rendered OUTSIDE the scrollable body (below it), so
+    // hosts can pin a persistent action bar (e.g. the gear detail's
+    // Edit/Duplicate) to the bottom of the subpanel. The panel's transform
+    // + backdrop-filter create a containing block that breaks position:
+    // sticky inside the body, so the footer slot is the reliable way to
+    // pin (user request: stick the actions to the bottom of the panel).
+    const footerActions = opts.footerActions != null ? String(opts.footerActions) : '';
 
     const overlay = document.createElement('div');
     overlay.className = 'insp-subpanel-overlay';
@@ -766,9 +779,12 @@ export class InspectorSlot {
       +   '<div class="insp-subpanel-head">'
       +     '<div class="h"><span class="insp-subpanel-icon">' + icon + '</span>'
       +       '<span class="insp-subpanel-title">' + _inspEscHtml(title) + '</span></div>'
-      +     '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>'
+      +     '<span class="insp-subpanel-head-actions">' + headerActions
+      +       '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>'
+      +     '</span>'
       +   '</div>'
       +   '<div class="insp-subpanel-body"></div>'
+      +   (footerActions ? '<div class="insp-subpanel-footer">' + footerActions + '</div>' : '')
       + '</div>';
     c.appendChild(overlay);
 

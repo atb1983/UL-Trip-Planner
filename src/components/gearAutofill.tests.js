@@ -17,8 +17,8 @@ const vm = require('node:vm');
 
 function loadDialog() {
   const source = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
-  const scriptMatch = source.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(scriptMatch, 'GearEditDialog.html has an inline <script> block');
+  const scriptMatch = source.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'GearEditDialog.html has an inline <script type="module"> block');
   // The Gear Detection Service ships first (same order as index-shell.html)
   // — detectRecommendations now delegates to it.
   const serviceSrc = fs.readFileSync(path.join(__dirname, 'gear-detection.mjs'), 'utf8');

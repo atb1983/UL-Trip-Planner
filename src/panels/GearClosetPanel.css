@@ -272,19 +272,69 @@
   margin: 16px 20px 0 20px;
 }
 
-/* ── SEARCH ─────────────────────────────────────────────────────── */
+/* ── SEARCH (canonical component) ───────────────────────────────────
+   Same structure as Discovery/Favourites: wrapper with absolutely-
+   positioned 🔍 icon + .search-input-canonical + ✕ clear. Kept under the
+   gc-search-* prefix + the panel's own flow margins. */
 .gc-search-wrap {
-  display: flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 12px; background: rgba(15,23,42,0.8);
-  border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;
-  margin: 12px 20px; transition: all 0.2s ease; box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin: 12px 20px;
+  background: rgba(15,23,42,0.8);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 10px;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
 }
 .gc-search-wrap:focus-within { border-color: var(--text-accent, #22d3ee); box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent); }
-.gc-search-icon { font-size: 14px; opacity: 0.7; flex-shrink: 0; color: var(--text-accent, #22d3ee); line-height: 1; }
-.gc-search-wrap input { flex: 1; height: 100%; background: transparent; border: none; outline: none; font-size: 12px; font-family: inherit; color: var(--text-primary, #ffffff); margin: 0 !important; padding: 0; }
-.gc-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); }
-.gc-search-clear { font-size: 10px; font-weight: 800; color: var(--text-secondary, #94a3b8); cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: all 0.15s; border: none; background: rgba(255,255,255,0.06); font-family: inherit; margin: 0 !important; width: auto !important; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
-.gc-search-clear:hover { color: var(--text-primary, #ffffff); background: rgba(255,255,255,0.12); }
+.gc-search-ico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--text-tertiary, #64748b);
+  pointer-events: none;
+}
+.gc-search-wrap .search-input-canonical {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--text-primary, #ffffff);
+  margin: 0 !important;
+  padding: 0 32px 0 30px;
+  box-sizing: border-box;
+}
+.gc-search-wrap .search-input-canonical::placeholder { color: var(--text-tertiary, #64748b); }
+.gc-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: rgba(255,255,255,0.08);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  z-index: 2;
+  padding: 0;
+  line-height: 1;
+}
+.gc-search-clear:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.14); }
+.gc-search-clear[hidden] { display: none; }
 
 /* ── CATEGORY CHIPS ─────────────────────────────────────────────── */
 .gc-chips { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 20px 14px; overflow-x: auto; flex-wrap: wrap; }
@@ -394,6 +444,19 @@
 .gc-card-body { flex: 1; min-width: 0; padding-top: 1px; }
 .gc-card-name { font-size: 12px; font-weight: 700; color: var(--text-primary, #f8fafc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.1px; }
 .gc-card-brand { font-size: 10px; color: var(--text-tertiary, #64748b); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Subcategory line under the brand/category (user request: it's important
+   context on every card). Muted but distinct from the brand line, so a
+   'Active Layer' item reads at a glance. */
+.gc-card-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gc-card-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.7; }
 
 .gc-card-footer {
   display: flex; align-items: center; justify-content: space-between;
@@ -429,33 +492,77 @@
 
 /* ── TABLE VIEW ─────────────────────────────────────────────────── */
 .gc-table-wrap { padding: 0; }
+/* Card treatment (user request): the table container gets its own
+   background + rounded corners (display/overflow moved out of inline
+   styles so this can render), rows get a subtle base fill, and hovering a
+   row gives a clear highlight. All row content is vertically centered. */
+#gc-view-table {
+  display: none;
+  overflow-x: auto;
+  margin: 0 20px 16px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+#gc-view-table.gc-table-shown { display: block; }
 .gc-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
 .gc-table th {
   text-align: left; font-size: 9.5px; color: var(--text-tertiary, #64748b);
   text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800;
-  padding: 8px 10px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  padding: 10px 12px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.1));
   cursor: pointer; user-select: none; white-space: nowrap;
   transition: color 0.15s;
+  vertical-align: middle;
 }
 .gc-table th:hover { color: var(--text-secondary, #94a3b8); }
 .gc-table th.sorted { color: var(--accent, #06b6d4); }
 .gc-table td {
-  padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.02);
-  vertical-align: middle; transition: background 0.15s;
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: middle;
+  transition: background 0.15s;
 }
-.gc-table tbody tr { transition: background 0.15s; }
-.gc-table tbody tr:hover td { background: color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent); }
-.gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent); }
-.gc-table td:first-child { width: 32px; }
-.gc-td-name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.gc-table tbody tr { transition: background 0.15s, box-shadow 0.15s; }
+.gc-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+/* Row hover: a clear lift — accent-tinted background across every cell +
+   a subtle left accent bar so the row reads as interactive at a glance. */
+.gc-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
+}
+.gc-table tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent, #06b6d4) 70%, transparent);
+}
+.gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent); }
+.gc-table td:first-child { width: 36px; }
+.gc-td-name {
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+/* Name cell: the item name with the subcategory on a second muted line
+   beneath it (user request: subcategory must show in the table too). */
+.gc-td-name-inner { display: inline-flex; flex-direction: column; line-height: 1.25; }
+.gc-td-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.gc-td-sub {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-tertiary, #64748b);
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gc-td-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.7; }
 .gc-td-brand { color: var(--text-secondary, #94a3b8); }
 .gc-td-cat { color: var(--text-secondary, #94a3b8); }
 .gc-td-wt { font-family: 'Outfit', sans-serif; font-weight: 750; white-space: nowrap; text-align: right; }
-.gc-table-type-badge { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; display: inline-block; }
+.gc-table-type-badge { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; display: inline-block; vertical-align: middle; }
 .gc-type-base { color: var(--accent, #06b6d4); background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent); }
 .gc-type-worn { color: var(--accent-purple, #a78bfa); background: color-mix(in srgb, var(--accent-purple, #a78bfa) 8%, transparent); }
 .gc-type-cons { color: var(--warning, #f59e0b); background: color-mix(in srgb, var(--warning, #f59e0b) 8%, transparent); }
-.gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; }
+.gc-table-edit-btn { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px 6px; border-radius: 4px; color: var(--text-secondary, #94a3b8); font-family: inherit; margin: 0 !important; width: auto !important; flex: 0 0 auto; vertical-align: middle; }
 .gc-table-edit-btn:hover { opacity: 1; color: var(--accent, #06b6d4); background: rgba(255,255,255,0.06); }
 
 /* ── BULK BAR ───────────────────────────────────────────────────── */
@@ -868,37 +975,27 @@
 /* Mockup-style gear item detail (proposal/gear_item_detail_mockup.html)
    — header eyebrow, hero visual, weight hero card, specs grid, colored
    tags, notes card. Kept under the existing sp-detail-* namespace. */
-.sp-detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 4px 2px 0;
+
+/* Header ⋯ overflow (user request): the trigger now lives IN the
+   inspector subpanel head (.insp-subpanel-head-actions, left of the ✕
+   close button) as a normal flex child — no absolute anchoring needed.
+   The head is the positioning context for the menu (position:relative
+   below), so the dropdown drops under the trigger and stays put when the
+   detail body scrolls. */
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .insp-subpanel-head {
   position: relative;
 }
-
-/* Header ⋯ overflow: all secondary item actions live here (mockup's
-   header-actions). The menu is position:absolute under the trigger. The
-   trigger is anchored to the SUBPANEL PANEL (position:relative), not the
-   detail header, so it sits in the subpanel head row immediately LEFT of
-   the ✕ close button (right: 20px head padding + 44px close + 10px gap),
-   vertically centered in the 76px head (16px padding + 44px close), and
-   stays put when the detail body scrolls. The header itself drops out of
-   flow (position: static) so it adds no empty strip. */
-#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-header {
-  position: static;
-  padding: 0;
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .insp-subpanel-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 #shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more {
-  position: absolute;
-  top: 21px;
-  right: 74px;
-  z-index: 121;
+  flex: 0 0 auto;
 }
 #shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .sp-detail-more-menu {
-  top: 76px;
-  right: 74px;
-  z-index: 122;
+  top: calc(100% + 4px);
+  right: 0;
 }
 .sp-detail-more {
   flex: 0 0 auto;
@@ -1216,30 +1313,23 @@
 .sp-detail-photo-link:hover { color: #ffffff; }
 .sp-detail-photo-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 4px; }
 
-/* Action Toolbar (mockup sticky actions: Edit secondary + Duplicate
-   primary) — pinned to the bottom of the subpanel body, always visible
-   while the detail scrolls. margin-top: auto pins it to the bottom even
-   when the content is short; position: sticky keeps it on-screen when the
-   content is long. NOTE: no negative bottom margin here — sticky offsets
-   against the border box, so a margin-bottom: -16px would push the bar's
-   box below the scrollport and clip its bottom edge. The body's 16px
-   bottom padding reads as a consistent gutter below the bar. */
+/* Action Toolbar (mockup actions: Edit secondary + Duplicate primary) —
+   rendered OUTSIDE the scrollable body through openSubPanel's
+   footerActions slot (user request: stick this to the bottom of the
+   panel). The subpanel panel's transform + backdrop-filter create a
+   containing block that breaks position:sticky, so a footer below the
+   scrollable body is the reliable pin — it can never scroll away. */
+#shell-inspector .insp-subpanel-overlay[data-subpanel="gear-detail"] .insp-subpanel-footer {
+  flex: 0 0 auto;
+  padding: 12px 16px 14px;
+  background: rgba(11, 15, 26, 0.97);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.25);
+}
 .sp-detail-actions {
-  position: sticky;
-  bottom: 0;
-  margin: auto -16px 0;
-  padding: 14px 16px 16px;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  /* Careful footer treatment: solid glass base (not just a fade) with a
-     hairline top border + soft upward shadow so the bar reads as a real
-     pinned toolbar and scrolled content never bleeds through it. The base
-     is near-opaque, so no backdrop blur is needed (nothing to blur). */
-  background: linear-gradient(to top, rgba(11, 15, 26, 0.98) 40%, rgba(11, 15, 26, 0.94) 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.25);
-  z-index: 10;
 }
 
 .sp-detail-actions .sp-btn {
@@ -1318,15 +1408,157 @@
   margin-right: 2px;
 }
 
+/* ── VISUAL VIEW (photo-first browse cards) ────────────────────── */
+#gc-view-visual {
+  padding: 0 20px 16px;
+}
+#gc-view-visual[hidden] { display: none; }
+.vis-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 14px;
+}
+.vis-toolbar-title {
+  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px;
+  letter-spacing: -0.2px; color: var(--text-primary, #f8fafc);
+  display: flex; align-items: center; gap: 6px;
+}
+.vis-mode-toggle {
+  display: inline-flex; gap: 3px; padding: 3px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.1));
+  border-radius: 10px;
+}
+.vis-mode-toggle button {
+  border: none; background: transparent; color: var(--text-secondary, #94a3b8);
+  font: 700 10px/1 'Inter', sans-serif; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+  transition: all 0.15s ease; margin: 0; width: auto;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.vis-mode-toggle button:hover { color: var(--text-primary, #f8fafc); }
+.vis-mode-toggle button.active { background: color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent); color: #fff; }
+
+.vis-section {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--text-secondary, #94a3b8); margin: 18px 0 12px;
+}
+.vis-section:first-child { margin-top: 0; }
+.vis-section::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent); }
+.vis-section-count {
+  font-family: 'Outfit', sans-serif; font-size: 9.5px; font-weight: 800;
+  color: var(--accent, #06b6d4); background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+  border-radius: 999px; padding: 2px 8px;
+}
+
+.vis-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;
+}
+.vis-card {
+  position: relative; border-radius: 16px; overflow: hidden;
+  background: var(--surface, #111827);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  aspect-ratio: 3 / 4;
+  display: flex; flex-direction: column;
+  box-shadow: var(--shadow-card, 0 8px 32px rgba(0,0,0,0.3));
+}
+.vis-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(6,182,212,0.2), 0 0 24px color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+}
+
+.vis-photo {
+  flex: 1; min-height: 0; position: relative;
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+}
+.vis-photo::after {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, rgba(11,15,26,0.05) 40%, rgba(11,15,26,0.88) 100%);
+}
+.vis-photo-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  display: block; margin: 0 !important; padding: 0 !important;
+}
+.vis-photo--fallback {
+  display: flex; align-items: center; justify-content: center;
+}
+.vis-fallback-emoji {
+  font-size: 58px; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.5));
+  opacity: 0.92; transform: translateY(-6%); position: relative; z-index: 1;
+}
+
+.vis-chip-row {
+  position: absolute; top: 10px; left: 10px; right: 10px;
+  display: flex; justify-content: space-between; align-items: center;
+  z-index: 2; pointer-events: none;
+}
+.vis-type-chip {
+  font-size: 9px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(8px);
+}
+.vis-type-chip--base { color: #67e8f9; background: rgba(6,182,212,0.28); border: 1px solid rgba(6,182,212,0.5); }
+.vis-type-chip--worn { color: #d8b4fe; background: rgba(167,139,250,0.28); border: 1px solid rgba(167,139,250,0.5); }
+.vis-type-chip--cons { color: #fde68a; background: rgba(245,158,11,0.28); border: 1px solid rgba(245,158,11,0.5); }
+.vis-wt-chip {
+  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 10.5px;
+  color: #fff; background: rgba(11,15,26,0.72); border: 1px solid rgba(255,255,255,0.14);
+  padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(8px);
+}
+
+.vis-body {
+  position: relative; z-index: 2; margin-top: auto; padding: 12px 14px 14px;
+}
+.vis-name {
+  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14.5px; line-height: 1.2;
+  letter-spacing: -0.2px; color: var(--text-primary, #f8fafc);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vis-meta {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 6px; font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+}
+.vis-sub { font-weight: 600; color: #b7c3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vis-sub::before { content: '▸ '; color: var(--accent, #06b6d4); opacity: 0.8; }
+.vis-dot { opacity: 0.4; }
+.vis-brand { color: var(--text-tertiary, #64748b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Carousel tracks (visual sub-mode) */
+.carousel-wrap { position: relative; }
+.carousel-track {
+  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 4px 2px 14px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent;
+}
+.carousel-track::-webkit-scrollbar { height: 6px; }
+.carousel-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 999px; }
+.carousel-track .vis-card { flex: 0 0 220px; scroll-snap-align: start; }
+.carousel-arrow {
+  position: absolute; top: 42%; transform: translateY(-50%);
+  width: 36px; height: 36px; border-radius: 999px; z-index: 4;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(11,15,26,0.85); backdrop-filter: blur(10px);
+  color: #fff; font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s ease; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  margin: 0; width: 36px; padding: 0;
+}
+.carousel-arrow:hover { background: color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent); border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent); }
+.carousel-arrow--prev { left: -10px; }
+.carousel-arrow--next { right: -10px; }
+
 /* ── RESPONSIVE ─────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .gc-analytics { grid-template-columns: 1fr; }
   .gc-hero { flex-wrap: wrap; padding: 12px 14px; gap: 12px; }
   .gc-hero-actions { width: 100%; justify-content: flex-end; }
   .gc-grid { grid-template-columns: 1fr 1fr; }
+  .vis-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 400px) {
   .gc-grid { grid-template-columns: 1fr; }
+  .vis-grid { grid-template-columns: 1fr; }
+  .vis-toolbar { flex-direction: column; align-items: flex-start; }
 }
 
 /* ── ANIMATIONS ─────────────────────────────────────────────────── */

@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gear Edit Dialog — v2 Mockup</title>
+  <style>
+    :root {
+      --bg-deep: #0b0f14;
+      --bg-card: #11161d;
+      --bg-surface: #161b24;
+      --bg-elevated: #1c232e;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #06b6d4;
+      --accent-green: #10b981;
+      --accent-purple: #a78bfa;
+      --warning: #fbbf24;
+      --critical: #ef4444;
+      --shadow-elevated: 0 20px 60px rgba(0, 0, 0, 0.65);
+      --radius: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: Inter, system-ui, sans-serif;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    /* ── Modal shell ─────────────────────────────────────────── */
+    .modal-overlay {
+      width: 100%;
+      max-width: 820px;
+      background: linear-gradient(160deg, var(--bg-card), var(--bg-deep));
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      box-shadow: var(--shadow-elevated);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .modal-title .icon { font-size: 18px; }
+    .modal-header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 34px; height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    /* ── Sections ────────────────────────────────────────────── */
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .section-hint {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    /* ── Form controls ───────────────────────────────────────── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .input {
+      height: 44px;
+      padding: 0 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+      background: rgba(0, 0, 0, 0.55);
+    }
+    textarea.input {
+      height: auto;
+      min-height: 44px;
+      max-height: 120px;
+      padding: 10px 14px;
+      line-height: 1.5;
+      resize: none;
+    }
+
+    /* ── Name row ────────────────────────────────────────────── */
+    .name-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .avatar {
+      width: 44px; height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.15s ease;
+    }
+    .avatar:hover {
+      border-color: var(--accent-purple);
+      background: rgba(167, 139, 250, 0.08);
+    }
+    .avatar img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .name-row .input { flex: 1; }
+
+    .auto-fill-btn {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.14), rgba(139, 92, 246, 0.12));
+      color: var(--accent-purple);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .auto-fill-btn:hover {
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.2));
+      border-color: rgba(167, 139, 250, 0.6);
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.2);
+    }
+
+    /* ── Category pills ──────────────────────────────────────── */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .pill:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .pill.active {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.22);
+    }
+
+    .sub-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+      padding-left: 2px;
+      align-items: center;
+    }
+    .sub-row-header {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .sub-pill {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sub-pill:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+    }
+    .sub-pill.active {
+      background: rgba(6, 182, 212, 0.12);
+      border-color: rgba(6, 182, 212, 0.35);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ── Specs row (weight · brand · link) ───────────────────── */
+    .specs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .specs-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Inline weight control */
+    .weight-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .weight-input {
+      width: 72px;
+      height: 36px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      text-align: center;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .weight-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+    }
+    .weight-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      outline: none;
+    }
+    .weight-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.35);
+    }
+    .weight-display {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 48px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Link input */
+    .link-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .link-row .input { flex: 1; }
+    .link-visit {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--accent-green);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .link-visit:hover {
+      background: rgba(16, 185, 129, 0.2);
+    }
+
+    /* ── Weight type segmented control ───────────────────────── */
+    .seg-group {
+      display: flex;
+      gap: 6px;
+    }
+    .seg-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+    }
+    .seg-btn.active {
+      background: rgba(6, 182, 212, 0.14);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ── Photo strip ─────────────────────────────────────────── */
+    .photo-strip {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .photo-preview {
+      width: 52px; height: 52px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .photo-preview img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .photo-fields {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .photo-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .photo-actions .input { flex: 1; }
+    .upload-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .upload-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+
+    /* ── Optional drawer ─────────────────────────────────────── */
+    .drawer-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drawer-toggle:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+    .drawer-toggle .badges {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      color: var(--text-primary);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .drawer {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .drawer.open { display: flex; }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .clear-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .clear-btn:hover {
+      border-color: var(--critical);
+      color: var(--critical);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    /* Tags */
+    .tag-box {
+      min-height: 44px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      color: var(--accent-purple);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tag-remove {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+      transition: all 0.12s ease;
+    }
+    .tag-remove:hover {
+      background: rgba(239, 68, 68, 0.18);
+      color: var(--critical);
+    }
+    .tag-input {
+      flex: 1;
+      min-width: 100px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      padding: 4px;
+    }
+    .tag-input::placeholder { color: var(--text-muted); }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 22px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+    .footer-status {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .footer-actions { display: flex; gap: 10px; }
+    .btn {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--text-primary);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #0891b2);
+      border: none;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(6, 182, 212, 0.38);
+    }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* ── Temp / Activity pills ────────────────────────────────── */
+    .temp-pill {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .temp-pill:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+    .temp-pill.active {
+      font-weight: 700;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.12);
+    }
+    .temp-pill[data-temp="any"].active,
+    .temp-pill[data-act="any"].active {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: var(--text-primary);
+      font-weight: 800;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+    }
+    .temp-pill[data-temp="range_gt18"] { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--warning); }
+    .temp-pill[data-temp="range15_18"] { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--warning); }
+    .temp-pill[data-temp="range12_15"] { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--accent-green); }
+    .temp-pill[data-temp="range8_12"] { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent); }
+    .temp-pill[data-temp="range5_8"] { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.35); color: var(--accent); }
+    .temp-pill[data-temp="range2_5"] { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple); }
+    .temp-pill[data-temp="range0_2"] { background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple); }
+    .temp-pill[data-temp="range_lt0"] { background: rgba(139,92,246,0.2); border-color: rgba(139,92,246,0.45); color: var(--accent-purple); }
+
+    /* ── Misc ────────────────────────────────────────────────── */
+    .error-msg {
+      font-size: 10.5px;
+      color: var(--critical);
+      margin-top: 2px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="modal-overlay">
+    <div class="modal-header">
+      <div class="modal-title">
+        <span class="icon">✨</span>
+        <span>Create New Gear Item</span>
+      </div>
+      <div class="modal-header-actions">
+        <button class="icon-btn" title="Toggle fullscreen">⛶</button>
+        <button class="icon-btn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <form id="gear-form" onsubmit="event.preventDefault();">
+      <div class="modal-body">
+
+        <!-- Section 1: Core Identity -->
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">Core Identity</span>
+            <span class="section-hint">Required fields</span>
+          </div>
+
+          <div class="name-row">
+            <button type="button" class="avatar" title="Attach photo">📷</button>
+            <input type="text" class="input" id="name" placeholder="Item name — e.g. Therm-a-Rest NeoAir XLite NXT" required />
+            <button type="button" class="auto-fill-btn" title="Auto-detect specs from name">
+              <span>🪄</span> Auto-Fill
+            </button>
+          </div>
+          <div class="error-msg" id="name-error">Item name is required.</div>
+
+          <div class="field">
+            <span class="field-label">Categories · select all that apply</span>
+            <div class="pill-row" id="cat-pills">
+              <button type="button" class="pill active" data-cat="Clothing 🧥">🧥 Clothing</button>
+              <button type="button" class="pill" data-cat="Companion 🐕">🐕 Companion</button>
+              <button type="button" class="pill" data-cat="Sleep 🛌">🛌 Sleep</button>
+              <button type="button" class="pill" data-cat="Shelter ⛺">⛺ Shelter</button>
+              <button type="button" class="pill" data-cat="Cook & Hydration 🍳">🍳 Cook & Hydration</button>
+              <button type="button" class="pill" data-cat="Essentials 🧭">🧭 Essentials</button>
+              <button type="button" class="pill" data-cat="Other 📦">📦 Other</button>
+            </div>
+            <div class="sub-row" id="sub-pills">
+              <span class="sub-row-header">Subcategories</span>
+              <button type="button" class="sub-pill active" data-sub="Active Layer">🏃 Active Layer</button>
+              <button type="button" class="sub-pill" data-sub="Shell">🛡️ Shell</button>
+              <button type="button" class="sub-pill" data-sub="Bottoms">👖 Bottoms</button>
+              <button type="button" class="sub-pill" data-sub="Socks">🧦 Socks</button>
+              <button type="button" class="sub-pill" data-sub="Shoes">👟 Shoes</button>
+            </div>
+          </div>
+
+          <!-- Photo: avatar click opens picker; URL + upload live here -->
+          <div class="photo-strip">
+            <div class="photo-preview" id="photo-preview" title="Click to change photo">📷</div>
+            <div class="photo-fields">
+              <div class="photo-actions">
+                <input type="url" class="input" id="photo-url" placeholder="Paste direct image URL (…jpg / …png)" />
+                <button type="button" class="upload-btn" id="upload-btn">📤 Upload</button>
+                <input type="file" id="photo-file" accept="image/*" hidden />
+              </div>
+              <span style="font-size: 10.5px; color: var(--text-muted);">Direct image URLs show inline. Google Images search pages keep the icon.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Specs -->
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">Specs</span>
+            <span class="section-hint">Weight, brand, and product link</span>
+          </div>
+
+          <div class="specs-grid">
+            <div class="field">
+              <span class="field-label">Weight</span>
+              <div class="weight-row">
+                <input type="number" class="weight-input" value="142" min="0" max="5000" />
+                <input type="range" class="weight-slider" min="0" max="1500" step="10" value="142" />
+                <span class="weight-display">142 g</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Brand</span>
+              <input type="text" class="input" list="brands" placeholder="e.g. Patagonia" value="Patagonia" />
+              <datalist id="brands">
+                <option value="Patagonia"></option>
+                <option value="Therm-a-Rest"></option>
+                <option value="Zpacks"></option>
+              </datalist>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Product Link</span>
+              <div class="link-row">
+                <input type="url" class="input" placeholder="https://store.com/product" />
+                <a href="#" class="link-visit" target="_blank" rel="noopener noreferrer">↗ Visit</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Weight Type -->
+        <div class="section">
+          <div class="field">
+            <span class="field-label">Counts As</span>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active">🎒 Base Weight</button>
+              <button type="button" class="seg-btn">👕 Worn on Body</button>
+              <button type="button" class="seg-btn">🍏 Consumed</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Drawer -->
+        <button type="button" class="drawer-toggle" id="drawer-toggle" aria-expanded="false">
+          <span>✨ Optional Specs</span>
+          <span class="badges">
+            <span class="badge">🌡️ 8–12°C</span>
+            <span class="badge">🏔️ Hiking</span>
+            <span class="badge"># ultralight</span>
+          </span>
+          <span id="drawer-arrow" style="margin-left: 8px; font-size: 10px;">▼</span>
+        </button>
+
+        <div class="drawer" id="drawer">
+          <div class="drawer-header">
+            <span class="section-title">Best Conditions</span>
+            <button type="button" class="clear-btn" id="clear-conditions">Reset to Any</button>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Best For Temp · select all that apply</span>
+            <div class="pill-row" id="temp-pills">
+              <button type="button" class="temp-pill active" data-temp="any">🌡️ ANY TEMP</button>
+              <button type="button" class="temp-pill" data-temp="range_gt18">🔥 &gt;18°C</button>
+              <button type="button" class="temp-pill" data-temp="range12_15">🍃 12–15°C</button>
+              <button type="button" class="temp-pill" data-temp="range8_12">🌤️ 8–12°C</button>
+              <button type="button" class="temp-pill" data-temp="range5_8">🥶 5–8°C</button>
+              <button type="button" class="temp-pill" data-temp="range2_5">❄️ 2–5°C</button>
+              <button type="button" class="temp-pill" data-temp="range_lt0">🏔️ &lt;0°C</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Best For Activity · select all that apply</span>
+            <div class="pill-row" id="act-pills">
+              <button type="button" class="temp-pill active" data-act="any">🌟 Any Activity</button>
+              <button type="button" class="temp-pill" data-act="hiking">🏔️ Hiking</button>
+              <button type="button" class="temp-pill" data-act="walk">🚶 Walk</button>
+              <button type="button" class="temp-pill" data-act="cycling">🚴 Cycling</button>
+              <button type="button" class="temp-pill" data-act="running">🏃 Running</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Tags</span>
+            <div class="tag-box" id="tag-box">
+              <span class="tag">
+                ultralight
+                <button type="button" class="tag-remove" aria-label="Remove tag ultralight">✕</button>
+              </span>
+              <span class="tag">
+                sleeping
+                <button type="button" class="tag-remove" aria-label="Remove tag sleeping">✕</button>
+              </span>
+              <input type="text" class="tag-input" placeholder="+ Type and press Enter" />
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Notes & Specs</span>
+            <textarea class="input" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit">R-value 4.5, includes pump sack and repair kit</textarea>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <span class="footer-status">Unsaved changes</span>
+        <div class="footer-actions">
+          <button type="button" class="btn btn-ghost">Cancel</button>
+          <button type="button" class="btn btn-primary">💾 Save Changes</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const drawerToggle = document.getElementById('drawer-toggle');
+    const drawer = document.getElementById('drawer');
+    const drawerArrow = document.getElementById('drawer-arrow');
+
+    drawerToggle.addEventListener('click', () => {
+      const isOpen = drawer.classList.toggle('open');
+      drawerArrow.textContent = isOpen ? '▲' : '▼';
+      drawerToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    document.getElementById('clear-conditions').addEventListener('click', () => {
+      document.querySelectorAll('#temp-pills .temp-pill, #act-pills .temp-pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.temp === 'any' || p.dataset.act === 'any');
+      });
+    });
+
+    document.querySelectorAll('.pill, .sub-pill, .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('seg-btn')) {
+          btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        }
+      });
+    });
+
+    document.querySelectorAll('.tag-remove').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tag = btn.closest('.tag');
+        if (tag) tag.remove();
+      });
+    });
+
+    const slider = document.querySelector('.weight-slider');
+    const weightDisplay = document.querySelector('.weight-display');
+    const weightInput = document.querySelector('.weight-input');
+    slider.addEventListener('input', () => {
+      weightDisplay.textContent = slider.value + ' g';
+      if (weightInput) weightInput.value = slider.value;
+    });
+    if (weightInput) {
+      weightInput.addEventListener('input', () => {
+        let v = parseInt(weightInput.value, 10);
+        if (isNaN(v)) v = 0;
+        v = Math.max(0, Math.min(5000, v));
+        weightDisplay.textContent = v + ' g';
+        slider.value = Math.min(v, parseInt(slider.max, 10));
+      });
+    }
+
+    // Photo upload mock: clicking Upload opens file picker; selecting a file
+    // shows a local preview in the avatar box (mirrors the real downscale flow).
+    const uploadBtn = document.getElementById('upload-btn');
+    const photoFile = document.getElementById('photo-file');
+    const photoPreview = document.getElementById('photo-preview');
+    const photoUrlInput = document.getElementById('photo-url');
+
+    if (uploadBtn && photoFile) {
+      uploadBtn.addEventListener('click', () => photoFile.click());
+      photoFile.addEventListener('change', () => {
+        const file = photoFile.files && photoFile.files[0];
+        if (!file || !/^image\//.test(file.type || '')) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (!photoPreview) return;
+          photoPreview.innerHTML = '<img src="' + reader.result + '" alt="Preview" />';
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (photoPreview && photoUrlInput) {
+      photoPreview.addEventListener('click', () => {
+        photoUrlInput.focus();
+      });
+      photoUrlInput.addEventListener('input', () => {
+        const url = photoUrlInput.value.trim();
+        if (!url || !photoPreview) return;
+        // Mock: show a small preview image for direct URLs
+        photoPreview.innerHTML = '<img src="' + url + '" alt="Preview" onerror="this.parentElement.innerHTML=\'📷\'" />';
+      });
+    }
+  </script>
+</body>
+</html>

@@ -46,8 +46,8 @@
 
   function fmtWeight(g) {
     if (typeof g !== 'number' || !isFinite(g) || g <= 0) return '0 g';
-    if (g >= 1000) return (g / 1000).toFixed(1) + ' kg';
-    return Math.round(g) + ' g';
+    if (g >= 1000) return (g / 1000).toFixed(1) + 'kg';
+    return Math.round(g) + 'g';
   }
 
   function readItems() {

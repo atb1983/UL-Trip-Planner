@@ -3281,6 +3281,26 @@ async function runTests() {
     const iOrphan = new InspectorSlot('nope');
     t.assert(iOrphan.openSubPanel('inspiration-config') === null, 'openSubPanel returns null when container missing');
 
+    // ── Head-actions regression: headerActions + ✕ close button ──
+    // The head must render the host's headerActions AND a real ✕ close
+    // button. A doubled `+` in the concatenation chain (`+       + '<button…'`)
+    // turned the close button into a UNARY PLUS on an HTML string → NaN,
+    // so the subpanel head showed "…menu</div>NaN" and there was no way to
+    // close the panel (user report).
+    const haOverlay = i.openSubPanel('inspiration-config', {
+      title: 'Gear Item', icon: '🎒',
+      headerActions: '<button type="button" class="sp-detail-more" aria-haspopup="menu">⋯</button>'
+    });
+    const headHtml = haOverlay ? haOverlay.innerHTML : '';
+    t.assert(headHtml.indexOf('insp-subpanel-head-actions') !== -1
+      && headHtml.indexOf('sp-detail-more') !== -1,
+      'head renders the host headerActions (⋯ trigger)');
+    t.assert(headHtml.indexOf('insp-subpanel-close') !== -1 && headHtml.indexOf('aria-label="Close"') !== -1,
+      'head renders a real ✕ close button after the headerActions');
+    t.assert(headHtml.indexOf('NaN') === -1,
+      'head never renders NaN (the close button is not a unary-plus accident)');
+    i.closeSubPanel();
+
     // ── Back button gating: Map ⇄ SavedRoutes only ──
     // The navigation-stack back button must appear ONLY for the Map ⇄
     // SavedRoutes drill-in flow (SavedRoutes → Map via Edit/New Route, and
@@ -3404,11 +3424,15 @@ async function runTests() {
     // P5.4-refresh: GearOptimizerPanel's navigation went through the
     // inspector sub-panel API instead of the legacy globalChangeStep global —
     // its per-layer edit surface now opens via globalEditLogicRule.
+    // P5.4-matrix (2026-08): the rules CRUD surface is retired — the panel is
+    // a full matrix derived from the Gear Closet; assigning/removing gear
+    // persists through editGearItemServer (the closet stays the source of
+    // truth) and chips open the Gear Closet editor via globalShowEditGearModal.
     for (const [name, file, globalRef, apiRef] of [
       ['LunarForecastPanel', 'LunarForecastPanel.mjs', 'LunarForecastPanel', 'globalOpenLunarForecastInline'],
       ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'globalChangeStep'],
       ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalRenderWidgetGallery'],
-      ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'globalEditLogicRule'],
+      ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'editGearItemServer'],
     ]) {
       const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');
       t.assert(!/^\s*import\s+/m.test(src), `${file} has NO import statements`);
