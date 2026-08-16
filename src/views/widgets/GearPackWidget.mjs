@@ -661,6 +661,15 @@
     var tags = (item && item.tags) || [];
     if (!Array.isArray(tags) && typeof tags === 'string') tags = tags.split(',').map(function (s) { return s.trim().toLowerCase(); });
 
+    // Ghost-packed items (a NOT-IN-CLOSET recommendation packed directly,
+    // never created in the closet) are NOT recommendations — they're
+    // placeholders. They carry no bestForTemp/Activity, so the best-for
+    // matcher would treat that as 'any' and flip them to the yellow
+    // RECOMMENDED badge the moment they're packed (user: "if something is
+    // not in closet and we pack it, don't change the badge to recommended").
+    // The row keeps its purple NOT-IN-CLOSET badge instead (see render).
+    if (item && item._ghost) return null;
+
     // Respect pre-existing tags from gear data
     if (tags.indexOf('must-pack') >= 0 || tags.indexOf('must') >= 0) return 'must';
     if (tags.indexOf('auto-recommend') >= 0 || tags.indexOf('auto') >= 0) return 'auto';
@@ -770,6 +779,30 @@
     tent:         { cls: 'tent',        label: 'Shelter · Tent',                  color: '#d8b4fe' },
     accessory:    { cls: 'accessory',   label: 'Accessory · Detail',              color: '#7dd3fc' },
     carry:        { cls: 'carry',       label: 'Pack · Carry system',             color: '#86efac' },
+    // Kit-category layers (Companion / Sleep extras / Shelter / Cook &
+    // Hydration / Essentials / Other) — the SAME layer keys the optimizer's
+    // matrix columns + kit checklists use, so the pack's recommendation rows
+    // bucket into the canonical subcategory sections and render like real
+    // pack rows (same SUGGEST catalog = one source of truth).
+    dog:          { cls: 'dog',         label: 'Dog gear · Companion',            color: '#52d399' },
+    'dog-sleep':  { cls: 'dog-sleep',   label: 'Dog sleep · Companion',           color: '#52d399' },
+    top:          { cls: 'top',         label: 'Sleep top · Warmth',              color: '#fdba74' },
+    tarp:         { cls: 'tarp',        label: 'Shelter · Tarp',                  color: '#d8b4fe' },
+    bivy:         { cls: 'bivy',        label: 'Shelter · Bivy',                  color: '#d8b4fe' },
+    ground:       { cls: 'ground',      label: 'Shelter · Groundsheet',           color: '#d8b4fe' },
+    foot:         { cls: 'foot',        label: 'Shelter · Footprint',             color: '#d8b4fe' },
+    stakes:       { cls: 'stakes',      label: 'Shelter · Stakes',                color: '#d8b4fe' },
+    stove:        { cls: 'stove',       label: 'Cook · Stove',                    color: '#f472b6' },
+    cookware:     { cls: 'cookware',    label: 'Cook · Cookware',                 color: '#f472b6' },
+    filter:       { cls: 'filter',      label: 'Cook · Filter',                   color: '#f472b6' },
+    bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
+    food:         { cls: 'food',        label: 'Cook · Food',                     color: '#f472b6' },
+    nav:          { cls: 'nav',         label: 'Essentials · Navigation',         color: '#f59e0b' },
+    first:        { cls: 'first',       label: 'Essentials · First aid',          color: '#f59e0b' },
+    light:        { cls: 'light',       label: 'Essentials · Headlamp',           color: '#f59e0b' },
+    repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
+    sun:          { cls: 'sun',         label: 'Essentials · Sun protection',     color: '#f59e0b' },
+    other:        { cls: 'other',       label: 'Other · Kit',                     color: '#94a3b8' }
   };
 
   function _layer(item) {
@@ -784,7 +817,29 @@
     if (name.indexOf('sock') >= 0) return LAYERS.socks;
     if (name.indexOf('shoe') >= 0 || name.indexOf('boot') >= 0 || name.indexOf('microspik') >= 0) return LAYERS.shoes;
     if (name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) return LAYERS.gloves;
-    if (name.indexOf('stake') >= 0 || name.indexOf('groundsheet') >= 0 || name.indexOf('polycro') >= 0) return LAYERS.accessory;
+    if (name.indexOf('stake') >= 0) return LAYERS.stakes;
+    if (name.indexOf('groundsheet') >= 0 || name.indexOf('ground sheet') >= 0 || name.indexOf('polycro') >= 0) return LAYERS.ground;
+    // Kit-category classification (Companion / Shelter / Cook & Hydration /
+    // Essentials / Other): same name→layer mapping the optimizer's kit
+    // checklists use, so owned kit items bucket into the canonical
+    // subcategory sections like the recommendations do.
+    if (name.indexOf('tarp') >= 0) return LAYERS.tarp;
+    if (name.indexOf('bivy') >= 0 || name.indexOf('bivouac') >= 0) return LAYERS.bivy;
+    if (name.indexOf('footprint') >= 0 || name.indexOf('foot print') >= 0) return LAYERS.foot;
+    if (name.indexOf('stove') >= 0 || name.indexOf('gas mix') >= 0 || name.indexOf('canister') >= 0) return LAYERS.stove;
+    if (name.indexOf('pot') >= 0 || name.indexOf('pan') >= 0 || name.indexOf('cookware') >= 0 || name.indexOf('utensil') >= 0 || name.indexOf('spork') >= 0) return LAYERS.cookware;
+    if (name.indexOf('filter') >= 0 || name.indexOf('purif') >= 0) return LAYERS.filter;
+    if (name.indexOf('bottle') >= 0 || name.indexOf('bladder') >= 0 || name.indexOf('reservoir') >= 0 || name.indexOf('dromedary') >= 0) return LAYERS.bottle;
+    if (name.indexOf('meal') >= 0 || name.indexOf('food') >= 0 || name.indexOf('snack') >= 0 || name.indexOf('trail mix') >= 0) return LAYERS.food;
+    if (name.indexOf('map') >= 0 || name.indexOf('compass') >= 0 || name.indexOf('gps') >= 0 || name.indexOf('navigation') >= 0) return LAYERS.nav;
+    if (name.indexOf('first aid') >= 0 || name.indexOf('fak') >= 0 || name.indexOf('medic') >= 0) return LAYERS.first;
+    if (name.indexOf('headlamp') >= 0 || name.indexOf('flashlight') >= 0 || name.indexOf('lamp') >= 0) return LAYERS.light;
+    if (name.indexOf('repair') >= 0 || name.indexOf('tape') >= 0 || name.indexOf('patch') >= 0 || name.indexOf('tweezer') >= 0) return LAYERS.repair;
+    if (name.indexOf('sunscreen') >= 0 || name.indexOf('sunglasses') >= 0 || name.indexOf('sun screen') >= 0) return LAYERS.sun;
+    if (name.indexOf('dog') >= 0) {
+      if (name.indexOf('sleep') >= 0 || name.indexOf('bed') >= 0 || name.indexOf('blanket') >= 0 || name.indexOf('pad') >= 0) return LAYERS['dog-sleep'];
+      return LAYERS.dog;
+    }
     if (name.indexOf('pack') >= 0 || name.indexOf('backpack') >= 0) return LAYERS.carry;
     return LAYERS.accessory;
   }
@@ -796,7 +851,12 @@
   // neither grams nor worn/carry).
   var TYPICAL_LAYER_WEIGHTS = {
     active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
-    insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60
+    insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
+    // Kit-category layers (typical grams for NOT-IN-CLOSET recommendations).
+    'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
+    ground: 120, foot: 150, stakes: 60, stove: 200, cookware: 130,
+    filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
+    light: 60, repair: 45, sun: 50, other: 100
   };
   var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, socks: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
 
@@ -835,6 +895,29 @@
     if (cls === 'pad') return lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0;
     if (cls === 'bag') return lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0;
     if (cls === 'tent') return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+    // Kit-category layers (Companion / Shelter extras / Cook & Hydration /
+    // Essentials / Other) — same name matching as _layer, so an owned stove
+    // satisfies the stove recommendation, an owned dog harness satisfies dog
+    // gear, etc. (one source of truth with the recommendation classifier).
+    if (cls === 'top') return lyr.cls === 'top' || nm.indexOf('sleep top') >= 0 || nm.indexOf('sleep tee') >= 0 || nm.indexOf('sleep shirt') >= 0;
+    if (cls === 'tarp') return lyr.cls === 'tarp' || nm.indexOf('tarp') >= 0;
+    if (cls === 'bivy') return lyr.cls === 'bivy' || nm.indexOf('bivy') >= 0 || nm.indexOf('bivouac') >= 0;
+    if (cls === 'ground') return lyr.cls === 'ground' || nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 || nm.indexOf('polycro') >= 0;
+    if (cls === 'foot') return lyr.cls === 'foot' || nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0;
+    if (cls === 'stakes') return lyr.cls === 'stakes' || nm.indexOf('stake') >= 0;
+    if (cls === 'stove') return lyr.cls === 'stove' || nm.indexOf('stove') >= 0 || nm.indexOf('gas mix') >= 0 || nm.indexOf('canister') >= 0;
+    if (cls === 'cookware') return lyr.cls === 'cookware' || nm.indexOf('pot') >= 0 || nm.indexOf('pan') >= 0 || nm.indexOf('cookware') >= 0 || nm.indexOf('utensil') >= 0 || nm.indexOf('spork') >= 0;
+    if (cls === 'filter') return lyr.cls === 'filter' || nm.indexOf('filter') >= 0 || nm.indexOf('purif') >= 0;
+    if (cls === 'bottle') return lyr.cls === 'bottle' || nm.indexOf('bottle') >= 0 || nm.indexOf('bladder') >= 0 || nm.indexOf('reservoir') >= 0 || nm.indexOf('dromedary') >= 0;
+    if (cls === 'food') return lyr.cls === 'food' || nm.indexOf('meal') >= 0 || nm.indexOf('food') >= 0 || nm.indexOf('snack') >= 0 || nm.indexOf('trail mix') >= 0;
+    if (cls === 'nav') return lyr.cls === 'nav' || nm.indexOf('map') >= 0 || nm.indexOf('compass') >= 0 || nm.indexOf('gps') >= 0 || nm.indexOf('navigation') >= 0;
+    if (cls === 'first') return lyr.cls === 'first' || nm.indexOf('first aid') >= 0 || nm.indexOf('fak') >= 0 || nm.indexOf('medic') >= 0;
+    if (cls === 'light') return lyr.cls === 'light' || nm.indexOf('headlamp') >= 0 || nm.indexOf('flashlight') >= 0 || nm.indexOf('lamp') >= 0;
+    if (cls === 'repair') return lyr.cls === 'repair' || nm.indexOf('repair') >= 0 || nm.indexOf('tape') >= 0 || nm.indexOf('patch') >= 0 || nm.indexOf('tweezer') >= 0;
+    if (cls === 'sun') return lyr.cls === 'sun' || nm.indexOf('sunscreen') >= 0 || nm.indexOf('sunglasses') >= 0 || nm.indexOf('sun screen') >= 0;
+    if (cls === 'dog') return lyr.cls === 'dog' || nm.indexOf('dog') >= 0;
+    if (cls === 'dog-sleep') return lyr.cls === 'dog-sleep' || (nm.indexOf('dog') >= 0 && (nm.indexOf('sleep') >= 0 || nm.indexOf('bed') >= 0 || nm.indexOf('blanket') >= 0 || nm.indexOf('pad') >= 0));
+    if (cls === 'other') return lyr.cls === 'other';
     // Headwear classification is band-aware (see the band param doc above).
     // A sun cap is NOT a warm beanie — see the 'Sun hat does NOT satisfy the
     // beanie recommendation' test — so sub-freezing stays strict, but a warm
@@ -890,7 +973,14 @@
     active: 'Active Layer', insulation: 'Camp Layer', static: 'Camp Layer', shell: 'Shell',
     bottom: 'Bottoms', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves',
     acc: 'Accessories', accessory: 'Accessories',
-    pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy'
+    pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy',
+    // Kit-category layers → canonical subcategory sections (Companion /
+    // Sleep extras / Shelter / Cook & Hydration / Essentials).
+    'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
+    ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes',
+    stove: 'Stove', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
+    nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    other: 'Other'
   };
 
   // Canonical subcategory a row belongs to, or null when it matches none of
@@ -1212,6 +1302,42 @@
   // Whether the user HAS a layer stays name-based
   // (`_layer`/`_satisfiesLayer`): name matching is how we recognize items
   // that were never subcategorized, so it lives here, not in GearKit.
+
+  // SUGGEST catalog layer keys → pack LAYERS entries (the same layer
+  // vocabulary the optimizer's matrix columns + kit checklists use). One
+  // source of truth: the pack's recommendation rows render with the same
+  // layers the optimizer shows, so they bucket into the same subcategory
+  // sections.
+  var SUG_LAYER_MAP = {
+    active: LAYERS.active, static: LAYERS.insulation, shell: LAYERS.shell,
+    bottom: LAYERS.bottom, socks: LAYERS.socks, shoes: LAYERS.shoes,
+    gloves: LAYERS.gloves, acc: LAYERS.accessory,
+    pad: LAYERS.pad, bag: LAYERS.bag, top: LAYERS.top,
+    tent: LAYERS.tent, tarp: LAYERS.tarp, bivy: LAYERS.bivy,
+    ground: LAYERS.ground, foot: LAYERS.foot, stakes: LAYERS.stakes,
+    stove: LAYERS.stove, cookware: LAYERS.cookware, filter: LAYERS.filter,
+    bottle: LAYERS.bottle, food: LAYERS.food,
+    nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
+    repair: LAYERS.repair, sun: LAYERS.sun,
+    dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
+    Other: LAYERS.other
+  };
+
+  // Human reason for a kit-category recommendation row (the badge tooltip /
+  // detail meta). Stays pack-specific copy; the NAME/icon/weight come from
+  // the shared SUGGEST catalog.
+  function _kitRecReason(catKey, layerKey, pick, wxCtx) {
+    var map = {
+      'Companion': 'Companion Essential · Recommended gear for your dog',
+      'Sleep': 'Overnight Essential · Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--'),
+      'Shelter': 'Overnight Essential · Wind, condensation & weather protection',
+      'Cook & Hydration': 'Kit Essential · Cooking & hydration for the trip',
+      'Essentials': 'Safety Essential · Basic safety & comfort kit',
+      'Other': 'Recommended Kit · Useful item for the trip'
+    };
+    return map[catKey] || 'Recommended · ' + (pick.name || 'Kit item');
+  }
+
   function _detectMissingMandatory(allItems, wxCtx, draft) {
     var hasActive = false;
     var hasBottom = false;
@@ -1222,12 +1348,6 @@
     var hasAcc = false;     // any headwear incl. sun cap/buff — counts when milder
     var hasInsulation = false;
     var hasShell = false;
-    var hasPad = false;
-    var hasBag = false;
-    var hasTent = false;
-
-    var hasSleepContext = false;
-    var hasShelterContext = false;
 
     for (var i = 0; i < allItems.length; i++) {
       var it = allItems[i];
@@ -1245,11 +1365,6 @@
       if (warmHat) hasWarmHat = true;
       if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
       if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
-      if (lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0) { hasPad = true; hasSleepContext = true; }
-      if (lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0) { hasBag = true; hasSleepContext = true; }
-      if (lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0) { hasTent = true; hasShelterContext = true; }
-      if (nm.indexOf('sleep') >= 0) hasSleepContext = true;
-      if (nm.indexOf('shelter') >= 0) hasShelterContext = true;
     }
 
     var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
@@ -1490,56 +1605,66 @@
           : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
     pushIfMissing('acc', accRow);
 
-    // ── 🛌 SLEEP SYSTEM CATEGORY (If overnight/sleep gear present) ──────
-    // Pad + bag are the shared Sleep base (required at every band); the tent
-    // comes from the Shelter anyOf group (tent/tarp/bivy). Gated exactly as
-    // before — only when the trip is overnight AND sleep/shelter context is
-    // actually present.
-    // Missing pad/bag/tent rows stay overnight-gated even though the
-    // categories themselves always render (see _isCategoryAllowed).
-    if (_isOvernightTrip(draft) && (hasSleepContext || hasShelterContext)) {
-      var needPad = true;
-      var needBag = true;
-      var needTent = true;
-      if (gk && typeof gk.requiredLayers === 'function') {
-        var sleepSpec = gk.requiredLayers('Sleep', 'gt18');
-        needPad = sleepSpec.req.indexOf('pad') !== -1;
-        needBag = sleepSpec.req.indexOf('bag') !== -1;
-        var shelterSpec = gk.requiredLayers('Shelter', 'gt18');
-        needTent = !!(shelterSpec.anyOf && shelterSpec.anyOf[0] && shelterSpec.anyOf[0].indexOf('tent') !== -1);
-      }
-      if (needPad && !hasPad) {
-        missing.push({
-          _name: 'Insulated Sleeping Pad',
-          name: 'Insulated Sleeping Pad',
-          category: 'Sleep',
-          _reason: 'Thermal Safety · Ground R-value insulation (ground draws 80% body heat)',
-          _isMissing: true,
-          _thumb: '🛌',
-          _layer: LAYERS.pad
-        });
-      }
-      if (needBag && !hasBag) {
-        missing.push({
-          _name: 'Sleeping Bag / Down Quilt',
-          name: 'Sleeping Bag / Down Quilt',
-          category: 'Sleep',
-          _reason: 'Overnight Essential · Thermal sleep envelope for ' + (wxCtx.nightTemp || '--'),
-          _isMissing: true,
-          _thumb: '🛌',
-          _layer: LAYERS.bag
-        });
-      }
-      if (needTent && !hasTent) {
-        missing.push({
-          _name: 'Ultralight Shelter / Tent / Tarp',
-          name: 'Ultralight Shelter / Tent / Tarp',
-          category: 'Sleep',
-          _reason: 'Overnight Essential · Wind, condensation & weather protection',
-          _isMissing: true,
-          _thumb: '⛺',
-          _layer: LAYERS.tent
-        });
+    // ── NON-CLOTHING CATEGORIES: SAME SUGGEST catalog as the optimizer ──
+    // Companion, Sleep, Shelter, Cook & Hydration, Essentials and Other all
+    // fetch their gap-fill recommendations from the SAME GearKit suggestFor
+    // call the optimizer's matrix cells + kit checklists make (user: "we
+    // need to have 1 source of truth! if it's shown in 1 place it needs to
+    // be shown here at the gear pack too"). One row per suggestion layer the
+    // user doesn't already own, named + weighed from the shared catalog.
+    // Sleep + Shelter stay overnight-gated (a day trip genuinely doesn't
+    // need a tent); Companion / Cook & Hydration / Essentials / Other show
+    // like the optimizer's always-on kit checklists. The old hardcoded
+    // pad/bag/tent literals are gone — the catalog names win.
+    if (gk && typeof gk.suggestFor === 'function') {
+      var kitAct = sugAct; // already normalized (hiking fallback)
+      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempHigh != null ? tempHigh : (tempLow != null ? tempLow : 18)) : 'range5_8');
+      var kitPlan = [
+        { cat: 'Companion', overnight: false },
+        { cat: 'Sleep', overnight: true },
+        { cat: 'Shelter', overnight: true },
+        { cat: 'Cook & Hydration', overnight: false },
+        { cat: 'Essentials', overnight: false },
+        { cat: 'Other', overnight: false }
+      ];
+      for (var kci = 0; kci < kitPlan.length; kci++) {
+        var kc = kitPlan[kci];
+        if (kc.overnight && !_isOvernightTrip(draft)) continue;
+        var kSugs = gk.suggestFor(kc.cat, kitBand, kitAct) || [];
+        if (!kSugs.length) continue;
+        // Dedupe by layer — prefer `must` (e.g. two dog entries both match
+        // a warm band; the essential one wins). One recommendation row per
+        // layer keeps the pack list scannable (the optimizer's matrix can
+        // stack chips in one cell; the pack shows one row per slot).
+        var bestByLayer = {};
+        for (var ksj = 0; ksj < kSugs.length; ksj++) {
+          var ks = kSugs[ksj];
+          if (!ks || !ks.layer) continue;
+          var cur = bestByLayer[ks.layer];
+          if (!cur || (ks.must && !cur.must)) bestByLayer[ks.layer] = ks;
+        }
+        for (var kl in bestByLayer) {
+          if (!Object.prototype.hasOwnProperty.call(bestByLayer, kl)) continue;
+          var pick = bestByLayer[kl];
+          var layerObj = SUG_LAYER_MAP[kl] || LAYERS.accessory;
+          // Already covered by a trip/closet item for this layer? (The
+          // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
+          // keep their own base checks below where relevant.)
+          var covered = false;
+          for (var cov = 0; cov < allItems.length; cov++) {
+            if (allItems[cov] && _satisfiesLayer(allItems[cov], layerObj.cls, rank)) { covered = true; break; }
+          }
+          if (covered) continue;
+          missing.push({
+            _name: pick.name,
+            name: pick.name,
+            category: kc.cat,
+            _reason: _kitRecReason(kc.cat, kl, pick, wxCtx),
+            _isMissing: true,
+            _thumb: pick.icon || '📦',
+            _layer: layerObj
+          });
+        }
       }
     }
 
@@ -1928,7 +2053,13 @@
         // badge + its row tint are suppressed there.
         var badgeHtml = '';
         var tierCls = '';
-        if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; MUST</span>'; tierCls = ' gp-item-must'; }
+        // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the
+        // purple NOT-IN-CLOSET badge + tint — the item is still not in the
+        // closet, and packing it must NOT flip it to RECOMMENDED (user: "if
+        // something is not in closet and we pack it, don't change the badge
+        // to recommended"). The badge tooltip repeats the reason.
+        if (g._ghost) { badgeHtml = '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real.">NOT IN CLOSET</span>'; tierCls = ' gp-item-missing'; }
+        else if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; MUST</span>'; tierCls = ' gp-item-must'; }
         else if (g._badge === 'auto' && !isManual) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
         var thumb = _thumb(g);
         var lyr = _layer(g);
@@ -2072,6 +2203,13 @@
       '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
       '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Quick add from gear closet\u2026" autocomplete="off" aria-label="Quick add from gear closet" />' +
       '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
+      // Panel shortcuts (user request): one icon opens the full Gear Closet
+      // panel, the other the full Gear Optimizer matrix. They reuse the same
+      // data-gp-action seams as the strategy menu rows, so the delegated
+      // card handler (and the direct sideBtns wiring at mount) opens the
+      // panels without any new plumbing.
+      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet">&#128718;</button>' +
+      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix">&#9881;&#65039;</button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
@@ -3491,10 +3629,6 @@
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
-          // Attribution line: the pack is the Gear Optimizer filtered by the
-          // trip's weather/activity — say so under the title so users know
-          // where the recommendations come from (user request).
-          '<span class="gp-title-sub gp-powered">&#9881;&#65039; powered by Gear Optimizer</span>' +
         '</div>' +
         '<div class="gp-main-actions">' +
           // Canonical 🎭 DEMO badge — top-right of the widget, next to the
@@ -4708,14 +4842,8 @@
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
-      '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; } ' +
+      '.gp-main-left { display:flex; align-items:center; gap:8px; min-width:0; } ' +
       '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
-      // Attribution line under the title ('powered by Gear Optimizer' — the
-      // pack is the optimizer filtered by the trip's weather + activity).
-      // Width-auto/margin-0/white-space:nowrap neutralize the legacy unscoped
-      // button/span leaks so the tiny line stays beside the title, and the
-      // slate color keeps it secondary to the Outfit title above.
-      '.gp-title-sub.gp-powered { font-size:8px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:var(--text-tertiary,#64748b); white-space:nowrap; width:auto; margin:0; display:inline-flex; align-items:center; gap:4px; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also
       // sets margin-left:auto — neutralize it in this header scope, or the
@@ -4790,7 +4918,12 @@
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
       '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
-      '.gp-quick-add-bar { position:relative; margin-bottom:14px; } ' +
+      // The bar is a flex row: the canonical input grows (flex:1), then the
+      // clear pill + the two panel-shortcut icons sit on the right. The
+      // width:100% on the canonical class is neutralized with flex:1/min-width
+      // so the icons never wrap under the input.
+      '.gp-quick-add-bar { position:relative; margin-bottom:14px; display:flex; align-items:center; gap:6px; } ' +
+      '.gp-quick-add-bar .search-input-canonical { margin:0; flex:1; min-width:0; width:auto; } ' +
       '.gp-qa-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:0.7; flex-shrink:0; color:var(--accent,#06b6d4); line-height:1; pointer-events:none; } ' +
       // The quick-add input IS the canonical search input
       // (.search-input-canonical from _shared-ui.css), so it matches every
@@ -4807,8 +4940,17 @@
       // Clear button follows the canonical pill (mockup .qa-clear): subtle
       // surface bg, hover lift, absolutely positioned over the input's right
       // padding. Shown only while there is a search term (hidden attr).
-      '.gp-qa-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); width:auto; margin:0; background:rgba(255,255,255,0.06); border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
+      // Clear pill: no longer absolutely over the input — it's a flex item
+      // between the input and the panel icons (right edge). Keeps its hidden
+      // toggle (only while typing) and the small pill surface.
+      '.gp-qa-clear { position:static; transform:none; width:auto; margin:0; background:rgba(255,255,255,0.06); border:none; color:var(--text-tertiary,#64748b); cursor:pointer; font-size:10px; font-weight:800; padding:2px 8px; border-radius:6px; font-family:inherit; } ' +
       '.gp-qa-clear:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); } ' +
+      // Panel-shortcut icons (🧰 Gear Closet / ⚙️ Gear Optimizer): compact
+      // square buttons matching the canonical search-input chrome, with the
+      // same legacy-leak neutralizers as the other gp buttons (width:auto +
+      // margin:0 vs the unscoped `button { width:100%; margin-top:25px }`).
+      '.gp-qa-panel { width:auto; margin:0; flex:0 0 auto; display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary,#64748b); cursor:pointer; font-size:14px; line-height:1; transition:all 0.12s; font-family:inherit; } ' +
+      '.gp-qa-panel:hover { color:var(--text-primary,#f8fafc); border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.12); } ' +
       '.gp-qa-results { position:absolute; top:calc(100% + 4px); left:0; right:0; background:#0f172a; border:1px solid rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); padding:6px; display:flex; flex-direction:column; gap:4px; z-index:40; box-shadow:0 12px 28px rgba(0,0,0,0.5); max-height:220px; overflow-y:auto; } ' +
       // display:flex above would override the `hidden` attribute (author CSS
       // beats the UA [hidden] rule), leaving a permanently visible blank box
@@ -4847,7 +4989,7 @@
       // Inside the unified banner the advisory is a plain text row (the
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
-      '.gp-wx-manual-cta { margin-top:5px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-wx-manual-cta { margin-top:5px; padding-bottom:6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
       // the legacy unscoped `button { width:100%; margin-top:25px }` from
       // _forms.css — otherwise the two mode buttons stretch full-width and get

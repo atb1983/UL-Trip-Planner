@@ -5024,6 +5024,132 @@ async function runTests() {
     }
   });
 
+  await tester.group('GearOptimizerPanel: recommended mode fills Companion matrix + kit checklists (Shelter / Cook / Essentials / Other)', async (t) => {
+    // User report: "we need to show (if recommended mode) recommended gear
+    // for the companion, shelter, cook, essentials and others — we are not
+    // filling in those tables." The shared SUGGEST catalog now ships
+    // gap-fill entries for every non-Clothing category, so the Companion
+    // temperature matrix (dog / dog-sleep columns) and the kit checklists
+    // (Shelter / Cook / Essentials / Other) fill in recommended mode.
+    const emptyLs = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const emptyBase = {
+      localStorage: emptyLs(),
+      cachedGearItems: [],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    };
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const toRecommended = (slot) => {
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
+    };
+    const chipText = (el) => {
+      let s = el.textContent || '';
+      (el.children || []).forEach((c) => { s += ' ' + chipText(c); });
+      return s;
+    };
+    const sugNames = (slot) => {
+      const out = [];
+      const chips = slot.querySelectorAll('[data-chip-sug]');
+      for (const c of chips) out.push(chipText(c).trim());
+      return out.join(' | ');
+    };
+
+    // 1. Companion renders the temperature matrix (dog + dog-sleep columns)
+    //    and fills with suggestions in recommended mode.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-gop-cat="Companion"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Companion"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      t.assert(names.indexOf('Dog Booties') !== -1 && names.indexOf('Dog Fleece Jacket') !== -1,
+        'Companion cold suggests dog gear (got: ' + names + ')');
+      t.assert(names.indexOf('Dog Sleeping Pad') !== -1 || names.indexOf('Dog Blanket') !== -1,
+        'Companion suggests dog-sleep gear too (got: ' + names + ')');
+    }
+
+    // 2. Shelter kit checklist fills every column (tent / tarp / bivy /
+    //    ground / footprint / stakes).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-gop-cat="Shelter"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Shelter"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      for (const layer of ['UL Trekking Pole Tent', 'Flat Tarp', 'Bivy Sack', 'Groundsheet', 'Tent Footprint', 'Titanium Stakes']) {
+        t.assert(names.indexOf(layer) !== -1, 'Shelter kit suggests ' + layer + ' (got: ' + names + ')');
+      }
+    }
+
+    // 3. Cook & Hydration kit checklist fills stove / cookware / filter /
+    //    bottle / food. (Pre-seed td_gop_cat — the mock DOM stores the
+    //    rail's escaped '&amp;' literally, so clicking the rail would set
+    //    _activeCat to the escaped string.)
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
+        localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Cook & Hydration' }[k] || null), setItem() {}, removeItem() {} },
+      }));
+      const slot = mount(win);
+      toRecommended(slot);
+      const names = sugNames(slot);
+      for (const layer of ['UL Canister Stove', 'UL Cook Pot + Pan', 'Water Filter', 'Collapsible Bottle', 'Freeze-Dried Meal']) {
+        t.assert(names.indexOf(layer) !== -1, 'Cook kit suggests ' + layer + ' (got: ' + names + ')');
+      }
+    }
+
+    // 4. Essentials kit checklist fills nav / first / light / repair / sun.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-gop-cat="Essentials"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Essentials"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      // The mock keeps escaped entities in text (Map &amp; Compass).
+      for (const layer of ['Map &amp; Compass', 'First Aid Kit', 'Headlamp', 'Repair Kit / Tape', 'Sunscreen']) {
+        t.assert(names.indexOf(layer) !== -1, 'Essentials kit suggests ' + layer + ' (got: ' + names + ')');
+      }
+    }
+
+    // 5. Other kit checklist fills its generic picks.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-gop-cat="Other"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Other"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      t.assert(names.indexOf('Multi-tool') !== -1 && names.indexOf('Pack Liner') !== -1,
+        'Other kit suggests generic picks (got: ' + names + ')');
+    }
+
+    // 6. Sleep matrix: a pad + bag at EVERY band (pad + bag are base
+    //    required per LAYER_SETS) and sleep clothing (top/bottom) — cold
+    //    merino set, warm light tee + shorts (user: "for the sleep we also
+    //    need to recommend some clothing and a pad if applicable").
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-gop-cat="Sleep"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Sleep"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      t.assert(names.indexOf('Xtherm Pad') !== -1 && names.indexOf('Light Sleeping Pad') !== -1,
+        'Sleep suggests a pad at BOTH cold and warm bands (got: ' + names + ')');
+      t.assert(names.indexOf('Down Quilt') !== -1 && names.indexOf('Summer Quilt') !== -1,
+        'Sleep suggests a quilt at cold AND warm bands (got: ' + names + ')');
+      t.assert(names.indexOf('Merino Sleep Top') !== -1 && names.indexOf('Light Sleep Tee') !== -1,
+        'Sleep suggests sleep tops across bands (got: ' + names + ')');
+      t.assert(names.indexOf('Sleep Leggings') !== -1 || names.indexOf('Sleep Shorts') !== -1,
+        'Sleep suggests sleep bottoms (got: ' + names + ')');
+    }
+  });
+
   await tester.group('GearOptimizerPanel: v3 simulator, pack summary, auto-opt & quick filters', async (t) => {
     const V3_ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },

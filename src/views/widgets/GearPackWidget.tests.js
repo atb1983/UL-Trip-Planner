@@ -61,6 +61,22 @@ const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8
 const GID_DIR = path.join(__dirname, '..', '..', 'components');
 const gidSrc = fs.readFileSync(path.join(GID_DIR, 'GearItemDetail.mjs'), 'utf8');
 
+/** Returns the HTML of one category group (`data-gp-cat="X"`) from a
+ *  rendered widget string. Group HTML is a flat sequence of `<div
+ *  class="gp-group" data-gp-cat=...>` blocks (no nested gp-group), so a
+ *  slice from the group's open tag to the next group's open tag (or end) is
+ *  exact. Used to scope assertions to a single category now that kit
+ *  categories legitimately carry their own recommendations. */
+function groupHtml(html, cat) {
+  const marker = 'data-gp-cat="' + cat + '"';
+  const at = html.indexOf(marker);
+  if (at === -1) return '';
+  const start = html.lastIndexOf('<div class="gp-group"', at);
+  if (start === -1) return '';
+  const next = html.indexOf('<div class="gp-group"', start + 1);
+  return html.slice(start, next === -1 ? html.length : next);
+}
+
 /** Slot mock: captures innerHTML + the single card click handler. The real
  *  widget queries `.at-card` for wiring and fires one delegated handler. */
 function buildMockSlot() {
@@ -269,8 +285,6 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     t.assert(slot._innerHTML.indexOf('Gear Pack') !== -1,
       'renders card title');
-    t.assert(slot._innerHTML.indexOf('powered by Gear Optimizer') !== -1 && slot._innerHTML.indexOf('gp-powered') !== -1,
-      'title carries the powered-by-Gear-Optimizer attribution line');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
       'renders forecast pills strip');
   });
@@ -320,8 +334,8 @@ async function runTests() {
       'rainy sky grades blue with the 🌧 icon');
     t.assert(html.indexOf('gp-fc-ico') !== -1,
       'every pill renders an icon row');
-    t.assert(html.indexOf('Max Temp') !== -1 && html.indexOf('Min Temp') !== -1 && html.indexOf('Wind') !== -1 && html.indexOf('Precip') !== -1 && html.indexOf('Sky') !== -1,
-      'all five pill labels render');
+    t.assert(html.indexOf('Max Temp') !== -1 && html.indexOf('Min Temp') !== -1 && html.indexOf('Wind') !== -1 && html.indexOf('Precip') !== -1 && html.indexOf('Sky') === -1,
+      'the four remaining pill labels render; the Sky pill is REMOVED (user request)');
 
     // Neutral tier: calm wind (10 km/h), dry (10%), cloudy → NO severity
     // grade on those pills (no inline color / tint), while the temp pills
@@ -682,8 +696,16 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbWithFullCloset.sandbox);
     const slot2 = buildMockSlot();
     sbWithFullCloset.sandbox.window.mountGearPackWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('NOT IN CLOSET') === -1,
-      'does NOT show missing badges when user has all essential clothing in closet');
+    const cloth2 = groupHtml(slot2._innerHTML, 'Clothing');
+    t.assert(cloth2.indexOf('NOT IN CLOSET') === -1,
+      'does NOT show missing badges in the CLOTHING group when user has all essential clothing');
+    // Kit categories (Cook & Hydration / Essentials / Companion / Other are
+    // not overnight-gated) still recommend their gear from the SAME SUGGEST
+    // catalog the optimizer uses — the user owns no kit gear, so those rows
+    // legitimately keep their purple NOT IN CLOSET badge (parity contract).
+    t.assert(slot2._innerHTML.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
+      && slot2._innerHTML.indexOf('data-gp-missing="First Aid Kit"') !== -1,
+      'kit categories still recommend their gear (optimizer parity)');
   });
 
   await tester.group('Manual mode hides NOT-IN-CLOSET / recommended rows (optimizer parity)', (t) => {
@@ -1161,8 +1183,9 @@ async function runTests() {
       'owned t-shirt appears as a real pack row (closet union)');
     t.assert(html.indexOf('data-gp-missing="Merino Base Layer"') === -1,
       'no duplicate baselayer recommendation when the user owns a suitable top');
-    t.assert(html.indexOf('NOT IN CLOSET') === -1,
-      'no false NOT IN CLOSET claim when the user owns suitable clothing');
+    const clothHtml = groupHtml(html, 'Clothing');
+    t.assert(clothHtml.indexOf('NOT IN CLOSET') === -1,
+      'no false NOT IN CLOSET claim in the CLOTHING group when the user owns suitable clothing');
     t.assert(html.indexOf('data-gp-cb=""') !== -1,
       'real rows use the uniform pack checkbox (data-gp-cb)');
     t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') === -1,
@@ -1368,6 +1391,30 @@ async function runTests() {
       'reloaded ghost row renders packed');
     t.assert(slot._innerHTML.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
       'reloaded ghost no longer shows its NOT IN CLOSET rec row');
+
+    // 1b. Ghost badge contract (user): packing a NOT-IN-CLOSET item must NOT
+    //     flip its badge to RECOMMENDED. With trip weather context the ghost
+    //     carries no bestForTemp/Activity, so the best-for matcher would
+    //     match 'any' and tag it auto — the row must keep the purple
+    //     NOT IN CLOSET badge instead.
+    const sbWx = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 12, tempLow: 4 }),
+        'td_gear_checklist': JSON.stringify({ 'Merino Base Layer': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Merino Base Layer': { cat: 'Clothing', wt: 150, layer: 'active' } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
+    const slotWx = buildMockSlot();
+    sbWx.sandbox.window.mountGearPackWidget(slotWx);
+    const wxHtml = slotWx._innerHTML;
+    t.assert(wxHtml.indexOf('data-gp-item="Merino Base Layer"') !== -1,
+      'weather-context ghost renders as a real packed row');
+    t.assert(wxHtml.indexOf('gp-badge-rec') === -1 && wxHtml.indexOf('RECOMMENDED') === -1,
+      'packed NOT-IN-CLOSET ghost does NOT get the RECOMMENDED badge (weather context)');
+    t.assert(wxHtml.indexOf('gp-badge-missing') !== -1 && wxHtml.indexOf('NOT IN CLOSET') !== -1,
+      'packed NOT-IN-CLOSET ghost keeps the purple NOT IN CLOSET badge');
 
     // 2. + Add to Closet (inside a missing row) must STILL open the create
     //    dialog, not be hijacked by the row-level data-gp-pack-missing attr.
@@ -1921,6 +1968,9 @@ async function runTests() {
     // 2. Quick add search bar renders
     t.assert(slot._innerHTML.indexOf('gp-quick-add-bar') !== -1, 'renders quick add search bar');
     t.assert(slot._innerHTML.indexOf('gp-qa-input') !== -1, 'renders quick add input field');
+    t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
+      'quick-add bar ships the Gear Closet + Gear Optimizer panel shortcut icons');
 
     // 3. Overnight categories render
     t.assert(slot._innerHTML.indexOf('Sleep') !== -1, 'renders Sleep group on overnight trips');
