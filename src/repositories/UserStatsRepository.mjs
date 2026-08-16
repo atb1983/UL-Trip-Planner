@@ -281,7 +281,20 @@
   function get() {
     if (typeof window === 'undefined') return Object.assign({}, ZERO_STATS);
 
-    // 1. Cached aggregate.
+    // 1. Direct synchronous read from in-memory repo if available
+    try {
+      var repo = window.TripLogsRepository || (typeof globalThis !== 'undefined' && globalThis.TripLogsRepository);
+      if (repo && typeof repo.getAll === 'function') {
+        var logs = repo.getAll();
+        if (Array.isArray(logs) && logs.length > 0) {
+          var directStats = computeFromLogs(logs);
+          _cache(directStats);
+          return directStats;
+        }
+      }
+    } catch (_) {}
+
+    // 2. Cached aggregate.
     try {
       var cached = window.localStorage && window.localStorage.getItem(CACHE_KEY);
       if (cached) {
@@ -293,25 +306,27 @@
       }
     } catch (_) { /* fall through */ }
 
-    // 2. Offline fallback — compute from in-memory/localStorage arrays.
+    // 3. Offline fallback — compute from in-memory/localStorage arrays.
     var fromArrays = _aggregateFromArrays();
-    if (fromArrays && fromArrays.tripsCount > 0) return fromArrays;
+    if (fromArrays && fromArrays.tripsCount > 0) {
+      _cache(fromArrays);
+      return fromArrays;
+    }
 
-    // 3. Zeros.
+    // 4. Zeros.
     return Object.assign({}, ZERO_STATS);
   }
 
   /**
-   * Attempt to aggregate from localStorage trip arrays (td_trips / td_trip_logs).
-   * Mirrors the existing globalGetDashboardHeroStats fallback but returns the
-   * full UserStatsRepository shape.
+   * Attempt to aggregate from localStorage trip arrays.
+   * Checks primary trip history keys (trip_dialed_pastLogs_cache, mission_history_logs, td_trips, td_trip_logs).
    */
   function _aggregateFromArrays() {
     if (typeof window === 'undefined' || !window.localStorage) return null;
+    var keys = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
     try {
-      for (var ki = 0; ki < 2; ki++) {
-        var key = ki === 0 ? 'td_trips' : 'td_trip_logs';
-        var raw = window.localStorage.getItem(key);
+      for (var ki = 0; ki < keys.length; ki++) {
+        var raw = window.localStorage.getItem(keys[ki]);
         if (raw) {
           var parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
