@@ -156,6 +156,39 @@ async function runTests() {
     t.assert(html.indexOf('0/1') !== -1, 'Cook shows 0 of 1 packed');
   });
 
+  await tester.group('nothing packed → chips warn in amber (sync with the confirm CTA warn-empty)', (t) => {
+    // Gear present but NOTHING packed → the SAME warning state as the Gear
+    // Pack's confirm bar (gp-confirm-wrap.warn-empty): 0/n chips turn amber
+    // and the card carries the gc-warn state.
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+          { name: 'Stove', category: 'Cook', weight: 300, weightType: 'carry' },
+        ],
+      },
+      storage: {}, // nothing packed
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('gc-warn') !== -1, 'card carries the gc-warn state');
+    t.assert(html.indexOf('gc-count-chip warn') !== -1 && html.indexOf('0/1') !== -1,
+      '0/n chips warn in amber when nothing is packed');
+
+    // Contrast: a packed item drops the warning.
+    const sb2 = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearCategoryWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gc-warn') === -1 && slot2._innerHTML.indexOf('warn') === -1,
+      'packed item → no amber warning chips');
+  });
+
   await tester.group('mount is a no-crash empty state without gear data', (t) => {
     const sb = buildSandbox();
     let threw = false;
