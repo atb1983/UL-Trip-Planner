@@ -3430,7 +3430,7 @@ async function runTests() {
     // truth) and chips open the Gear Closet editor via globalShowEditGearModal.
     for (const [name, file, globalRef, apiRef] of [
       ['LunarForecastPanel', 'LunarForecastPanel.mjs', 'LunarForecastPanel', 'globalOpenLunarForecastInline'],
-      ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'globalChangeStep'],
+      ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'openSubPanel'],
       ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalRenderWidgetGallery'],
       ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'editGearItemServer'],
     ]) {

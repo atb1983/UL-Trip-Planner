@@ -168,7 +168,115 @@ function globalFireCompletionSequence() {
     resultView.style.filter = 'brightness(1.5) saturate(1.3)';
     setTimeout(() => resultView.style.filter = '', 300);
   }
+
+  // 3. Achievements / Level-up Progression Overlay
+  try {
+    globalShowAchievementProgressionOverlay();
+  } catch (_) {}
 }
 window.globalFireCompletionSequence = globalFireCompletionSequence;
+
+/**
+ * Displays a leveling up / achievement progression card overlay after a trip is saved.
+ */
+function globalShowAchievementProgressionOverlay() {
+  try {
+    if (typeof window.globalIsPluginActive === 'function' && !window.globalIsPluginActive('achievements')) {
+      return;
+    }
+    // Refresh stats & achievements
+    if (window.AchievementRepository && typeof window.AchievementRepository.refresh === 'function') {
+      window.AchievementRepository.refresh();
+    }
+    if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
+      window.UserStatsRepository.refresh();
+    }
+
+    var stats = (window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function')
+      ? window.UserStatsRepository.get()
+      : { level: 'Scout', tripsCount: 1, totalDistance: 0 };
+    var badges = (window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function')
+      ? window.AchievementRepository.getAll()
+      : [];
+
+    var earnedCount = badges.filter(function (b) { return b && b.earned; }).length;
+    var totalCount = badges.length || 18;
+    var level = stats.level || 'Scout';
+
+    // Remove any existing overlay
+    var existing = document.getElementById('td-achievement-overlay');
+    if (existing) existing.remove();
+
+    var overlay = document.createElement('div');
+    overlay.id = 'td-achievement-overlay';
+    overlay.className = 'td-ach-overlay';
+    overlay.innerHTML = `
+      <div class="td-ach-overlay-backdrop"></div>
+      <div class="td-ach-overlay-card">
+        <div class="td-ach-overlay-sparkles">✨ 🏆 ✨</div>
+        <div class="td-ach-overlay-tier-badge">${level.toUpperCase()} LEVEL</div>
+        <div class="td-ach-overlay-title">Adventure Dialed & Logged!</div>
+        <div class="td-ach-overlay-sub">Your lifetime trail stats & achievements have leveled up.</div>
+        
+        <div class="td-ach-overlay-matrix">
+          <div class="td-ach-mat-tile">
+            <span class="td-ach-mat-num">${stats.tripsCount || 1}</span>
+            <span class="td-ach-mat-lbl">Trips Logged</span>
+          </div>
+          <div class="td-ach-mat-tile">
+            <span class="td-ach-mat-num">${stats.totalDistance || 0} km</span>
+            <span class="td-ach-mat-lbl">Total Trail</span>
+          </div>
+          <div class="td-ach-mat-tile">
+            <span class="td-ach-mat-num">${earnedCount} / ${totalCount}</span>
+            <span class="td-ach-mat-lbl">Badges Unlocked</span>
+          </div>
+        </div>
+
+        <div class="td-ach-overlay-actions">
+          <button type="button" class="td-ach-btn-primary" id="td-ach-open-panel-btn">View Achievements →</button>
+          <button type="button" class="td-ach-btn-ghost" id="td-ach-close-btn">Close</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    // Refresh topbar user pill with new level badge
+    try {
+      var topbarUser = document.querySelector('#shell-topbar .topbar-user-pill');
+      if (topbarUser && typeof window.globalUpdateUserAvatar === 'function') {
+        window.globalUpdateUserAvatar();
+      }
+    } catch (_) {}
+
+    var closeBtn = overlay.querySelector('#td-ach-close-btn');
+    var openPanelBtn = overlay.querySelector('#td-ach-open-panel-btn');
+    var backdrop = overlay.querySelector('.td-ach-overlay-backdrop');
+
+    function closeOverlay() {
+      overlay.classList.add('fade-out');
+      setTimeout(function () { overlay.remove(); }, 250);
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', closeOverlay);
+    if (backdrop) backdrop.addEventListener('click', closeOverlay);
+    if (openPanelBtn) {
+      openPanelBtn.addEventListener('click', function () {
+        closeOverlay();
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('achievements');
+        }
+      });
+    }
+
+    setTimeout(function () {
+      if (document.getElementById('td-achievement-overlay') === overlay) {
+        closeOverlay();
+      }
+    }, 7000);
+  } catch (_) {}
+}
+window.globalShowAchievementProgressionOverlay = globalShowAchievementProgressionOverlay;
 
 </script>

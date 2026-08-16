@@ -5057,6 +5057,9 @@ function globalFinishMission() {
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('\u2705 Trip complete', 'Great adventure! Your trip summary is ready below.'); } catch (_) {}
     }
+    if (typeof window.globalShowAchievementProgressionOverlay === 'function') {
+      try { window.globalShowAchievementProgressionOverlay(); } catch (_) {}
+    }
   }
 }
 

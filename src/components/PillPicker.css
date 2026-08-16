@@ -1,0 +1,257 @@
+/**
+ * PillPicker.css — Canonical styles for Interactive Pill Button & Dropdown Pickers.
+ * =================================================================================
+ * Dark-mode first, glassmorphism tokens, and micro-animations matching the
+ * Trip Dialed design system.
+ */
+
+.td-pill-picker-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.td-pill-btn {
+  background: var(--bg-surface, #0e1420);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  border-radius: var(--radius-pill, 9999px);
+  padding: 6px 13px;
+  font-family: var(--font, 'Inter', system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+  outline: none;
+}
+
+.td-pill-btn:hover {
+  border-color: var(--accent, #22d3ee);
+  color: var(--text-primary, #f8fafc);
+  background: var(--accent-soft, rgba(34, 211, 238, 0.12));
+}
+
+.td-pill-btn.active,
+.td-pill-btn[aria-expanded="true"] {
+  border-color: var(--accent, #22d3ee);
+  background: var(--accent-soft, rgba(34, 211, 238, 0.14));
+  color: var(--accent, #22d3ee);
+  box-shadow: 0 0 14px var(--accent-glow, rgba(34, 211, 238, 0.25));
+}
+
+.td-pill-ico {
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.td-pill-lbl {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--text-muted, #64748b);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.td-pill-val {
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.td-pill-btn.active .td-pill-val {
+  color: var(--accent, #22d3ee);
+}
+
+.td-pill-caret {
+  font-size: 9px;
+  color: var(--text-muted, #64748b);
+  margin-left: 2px;
+  transition: transform 0.18s ease;
+}
+
+.td-pill-btn.active .td-pill-caret {
+  transform: rotate(180deg);
+}
+
+/* Floating Popover */
+.td-pill-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 600;
+  width: 290px;
+  background: var(--bg-elevated, #1b263b);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  border-radius: var(--radius-lg, 14px);
+  padding: 14px;
+  box-shadow: var(--shadow-lg, 0 20px 50px rgba(0, 0, 0, 0.6)), 0 0 30px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(20px);
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  animation: tdPillPopIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.td-pill-popover.td-open {
+  display: flex;
+}
+
+@keyframes tdPillPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.td-pill-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted, #64748b);
+}
+
+.td-pill-slider-display {
+  font-family: var(--font-display, 'Outfit', 'Inter', sans-serif);
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--accent, #22d3ee);
+}
+
+/* Slider Style */
+.td-pill-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.td-pill-slider-bound {
+  font-size: 11px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  color: var(--text-muted, #64748b);
+}
+
+.td-pill-slider-input {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-pill, 9999px);
+  background: #334155;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.td-pill-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent, #22d3ee);
+  cursor: pointer;
+  box-shadow: 0 0 10px var(--accent-glow, rgba(34, 211, 238, 0.6));
+}
+
+.td-pill-presets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  padding-top: 10px;
+}
+
+.td-pill-preset-btn {
+  background: var(--bg-surface, #0e1420);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: var(--radius-sm, 6px);
+  padding: 5px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+
+.td-pill-preset-btn:hover {
+  border-color: var(--accent, #22d3ee);
+  color: var(--accent, #22d3ee);
+  background: var(--accent-soft, rgba(34, 211, 238, 0.1));
+}
+
+/* Options Card List */
+.td-pill-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.td-pill-opt-card {
+  background: var(--bg-surface, #0e1420);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: var(--radius-md, 10px);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: var(--text-primary, #f8fafc);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.td-pill-opt-card:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--bg-card-hover, #182337);
+}
+
+.td-pill-opt-card.active {
+  border-color: var(--accent, #22d3ee);
+  background: var(--accent-soft, rgba(34, 211, 238, 0.14));
+  color: var(--accent, #22d3ee);
+}
+
+.td-pill-opt-ico {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.td-pill-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.td-pill-opt-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.td-pill-opt-desc {
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  margin-top: 1px;
+}
+
+.td-pill-opt-card.active .td-pill-opt-desc {
+  color: rgba(34, 211, 238, 0.75);
+}
+
+.td-pill-opt-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill, 9999px);
+  background: rgba(255, 255, 255, 0.08);
+}
