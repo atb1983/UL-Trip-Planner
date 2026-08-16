@@ -117,7 +117,20 @@ function run() {
     assert.equal(det.detect('Osprey Exos 58 Backpack').subCategory, '', 'backpack has no Essentials sub');
   }
 
-  console.log('gear-detection.tests.js: 51 assertions passed');
+  // ── 7. Best-For Temp & Activity auto-inference ───────────────────────
+  {
+    assert.equal(det.detect('Patagonia Down Jacket').bestForTemp, 'range_lt0;range0_2', 'down jacket → freezing bands');
+    assert.equal(det.detect('Outdoor Research Sun Hoodie').bestForTemp, 'range12_15;range15_18;range_gt18', 'sun hoodie → warm bands');
+    assert.equal(det.detect('Patagonia R1 Grid Fleece').bestForTemp, 'range2_5;range5_8;range8_12', 'fleece → mid-range bands');
+    assert.equal(det.detect('Enlightened Equipment 30F Sleeping Bag').bestForTemp, 'range0_2;range2_5;range5_8;range8_12', 'sleeping bag → 3-season bands');
+    assert.equal(det.detect('Hoka Speedgoat Trail Running Shoes').bestForActivity, 'running;hiking;walk', 'trail running shoes → running/hiking');
+    assert.equal(det.detect('Rapha Cycling Jersey').bestForActivity, 'cycling', 'cycling jersey → cycling');
+    assert.equal(det.detect('Black Diamond Trekking Poles').bestForActivity, 'hiking;walk', 'trekking poles → hiking/walk');
+    assert.equal(det.detect('Petzl Climbing Helmet').bestForActivity, 'climbing;hiking', 'climbing helmet → climbing/hiking');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').bestForActivity, 'any', 'water filter → any activity');
+  }
+
+  console.log('gear-detection.tests.js: 60 assertions passed');
 }
 
 if (require.main === module) run();

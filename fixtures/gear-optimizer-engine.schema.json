@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/gear-optimizer-engine.schema.json",
+  "title": "Gear Optimizer Recommendation Engine & Weather Triggers Schema",
+  "type": "object",
+  "required": [
+    "_meta",
+    "temperatureBands",
+    "activities",
+    "coverageModel",
+    "layerClassifier",
+    "weatherTriggers",
+    "rules",
+    "fallbackGapFillCatalog",
+    "weightEstimates"
+  ],
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "required": ["name", "description", "schemaVersion", "consumedBy"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "schemaVersion": { "type": "string" },
+        "consumedBy": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "temperatureBands": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["key", "label", "icon", "color", "tone", "description"],
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "minTempC": { "type": ["number", "null"] },
+          "maxTempC": { "type": ["number", "null"] },
+          "icon": { "type": "string" },
+          "color": { "type": "string" },
+          "tone": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "activities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "icon", "cssClass", "aliases"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "icon": { "type": "string" },
+          "cssClass": { "type": "string" },
+          "aliases": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "coverageModel": {
+      "type": "object"
+    },
+    "layerClassifier": {
+      "type": "object"
+    },
+    "weatherTriggers": {
+      "type": "object",
+      "required": ["thresholds", "keywords", "recommendations"]
+    },
+    "rules": {
+      "type": "object",
+      "required": ["clothingAndActivities", "sleepSystem"]
+    },
+    "fallbackGapFillCatalog": {
+      "type": "object"
+    },
+    "weightEstimates": {
+      "type": "object"
+    }
+  }
+}

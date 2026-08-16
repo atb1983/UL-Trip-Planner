@@ -2830,6 +2830,9 @@
     '}',
     '.gconfirm-title { margin: 0 0 10px 0; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 0.2px; color: #fff; }',
     '.gconfirm-message { margin: 0 0 18px 0; text-align: center; font-size: 13px; line-height: 1.55; color: #cdd6f4; }',
+    // Highlighted phrases inside an opt-in rich message (messageHtml) pick up
+    // the dialog's theme color — e.g. "Gear Closet" in the remove confirm.
+    '.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }',
     '.gconfirm-items { margin: 0 0 18px 0; max-height: 130px; overflow-y: auto; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 10px; }',
     '.gconfirm-item { font-size: 12px; color: #fff; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: center; gap: 6px; }',
     '.gconfirm-item:last-child { border-bottom: none; }',
@@ -2925,14 +2928,14 @@
       let opts;
       if (typeof titleOrOpts === 'object' && titleOrOpts !== null) {
         opts = Object.assign({
-          title: 'Confirm?', message: '',
+          title: 'Confirm?', message: '', messageHtml: '',
           confirmLabel: 'Confirm', cancelLabel: 'Cancel',
           onConfirm: null, iconHtml: null, confirmBtnBg: null, type: null,
           items: null, doc: null
         }, titleOrOpts);
       } else {
         opts = {
-          title: titleOrOpts, message: body,
+          title: titleOrOpts, message: body, messageHtml: '',
           confirmLabel: confirmText, cancelLabel: cancelText,
           onConfirm: onConfirmCallbackName,
           iconHtml: iconHtml, confirmBtnBg: confirmBtnBg,
@@ -3020,7 +3023,10 @@
       card.innerHTML =
         '<div class="gconfirm-icon" aria-hidden="true">' + effectiveIcon + '</div>' +
         '<h3 class="gconfirm-title" id="gconfirm-title">' + escStr(o.title) + '</h3>' +
-        '<p class="gconfirm-message" id="gconfirm-msg">' + escStr(o.message) + '</p>' +
+        // messageHtml is the OPT-IN rich-message path (caller-supplied trusted
+        // markup, same contract as iconHtml). Plain `message` stays escaped —
+        // never interpolate user-controlled values into messageHtml.
+        '<p class="gconfirm-message" id="gconfirm-msg">' + (o.messageHtml || escStr(o.message)) + '</p>' +
         itemsHtml +
         '<div class="gconfirm-actions">' +
           '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>' +

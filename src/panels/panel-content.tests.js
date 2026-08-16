@@ -182,7 +182,19 @@ function createMockElement(tagName) {
       const tagRegex = /<(\/?)([a-z][a-z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
       const stack = [this];
       let match;
+      let lastIdx = 0;
       while ((match = tagRegex.exec(this._innerHTML)) !== null) {
+        // Capture inline text between tags into the current stack top so
+        // parsed leaf elements report their text like real DOM nodes
+        // (gauge values, badges, item names — asserted by v3 tests).
+        if (match.index > lastIdx && stack.length) {
+          const rawTxt = this._innerHTML.slice(lastIdx, match.index).trim();
+          if (rawTxt) {
+            const topEl = stack[stack.length - 1];
+            topEl._textContent = (topEl._textContent || '') + rawTxt;
+          }
+        }
+        lastIdx = match.index + match[0].length;
         const isClosing = match[1] === '/';
         const childTag = match[2].toLowerCase();
         const childAttrs = match[3] || '';
@@ -341,6 +353,13 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     localStorage: mock.window.localStorage,
   };
   vm.createContext(sandbox);
+  // Inject the canonical GearKit bridge (src/services/GearKit.mjs) whenever
+  // the loaded module consumes it — mirrors the production shell module-block
+  // side-effect import, so `window.GearKit` resolves to the REAL vocabulary.
+  if (src.indexOf('window.GearKit') !== -1) {
+    const gearKitSrc = fs.readFileSync(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
+    vm.runInContext(stripEsm(gearKitSrc), sandbox, { filename: 'GearKit.mjs' });
+  }
   // Preload shared components the panel composes (same sandbox window).
   (preloadFiles || []).forEach((rel) => {
     const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
@@ -4053,6 +4072,21 @@ async function runTests() {
   // spreads across the matching axis); assign / swap / edit / remove persist
   // through editGearItemServer / deleteGearItemServer.
   await tester.group('GearOptimizerPanel: Gear Matrix v2 (closet-driven, no rules)', async (t) => {
+    // Static CSS contract — the swap overlay ships in the DOM with `hidden`
+    // from mount; `.gop-swap-overlay` sets display:flex which would override
+    // the UA's [hidden]{display:none}, so the modal used to render PERMANENTLY
+    // over every view (condensed included). The [hidden] re-assert is the
+    // same convention every other gop-* overlay follows.
+    {
+      const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+      t.assert(gopCss.indexOf('.gop-swap-overlay[hidden]') !== -1
+        && /\s*display:\s*none/.test(gopCss.slice(gopCss.indexOf('.gop-swap-overlay[hidden]'))),
+        'swap overlay re-asserts display:none for [hidden] (permanent-modal bug guard)');
+      t.assert(gopCss.indexOf('.gop-anatomy-modal-overlay[hidden]') !== -1
+        && gopCss.indexOf('.gop-overflow-popover[hidden]') !== -1
+        && gopCss.indexOf('.gop-filter-menu[hidden]') !== -1,
+        'other gop-* overlays keep their own [hidden] rules');
+    }
     const CLOSET_ITEMS = [
       { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
       { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
@@ -4116,6 +4150,27 @@ async function runTests() {
         'exactly the 6 non-wildcard chips have a ✕ (got ' + (html.match(/data-m-x=/g) || []).length + ')');
     }
 
+    // 2b. Required-slot gap highlight: with Show Gaps ON, cells for
+    //     essential (required) layers with no gear get the gold
+    //     cell-req-missing-slot treatment (matches the --partial row-state
+    //     palette); turning Show Gaps OFF removes the highlight entirely.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const html = win.GearOptimizerPanel.getContent({});
+      const gold = (html.match(/cell-req-missing-slot/g) || []).length;
+      t.assert(gold > 0,
+        'Show Gaps on highlights required-but-empty cells gold (got ' + gold + ')');
+      t.assert(html.indexOf('gop-cell-empty cell-req-missing-slot"') !== -1
+        && html.indexOf('title="Required layer — no gear assigned"') !== -1,
+        'gold cells stay empty-slot cells and carry an explanatory title');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_gaps': '0' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('cell-req-missing-slot') === -1 && html.indexOf('req-missing') === -1,
+        'Show Gaps off removes the gold highlight AND the ⚠️ REQ missing badge');
+    }
+
     // 3. Multi-value bestForTemp/bestForActivity expand into every combo.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
@@ -4154,14 +4209,31 @@ async function runTests() {
       sug.dispatchEvent(evt('click', { target: sug }));
       t.assert(captured.length === 1 && captured[0].category === 'Clothing',
         'picking a suggestion opens the Add Gear dialog prefilled with the category (got ' + JSON.stringify(captured[0]) + ')');
+      // The picker also offers ➕ Create new item… — it opens the Add Gear
+      // dialog prefilled with the CELL context: category + temperature band +
+      // activity + the layer column (e.g. Socks).
+      const add2 = slot.querySelector('[data-m-add]');
+      add2.dispatchEvent(evt('click', { target: add2 }));
+      const picker2 = slot.querySelector('.gop-matrix-picker');
+      const create = picker2.querySelector('[data-m-create]');
+      t.assert(create !== null, 'picker offers Create new item…');
+      create.dispatchEvent(evt('click', { target: create }));
+      t.assert(captured.length === 2 && captured[1].category === 'Clothing'
+        && /^range_/.test(captured[1].bestForTemp || '') && !!captured[1].bestForActivity
+        && !!captured[1].subcategory,
+        'Create prefills category + temperature + activity + layer (got ' + JSON.stringify(captured[1]) + ')');
     }
 
     // 6. Chip hover/click popover: opening a chip shows the GearPack-style
-    //    actions; Edit → Save persists the name/weight via editGearItemServer.
+    //    actions; Edit opens the full Gear Item dialog in EDIT mode (the same
+    //    modal as Create New Gear Item — raw item, no _forceCreate) and the
+    //    save callback refreshes the matrix.
     {
-      const calls = [];
+      const opened = [];
+      let saveCb = null;
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
-        API: { rpc: (m, n, p) => { calls.push({ m, n, p }); return Promise.resolve({}); } },
+        globalShowEditGearModal: (item, cb) => { opened.push(item); saveCb = cb; },
+        API: { rpc: () => Promise.resolve({}) },
       }));
       const slot = createMockElement('div');
       win.GearOptimizerPanel.mount(slot, {});
@@ -4173,15 +4245,11 @@ async function runTests() {
       const edit = pop.querySelector('[data-pop-action="edit"]');
       t.assert(edit !== null, 'popover ships the Edit action');
       edit.dispatchEvent(evt('click', { target: edit }));
-      const nameInput = pop.querySelector('#gop-mcp-edit-name');
-      t.assert(nameInput !== null, 'edit mode renders the name field');
-      nameInput.value = 'Puffy Vest';
-      const save = pop.querySelector('[data-pop-action="save"]');
-      save.dispatchEvent(evt('click', { target: save }));
-      const call = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Puffy Jacket');
-      t.assert(call !== undefined, 'saving the edit persists through editGearItemServer');
-      t.assert(call && call.p.name === 'Puffy Vest',
-        'rename is persisted (got ' + (call && call.p.name) + ')');
+      t.assert(opened.length === 1, 'Edit opens the gear item dialog');
+      t.assert(opened[0] && opened[0].name === 'Puffy Jacket' && !opened[0]._forceCreate,
+        'dialog receives the full closet item in edit mode (no _forceCreate)');
+      t.assert(!pop.classList.contains('gop-open'), 'popover closes when the dialog opens');
+      t.assert(typeof saveCb === 'function', 'save callback wired for post-save refresh');
     }
 
     // 7. Chip ✕ removes the item from the closet (single source of truth):
@@ -4200,19 +4268,28 @@ async function runTests() {
       x.dispatchEvent(evt('click', { target: x }));
       t.assert(confirms.length === 1 && /Puffy Jacket/.test(confirms[0].title || ''),
         '✕ asks for confirmation before deleting the closet item');
+      t.assert(confirms[0] && /<strong>Gear Closet<\/strong>/.test(confirms[0].messageHtml || ''),
+        '✕ confirmation highlights Gear Closet in the message');
       const call = calls.find((c) => c.m === 'deleteGearItemServer');
       t.assert(call !== undefined && call.n === 'Puffy Jacket',
         'confirming the ✕ deletes the item via deleteGearItemServer');
     }
 
-    // 8. Condensed view shows the clothing/sleep counts + open-full CTA.
+    // 8. Condensed view mirrors the full hero: live coverage insight +
+    //    heatstrip for the active category, a tappable category rail, and the
+    //    open-full CTA (was just three static item-count cards).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('sheet-condensed') !== -1 && html.indexOf('gop-open-full') !== -1,
-        'condensed view ships the open-full CTA');
-      t.assert(html.indexOf('Clothing items') !== -1 && html.indexOf('Sleep items') !== -1,
-        'condensed view reports clothing + sleep item counts');
+      t.assert(html.indexOf('sheet-condensed') !== -1 && html.indexOf('gop-open-full') !== -1
+        && html.indexOf('gop-condensed') !== -1,
+        'condensed view ships the new wrapper + open-full CTA');
+      t.assert(html.indexOf('gop-cond-cat') !== -1 && (html.match(/gop-cond-cat/g) || []).length >= 7,
+        'condensed view renders all category chips');
+      t.assert(html.indexOf('gop-cond-next') !== -1 && html.indexOf('gop-heat-seg') !== -1,
+        'condensed view carries the live coverage insight + heatstrip');
+      t.assert(html.indexOf('Clothing items') === -1 && html.indexOf('Sleep items') === -1,
+        'static clothing/sleep count cards replaced by the live summary');
     }
 
     // 9. Compact view renders one span card per activity with the coverage
@@ -4222,8 +4299,10 @@ async function runTests() {
       const html = win.GearOptimizerPanel.getContent({});
       t.assert((html.match(/gop-compact-card/g) || []).length === 4,
         'compact view renders one card per activity (got ' + (html.match(/gop-compact-card/g) || []).length + ')');
-      t.assert(html.indexOf('gop-mini-seg') !== -1,
-        'compact cards carry the temperature coverage strip');
+      t.assert(html.indexOf('gop-compact-layer-row') !== -1 && html.indexOf('btn-cell-add') !== -1,
+        'compact cards use the mockup per-layer rows with an assign + button');
+      t.assert(html.indexOf('gop-mini-seg') === -1,
+        'redundant per-card coverage strip removed (mockup parity)');
       t.assert(html.indexOf('Puffy Jacket') !== -1,
         'compact view shows the closet items');
     }
@@ -4270,9 +4349,10 @@ async function runTests() {
         'ultralight hides the pinned any-temp group (relocated into rows)');
     }
 
-    // 13. Popover Swap exchanges the two items' best-for conditions through
-    //     editGearItemServer — both stay in the closet, the cell's occupant
-    //     changes, nothing is lost.
+    // 13. Swap opens the Swap Item dialog (modal overlay, mirrors the Gear
+    //     Pack's swap drawer) and exchanging a pick swaps the two items'
+    //     best-for conditions through editGearItemServer — both stay in the
+    //     closet, nothing is lost.
     {
       const calls = [];
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -4285,8 +4365,15 @@ async function runTests() {
       const pop = slot.querySelector('.gop-chip-pop');
       const swap = pop.querySelector('[data-pop-action="swap"]');
       swap.dispatchEvent(evt('click', { target: swap }));
-      const swapTarget = pop.querySelector('[data-pop-swap-id]'); // Down Vest (same layer)
-      t.assert(swapTarget !== null, 'swap mode lists same-layer closet items');
+      const dlg = slot.querySelector('.gop-swap-overlay');
+      t.assert(dlg !== null && !dlg.hasAttribute('hidden'),
+        'swap opens the Swap Item dialog overlay');
+      const srcEl = dlg.querySelector('[data-gop-swap-source]');
+      t.assert(srcEl !== null && (srcEl.textContent || '') === 'Puffy Jacket'
+        && /Swap Item Alternative/.test(dlg._innerHTML || ''),
+        'dialog names the source item and the swap title');
+      const swapTarget = dlg.querySelector('[data-gop-swap-id]'); // Down Vest (same layer)
+      t.assert(swapTarget !== null, 'swap dialog lists same-layer closet items');
       swapTarget.dispatchEvent(evt('click', { target: swapTarget }));
       const puffyEdit = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Puffy Jacket');
       const vestEdit = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Down Vest');
@@ -4298,6 +4385,62 @@ async function runTests() {
       t.assert(vestEdit && String(vestEdit.p.bestForTemp).indexOf('range0_2') !== -1
         && String(vestEdit.p.bestForActivity).indexOf('hiking') !== -1,
         'Down Vest adopts Puffy Jacket\u2019s conditions (got temp=' + (vestEdit && vestEdit.p.bestForTemp) + ' act=' + (vestEdit && vestEdit.p.bestForActivity) + ')');
+    }
+
+    // 13b. The swap overlay's static close/backdrop listeners bind ONCE at
+    //      creation — opening the dialog repeatedly must not stack duplicate
+    //      handlers (the overlay persists for the panel lifetime).
+    {
+      const win2 = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        API: { rpc: (m, n, p) => Promise.resolve({}) },
+      }));
+      const slot2 = createMockElement('div');
+      win2.GearOptimizerPanel.mount(slot2, {});
+      const openSwap = () => {
+        const chip = slot2.querySelector('[data-chip-id="2"]');
+        chip.dispatchEvent(evt('click', { target: chip }));
+        const pop = slot2.querySelector('.gop-chip-pop');
+        pop.querySelector('[data-pop-action="swap"]').dispatchEvent(evt('click', { target: pop.querySelector('[data-pop-action="swap"]') }));
+      };
+      openSwap();
+      const dlg = slot2.querySelector('.gop-swap-overlay');
+      const closeBtn = dlg.querySelector('[data-gop-swap-close]');
+      const closeCount = () => (closeBtn._listeners && closeBtn._listeners.click ? closeBtn._listeners.click.length : 0);
+      const backdropCount = () => (dlg._listeners && dlg._listeners.click ? dlg._listeners.click.length : 0);
+      t.assert(closeCount() === 1, 'swap close button bound exactly once (got ' + closeCount() + ')');
+      t.assert(backdropCount() === 1, 'swap backdrop bound exactly once (got ' + backdropCount() + ')');
+      // Close, reopen, and re-open again — still exactly one static handler.
+      closeBtn.dispatchEvent(evt('click', { target: closeBtn }));
+      t.assert(dlg.hasAttribute('hidden'), 'close hides the swap dialog');
+      openSwap();
+      t.assert(closeCount() === 1 && backdropCount() === 1,
+        're-opening the dialog does not stack duplicate static listeners (close=' + closeCount() + ' backdrop=' + backdropCount() + ')');
+    }
+
+    // 14. The Swap Item dialog is a Full Matrix (table) power action — the
+    //     compact/condensed view's chip popover must NOT offer Swap (user
+    //     request), while Edit/Remove stay available in both views.
+    {
+      const compactWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_view': 'compact' }) }));
+      const compactSlot = createMockElement('div');
+      compactWin.GearOptimizerPanel.mount(compactSlot, {});
+      const cChip = compactSlot.querySelector('[data-chip-id]');
+      t.assert(cChip !== null, 'compact view renders chips that open the popover');
+      cChip.dispatchEvent(evt('click', { target: cChip }));
+      const cPop = compactSlot.querySelector('.gop-chip-pop');
+      t.assert(cPop.querySelector('[data-pop-action="swap"]') === null,
+        'compact/condensed view popover has NO Swap action');
+      t.assert(cPop.querySelector('[data-pop-action="edit"]') !== null
+        && cPop.querySelector('[data-pop-action="remove"]') !== null,
+        'compact popover keeps Edit + Remove');
+      const tableWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_view': 'table' }) }));
+      const tableSlot = createMockElement('div');
+      tableWin.GearOptimizerPanel.mount(tableSlot, {});
+      const tChip = tableSlot.querySelector('[data-chip-id]');
+      tChip.dispatchEvent(evt('click', { target: tChip }));
+      const tPop = tableSlot.querySelector('.gop-chip-pop');
+      t.assert(tPop.querySelector('[data-pop-action="swap"]') !== null,
+        'Full Matrix (table) popover keeps the Swap action');
     }
   });
 
@@ -4367,8 +4510,10 @@ async function runTests() {
       slot.querySelector('[data-mode="manual"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="manual"]') }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'back to Manual removes suggestion chips');
-      t.assert(slot.querySelector('#gop-mode-note').hasAttribute('hidden'),
-        'Manual hides the mode-note banner');
+      const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
+      const manualNote = slot.querySelector('#gop-mode-note');
+      t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
+        'Manual shows its own mode-note banner');
     }
 
     // 2. Search filters the matrix and the clear button restores it.
@@ -4405,16 +4550,117 @@ async function runTests() {
         'back to All restores 32 rows + 8 group headers');
     }
 
-    // 4. Table ⇄ Compact view toggle round-trips.
+    // 4. Table ⇄ Compact view toggle round-trips (via the ⋯ overflow — the
+    //    hero view-seg was removed; the overflow menu is the only switcher).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-view="compact"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-view="compact"]') }));
       t.assert(slot.querySelectorAll('.gop-compact-card').length === 4 && slot.querySelectorAll('.gop-rule-row').length === 0,
         'Compact renders 4 activity cards and hides the matrix');
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-view="table"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-view="table"]') }));
       t.assert(slot.querySelectorAll('.gop-rule-row').length === 32,
         'back to Table restores the matrix');
+    }
+
+    // 4b. Row Sort (Full Matrix): the ⋯ overflow ships temperature + activity
+    //     row-sort controls; Warmest first reverses the band order; A–Z /
+    //     Z–A reorder the activities inside each band (canonical default is
+    //     Hiking → Walk → Running → Cycling).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
+      const slot = mount(win);
+      const openOverflow = () => {
+        slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      };
+      // Mock DOM only stores text on leaf elements — walk children (same
+      // convention as the v3 test rowText helper) and unescape entities.
+      const txt = (el) => {
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += ' ' + txt(c); });
+        return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+      };
+      const firstBandActs = () => {
+        const rows = slot.querySelectorAll('.gop-rule-row');
+        const out = [];
+        for (let i = 0; i < 4; i++) {
+          const s = txt(rows[i]);
+          out.push(s.indexOf('Cycling') !== -1 ? 'Cycling'
+            : s.indexOf('Hiking') !== -1 ? 'Hiking'
+            : s.indexOf('Running') !== -1 ? 'Running'
+            : s.indexOf('Walk') !== -1 ? 'Walk' : '?');
+        }
+        return out;
+      };
+      openOverflow();
+      t.assert(slot.querySelector('[data-sort-temp]') !== null && slot.querySelector('[data-sort-act]') !== null,
+        'table view ships the Row Sort temperature + activity controls in ⋯');
+      // Warmest first reverses the temperature bands (coldest-first is the
+      // canonical default): the first group is >18°C, the last <0°C.
+      slot.querySelector('[data-sort-temp="desc"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-temp="desc"]') }));
+      const groups = slot.querySelectorAll('.gop-temp-group');
+      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1 && txt(groups[7]).indexOf('<0°C') !== -1,
+        'Warmest first puts >18°C first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
+      // A–Z reorders the activities inside each band.
+      openOverflow();
+      slot.querySelector('[data-sort-act="asc"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-act="asc"]') }));
+      t.assert(firstBandActs().join(',') === 'Cycling,Hiking,Running,Walk',
+        'A–Z orders the first band Cycling → Hiking → Running → Walk (got: ' + firstBandActs().join(',') + ')');
+      // Z–A reverses the activity order within the band.
+      openOverflow();
+      slot.querySelector('[data-sort-act="desc"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-act="desc"]') }));
+      t.assert(firstBandActs().join(',') === 'Walk,Running,Hiking,Cycling',
+        'Z–A reverses the first band to Walk → Running → Hiking → Cycling (got: ' + firstBandActs().join(',') + ')');
+    }
+
+    // 4c. Row Sort persistence + scope: saved sort state applies on load, and
+    //     compact view hides the Row Sort section (it is a Full Matrix
+    //     feature — compact spans keep their canonical order).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_sorttemp': 'desc', 'td_gop_sortact': 'asc' }),
+      }));
+      const slot = mount(win);
+      const txt = (el) => {
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += ' ' + txt(c); });
+        return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+      };
+      const groups = slot.querySelectorAll('.gop-temp-group');
+      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1,
+        'saved Warmest first survives reload (first band is >18°C)');
+      const rows = slot.querySelectorAll('.gop-rule-row');
+      t.assert(txt(rows[0]).indexOf('Cycling') !== -1,
+        'saved A–Z activity sort survives reload (first row is Cycling)');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_view': 'compact' }) }));
+      const slot = mount(win);
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      t.assert(slot.querySelector('[data-sort-temp]') === null && slot.querySelector('[data-sort-act]') === null,
+        'compact view hides the Row Sort controls (Full Matrix feature)');
+    }
+
+    // 4d. The Show Gaps toggle drives the required-cell gold highlight live:
+    //     off → no gold, toggling on (via ⋯) paints the missing required
+    //     slots, toggling off clears them again.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_gaps': '0' }) }));
+      const slot = mount(win);
+      t.assert(slot.querySelectorAll('.cell-req-missing-slot').length === 0,
+        'Show Gaps off → no gold required-cell highlight on mount');
+      const toggleGaps = () => {
+        slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+        slot.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-gaps-toggle') }));
+      };
+      toggleGaps();
+      t.assert(slot.querySelectorAll('.cell-req-missing-slot').length > 0,
+        'toggling Show Gaps on paints the required-but-empty cells gold');
+      toggleGaps();
+      t.assert(slot.querySelectorAll('.cell-req-missing-slot').length === 0,
+        'toggling Show Gaps off clears the gold highlight');
     }
 
     // 5. Category rail: Sleep isolates sleep items; Shelter renders the kit
@@ -4464,6 +4710,805 @@ async function runTests() {
       t.assert(slot.querySelector('.gop-matrix-picker') === null,
         'picker closes after assign');
     }
+  });
+
+  await tester.group('GearOptimizerPanel: Recommended suggestions cover every required layer per band', async (t) => {
+    // User report: at <0°C Recommended only suggested windshirt/down
+    // parka/softshell/insulated pants — NO socks, gloves or accessories —
+    // and other temps only a windshirt. The shared SUGGEST catalog now
+    // mirrors LAYER_SETS (one pick per required layer × band) and the
+    // compact view band-filters suggestions like the table does.
+    const emptyLs = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const emptyBase = {
+      localStorage: emptyLs(),
+      cachedGearItems: [],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    };
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const toRecommended = (slot) => {
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
+    };
+    const sugNames = (slot) => {
+      const out = [];
+      const chips = slot.querySelectorAll('[data-chip-sug]');
+      for (const c of chips) {
+        let s = c.textContent || '';
+        for (const ch of c.children || []) s += ' ' + (ch.textContent || '');
+        out.push(s.trim());
+      }
+      return out.join(' | ');
+    };
+
+    // 1. Sub-freezing (−5°C → lt0): EVERY required layer ships a suggestion —
+    //    including socks, gloves, shoes and the beanie (previously missing).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      toRecommended(slot);
+      const names = sugNames(slot);
+      t.assert(names.indexOf('Merino Wool Hiking Socks') !== -1
+        && names.indexOf('Thermal Gloves') !== -1
+        && names.indexOf('Trail Running Shoes') !== -1
+        && names.indexOf('Warm Beanie') !== -1,
+        'lt0 recommended suggests socks + gloves + shoes + beanie (got: ' + names + ')');
+      t.assert(names.indexOf('Down Parka') !== -1 && names.indexOf('Softshell') !== -1
+        && names.indexOf('Merino Base Layer') !== -1 && names.indexOf('Insulated Pants') !== -1,
+        'lt0 keeps the deep-cold picks (got: ' + names + ')');
+    }
+
+    // 2. Warm (25°C → gt18): the gt18 rows suggest warm picks only — Sun
+    //    Hoody + Trail Pants, NO cold catalog (down parka / merino base /
+    //    beanie stay in the cold rows where they belong). Scope to the
+    //    gt18 rows — the table renders every band by design.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      toRecommended(slot);
+      // Filter to Hiking so every rule row carries its own temperature label
+      // (in All-activities mode the band lives in the group header row).
+      slot.querySelector('[data-gop-act="hiking"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="hiking"]') }));
+      const rowText = (r) => {
+        let s = r.textContent || '';
+        for (const c of r.children || []) s += ' ' + rowText(c);
+        return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+      };
+      const warmRows = [];
+      const allRows = slot.querySelectorAll('.gop-rule-row');
+      for (const r of allRows) {
+        const s = rowText(r);
+        if (s.indexOf('>18°C') !== -1 || s.indexOf('15–18°C') !== -1) warmRows.push(s);
+      }
+      t.assert(warmRows.length >= 2, 'found the warm (gt18 + 15–18) Hiking rows (got ' + warmRows.length + ')');
+      const warmTxt = warmRows.join(' || ');
+      t.assert(warmTxt.indexOf('Sun Hoody') !== -1 && warmTxt.indexOf('Trail Pants / Shorts') !== -1,
+        'warm rows suggest Sun Hoody + Trail Pants (got: ' + warmTxt + ')');
+      t.assert(warmTxt.indexOf('Down Parka') === -1 && warmTxt.indexOf('Merino Base Layer') === -1
+        && warmTxt.indexOf('Warm Beanie') === -1 && warmTxt.indexOf('Merino Wool Hiking Socks') === -1,
+        'warm rows never show the cold catalog (got: ' + warmTxt + ')');
+    }
+
+    // 3. Compact view band-filters suggestions the same way (user report was
+    //    in compact): at 25°C the active column suggests Sun Hoody, not the
+    //    cold merino base; at −5°C the socks/gloves columns suggest gear.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
+        localStorage: { getItem: (k) => ({ 'td_gop_view': 'compact', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} },
+      }));
+      const slot = mount(win);
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-view="compact"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-view="compact"]') }));
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      toRecommended(slot);
+      const names25 = sugNames(slot);
+      t.assert(names25.indexOf('Sun Hoody') !== -1 && names25.indexOf('Merino Base Layer') === -1
+        && names25.indexOf('Down Parka') === -1,
+        'compact 25°C suggests warm gear only (got: ' + names25 + ')');
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      const namesM5 = sugNames(slot);
+      t.assert(namesM5.indexOf('Merino Wool Hiking Socks') !== -1 && namesM5.indexOf('Thermal Gloves') !== -1
+        && namesM5.indexOf('Down Parka') !== -1 && namesM5.indexOf('Merino Base Layer') !== -1,
+        'compact −5°C suggests the cold full set (got: ' + namesM5 + ')');
+    }
+
+    // 4. A suggestion's "Add to Closet" opens the create dialog FULLY
+    //    populated: name + typical weight + the whole rated temp/activity
+    //    span (';'-joined so every pill lights up) + the layer subcategory —
+    //    the user only reviews and saves (user request: "fill as much data
+    //    as possible").
+    {
+      const prefills = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
+        globalShowAddGearModalWithPrefilledItem: (prefill) => { prefills.push(prefill); },
+      }));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      toRecommended(slot);
+      // Find the Merino Wool Hiking Socks suggestion chip (cold band) and
+      // open its popover.
+      const chips = slot.querySelectorAll('[data-chip-sug]');
+      let sockChip = null;
+      for (const c of chips) {
+        let s = c.textContent || '';
+        for (const ch of c.children || []) s += ' ' + (ch.textContent || '');
+        if (s.indexOf('Merino Wool Hiking Socks') !== -1) { sockChip = c; break; }
+      }
+      t.assert(sockChip !== null, 'found the socks suggestion chip');
+      sockChip.dispatchEvent(evt('click', { target: sockChip }));
+      const pop = slot.querySelector('.gop-chip-pop');
+      t.assert(pop && pop.classList.contains('gop-open'), 'suggestion popover opens');
+      const add = pop.querySelector('[data-pop-action="add"]');
+      t.assert(add !== null, 'popover ships the Add to Closet action');
+      add.dispatchEvent(evt('click', { target: add }));
+      t.assert(prefills.length === 1, 'Add to Closet opens the create dialog');
+      const p = prefills[0] || {};
+      t.assert(p.name === 'Merino Wool Hiking Socks' && p.category === 'Clothing',
+        'prefill carries the suggestion name + category (got ' + JSON.stringify(p) + ')');
+      t.assert(p.weight === 60,
+        'prefill carries the suggested weight in grams (got ' + p.weight + ')');
+      t.assert(p.bestForTemp === 'range_lt0;range0_2;range2_5;range5_8',
+        'prefill carries the FULL rated temperature span (got ' + p.bestForTemp + ')');
+      t.assert(p.bestForActivity === 'any',
+        'prefill carries the rated activity (got ' + p.bestForActivity + ')');
+      t.assert(p.subcategory === 'Socks',
+        'prefill carries the layer subcategory (got ' + p.subcategory + ')');
+    }
+  });
+
+  await tester.group('GearOptimizerPanel: v3 simulator, pack summary, auto-opt & quick filters', async (t) => {
+    const V3_ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
+      { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
+      { name: 'Trail Shorts', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 250 },
+      { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+    ];
+    const ls = (extra) => {
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }, extra || {});
+      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
+    };
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const base = (extra) => Object.assign({
+      localStorage: ls(),
+      cachedGearItems: V3_ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    }, extra || {});
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+
+    // 1. Simulator drawer: hidden by default, toggles from the ⋯ overflow,
+    //    renders live metrics (score gauge + pack weight), closes cleanly.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      const drawer = slot.querySelector('#trip-simulator-drawer');
+      t.assert(drawer !== null && drawer.hasAttribute('hidden'),
+        'simulator drawer renders hidden by default');
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
+      t.assert(slot.querySelector('#trip-simulator-drawer') !== null
+        && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'overflow toggle reveals the simulator drawer');
+      t.assert(slot.querySelector('#radial-gauge-val') !== null
+        && (slot.querySelector('#radial-gauge-val').textContent || '').indexOf('%') !== -1,
+        'drawer renders the coverage score gauge');
+      t.assert(slot.querySelector('#sim-pack-weight') !== null
+        && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
+        'drawer renders the active pack weight');
+      slot.querySelector('#btn-close-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-close-sim-drawer') }));
+      t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'close button hides the drawer');
+    }
+
+    // 2. Quick filters (each scenario starts from a fresh mount so the
+    //    filters don't interact): Wildcards drops any-temp chips, Heavy drops
+    //    >200g items — and the badge counts active filters. (The old Gaps
+    //    Only filter moved to ⋯ as the Show Gaps toggle — see the hero group.)
+    const toggleFilter = (slot, evtFn, key) => {
+      slot.querySelector('#gop-filter-pill').dispatchEvent(evtFn('click', { target: slot.querySelector('#gop-filter-pill') }));
+      const menu = slot.querySelector('#gop-filter-menu');
+      if (!menu || menu.hasAttribute('hidden')) throw new Error('filter menu did not open');
+      const item = slot.querySelector('[data-filter="' + key + '"]');
+      item.dispatchEvent(evtFn('click', { target: item }));
+    };
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      const pill = slot.querySelector('#gop-filter-pill');
+      t.assert(pill !== null, 'filters pill renders in the toolbar');
+      t.assert(slot.querySelector('[data-filter="gaps"]') === null,
+        'Gaps Only removed from the filters popover (moved to ⋯ Show Gaps)');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      const chipsBefore = slot.querySelectorAll('[data-chip-id]').length;
+      toggleFilter(slot, evt, 'wildcards');
+      t.assert(slot.querySelectorAll('[data-chip-id]').length === chipsBefore - 4
+        && slot.querySelectorAll('[data-chip-id="6"]').length === 0
+        && slot.querySelectorAll('[data-chip-id="1"]').length > 0,
+        'Wildcards drops only the any-TEMP Merino Buff chips (any-activity items stay)');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      toggleFilter(slot, evt, 'heavy');
+      t.assert(slot.querySelectorAll('[data-chip-id="5"]').length === 0,
+        'Heavy drops the 250g Trail Shorts chips');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      toggleFilter(slot, evt, 'wildcards');
+      toggleFilter(slot, evt, 'heavy');
+      const badge = slot.querySelector('#gop-filter-badge');
+      t.assert(badge !== null && !badge.hasAttribute('hidden') && badge.textContent === '2',
+        'filter badge counts the 2 active filters (got ' + (badge && badge.textContent) + ')');
+    }
+
+    // 3. Pack Summary follows the LIVE sim temp, not the anatomy band: at
+    //    25°C only >18°C + any-temp items are listed (4 rows); the 0–2°C
+    //    Puffy Jacket, Down Vest and Quilt stay out.
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
+      const modal = slot.querySelector('#pack-summary-modal');
+      t.assert(modal !== null && !modal.hasAttribute('hidden'), 'pack summary opens');
+      const cond = slot.querySelector('#sum-modal-condition');
+      t.assert(cond !== null && (cond.textContent || '').indexOf('25°C') !== -1,
+        'pack summary badge shows the live sim temp (got ' + (cond && cond.textContent) + ')');
+      const body = allText(modal);
+      t.assert(body.indexOf('T-Shirt') !== -1 && body.indexOf('Trail Shorts') !== -1 && body.indexOf('Merino Buff') !== -1,
+        'pack list includes >18°C and any-temp items');
+      t.assert(body.indexOf('Puffy Jacket') === -1 && body.indexOf('Quilt') === -1 && body.indexOf('Down Vest') === -1,
+        'pack list excludes 0–2°C items at 25°C (band follows the sim temp, not the anatomy band)');
+      t.assert(slot.querySelectorAll('.summary-item-row').length === 4,
+        'pack list has exactly the 4 warm/any items (got ' + slot.querySelectorAll('.summary-item-row').length + ')');
+    }
+
+    // 4. Auto-Optimize plans against the LIVE sim temp: at −5°C it prefills
+    //    the Add Gear dialog with range_lt0 (the cold-insulation suggestion);
+    //    at 25°C the layering kit is already dialed (no dialog, toast says so).
+    {
+      const prefills = [];
+      const toasts = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        globalShowToast: (msg) => { toasts.push(msg); },
+        globalShowAddGearModalWithPrefilledItem: (prefill) => { prefills.push(prefill); },
+      }));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      slot.querySelector('#btn-auto-optimize').dispatchEvent(evt('click', { target: slot.querySelector('#btn-auto-optimize') }));
+      t.assert(prefills.length === 1 && prefills[0].bestForTemp === 'range_lt0',
+        'auto-opt at −5°C opens Add Gear prefilled with range_lt0 (got ' + JSON.stringify(prefills[0]) + ')');
+
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      slot.querySelector('#btn-auto-optimize').dispatchEvent(evt('click', { target: slot.querySelector('#btn-auto-optimize') }));
+      t.assert(prefills.length === 1 && toasts.some((m) => m.indexOf('dialed') !== -1),
+        'auto-opt at 25°C finds the kit dialed (no new dialog, dialed toast)');
+    }
+
+    // 5. Compact view anatomy button carries the LIVE sim band (not a
+    //    hardcoded range): at 25°C every compact Anatomy trigger is gt18.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-view="compact"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-view="compact"]') }));
+      const prevs = slot.querySelectorAll('[data-open-anatomy-temp]');
+      t.assert(prevs.length === 4 && Array.from(prevs).every((b) => b.getAttribute('data-open-anatomy-temp') === 'gt18'),
+        'compact anatomy buttons use the sim band gt18 (got ' + Array.from(prevs).map((b) => b.getAttribute('data-open-anatomy-temp')).join(',') + ')');
+    }
+
+    // 6. Layering Anatomy opens from the simulator header with the live
+    //    band + activity, and the band chips re-open it after switching.
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      slot.querySelector('#btn-open-sim-anatomy').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-anatomy') }));
+      const modal = slot.querySelector('#anatomy-modal');
+      t.assert(modal !== null && !modal.hasAttribute('hidden')
+        && allText(modal).indexOf('Simulated Layering Anatomy') !== -1,
+        'anatomy modal opens from the simulator header');
+      const bands = slot.querySelectorAll('[data-anatomy-band]');
+      t.assert(bands.length === 8, 'anatomy modal ships all 8 temperature band chips (got ' + bands.length + ')');
+      slot.querySelector('#btn-done-anatomy-modal').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-anatomy-modal') }));
+      t.assert(slot.querySelector('#anatomy-modal').hasAttribute('hidden'),
+        'Done closes the anatomy modal');
+    }
+
+    // 7. Mockup parity: UL classification badge in the drawer, row-level
+    //    Anatomy buttons in the matrix, and mode-aware group subtext.
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      // UL badge lives in the simulator drawer (hidden until enabled).
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
+      const ulBadge = slot.querySelector('.ul-badge');
+      t.assert(ulBadge !== null && /Ultralight|Lightweight|Traditional/.test(allText(ulBadge)),
+        'simulator drawer ships the UL classification badge');
+      // Every matrix data row carries a row-level Anatomy preview trigger.
+      const anatTriggers = slot.querySelectorAll('[data-open-anatomy-temp]');
+      t.assert(anatTriggers.length >= 32,
+        'matrix rows ship per-row Anatomy preview buttons (got ' + anatTriggers.length + ')');
+      // Group headers carry no mode subtext — the mode-note banner is the
+      // single explanation, and it ships one note per mode.
+      t.assert(slot.querySelectorAll('.gop-tg-sub').length === 0,
+        'group headers no longer carry the gop-tg-sub mode subtext');
+      const gNote = slot.querySelector('#gop-mode-note');
+      t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Manual/.test(allText(gNote)),
+        'manual mode shows the manual mode-note banner');
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
+      t.assert(/Recommended/.test(allText(slot.querySelector('#gop-mode-note'))),
+        'recommended mode switches the mode-note text');
+    }
+  });
+
+  await tester.group('GearOptimizerPanel: v3 hero coverage bar, heatstrip & no essential stars', async (t) => {
+    const HERO_ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+    ];
+    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: ls(),
+      cachedGearItems: HERO_ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const txt = (el) => (el && el.textContent ? el.textContent : '');
+    // Recursive text collector — the mock's selector matcher doesn't support
+    // the '*' wildcard, so querySelectorAll('*') can't aggregate text here.
+    const collectText = (el) => {
+      if (!el) return '';
+      let out = txt(el);
+      for (const ch of el.children) out += ' ' + collectText(ch);
+      return out;
+    };
+    const allText = (el) => collectText(el);
+
+    // 1. Hero matches the v3 mockup: brand row (icon + title + subtitle) with
+    //    the view segment + ⋯ overflow on the right — and NO stats row.
+    t.assert(slot.querySelector('.gop-hero-top') !== null && slot.querySelector('.gop-hero-brand') !== null,
+      'hero has a brand row (top)');
+    t.assert(/Gear Optimizer/.test(txt(slot.querySelector('.gop-hero-title')))
+      && /Multi-season/.test(txt(slot.querySelector('.gop-hero-subtitle'))),
+      'hero carries the mockup title + subtitle');
+    t.assert(slot.querySelector('.gop-hero-actions') !== null && slot.querySelector('#gop-overflow-btn') !== null
+      && slot.querySelector('#gop-view-seg') === null,
+      '⋯ overflow is the only hero action — the Table/Compact view-seg is gone');
+    t.assert(slot.querySelector('#gop-st-items') === null && slot.querySelector('#gop-st-missing') === null && slot.querySelector('#gop-st-cats') === null,
+      'redundant hero stats row removed');
+
+    // 2. Coverage bar: 💡 insight + 8-band heatstrip with intersection marks.
+    const cov = slot.querySelector('#gop-hero-cov');
+    t.assert(cov !== null && !cov.hasAttribute('hidden'), 'coverage bar renders');
+    t.assert(slot.querySelector('.gop-cov-bulb') !== null
+      && /to cover/.test(txt(slot.querySelector('#gop-hero-next'))),
+      'insight line (💡 + next-gap text) renders');
+    const covBar = slot.querySelector('#gop-hero-cov');
+    const segs = covBar.querySelectorAll('.gop-heat-seg');
+    t.assert(segs.length === 8, 'hero heatstrip ships all 8 temperature bands (got ' + segs.length + ')');
+    const lt0 = covBar.querySelector('.gop-heat-seg--gap');
+    const lt0Mark = lt0 ? lt0.querySelector('.gop-heat-seg-mark') : null;
+    t.assert(lt0 !== null && /0\/4/.test(txt(lt0Mark)),
+      'coldest band reads gap 0/4 — intersection, not any-activity (got ' + (lt0Mark ? txt(lt0Mark) : 'none') + ')');
+    const marks = Array.from(covBar.querySelectorAll('.gop-heat-seg-mark')).map((m) => txt(m)).join(',');
+    t.assert(/\/4/.test(marks), 'All-mode marks show n/4 activity counts (' + marks + ')');
+
+    // 3. Filtered mode flips the heatstrip marks to ✓/~ state glyphs.
+    slot.querySelector('[data-gop-act="hiking"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="hiking"]') }));
+    const marks2 = Array.from(slot.querySelector('#gop-hero-cov').querySelectorAll('.gop-heat-seg-mark')).map((m) => txt(m)).join('');
+    t.assert(!/\/4/.test(marks2) && /[✓~✗]/.test(marks2),
+      'single-activity mode uses ✓/~ marks, not n/4 (' + marks2 + ')');
+    slot.querySelector('[data-gop-act="all"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="all"]') }));
+
+    // 4. No essential ★/☆ markers anywhere in the matrix or legend.
+    t.assert(slot.querySelectorAll('.gop-tg-ess').length === 0 && slot.querySelectorAll('.gop-tg-cell-ess').length === 0,
+      'essential-layer stars removed from headers and filtered cells');
+    t.assert(!/★/.test(slot.querySelector('#gop-matrix').innerHTML),
+      'no ★ characters remain in the matrix');
+    t.assert(!/★ essential layer/.test(allText(slot)),
+      'legend no longer references the essential-layer star');
+
+    // 5. Compact is the default landing view for users with no saved
+    //    preference; an explicit saved choice still wins over the default.
+    {
+      const noPref = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        cachedGearItems: HERO_ITEMS,
+        globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot2 = createMockElement('div');
+      noPref.GearOptimizerPanel.mount(slot2, {});
+      t.assert(slot2.querySelectorAll('.gop-compact-card').length === 4 && slot2.querySelectorAll('.gop-rule-row').length === 0,
+        'no saved view → compact is the default (4 compact cards, matrix hidden)');
+      // Mockup parity: one layer-row per Clothing column, "System" activity
+      // tag, ⚠️ missing-gear label on empty rows, and a working + assign
+      // button that opens the same picker the matrix uses.
+      t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 32,
+        'compact renders one mockup layer-row per activity × Clothing column (got ' + slot2.querySelectorAll('.gop-compact-layer-row').length + ')');
+      t.assert(/System/.test(allText(slot2.querySelector('.gop-compact-act-id'))),
+        'activity tag reads "{icon} {label} System" like the mockup');
+      t.assert(slot2.querySelector('.gop-compact-missing') !== null && /Missing gear/.test(allText(slot2.querySelector('.gop-compact-missing'))),
+        'empty layer rows show the ⚠️ Missing gear label');
+      const cAdd = slot2.querySelector('.btn-cell-add');
+      t.assert(cAdd !== null, 'each layer row ships a + assign button');
+      cAdd.dispatchEvent(evt('click', { target: cAdd }));
+      t.assert(slot2.querySelector('.gop-matrix-picker') !== null,
+        'compact + button opens the assign picker');
+
+      const savedTable = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
+        cachedGearItems: HERO_ITEMS,
+        globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot3 = createMockElement('div');
+      savedTable.GearOptimizerPanel.mount(slot3, {});
+      t.assert(slot3.querySelectorAll('.gop-rule-row').length === 36 && slot3.querySelectorAll('.gop-compact-card').length === 0,
+        'explicit saved table view still wins over the compact default (32 temp×act + 4 any-temp rows)');
+    }
+
+    // 6. ⋯ Show Gaps toggle — default ON keeps every gap indicator; OFF hides
+    //    the coverage bar, partial/gap row badges and compact missing labels.
+    {
+      const mk = (view, gapsVal) => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => (k === 'td_gop_view' ? view : k === 'td_gop_gaps' ? gapsVal : null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const sOn = mk('table', null); // no saved key → default ON
+      t.assert(sOn.querySelector('#gop-hero-cov') !== null && !sOn.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'Show Gaps default ON → coverage bar visible');
+      t.assert(sOn.querySelectorAll('.gop-row-state--partial').length + sOn.querySelectorAll('.gop-row-state--gap').length > 0,
+        'Show Gaps ON → partial/gap row badges present');
+      // Toggle OFF via the ⋯ overflow.
+      const ovBtn = sOn.querySelector('#gop-overflow-btn');
+      ovBtn.dispatchEvent(evt('click', { target: ovBtn }));
+      sOn.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: sOn.querySelector('#gop-gaps-toggle') }));
+      t.assert(sOn.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'toggling Show Gaps OFF hides the coverage bar');
+      t.assert(sOn.querySelectorAll('.gop-row-state--partial').length === 0 && sOn.querySelectorAll('.gop-row-state--gap').length === 0,
+        'Show Gaps OFF → partial/gap row badges gone');
+      t.assert(sOn.querySelectorAll('.gop-row-state--any').length > 0,
+        'Show Gaps OFF → non-gap badges (any) still visible');
+      // Persisted OFF on a fresh mount.
+      const sOff = mk('table', '0');
+      t.assert(sOff.querySelector('#gop-hero-cov').hasAttribute('hidden'),
+        'persisted Show Gaps OFF → coverage bar hidden on mount');
+      t.assert(sOff.querySelectorAll('.gop-row-state--partial').length === 0 && sOff.querySelectorAll('.gop-row-state--gap').length === 0,
+        'persisted Show Gaps OFF → partial/gap badges hidden on mount');
+      // Compact: missing-gear labels hidden when OFF.
+      const sOffCompact = mk('compact', '0');
+      t.assert(sOffCompact.querySelectorAll('.gop-compact-missing').length === 0,
+        'Show Gaps OFF → compact missing-gear labels hidden');
+    }
+
+    // 7. Mode note: one note per mode, and the ✕ dismisses it forever.
+    {
+      const mk7 = (notedVal) => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : k === 'td_gop_noted' ? notedVal : null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const s7 = mk7(null);
+      const note7 = s7.querySelector('#gop-mode-note');
+      t.assert(note7 !== null && !note7.hasAttribute('hidden') && /Manual/.test(allText(note7)),
+        'manual mode shows its own mode-note banner');
+      s7.querySelector('#gop-note-dismiss').dispatchEvent(evt('click', { target: s7.querySelector('#gop-note-dismiss') }));
+      t.assert(s7.querySelector('#gop-mode-note') === null || s7.querySelector('#gop-mode-note').hasAttribute('hidden'),
+        '✕ dismisses the mode note');
+      const s7b = mk7('1');
+      t.assert(s7b.querySelector('#gop-mode-note') === null || s7b.querySelector('#gop-mode-note').hasAttribute('hidden'),
+        'dismissed note stays gone on fresh mounts (persisted)');
+      const s7c = mk7(null);
+      const ob = s7c.querySelector('#gop-overflow-btn');
+      ob.dispatchEvent(evt('click', { target: ob }));
+      s7c.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: s7c.querySelector('[data-mode="recommended"]') }));
+      t.assert(/Recommended/.test(allText(s7c.querySelector('#gop-mode-note'))),
+        'recommended mode switches the mode-note text');
+    }
+
+    // 8. Simulator pickers: weather / style / activity options carry the
+    //    mockup icon + title + description hierarchy (were flat, unstyled).
+    {
+      const mk8 = () => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const s8 = mk8();
+      const pickWeather = s8.querySelector('#picker-weather');
+      const pickStyle = s8.querySelector('#picker-style');
+      const pickAct = s8.querySelector('#picker-act');
+      const weatherCards = pickWeather ? pickWeather.querySelectorAll('.sim-opt-card') : [];
+      const styleCards = pickStyle ? pickStyle.querySelectorAll('.sim-opt-card') : [];
+      const actCards = pickAct ? pickAct.querySelectorAll('.sim-opt-card') : [];
+      t.assert(weatherCards.length === 4 && styleCards.length === 3 && actCards.length === 5,
+        'pickers ship the full option sets (weather 4, style 3, activity 5)');
+      const card0 = weatherCards[0];
+      t.assert(card0.querySelector('.sim-opt-title') !== null && card0.querySelector('.sim-opt-desc') !== null
+        && allText(card0).indexOf('Clear') !== -1,
+        'opt cards render the icon + title + description column');
+      t.assert(card0.getAttribute('data-weather-opt') === 'clear',
+        'wiring attributes survive on the new opt-card structure');
+    }
+
+    // 9. ⋯ display toggles toast what the user will see (Show Gaps + Required
+    //    Slot Badges), same pattern as the rest of the panel's feedback.
+    {
+      const toasts = [];
+      const mk9 = () => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast(msg) { toasts.push(msg); },
+          globalShowConfirmDialogV2() {},
+          globalShowAddGearModalWithPrefilledItem() {},
+          API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const s9 = mk9();
+      let ob9 = s9.querySelector('#gop-overflow-btn');
+      ob9.dispatchEvent(evt('click', { target: ob9 }));
+      s9.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: s9.querySelector('#gop-gaps-toggle') }));
+      t.assert(toasts.length === 1 && /Gap indicators hidden/.test(toasts[0]),
+        'Show Gaps OFF toasts what the user will see (got ' + JSON.stringify(toasts) + ')');
+      // Re-open the ⋯ menu after the re-render and toggle the badges too.
+      ob9 = s9.querySelector('#gop-overflow-btn');
+      ob9.dispatchEvent(evt('click', { target: ob9 }));
+      s9.querySelector('#gop-req-toggle').dispatchEvent(evt('click', { target: s9.querySelector('#gop-req-toggle') }));
+      t.assert(toasts.length === 2 && /Required-slot badges shown/.test(toasts[1]),
+        'Required Slot Badges ON toasts what the user will see (got ' + JSON.stringify(toasts[1]) + ')');
+    }
+  });
+
+  await tester.group('GearOptimizerPanel: activities plugin disabled collapses the axis to any', async (t) => {
+    // Items carry real activity tokens; a stale saved activity is also present
+    // — with the plugin OFF neither may filter anything, and no activity UI
+    // (chips, sim pill, per-activity options) may render.
+    const ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'walk' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const ls = () => ({
+      getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_act': 'hiking', 'plugin_activities': 'false' }[k] || null),
+      setItem() {}, removeItem() {},
+    });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: ls(),
+      cachedGearItems: ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const txt = (el) => (el && el.textContent ? el.textContent : '');
+    const collectText = (el) => {
+      if (!el) return '';
+      let out = txt(el);
+      for (const ch of el.children) out += ' ' + collectText(ch);
+      return out;
+    };
+    const allText = (el) => collectText(el);
+
+    // 1. No activity filter UI anywhere — chips row hidden, simulator drawer
+    //    ships only the All Activities option.
+    const chips = slot.querySelector('#gop-act-chips');
+    t.assert(chips !== null && chips.hasAttribute('hidden'),
+      'activity chips row is hidden when the plugin is off');
+    let ob = slot.querySelector('#gop-overflow-btn');
+    ob.dispatchEvent(evt('click', { target: ob }));
+    slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
+    const actOpts = slot.querySelectorAll('[data-act-opt]');
+    t.assert(actOpts.length === 1 && /All Activities/.test(allText(actOpts[0])),
+      'simulator activity picker collapses to All Activities only (got ' + actOpts.length + ' options)');
+
+    // 2. The matrix collapses to a single ✨ Any Activity row per temperature.
+    const rows = slot.querySelectorAll('.gop-rule-row');
+    t.assert(rows.length >= 8, 'matrix still renders one row per temperature band (got ' + rows.length + ')');
+    const badges = slot.querySelectorAll('.gop-act-badge');
+    let anyBadge = null;
+    for (const b of badges) if (/Any Activity/.test(allText(b))) { anyBadge = b; break; }
+    t.assert(anyBadge !== null, 'the single row is the ✨ Any Activity pseudo-activity');
+
+    // 3. Stale saved activity is ignored, and activity-tagged items still match
+    //    (walk-tagged T-Shirt + hiking-tagged Puffy both land in the any rows).
+    const allTxt = allText(slot);
+    t.assert(allTxt.indexOf('T-Shirt') !== -1 && allTxt.indexOf('Puffy Jacket') !== -1,
+      'items tagged walk/hiking still render in the any-activity matrix');
+    t.assert(allTxt.indexOf('Hiking') === -1 && allTxt.indexOf('Walk') === -1
+      && allTxt.indexOf('Running') === -1 && allTxt.indexOf('Cycling') === -1,
+      'no per-activity labels leak into the collapsed matrix');
+
+    // 4. Plugin back ON restores the full axis (default branch).
+    const win2 = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} },
+      cachedGearItems: ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot2 = createMockElement('div');
+    win2.GearOptimizerPanel.mount(slot2, {});
+    t.assert(!slot2.querySelector('#gop-act-chips').hasAttribute('hidden'),
+      'activity chips return when the plugin is enabled');
+    t.assert(slot2.querySelectorAll('[data-act-opt]').length === 5,
+      'simulator activity picker returns all 5 options (All + 4 activities)');
+  });
+
+  await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack recommends the SAME GearKit picks', async (t) => {
+    // Mirror of the Gear Pack harness's parity group (GearPackWidget.tests.js):
+    // the same closet items + the same shared window.GearKit engine. The pack
+    // asserts a 20°C hiking trip RECOMMENDs the gt18/hiking T-Shirt; here the
+    // optimizer must render that T-Shirt in the gt18 × Hiking row and nowhere
+    // else — one engine, both surfaces, no duplicated recommendation logic.
+    const PARITY_ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+    ];
+    const ls = () => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing' }[k] || null), setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: ls(),
+      cachedGearItems: PARITY_ITEMS,
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+
+    // Shared vocabulary contract — the SAME GearKit instances the pack harness
+    // asserts (band mapping + weight formatter + SUGGEST catalog).
+    t.assert(win.GearKit && win.GearKit.bandForTemp(20) === 'gt18' && win.GearKit.bandForTemp(9) === 'range8_12',
+      'window.GearKit exposes the canonical band mapping (20°C → gt18), matching the pack');
+    t.assert(win.GearKit && win.GearKit.fmtWt(124) === '124 g' && win.GearKit.SUGGEST && win.GearKit.SUGGEST.Clothing,
+      'window.GearKit carries the shared weight formatter + SUGGEST catalog');
+
+    // Filter to Hiking (the pack's trip activity) → 8 bands, one row each.
+    slot.querySelector('[data-gop-act="hiking"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="hiking"]') }));
+    const rows = slot.querySelectorAll('.gop-rule-row');
+    t.assert(rows.length === 8, 'Hiking filter renders the 8 temperature bands (got ' + rows.length + ')');
+    const rowText = (r) => {
+      let s = r.textContent || '';
+      for (const c of r.children || []) s += ' ' + rowText(c);
+      // The mock keeps raw entity text (the panel escapes labels like '>18°C');
+      // decode so band matching works against real text.
+      return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+    };
+    let gt18Row = null;
+    let coldRow = null;
+    let shirtRows = 0;
+    for (const r of rows) {
+      const s = rowText(r);
+      if (s.indexOf('>18°C') !== -1) gt18Row = r;
+      if (s.indexOf('0–2°C') !== -1) coldRow = r;
+      if (s.indexOf('T-Shirt') !== -1) shirtRows++;
+    }
+    t.assert(gt18Row !== null && rowText(gt18Row).indexOf('T-Shirt') !== -1,
+      'the gt18/hiking T-Shirt lands in the >18°C Hiking row — the SAME pick the pack recommends at 20°C');
+    t.assert(coldRow !== null && rowText(coldRow).indexOf('Puffy Jacket') !== -1,
+      'the 0–2°C Puffy lands in its own 0–2°C Hiking row');
+    t.assert(shirtRows === 1,
+      'the T-Shirt appears in exactly one band row (got ' + shirtRows + ')');
+  });
+
+  await tester.group('GearOptimizerPanel: temperature colors come ONLY from GearKit TEMPS (no parallel CSS palette)', async (t) => {
+    // The chip micro-bar gradient must derive from the canonical GearKit TEMPS
+    // colors — the CSS holds no .bar-cold/.bar-wildcard hex palette anymore.
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      cachedGearItems: [
+        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+        { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range_lt0', bestForActivity: 'any' },
+      ],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    });
+    const GK = win.GearKit;
+    t.assert(GK && typeof GK.tempGradient === 'function',
+      'GearKit exposes tempGradient() as the single source for temp colors');
+    t.assert(GK.tempGradient(['lt0']) === 'background:#fca5a5;',
+      'single cold band → canonical lt0 color (got ' + GK.tempGradient(['lt0']) + ')');
+    t.assert(GK.tempGradient(['gt18']) === 'background:#fb923c;',
+      'single warm band → canonical gt18 color (orange, distinct from 15–18 gold)');
+    t.assert(GK.tempGradient(['lt0', 'range0_2']) === 'background:linear-gradient(90deg,#fca5a5,#d8b4fe);',
+      'multi-band gradient orders cold→warm with canonical colors');
+    t.assert(new Set(GK.TEMPS.map(function (b) { return b.color; })).size === GK.TEMPS.length,
+      'every temperature band has its OWN distinct color (no repeats)');
+    t.assert(GK.tempGradient([]).indexOf('linear-gradient') !== -1 && GK.tempGradient([]).indexOf('bar-wildcard') === -1,
+      'any/empty → full canonical spectrum, no CSS class name involved');
+
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const chips = slot.querySelectorAll('.chip-temp-bar');
+    t.assert(chips.length > 0, 'chips render the temperature micro-bar');
+    let allInline = true;
+    let hasCssClass = false;
+    for (const c of chips) {
+      const style = (c._attrs && c._attrs.style) || c.getAttribute('style') || '';
+      if (style.indexOf('background:') === -1) allInline = false;
+      const cls = (c._attrs && c._attrs.class) || c.getAttribute('class') || '';
+      if (cls.indexOf('bar-') !== -1) hasCssClass = true;
+    }
+    t.assert(allInline, 'every chip-temp-bar carries an inline background from GearKit');
+    t.assert(!hasCssClass, 'no chip-temp-bar references the removed .bar-* CSS palette');
   });
 
   const ok = tester.report();

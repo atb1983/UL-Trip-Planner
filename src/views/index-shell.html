@@ -1322,6 +1322,11 @@
   <?!= include('src/components/TripWeightPicker.mjs'); ?>
   <?!= include('src/components/TripCombinedPicker.mjs'); ?>
   <?!= include('src/components/TripRangePicker.mjs'); ?>
+  // GearKit — canonical gear recommendation vocabulary (bridge for the
+  // inlined GearOptimizerPanel + window-attached GearPackWidget, which
+  // cannot import). Side-effect import sets window.GearKit before the
+  // optimizer include below runs. See src/services/GearKit.mjs.
+  import '/js/services/GearKit.mjs';
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>

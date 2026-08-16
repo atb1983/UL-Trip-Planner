@@ -129,8 +129,7 @@ async function runTests() {
   await tester.group('every expected fixture + schema is on disk', (t) => {
     const pairs = [
       'score-thresholds.json5', 'score-thresholds.schema.json',
-      'gear-weight-estimates.json5', 'gear-weight-estimates.schema.json',
-      'weather-gear-config.json5', 'weather-gear-config.schema.json',
+      'gear-optimizer-engine.json5', 'gear-optimizer-engine.schema.json',
       'nutrition-config.json5', 'nutrition-config.schema.json',
       'advice-content.json5', 'advice-content.schema.json',
       'avatar-assets.json5', 'avatar-assets.schema.json',
@@ -153,8 +152,7 @@ async function runTests() {
   await tester.group('every JSON schema declares a stable $id', (t) => {
     const schemas = [
       'score-thresholds.schema.json',
-      'gear-weight-estimates.schema.json',
-      'weather-gear-config.schema.json',
+      'gear-optimizer-engine.schema.json',
       'nutrition-config.schema.json',
       'advice-content.schema.json',
       'avatar-assets.schema.json',

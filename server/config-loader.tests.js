@@ -36,10 +36,9 @@ const {
 
 const FIXTURES_DIR = path.join(__dirname, '..', 'fixtures');
 const ALL_FIXTURES = [
-  'gear-weight-estimates.json5',
   'score-thresholds.json5',
   'nutrition-config.json5',
-  'weather-gear-config.json5',
+  'gear-optimizer-engine.json5',
   'recommended-gear-catalog.json5',
   'curated-locations.json5',
   'avatar-assets.json5',

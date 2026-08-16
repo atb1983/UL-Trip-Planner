@@ -38,7 +38,7 @@
  *   const ctrl = FlowCard3D.mount(containerEl, itemsArray, {
  *     autoRotate: true,
  *     rotateIntervalMs: 6000,
- *     onSelect: (item, index) => console.log(item)
+ *     onSelect: (item, index) => setChosenItem(item)
  *   });
  */
 

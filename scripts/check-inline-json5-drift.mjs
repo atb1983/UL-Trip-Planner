@@ -36,9 +36,8 @@ const BUILT_FILES = [
 
 const FIXTURE_TO_GLOBAL = {
   'score-thresholds.json5':        'SCORE_THRESHOLDS',
-  'weather-gear-config.json5':     'WEATHER_GEAR_CONFIG',
+  'gear-optimizer-engine.json5':   'WEATHER_GEAR_CONFIG',
   'nutrition-config.json5':        'NUTRITION_CONFIG',
-  'gear-weight-estimates.json5':   'GEAR_WEIGHT_ESTIMATES',
   'advice-content.json5':          'ADVICE_CONTENT',
   'avatar-assets.json5':           'AVATAR_ASSETS',
   'unsplash-assets.json5':         'UNSPLASH_ASSETS',

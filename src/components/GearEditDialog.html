@@ -1612,11 +1612,22 @@
   };
 
   window.globalShowAddGearModalWithPrefilledCategory = function (category, onSaveCallback) {
+    // Same canonical-key → emoji pill mapping as the prefilled-item flow, so
+    // bare taxonomy keys ('Clothing', 'Shelter', 'Cook & Hydration') still
+    // light up the right pill + subcategory row.
+    const _rawCat = String(category || '').trim();
+    const _pillById = {
+      clothing: 'Clothing 🧥', companion: 'Companion 🐕', sleep: 'Sleep 🛌',
+      shelter: 'Shelter ⛺', cook: 'Cook & Hydration 🍳', nutrition: 'Cook & Hydration 🍳',
+      essentials: 'Essentials 🧭', other: 'Other 📦'
+    };
+    const _catKey = _rawCat.toLowerCase().split(' ')[0];
+    const _category = _pillById[_catKey] || _rawCat || 'Essentials 🧭';
     const newItemData = {
       brand: '',
       name: '',
       displayName: '',
-      category: category || 'Essentials 🧭',
+      category: _category,
       weight: 0,
       price: '',
       desc: '',
@@ -1641,17 +1652,32 @@
   // ('Clothing 🧥') so the matching pill lights up.
   window.globalShowAddGearModalWithPrefilledItem = function (prefill, onSaveCallback) {
     const rawCat = String((prefill && prefill.category) || '').trim();
+    // Canonical taxonomy keys (bare, e.g. the Gear Optimizer's category rail:
+    // 'Clothing', 'Shelter', 'Cook & Hydration', …) mapped onto the dialog's
+    // emoji-suffixed pill ids so the matching pill lights up AND the
+    // subcategory row opens for the prefilled layer. 'Nutrition' is the
+    // legacy name of 'Cook & Hydration' — map it to the current pill.
     const pillById = {
-      'Clothing': 'Clothing 🧥', 'Companion': 'Companion 🐕', 'Sleep': 'Sleep 🛌',
-      'Nutrition': 'Nutrition 🍳', 'Essentials': 'Essentials 🧭', 'Other': 'Other 📦'
+      'clothing': 'Clothing 🧥', 'companion': 'Companion 🐕', 'sleep': 'Sleep 🛌',
+      'shelter': 'Shelter ⛺', 'cook': 'Cook & Hydration 🍳', 'nutrition': 'Cook & Hydration 🍳',
+      'essentials': 'Essentials 🧭', 'other': 'Other 📦'
     };
     const catKey = rawCat.toLowerCase().split(' ')[0];
     const category = pillById[catKey] || rawCat || 'Essentials 🧭';
+    // Optional subcategory prefill (e.g. the Gear Optimizer's "create item for
+    // this layer" flow passes the taxonomy sub like 'Socks'). Accept either a
+    // bare sub ('Socks') or a full parent>sub token ('Clothing 🧥>Socks') and
+    // normalize to the token form the dialog's subcategory row understands.
+    const rawSub = String((prefill && prefill.subcategory) || '').trim();
+    const subcategory = rawSub
+      ? (rawSub.indexOf('>') >= 0 ? rawSub : category + '>' + rawSub)
+      : '';
     const newItemData = {
       brand: '',
       name: (prefill && prefill.name) || '',
       displayName: '',
       category: category,
+      subcategory: subcategory,
       weight: parseFloat(prefill && prefill.weight) || 0,
       price: '',
       desc: '',
@@ -1707,7 +1733,7 @@
         subCategory: det.subCategory || '',
         weightType: det.weightType || 0,
         bestForTemp: det.bestForTemp || 'any',
-        bestForActivity: 'any',
+        bestForActivity: det.bestForActivity || 'any',
         tags: det.tags || []
       };
     }
@@ -1793,17 +1819,47 @@
       }
     }
     if (rec.bestForTemp && rec.bestForTemp !== 'any') {
-      const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${rec.bestForTemp}"]`);
-      if (tempPill) {
-        tempPill.click();
-        filled.push('Temp: ' + (TEMP_LABELS[rec.bestForTemp] || rec.bestForTemp));
+      const tempPills = (typeof window.globalSplitGearMultiValue === 'function')
+        ? window.globalSplitGearMultiValue(rec.bestForTemp)
+        : [rec.bestForTemp];
+      const tempInput = topDoc.getElementById('edit-gear-best-temp');
+      const tempGroup = topDoc.querySelector('.temp-pills-grid');
+      if (tempGroup && tempInput && typeof window.globalToggleGearMultiPill === 'function') {
+        window.globalSplitGearMultiValue(tempInput.value).forEach(v => {
+          window.globalToggleGearMultiPill(tempGroup, v, tempInput);
+        });
+        tempPills.forEach(t => {
+          window.globalToggleGearMultiPill(tempGroup, t, tempInput);
+        });
+        filled.push('Temp: ' + tempPills.map(t => TEMP_LABELS[t] || t).join(', '));
+      } else {
+        const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${rec.bestForTemp}"]`);
+        if (tempPill) {
+          tempPill.click();
+          filled.push('Temp: ' + (TEMP_LABELS[rec.bestForTemp] || rec.bestForTemp));
+        }
       }
     }
     if (rec.bestForActivity && rec.bestForActivity !== 'any') {
-      const actPill = topDoc.querySelector(`.activity-pills-row .act-pill[data-act="${rec.bestForActivity}"]`);
-      if (actPill) {
-        actPill.click();
-        filled.push('Activity: ' + rec.bestForActivity);
+      const actPills = (typeof window.globalSplitGearMultiValue === 'function')
+        ? window.globalSplitGearMultiValue(rec.bestForActivity)
+        : [rec.bestForActivity];
+      const actInput = topDoc.getElementById('edit-gear-best-activity');
+      const actGroup = topDoc.querySelector('.activity-pills-row');
+      if (actGroup && actInput && typeof window.globalToggleGearMultiPill === 'function') {
+        window.globalSplitGearMultiValue(actInput.value).forEach(v => {
+          window.globalToggleGearMultiPill(actGroup, v, actInput);
+        });
+        actPills.forEach(a => {
+          window.globalToggleGearMultiPill(actGroup, a, actInput);
+        });
+        filled.push('Activity: ' + actPills.join(', '));
+      } else {
+        const actPill = topDoc.querySelector(`.activity-pills-row .act-pill[data-act="${rec.bestForActivity}"]`);
+        if (actPill) {
+          actPill.click();
+          filled.push('Activity: ' + rec.bestForActivity);
+        }
       }
     }
     if (rec.tags && rec.tags.length > 0) {

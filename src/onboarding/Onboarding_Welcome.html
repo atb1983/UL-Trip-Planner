@@ -1079,41 +1079,10 @@
     showStep(4);
   };
 
-  // ─── Start the import (step 1 → 2 → 3) ─────────────────────────────────
-  // Hoisted to module level so globalSetPresetMode's Continue/Import buttons
-  // can call it. Reads/writes module-level selectedPreset + module-level
-  // applySelectedPreset.
   async function handleStartImport() {
-    globalThis._Logger?.info(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
+    globalThis._Logger?.info(`> [FIRST_RUN] Starting setup for preset: ${selectedPreset}`);
     applySelectedPreset();
-    showStep(2);
-
-    const progressMsg = document.getElementById('first-run-progress-msg');
-    const progressBar = document.getElementById('first-run-progress-bar');
-
-    try {
-      const stats = await window.globalImportSampleData((percent, msg) => {
-        progressBar.style.width = percent + "%";
-        progressMsg.innerText = msg;
-      });
-
-      const step4 = document.getElementById('first-run-step-4');
-      if (step4) {
-        step4.dataset.clothingCount = stats.clothingCount;
-        step4.dataset.sleepCount = stats.sleepCount;
-      }
-
-      if (selectedPreset === 'pro') {
-        showStep(3);
-      } else {
-        showStep(3);
-      }
-      await window.globalHandleGearClosetChoice('sample');
-    } catch (error) {
-      console.error("> [FIRST_RUN] Failed to import sample data:", error);
-      showStep(1);
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Import failed. Please try again.', 'error');
-    }
+    showStep(3);
   }
 
   // ─── Quick setup for Pro preset (skip import) ─────────────────────────
@@ -1207,15 +1176,15 @@
 
   // ─── Welcome TO Trip Dialed (4-step wizard for fresh users) ─────────────
   function showImportSampleDataDialog() {
-    globalThis._Logger?.info("> [FIRST_RUN] Showing import sample data dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] Starting first run setup flow.");
 
-    // Resolve the name from the canonical auth-check cache. Escape it before
-    // interpolation because this dialog is mounted through bodyHtml.
-    const userIdentity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+    // Phase 53d: username greeting for fresh accounts.
+    const identity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
       ? window.__userIdentity
       : {};
-    const welcomeUsername = userIdentity.username || userIdentity.displayName || 'Explorer';
+    const welcomeUsername = identity.username || identity.name || '';
 
+    // Step indicator dots builder (matches the 4-step flow).
     const _buildStepIndicator = (maxSteps, activeStep) => {
       const display = Math.min(activeStep, maxSteps);
       let html = '';
@@ -1247,7 +1216,7 @@
 
     <div id="first-run-step-2" class="hidden">
       <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">📥</div>
-      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.importing.title">Importing Gear Systems</h2>
+      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.importing.title">Configuring Workspace</h2>
       <p id="first-run-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
       <div class="ob-progress">
         <div id="first-run-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
@@ -1258,7 +1227,7 @@
       <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒</div>
       <h2 class="ob-step-heading" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
       <p class="ob-step-subtitle" data-i18n="onboarding.welcome.gearCloset.subtitle">
-        Your core rules are set. Importing sample gear closet data…
+        Choose starter gear for your closet or import your existing pack.
       </p>
 
       <div id="gear-options-container" class="ob-gear-choices">
@@ -1357,7 +1326,7 @@
       // Special welcome toast for first-time users.
       if (typeof window.globalShowToast === 'function') {
         setTimeout(function () {
-          window.globalShowToast('Welcome to Trip Dialed, Scout! Your gear systems are loaded and ready. 🎒', 'success', 5000);
+          window.globalShowToast('Welcome to Trip Dialed, Scout! Your workspace is ready. 🎒', 'success', 5000);
         }, 600);
       }
       // If the user picked "Import from Pack Wizard / CSV" on the gear
@@ -1375,54 +1344,9 @@
 
   // ─── CSV sample-data import helpers ────────────────────────────────────
   /**
-   * Imports sample data from CSV files.
+   * Initializes sample configuration.
    */
   async function globalImportSampleData(onProgress) {
-    if (typeof window.GearDataImporter === 'undefined') {
-      throw new Error("GearDataImporter not loaded on client");
-    }
-
-    const reportProgress = (percent, msg) => {
-      // Mirror step progress into the global dashboard loader so the longer
-      // import sequence stays legible even when the welcome dialog is dismissed.
-      if (typeof globalUpdateLoader === 'function') {
-        const outerPercent = Math.round(45 + percent * 0.4); // 10–100 maps to 49–85
-        globalUpdateLoader(outerPercent, 'Importing default systems', msg);
-      }
-      if (typeof onProgress === 'function') {
-        onProgress(percent, msg);
-      }
-    };
-
-    // --- 1. CLOTHING & ACTIVITIES ---
-    reportProgress(10, "Loading Clothing & Activities system...");
-    await new Promise(r => setTimeout(r, 400));
-
-    const clothingCsvText = await fetch('/fixtures/UL Hiking System - Clothing & Activities.csv').then(res => {
-      if (!res.ok) throw new Error("Failed to fetch clothing CSV");
-      return res.text();
-    });
-    const clothingData = window.GearDataImporter.parseCSV(clothingCsvText);
-    const clothing2D = window.GearDataImporter.parseCSVTo2DArray(clothingCsvText);
-
-    reportProgress(30, "Caching Clothing systems...");
-    await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
-    await window.API.rpc('seedCategoryServer', 'Clothing & Activities', clothing2D);
-    // Phase 136 — bulk-import into MongoDB gear_items for cross-device persistence
-    window.API.rpc('importGearItemsBulk', clothingData).catch(function() {});
-    await new Promise(r => setTimeout(r, 400));
-
-    // --- 2. SLEEP ---
-    reportProgress(45, "Loading Sleep...");
-    await new Promise(r => setTimeout(r, 400));
-
-    const sleepCsvText = await fetch('/fixtures/UL Hiking System - Sleep System.csv').then(res => {
-      if (!res.ok) throw new Error("Failed to fetch sleep CSV");
-      return res.text();
-    });
-    const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
-    const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
-
     reportProgress(80, "Caching Sleep...");
     await window.GearDataImporter.cacheData('Sleep', sleepData);
     await window.API.rpc('seedCategoryServer', 'Sleep', sleep2D);

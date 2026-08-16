@@ -193,6 +193,33 @@ function clickEvent(target) {
   assert(overlay.classList.contains('open'), 'overlay reaches open state after rAF');
 }
 
+// ── 1b. messageHtml — opt-in rich message renders unescaped; plain
+//      message stays escaped (output-boundary contract) ────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Remove?',
+    message: 'This deletes the item from your Gear Closet — gone.',
+    messageHtml: 'This deletes the item from your <strong>Gear Closet</strong> — gone.',
+  });
+  flushRaf();
+  const msg = findById(doc.getElementById('gconfirm-overlay'), 'gconfirm-msg');
+  // The mock stores the full markup on the card (parent); the id-bearing
+  // leaf is materialized without its own _innerHTML.
+  const cardHtml = msg && msg.parentNode ? msg.parentNode._innerHTML : '';
+  assert(cardHtml.indexOf('<strong>Gear Closet</strong>') !== -1,
+    'messageHtml renders the highlighted markup verbatim (opt-in rich message)');
+}
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'plain <b>text</b>' });
+  flushRaf();
+  const msg = findById(doc.getElementById('gconfirm-overlay'), 'gconfirm-msg');
+  const cardHtml = msg && msg.parentNode ? msg.parentNode._innerHTML : '';
+  assert(cardHtml.indexOf('<b>text</b>') === -1 && cardHtml.indexOf('&lt;b&gt;text&lt;/b&gt;') !== -1,
+    'plain message stays escaped (markup shown literally, not executed)');
+}
+
 // ── 2. Singleton replacement ──────────────────────────────────────
 {
   const { doc, win, flushRaf } = makeHarness();

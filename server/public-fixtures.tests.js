@@ -17,7 +17,7 @@ assert.equal(
   resolvePublicFixturePath(fixturesRoot, 'UL%20Hiking%20System%20-%20Sleep%20System.csv'),
   `${fixturesRoot}/UL Hiking System - Sleep System.csv`
 );
-assert.equal(resolvePublicFixturePath(fixturesRoot, 'weather-gear-config.json5'), null);
+assert.equal(resolvePublicFixturePath(fixturesRoot, 'gear-optimizer-engine.json5'), null);
 assert.equal(resolvePublicFixturePath(fixturesRoot, '../server.js'), null);
 assert.equal(resolvePublicFixturePath(fixturesRoot, '%2e%2e%2fserver.js'), null);
 
@@ -57,7 +57,7 @@ assert.equal(validResponse.statusCode, 200);
 assert.equal(validResponse.filePath, `${fixturesRoot}/atb1983's Pack.csv`);
 
 const privateResponse = makeResponse();
-handler({ params: { filename: 'weather-gear-config.json5' } }, privateResponse);
+handler({ params: { filename: 'gear-optimizer-engine.json5' } }, privateResponse);
 assert.equal(privateResponse.statusCode, 404);
 assert.equal(privateResponse.body, 'Fixture not found');
 

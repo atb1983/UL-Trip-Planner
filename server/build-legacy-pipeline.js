@@ -83,22 +83,36 @@ function inlineNutritionConfig(content, componentsDir) {
 }
 
 /**
- * Inline `/fixtures/weather-gear-config.json5` into the HTML as
- * `<script>window.WEATHER_GEAR_CONFIG = {...};</script>` so the bundle has the
- * full weather→gear optimization spec at runtime. The two consuming JS services
- * (WeatherProcessingService.determineWeatherBasedExtras in particular) read
- * this single source of truth instead of relying on hard-coded magic numbers
- * scattered across APP_CONSTANTS / WeatherProcessingService / MissionPlanner.
- *
- * Same plumbing as `inlineNutritionConfig` — both use `inlineJSON5Config`.
+ * Inline `weatherTriggers` from `/fixtures/gear-optimizer-engine.json5` into the HTML as
+ * `<script>window.WEATHER_GEAR_CONFIG = {...};</script>`.
  */
 function inlineWeatherGearConfig(content, componentsDir) {
-  return inlineJSON5Config(
-    content,
-    path.join(componentsDir, 'fixtures', 'weather-gear-config.json5'),
-    'WEATHER_GEAR_CONFIG',
-    'weather-gear'
-  );
+  const primaryPath = path.join(componentsDir, 'fixtures', 'gear-optimizer-engine.json5');
+  const fallbackPath = path.join(componentsDir, 'fixtures', 'weather-gear-config.json5');
+  const configPath = fs.existsSync(primaryPath) ? primaryPath : fallbackPath;
+
+  if (!fs.existsSync(configPath)) {
+    const injection = `\n<script>\nwindow.WEATHER_GEAR_CONFIG = {};\n</script>\n`;
+    if (content.includes('</head>')) return content.replace('</head>', injection + '</head>');
+    if (content.includes('</body>')) return content.replace('</body>', injection + '</body>');
+    return injection + content;
+  }
+
+  let parsed;
+  try {
+    ({ parsed } = configLoader.loadJson5Config(configPath));
+  } catch (e) {
+    bootLog('CONFIG', `  ❌ ${e.message}`, 'error');
+    return content;
+  }
+
+  const weatherConfig = parsed.weatherTriggers || parsed;
+  const script = `\n<script>\nwindow.WEATHER_GEAR_CONFIG = ${JSON.stringify(weatherConfig)};\n</script>\n`;
+  bootLog('CONFIG', `  ✓ Inlined ${path.basename(configPath)} (weatherTriggers) as window.WEATHER_GEAR_CONFIG`);
+
+  if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
+  if (content.includes('</body>')) return content.replace('</body>', script + '</body>');
+  return script + content;
 }
 
 /**
@@ -136,12 +150,32 @@ function inlineAdviceContentConfig(content, componentsDir) {
  * SOT configs.
  */
 function inlineGearWeightEstimatesConfig(content, componentsDir) {
-  return inlineJSON5Config(
-    content,
-    path.join(componentsDir, 'fixtures', 'gear-weight-estimates.json5'),
-    'GEAR_WEIGHT_ESTIMATES',
-    'gear-weight-estimates'
-  );
+  const primaryPath = path.join(componentsDir, 'fixtures', 'gear-optimizer-engine.json5');
+  const fallbackPath = path.join(componentsDir, 'fixtures', 'gear-weight-estimates.json5');
+  const configPath = fs.existsSync(primaryPath) ? primaryPath : fallbackPath;
+
+  if (!fs.existsSync(configPath)) {
+    const injection = `\n<script>\nwindow.GEAR_WEIGHT_ESTIMATES = {};\n</script>\n`;
+    if (content.includes('</head>')) return content.replace('</head>', injection + '</head>');
+    if (content.includes('</body>')) return content.replace('</body>', injection + '</body>');
+    return injection + content;
+  }
+
+  let parsed;
+  try {
+    ({ parsed } = configLoader.loadJson5Config(configPath));
+  } catch (e) {
+    bootLog('CONFIG', `  ❌ ${e.message}`, 'error');
+    return content;
+  }
+
+  const weightConfig = parsed.weightEstimates || parsed;
+  const script = `\n<script>\nwindow.GEAR_WEIGHT_ESTIMATES = ${JSON.stringify(weightConfig)};\n</script>\n`;
+  bootLog('CONFIG', `  ✓ Inlined ${path.basename(configPath)} (weightEstimates) as window.GEAR_WEIGHT_ESTIMATES`);
+
+  if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
+  if (content.includes('</body>')) return content.replace('</body>', script + '</body>');
+  return script + content;
 }
 
 /**
