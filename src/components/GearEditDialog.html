@@ -661,15 +661,20 @@
      system and duplicated the palette in the template). The selection
      state stays a WHITE ring + ✓ glyph — not color-only, so it reads
      regardless of the pill's hue (AGENTS.md §5.2) — plus aria-pressed. */
+  /* Best For Temp pill colors keyed by the canonical GearKit TEMPS palette
+     (the SAME grading the Gear Optimizer matrix, the pack's temp column and
+     the shared GearItemDetail dialog use) — cold→warm: lt0 red → light
+     purple → purple → indigo → cyan → teal → gold → gt18 orange. Any drift
+     here breaks the single-source-of-truth contract for temperatures. */
   .edit-modal-card .temp-pill[data-temp="any"] { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc); }
-  .edit-modal-card .temp-pill[data-temp="range_gt18"] { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24); }
-  .edit-modal-card .temp-pill[data-temp="range15_18"] { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24); }
-  .edit-modal-card .temp-pill[data-temp="range12_15"] { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399); }
-  .edit-modal-card .temp-pill[data-temp="range8_12"] { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399); }
-  .edit-modal-card .temp-pill[data-temp="range5_8"] { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
-  .edit-modal-card .temp-pill[data-temp="range2_5"] { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa); }
-  .edit-modal-card .temp-pill[data-temp="range0_2"] { background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa); }
-  .edit-modal-card .temp-pill[data-temp="range_lt0"] { background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa); }
+  .edit-modal-card .temp-pill[data-temp="range_gt18"] { background: rgba(251,146,60,0.13); border-color: rgba(251,146,60,0.45); color: #fb923c; }
+  .edit-modal-card .temp-pill[data-temp="range15_18"] { background: rgba(252,211,77,0.13); border-color: rgba(252,211,77,0.45); color: #fcd34d; }
+  .edit-modal-card .temp-pill[data-temp="range12_15"] { background: rgba(94,234,212,0.13); border-color: rgba(94,234,212,0.45); color: #5eead4; }
+  .edit-modal-card .temp-pill[data-temp="range8_12"] { background: rgba(103,232,249,0.13); border-color: rgba(103,232,249,0.45); color: #67e8f9; }
+  .edit-modal-card .temp-pill[data-temp="range5_8"] { background: rgba(165,180,252,0.13); border-color: rgba(165,180,252,0.45); color: #a5b4fc; }
+  .edit-modal-card .temp-pill[data-temp="range2_5"] { background: rgba(196,181,253,0.15); border-color: rgba(196,181,253,0.5); color: #c4b5fd; }
+  .edit-modal-card .temp-pill[data-temp="range0_2"] { background: rgba(216,180,254,0.2); border-color: rgba(216,180,254,0.55); color: #d8b4fe; }
+  .edit-modal-card .temp-pill[data-temp="range_lt0"] { background: rgba(252,165,165,0.16); border-color: rgba(252,165,165,0.5); color: #fca5a5; }
 
   /* Form layout + brand input size — moved out of inline style attributes
      (audit #5): the dialog's static layout lives in this style block so

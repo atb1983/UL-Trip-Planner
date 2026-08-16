@@ -390,18 +390,38 @@ export const UNIFIED_TEMP_RANGES = [
   { val: 'lt0',         label: '<0°C',               i: '🏔️' }
 ];
 
+// Temperature badge styling. Single source of truth: the canonical GearKit
+// TEMPS palette (the SAME grading the Gear Optimizer matrix, the pack's
+// picker column and the Add Gear dialog's temp pills use). When the kit is
+// loaded (window.GearKit) its band colors win; the flat fallback below only
+// serves pre-boot / classic surfaces that ran before the module block.
 export function getTempStyles(val) {
-  switch (val) {
-    case 'gt18':       return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22' };
-    case 'range15_18': return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f' };
-    case 'range12_15': return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71' };
-    case 'range8_12':  return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c' };
-    case 'range5_8':   return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2' };
-    case 'range2_5':   return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe' };
-    case 'range0_2':   return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6' };
-    case 'lt0':        return { bg: 'rgba(76, 29, 149, 0.25)',  border: 'rgba(124, 58, 237, 0.5)', text: '#c084fc' };
-    default:           return { bg: 'rgba(255,255,255,0.05)',  border: 'rgba(255,255,255,0.2)', text: '#eee' };
-  }
+  var fallback = {
+    'gt18':       { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22' },
+    'range15_18': { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f' },
+    'range12_15': { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71' },
+    'range8_12':  { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c' },
+    'range5_8':   { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2' },
+    'range2_5':   { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe' },
+    'range0_2':   { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6' },
+    'lt0':        { bg: 'rgba(76, 29, 149, 0.25)',  border: 'rgba(124, 58, 237, 0.5)', text: '#c084fc' },
+    'any':        { bg: 'rgba(255,255,255,0.05)',  border: 'rgba(255,255,255,0.2)', text: '#eee' }
+  };
+  try {
+    if (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.normTempKey === 'function' && typeof window.GearKit.tempByKey === 'function') {
+      var key = window.GearKit.normTempKey(val);
+      if (key === 'any') return fallback['any'];
+      var band = window.GearKit.tempByKey(key);
+      if (band) {
+        return {
+          bg: band.color + '1f',
+          border: band.color + '66',
+          text: band.color
+        };
+      }
+    }
+  } catch (_) { /* fall through to the legacy palette */ }
+  return fallback[val] || fallback['any'];
 }
 
 // ── Browser compat: expose everything on `window` for legacy classic-

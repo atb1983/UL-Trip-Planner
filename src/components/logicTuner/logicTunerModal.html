@@ -350,7 +350,10 @@
     globalShowSharedModal({
       id: 'smc-logic-tuner',
        icon: '🔄',
-      title: 'Swap Item',
+      // Renamed so the dialog is easy to locate (user request): this is the
+      // swap-item surface. When opened from the Gear Optimizer it runs in
+      // closet mode (Save swaps the closet items' rated conditions).
+      title: window.__gopTunerClosetMode ? 'Swap Item' : 'Logic Tuner',
       bodyHtml: _buildLogicTunerBodyHtml()
     });
 
@@ -953,6 +956,23 @@
     }
     if (!window.currentLogicIsAddMode && selectedItem === currentItem) {
       globalShowToast(window.i18nDict['logic.tuner.noChange'] || "No change detected.");
+      globalCloseLogicTunerModal();
+      return;
+    }
+
+    // ── Closet mode (Gear Optimizer): the modern matrix derives from the
+    // gear closet, NOT the retired rules engine. Save swaps the two closet
+    // items' rated conditions (bestForTemp / bestForActivity) via the
+    // optimizer's hook — the tuner's legacy updateGearOverride path below
+    // would write a rule override nothing consumes (user request: "rewrite
+    // save to closet… update the best for temperature or best for
+    // activities").
+    if (window.__gopTunerClosetMode && typeof window.__gopTunerSwap === 'function') {
+      try { window.__gopTunerSwap(currentItem, selectedItem); } catch (_) { }
+      try { window.__gopTunerClosetMode = false; } catch (_) { }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast(window.i18nDict['logic.tuner.saved'] || "✅ Swapped! Conditions updated in your Gear Closet.");
+      }
       globalCloseLogicTunerModal();
       return;
     }
