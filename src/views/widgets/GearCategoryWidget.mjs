@@ -122,6 +122,7 @@
     // semantics that read as broken). Packed progress moved to a chip.
     var cats = {};
     var totalWeight = 0;
+    var packedItems = 0;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item) continue;
@@ -133,10 +134,16 @@
       cats[cat].total++;
       cats[cat].weight += wt;
       totalWeight += wt;
-      if (packed[name] === true) cats[cat].packed++;
+      if (packed[name] === true) { cats[cat].packed++; packedItems++; }
     }
 
-    var html = '<div class="gc-card">' +
+    // Nothing-packed warning — the SAME condition as the Gear Pack's confirm
+    // CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the chips warn
+    // in the same amber when the checklist is empty instead of reading as
+    // neutral 0/n counts.
+    var warnPack = Object.keys(cats).length > 0 && packedItems === 0;
+
+    var html = '<div class="gc-card' + (warnPack ? ' gc-warn' : '') + '">' +
       '<div class="gc-head">' +
         '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
         '<span class="gc-total">' + _fmtKg(totalWeight) + '</span>' +
@@ -160,10 +167,10 @@
       var color = tx ? tx.color(cn) : '#94a3b8';
       var done = c.packed === c.total && c.total > 0;
 
-      html += '<div class="gc-row" data-gc-cat="' + _esc(cn) + '">' +
+      html += '<div class="gc-row" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
         '<div class="gc-row-meta">' +
           '<span class="gc-name"><span class="gc-icon">' + icon + '</span>' + _esc(cn) + '</span>' +
-          '<span class="gc-count-chip' + (done ? ' done' : '') + '">' + c.packed + '/' + c.total + (done ? ' &#10003;' : '') + '</span>' +
+          '<span class="gc-count-chip' + (done ? ' done' : '') + (warnPack ? ' warn' : '') + '">' + c.packed + '/' + c.total + (done ? ' &#10003;' : '') + '</span>' +
         '</div>' +
         '<div class="gc-bar-wrap">' +
           '<div class="gc-bar"><div class="gc-fill" style="width:' + sharePct + '%;background:linear-gradient(90deg,' + color + ',' + color + 'cc);box-shadow:0 0 8px ' + color + '44;"></div></div>' +
@@ -173,7 +180,7 @@
     }
 
     if (catNames.length === 0) {
-      html += '<div style="text-align:center;font-size:10px;color:var(--text-tertiary);padding:8px;">No gear data</div>';
+      html += '<div class="gc-empty">No gear data</div>';
     }
 
     html += '</div></div>';
@@ -210,27 +217,50 @@
     var style = document.createElement('style');
     style.id = 'gc-styles';
     style.textContent =
-      '.gc-card { background:linear-gradient(170deg,rgba(20,26,46,0.92) 0%,rgba(13,17,32,0.96) 100%); border:1px solid rgba(255,255,255,0.10); border-radius:var(--radius-lg,16px); padding:16px 18px; box-shadow:0 16px 36px rgba(0,0,0,0.45); border-top:3px solid var(--warning,#f59e0b); position:relative; overflow:hidden; } ' +
+      // Reskin (user request): layered radial glows + hover lift + sheen
+      // sweep; category rows react with a colored edge bar (their own
+      // --gc-c hue), popping icon, brightening bar + glowing fill, and a
+      // highlighted count chip. prefers-reduced-motion disables the motion.
+      '.gc-card { background:radial-gradient(130% 100% at 85% -12%,rgba(245,158,11,0.15),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.09),transparent 55%),linear-gradient(170deg,rgba(22,28,50,0.94) 0%,rgba(12,16,30,0.97) 100%); border:1px solid rgba(255,255,255,0.10); border-radius:var(--radius-lg,16px); padding:16px 18px; box-shadow:0 16px 36px rgba(0,0,0,0.45); border-top:3px solid var(--warning,#f59e0b); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; } ' +
+      '.gc-card::before { content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(252,211,77,0.5),transparent); pointer-events:none; } ' +
+      '.gc-card::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,0.055) 50%,transparent 68%); transform:translateX(-110%); transition:transform 0.9s ease; } ' +
+      '.gc-card:hover { transform:translateY(-2px); border-color:rgba(245,158,11,0.4); box-shadow:0 22px 50px rgba(0,0,0,0.55),0 0 28px rgba(245,158,11,0.13); } ' +
+      '.gc-card:hover::after { transform:translateX(110%); } ' +
       '.gc-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
       '.gc-title { display:flex; align-items:center; gap:8px; font-family:Outfit,sans-serif; font-weight:850; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
-      '.gc-emoji { font-size:14px; } ' +
-      '.gc-total { font-family:Outfit,sans-serif; font-weight:900; font-size:15px; color:#fbbf24; text-shadow:0 0 14px rgba(245,158,11,0.35); } ' +
-      '.gc-list { display:flex; flex-direction:column; gap:10px; } ' +
-      '.gc-row { display:flex; flex-direction:column; gap:5px; padding:6px 8px; border-radius:8px; transition:all 0.15s ease; cursor:pointer; } ' +
-      '.gc-row:hover { background:rgba(255,255,255,0.04); transform:translateX(2px); } ' +
+      '.gc-emoji { font-size:14px; filter:drop-shadow(0 0 6px rgba(245,158,11,0.55)); } ' +
+      '.gc-total { font-family:Outfit,sans-serif; font-weight:900; font-size:15px; color:#fbbf24; text-shadow:0 0 14px rgba(245,158,11,0.35); transition:transform 0.25s ease,text-shadow 0.25s ease; } ' +
+      '.gc-card:hover .gc-total { transform:scale(1.06); text-shadow:0 0 22px rgba(245,158,11,0.7); } ' +
+      '.gc-list { display:flex; flex-direction:column; gap:6px; } ' +
+      '.gc-row { position:relative; display:flex; flex-direction:column; gap:5px; padding:7px 10px 7px 14px; border-radius:10px; transition:background 0.2s ease,transform 0.2s ease,box-shadow 0.2s ease; cursor:pointer; } ' +
+      '.gc-row::before { content:""; position:absolute; left:4px; top:22%; bottom:22%; width:3px; border-radius:99px; background:var(--gc-c,#94a3b8); opacity:0; transform:scaleY(0.3); transition:opacity 0.2s ease,transform 0.2s ease; } ' +
+      '.gc-row:hover { background:rgba(255,255,255,0.055); transform:translateX(4px); box-shadow:0 4px 14px rgba(0,0,0,0.3); } ' +
+      '.gc-row:hover::before { opacity:1; transform:scaleY(1); } ' +
       '.gc-row-meta { display:flex; align-items:center; justify-content:space-between; font-size:11px; } ' +
-      '.gc-name { display:flex; align-items:center; gap:7px; font-weight:700; color:var(--text-primary,#f8fafc); } ' +
-      '.gc-icon { font-size:13px; } ' +
-      '.gc-count-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); padding:2px 8px; border-radius:99px; font-family:ui-monospace,monospace; transition:all 0.15s; } ' +
+      '.gc-name { display:flex; align-items:center; gap:7px; font-weight:700; color:var(--text-primary,#f8fafc); transition:color 0.2s ease; } ' +
+      '.gc-icon { font-size:13px; display:inline-block; transition:transform 0.2s ease; } ' +
+      '.gc-row:hover .gc-icon { transform:scale(1.22) rotate(-6deg); } ' +
+      '.gc-count-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); padding:2px 8px; border-radius:99px; font-family:ui-monospace,monospace; transition:all 0.2s ease; } ' +
       '.gc-count-chip.done { color:#34d399; background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); box-shadow:0 0 8px rgba(16,185,129,0.2); } ' +
+      '.gc-row:hover .gc-count-chip { color:#fff; background:rgba(255,255,255,0.14); border-color:rgba(255,255,255,0.25); transform:translateY(-1px); } ' +
+      // Nothing-packed warning — same amber as the confirm CTA's warn-empty state.
+      '.gc-count-chip.warn { color:#f59e0b; background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.5); box-shadow:0 0 8px rgba(245,158,11,0.25); } ' +
+      '.gc-row:hover .gc-count-chip.warn { color:#fbbf24; background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.65); } ' +
+      '.gc-card.gc-warn { border-color:rgba(245,158,11,0.35); } ' +
       '.gc-bar-wrap { display:flex; align-items:center; gap:10px; } ' +
-      '.gc-bar { flex:1; height:7px; background:rgba(255,255,255,0.05); border-radius:99px; position:relative; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,0.5); } ' +
-      '.gc-fill { position:absolute; left:0; top:0; height:100%; border-radius:99px; transition:width 0.35s ease; } ' +
-      '.gc-weight-share { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); flex-shrink:0; min-width:78px; text-align:right; } ' +
+      '.gc-bar { flex:1; height:8px; background:rgba(255,255,255,0.06); border-radius:99px; position:relative; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,0.5); } ' +
+      '.gc-bar::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent); background-size:60px 100%; background-repeat:no-repeat; animation:gcShimmer 2.8s linear infinite; } ' +
+      '@keyframes gcShimmer { 0% { background-position:-60px 0; } 100% { background-position:calc(100% + 60px) 0; } } ' +
+      '.gc-fill { position:absolute; left:0; top:0; height:100%; border-radius:99px; transition:width 0.6s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gc-row:hover .gc-fill { filter:brightness(1.3); box-shadow:0 0 12px var(--gc-c,#94a3b8); } ' +
+      '.gc-weight-share { font-family:ui-monospace,monospace; font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); flex-shrink:0; min-width:78px; text-align:right; transition:color 0.2s ease; } ' +
+      '.gc-row:hover .gc-weight-share { color:var(--gc-c,#94a3b8); } ' +
+      '.gc-empty { text-align:center; font-size:10px; color:var(--text-tertiary,#64748b); padding:12px; border:1px dashed rgba(255,255,255,0.08); border-radius:10px; } ' +
       '.gc-row.gc-row-highlight { background:rgba(6,182,212,0.22) !important; border:1px solid rgba(6,182,212,0.6) !important; box-shadow:0 0 16px rgba(6,182,212,0.45) !important; transform:translateX(4px); animation:catPulse 1.6s ease-in-out infinite; } ' +
       '.gp-group.gp-group-highlight { outline:2px solid var(--accent,#06b6d4); box-shadow:0 0 20px rgba(6,182,212,0.25); border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.04); animation:groupGlow 1.2s ease-in-out infinite; } ' +
       '@keyframes catPulse { 0%,100% { box-shadow:0 0 12px rgba(6,182,212,0.15); } 50% { box-shadow:0 0 24px rgba(6,182,212,0.35); } } ' +
-      '@keyframes groupGlow { 0%,100% { box-shadow:0 0 16px rgba(6,182,212,0.2), inset 0 0 0 1px rgba(6,182,212,0.25); } 50% { box-shadow:0 0 32px rgba(6,182,212,0.45), inset 0 0 0 1px rgba(6,182,212,0.45); } } ';
+      '@keyframes groupGlow { 0%,100% { box-shadow:0 0 16px rgba(6,182,212,0.2), inset 0 0 0 1px rgba(6,182,212,0.25); } 50% { box-shadow:0 0 32px rgba(6,182,212,0.45), inset 0 0 0 1px rgba(6,182,212,0.45); } } ' +
+      '@media (prefers-reduced-motion:reduce){.gc-card,.gc-card::after,.gc-row,.gc-row::before,.gc-icon,.gc-name,.gc-count-chip,.gc-fill,.gc-weight-share,.gc-total{transition:none!important}.gc-card::after{transform:none}.gc-bar::after,.gc-row.gc-row-highlight,.gp-group.gp-group-highlight{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

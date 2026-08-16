@@ -1273,6 +1273,33 @@
     '</button>';
   }
 
+  // Activity picker rows — derived from the CANONICAL GearKit activity
+  // vocabulary (actMeta: icon + label + sub-activity name + description),
+  // so the picker can never drift from the pack's activity handling or the
+  // closet's chips. Previously each row's icon/label/sub/desc were hardcoded
+  // inline here. Falls back to the legacy literals when GearKit is absent.
+  function _activityOptionsHtml() {
+    var out = '';
+    var order = ['hiking', 'walk', 'running', 'cycling'];
+    for (var a = 0; a < order.length; a++) {
+      var meta = (GK && typeof GK.actMeta === 'function') ? GK.actMeta(order[a]) : null;
+      if (!meta) {
+        // No GearKit — legacy literals (same content as before).
+        var legacy = {
+          hiking: { ico: '🏔️', label: 'Hiking', sub: 'Hiking / Trek', desc: 'Multi-day trails & mountain routes' },
+          walk: { ico: '🚶', label: 'Walk', sub: 'Casual Walk', desc: 'Easy day walks & town strolls' },
+          running: { ico: '🏃', label: 'Running', sub: 'Trail Running', desc: 'Fast light running kits' },
+          cycling: { ico: '🚴', label: 'Cycling', sub: 'Bikepacking / Cycle', desc: 'Bike touring & commuting' }
+        }[order[a]] || { ico: '📍', label: order[a], sub: order[a], desc: '' };
+        meta = { key: order[a], icon: legacy.ico, label: legacy.label, sub: legacy.sub, desc: legacy.desc, color: '' };
+      }
+      var tintAttr = meta.color ? ' style="--act-c:' + meta.color + ';"' : '';
+      out += _simOptHtml('data-act-opt="' + _escAttr(meta.key) + '" data-act-ico="' + _escAttr(meta.icon) + '" data-act-label="' + _escAttr(meta.label) + '"' + tintAttr,
+        meta.icon, meta.sub || meta.label, meta.desc, _activeAct === meta.key);
+    }
+    return out;
+  }
+
   function _renderSimulatorDrawer() {
     var totalSlots = 0;
     var coveredSlots = 0;
@@ -1389,10 +1416,7 @@
             '<div class="sim-picker-options">' +
               _simOptHtml('data-act-opt="all" data-act-ico="🎯" data-act-label="All Activities"', '🎯', 'All Activities', 'Show the whole coverage matrix', _activeAct === 'all') +
               (_activitiesPluginEnabled()
-                ? _simOptHtml('data-act-opt="hiking" data-act-ico="🏔️" data-act-label="Hiking"', '🏔️', 'Hiking / Trek', 'Multi-day trails &amp; mountain routes', _activeAct === 'hiking') +
-                  _simOptHtml('data-act-opt="walk" data-act-ico="🚶" data-act-label="Walk"', '🚶', 'Casual Walk', 'Easy day walks &amp; town strolls', _activeAct === 'walk') +
-                  _simOptHtml('data-act-opt="running" data-act-ico="🏃" data-act-label="Running"', '🏃', 'Trail Running', 'Fast light running kits', _activeAct === 'running') +
-                  _simOptHtml('data-act-opt="cycling" data-act-ico="🚴" data-act-label="Cycling"', '🚴', 'Bikepacking / Cycle', 'Bike touring &amp; commuting', _activeAct === 'cycling')
+                ? _activityOptionsHtml()
                 : '') +
             '</div>' +
           '</div>' +

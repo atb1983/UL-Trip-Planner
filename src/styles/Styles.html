@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-16T09:29:10.485Z
+  Generated: 2026-08-16T18:18:00.623Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -106,6 +106,28 @@ button, input, select, textarea, label, form { margin: 0; }
       --widget-font-md: 15px;  /* legacy 13-14px chrome (titles, hero stat bodies) */
       --widget-font-lg: 18px;  /* legacy 16-17px chrome (hero numbers, summary values) */
       --widget-font-xl: 22px;  /* legacy 18-20px chrome (large numbers, primary metrics) */
+
+      /* ═══ Gear badge palette — single source of truth for the MUST / rec /
+         any / not-in-closet / cold badges used by the Gear Optimizer matrix
+         chips (.gop-b-*), the shared GearItemDetail popover (.gp-badge-*) and
+         the Gear Pack rows (same shared classes). Surfaces reference these
+         vars — never their own hexes (previously the chip and detail
+         palettes had drifted to different hues). */
+      --badge-must-color: #fca5a5;
+      --badge-must-bg: rgba(239, 68, 68, 0.12);
+      --badge-must-border: rgba(239, 68, 68, 0.3);
+      --badge-rec-color: #fbbf24;
+      --badge-rec-bg: rgba(245, 158, 11, 0.12);
+      --badge-rec-border: rgba(245, 158, 11, 0.3);
+      --badge-any-color: #93c5fd;
+      --badge-any-bg: rgba(96, 165, 250, 0.12);
+      --badge-any-border: rgba(96, 165, 250, 0.35);
+      --badge-missing-color: #c4b5fd;
+      --badge-missing-bg: rgba(168, 85, 247, 0.15);
+      --badge-missing-border: rgba(168, 85, 247, 0.35);
+      --badge-cold-color: #67e8f9;
+      --badge-cold-bg: rgba(34, 211, 238, 0.12);
+      --badge-cold-border: rgba(34, 211, 238, 0.35);
     }
     :root {
 </style>

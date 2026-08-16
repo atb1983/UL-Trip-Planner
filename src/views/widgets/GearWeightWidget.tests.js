@@ -97,6 +97,11 @@ async function runTests() {
     t.assert(/td_gear_packed_missing/.test(mjsSrc),
       'reads the ghost-packed map (td_gear_packed_missing)');
     t.assert(/gw-ghost-warn/.test(mjsSrc), 'ghost warning banner CSS/markup exists');
+    // Reskin (user request): hover-reactive styles + reduced-motion guard.
+    t.assert(/\.gw-row:hover/.test(mjsSrc) && /\.gw-card:hover/.test(mjsSrc) && /\.gw-scale:hover/.test(mjsSrc),
+      'rows, card and scale are reactive to hover');
+    t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc),
+      'CSS has a @media prefers-reduced-motion block');
   });
 
   await tester.group('mount renders card + rows + UL target bar', (t) => {
@@ -119,6 +124,41 @@ async function runTests() {
     t.assert(html.indexOf('1.5 kg Pack') !== -1, 'pack total = 1200+300 carry/consumable');
     t.assert(html.indexOf('UL Target') !== -1, 'renders the UL target row');
     t.assert(html.indexOf('gw-scale') !== -1, 'renders the scale bar');
+    t.assert(html.indexOf('gw-sum-row') !== -1, 'renders the skin-out summary row (reskin split from the head total)');
+    t.assert(html.indexOf('class="gw-total"') === -1 || html.indexOf('gw-sum-row') !== -1,
+      'the head total no longer carries the boxed row chrome');
+  });
+
+  await tester.group('empty pack warns in amber (sync with the confirm CTA warn-empty)', (t) => {
+    // Nothing packed → the SAME warning state as the Gear Pack's confirm bar
+    // (gp-confirm-wrap.warn-empty, packedCount === 0): the target badge turns
+    // amber "Pack is empty" instead of a misleading green "Dialed", and the
+    // tip carries the warn treatment (amber gradient + border).
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: {}, // nothing packed
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('gw-warn') !== -1 && html.indexOf('Pack is empty') !== -1,
+      'empty pack → amber gw-warn badge says Pack is empty');
+    t.assert(html.indexOf('gw-tip-warn') !== -1,
+      'empty pack → the tip carries the warn treatment');
+    t.assert(html.indexOf('gw-under') === -1 && html.indexOf('Dialed') === -1,
+      'empty pack → no green Dialed badge (misleading)');
+
+    // Contrast: a packed item drops the warning (badge returns to under/over).
+    const sb2 = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearWeightWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gw-warn') === -1 && slot2._innerHTML.indexOf('Pack is empty') === -1,
+      'packed item → no amber warning');
   });
 
   await tester.group('ghost warning: packed items not in the closet are flagged', (t) => {

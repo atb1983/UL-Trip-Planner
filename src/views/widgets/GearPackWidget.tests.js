@@ -720,6 +720,121 @@ async function runTests() {
       'recommended mode: NOT IN CLOSET rows still render (contrast)');
   });
 
+  await tester.group('Manual mode advisory: weather copy + Recommended/Ultralight shortcut (no rec counts)', (t) => {
+    // Manual mode recommends nothing, so the Packing Advisory must not claim
+    // "N not in closet · M auto-recommended" — instead it describes the trip's
+    // weather and offers a shortcut to the auto modes.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const draft = JSON.stringify({ origin: 'Sierra', tempLow: 18, tempHigh: 26 });
+    const sb = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'manual', 'td_shell_designer_draft': draft },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    const advAt = slot._innerHTML.indexOf('Packing Advisory');
+    t.assert(advAt !== -1, 'advisory renders');
+    const advSlice = slot._innerHTML.slice(advAt, advAt + 900);
+    t.assert(advSlice.indexOf('gp-wx-manual-cta') !== -1
+        && advSlice.indexOf('data-gp-advisory-strategy="recommended"') !== -1
+        && advSlice.indexOf('data-gp-advisory-strategy="ultralight"') !== -1,
+      'manual advisory offers Recommended + Ultralight shortcuts');
+    t.assert(advSlice.indexOf('auto-recommended') === -1
+        && advSlice.indexOf('not in closet') === -1
+        && advSlice.indexOf('items auto-flagged') === -1,
+      'manual advisory has no recommendation counts');
+    t.assert(advSlice.indexOf('Prefer auto-packing') !== -1, 'shortcut label present');
+
+    // Clicking the Recommended shortcut persists the mode and re-mounts in
+    // recommended (missing rows + NOT IN CLOSET badges appear, shortcut gone).
+    const sb2 = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'manual', 'td_shell_designer_draft': draft },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    const card = slot2._card;
+    const advTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-advisory-strategy]'
+          ? { getAttribute: function (a) { return a === 'data-gp-advisory-strategy' ? 'recommended' : null; } }
+          : null;
+      },
+    };
+    card.fire('click', { target: advTarget });
+    t.assert((sb2.storage['td_gear_pack_strategy'] || '') === 'recommended',
+      'shortcut persists recommended strategy');
+    t.assert(slot2._innerHTML.indexOf('NOT IN CLOSET') !== -1,
+      'shortcut re-mounts in recommended mode → NOT IN CLOSET rows appear');
+    t.assert(slot2._innerHTML.indexOf('data-gp-advisory-strategy=') === -1,
+      'after switching, the manual-only shortcut is gone');
+  });
+
+  await tester.group('progressHost: progress wrap relocates to the AT Gear Pack right panel', (t) => {
+    // User request: gp-progress-wrap (progress bar + Pack Summary + Clear
+    // packed) should be part of the AT 🎒 Gear Pack right panel, not the
+    // Focus-grid card. props.progressHost relocates it; the buttons keep
+    // working through a delegated listener attached ONCE to the host (the
+    // panel persists across re-mounts while the card is recreated).
+    let hostClickCount = 0;
+    const hostEl = {
+      innerHTML: '',
+      _listeners: {},
+      addEventListener(type, fn) { this._listeners[type] = fn; hostClickCount++; },
+      fire(type, ev) { if (this._listeners[type]) this._listeners[type](ev || { target: null }); },
+    };
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { progressHost: hostEl });
+
+    // (Note: the card's hidden gp-summary-overlay markup carries
+    // data-gp-summary-close / data-gp-summary-overlay, so scope the
+    // absence check to the wrap root + the buttons that live in it.)
+    t.assert(slot._innerHTML.indexOf('gp-progress-wrap') === -1
+        && slot._innerHTML.indexOf('data-gp-clear-all') === -1,
+      'progress wrap is NOT rendered in the card body when progressHost is set');
+    t.assert(hostEl.innerHTML.indexOf('gp-progress-wrap') !== -1
+        && hostEl.innerHTML.indexOf('data-gp-summary="1"') !== -1
+        && hostEl.innerHTML.indexOf('data-gp-clear-all') !== -1
+        && hostEl.innerHTML.indexOf('gp-progress-count') !== -1,
+      'progress wrap renders in the host (progress bar + Pack Summary + Clear packed + count)');
+
+    // Clear packed via the HOST listener (the buttons live outside the card).
+    hostEl.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute: function () { return '1'; } } : null; } },
+    });
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}') && Object.keys(JSON.parse(sb.storage['td_gear_checklist'])).length === 0,
+      'Clear packed works from the relocated progress wrap');
+
+    // Re-mount (every pack toggle re-mounts) → the host listener is NOT
+    // re-attached (one delegated listener per host, no stacking).
+    const before = hostClickCount;
+    sb.sandbox.window.mountGearPackWidget(slot, { progressHost: hostEl });
+    t.assert(hostClickCount === before,
+      're-mount does not stack a second delegated listener on the host');
+    t.assert(hostEl.innerHTML.indexOf('gp-progress-wrap') !== -1,
+      're-mount re-renders the progress wrap into the host');
+
+    // No progressHost → progress stays in the card (default for every other
+    // surface: dashboard grid, inspector, summary).
+    const sb2 = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gp-progress-wrap') !== -1 && slot2._innerHTML.indexOf('data-gp-summary="1"') !== -1,
+      'without progressHost the progress wrap stays in the card body');
+  });
+
   await tester.group('Quick-add with emoji-suffixed category renders after add (filter regression)', (t) => {
     // User report: adding an item via the quick-add search showed nothing —
     // closet/dialog items carry emoji-suffixed categories ('Clothing 🧥'), and
@@ -878,7 +993,7 @@ async function runTests() {
     const card = slot._card;
     const groupEl = { getAttribute: function () { return 'Clothing'; } };
     const missingRow = {
-      getAttribute: function (a) { return a === 'data-gp-missing' ? 'Active Baselayer / Sun Hoody' : null; },
+      getAttribute: function (a) { return a === 'data-gp-missing' ? 'Merino Base Layer' : null; },
       closest: function (sel) {
         if (sel === '.gp-item-missing') return missingRow;
         if (sel === '.gp-group') return groupEl;
@@ -891,11 +1006,11 @@ async function runTests() {
       },
     };
     card.fire('click', { target: addTarget });
-    t.assert(captured && captured.name === 'Active Baselayer / Sun Hoody',
+    t.assert(captured && captured.name === 'Merino Base Layer',
       'add-to-closet opens the create dialog prefilled with the recommendation');
     if (savedCb) savedCb();
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist['Active Baselayer / Sun Hoody'] === true,
+    t.assert(checklist['Merino Base Layer'] === true,
       'creating the item auto-packs it (missing row resolved AND checked)');
   });
 
@@ -1018,7 +1133,7 @@ async function runTests() {
 
   await tester.group('Owned closet items are real rows — no false NOT-IN-CLOSET for owned gear', (t) => {
     // User report: a valid t-shirt in the closet was still flagged
-    // "Active Baselayer / Sun Hoody ⚠️ NOT IN CLOSET". The pack now unions
+    // "Merino Base Layer ⚠️ NOT IN CLOSET". The pack now unions
     // the owned closet into the trip list, so a suitable owned baselayer is a
     // REAL pack row — the pack never flags a layer as NOT IN CLOSET when you
     // own an item that covers it (no duplicate baselayer recommendation).
@@ -1042,7 +1157,7 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
       'owned t-shirt appears as a real pack row (closet union)');
-    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
+    t.assert(html.indexOf('data-gp-missing="Merino Base Layer"') === -1,
       'no duplicate baselayer recommendation when the user owns a suitable top');
     t.assert(html.indexOf('NOT IN CLOSET') === -1,
       'no false NOT IN CLOSET claim when the user owns suitable clothing');
@@ -1104,7 +1219,7 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
     // 1. The row no longer carries pack data attributes (checkbox-only packing).
-    t.assert(html.indexOf('data-gp-pack-missing="Active Baselayer / Sun Hoody"') === -1,
+    t.assert(html.indexOf('data-gp-pack-missing="Merino Base Layer"') === -1,
       'missing row no longer carries data-gp-pack-missing');
     t.assert(html.indexOf('data-gp-pack-wt="150"') === -1,
       'row no longer carries data-gp-pack-wt');
@@ -1125,19 +1240,19 @@ async function runTests() {
     };
     card.fire('click', { target: rowTarget });
     const checklistAfterRowClick = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklistAfterRowClick['Active Baselayer / Sun Hoody'] !== true,
+    t.assert(checklistAfterRowClick['Merino Base Layer'] !== true,
       'clicking the row does NOT pack the missing item');
     t.assert(toasts.length === 0,
       'no toast from row click (packing only happens via checkbox)');
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklistAfterRowClick['Active Baselayer / Sun Hoody'] !== true,
+    t.assert(checklistAfterRowClick['Merino Base Layer'] !== true,
       'clicking the row does NOT pack the missing item');
     t.assert(toasts.length === 0,
       'no toast from row click (packing only happens via checkbox)');
     // The baselayer rec is still present (not packed via row click).
-    t.assert(slot._innerHTML.indexOf('data-gp-missing="Active Baselayer / Sun Hoody"') !== -1,
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="Merino Base Layer"') !== -1,
       'missing rec row stays visible when row is clicked (checkbox-only packing)');
-    t.assert(slot._innerHTML.indexOf('data-gp-missing="Hiking Pants / Shorts"') !== -1,
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="Softshell Pants"') !== -1,
       'other still-missing recs remain visible');
   });
 
@@ -1179,14 +1294,14 @@ async function runTests() {
           return {
             getAttribute: function () { return null; },
             closest: function (s2) {
-              if (s2 === '[data-gp-missing]') return { getAttribute: function () { return 'Hiking Pants / Shorts'; } };
+              if (s2 === '[data-gp-missing]') return { getAttribute: function () { return 'Softshell Pants'; } };
               return null;
             },
             click: function () {
               // Simulate the checkbox toggle path for missing items
-              var state = { 'Hiking Pants / Shorts': true };
+              var state = { 'Softshell Pants': true };
               sb.storage['td_gear_checklist'] = JSON.stringify(state);
-              var ghostMap = { 'Hiking Pants / Shorts': { cat: 'Clothing', wt: 280 } };
+              var ghostMap = { 'Softshell Pants': { cat: 'Clothing', wt: 280 } };
               sb.storage['td_gear_packed_missing'] = JSON.stringify(ghostMap);
               mountGearPackWidget(slot);
             }
@@ -1197,12 +1312,12 @@ async function runTests() {
     };
     card.fire('click', { target: missingCbTarget });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist['Hiking Pants / Shorts'] === true,
+    t.assert(checklist['Softshell Pants'] === true,
       'checkbox ghost-packs the single missing item');
     t.assert(checklist['Puffy Jacket'] !== true && checklist['Rain Shell'] !== true,
       'other items in the category are NOT toggled (no whole-category pack)');
     const ghostMap = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
-    t.assert(ghostMap['Hiking Pants / Shorts'] && ghostMap['Hiking Pants / Shorts'].wt === 280,
+    t.assert(ghostMap['Softshell Pants'] && ghostMap['Softshell Pants'].wt === 280,
       'the item is recorded as a ghost pack with its weight');
     t.assert(toasts.length === 1 && toasts[0].variant === 'warn' && toasts[0].title.indexOf('not in your closet') !== -1,
       'CHECKBOX pack of a not-in-closet item surfaces a warning toast');
@@ -1212,7 +1327,7 @@ async function runTests() {
     //    the order — don't").
     const after = slot._innerHTML;
     const idx = (name) => after.indexOf('data-gp-item="' + name + '"');
-    const ghostIdx = idx('Hiking Pants / Shorts');
+    const ghostIdx = idx('Softshell Pants');
     t.assert(ghostIdx !== -1, 'packed ghost renders as a real row after the re-mount');
     t.assert(ghostIdx !== -1 && ghostIdx < idx('Puffy Jacket') && ghostIdx < idx('Rain Shell'),
       'packed ghost stays BEFORE the other items of its category (order preserved)');
@@ -1261,7 +1376,7 @@ async function runTests() {
             closest: function (sel2) {
               if (sel2 === '.gp-item-missing') {
                 return {
-                  getAttribute: function (a2) { return a2 === 'data-gp-missing' ? 'Hiking Pants / Shorts' : null; },
+                  getAttribute: function (a2) { return a2 === 'data-gp-missing' ? 'Softshell Pants' : null; },
                   closest: function () { return { getAttribute: function () { return 'Clothing'; } }; },
                 };
               }
@@ -1274,7 +1389,7 @@ async function runTests() {
       },
     };
     card.fire('click', { target: addTarget });
-    t.assert(captured && captured.name === 'Hiking Pants / Shorts',
+    t.assert(captured && captured.name === 'Softshell Pants',
       '+ Add to Closet still opens the prefilled create dialog (not hijacked)');
   });
 
@@ -1606,7 +1721,7 @@ async function runTests() {
       'Essentials group renders');
     t.assert(html.indexOf('data-gp-item="adidas t shirt blue"') !== -1,
       'clothing group renders the owned item as a real row');
-    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
+    t.assert(html.indexOf('data-gp-missing="Merino Base Layer"') === -1,
       'owned active-layer item is a real row — no duplicate baselayer recommendation');
   });
 
@@ -1629,7 +1744,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('Warm Beanie / Thermal Toque') !== -1,
+    t.assert(html.indexOf('Warm Beanie') !== -1,
       'beanie recommendation present (sub-freezing trip)');
     t.assert(html.indexOf('data-gp-pack-closet="Sun Hat"') === -1,
       'sun hat is not offered as the beanie match');
@@ -1659,12 +1774,14 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
     // The baselayer recommendation is present (no active layer in the closet).
-    t.assert(slot._innerHTML.indexOf('Active Baselayer / Sun Hoody') !== -1,
+    // No draft → warm default band (range15_18) → the active pick is the Sun
+    // Hoody suggestion (the catalog name, not the old generic label).
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="Sun Hoody"') !== -1,
       'precondition: baselayer recommendation rendered');
     const swapTarget = {
       closest: function (sel) {
         if (sel === '[data-gp-missing-swap]') {
-          return { getAttribute: function () { return 'Active Baselayer / Sun Hoody'; } };
+          return { getAttribute: function () { return 'Sun Hoody'; } };
         }
         return null;
       },
@@ -1986,7 +2103,7 @@ async function runTests() {
     t.assert(recPack['Puffy Jacket'] === true && recPack['Down Vest'] === true && recPack['Rain Shell'] === true,
       'recommended packs ALL fitting owned gear (no temps → everything fits)');
     const recGhost = JSON.parse(sbR.storage['td_gear_packed_missing'] || '{}');
-    t.assert(recGhost['Thermal Gloves / Wind Mitts'] !== undefined && recGhost['Warm Beanie / Thermal Toque'] !== undefined,
+    t.assert(recGhost['Thermal Gloves / Wind Mitts'] !== undefined && recGhost['Warm Beanie'] !== undefined,
       'recommended adds suggestion ghosts for required layers with no owned pick');
     const recWorn = JSON.parse(sbR.storage['td_gear_worn_state']);
     t.assert(recWorn['Hiking Pants'] === true && recWorn['Trail Shoes'] === true && recWorn['Merino Socks'] === true,
@@ -2022,7 +2139,7 @@ async function runTests() {
     t.assert(ulPack['Rain Shell'] === true && ulPack['Quilt'] === true,
       'ultralight keeps one pick for the other owned layers');
     const ulGhost = JSON.parse(sbU.storage['td_gear_packed_missing'] || '{}');
-    t.assert(ulGhost['Thermal Gloves / Wind Mitts'] !== undefined && ulGhost['Warm Beanie / Thermal Toque'] !== undefined,
+    t.assert(ulGhost['Thermal Gloves / Wind Mitts'] !== undefined && ulGhost['Warm Beanie'] !== undefined,
       'ultralight fills uncovered required layers with the lightest suggestions');
 
     // ── Manual: leaves the checklist untouched.
@@ -2829,19 +2946,19 @@ async function runTests() {
     const warmSlot = buildMockSlot();
     warm.sandbox.window.mountGearPackWidget(warmSlot);
     const warmHtml = warmSlot._innerHTML;
-    t.assert(warmHtml.indexOf('Active Baselayer / Sun Hoody') !== -1
-      && warmHtml.indexOf('Hiking Pants / Shorts') !== -1,
+    t.assert(warmHtml.indexOf('Sun Hoody') !== -1
+      && warmHtml.indexOf('Trail Pants / Shorts') !== -1,
       'warm trip still requires the base on-body layers (active + bottom)');
     t.assert(warmHtml.indexOf('Trail Sandals') !== -1
       && warmHtml.indexOf('Ankle Liner Socks') !== -1,
       'warm trip (18°C) requires footwear + socks — Trail Sandals + Ankle Liner Socks (user report)');
     t.assert(warmHtml.indexOf('Sun Hat / Cap') !== -1,
       'warm trip (18°C) requires headwear — shown as Sun Hat / Cap (was missing entirely)');
-    t.assert(warmHtml.indexOf('Trail Running Shoes / Boots') === -1
+    t.assert(warmHtml.indexOf('Trail Running Shoes') === -1
       && warmHtml.indexOf('Merino Wool Hiking Socks') === -1
-      && warmHtml.indexOf('Warm Beanie / Thermal Toque') === -1
+      && warmHtml.indexOf('Warm Beanie') === -1
       && warmHtml.indexOf('Light Gloves / Liners') === -1
-      && warmHtml.indexOf('Insulation Layer (Puffy / Down Jacket)') === -1,
+      && warmHtml.indexOf('Down Parka') === -1 && warmHtml.indexOf('Fleece / Grid Jacket') === -1,
       'warm trip (18°C) does NOT require boots/merino socks/beanie/gloves/insulation — band-scaled picks, matches the optimizer');
 
     // 2. Sub-freezing trip (tempLow -2 → lt0): the full 8-layer set — the
@@ -2854,9 +2971,9 @@ async function runTests() {
     const coldSlot = buildMockSlot();
     cold.sandbox.window.mountGearPackWidget(coldSlot);
     const coldHtml = coldSlot._innerHTML;
-    const coldLayers = ['Active Baselayer / Sun Hoody', 'Hiking Pants / Shorts', 'Trail Running Shoes / Boots',
-      'Merino Wool Hiking Socks', 'Rain Shell (Waterproof Jacket)', 'Insulation Layer (Puffy / Down Jacket)',
-      'Thermal Gloves / Wind Mitts', 'Warm Beanie / Thermal Toque'];
+    const coldLayers = ['Merino Base Layer', 'Insulated Pants', 'Trail Running Shoes',
+      'Merino Wool Hiking Socks', 'Softshell', 'Down Parka',
+      'Thermal Gloves / Wind Mitts', 'Warm Beanie'];
     const missingCold = coldLayers.filter(function (n) { return coldHtml.indexOf(n) !== -1; });
     t.assert(missingCold.length === 8,
       'sub-freezing trip requires all 8 layers, matching the optimizer lt0 row (got ' + missingCold.length + ': ' + missingCold.join(', ') + ')');
@@ -2872,13 +2989,13 @@ async function runTests() {
     cyc.sandbox.window.mountGearPackWidget(cycSlot);
     const cycHtml = cycSlot._innerHTML;
     t.assert(cycHtml.indexOf('Cycling Shoes') !== -1 && cycHtml.indexOf('Trail Sandals') === -1
-      && cycHtml.indexOf('Trail Running Shoes / Boots') === -1,
+      && cycHtml.indexOf('Trail Running Shoes') === -1,
       'warm cycling trip recommends Cycling Shoes, never Trail Sandals (got ' + (cycHtml.indexOf('Cycling Shoes') !== -1 ? 'Cycling Shoes' : 'sandals/trail shoes') + ')');
     // The full cycling family — same treatment for jersey, shorts, socks,
     // gloves and shell (user report: "do the same for socks pants maillot").
-    t.assert(cycHtml.indexOf('Cycling Jersey') !== -1 && cycHtml.indexOf('Active Baselayer / Sun Hoody') === -1,
+    t.assert(cycHtml.indexOf('Cycling Jersey') !== -1 && cycHtml.indexOf('Sun Hoody') === -1,
       'warm cycling trip recommends a Cycling Jersey, not the trail baselayer');
-    t.assert(cycHtml.indexOf('Padded Cycling Shorts') !== -1 && cycHtml.indexOf('Hiking Pants / Shorts') === -1,
+    t.assert(cycHtml.indexOf('Padded Cycling Shorts') !== -1 && cycHtml.indexOf('Trail Pants / Shorts') === -1,
       'warm cycling trip recommends Padded Cycling Shorts, not hiking pants');
     t.assert(cycHtml.indexOf('Cycling Socks') !== -1 && cycHtml.indexOf('Ankle Liner Socks') === -1,
       'warm cycling trip recommends Cycling Socks, not liner socks');
