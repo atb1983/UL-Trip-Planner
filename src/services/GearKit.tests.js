@@ -136,6 +136,47 @@ function run() {
   assert.ok(/Cycling/i.test(cycleNames), 'cycling activity returns cycling-family suggestions');
   assert.ok(cycleNames.indexOf('Trail Sandals') === -1, 'cycling never suggests trail sandals');
 
+  // ── Non-Clothing categories now have gap-fill suggestions ──────────
+  // User report: "we need to show (if recommended mode) recommended gear
+  // for the companion, shelter, cook, essentials and others — we are not
+  // filling in those tables." Every category must return suggestions so
+  // the optimizer's matrix (Companion) and kit checklists (Shelter / Cook
+  // & Hydration / Essentials / Other) fill in recommended mode.
+  const companion = k.suggestFor('Companion', 'lt0', 'hiking');
+  assert.ok(companion.some((s) => s.layer === 'dog'), 'Companion cold suggests dog gear');
+  assert.ok(companion.some((s) => s.layer === 'dog-sleep'), 'Companion suggests dog-sleep gear');
+  const shelter = k.suggestFor('Shelter', 'any', 'any');
+  assert.ok(shelter.some((s) => s.layer === 'tent') && shelter.some((s) => s.layer === 'stakes'),
+    'Shelter suggests tent + stakes (kit checklist fills)');
+  const cook = k.suggestFor('Cook & Hydration', 'any', 'any');
+  assert.ok(cook.some((s) => s.layer === 'stove') && cook.some((s) => s.layer === 'cookware')
+    && cook.some((s) => s.layer === 'filter') && cook.some((s) => s.layer === 'bottle')
+    && cook.some((s) => s.layer === 'food'), 'Cook & Hydration suggests every kit layer');
+  const essentials = k.suggestFor('Essentials', 'any', 'any');
+  assert.ok(essentials.some((s) => s.layer === 'nav') && essentials.some((s) => s.layer === 'first')
+    && essentials.some((s) => s.layer === 'light') && essentials.some((s) => s.layer === 'repair')
+    && essentials.some((s) => s.layer === 'sun'), 'Essentials suggests every kit layer');
+  const other = k.suggestFor('Other', 'any', 'any');
+  assert.ok(other.length > 0, 'Other suggests generic kit picks');
+
+  // ── Sleep: a pad + bag at EVERY band, sleep clothing when applicable ──
+  // User report: "for the sleep we also need to recommend some clothing and
+  // a pad if applicable." pad + bag are base-required at every band
+  // (LAYER_SETS), so both must ship suggestions across the whole range —
+  // the cold Xtherm/Down Quilt plus a light pad + summer quilt for
+  // mild/warm — and sleep clothing (merino top/leggings cold, light tee /
+  // shorts warm) fills the top/bottom columns.
+  const sleepCold = k.suggestFor('Sleep', 'lt0', 'any');
+  assert.ok(sleepCold.some((s) => s.layer === 'pad' && /Xtherm/.test(s.name))
+    && sleepCold.some((s) => s.layer === 'bag' && /Quilt/.test(s.name)), 'cold sleep suggests pad + quilt');
+  assert.ok(sleepCold.some((s) => s.layer === 'top') && sleepCold.some((s) => s.layer === 'bottom'),
+    'cold sleep suggests sleep clothing (top + bottom)');
+  const sleepWarm = k.suggestFor('Sleep', 'gt18', 'any');
+  assert.ok(sleepWarm.some((s) => s.layer === 'pad'), 'warm sleep still suggests a pad');
+  assert.ok(sleepWarm.some((s) => s.layer === 'bag'), 'warm sleep still suggests a quilt');
+  assert.ok(sleepWarm.some((s) => s.layer === 'top'), 'warm sleep suggests a light sleep tee');
+  assert.ok(sleepWarm.some((s) => s.layer === 'bottom'), 'warm sleep suggests light bottoms');
+
   // ── strategyPlan: ONE method, same 3 modes + weather + activity ──────
   // Both surfaces call this with the same conditions and MUST receive the
   // same data back (optimizer simulator vs pack forecast inputs).

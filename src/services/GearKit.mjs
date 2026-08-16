@@ -574,13 +574,63 @@ var SUGGEST = {
     { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
   ],
   'Cook & Hydration': [
-    { name: 'Winter Gas Mix',  icon: '⛽', layer: 'stove', wt: '230 g', temp: ['any'], act: ['any'], cold: true }
+    { name: 'Winter Gas Mix',     icon: '⛽', layer: 'stove', wt: '230 g', temp: ['any'], act: ['any'], cold: true },
+    { name: 'UL Canister Stove',  icon: '🔥', layer: 'stove', wt: '180 g', temp: ['any'], act: ['any'] },
+    { name: 'UL Cook Pot + Pan',  icon: '🍲', layer: 'cookware', wt: '130 g', temp: ['any'], act: ['any'] },
+    { name: 'Water Filter',       icon: '💧', layer: 'filter', wt: '90 g', temp: ['any'], act: ['any'] },
+    { name: 'Collapsible Bottle', icon: '🧴', layer: 'bottle', wt: '60 g', temp: ['any'], act: ['any'] },
+    { name: 'Freeze-Dried Meal',  icon: '🥣', layer: 'food', wt: '120 g', temp: ['any'], act: ['any'] }
   ],
+  // Sleep is a temperature MATRIX category (pad + bag are ALWAYS required,
+  // top/bottom join from 2–5°C down, acc below 0°C — see LAYER_SETS): the
+  // catalog ships a pad + bag at EVERY band (the pad is the base-required
+  // ground insulation — Xtherm for deep cold, a light pad for mild/warm,
+  // user: "recommend a pad if applicable") plus sleep CLOTHING (merino top
+  // + leggings when cold, a light sleep tee + shorts when warm, user:
+  // "recommend some clothing").
   'Sleep': [
-    { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true }
+    { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    { name: 'Light Sleeping Pad', icon: '🛌', layer: 'pad', wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], must: true },
+    { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+    { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], must: true },
+    { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
+    { name: 'Light Sleep Tee',  icon: '👕', layer: 'top', wt: '110 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    { name: 'Sleep Leggings',   icon: '👖', layer: 'bottom', wt: '140 g', temp: ['lt0', 'range0_2'], act: ['any'] },
+    { name: 'Sleep Shorts',     icon: '🩳', layer: 'bottom', wt: '90 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    { name: 'Sleep Mask / Earplugs', icon: '🎧', layer: 'acc', wt: '25 g', temp: ['any'], act: ['any'] }
   ],
   'Companion': [
-    { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], must: true }
+    { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], must: true },
+    { name: 'Dog Fleece Jacket', icon: '🧥', layer: 'dog', wt: '220 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking'] },
+    { name: 'Dog Collapsible Bowl', icon: '🥣', layer: 'dog', wt: '35 g', temp: ['any'], act: ['any'] },
+    { name: 'Dog Pack / Carry', icon: '🎒', layer: 'dog', wt: '280 g', temp: ['any'], act: ['walk', 'hiking'] },
+    { name: 'Dog Sleeping Pad', icon: '🛌', layer: 'dog-sleep', wt: '180 g', temp: ['any'], act: ['any'] },
+    { name: 'Dog Blanket',     icon: '🧣', layer: 'dog-sleep', wt: '160 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] }
+  ],
+  // Shelter / Cook / Essentials / Other are WEATHER-INDEPENDENT kit
+  // categories (no temperature matrix — see LAYER_SETS): every entry is
+  // rated 'any' temp × 'any' activity so the checklist shows the full
+  // recommended kit at every band. `must` marks the one essential pick of
+  // each required group (tent = shelter's anyOf pick, stove + cookware,
+  // nav + first aid) matching the base required layers.
+  'Shelter': [
+    { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['any'], act: ['any'], must: true },
+    { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['any'], act: ['any'] },
+    { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['any'], act: ['any'] },
+    { name: 'Groundsheet',      icon: '🧶', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
+    { name: 'Tent Footprint',   icon: '🪢', layer: 'foot', wt: '150 g', temp: ['any'], act: ['any'] },
+    { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
+  ],
+  'Essentials': [
+    { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], must: true },
+    { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], must: true },
+    { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'] },
+    { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
+    { name: 'Sunscreen',        icon: '🕶️', layer: 'sun', wt: '50 g', temp: ['any'], act: ['any'] }
+  ],
+  'Other': [
+    { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },
+    { name: 'Pack Liner',       icon: '🛍️', layer: 'Other', wt: '60 g', temp: ['any'], act: ['any'] }
   ]
 };
 
