@@ -1238,18 +1238,28 @@
     var reqSet = [];
     var rank = 7;
     var gk = _gk();
-    if (gk && typeof gk.bandForTemp === 'function' && typeof gk.requiredLayersForBand === 'function') {
-      // Canonical weather-adjusted spec — the SAME function and the SAME
-      // normalized weather token the Gear Optimizer matrix uses (GearKit
-      // requiredLayersForBand + normWeather), so both surfaces flag the
-      // SAME required layers for the same conditions. The wet rule (rain ≥
-      // 20%, or >10% when the low is ≤ 8°C) and the rain/snow/wind shell
-      // overrides now live in GearKit, not here.
-      var bandKey = gk.bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18));
+    if (gk && typeof gk.strategyPlan === 'function') {
+      // THE single method — same mode × weather × activity call the Gear
+      // Optimizer consumes (GearKit strategyPlan → canonical band, weather
+      // token and weather-adjusted requirement spec). The pack passes its
+      // forecast (temps + rain %) and the trip activity; the optimizer
+      // passes its simulator state — both resolve to the SAME data. The
+      // wet rule (rain > 20%, or >10% when the low is ≤ 8°C) and the
+      // rain/snow/wind shell overrides live in GearKit, not here.
+      // Unspecified trip activity ('any') defaults the SUGGEST lookup to the
+      // foot family (hiking) — the pre-shared behavior — so the catalog can't
+      // mix cycling + trail picks on a generic trip. The requirement spec is
+      // activity-independent; only the suggestion set changes.
+      var sugAct = _tripActivityKey();
+      if (!sugAct || sugAct === 'any') sugAct = 'hiking';
+      var plan = gk.strategyPlan('recommended', {
+        tempLow: tempLow, tempHigh: tempHigh,
+        activity: sugAct,
+        rain: (wxCtx && wxCtx.rain) || 0
+      });
       var rankOf = gk.TEMP_IDX;
-      rank = (rankOf && rankOf[bandKey] != null) ? rankOf[bandKey] : 7;
-      var spec = gk.requiredLayersForBand('Clothing', bandKey, gk.normWeather(wxCtx && wxCtx.rain, tempLow));
-      reqSet = spec.req.slice();
+      rank = (rankOf && rankOf[plan.bandKey] != null) ? rankOf[plan.bandKey] : 7;
+      reqSet = plan.required.req.slice();
     } else {
       // Degrade (no GearKit — early boot / exotic test): old always-on base
       // + wet shell, so the pack still flags the essentials it always did.
@@ -1284,142 +1294,174 @@
     // pants maillot etc").
     var tripActKey = _tripActivityKey();
     var cycling = tripActKey === 'cycling';
-    var activeRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.active };
-    if (cycling) {
-      if (rank >= 4) {
-        activeRow._name = 'Cycling Jersey';
-        activeRow.name = 'Cycling Jersey';
-        activeRow._reason = 'Cycling Essential · Breathable jersey for pedaling effort';
-      } else {
-        activeRow._name = 'Merino Cycling Base';
-        activeRow.name = 'Merino Cycling Base';
-        activeRow._reason = 'Cycling Essential · Thermal base layer under the jersey';
+    // Missing-row NAMES + ICONS come from the SHARED SUGGEST catalog — the
+    // exact entries strategyPlan returns and the optimizer's matrix cells
+    // render — so the pack can never drift from the optimizer's vocabulary
+    // (user request: same names/icons on both sides). `sugPick(layer)` finds
+    // the band × activity pick (preferring `must` entries); the branch
+    // literals below are only the no-GearKit fallback. The `_reason` copy
+    // stays pack-specific.
+    function sugPick(layerKey) {
+      if (!plan || !plan.suggestions) return null;
+      var best = null;
+      for (var si = 0; si < plan.suggestions.length; si++) {
+        var se = plan.suggestions[si];
+        if (!se || se.layer !== layerKey) continue;
+        if (!best || (se.must && !best.must)) best = se;
       }
-      activeRow._thumb = '👕';
-    } else {
-      activeRow._name = 'Active Baselayer / Sun Hoody';
-      activeRow.name = 'Active Baselayer / Sun Hoody';
-      activeRow._reason = 'Mandatory Essential · You need to wear this';
-      activeRow._thumb = '👕';
+      return best;
     }
+    // Applies the catalog name/icon to a row; returns true when found.
+    function nameRow(row, layerKey) {
+      var pick = sugPick(layerKey);
+      if (!pick) return false;
+      row._name = pick.name;
+      row.name = pick.name;
+      if (pick.icon) row._thumb = pick.icon;
+      return true;
+    }
+    var activeRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.active };
+    if (!nameRow(activeRow, 'active')) {
+      if (cycling) {
+        activeRow._name = rank >= 4 ? 'Cycling Jersey' : 'Merino Cycling Base';
+        activeRow.name = activeRow._name;
+        activeRow._thumb = '👕';
+      } else {
+        activeRow._name = 'Active Baselayer / Sun Hoody';
+        activeRow.name = activeRow._name;
+        activeRow._thumb = '👕';
+      }
+    }
+    activeRow._reason = cycling
+      ? (rank >= 4 ? 'Cycling Essential · Breathable jersey for pedaling effort' : 'Cycling Essential · Thermal base layer under the jersey')
+      : 'Mandatory Essential · You need to wear this';
     pushIfMissing('active', activeRow);
     var bottomRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.bottom };
-    if (cycling) {
-      if (rank >= 4) {
-        bottomRow._name = 'Padded Cycling Shorts';
-        bottomRow.name = 'Padded Cycling Shorts';
-        bottomRow._reason = 'Cycling Essential · Chamois pad for saddle comfort';
+    if (!nameRow(bottomRow, 'bottom')) {
+      if (cycling) {
+        bottomRow._name = rank >= 4 ? 'Padded Cycling Shorts' : 'Cycling Tights';
+        bottomRow.name = bottomRow._name;
+        bottomRow._thumb = '🩳';
       } else {
-        bottomRow._name = 'Cycling Tights';
-        bottomRow.name = 'Cycling Tights';
-        bottomRow._reason = 'Cycling Essential · Thermal tights for cold rides';
+        bottomRow._name = 'Hiking Pants / Shorts';
+        bottomRow.name = bottomRow._name;
+        bottomRow._thumb = '👖';
       }
-      bottomRow._thumb = '🩳';
-    } else {
-      bottomRow._name = 'Hiking Pants / Shorts';
-      bottomRow.name = 'Hiking Pants / Shorts';
-      bottomRow._reason = 'Mandatory Essential · Bottom layer required on body';
-      bottomRow._thumb = '👖';
     }
+    bottomRow._reason = cycling
+      ? (rank >= 4 ? 'Cycling Essential · Chamois pad for saddle comfort' : 'Cycling Essential · Thermal tights for cold rides')
+      : 'Mandatory Essential · Bottom layer required on body';
     pushIfMissing('bottom', bottomRow);
     // Shoes + socks rows are band-aware: a hot trip needs trail sandals +
-    // liner socks, a cold one boots + merino — the same picks the optimizer's
-    // SUGGEST catalog shows for the band (both layers are always required).
-    // Cycling is the exception: stiff-soled cycling shoes + cycling socks at
-    // every band — never sandals or trail socks (user report).
+    // liner socks, a cold one boots + merino — the catalog picks by band
+    // (both layers are always required). Cycling gets stiff-soled cycling
+    // shoes + cycling socks at every band — never sandals or trail socks.
     var shoesRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.shoes };
-    if (tripActKey === 'cycling') {
-      shoesRow._name = 'Cycling Shoes';
-      shoesRow.name = 'Cycling Shoes';
-      shoesRow._reason = 'Cycling Essential · Stiff-soled pedaling efficiency & foot protection';
-      shoesRow._thumb = '👟';
-    } else if (rank >= 6) {
-      shoesRow._name = 'Trail Sandals';
-      shoesRow.name = 'Trail Sandals';
-      shoesRow._reason = 'Trail Essential · Breathable foot protection for warm weather';
-      shoesRow._thumb = '🩴';
-    } else {
-      shoesRow._name = 'Trail Running Shoes / Boots';
-      shoesRow.name = 'Trail Running Shoes / Boots';
-      shoesRow._reason = 'Mandatory Essential · Trail traction & foot protection';
-      shoesRow._thumb = '🥾';
+    if (!nameRow(shoesRow, 'shoes')) {
+      if (tripActKey === 'cycling') {
+        shoesRow._name = 'Cycling Shoes';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '👟';
+      } else if (rank >= 6) {
+        shoesRow._name = 'Trail Sandals';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '🩴';
+      } else {
+        shoesRow._name = 'Trail Running Shoes / Boots';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '🥾';
+      }
     }
+    shoesRow._reason = tripActKey === 'cycling'
+      ? 'Cycling Essential · Stiff-soled pedaling efficiency & foot protection'
+      : (rank >= 6 ? 'Trail Essential · Breathable foot protection for warm weather'
+        : 'Mandatory Essential · Trail traction & foot protection');
     pushIfMissing('shoes', shoesRow);
     var socksRow = { category: 'Clothing', _isMissing: true, _thumb: '🧦', _layer: LAYERS.socks };
-    if (cycling) {
-      socksRow._name = 'Cycling Socks';
-      socksRow.name = 'Cycling Socks';
-      socksRow._reason = 'Cycling Essential · Foot comfort & blister defense';
-    } else if (rank >= 4) {
-      socksRow._name = 'Ankle Liner Socks';
-      socksRow.name = 'Ankle Liner Socks';
-      socksRow._reason = 'Trail Essential · Blister defense & foot comfort';
-    } else {
-      socksRow._name = 'Merino Wool Hiking Socks';
-      socksRow.name = 'Merino Wool Hiking Socks';
-      socksRow._reason = (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense';
+    if (!nameRow(socksRow, 'socks')) {
+      if (cycling) {
+        socksRow._name = 'Cycling Socks';
+        socksRow.name = socksRow._name;
+      } else if (rank >= 4) {
+        socksRow._name = 'Ankle Liner Socks';
+        socksRow.name = socksRow._name;
+      } else {
+        socksRow._name = 'Merino Wool Hiking Socks';
+        socksRow.name = socksRow._name;
+      }
     }
+    socksRow._reason = cycling
+      ? 'Cycling Essential · Foot comfort & blister defense'
+      : (rank >= 4 ? 'Trail Essential · Blister defense & foot comfort'
+        : (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense');
     pushIfMissing('socks', socksRow);
     var shellRow = { category: 'Clothing', _isMissing: true, _thumb: '🧥', _layer: LAYERS.shell };
-    if (cycling && rank >= 3) {
-      shellRow._name = 'Cycling Windbreaker';
-      shellRow.name = 'Cycling Windbreaker';
-      shellRow._reason = 'Cycling Essential · Packable wind protection for fast descents';
-    } else if (cycling) {
-      shellRow._name = 'Cycling Softshell';
-      shellRow.name = 'Cycling Softshell';
-      shellRow._reason = 'Cycling Essential · Windproof insulation for freezing rides';
-    } else {
-      shellRow._name = 'Rain Shell (Waterproof Jacket)';
-      shellRow.name = 'Rain Shell (Waterproof Jacket)';
-      shellRow._reason = 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
+    if (!nameRow(shellRow, 'shell')) {
+      if (cycling && rank >= 3) {
+        shellRow._name = 'Cycling Windbreaker';
+        shellRow.name = shellRow._name;
+      } else if (cycling) {
+        shellRow._name = 'Cycling Softshell';
+        shellRow.name = shellRow._name;
+      } else {
+        shellRow._name = 'Rain Shell (Waterproof Jacket)';
+        shellRow.name = shellRow._name;
+      }
     }
+    shellRow._reason = cycling
+      ? (rank >= 3 ? 'Cycling Essential · Packable wind protection for fast descents' : 'Cycling Essential · Windproof insulation for freezing rides')
+      : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
     pushIfMissing('shell', shellRow);
-    pushIfMissing('static', {
-      _name: 'Insulation Layer (Puffy / Down Jacket)',
-      name: 'Insulation Layer (Puffy / Down Jacket)',
-      category: 'Clothing',
-      _reason: 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')',
-      _isMissing: true,
-      _thumb: '🧥',
-      _layer: LAYERS.insulation
-    });
+    var staticRow = { category: 'Clothing', _isMissing: true, _layer: LAYERS.insulation };
+    if (!nameRow(staticRow, 'static')) {
+      staticRow._name = 'Insulation Layer (Puffy / Down Jacket)';
+      staticRow.name = staticRow._name;
+      staticRow._thumb = '🧥';
+    }
+    staticRow._reason = 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')';
+    pushIfMissing('static', staticRow);
     // Gloves + acc rows are band-aware: a warm trip needs a sun cap, a mild
     // one light gloves + buff, a freezing one insulated gloves + beanie —
-    // the same picks the optimizer's SUGGEST catalog shows for the band.
+    // the catalog picks by band.
     var glovesRow = { category: 'Clothing', _isMissing: true, _thumb: '🧤', _layer: LAYERS.gloves };
-    if (cycling) {
-      glovesRow._name = 'Cycling Gloves';
-      glovesRow.name = 'Cycling Gloves';
-      glovesRow._reason = 'Cycling Essential · Grip, wind & cold protection';
-    } else if (rank >= 2) {
-      glovesRow._name = 'Light Gloves / Liners';
-      glovesRow.name = 'Light Gloves / Liners';
-      glovesRow._reason = 'Trail Essential · Hand warmth & wind protection';
-    } else {
-      glovesRow._name = 'Thermal Gloves / Wind Mitts';
-      glovesRow.name = 'Thermal Gloves / Wind Mitts';
-      glovesRow._reason = 'Sub-Zero Safety · Hand frostbite protection for ' + (wxCtx.nightTemp || '--');
+    if (!nameRow(glovesRow, 'gloves')) {
+      if (cycling) {
+        glovesRow._name = 'Cycling Gloves';
+        glovesRow.name = glovesRow._name;
+      } else if (rank >= 2) {
+        glovesRow._name = 'Light Gloves / Liners';
+        glovesRow.name = glovesRow._name;
+      } else {
+        glovesRow._name = 'Thermal Gloves / Wind Mitts';
+        glovesRow.name = glovesRow._name;
+      }
     }
+    glovesRow._reason = cycling
+      ? 'Cycling Essential · Grip, wind & cold protection'
+      : (rank >= 2 ? 'Trail Essential · Hand warmth & wind protection'
+        : 'Sub-Zero Safety · Hand frostbite protection for ' + (wxCtx.nightTemp || '--'));
     pushIfMissing('gloves', glovesRow);
     var accRow = { category: 'Clothing', _isMissing: true, _thumb: '🧢', _layer: LAYERS.accessory };
-    if (cycling && rank >= 5) {
-      accRow._name = 'Cycling Cap';
-      accRow.name = 'Cycling Cap';
-      accRow._reason = 'Sun Protection · Ventilated cap under the helmet';
-    } else if (rank >= 5) {
-      accRow._name = 'Sun Hat / Cap';
-      accRow.name = 'Sun Hat / Cap';
-      accRow._reason = 'Sun Protection · UV protection for head & eyes';
-    } else if (rank >= 3) {
-      accRow._name = 'Buff / Neck Gaiter';
-      accRow.name = 'Buff / Neck Gaiter';
-      accRow._reason = 'Head Protection · wind & sun coverage';
-    } else {
-      accRow._name = 'Warm Beanie / Thermal Toque';
-      accRow.name = 'Warm Beanie / Thermal Toque';
-      accRow._reason = 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--');
+    if (!nameRow(accRow, 'acc')) {
+      if (cycling && rank >= 5) {
+        accRow._name = 'Cycling Cap';
+        accRow.name = accRow._name;
+      } else if (rank >= 5) {
+        accRow._name = 'Sun Hat / Cap';
+        accRow.name = accRow._name;
+      } else if (rank >= 3) {
+        accRow._name = 'Buff / Neck Gaiter';
+        accRow.name = accRow._name;
+      } else {
+        accRow._name = 'Warm Beanie / Thermal Toque';
+        accRow.name = accRow._name;
+      }
     }
+    accRow._reason = (cycling && rank >= 5)
+      ? 'Sun Protection · Ventilated cap under the helmet'
+      : (rank >= 5 ? 'Sun Protection · UV protection for head & eyes'
+        : (rank >= 3 ? 'Head Protection · wind & sun coverage'
+          : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
     pushIfMissing('acc', accRow);
 
     // ── 🛌 SLEEP SYSTEM CATEGORY (If overnight/sleep gear present) ──────
@@ -1557,7 +1599,7 @@
       '</span>';
   }
 
-  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather) {
+  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual) {
     if (!ctx) return '';
     // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
     // draft weather is available, surface an amber "weather unavailable"
@@ -1601,6 +1643,29 @@
     } else {
       wxIcon = '🌤️';
       desc = 'Conditions nominal · ';
+    }
+
+    // Manual mode recommends nothing (optimizer parity), so the advisory is
+    // weather guidance only — how to dress for the trip's conditions — plus
+    // a shortcut to the auto modes in case the user changes their mind.
+    if (isManual) {
+      var manualTxt;
+      if (tempLow != null && tempLow < 0) {
+        manualTxt = 'It will be <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C overnight — pack warm layers, gloves and a beanie for the cold.';
+      } else if (tempHigh != null && tempHigh > 25) {
+        manualTxt = 'It will be <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C — pack light layers and sun protection for the heat.';
+      } else if (ctx.rain != null && ctx.rain > 30) {
+        manualTxt = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% — pack rain &amp; shell protection for wet weather.';
+      } else {
+        manualTxt = 'Conditions nominal — pack your usual kit for this trip&#8217;s weather.';
+      }
+      return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
+        '<span class="gp-wx-ico">' + wxIcon + '</span>' +
+        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + manualTxt +
+        '<div class="gp-wx-manual-cta">Prefer auto-packing? ' +
+          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
+          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
+        '</div></div></div>';
     }
 
     var notOwned = 0, inCloset = 0;
@@ -3029,6 +3094,25 @@
     }
   }
 
+  // Resolve the AT "Gear Pack right panel" host for the progress wrap
+  // (progress bar + Pack Summary + Clear packed). props.progressHost may be
+  // an element or an id string; returns null when not configured (the wrap
+  // then stays inside the widget card, the default for every other surface).
+  function _resolveProgressHost(props) {
+    if (!props || !props.progressHost) return null;
+    var host = props.progressHost;
+    if (typeof host === 'string') {
+      try {
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          host = document.getElementById(host);
+        } else {
+          host = null;
+        }
+      } catch (_) { host = null; }
+    }
+    return host || null;
+  }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -3234,7 +3318,7 @@
       '<span class="rule" aria-hidden="true"></span>' +
       '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
       '</div>';
-    body += '<div class="gp-wx-body" id="gp-wx-body">';      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather);
+    body += '<div class="gp-wx-body" id="gp-wx-body">';      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual');
     if (hasWeather) {
       // Forecast pills render directly — the collapsible 'Forecast Window'
       // header was removed (user request); the pills are always visible.
@@ -3246,12 +3330,18 @@
     body += '</div>';
     body += '</div>';
 
-    body += '<div class="gp-progress-wrap">' +
+    // Progress wrap (progress bar + Pack Summary + Clear packed). Rendered
+    // into the widget card by default; when the AT view passes
+    // props.progressHost (the 🎒 Gear Pack right panel), the wrap is placed
+    // in that host instead so the Focus-grid card shows just the checklist.
+    var progressHtml = '<div class="gp-progress-wrap">' +
       '<div class="gp-progress-track"><div class="gp-progress-fill" style="width:' + pct + '%;"></div></div>' +
       '<span class="gp-progress-count">' + packedCount + '<span class="gp-progress-sep">/</span><span class="gp-progress-total">' + totalItems + '</span></span>' +
       '<button type="button" class="gp-action-btn gp-btn-summary" data-gp-summary="1" title="Quick summary of the packed items" aria-label="Pack summary">\uD83C\uDF92 Pack Summary</button>' +
       '<button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">\u2715 Clear packed</button>' +
       '</div>';
+    var progressHost = _resolveProgressHost(props);
+    if (!progressHost) body += progressHtml;
 
     // Quick Add Search
     body += _buildQuickAddBar();
@@ -3436,11 +3526,20 @@
     slotEl.innerHTML = html;
     _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
 
+    // Progress wrap relocation: when the AT view passes progressHost (the
+    // 🎒 Gear Pack right panel), render the wrap into that host instead of
+    // the card body. The host persists across re-mounts, so the wrap is
+    // re-rendered on every mount (each pack toggle re-mounts the widget).
+    var progressHost = _resolveProgressHost(props);
+    if (progressHost) {
+      if (typeof progressHost.innerHTML !== 'undefined') progressHost.innerHTML = progressHtml;
+    }
+
     // ── Wire event handlers ────────────────────────────────────────────
     var card = slotEl.querySelector('.at-card');
     if (!card) return;
 
-    card.addEventListener('click', function (e) {
+    function handleCardClick(e) {
       // Close any open detail popover when clicking elsewhere in the card
       if (e.target.closest && !e.target.closest('.gp-detail-pop') && !e.target.closest('[data-gp-detail]')) {
         var popList = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
@@ -3556,6 +3655,17 @@
         var sMenu2 = slotEl.querySelector('[data-gp-strategy-menu]');
         if (sMenu2) sMenu2.hidden = true;
         _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx);
+        return;
+      }
+
+      // Manual-mode advisory shortcut → jump straight to an auto mode
+      // (same persistence + selection path as the strategy menu item, so the
+      // results are identical to choosing Recommended/Ultralight there).
+      var advStratBtn = e.target.closest('[data-gp-advisory-strategy]');
+      if (advStratBtn) {
+        var advKey = advStratBtn.getAttribute('data-gp-advisory-strategy') || 'recommended';
+        try { window.localStorage.setItem('td_gear_pack_strategy', advKey); } catch (_) {}
+        _applyPackStrategy(slotEl, props, advKey, allItems, filtered, missingItems, wxCtx);
         return;
       }
 
@@ -4221,7 +4331,16 @@
         }
         return;
       }
-    });
+    }
+    card.addEventListener('click', handleCardClick);
+    // The relocated progress wrap's buttons (Pack Summary / Clear packed)
+    // live OUTSIDE the card, so route their clicks through the same
+    // delegated handler on the host. Attach ONCE per host — the AT panel
+    // persists across re-mounts while the card is recreated each mount.
+    if (progressHost && !progressHost.__gpClickWired && progressHost.addEventListener) {
+      progressHost.__gpClickWired = true;
+      progressHost.addEventListener('click', handleCardClick);
+    }
 
     // Wire quick-add input searching
     var qaInput = slotEl.querySelector('.gp-qa-input');
@@ -4511,6 +4630,9 @@
       // Inside the unified banner the advisory is a plain text row (the
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
+      '.gp-wx-manual-cta { margin-top:5px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; } ' +
+      '.gp-wx-mode-btn:hover { background:rgba(255,255,255,0.12); border-color:rgba(6,182,212,0.45); } ' +
       '.gp-summary-actions { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-actions--footer { padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); } ' +
       '.gp-summary-edit-btn { font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; border:none; font-family:inherit; } ' +

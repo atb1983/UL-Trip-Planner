@@ -3488,6 +3488,11 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   sandbox.window.globalFinishPacking();
   tester.assert(gpMounts.length === 1 && gpMounts[0].showConfirm === true,
     'gear confirm re-mounts the GearPack slot with AT props (summary mode derives in-widget)');
+  // User request: the widget's progress wrap (progress bar + Pack Summary /
+  // Clear packed) belongs to the Gear Pack right panel — the AT mount
+  // passes progressHost so the widget relocates it into the panel.
+  tester.assert(gpMounts.length >= 1 && gpMounts[0].progressHost === 'at-side-gear-progress',
+    'GearPack AT mount passes progressHost (progress wrap → right panel)');
 });
 
 // ─── Group 33-C2b: trail (start) step routes to the dedicated AT side panel ─
@@ -3826,10 +3831,13 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   tester.assertContains(ct, 'at-side-panel at-side-gear', 'gear panel carries the .at-side-gear token class');
   tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack', 'gear panel has a 🎒 Gear Pack head');
   const gp = ct.indexOf('at-side-gear-panel');
+  const pIdx = ct.indexOf('id="at-side-gear-progress"');
   const wIdx = ct.indexOf('id="at-side-gear-weight"');
   const cIdx = ct.indexOf('id="at-side-gear-category"');
   tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && wIdx < cIdx,
     'weight/category are wrapped inside the gear panel in order');
+  tester.assert(pIdx > gp && pIdx < wIdx,
+    'progress host card sits in the gear panel between the head and the weight card');
   tester.assert(ct.indexOf('at-side-gear-legend') === -1 && ct.indexOf('gp-legend-dot') === -1,
     'gear legend removed from the panel');
 

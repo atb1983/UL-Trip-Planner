@@ -5615,6 +5615,10 @@
        gap handles spacing); keep the accent top-borders from the template. */
     margin-top: 0;
   }
+  /* The relocated progress wrap (progress bar + Pack Summary + Clear
+     packed) sits in its own #at-side-gear-progress card; neutralize the
+     in-card bottom margin so it fills the panel card cleanly. */
+  #at-side-gear-progress .gp-progress-wrap { margin: 0; }
   /* The two wrapped cards each pick up a faint wash in their own accent hue
      (cyan = weight, amber = category) so the panel has color where the eyes
      scan, while the shared .at-side-card glass stays intact. */
@@ -5638,6 +5642,10 @@
     border-top: none;
     border-radius: 0;
     padding: 0;
+    /* The reskinned widget cards lift + glow on hover — that cue belongs to
+       the full-card surfaces; inside the panel the .at-side-card owns the
+       chrome, so keep the inner card static (its rows/bars stay reactive). */
+    transform: none !important;
   }
   .at-side-head {
     display: flex;

@@ -115,11 +115,14 @@
       // the pack rows, the pack popover and the optimizer popover.
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
       '.gp-badge[title] { cursor:help; } ' +
-      '.gp-badge-must { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.15); } ' +
-      '.gp-badge-rec { background:rgba(245,158,11,0.12); color:#fbbf24; border:1px solid rgba(245,158,11,0.25); } ' +
-      '.gp-badge-missing { background:rgba(168,85,247,0.15); color:#c4b5fd; border:1px solid rgba(168,85,247,0.35); } ' +
-      '.gp-badge-any { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +
-      '.gp-badge-cold { background:rgba(34,211,238,0.12); color:#67e8f9; border:1px solid rgba(34,211,238,0.35); } ' +
+      // Badge palette comes from the canonical tokens (_tokens.css
+      // --badge-*-color/bg/border) — the SAME palette the optimizer's
+      // matrix chips use; the literals below are only pre-boot fallbacks.
+      '.gp-badge-must { background:var(--badge-must-bg, rgba(239,68,68,0.12)); color:var(--badge-must-color, #fca5a5); border:1px solid var(--badge-must-border, rgba(239,68,68,0.15)); } ' +
+      '.gp-badge-rec { background:var(--badge-rec-bg, rgba(245,158,11,0.12)); color:var(--badge-rec-color, #fbbf24); border:1px solid var(--badge-rec-border, rgba(245,158,11,0.25)); } ' +
+      '.gp-badge-missing { background:var(--badge-missing-bg, rgba(168,85,247,0.15)); color:var(--badge-missing-color, #c4b5fd); border:1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); } ' +
+      '.gp-badge-any { background:var(--badge-any-bg, rgba(96,165,250,0.12)); color:var(--badge-any-color, #93c5fd); border:1px solid var(--badge-any-border, rgba(96,165,250,0.35)); } ' +
+      '.gp-badge-cold { background:var(--badge-cold-bg, rgba(34,211,238,0.12)); color:var(--badge-cold-color, #67e8f9); border:1px solid var(--badge-cold-border, rgba(34,211,238,0.35)); } ' +
       '';
   }
 

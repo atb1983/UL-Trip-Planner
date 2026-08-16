@@ -96,6 +96,12 @@ async function runTests() {
     t.assert(/window\.mountGearCategoryWidget\s*=/.test(mjsSrc), 'mount attached to window');
     t.assert(/window\.unmountGearCategoryWidget\s*=/.test(mjsSrc), 'unmount attached to window');
     t.assert(/WidgetRegistry\.register\('GearCategory'/.test(mjsSrc), 'registry registration');
+    // Reskin (user request): hover-reactive styles + reduced-motion guard.
+    t.assert(/\.gc-row:hover/.test(mjsSrc) && /\.gc-card:hover/.test(mjsSrc),
+      'rows and card are reactive to hover');
+    t.assert(/--gc-c/.test(mjsSrc), 'rows carry their own --gc-c hue for hover effects');
+    t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc),
+      'CSS has a @media prefers-reduced-motion block');
   });
 
   await tester.group('regression: _getPacked exists so mount does not throw (blank-card fix)', (t) => {

@@ -611,15 +611,16 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 7px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
   border-radius: 3px; padding: 1px 4px; line-height: 1.4; flex-shrink: 0;
 }
-.gop-chip .gop-c-badge.gop-b-must { color: #fecdd3; background: rgba(244,63,94,0.18); border: 1px solid rgba(244,63,94,0.4); }
-/* Unified badge palette (user request): MUST red, rec yellow, any blue,
-   not-in-closet purple. Mirrors the pack's tiered badges. */
-.gop-chip .gop-c-badge.gop-b-rec  { color: #fde68a; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.45); }
-.gop-chip .gop-c-badge.gop-b-any  { color: #93c5fd; background: rgba(96,165,250,0.16); border: 1px solid rgba(96,165,250,0.45); }
-.gop-chip .gop-c-badge.gop-b-missing { color: #c4b5fd; background: rgba(167,139,250,0.16); border: 1px solid rgba(167,139,250,0.45); }
+/* Unified badge palette — the SAME canonical tokens the shared
+   GearItemDetail popover and the Gear Pack rows use (_tokens.css
+   --badge-*-color/bg/border). Literals are pre-boot fallbacks only. */
+.gop-chip .gop-c-badge.gop-b-must { color: var(--badge-must-color, #fca5a5); background: var(--badge-must-bg, rgba(239,68,68,0.12)); border: 1px solid var(--badge-must-border, rgba(239,68,68,0.3)); }
+.gop-chip .gop-c-badge.gop-b-rec  { color: var(--badge-rec-color, #fbbf24); background: var(--badge-rec-bg, rgba(245,158,11,0.12)); border: 1px solid var(--badge-rec-border, rgba(245,158,11,0.3)); }
+.gop-chip .gop-c-badge.gop-b-any  { color: var(--badge-any-color, #93c5fd); background: var(--badge-any-bg, rgba(96,165,250,0.12)); border: 1px solid var(--badge-any-border, rgba(96,165,250,0.35)); }
+.gop-chip .gop-c-badge.gop-b-missing { color: var(--badge-missing-color, #c4b5fd); background: var(--badge-missing-bg, rgba(168,85,247,0.15)); border: 1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); }
 .gop-chip .gop-c-badge.gop-b-feather { color: #67e8f9; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.35); }
 .gop-chip .gop-c-badge.gop-b-risk { color: var(--warning, #f59e0b); background: var(--gop-amber-soft); border: 1px solid rgba(245,158,11,0.45); }
-.gop-chip .gop-c-badge.gop-b-cold { color: #a5f3fc; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.4); }
+.gop-chip .gop-c-badge.gop-b-cold { color: var(--badge-cold-color, #67e8f9); background: var(--badge-cold-bg, rgba(34,211,238,0.12)); border: 1px solid var(--badge-cold-border, rgba(34,211,238,0.35)); }
 .gop-chip.gop-chip-reuse { border-style: dashed; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.10); }
 .gop-chip .gop-c-badge.gop-b-reuse { color: #6ee7b7; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.45); }
 /* Hovered chip (popover anchor) gets a cyan ring so it's clear what's open */

@@ -150,7 +150,7 @@
     var packed = _getPacked();
     var wornState = _getWornState();
 
-    var carryWt = 0, wornWt = 0, consWt = 0;
+    var carryWt = 0, wornWt = 0, consWt = 0, packedCount = 0;
 
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
@@ -159,6 +159,7 @@
       if (!name) continue;
       var isPacked = packed[name] === true;
       if (!isPacked) continue;
+      packedCount++;
       var wt = item.weight != null ? Number(item.weight) : 0;
       var wtType = (item.weightType || item.markedAsWeightType || '').toString().toLowerCase();
       // Canonical weight-type semantics: numeric markedAsWeightType 1 = worn,
@@ -177,6 +178,11 @@
 
     var totalPackWt = carryWt + consWt;
     var skinOutWt = totalPackWt + wornWt;
+    // Empty-pack warning state — the SAME condition as the Gear Pack's
+    // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
+    // card warns in the same amber when nothing is packed instead of showing
+    // a misleading green "Dialed" badge.
+    var emptyPack = packedCount === 0;
     var targetUl = 4500; // 4.5 kg UL Base Pack Weight target
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
@@ -204,12 +210,12 @@
       '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#06b6d4;color:#06b6d4;"></span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
       '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#f59e0b;color:#f59e0b;"></span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
       '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#94a3b8;color:#94a3b8;"></span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
-      '<div class="gw-row gw-total"><span class="gw-lbl"><span class="gw-dot" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
+      '<div class="gw-row gw-sum-row"><span class="gw-lbl"><span class="gw-dot" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
 
-      '<div class="gw-row gw-target">' +
+      '<div class="gw-row gw-target' + (emptyPack ? ' gw-target-warn' : '') + '">' +
         '<span class="gw-lbl">&#127919; UL Target (BPW &le; 4.5 kg)</span>' +
-        '<span class="gw-val' + (over ? ' gw-over' : ' gw-under') + '">' +
-          (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed') +
+        '<span class="gw-val' + (emptyPack ? ' gw-warn' : (over ? ' gw-over' : ' gw-under')) + '">' +
+          (emptyPack ? '&#9650; Pack is empty — mark items' : (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed')) +
         '</span>' +
       '</div>' +
 
@@ -223,8 +229,11 @@
 
     // Dynamic optimization tip: re-evaluates specific pack composition
     var tipHtml = '';
-    if (carryWt === 0) {
-      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Pack is empty.</strong> Mark items as packed to evaluate base weight against the 4.5 kg UL target.</span></div>';
+    if (emptyPack) {
+      // Amber warning — matches the Gear Pack confirm CTA's warn-empty state.
+      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span><strong style="color:#f59e0b;">Pack is empty.</strong> Mark items as packed to evaluate base weight against the 4.5 kg UL target.</span></div>';
+    } else if (carryWt === 0) {
+      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the 4.5 kg UL target.</span></div>';
     } else if (over) {
       // Find the heaviest carried item to suggest optimization
       var heaviest = null;
@@ -269,37 +278,71 @@
     var style = document.createElement('style');
     style.id = 'gw-styles';
     style.textContent =
-      '.gw-card { background:linear-gradient(170deg,rgba(20,26,46,0.92) 0%,rgba(13,17,32,0.96) 100%); border:1px solid rgba(255,255,255,0.10); border-radius:var(--radius-lg,16px); padding:16px 18px; box-shadow:0 16px 36px rgba(0,0,0,0.45); border-top:3px solid var(--accent,#06b6d4); position:relative; overflow:hidden; } ' +
+      // Reskin (user request): layered radial glows + hover lift + sheen
+      // sweep, glow dots, and a shimmering stacked scale — every surface is
+      // reactive to hover (rows slide + glow, badges lift, pin flares).
+      // prefers-reduced-motion disables the motion at the end of the block.
+      '.gw-card { background:radial-gradient(130% 100% at 88% -12%,rgba(6,182,212,0.16),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.10),transparent 55%),linear-gradient(170deg,rgba(22,28,50,0.94) 0%,rgba(12,16,30,0.97) 100%); border:1px solid rgba(255,255,255,0.10); border-radius:var(--radius-lg,16px); padding:16px 18px; box-shadow:0 16px 36px rgba(0,0,0,0.45); border-top:3px solid var(--accent,#06b6d4); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; } ' +
+      '.gw-card::before { content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(103,232,249,0.5),transparent); pointer-events:none; } ' +
+      '.gw-card::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,0.055) 50%,transparent 68%); transform:translateX(-110%); transition:transform 0.9s ease; } ' +
+      '.gw-card:hover { transform:translateY(-2px); border-color:rgba(6,182,212,0.4); box-shadow:0 22px 50px rgba(0,0,0,0.55),0 0 28px rgba(6,182,212,0.14); } ' +
+      '.gw-card:hover::after { transform:translateX(110%); } ' +
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:Outfit,sans-serif; font-weight:850; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
-      '.gw-emoji { font-size:14px; } ' +
-      '.gw-total { font-family:Outfit,sans-serif; font-weight:900; font-size:16px; color:#67e8f9; text-shadow:0 0 16px rgba(6,182,212,0.4); } ' +
-      '.gw-row { display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px dashed rgba(255,255,255,0.05); font-size:11.5px; } ' +
+      '.gw-emoji { font-size:14px; filter:drop-shadow(0 0 6px rgba(6,182,212,0.55)); } ' +
+      '.gw-total { font-family:Outfit,sans-serif; font-weight:900; font-size:16px; color:#67e8f9; text-shadow:0 0 16px rgba(6,182,212,0.4); transition:transform 0.25s ease,text-shadow 0.25s ease; } ' +
+      '.gw-card:hover .gw-total { transform:scale(1.05); text-shadow:0 0 24px rgba(6,182,212,0.75); } ' +
+      '.gw-row { display:flex; align-items:center; justify-content:space-between; padding:7px 10px; margin:0 -10px; border-bottom:1px dashed rgba(255,255,255,0.05); font-size:11.5px; border-radius:10px; transition:background 0.2s ease,transform 0.2s ease,padding-left 0.2s ease; } ' +
       '.gw-row:last-of-type { border-bottom:none; } ' +
-      '.gw-lbl { display:flex; align-items:center; gap:8px; color:var(--text-secondary,#94a3b8); font-weight:500; } ' +
-      '.gw-dot { width:9px; height:9px; border-radius:99px; flex-shrink:0; box-shadow:0 0 6px currentColor; } ' +
-      '.gw-val { font-family:ui-monospace,monospace; font-weight:700; color:var(--text-primary,#f8fafc); font-size:12px; } ' +
-      '.gw-total { padding:10px 10px 8px; margin:6px -4px 0; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.18); border-radius:10px; } ' +
-      '.gw-total .gw-lbl { font-weight:700; color:#6ee7b7; } ' +
-      '.gw-total .gw-val { color:#34d399; font-size:14px; font-weight:800; text-shadow:0 0 10px rgba(16,185,129,0.3); } ' +
-      '.gw-target { padding:8px 10px; margin-top:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; border-bottom:none; } ' +
+      '.gw-row:hover { background:rgba(255,255,255,0.05); transform:translateX(3px); padding-left:13px; } ' +
+      '.gw-lbl { display:flex; align-items:center; gap:8px; color:var(--text-secondary,#94a3b8); font-weight:500; transition:color 0.2s ease; } ' +
+      '.gw-row:hover .gw-lbl { color:var(--text-primary,#f8fafc); } ' +
+      '.gw-dot { width:9px; height:9px; border-radius:99px; flex-shrink:0; box-shadow:0 0 6px currentColor; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-row:hover .gw-dot { transform:scale(1.45); box-shadow:0 0 12px currentColor; } ' +
+      '.gw-val { font-family:ui-monospace,monospace; font-weight:700; color:var(--text-primary,#f8fafc); font-size:12px; transition:color 0.2s ease; } ' +
+      // Total Skin-Out summary row — previously shared the .gw-total class
+      // with the head number (the boxed chrome leaked onto the head); the
+      // reskin splits them: .gw-total = head number, .gw-sum-row = row.
+      '.gw-sum-row { padding:10px 10px 8px; margin:6px -4px 0; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.18); border-radius:10px; transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-sum-row:hover { transform:translateY(-1px); box-shadow:0 0 16px rgba(16,185,129,0.22); border-color:rgba(16,185,129,0.35); } ' +
+      '.gw-sum-row .gw-lbl { font-weight:700; color:#6ee7b7; } ' +
+      '.gw-sum-row .gw-val { color:#34d399; font-size:14px; font-weight:800; text-shadow:0 0 10px rgba(16,185,129,0.3); } ' +
+      '.gw-target { padding:8px 10px; margin-top:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; border-bottom:none; transition:background 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-target:hover { background:rgba(255,255,255,0.05); border-color:rgba(245,158,11,0.3); } ' +
       '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; } ' +
-      '.gw-target .gw-val { font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:0.3px; text-transform:uppercase; } ' +
+      '.gw-target .gw-val { font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:0.3px; text-transform:uppercase; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-target:hover .gw-val { transform:translateY(-1px); } ' +
       '.gw-over { color:#fbbf24 !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
       '.gw-under { color:#34d399 !important; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
-      '.gw-scale { height:10px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; margin:10px 0 6px; display:flex; box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.06); } ' +
+      // Empty-pack warning — same amber as the confirm CTA's warn-empty state.
+      '.gw-warn { color:#f59e0b !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.55); box-shadow:0 0 12px rgba(245,158,11,0.3); } ' +
+      '.gw-target-warn { border-color:rgba(245,158,11,0.35); } ' +
+      '.gw-target-warn:hover { border-color:rgba(245,158,11,0.55); background:rgba(245,158,11,0.06); } ' +
+      '.gw-tip.gw-tip-warn { background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04)); border:1px solid rgba(245,158,11,0.4); } ' +
+      '.gw-tip.gw-tip-warn:hover { border-color:rgba(245,158,11,0.6); box-shadow:0 4px 14px rgba(245,158,11,0.15); } ' +
+      '.gw-scale { height:12px; background:rgba(255,255,255,0.05); border-radius:99px; position:relative; overflow:hidden; margin:10px 0 6px; display:flex; box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.07); transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-scale::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.16),transparent); background-size:70px 100%; background-repeat:no-repeat; animation:gwShimmer 2.6s linear infinite; } ' +
+      '@keyframes gwShimmer { 0% { background-position:-70px 0; } 100% { background-position:calc(100% + 70px) 0; } } ' +
+      '.gw-scale:hover { transform:scaleY(1.18); box-shadow:0 0 18px rgba(6,182,212,0.28); } ' +
       '.gw-scale.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
       '.gw-scale.celebrate .gw-scale-base { box-shadow:0 0 18px rgba(16,185,129,0.6); } ' +
       '@keyframes scaleCelebrate { 0% { transform:scaleY(1); } 30% { transform:scaleY(1.8); } 60% { transform:scaleY(0.9); } 100% { transform:scaleY(1); } } ' +
-      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#06b6d4,#3b82f6); box-shadow:0 0 12px rgba(6,182,212,0.4); transition:width 0.3s ease; } ' +
-      '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.3); transition:width 0.3s ease; } ' +
-      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#64748b,#94a3b8); transition:width 0.3s ease; } ' +
-      '.gw-target-pin { position:absolute; top:0; bottom:0; width:2px; background:#f43f5e; box-shadow:0 0 8px #f43f5e; z-index:2; } ' +
+      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#06b6d4,#3b82f6); box-shadow:0 0 12px rgba(6,182,212,0.4); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.3); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
+      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#64748b,#94a3b8); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
+      '.gw-scale:hover .gw-scale-base { filter:brightness(1.28); } ' +
+      '.gw-scale:hover .gw-scale-cons { filter:brightness(1.2); } ' +
+      '.gw-scale:hover .gw-scale-worn { filter:brightness(1.15); } ' +
+      '.gw-target-pin { position:absolute; top:0; bottom:0; width:2px; background:#f43f5e; box-shadow:0 0 8px #f43f5e; z-index:2; transition:box-shadow 0.2s ease; } ' +
+      '.gw-scale:hover .gw-target-pin { box-shadow:0 0 16px #f43f5e; } ' +
       '.gw-labels { display:flex; justify-content:space-between; font-size:7.5px; color:var(--text-tertiary); font-family:ui-monospace,monospace; font-weight:700; letter-spacing:0.3px; } ' +
-      '.gw-tip { margin-top:12px; padding:10px 12px; border-radius:var(--radius-sm,8px); background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(155,89,182,0.04)); border:1px solid rgba(6,182,212,0.15); font-size:10.5px; line-height:1.5; display:flex; gap:8px; } ' +
-      '.gw-ghost-warn { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.25); font-size:10px; line-height:1.5; display:flex; gap:8px; align-items:flex-start; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-tip { margin-top:12px; padding:10px 12px; border-radius:var(--radius-sm,8px); background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(155,89,182,0.04)); border:1px solid rgba(6,182,212,0.15); font-size:10.5px; line-height:1.5; display:flex; gap:8px; transition:transform 0.2s ease,border-color 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-tip:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.35); box-shadow:0 4px 14px rgba(6,182,212,0.1); } ' +
+      '.gw-ghost-warn { margin-top:10px; padding:8px 10px; border-radius:var(--radius-sm,8px); background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.25); font-size:10px; line-height:1.5; display:flex; gap:8px; align-items:flex-start; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-ghost-warn:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.45); } ' +
       '.gw-ghost-ico { font-size:12px; flex-shrink:0; line-height:1.3; } ' +
-      '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ';
+      '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ' +
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-row,.gw-dot,.gw-lbl,.gw-val,.gw-total,.gw-sum-row,.gw-target,.gw-target .gw-val,.gw-scale,.gw-scale-base,.gw-scale-cons,.gw-scale-worn,.gw-target-pin,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-scale::after,.gw-scale.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

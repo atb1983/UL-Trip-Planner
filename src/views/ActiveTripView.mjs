@@ -497,6 +497,11 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
         '</div>' +
+        // Progress wrap host — the GearPackWidget relocates its progress
+        // bar + Pack Summary / Clear packed here (props.progressHost) so
+        // the Focus-grid card shows just the checklist and the panel owns
+        // the pack progress + actions.
+        '<div class="at-side-card" id="at-side-gear-progress" style="border-top:3px solid var(--success,#10b981);"></div>' +
         '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
@@ -5146,7 +5151,9 @@ function globalUpdateTripUI(canvas) {
   try {
     var gpSlot = canvas.querySelector('#slot-gearpack-at');
     if (gpSlot && typeof window.mountGearPackWidget === 'function') {
-      window.mountGearPackWidget(gpSlot, { showConfirm: true });
+      // progressHost relocates the widget's progress bar + Pack Summary /
+      // Clear packed into the Gear Pack right panel (#at-side-gear-progress).
+      window.mountGearPackWidget(gpSlot, { showConfirm: true, progressHost: 'at-side-gear-progress' });
     }
   } catch (_) {}
 

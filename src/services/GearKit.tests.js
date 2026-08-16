@@ -62,6 +62,24 @@ function run() {
   assert.equal(k.actBadgeLabel('cycling'), '🚴 Cycling', 'cycling chip label');
   assert.equal(k.actBadgeLabel('running'), '🏃 Running', 'running chip label');
 
+  // ── actMeta: ONE lookup for icon + label + sub-activity + tint ──────
+  // The optimizer's activity picker derives its rows from this; the tint is
+  // the canonical per-activity color (matched to the optimizer's .gop-ab-*).
+  const hike = k.actMeta('hiking');
+  assert.equal(hike.icon, '🏔️', 'hiking icon');
+  assert.equal(hike.label, 'Hiking', 'hiking label');
+  assert.equal(hike.sub, 'Hiking / Trek', 'hiking sub-activity name');
+  assert.equal(hike.desc, 'Multi-day trails & mountain routes', 'hiking picker description');
+  assert.equal(hike.color, '#10b981', 'hiking tint color');
+  assert.equal(hike.cls, 'hike', 'hiking css class');
+  assert.equal(k.actMeta('cycling').sub, 'Bikepacking / Cycle', 'cycling sub-activity name');
+  assert.equal(k.actMeta('cycling').color, '#22d3ee', 'cycling tint color');
+  assert.equal(k.actMeta('running').color, '#f43f5e', 'running tint color');
+  assert.equal(k.actMeta('walk').color, '#60a5fa', 'walk tint color');
+  assert.equal(k.actMeta('any').label, 'All Activities', 'any meta is the all-activities row');
+  assert.equal(k.actMeta('bogus').color, '', 'unknown activity has no tint');
+  assert.equal(k.actMeta('bogus').icon, '📍', 'unknown activity falls back to the neutral icon');
+
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
   assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
   assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
@@ -81,6 +99,7 @@ function run() {
   assert.equal(k.normWeather('Freezing Snow'), 'snow', 'condition string → snow');
   assert.equal(k.normWeather('High Wind'), 'wind', 'condition string → wind');
   assert.equal(k.normWeather(60), 'rain', 'rain 60% → rain (pack forecast)');
+  assert.equal(k.normWeather(20), 'clear', 'exactly 20% → clear (pack threshold is >20)');
   assert.equal(k.normWeather(10), 'clear', 'rain 10% → clear');
   assert.equal(k.normWeather(15, 3), 'rain', 'cold (≤8°C) + 15% rain → rain (pack cold+light-rain rule)');
   assert.equal(k.normWeather(15, 20), 'clear', 'mild + 15% rain → clear');

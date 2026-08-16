@@ -151,10 +151,30 @@ function bandForTemp(temp) {
   return 'gt18';
 }
 
-// ═══ Activity vocabulary ════════════════════════════════════════════════
+// ═══ Activity vocabulary — tints, names, sub-labels, icons ══════════════
+// ONE source for everything the surfaces render per activity: the icon, the
+// human label, the short css class, the TINT color (activity badge / axis
+// accent), the SUB-activity name (pick-option headline like 'Hiking / Trek')
+// and the pick-option description. Previously the optimizer's activity
+// picker hardcoded icons + labels + sub-labels + descriptions inline and the
+// tint lived only as per-class CSS in the optimizer panel.
 var ACT_BASE_ICONS = { hiking: '🏔️', walk: '🚶', running: '🏃', cycling: '🚴' };
 var ACT_BASE_CLS = { hiking: 'hike', walk: 'walk', running: 'run', cycling: 'cyc' };
 var ACT_ID_LABELS = { hiking: 'Hiking', walk: 'Walk', running: 'Running', cycling: 'Cycling' };
+// Tint colors — the canonical per-activity hues (matched to the optimizer's
+// existing .gop-ab-* badge tints so the canonical values ARE the UI today).
+var ACT_BASE_COLORS = { hiking: '#10b981', walk: '#60a5fa', running: '#f43f5e', cycling: '#22d3ee' };
+// Sub-activity names (pick-option headlines).
+var ACT_SUB_LABELS = {
+  hiking: 'Hiking / Trek', walk: 'Casual Walk', running: 'Trail Running', cycling: 'Bikepacking / Cycle'
+};
+// Pick-option descriptions.
+var ACT_DESCRIPTIONS = {
+  hiking: 'Multi-day trails & mountain routes',
+  walk: 'Easy day walks & town strolls',
+  running: 'Fast light running kits',
+  cycling: 'Bike touring & commuting'
+};
 var ACT_ID_NORM = {
   'any': 'any', 'hiking': 'hiking', 'hike': 'hiking', 'backpacking': 'hiking',
   'walk': 'walk', 'walking': 'walk', 'running': 'running', 'run': 'running',
@@ -173,6 +193,23 @@ function actDisplay(id) {
   if (ACT_ID_LABELS[k]) return ACT_ID_LABELS[k];
   if (!k) return 'All';
   return k.replace(/(^|\s|-)([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
+}
+
+// Full per-activity render metadata — the single lookup for picker rows,
+// axis badges and tints: { key, icon, label, sub, desc, color, cls }. Unknown
+// ids get the neutral defaults ('📍', Title-cased name, no tint).
+function actMeta(id) {
+  var k = normActivityId(id);
+  if (k === 'any') return { key: 'any', icon: '🎯', label: 'All Activities', sub: '', desc: '', color: '', cls: 'any' };
+  return {
+    key: k,
+    icon: ACT_BASE_ICONS[k] || '📍',
+    label: ACT_ID_LABELS[k] || actDisplay(k),
+    sub: ACT_SUB_LABELS[k] || '',
+    desc: ACT_DESCRIPTIONS[k] || '',
+    color: ACT_BASE_COLORS[k] || '',
+    cls: ACT_BASE_CLS[k] || 'oth'
+  };
 }
 
 // Human labels for an item's activity array ('any activity' when wildcarded).
@@ -370,10 +407,11 @@ function normWeather(raw, tempLow) {
   if (s.indexOf('rain') !== -1 || s.indexOf('shower') !== -1 || s.indexOf('drizzle') !== -1 ||
       s.indexOf('storm') !== -1 || s.indexOf('wet') !== -1) return 'rain';
   if (s.indexOf('wind') !== -1) return 'wind';
-  // Numeric input is a rain % — canonical wet threshold (the pack's rule).
+  // Numeric input is a rain % — canonical wet thresholds (the pack's rule:
+  // >20% any time, or >10% when the low is ≤ 8°C).
   var n = parseFloat(s);
   if (!isNaN(n)) {
-    if (n >= 20) return 'rain';
+    if (n > 20) return 'rain';
     if (n > 10 && tempLow != null && Number(tempLow) <= 8) return 'rain';
     return 'clear';
   }
@@ -565,10 +603,14 @@ var GearKit = {
   ACT_BASE_ICONS: ACT_BASE_ICONS,
   ACT_BASE_CLS: ACT_BASE_CLS,
   ACT_ID_LABELS: ACT_ID_LABELS,
+  ACT_BASE_COLORS: ACT_BASE_COLORS,
+  ACT_SUB_LABELS: ACT_SUB_LABELS,
+  ACT_DESCRIPTIONS: ACT_DESCRIPTIONS,
   ACT_ID_NORM: ACT_ID_NORM,
   ACT_TOKEN_BY_KEY: ACT_TOKEN_BY_KEY,
   normActivityId: normActivityId,
   actDisplay: actDisplay,
+  actMeta: actMeta,
   actLabels: actLabels,
   anyLabel: anyLabel,
   tempBadgeLabel: tempBadgeLabel,
