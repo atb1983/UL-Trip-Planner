@@ -111,7 +111,7 @@
     {
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee/i
+      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee|jersey|singlet|top/i
     },
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Stove', weightType: 0,
@@ -151,7 +151,7 @@
     {
       category: 'Essentials 🧭', subCategory: 'Repair', weightType: 0,
       tags: ['essentials', 'repair'],
-      regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner/i
+      regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner|helmet|harness|chalk/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Navigation', weightType: 0,
@@ -449,6 +449,51 @@
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  // 5b. BEST-FOR TEMPERATURE & ACTIVITY AUTO-INFERENCE
+  // ─────────────────────────────────────────────────────────────────────
+  function _detectBestForTemp(name, category, defaultTemp) {
+    var lower = String(name || '').toLowerCase();
+    // Sub-zero / Deep cold items (<0°C / 0–2°C)
+    if (/down jacket|puffy|parka|heavy insulation|winter sleeping bag|sub.?zero|0°f|-18°c|belay|balaclava|insulated pants|mittens|expedition/i.test(lower)) {
+      return 'range_lt0;range0_2';
+    }
+    // Cold / Chilly active midlayers & base (2–12°C)
+    if (/grid fleece|fleece|merino|thermal|midlayer|sweater|waterproof (?:shoes|boots)|long sleeve|leggings|tights/i.test(lower)) {
+      return 'range2_5;range5_8;range8_12';
+    }
+    // Warm / Hot / UV / Sun items (12°C+)
+    if (/sun hoodie|sun hoody|t.?shirt|\btee\b|singlet|shorts|sandals|sun cap|sun hat|rash guard|cooling|sleeveless/i.test(lower)) {
+      return 'range12_15;range15_18;range_gt18';
+    }
+    // Multi-season weather shells / pants (2–15°C)
+    if (/windbreaker|windshirt|rain jacket|hardshell|softshell|poncho|trekking pants|rain pants/i.test(lower)) {
+      return 'range2_5;range5_8;range8_12;range12_15';
+    }
+    // 3-season sleeping bags & pads (0–12°C)
+    if (/sleeping bag|3.?season|30°f|0°c|neoair|pad|mat|quilt/i.test(lower)) {
+      return 'range0_2;range2_5;range5_8;range8_12';
+    }
+    return defaultTemp || 'any';
+  }
+
+  function _detectBestForActivity(name, category) {
+    var lower = String(name || '').toLowerCase();
+    if (/cycling|jersey|padded shorts|bib shorts|bike|bikepacking/i.test(lower)) {
+      return 'cycling';
+    }
+    if (/running|trail runner|trail running|runners|fastpack|running shorts|running shirt/i.test(lower)) {
+      return 'running;hiking;walk';
+    }
+    if (/hiking|trekking|hike|backpack|daypack|trekking pole|walking stick|boots/i.test(lower)) {
+      return 'hiking;walk';
+    }
+    if (/climbing|chalk|carabiner|crampons|ice axe|harness|helmet/i.test(lower)) {
+      return 'climbing;hiking';
+    }
+    return 'any';
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
   // 6. PUBLIC API
   // ─────────────────────────────────────────────────────────────────────
   function detect(input) {
@@ -463,6 +508,8 @@
     var category = rule ? rule.category : '';
     var grams = category ? _weightGrams(name, category) : 0;
     var brand = _detectBrand(name);
+    var bestTemp = category ? _detectBestForTemp(name, category, rule && rule.bestForTemp) : 'any';
+    var bestAct = category ? _detectBestForActivity(name, category) : 'any';
 
     return {
       name: name,
@@ -470,8 +517,8 @@
       category: category,
       subCategory: rule && rule.subCategory ? rule.subCategory : '',
       weightType: rule ? rule.weightType : 0,
-      bestForTemp: rule && rule.bestForTemp ? rule.bestForTemp : 'any',
-      bestForActivity: 'any',
+      bestForTemp: bestTemp,
+      bestForActivity: bestAct,
       tags: rule ? rule.tags.slice() : [],
       weightEstimateGrams: grams,
       weightLabel: grams ? '~' + grams + ' g' : '',

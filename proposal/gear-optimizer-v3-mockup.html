@@ -525,6 +525,7 @@
     transition: all 0.12s ease;
   }
   .filter-chk-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary); }
+  .filter-chk-item:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
   .filter-chk-item.active { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -957,6 +958,40 @@
     cursor: pointer; font-size: 13px; transition: all 0.15s ease;
   }
   .btn-cell-add:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); border-style: solid; }
+
+  /* Required Layer Indicator Badges */
+  .cell-req-indicator {
+    font-size: 8px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cell-req-indicator.req-filled {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .cell-req-indicator.req-missing {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px dashed rgba(245, 158, 11, 0.45);
+    animation: pulseReq 2s infinite;
+  }
+  @keyframes pulseReq {
+    0%, 100% { opacity: 0.8; }
+    50% { opacity: 1; border-color: rgba(245, 158, 11, 0.8); }
+  }
+  td.cell-req-missing-slot {
+    background: rgba(245, 158, 11, 0.03) !important;
+    border-left: 2px dashed rgba(245, 158, 11, 0.4) !important;
+  }
 
   /* Compact View */
   .compact-grid { display: flex; flex-direction: column; gap: 16px; }
@@ -1508,6 +1543,18 @@
                 <span class="ov-item-desc">Simulate forecast temps, weather conditions &amp; dynamic pack weights.</span>
               </div>
             </div>
+
+            <!-- Layer Guides & Required Slots Toggle Section -->
+            <div>
+              <div class="ov-section-title">Matrix Guides</div>
+              <div class="ov-toggle-row" id="req-toggle-row">
+                <div class="ov-toggle-top">
+                  <span>🏷️ Required Slot Indicators</span>
+                  <span id="req-toggle-status" style="font-size:10px; color:var(--text-muted); font-weight:800;">OFF</span>
+                </div>
+                <span class="ov-item-desc">Visually mark cells that are strictly required for 100% complete coverage.</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1552,15 +1599,15 @@
         </button>
 
         <div class="filters-menu-popover" id="filters-menu-popover">
-          <div class="filter-chk-item" data-filter="gaps">
+          <div class="filter-chk-item" data-filter="gaps" role="checkbox" aria-checked="false" tabindex="0">
             <span>⚠️ Gaps Only</span>
             <span class="chk-indicator">◻</span>
           </div>
-          <div class="filter-chk-item" data-filter="wildcards">
+          <div class="filter-chk-item" data-filter="wildcards" role="checkbox" aria-checked="false" tabindex="0">
             <span>✨ Wildcards ("Any")</span>
             <span class="chk-indicator">◻</span>
           </div>
-          <div class="filter-chk-item" data-filter="heavy">
+          <div class="filter-chk-item" data-filter="heavy" role="checkbox" aria-checked="false" tabindex="0">
             <span>⚖️ Heavy (&gt;200g)</span>
             <span class="chk-indicator">◻</span>
           </div>
@@ -2069,10 +2116,13 @@
   // Simulator state
   let simTemp = 5;
   let simWeather = 'clear';
+  let simTripStyle = 'overnight'; // day | overnight | multi
+  let showRequiredBadges = false; // Matrix cell required layer indicators
 
   /* ── 3. Helper Functions ───────────────────────────────────── */
   const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const wtG = (item) => parseInt(String(item.wt || '0').replace(/[^0-9]/g, ''), 10) || 0;
+  const fmtWt = (g) => g >= 1000 ? `${(g / 1000).toFixed(2).replace(/\.00$/, '')} kg` : `${g} g`;
 
   function isKitCategory(catKey) {
     return ['Shelter', 'Cook & Hydration', 'Essentials', 'Other'].indexOf(catKey) !== -1;
@@ -2099,7 +2149,18 @@
       const req = ['active', 'bottom'];
       if (idx <= 5) req.push('shoes');
       if (idx <= 3) req.push('socks');
-      if (idx <= 2) req.push('shell', 'static');
+      if (idx <= 2) req.push('static');
+
+      // Weather dynamically impacts required protective layers
+      if (simWeather === 'rain' || simWeather === 'snow') {
+        req.push('shell'); // Waterproof shell mandatory in precipitation
+        if (idx <= 2) req.push('gloves', 'acc');
+      } else if (simWeather === 'wind') {
+        if (idx <= 5) req.push('shell'); // Windshirt / shell mandatory in high wind
+      } else {
+        if (idx <= 2) req.push('shell');
+      }
+
       if (idx <= 0) req.push('gloves', 'acc');
       return { req, anyOf: [] };
     }
@@ -2162,7 +2223,7 @@
             <span class="cat-name">${esc(key)}</span>
             <div class="cat-meta">
               <span class="cat-count-pill">${count} items</span>
-              <span>${totalWeight}g</span>
+              <span>${fmtWt(totalWeight)}</span>
             </div>
           </div>
           <div class="cat-progress-line" style="width: ${Math.min(100, count * 15)}%;"></div>
@@ -2184,14 +2245,29 @@
     if (!strip) return;
     let html = '';
     for (const t of TEMPS) {
-      const state = getCoverageState(activeCat, t.key, activeAct === 'all' ? 'hiking' : activeAct);
-      const mark = state === 'covered' ? '✓' : state === 'partial' ? '~' : '✗';
-      html += `
-        <div class="heat-seg st-${state}" style="--seg-c:${t.color}" title="${t.label} Coverage: ${state}">
-          <span class="heat-seg-lbl">${t.label}</span>
-          <span class="heat-seg-mark">${mark}</span>
-        </div>
-      `;
+      if (activeAct === 'all') {
+        let covCount = 0;
+        ACTS.forEach(a => {
+          if (getCoverageState(activeCat, t.key, a.key) === 'covered') covCount++;
+        });
+        const fraction = `${covCount}/${ACTS.length}`;
+        const state = covCount === ACTS.length ? 'covered' : covCount > 0 ? 'partial' : 'gap';
+        html += `
+          <div class="heat-seg st-${state}" style="--seg-c:${t.color}" title="${t.label} Coverage across all activities: ${fraction} activities dialed">
+            <span class="heat-seg-lbl">${t.label}</span>
+            <span class="heat-seg-mark" style="font-size:9px; font-family:var(--font-mono); font-weight:800;">${fraction}</span>
+          </div>
+        `;
+      } else {
+        const state = getCoverageState(activeCat, t.key, activeAct);
+        const mark = state === 'covered' ? '✓' : state === 'partial' ? '~' : '✗';
+        html += `
+          <div class="heat-seg st-${state}" style="--seg-c:${t.color}" title="${t.label} Coverage for ${activeAct}: ${state}">
+            <span class="heat-seg-lbl">${t.label}</span>
+            <span class="heat-seg-mark">${mark}</span>
+          </div>
+        `;
+      }
     }
     strip.innerHTML = html;
   }
@@ -2202,19 +2278,47 @@
       totalClosetWeight += CATS[k].items.reduce((s, i) => s + wtG(i), 0);
     }
 
-    // Dynamic Pack Weight in Simulator
+    // Dynamic Pack Weight in Simulator based on trip style and weather
     const simPack = document.getElementById('sim-pack-weight');
     if (simPack) {
-      const activeTripWeight = Math.round(totalClosetWeight * (simTemp < 0 ? 0.95 : simTemp < 10 ? 0.78 : 0.62));
+      let baseFactor = simTripStyle === 'day' ? 0.40 : simTripStyle === 'multi' ? 0.95 : 0.68;
+      if (simTemp < 0) baseFactor += 0.15;
+      else if (simTemp < 8) baseFactor += 0.08;
+      const activeTripWeight = Math.round(totalClosetWeight * baseFactor);
       simPack.textContent = `${(activeTripWeight / 1000).toFixed(2)} kg`;
     }
 
-    // Radial Gauge
-    const scoreVal = Math.min(96, Math.max(60, 100 - (totalClosetWeight > 4500 ? 25 : 5)));
+    // Derive score from actual coverage of required matrix slots
+    let totalSlots = 0;
+    let coveredSlots = 0;
+    const actsToCheck = activeAct === 'all' ? ACTS : [ACTS.find(a => a.key === activeAct) || ACTS[0]];
+    for (const t of TEMPS) {
+      for (const a of actsToCheck) {
+        totalSlots++;
+        const st = getCoverageState('Clothing', t.key, a.key);
+        if (st === 'covered') coveredSlots += 1.0;
+        else if (st === 'partial') coveredSlots += 0.5;
+      }
+    }
+    const scoreVal = totalSlots > 0 ? Math.round((coveredSlots / totalSlots) * 100) : 100;
+    const scoreText = scoreVal >= 90 ? 'Dialed' : scoreVal >= 75 ? 'Good' : scoreVal >= 50 ? 'Partial' : 'Gaps';
+    const scoreColor = scoreVal >= 90 ? '#34d399' : scoreVal >= 75 ? '#38bdf8' : scoreVal >= 50 ? '#fbbf24' : '#f87171';
+
     const gaugeVal = document.getElementById('radial-gauge-val');
-    if (gaugeVal) gaugeVal.textContent = `${scoreVal}%`;
+    if (gaugeVal) {
+      gaugeVal.textContent = `${scoreVal}%`;
+      gaugeVal.style.color = scoreColor;
+    }
+    const scoreLbl = document.getElementById('metric-score-text');
+    if (scoreLbl) {
+      scoreLbl.textContent = scoreText;
+      scoreLbl.style.color = scoreColor;
+    }
     const circle = document.getElementById('radial-gauge-circle');
-    if (circle) circle.style.strokeDashoffset = 100 - scoreVal;
+    if (circle) {
+      circle.style.strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
+      circle.style.stroke = scoreColor;
+    }
 
     // Classification
     const ulBadge = document.getElementById('hero-ul-badge');
@@ -2281,9 +2385,6 @@
             <div class="group-hdr-content" style="display:flex; align-items:center; gap:10px;">
               <span class="group-temp-badge">${t.icon} ${t.label}</span>
               <span class="group-subtext">${subtext}</span>
-              <button type="button" class="btn-row-preview" data-open-anatomy-temp="${t.key}" data-open-anatomy-act="${groupAct}" title="Preview Layering Anatomy for ${t.label}" style="margin-left:4px;">
-                <span>🧥 Anatomy Preview</span>
-              </button>
             </div>
           </td>
         </tr>
@@ -2314,8 +2415,19 @@
         for (const col of cat.cols) {
           const cellItems = items.filter(i => i.layer === col.key && matchesItem(i, t.key, act.key));
           const sugItems = (SUGGESTIONS[activeCat] || []).filter(s => s.layer === col.key && matchesItem(s, t.key, act.key));
+          const isReq = getRequiredLayers(activeCat, t.key).req.includes(col.key);
+          const isMissingReq = isReq && !cellItems.length;
 
-          html += `<td><div class="cell-content">`;
+          const tdCls = showRequiredBadges && isMissingReq ? ' class="cell-req-missing-slot"' : '';
+          html += `<td${tdCls}><div class="cell-content">`;
+
+          if (showRequiredBadges && isReq) {
+            if (cellItems.length) {
+              html += `<span class="cell-req-indicator req-filled" title="Required layer for ${t.label} (Equipped)">★ REQ</span>`;
+            } else {
+              html += `<span class="cell-req-indicator req-missing" title="Required layer for ${t.label} (Missing!)">⚠️ REQ</span>`;
+            }
+          }
 
           for (const item of cellItems) {
             const isWildcard = item.temp.includes('any');
@@ -2364,21 +2476,54 @@
     for (const act of ACTS) {
       if (activeAct !== 'all' && activeAct !== act.key) continue;
 
+      // Derive covered temperature span for this activity
+      const allCoveredTemps = new Set();
+      cat.items.forEach(i => {
+        if (i.act.includes('any') || i.act.includes(act.key)) {
+          if (i.temp.includes('any')) {
+            TEMPS.forEach(t => allCoveredTemps.add(t.key));
+          } else {
+            i.temp.forEach(t => allCoveredTemps.add(t));
+          }
+        }
+      });
+      let minTempLabel = 'None';
+      let maxTempLabel = 'None';
+      if (allCoveredTemps.size > 0) {
+        const sortedTempIndices = Array.from(allCoveredTemps).map(k => TEMPS.findIndex(t => t.key === k)).filter(idx => idx !== -1).sort((a,b) => a - b);
+        if (sortedTempIndices.length) {
+          minTempLabel = TEMPS[sortedTempIndices[0]].label.split(' ')[0];
+          maxTempLabel = TEMPS[sortedTempIndices[sortedTempIndices.length - 1]].label.split(' ')[0];
+        }
+      }
+
+      const simMatchedTemp = TEMPS.find(t => {
+        if (t.key === 'lt0' && simTemp < 0) return true;
+        if (t.key === 'range0_2' && simTemp >= 0 && simTemp <= 2) return true;
+        if (t.key === 'range2_5' && simTemp > 2 && simTemp <= 5) return true;
+        if (t.key === 'range5_8' && simTemp > 5 && simTemp <= 8) return true;
+        if (t.key === 'range8_12' && simTemp > 8 && simTemp <= 12) return true;
+        if (t.key === 'range12_15' && simTemp > 12 && simTemp <= 15) return true;
+        if (t.key === 'range15_18' && simTemp > 15 && simTemp <= 18) return true;
+        if (t.key === 'gt18' && simTemp > 18) return true;
+        return false;
+      }) || TEMPS[3];
+
       html += `
         <div class="compact-act-card">
           <div class="compact-act-top">
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="act-tag ${act.cls}" style="font-size:12.5px; padding:5px 12px;">${act.icon} ${act.label} System</span>
-              <button type="button" class="btn-row-preview" data-open-anatomy-temp="range5_8" data-open-anatomy-act="${act.key}" title="Preview Layering Anatomy for ${act.label}">
+              <button type="button" class="btn-row-preview" data-open-anatomy-temp="${simMatchedTemp.key}" data-open-anatomy-act="${act.key}" title="Preview Layering Anatomy for ${act.label}">
                 <span>🧥 Anatomy</span>
               </button>
             </div>
             <div class="compact-span-badge">
               <span class="span-lbl">Span:</span>
               <span class="span-gradient-track">
-                <span class="span-t-point span-cold">&lt;0°C</span>
+                <span class="span-t-point span-cold">${minTempLabel}</span>
                 <span class="span-arrow">→</span>
-                <span class="span-t-point span-warm">25°C+</span>
+                <span class="span-t-point span-warm">${maxTempLabel}</span>
               </span>
             </div>
           </div>
@@ -2674,6 +2819,22 @@
       });
     }
 
+    // Required Slots Toggle inside overflow
+    const reqToggleRow = document.getElementById('req-toggle-row');
+    const reqToggleStatus = document.getElementById('req-toggle-status');
+    if (reqToggleRow) {
+      reqToggleRow.addEventListener('click', () => {
+        showRequiredBadges = !showRequiredBadges;
+        reqToggleRow.classList.toggle('active', showRequiredBadges);
+        if (reqToggleStatus) {
+          reqToggleStatus.textContent = showRequiredBadges ? 'ON' : 'OFF';
+          reqToggleStatus.style.color = showRequiredBadges ? '#38bdf8' : 'var(--text-muted)';
+        }
+        showToast(`Required Slot Indicators ${showRequiredBadges ? 'enabled' : 'hidden'}`);
+        render();
+      });
+    }
+
     // Activity filter pills
     document.querySelectorAll('[data-act]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2701,6 +2862,7 @@
           const filterKey = item.getAttribute('data-filter');
           activeFilters[filterKey] = !activeFilters[filterKey];
           item.classList.toggle('active', activeFilters[filterKey]);
+          item.setAttribute('aria-checked', String(activeFilters[filterKey]));
           item.querySelector('.chk-indicator').textContent = activeFilters[filterKey] ? '☑' : '◻';
 
           const activeCount = Object.values(activeFilters).filter(Boolean).length;
@@ -2709,6 +2871,14 @@
           filterBadge.textContent = activeCount;
 
           render();
+        });
+
+        item.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            item.click();
+          }
         });
       });
     }
@@ -2743,6 +2913,7 @@
     const simTempDisplay = document.getElementById('sim-temp-val');
     const simSlider = document.getElementById('sim-temp-slider');
 
+    let simRenderTimer = null;
     function setSimulatorTemp(temp) {
       simTemp = Number(temp);
       const desc = simTemp <= 0 ? 'Freezing' : simTemp <= 8 ? 'Chilly' : simTemp <= 15 ? 'Mild' : 'Warm';
@@ -2750,7 +2921,11 @@
       if (pillTempVal) pillTempVal.textContent = labelStr;
       if (simTempDisplay) simTempDisplay.textContent = labelStr;
       if (simSlider) simSlider.value = simTemp;
-      render();
+      // Dragging the slider fires `input` per tick — only the final value
+      // matters, so update the labels instantly and defer the expensive
+      // re-render until the drag settles (trailing debounce).
+      clearTimeout(simRenderTimer);
+      simRenderTimer = setTimeout(render, 120);
     }
 
     if (simSlider) {
@@ -2797,6 +2972,7 @@
         document.querySelectorAll('[data-style-opt]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const styleOpt = btn.getAttribute('data-style-opt');
+        if (styleOpt) simTripStyle = styleOpt;
         const ico = btn.getAttribute('data-style-ico') || '⛺';
         const label = btn.getAttribute('data-style-label') || 'Overnight';
         const pillIco = document.getElementById('pill-style-ico');
@@ -2854,37 +3030,69 @@
       });
     }
 
-    // Auto-Optimize plan generator & handler
+    // Auto-Optimize plan generator & handler (Condition-Aware & Honest Math)
     function getAutoOptimizePlan() {
+      const targetAct = activeAct === 'all' ? 'hiking' : activeAct;
+      const matchedTemp = TEMPS.find(t => {
+        if (t.key === 'lt0' && simTemp < 0) return true;
+        if (t.key === 'range0_2' && simTemp >= 0 && simTemp <= 2) return true;
+        if (t.key === 'range2_5' && simTemp > 2 && simTemp <= 5) return true;
+        if (t.key === 'range5_8' && simTemp > 5 && simTemp <= 8) return true;
+        if (t.key === 'range8_12' && simTemp > 8 && simTemp <= 12) return true;
+        if (t.key === 'range12_15' && simTemp > 12 && simTemp <= 15) return true;
+        if (t.key === 'range15_18' && simTemp > 15 && simTemp <= 18) return true;
+        if (t.key === 'gt18' && simTemp > 18) return true;
+        return false;
+      }) || TEMPS[3];
+
+      const existingItems = CATS['Clothing'].items.filter(i => matchesItem(i, matchedTemp.key, targetAct));
+      const hasBase = existingItems.some(i => i.layer === 'active');
+      const hasMid = existingItems.some(i => i.layer === 'static');
+      const hasShell = existingItems.some(i => i.layer === 'shell');
+      const hasBottom = existingItems.some(i => i.layer === 'bottom');
+
       const plan = {
         toAdd: [],
         toRemove: [],
-        savedWeightG: 380,
+        addedWeightG: 0,
         conditionDesc: `${simTemp}°C · ${simWeather}`
       };
 
       const sugs = SUGGESTIONS['Clothing'] || [];
-      sugs.forEach(s => {
-        if (!CATS['Clothing'].items.some(i => i.name === s.name)) {
-          if (simTemp <= 2 && (s.temp.includes('lt0') || s.temp.includes('range0_2'))) {
-            plan.toAdd.push(s);
-          } else if (simWeather === 'rain' && s.layer === 'shell') {
-            plan.toAdd.push(s);
-          } else if (s.must) {
-            plan.toAdd.push(s);
-          }
-        }
-      });
 
-      if (!plan.toAdd.length) {
-        // Fallback default suggestions
-        sugs.slice(0, 2).forEach(s => {
-          if (!CATS['Clothing'].items.some(i => i.name === s.name)) {
-            plan.toAdd.push(s);
-          }
-        });
+      // 1. Missing Base Layer
+      if (!hasBase) {
+        const baseSug = sugs.find(s => s.layer === 'active' && matchesItem(s, matchedTemp.key, targetAct)) || sugs.find(s => s.layer === 'active');
+        if (baseSug && !CATS['Clothing'].items.some(i => i.name === baseSug.name)) plan.toAdd.push(baseSug);
       }
 
+      // 2. Insulation (Only if freezing/chilly <= 8°C)
+      if (simTemp <= 8 && !hasMid) {
+        let midSug;
+        if (simTemp <= 2) {
+          midSug = sugs.find(s => s.name.includes('Parka') || s.layer === 'static');
+        } else {
+          midSug = sugs.find(s => s.name.includes('Alpha') || s.layer === 'static');
+        }
+        if (midSug && !CATS['Clothing'].items.some(i => i.name === midSug.name)) plan.toAdd.push(midSug);
+      }
+
+      // 3. Weather Shell Requirements
+      if ((simWeather === 'rain' || simWeather === 'snow') && !hasShell) {
+        const rainSug = sugs.find(s => s.name.includes('Rain') || s.name.includes('Vertice')) || sugs.find(s => s.layer === 'shell');
+        if (rainSug && !CATS['Clothing'].items.some(i => i.name === rainSug.name)) plan.toAdd.push(rainSug);
+      } else if (simWeather === 'wind' && !hasShell) {
+        const windSug = sugs.find(s => s.name.includes('Wind') || s.name.includes('Tachyon')) || sugs.find(s => s.layer === 'shell');
+        if (windSug && !CATS['Clothing'].items.some(i => i.name === windSug.name)) plan.toAdd.push(windSug);
+      }
+
+      // 4. Missing Lower Body
+      if (simTemp < 12 && !hasBottom) {
+        const bottomSug = sugs.find(s => s.layer === 'bottom');
+        if (bottomSug && !CATS['Clothing'].items.some(i => i.name === bottomSug.name)) plan.toAdd.push(bottomSug);
+      }
+
+      plan.addedWeightG = plan.toAdd.reduce((s, i) => s + wtG(i), 0);
       return plan;
     }
 
@@ -2892,11 +3100,14 @@
       const btnAuto = document.getElementById('btn-auto-optimize');
       if (!btnAuto) return;
       const plan = getAutoOptimizePlan();
+      const badge = btnAuto.querySelector('span:last-child');
       if (plan.toAdd.length > 0) {
         const itemNames = plan.toAdd.map(i => `${i.name} (${i.wt})`).join(', ');
-        btnAuto.title = `Auto-Optimize will: Add ${itemNames} tailored for ${plan.conditionDesc} (Saves ~${plan.savedWeightG}g)`;
+        btnAuto.title = `Auto-Optimize will: Add ${itemNames} tailored for ${plan.conditionDesc} (+${plan.addedWeightG}g protection)`;
+        if (badge) badge.textContent = `+${plan.addedWeightG}g`;
       } else {
         btnAuto.title = `Your kit is already 100% dialed for ${plan.conditionDesc}!`;
+        if (badge) badge.textContent = `✓ Dialed`;
       }
     }
 
@@ -2929,10 +3140,10 @@
         const deltaVal = document.getElementById('auto-opt-delta-val');
         if (deltaBox && deltaVal) {
           deltaBox.hidden = false;
-          deltaVal.innerHTML = `3.22 kg ➔ 2.84 kg <span style="font-size:10px; background:rgba(16,185,129,0.25); color:#34d399; padding:1px 6px; border-radius:4px; font-weight:800;">-${plan.savedWeightG}g</span>`;
+          deltaVal.innerHTML = `Active Load <span style="font-size:10px; background:rgba(16,185,129,0.25); color:#34d399; padding:1px 6px; border-radius:4px; font-weight:800;">+${plan.addedWeightG}g dialed</span>`;
         }
 
-        showToast(`⚡ Optimized for ${simTemp}°C ${simWeather}! Added: ${addedNames.join(' · ')} (-${plan.savedWeightG}g base weight)`);
+        showToast(`⚡ Optimized for ${simTemp}°C ${simWeather}! Added: ${addedNames.join(' · ')} (+${plan.addedWeightG}g protection)`);
         render();
 
         // Highlight newly added chips
@@ -3028,12 +3239,26 @@
         render();
       });
       document.getElementById('pop-btn-edit')?.addEventListener('click', () => {
-        const newWt = prompt(`Edit weight for ${item.name}:`, item.wt);
-        if (newWt) {
-          item.wt = newWt.trim();
-          closePopover();
-          showToast(`Updated ${item.name} weight to ${item.wt}`);
-          render();
+        const metaEl = popover.querySelector('.pop-meta');
+        if (metaEl) {
+          metaEl.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:6px; background:rgba(0,0,0,0.25); padding:8px; border-radius:6px;">
+              <span style="font-size:10px; font-weight:800; color:var(--text-muted);">EDIT WEIGHT:</span>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="inline-edit-wt" value="${esc(item.wt)}" style="flex:1; background:var(--bg-surface); border:1px solid var(--border); border-radius:4px; padding:4px 8px; color:var(--text-primary); font-size:12px; font-family:var(--font-mono);">
+                <button type="button" id="inline-save-wt" style="background:var(--accent); color:#000; border:none; border-radius:4px; padding:4px 10px; font-weight:800; cursor:pointer; font-size:11px;">Save</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inline-save-wt')?.addEventListener('click', () => {
+            const inputVal = document.getElementById('inline-edit-wt')?.value;
+            if (inputVal && inputVal.trim()) {
+              item.wt = inputVal.trim();
+              showToast(`Updated ${item.name} weight to ${item.wt}`);
+              closePopover();
+              render();
+            }
+          });
         }
       });
       document.getElementById('pop-btn-swap')?.addEventListener('click', () => {
@@ -3050,7 +3275,12 @@
           const swapId = Number(card.getAttribute('data-swap-id'));
           const replacement = cat.items.find(i => i.id === swapId);
           if (replacement) {
-            showToast(`🔄 Swapped with ${replacement.name}`);
+            const origName = item.name;
+            const origWt = item.wt;
+            item.name = replacement.name;
+            item.wt = replacement.wt;
+            item.icon = replacement.icon;
+            showToast(`🔄 Swapped ${origName} with ${replacement.name} (${replacement.wt})`);
             closePopover();
             render();
           }
@@ -3087,21 +3317,37 @@
       picker.addEventListener('click', (e) => {
         const custom = e.target.closest('[data-assign-type="custom"]');
         if (custom) {
-          picker.remove();
-          const itemName = prompt(`Item name for ${layer}:`, '');
-          if (itemName && itemName.trim()) {
-            const itemWt = prompt(`Weight (e.g. 120 g):`, '100 g') || '100 g';
-            CATS[activeCat].items.push({
-              id: ++_uid,
-              name: itemName.trim(),
-              layer: layer,
-              wt: itemWt.trim(),
-              temp: temp === 'any' ? ['any'] : [temp],
-              act: act === 'all' || act === 'any' ? ['any'] : [act]
-            });
-            showToast(`Added ${itemName.trim()} (${itemWt})`);
-            render();
-          }
+          custom.style.display = 'none';
+          const form = document.createElement('div');
+          form.style.display = 'flex';
+          form.style.flexDirection = 'column';
+          form.style.gap = '6px';
+          form.style.marginTop = '4px';
+          form.innerHTML = `
+            <input type="text" id="inline-add-name" placeholder="Item Name (e.g. Silk Liner)" style="background:var(--bg-surface); border:1px solid var(--border); border-radius:4px; padding:4px 8px; color:var(--text-primary); font-size:11px;">
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="inline-add-wt" placeholder="Weight" value="100 g" style="flex:1; background:var(--bg-surface); border:1px solid var(--border); border-radius:4px; padding:4px 8px; color:var(--text-primary); font-size:11px; font-family:var(--font-mono);">
+              <button type="button" id="inline-confirm-add" style="background:var(--accent); color:#000; border:none; border-radius:4px; padding:4px 10px; font-weight:800; cursor:pointer; font-size:11px;">Add</button>
+            </div>
+          `;
+          picker.appendChild(form);
+          document.getElementById('inline-confirm-add')?.addEventListener('click', () => {
+            const n = document.getElementById('inline-add-name')?.value;
+            const w = document.getElementById('inline-add-wt')?.value || '100 g';
+            if (n && n.trim()) {
+              CATS[activeCat].items.push({
+                id: ++_uid,
+                name: n.trim(),
+                layer: layer,
+                wt: w.trim(),
+                temp: temp === 'any' ? ['any'] : [temp],
+                act: act === 'all' || act === 'any' ? ['any'] : [act]
+              });
+              picker.remove();
+              showToast(`Added ${n.trim()} (${w})`);
+              render();
+            }
+          });
           return;
         }
 
@@ -3131,11 +3377,19 @@
     const btnDonePackModal = document.getElementById('btn-done-pack-summary');
     const btnCopyChecklist = document.getElementById('btn-copy-checklist');
 
+    const closePackModal = () => { if (packModal) packModal.hidden = true; };
+    btnClosePackModal?.addEventListener('click', closePackModal);
+    btnDonePackModal?.addEventListener('click', closePackModal);
+    packModal?.addEventListener('click', (e) => {
+      if (e.target === packModal) closePackModal();
+    });
+
     function getItemRole(catKey, item) {
       if (catKey === 'Clothing') {
         if (['active', 'socks', 'shoes'].includes(item.layer)) return 'worn';
         if (item.layer === 'bottom' && simTemp > 10) return 'worn';
         if (item.layer === 'acc' && item.name.toLowerCase().includes('buff')) return 'worn';
+        if (item.layer === 'shell' && (simWeather === 'rain' || simWeather === 'snow')) return 'worn';
         return 'packed';
       }
       if (catKey === 'Cook & Hydration') {
@@ -3153,21 +3407,24 @@
       if (!packModal) return;
       const listContainer = document.getElementById('summary-modal-items-list');
       const condBadge = document.getElementById('sum-modal-condition');
+      const styleDesc = simTripStyle === 'day' ? 'Day Fastpack' : simTripStyle === 'multi' ? 'Multi-Day Trek' : 'Overnight';
       if (condBadge) {
-        condBadge.textContent = `${simTemp}°C · ${activeAct === 'all' ? 'Hiking' : activeAct} · ${simWeather.toUpperCase()}`;
+        condBadge.textContent = `${simTemp}°C · ${activeAct === 'all' ? 'Hiking' : activeAct} · ${simWeather.toUpperCase()} · ${styleDesc}`;
       }
 
       let packedWt = 0;
       let wornWt = 0;
-      let consWt = 0;
+      let consWt = simTripStyle === 'day' ? 500 : simTripStyle === 'multi' ? 3200 : 1200;
 
       let html = '';
 
       for (const catKey of TAXONOMY.ORDER) {
+        // Exclude sleep and shelter on day trips
+        if (simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
+
         const cat = CATS[catKey];
         const catItems = cat.items.filter(item => {
           if (item.temp.includes('any')) return true;
-          // check if matches current sim temp band
           const matchedTemp = TEMPS.find(t => {
             if (t.key === 'lt0' && simTemp < 0) return true;
             if (t.key === 'range0_2' && simTemp >= 0 && simTemp <= 2) return true;
@@ -3223,11 +3480,6 @@
         }
 
         html += `</div></div>`;
-      }
-
-      // Add default consumables estimate if empty
-      if (consWt === 0) {
-        consWt = 1200; // 1.2kg water & trail food
       }
 
       listContainer.innerHTML = html;

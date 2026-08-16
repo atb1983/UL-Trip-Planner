@@ -215,4 +215,67 @@ function hiddenActivityValue(bodyHtml) {
   );
 }
 
+// ── CASE 8: prefilled CREATE maps canonical taxonomy keys onto the emoji'd
+// pills — Shelter + Cook & Hydration (the Gear Optimizer's category rail
+// passes bare keys) must light up their pill AND open the layer's
+// subcategory row. Regression: the pillById map previously lacked both, so
+// those categories opened with NO active pill and the sub prefill was
+// silently dropped.
+{
+  const openPrefilled = (prefill) => {
+    let captured = null;
+    const fakeDoc = makeDoc();
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      localStorage: makeLs({}),
+      document: fakeDoc,
+      JSON, Math, Set, Array, String, Number, Boolean, parseInt, parseFloat, isNaN,
+      Storage: { agm: { getWeightUnit: () => 'g' } },
+      setTimeout: () => {},
+      window: null,
+    };
+    sandbox.window = sandbox;
+    sandbox.globalSplitGearMultiValue = (v) =>
+      String(v == null ? '' : v).split(';').map((s) => s.trim()).filter(Boolean);
+    sandbox.globalEscapeEditGearTag = (v) => String(v);
+    sandbox.globalDisplayablePhotoUrl = () => false;
+    sandbox.globalValidProductUrl = () => false;
+    sandbox.globalGetActiveDocument = () => fakeDoc;
+    sandbox.globalShowSharedModal = (opts) => { captured = opts; };
+    sandbox.globalGetUserTier = () => 'pro';
+    vm.createContext(sandbox);
+    vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
+    sandbox.window.globalShowAddGearModalWithPrefilledItem(prefill, () => {});
+    assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
+    return captured.bodyHtml;
+  };
+
+  const shelter = openPrefilled({ category: 'Shelter', subcategory: 'Tent' });
+  assert.ok(
+    shelter.includes('class="cat-pill active" data-cat="Shelter ⛺"'),
+    'Shelter prefill activates the Shelter ⛺ pill (bare taxonomy key mapped)'
+  );
+  assert.ok(
+    /class="sub-pill active" data-sub="Tent"/.test(shelter),
+    'Shelter prefill opens the Tent subcategory row (layer prefill not dropped)'
+  );
+
+  const cook = openPrefilled({ category: 'Cook & Hydration', subcategory: 'Stove' });
+  assert.ok(
+    cook.includes('class="cat-pill active" data-cat="Cook & Hydration 🍳"'),
+    'Cook & Hydration prefill activates the Cook & Hydration 🍳 pill'
+  );
+  assert.ok(
+    /class="sub-pill active" data-sub="Stove"/.test(cook),
+    'Cook & Hydration prefill opens the Stove subcategory row'
+  );
+
+  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
+  assert.ok(
+    clothing.includes('class="cat-pill active" data-cat="Clothing 🧥"')
+      && /class="sub-pill active" data-sub="Socks"/.test(clothing),
+    'Clothing prefill still maps onto the emoji pill + Socks sub row'
+  );
+}
+
 console.log('GearEditDialog.activities.tests.js: all assertions passed');

@@ -1,0 +1,443 @@
+/**
+ * src/services/GearKit.mjs
+ * ─────────────────────────────────────────────────────────────────────────
+ * Canonical gear recommendation vocabulary shared by the Gear Optimizer
+ * panel and the Gear Pack widget.
+ *
+ * Before this module each surface hand-maintained its own copy of the
+ * temperature bands + color grading, the recommendation catalog (SUGGEST),
+ * the activity vocabulary, the layer classifier, weight formatting, and the
+ * badge semantics — and they drifted. The two surfaces now derive their
+ * recommendations from the SAME data and methods:
+ *
+ *   • `TEMPS` + `bandForTemp`  — the 8 temperature bands and their canonical
+ *     color grading (lt0 red → 0–5 purple → 5–15 cyan → 15+ gold). A trip at
+ *     18°C maps to `gt18` — the exact row the optimizer shows for >18°C.
+ *   • `matchForBandActivity`   — the best-for matcher (item.bestForTemp ×
+ *     item.bestForActivity with 'any' wildcards). The pack and the optimizer
+ *     call it with the same band + activity, so they recommend the SAME gear.
+ *   • `SUGGEST`                — the expert gap-fill catalog (MUST/rec) used
+ *     when the closet has no rated match for a layer.
+ *   • `requiredLayers`         — which layers are essential per category and
+ *     temperature band (the optimizer's coverage model).
+ *   • `layerFor`               — canonical subcategory-driven layer classifier
+ *     (how we "recognize elements": a 'Socks' subcategory is the socks layer).
+ *   • `fmtWt`/`wtLabel`/`wtNum`— one weight formatting, everywhere.
+ *   • badge vocabulary (must / rec / reuse / any) + escape helpers.
+ *
+ * Bridge: attaches to `window.GearKit` when a window exists. This is the
+ * THIRD sanctioned service window-bridge alongside `window.ConnectionMonitor`
+ * and `window.GearTaxonomy` (AGENTS.md §8): classic include-pipeline
+ * consumers (GearOptimizerPanel, GearPackWidget) cannot `import`, so they
+ * read the kit through the bridge at call time (mount/open, after the
+ * deferred module block has run). ESM consumers may import the named export
+ * — it resolves to the same module instance via the shared
+ * `/js/services/GearKit.mjs` URL.
+ *
+ * This module is intentionally self-contained (no imports): the classic
+ * test harnesses strip ESM and run it inside a VM sandbox to seed the
+ * bridge, exactly like GearTaxonomy.
+ */
+
+// ═══ Escaping ═══════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function escAttr(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ═══ Temperature bands — canonical grading ═══════════════════════════════
+// Every band gets its OWN tone so the matrix rows and chips are uniquely
+// identifiable at a glance: lt0 red (freeze danger) → light purple → purple →
+// indigo → cyan → teal → gold → gt18 orange (hot). Do not reuse a color
+// across bands — the previous 4-tone grading made neighboring rows look
+// identical (user report: repeated colors).
+var TEMPS = [
+  { key: 'lt0',        label: '<0°C',    icon: '🏔️', color: '#fca5a5' },
+  { key: 'range0_2',   label: '0–2°C',   icon: '🧊', color: '#d8b4fe' },
+  { key: 'range2_5',   label: '2–5°C',   icon: '❄️', color: '#c4b5fd' },
+  { key: 'range5_8',   label: '5–8°C',   icon: '🥶', color: '#a5b4fc' },
+  { key: 'range8_12',  label: '8–12°C',  icon: '🌤️', color: '#67e8f9' },
+  { key: 'range12_15', label: '12–15°C', icon: '🍃', color: '#5eead4' },
+  { key: 'range15_18', label: '15–18°C', icon: '☀️', color: '#fcd34d' },
+  { key: 'gt18',       label: '>18°C',   icon: '🔥', color: '#fb923c' }
+];
+var TEMP_IDX = {};
+(function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
+
+var TEMP_KEY_NORM = {
+  'any': 'any', 'range_gt18': 'gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'range_lt0': 'lt0'
+};
+var TEMP_TOKEN_BY_KEY = {
+  'any': 'any', 'gt18': 'range_gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'lt0': 'range_lt0'
+};
+var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5_8', 'mild': 'range8_12', 'warm': 'range15_18', 'hot': 'range_gt18' };
+
+function normTempKey(key) {
+  var k = String(key == null ? '' : key).toLowerCase().trim();
+  if (TEMP_KEY_NORM[k]) return TEMP_KEY_NORM[k];
+  if (TEMP_LEGACY[k]) return TEMP_KEY_NORM[TEMP_LEGACY[k]];
+  return 'any';
+}
+
+function tempByKey(k) {
+  for (var t = 0; t < TEMPS.length; t++) if (TEMPS[t].key === k) return TEMPS[t];
+  return null;
+}
+
+// CSS background value for an item's temperature span, derived ONLY from the
+// canonical TEMPS colors — the single source of truth for the temp palette
+// (the optimizer's chip micro-bars and any future surface must not hardcode
+// their own hex gradients). 'any' → the full cold→warm spectrum. Multi-band
+// items get an ordered gradient (cold→warm by band index); single-band items
+// return a solid color. Returns a full 'background:...;' declaration.
+function tempGradient(tempArr) {
+  var keys = Array.isArray(tempArr) && tempArr.length ? tempArr.slice() : ['any'];
+  var hasAny = false;
+  var seen = {};
+  var ordered = [];
+  for (var i = 0; i < keys.length; i++) {
+    // Canonical short keys (lt0, range0_2, …) resolve via tempByKey first;
+    // legacy tokens (range_lt0, cold, …) fall back to normTempKey.
+    var k = tempByKey(keys[i]) ? keys[i] : normTempKey(keys[i]);
+    if (k === 'any') { hasAny = true; break; }
+    if (seen[k]) continue;
+    seen[k] = true;
+    ordered.push(k);
+  }
+  if (hasAny || !ordered.length) {
+    // Full canonical spectrum, cold→warm — every band's own tone (lt0 red →
+    // → light purple → purple → indigo → cyan → teal → gold → gt18 orange),
+    // with consecutive duplicate tones collapsed.
+    var spec = [];
+    for (var w = 0; w < TEMPS.length; w++) {
+      if (spec[spec.length - 1] !== TEMPS[w].color) spec.push(TEMPS[w].color);
+    }
+    return 'background:linear-gradient(90deg,' + spec.join(',') + ');';
+  }
+  ordered.sort(function (a, b) {
+    var ia = TEMP_IDX[a] != null ? TEMP_IDX[a] : TEMPS.length;
+    var ib = TEMP_IDX[b] != null ? TEMP_IDX[b] : TEMPS.length;
+    return ia - ib;
+  });
+  var stops = [];
+  for (var j = 0; j < ordered.length; j++) {
+    var band = tempByKey(ordered[j]);
+    if (band && stops[stops.length - 1] !== band.color) stops.push(band.color);
+  }
+  if (stops.length === 1) return 'background:' + stops[0] + ';';
+  return 'background:linear-gradient(90deg,' + stops.join(',') + ');';
+}
+
+// Temperature band containing a live temperature (e.g. a trip's forecast or
+// the simulator slider): 18 → 'gt18', the exact row the optimizer renders.
+function bandForTemp(temp) {
+  var t = Number(temp);
+  if (isNaN(t)) return 'range5_8';
+  if (t < 0) return 'lt0';
+  if (t <= 2) return 'range0_2';
+  if (t <= 5) return 'range2_5';
+  if (t <= 8) return 'range5_8';
+  if (t <= 12) return 'range8_12';
+  if (t <= 15) return 'range12_15';
+  if (t <= 18) return 'range15_18';
+  return 'gt18';
+}
+
+// ═══ Activity vocabulary ════════════════════════════════════════════════
+var ACT_BASE_ICONS = { hiking: '🏔️', walk: '🚶', running: '🏃', cycling: '🚴' };
+var ACT_BASE_CLS = { hiking: 'hike', walk: 'walk', running: 'run', cycling: 'cyc' };
+var ACT_ID_LABELS = { hiking: 'Hiking', walk: 'Walk', running: 'Running', cycling: 'Cycling' };
+var ACT_ID_NORM = {
+  'any': 'any', 'hiking': 'hiking', 'hike': 'hiking', 'backpacking': 'hiking',
+  'walk': 'walk', 'walking': 'walk', 'running': 'running', 'run': 'running',
+  'cycling': 'cycling', 'cycle': 'cycling', 'biking': 'cycling',
+  'camping': 'camping', 'camp': 'camping', 'climbing': 'climbing', 'climb': 'climbing'
+};
+var ACT_TOKEN_BY_KEY = { 'any': 'any', 'hiking': 'hiking', 'walk': 'walk', 'running': 'running', 'cycling': 'cycling', 'camping': 'camping', 'climbing': 'climbing' };
+
+function normActivityId(label) {
+  var k = String(label == null ? '' : label).toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+  return ACT_ID_NORM[k] || k;
+}
+
+function actDisplay(id) {
+  var k = String(id == null ? '' : id).toLowerCase().trim();
+  if (ACT_ID_LABELS[k]) return ACT_ID_LABELS[k];
+  if (!k) return 'All';
+  return k.replace(/(^|\s|-)([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
+}
+
+// Human labels for an item's activity array ('any activity' when wildcarded).
+function actLabels(actArr) {
+  if (!actArr) return '';
+  if (actArr.indexOf('any') !== -1) return 'any activity';
+  var names = [];
+  for (var i = 0; i < actArr.length; i++) names.push(actDisplay(actArr[i]));
+  return names.join(', ');
+}
+
+// Wildcard label for an item with any-temp / any-activity ratings.
+function anyLabel(item) {
+  var tAny = item && item.temp && item.temp.indexOf('any') !== -1;
+  var aAny = item && item.act && item.act.indexOf('any') !== -1;
+  if (tAny && aAny) return 'any';
+  if (tAny) return 'any temp';
+  return 'any act';
+}
+
+// ═══ Weight formatting — one formatter everywhere ═══════════════════════
+// Raw closet item → grams (0 when absent). Accepts the DTO `weight` field.
+function wtNum(item) {
+  var raw = item && (item.weight != null ? item.weight : item.weightNum);
+  var n = Number(raw);
+  return isNaN(n) ? 0 : n;
+}
+
+// Raw closet item → display weight ('124 g'); '' when unset.
+function wtLabel(raw) {
+  if (!raw || raw.weight == null || raw.weight === '') return '';
+  var n = Number(raw.weight);
+  if (isNaN(n)) return '';
+  return Math.round(n) + ' ' + (raw.unit || 'g');
+}
+
+// Grams → compact display ('1.25 kg' / '124 g'); '--' when unknown.
+function fmtWt(g) {
+  if (g == null || isNaN(g)) return '--';
+  if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
+  return Math.round(g) + ' g';
+}
+
+// ═══ Kit categories (no temperature matrix — binary checklists) ══════════
+var KIT_CATS = ['Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+function isKit(catKey) { return KIT_CATS.indexOf(catKey) !== -1; }
+
+// ═══ Layer classifier — canonical subcategory-driven ════════════════════
+// How both surfaces "recognize elements": an item's subcategory token
+// ('Clothing 🧥>Socks') maps 1:1 onto the layer column. Tolerates prefixed
+// values; falls back to the bare category label when no subcategory exists.
+// Returns the layer key ('active', 'static', 'shell', …, 'Other') or ''
+// when the category's subs don't recognize the token.
+function layerFor(item, catKey) {
+  var sub = String(item.subcategory || '').toLowerCase();
+  var token = sub;
+  var gt = token.indexOf('>');
+  if (gt >= 0) token = token.slice(gt + 1);
+  token = token.replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  if (!token) token = String(item.category || '').replace(/[^a-z0-9 ]/g, '').trim();
+  if (catKey === 'Clothing') {
+    if (token.indexOf('active') >= 0) return 'active';
+    if (token.indexOf('camp') >= 0 || token.indexOf('insulation') >= 0 || token.indexOf('puffy') >= 0 || token.indexOf('down') >= 0) return 'static';
+    if (token.indexOf('shell') >= 0) return 'shell';
+    if (token.indexOf('bottom') >= 0) return 'bottom';
+    if (token.indexOf('sock') >= 0) return 'socks';
+    if (token.indexOf('shoe') >= 0) return 'shoes';
+    if (token.indexOf('glove') >= 0) return 'gloves';
+    if (token.indexOf('accessor') >= 0) return 'acc';
+    if (token.indexOf('base') >= 0) return 'active';
+    return '';
+  }
+  if (catKey === 'Companion') {
+    if (token.indexOf('sleep') >= 0) return 'dog-sleep';
+    return 'dog';
+  }
+  if (catKey === 'Sleep') {
+    if (token.indexOf('pad') >= 0) return 'pad';
+    if (token.indexOf('bag') >= 0 || token.indexOf('quilt') >= 0) return 'bag';
+    if (token.indexOf('top') >= 0) return 'top';
+    if (token.indexOf('bottom') >= 0) return 'bottom';
+    if (token.indexOf('accessor') >= 0) return 'acc';
+    return '';
+  }
+  if (catKey === 'Shelter') {
+    if (token.indexOf('tent') >= 0) return 'tent';
+    if (token.indexOf('tarp') >= 0) return 'tarp';
+    if (token.indexOf('bivy') >= 0) return 'bivy';
+    if (token.indexOf('ground') >= 0) return 'ground';
+    if (token.indexOf('footprint') >= 0 || token.indexOf('foot') >= 0) return 'foot';
+    if (token.indexOf('stake') >= 0) return 'stakes';
+    return '';
+  }
+  if (catKey === 'Cook & Hydration') {
+    if (token.indexOf('stove') >= 0) return 'stove';
+    if (token.indexOf('cook') >= 0 || token.indexOf('pot') >= 0 || token.indexOf('pan') >= 0 || token.indexOf('utensil') >= 0) return 'cookware';
+    if (token.indexOf('filter') >= 0) return 'filter';
+    if (token.indexOf('bottle') >= 0 || token.indexOf('bladder') >= 0 || token.indexOf('dromedary') >= 0 || token.indexOf('reservoir') >= 0) return 'bottle';
+    if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0) return 'food';
+    return '';
+  }
+  if (catKey === 'Essentials') {
+    if (token.indexOf('navigation') >= 0 || token.indexOf('gps') >= 0 || token.indexOf('map') >= 0 || token.indexOf('compass') >= 0) return 'nav';
+    if (token.indexOf('first aid') >= 0 || token.indexOf('fak') >= 0 || token.indexOf('medic') >= 0) return 'first';
+    if (token.indexOf('headlamp') >= 0 || token.indexOf('lamp') >= 0 || token.indexOf('light') >= 0) return 'light';
+    if (token.indexOf('repair') >= 0 || token.indexOf('tape') >= 0 || token.indexOf('patch') >= 0) return 'repair';
+    if (token.indexOf('sun') >= 0 || token.indexOf('sunscreen') >= 0 || token.indexOf('sunglasses') >= 0 || token.indexOf('hat') >= 0) return 'sun';
+    return '';
+  }
+  return 'Other';
+}
+
+// ═══ Coverage model — essential layers per category × band ═══════════════
+// The optimizer's matrix and the pack's missing-mandatory list both derive
+// from this: base layers are always required; tiers add more as it gets
+// colder. Weather overrides (rain/wind) are surface concerns applied on top.
+var LAYER_SETS = {
+  'Clothing': {
+    anyOf: [],
+    // Headwear (acc) is ALWAYS required — a sun cap when warm, beanie/buff
+    // when cold (matches the activity rules: caps/sunglasses in the heat,
+    // beanies in the cold). Shoes from 12–15°C down; thin gloves from
+    // 8–12°C down; socks from 5–8°C; shell+static from 0–2°C.
+    base: ['active', 'bottom', 'acc'],
+    tiers: [
+      { at: 5, add: ['shoes'] },
+      { at: 4, add: ['gloves'] },
+      { at: 3, add: ['socks'] },
+      { at: 1, add: ['shell', 'static'] }
+    ]
+  },
+  'Sleep': {
+    anyOf: [],
+    base: ['pad', 'bag'],
+    tiers: [
+      { at: 2, add: ['top', 'bottom'] },
+      { at: 0, add: ['acc'] }
+    ]
+  },
+  'Shelter': { anyOf: [['tent', 'tarp', 'bivy']], base: [], tiers: [] },
+  'Cook & Hydration': { anyOf: [], base: ['stove', 'cookware'], tiers: [] },
+  'Essentials': { anyOf: [], base: ['nav', 'first'], tiers: [] },
+  'Companion': { anyOf: [], base: ['dog'], tiers: [] },
+  'Other': { anyOf: [], base: ['Other'], tiers: [] }
+};
+
+function requiredLayers(catKey, tempKey) {
+  var spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] };
+  var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
+  var req = spec.base.slice();
+  for (var t = 0; t < spec.tiers.length; t++) {
+    if (idx <= spec.tiers[t].at) req = req.concat(spec.tiers[t].add);
+  }
+  return { req: req, anyOf: spec.anyOf || [] };
+}
+
+// ═══ Best-for matcher — the shared recommendation engine ═════════════════
+// Accepts either a mapped item ({ temp: [...], act: [...] }) or a raw closet
+// item ({ bestForTemp, bestForActivity }) and matches it against a band +
+// activity. 'any' on either axis matches everything; actKey 'any' also
+// matches everything (no activity axis). Both surfaces call this with the
+// SAME band + activity, so they recommend the SAME gear.
+function splitMulti(v) {
+  if (v == null) return ['any'];
+  var s = String(v).trim();
+  if (!s) return ['any'];
+  return s.split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
+function matchForBandActivity(item, tempKey, actKey) {
+  if (!item) return false;
+  var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
+  var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
+  var tOk = temps.indexOf('any') !== -1 || temps.indexOf(tempKey) !== -1;
+  var aOk = actKey === 'any' || acts.indexOf('any') !== -1 || acts.indexOf(actKey) !== -1;
+  return tOk && aOk;
+}
+
+// ═══ Expert recommendation catalog (gap-fill) ════════════════════════════
+// Layers with no rated closet match fall back to these expert suggestions —
+// same MUST/rec entries in the optimizer's cells and the pack's swap /
+// missing rows. `must` = essential for the temperature (red), plain = rec.
+var SUGGEST = {
+  // Clothing gap-fill catalog — one suggestion per required layer × band,
+  // mirroring LAYER_SETS (base active+bottom+acc always — sun hat when hot,
+  // beanie/buff when cold; shoes from 12–15°C down; thin gloves from
+  // 8–12°C down; socks from 5–8°C; shell+static from 0–2°C). `must` marks
+  // the layer as essential AT those bands (red MUST badge); warm bands get
+  // their own picks (Sun Hoody / Trail Pants / Sun Hat) so a warm trip
+  // never falls back to a single windshirt.
+  'Clothing': [
+    // active — cold merino base, mild windshirt, warm sun hoody
+    { name: 'Merino Base Layer',    icon: '👕', layer: 'active', wt: '150 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+    { name: 'Windshirt',            icon: '👕', layer: 'active', wt: '56 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['any'] },
+    { name: 'Sun Hoody',            icon: '👕', layer: 'active', wt: '180 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    // bottom — insulated deep cold, softshell mild, trail pants warm
+    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    // shoes — required from 12–15°C down
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['any'] },
+    // socks — required from 5–8°C down
+    { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['any'], must: true },
+    // shell — softshell deep cold, rain shell mild/wet
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['any'] },
+    // static — down parka deep cold, fleece mild
+    { name: 'Down Parka',           icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
+    // deep cold (thermal gloves are the only must)
+    { name: 'Light Gloves / Liners', icon: '🧤', layer: 'gloves', wt: '35 g',  temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'] },
+    { name: 'Warm Gloves',           icon: '🧤', layer: 'gloves', wt: '65 g',  temp: ['range2_5', 'range5_8'], act: ['any'] },
+    { name: 'Thermal Gloves / Wind Mitts', icon: '🧤', layer: 'gloves', wt: '80 g',  temp: ['lt0', 'range0_2'], act: ['any'], must: true },
+    // acc — ALWAYS required (headwear): sun hat when hot, buff/gaiter mid,
+    // warm beanie deep cold (beanie is the only must)
+    { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], must: true },
+    { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] }
+  ],
+  'Cook & Hydration': [
+    { name: 'Winter Gas Mix',  icon: '⛽', layer: 'stove', wt: '230 g', temp: ['any'], act: ['any'], cold: true }
+  ],
+  'Sleep': [
+    { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], must: true }
+  ],
+  'Companion': [
+    { name: 'Dog Booties',     icon: '🐾', layer: 'dog', wt: '48 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking'], must: true }
+  ]
+};
+
+var GearKit = {
+  esc: esc,
+  escAttr: escAttr,
+  TEMPS: TEMPS,
+  TEMP_IDX: TEMP_IDX,
+  TEMP_KEY_NORM: TEMP_KEY_NORM,
+  TEMP_TOKEN_BY_KEY: TEMP_TOKEN_BY_KEY,
+  TEMP_LEGACY: TEMP_LEGACY,
+  normTempKey: normTempKey,
+  tempByKey: tempByKey,
+  tempGradient: tempGradient,
+  bandForTemp: bandForTemp,
+  ACT_BASE_ICONS: ACT_BASE_ICONS,
+  ACT_BASE_CLS: ACT_BASE_CLS,
+  ACT_ID_LABELS: ACT_ID_LABELS,
+  ACT_ID_NORM: ACT_ID_NORM,
+  ACT_TOKEN_BY_KEY: ACT_TOKEN_BY_KEY,
+  normActivityId: normActivityId,
+  actDisplay: actDisplay,
+  actLabels: actLabels,
+  anyLabel: anyLabel,
+  wtNum: wtNum,
+  wtLabel: wtLabel,
+  fmtWt: fmtWt,
+  KIT_CATS: KIT_CATS,
+  isKit: isKit,
+  layerFor: layerFor,
+  LAYER_SETS: LAYER_SETS,
+  requiredLayers: requiredLayers,
+  splitMulti: splitMulti,
+  matchForBandActivity: matchForBandActivity,
+  SUGGEST: SUGGEST
+};
+
+if (typeof window !== 'undefined') {
+  window.GearKit = GearKit;
+}
+
+export { GearKit };

@@ -77,18 +77,12 @@
     activeOptions = options;
     const expectedType = options.expectedType || 'any'; // 'clothing', 'sleep', 'gear', or 'any'
 
-    let title = "📦 Import Data Library";
-    let desc = "Drag and drop your CSV file here to import it into your workspace.";
+    let title = "🎒 Import Gear Closet";
+    let desc = "Drag and drop your CSV file exported from PackWizard, LighterPack, or your spreadsheet to populate your closet.";
 
-    if (expectedType === 'clothing') {
-      title = "👕 Import Clothing & Activities Rules";
-      desc = "Upload your custom Clothing & Activities CSV file to configure the recommendation engine.";
-    } else if (expectedType === 'sleep') {
-      title = "🛌 Import Sleep Rules";
-      desc = "Upload your custom Sleep CSV file to configure the sleeping gear recommendations.";
-    } else if (expectedType === 'gear') {
-      title = "🎒 Import Gear Closet Closet";
-      desc = "Upload your CSV file exported from PackWizard or your spreadsheet to populate your closet.";
+    if (expectedType === 'clothing' || expectedType === 'sleep') {
+      title = "🎒 Import Gear Closet";
+      desc = "Upload your CSV file to populate your closet items.";
     }
 
     const overlayHTML = `
@@ -116,6 +110,17 @@
             </div>
 
             <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
+
+            <!-- Auto-fill toggle -->
+            <div id="onboarding-autofill-wrap" style="margin-bottom: 12px; padding: 2px; border-radius: 14px; background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.25);">
+              <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 12.5px; color: #e8eef8; line-height: 1.4; min-height: 44px; padding: 8px 12px; border-radius: 12px; user-select: none;">
+                <input type="checkbox" id="onboarding-autofill-toggle" checked style="width: 18px; height: 18px; accent-color: #3498db; flex-shrink: 0; margin: 0; cursor: pointer;" />
+                <span>
+                  <strong style="font-weight: 700; color: #fff;">✨ Auto-fill missing gear attributes</strong>
+                  <span style="display: block; font-size: 11px; color: #94a3b8; margin-top: 2px;">Detects missing weights, temperature ratings, and activity compatibility.</span>
+                </span>
+              </label>
+            </div>
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
@@ -264,6 +269,11 @@
   function isClearFirst() {
     const cb = document.getElementById('onboarding-clear-first');
     return cb ? cb.checked : !!(activeOptions && activeOptions.clearFirst);
+  }
+
+  function isAutofillEnabled() {
+    const cb = document.getElementById('onboarding-autofill-toggle');
+    return cb ? cb.checked : true;
   }
 
   function setupDragAndDropHandlers() {
@@ -582,14 +592,38 @@
       // Local storage cache updates
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
         updateProgress(85, "Updating local Closet cache...");
-        const parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
+        let parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
           const r = new FileReader();
           r.onload = (e) => resolve(e.target.result);
           r.readAsText(currentFile);
         }) : '');
 
+        // Auto-fill missing fields if enabled
+        if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
+          parsedData.forEach(item => {
+            const itemName = item.name || item.Item || item.item || '';
+            const detected = window.globalGearDetection.detect(itemName);
+            if ((!item.category || !item.category.trim()) && (!item.Category || !item.Category.trim()) && detected.category) {
+              item.category = detected.category;
+            }
+            if ((!item.weight || item.weight === '0' || item.weight === 0) && detected.weightEstimateGrams) {
+              item.weight = detected.weightEstimateGrams;
+            }
+            if ((!item.bestForTemp || !item.bestForTemp.trim()) && detected.bestForTemp) {
+              item.bestForTemp = detected.bestForTemp;
+            }
+            if ((!item.bestForActivity || !item.bestForActivity.trim()) && detected.bestForActivity) {
+              item.bestForActivity = detected.bestForActivity;
+            }
+            if ((!item.subCategory || !item.subCategory.trim()) && detected.subCategory) {
+              item.subCategory = detected.subCategory;
+            }
+          });
+        }
+
         // Filter parsedData duplicates if possible, or just overwrite with the full data
         await window.GearDataImporter.cacheData('Master Gear', parsedData);
+        window.API.rpc('importGearItemsBulk', parsedData).catch(function() {});
       }
 
       updateProgress(100, "Import completed!");

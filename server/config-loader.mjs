@@ -120,8 +120,11 @@ function loadJson5Config(filePath) {
  * Resolves the path relative to the project root (one level up from `server/`).
  */
 function getGearWeightEstimates() {
-  const filePath = path.join(__dirname, '..', 'fixtures', 'gear-weight-estimates.json5');
-  return loadJson5Config(filePath).parsed;
+  const primaryPath = path.join(__dirname, '..', 'fixtures', 'gear-optimizer-engine.json5');
+  const fallbackPath = path.join(__dirname, '..', 'fixtures', 'gear-weight-estimates.json5');
+  const filePath = fs.existsSync(primaryPath) ? primaryPath : fallbackPath;
+  const parsed = loadJson5Config(filePath).parsed;
+  return parsed.weightEstimates || parsed;
 }
 
 /**
@@ -151,20 +154,15 @@ function getNutritionConfig() {
 }
 
 /**
- * Convenience: load `fixtures/weather-gear-config.json5`.
+ * Convenience: load weatherTriggers from `fixtures/gear-optimizer-engine.json5`.
  * Resolves the path relative to the project root (one level up from `server/`).
- *
- * Sister to `getGearWeightEstimates` / `getScoreThresholds` / `getNutritionConfig`.
- * One accessor per JSON5 SOT keeps the Node-side read path symmetric with
- * the Browser-side `window.WEATHER_GEAR_CONFIG` global injected by
- * `server/build-legacy-pipeline.js → inlineWeatherGearConfig`. Both reach
- * the same canonical fixture, closing the P-data drift hazard that the
- * pre-Phase-6a manual `FALLBACK_WEATHER_GEAR_CONFIG` JS mirror at the top
- * of `src/services/WeatherProcessingService.mjs` used to encode.
  */
 function getWeatherGearConfig() {
-  const filePath = path.join(__dirname, '..', 'fixtures', 'weather-gear-config.json5');
-  return loadJson5Config(filePath).parsed;
+  const primaryPath = path.join(__dirname, '..', 'fixtures', 'gear-optimizer-engine.json5');
+  const fallbackPath = path.join(__dirname, '..', 'fixtures', 'weather-gear-config.json5');
+  const filePath = fs.existsSync(primaryPath) ? primaryPath : fallbackPath;
+  const parsed = loadJson5Config(filePath).parsed;
+  return parsed.weatherTriggers || parsed;
 }
 
 export {

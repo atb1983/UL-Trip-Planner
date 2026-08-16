@@ -79,7 +79,8 @@ function loadJson5Fixture(absolutePath) {
 // load the canonical JSON5s directly from disk and stash them on the sandbox
 // so the rule logic runs against the SAME shape production sees.
 const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
-const WGEAR_CONFIG_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'weather-gear-config.json5'));
+const gearOptFixture = loadJson5Fixture(path.join(fixturesDir, 'gear-optimizer-engine.json5'));
+const WGEAR_CONFIG_FROM_FIXTURE = gearOptFixture?.weatherTriggers || gearOptFixture;
 const SCORE_THRESHOLDS_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'score-thresholds.json5'));
 
 const sandbox = {

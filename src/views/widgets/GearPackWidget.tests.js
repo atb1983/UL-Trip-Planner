@@ -51,6 +51,10 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf
 // shell loads it in the module block before the widget mounts).
 const TAXONOMY_DIR = path.join(__dirname, '..', '..', 'services');
 const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'), 'utf8');
+// Canonical GearKit vocabulary (temp bands, matcher, SUGGEST, weights) —
+// injected alongside the taxonomy so `window.GearKit` resolves to the REAL
+// module (the production shell imports it in the module block).
+const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
 
 /** Slot mock: captures innerHTML + the single card click handler. The real
  *  widget queries `.at-card` for wiring and fires one delegated handler. */
@@ -111,9 +115,11 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
-  // Inject the canonical taxonomy before the widget runs, so `window.GearTaxonomy`
-  // is defined (mirrors the production module-block import).
+  // Inject the canonical taxonomy + GearKit before the widget runs, so
+  // `window.GearTaxonomy` and `window.GearKit` are defined (mirrors the
+  // production module-block imports).
   try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (e) { /* taxonomy is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* gear-kit is best-effort in tests */ }
   return { sandbox: sb, finishCalls: finishCalls, storage: storage };
 }
 
@@ -563,7 +569,8 @@ async function runTests() {
     t.assert(slot1._innerHTML.indexOf('gp-item-missing') !== -1,
       'renders gp-item-missing element');
 
-    // Sandbox with full clothing closet
+    // Sandbox with full clothing closet (headwear now required at every
+    // band — a sun cap satisfies the warm default, so no acc row is flagged).
     const sbWithFullCloset = buildSandbox({
       gear: [
         { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
@@ -572,6 +579,7 @@ async function runTests() {
         { name: 'Merino Wool Hiking Socks', category: 'Clothing', weight: 60 },
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Sun Cap', category: 'Clothing', weight: 45 },
       ]
     });
     vm.runInContext(stripEsm(mjsSrc), sbWithFullCloset.sandbox);
@@ -750,6 +758,49 @@ async function runTests() {
       'creating the item auto-packs it (missing row resolved AND checked)');
   });
 
+  await tester.group('Missing-row Add to Closet pre-fills the full SUGGEST data', (t) => {
+    // User request: "fill in as much data as possible" — a missing
+    // recommendation that matches the shared GearKit SUGGEST catalog opens
+    // the create dialog with name + weight + the whole rated temp/activity
+    // span (';'-joined so every pill lights up) + the layer subcategory.
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+    });
+    let captured = null;
+    sb.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts) {
+      captured = opts;
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const groupEl = { getAttribute: function () { return 'Clothing'; } };
+    const missingRow = {
+      getAttribute: function (a) { return a === 'data-gp-missing' ? 'Sun Hat / Cap' : null; },
+      closest: function (sel) {
+        if (sel === '.gp-item-missing') return missingRow;
+        if (sel === '.gp-group') return groupEl;
+        return null;
+      },
+    };
+    const addTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-action="open-gear-closet"]' ? missingRow : null;
+      },
+    };
+    card.fire('click', { target: addTarget });
+    t.assert(captured && captured.name === 'Sun Hat / Cap' && captured.category === 'Clothing',
+      'prefill carries the recommendation name + category (got ' + JSON.stringify(captured) + ')');
+    t.assert(captured && captured.weight === 45,
+      'prefill carries the suggested weight in grams (got ' + (captured && captured.weight) + ')');
+    t.assert(captured && captured.bestForTemp === 'range12_15;range15_18;range_gt18',
+      'prefill carries the FULL rated temperature span (got ' + (captured && captured.bestForTemp) + ')');
+    t.assert(captured && captured.bestForActivity === 'any',
+      'prefill carries the rated activity (got ' + (captured && captured.bestForActivity) + ')');
+    t.assert(captured && captured.subcategory === 'Accessories',
+      'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
+  });
+
   await tester.group('Owned closet item satisfies a recommendation (IN CLOSET — Pack, not NOT IN CLOSET)', (t) => {
     // User report: a valid t-shirt in the closet was still flagged
     // "Active Baselayer / Sun Hoody ⚠️ NOT IN CLOSET". A recommendation the
@@ -762,6 +813,7 @@ async function runTests() {
           { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, weightType: 'worn' },
           { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
           { name: 'Trail Running Shoes', category: 'Clothing 🧥', weight: 600 },
+          { name: 'Running Cap', category: 'Clothing 🧥', weight: 45 },
         ]),
       },
     });
@@ -1284,7 +1336,10 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: {
-        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":0}',
+        // Sub-freezing: the shared band-scaled model requires the accessory
+        // layer (acc) only below 0°C — the same band the optimizer's lt0 row
+        // requires it at.
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2}',
         'td_gear_closet': JSON.stringify([
           { name: 'Sun Hat', category: 'Clothing 🧥', weight: 45 },
         ]),
@@ -1295,7 +1350,7 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
     t.assert(html.indexOf('Warm Beanie / Thermal Toque') !== -1,
-      'beanie recommendation present (cold trip)');
+      'beanie recommendation present (sub-freezing trip)');
     t.assert(html.indexOf('data-gp-pack-closet="Sun Hat"') === -1,
       'sun hat is not offered as the beanie match');
   });
@@ -2242,6 +2297,95 @@ async function runTests() {
       'renders Edit Pack button');
     t.assert(slot._innerHTML.indexOf('✓ Packed') !== -1,
       'renders Packed status badge');
+  });
+
+  await tester.group('Best-for recommendations mirror the Gear Optimizer (shared GearKit)', async (t) => {
+    // A 20°C hiking trip maps onto the optimizer's gt18 × hiking row. The
+    // T-Shirt rated gt18/hiking must get the RECOMMENDED badge (the SAME pick
+    // the optimizer shows), while the Puffy rated 0–2°C must not.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+        { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', weight: 450, bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+        { name: 'Quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Bag', weight: 540, bestForTemp: 'range0_2', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 10 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('RECOMMENDED') !== -1 && html.indexOf('T-Shirt') !== -1,
+      'an item rated for the trip (20°C → gt18 band, hiking) gets the RECOMMENDED badge');
+    t.assert(/<span class="gp-name-txt">T-Shirt<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
+      'the RECOMMENDED badge is on the best-for match (T-Shirt)');
+    t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
+      'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C trip');
+
+    // Shared vocabulary contract: the pack's band mapping + matcher are the
+    // SAME GearKit instances the optimizer renders with (window.GearKit).
+    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.bandForTemp(20) === 'gt18'
+      && sb.sandbox.window.GearKit.bandForTemp(18) === 'range15_18',
+      'window.GearKit exposes the canonical band mapping (20°C → gt18)');
+    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.fmtWt(124) === '124 g',
+      'shared weight formatter resolves through the GearKit bridge');
+  });
+
+  await tester.group('Missing-mandatory is band-scaled (shared requiredLayers, not always-on shoes)', async (t) => {
+    // The pack's mandatory set now comes from GearKit.requiredLayers(band):
+    // active+bottom+acc always (sun hat when hot, beanie/buff when cold);
+    // shoes only from 12–15°C down; thin gloves from 8–12°C down; socks
+    // from 5–8°C; shell+static from 0–2°C — the EXACT set the optimizer
+    // matrix row shows for the same band. Name recognition
+    // (_layer/_satisfiesLayer) still decides whether the user HAS the layer.
+
+    // 1. Warm trip (tempLow 18 → range15_18): base on-body layers + headwear
+    //    — the old "shoes always mandatory" rule is gone; no socks/gloves/
+    //    beanie/puffy rows; the headwear row is now a SUN HAT.
+    const warm = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 18, tempHigh: 26 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), warm.sandbox);
+    const warmSlot = buildMockSlot();
+    warm.sandbox.window.mountGearPackWidget(warmSlot);
+    const warmHtml = warmSlot._innerHTML;
+    t.assert(warmHtml.indexOf('Active Baselayer / Sun Hoody') !== -1
+      && warmHtml.indexOf('Hiking Pants / Shorts') !== -1,
+      'warm trip still requires the base on-body layers (active + bottom)');
+    t.assert(warmHtml.indexOf('Sun Hat / Cap') !== -1,
+      'warm trip (18°C) requires headwear — shown as Sun Hat / Cap (was missing entirely)');
+    t.assert(warmHtml.indexOf('Trail Running Shoes / Boots') === -1
+      && warmHtml.indexOf('Merino Wool Hiking Socks') === -1
+      && warmHtml.indexOf('Warm Beanie / Thermal Toque') === -1
+      && warmHtml.indexOf('Light Gloves / Liners') === -1
+      && warmHtml.indexOf('Insulation Layer (Puffy / Down Jacket)') === -1,
+      'warm trip (18°C) does NOT require shoes/socks/beanie/gloves/insulation — band-scaled, matches the optimizer');
+
+    // 2. Sub-freezing trip (tempLow -2 → lt0): the full 8-layer set — the
+    //    same row-state the optimizer's <0°C column counts (1/8 layers).
+    const cold = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), cold.sandbox);
+    const coldSlot = buildMockSlot();
+    cold.sandbox.window.mountGearPackWidget(coldSlot);
+    const coldHtml = coldSlot._innerHTML;
+    const coldLayers = ['Active Baselayer / Sun Hoody', 'Hiking Pants / Shorts', 'Trail Running Shoes / Boots',
+      'Merino Wool Hiking Socks', 'Rain Shell (Waterproof Jacket)', 'Insulation Layer (Puffy / Down Jacket)',
+      'Thermal Gloves / Wind Mitts', 'Warm Beanie / Thermal Toque'];
+    const missingCold = coldLayers.filter(function (n) { return coldHtml.indexOf(n) !== -1; });
+    t.assert(missingCold.length === 8,
+      'sub-freezing trip requires all 8 layers, matching the optimizer lt0 row (got ' + missingCold.length + ': ' + missingCold.join(', ') + ')');
+
+    // 3. The requirement set is the SAME GearKit instance the optimizer uses.
+    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'range15_18').req.join(',') === 'active,bottom,acc',
+      'shared model: range15_18 requires active,bottom,acc (headwear always)');
+    t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'lt0').req.join(',') === 'active,bottom,acc,shoes,gloves,socks,shell,static',
+      'shared model: lt0 requires the full 8-layer set (incl. gloves from 8–12°C down)');
   });
 
   return tester.report();

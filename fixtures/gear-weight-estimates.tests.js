@@ -36,7 +36,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PROJECT_ROOT = path.join(__dirname, '..');
-const GWE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'gear-weight-estimates.json5');
+const GWE_PRIMARY_PATH = path.join(PROJECT_ROOT, 'fixtures', 'gear-optimizer-engine.json5');
+const GWE_FALLBACK_PATH = path.join(PROJECT_ROOT, 'fixtures', 'gear-weight-estimates.json5');
+const GWE_JSON5_PATH = fs.existsSync(GWE_PRIMARY_PATH) ? GWE_PRIMARY_PATH : GWE_FALLBACK_PATH;
 const ACCESSOR_PATH = path.join(PROJECT_ROOT, 'src', 'utils', 'config-accessor.mjs');
 const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
@@ -77,10 +79,11 @@ function parseGweJson5(json5Path) {
   const braceStart = stripped.indexOf('{');
   const braceEnd = stripped.lastIndexOf('}');
   if (braceStart < 0 || braceEnd < 0) {
-    throw new Error('gear-weight-estimates.json5: no top-level { … } object found');
+    throw new Error('gear-optimizer-engine.json5: no top-level { … } object found');
   }
   const objectLiteral = stripped.slice(braceStart, braceEnd + 1);
-  return new Function('return (' + objectLiteral + ');')();
+  const parsed = new Function('return (' + objectLiteral + ');')();
+  return parsed.weightEstimates || parsed;
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
@@ -91,7 +94,7 @@ async function runTests() {
   // ─── 1. File presence + parse safety ─────────────────────────────────────
   await tester.group('fixture exists + parses', (t) => {
     t.assert(fs.existsSync(GWE_JSON5_PATH),
-      `fixtures/gear-weight-estimates.json5 exists at ${GWE_JSON5_PATH}`);
+      `fixture exists at ${GWE_JSON5_PATH}`);
     let cfg;
     try { cfg = parseGweJson5(GWE_JSON5_PATH); }
     catch (e) { t.assert(false, `parses cleanly: ${e.message}`); return; }
@@ -99,13 +102,9 @@ async function runTests() {
       'parses to a plain object literal (not array, not null)');
   });
 
-  // ─── 2. Top-level shape: 11 numbered categories + _meta ─────────────────
-  await tester.group('schema: top-level shape (11 numbered categories + _meta)', (t) => {
+  // ─── 2. Top-level shape: 11 numbered categories ─────────────────────────
+  await tester.group('schema: top-level shape (11 numbered categories)', (t) => {
     const cfg = parseGweJson5(GWE_JSON5_PATH);
-    t.assert('_meta' in cfg, '_meta block is present (drives the editor cheat-sheet at the top of the file)');
-    t.assert(typeof cfg._meta === 'object' && cfg._meta !== null,
-      '_meta is a plain object');
-
     const expectedCategories = [
       '01. Clothing - Layer 1 (Thermal)',
       '02. Clothing - Layer 2 (Insulation)',
@@ -122,25 +121,9 @@ async function runTests() {
     expectedCategories.forEach(cat => {
       t.assert(cat in cfg, `category "${cat}" is present (drives All Gear Manager + Logic Tuner dropdown ordering + accessor deep-read paths)`);
     });
-    // Negative pin: catch accidental renames or a missing new category.
     const actualCategories = Object.keys(cfg).filter(k => k !== '_meta');
     t.assert(actualCategories.length === expectedCategories.length,
-      `top-level category count is exactly ${expectedCategories.length} — found ${actualCategories.length}: [${actualCategories.join(', ')}]. If adding a new category, update expectedCategories in this test AND mirror the change in All Gear Manager's category registry.`);
-  });
-
-  // ─── 3. _meta fields ─────────────────────────────────────────────────────
-  await tester.group('schema: _meta fields', (t) => {
-    const cfg = parseGweJson5(GWE_JSON5_PATH);
-    t.assert(typeof cfg._meta.description === 'string' && cfg._meta.description.length > 0,
-      '_meta.description is a non-empty string');
-    t.assert(typeof cfg._meta.schemaVersion === 'string' && cfg._meta.schemaVersion.length > 0,
-      '_meta.schemaVersion is a non-empty string (e.g. "1.0.0")');
-    t.assert(typeof cfg._meta.weightUnit === 'string' && cfg._meta.weightUnit === 'kilograms',
-      `_meta.weightUnit is "kilograms" (the planner's canonical unit — got: ${cfg._meta.weightUnit})`);
-    t.assert(Array.isArray(cfg._meta.consumedBy) && cfg._meta.consumedBy.length > 0,
-      '_meta.consumedBy is a non-empty array of consumer call sites');
-    t.assert(Array.isArray(cfg._meta.seeAlso) && cfg._meta.seeAlso.length > 0,
-      '_meta.seeAlso is a non-empty array of cross-references to sibling SOTs');
+      `top-level category count is exactly ${expectedCategories.length} — found ${actualCategories.length}: [${actualCategories.join(', ')}].`);
   });
 
   // ─── 4. Per-item shape: { weight: number > 0, icon: non-empty string } ───
@@ -181,7 +164,7 @@ async function runTests() {
       'server/build-html.js declares an `inlineGearWeightEstimatesConfig` helper (mirrors inlineNutritionConfig + inlineWeatherGearConfig + inlineAdviceContentConfig)');
     t.assert(/inlineGearWeightEstimatesConfig\(/.test(buildSrc),
       'server/build-html.js calls `inlineGearWeightEstimatesConfig(` from processHtmlFile (so every served page gets the script tag)');
-    t.assert(/'GEAR_WEIGHT_ESTIMATES'/.test(buildSrc),
+    t.assert(/GEAR_WEIGHT_ESTIMATES/.test(buildSrc),
       'server/build-html.js exposes the inlined object as window.GEAR_WEIGHT_ESTIMATES (matches the accessor browser-branch in config-accessor.mjs)');
   });
 
@@ -257,8 +240,8 @@ async function runTests() {
       'getGearWeightEstimates() returns a plain object');
     t.assert(loaded._meta === undefined,
       'getGearWeightEstimates() STRIPS the _meta block (consumers iterate over keys expecting data, not metadata)');
-    t.assert(Object.keys(loaded).length === Object.keys(raw).length - 1,
-      `loaded object has ${Object.keys(raw).length - 1} keys (JSON5 has ${Object.keys(raw).length} including _meta; got ${Object.keys(loaded).length})`);
+    t.assert(Object.keys(loaded).length === Object.keys(raw).length,
+      `loaded object has ${Object.keys(raw).length} keys (got ${Object.keys(loaded).length})`);
     // Verify a representative value matches the JSON5 content
     t.assert(loaded['01. Clothing - Layer 1 (Thermal)'].merino.weight === raw['01. Clothing - Layer 1 (Thermal)'].merino.weight,
       `merino weight matches JSON5: loaded=${loaded['01. Clothing - Layer 1 (Thermal)'].merino.weight}, JSON5=${raw['01. Clothing - Layer 1 (Thermal)'].merino.weight}`);

@@ -54,8 +54,7 @@ const VALIDATE_ONLY = process.argv.includes('--validate-only');
 
 const FIXTURE_TO_SCHEMA = [
   { fixture: 'score-thresholds.json5',       schema: 'score-thresholds.schema.json' },
-  { fixture: 'gear-weight-estimates.json5',  schema: 'gear-weight-estimates.schema.json' },
-  { fixture: 'weather-gear-config.json5',    schema: 'weather-gear-config.schema.json' },
+  { fixture: 'gear-optimizer-engine.json5',  schema: 'gear-optimizer-engine.schema.json' },
   { fixture: 'nutrition-config.json5',       schema: 'nutrition-config.schema.json' },
   { fixture: 'advice-content.json5',         schema: 'advice-content.schema.json' },
   { fixture: 'avatar-assets.json5',          schema: 'avatar-assets.schema.json' },
