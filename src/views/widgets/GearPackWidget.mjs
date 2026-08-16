@@ -881,6 +881,52 @@
     pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy'
   };
 
+  // Layer class → canonical subcategory label (same vocabulary as
+  // GP_LAYER_SUB, extended with the LAYERS classes that appear on owned item
+  // rows: insulation→Camp Layer, accessory→Accessories). Used to bucket rows
+  // into the canonical subcategory sections (user request: the pack shows the
+  // same subcategories as the closet/optimizer even when empty).
+  var LAYER_CLS_SUB = {
+    active: 'Active Layer', insulation: 'Camp Layer', static: 'Camp Layer', shell: 'Shell',
+    bottom: 'Bottoms', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves',
+    acc: 'Accessories', accessory: 'Accessories',
+    pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy'
+  };
+
+  // Canonical subcategory a row belongs to, or null when it matches none of
+  // the category's taxonomy subs (legacy/uncategorized rows stay flat). The
+  // stored subcategory caption wins ('Active Layer · Sun Protection' → the
+  // first token that matches), then the layer-class mapping ('insulation' →
+  // 'Camp Layer') so a row with no stored sub still lands under its layer
+  // header instead of being orphaned.
+  function _rowSub(row, isMissing, canonSubs) {
+    if (!row || !canonSubs || !canonSubs.length) return null;
+    var cap = _subCaption(row) || '';
+    if (cap) {
+      var tokens = cap.split('·');
+      for (var ti = 0; ti < tokens.length; ti++) {
+        var tok = String(tokens[ti]).trim().toLowerCase();
+        if (!tok) continue;
+        for (var si = 0; si < canonSubs.length; si++) {
+          if (tok === String(canonSubs[si]).toLowerCase()) return canonSubs[si];
+        }
+      }
+    }
+    // Prefer an explicitly attached layer (missing rows carry LAYERS.*, and
+    // ghost-packed rows re-attach the missing row's layer on reconstruction)
+    // so bucketing matches the recommendation that produced the row; fall
+    // back to the name heuristic for ordinary owned items.
+    var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
+    var lbl = LAYER_CLS_SUB[cls];
+    if (lbl) {
+      var ll = lbl.toLowerCase();
+      for (var sj = 0; sj < canonSubs.length; sj++) {
+        if (ll === String(canonSubs[sj]).toLowerCase()) return canonSubs[sj];
+      }
+    }
+    return null;
+  }
+
   // Match a missing-row recommendation to its GearKit SUGGEST entry (exact
   // name, or catalog name as a prefix — the pack's rows like 'Trail Pants /
   // Shorts' are the catalog's own picks, a couple carry extra words e.g.
@@ -1133,30 +1179,11 @@
     return { icon: '&#9928;&#65039;', color: '#fca5a5' };          // ⛈️ storm — red
   }
 
-  // Sky condition text → { icon, color } (keyword match; emoji-only values
-  // fall through to the neutral ⛅ default).
-  function _fcSkyGrade(sky) {
-    var s = String(sky || '').toLowerCase();
-    if (s.indexOf('thunder') >= 0 || s.indexOf('storm') >= 0 || s.indexOf('lightning') >= 0)
-      return { icon: '&#9928;&#65039;', color: '#fca5a5' };        // ⛈️ storm — red
-    if (s.indexOf('snow') >= 0 || s.indexOf('sleet') >= 0 || s.indexOf('blizzard') >= 0)
-      return { icon: '&#127784;', color: '#67e8f9' };              // 🌨 snow — cyan
-    if (s.indexOf('rain') >= 0 || s.indexOf('drizzle') >= 0 || s.indexOf('shower') >= 0)
-      return { icon: '&#127783;', color: '#93c5fd' };              // 🌧 rain — blue
-    if (s.indexOf('sun') >= 0 || s.indexOf('clear') >= 0 || s.indexOf('hot') >= 0)
-      return { icon: '&#9728;&#65039;', color: '#fcd34d' };        // ☀️ clear — amber
-    if (s.indexOf('cloud') >= 0 || s.indexOf('overcast') >= 0 || s.indexOf('fog') >= 0 || s.indexOf('mist') >= 0)
-      return { icon: '&#9729;', color: '' };                       // ☁️ cloudy — neutral
-    return { icon: '&#9925;', color: '' };                         // ⛅ default
-  }
-
   function _forecastPills(ctx) {
     var maxB = _fcTempBand(ctx.tempHigh != null ? ctx.tempHigh : parseFloat(ctx.dayTemp));
     var minB = _fcTempBand(ctx.tempLow != null ? ctx.tempLow : parseFloat(ctx.nightTemp));
     var windG = _fcWindGrade(ctx.wind);
     var precipG = _fcPrecipGrade(ctx.rain != null ? ctx.rain : parseFloat(ctx.precip));
-    var skyG = _fcSkyGrade(ctx.sky);
-
     function pill(label, icon, value, color) {
       var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
       var vStyle = color ? ' style="color:' + color + ';"' : '';
@@ -1172,7 +1199,6 @@
       pill('Min Temp', minB ? minB.icon : '&#127777;&#65039;', _esc(ctx.nightTemp), minB ? minB.color : '') +
       pill('Wind', windG ? windG.icon : '&#128168;', _esc(ctx.wind), windG ? windG.color : '') +
       pill('Precip', precipG ? precipG.icon : '&#127783;', _esc(ctx.precip), precipG ? precipG.color : '') +
-      pill('Sky', skyG.icon, _esc(ctx.sky), skyG.color) +
       '</div>';
   }
 
@@ -1755,7 +1781,7 @@
     return html;
   }
 
-  function _buildItems(categorized, packed, wxCtx, missingItems, draft) {
+  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual) {
     var wornState = _getWornState();
     var html = '';
     var catNames = Object.keys(categorized).sort(function (a, b) {
@@ -1783,6 +1809,18 @@
       var totalDisplayCount = items.length + catMissing.length;
 
       var catLabel = _catLabel(cn);
+      // Canonical subcategory sections (user request: the pack shows the same
+      // subcategories as the closet/optimizer — INCLUDING empty ones — so a
+      // manual-mode user can add gear to any slot and see at a glance what
+      // the trip needs). Rows bucket into their canonical sub (stored
+      // subcategory caption first, layer-class mapping second); rows that
+      // match none (legacy/uncategorized) stay flat at the end exactly as
+      // before. When the taxonomy has no subs for the category (Other,
+      // legacy groups) the body renders flat unchanged.
+      var canonSubs = [];
+      try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
+      var subBuckets = {};
+      var flatRows = '';
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +
           '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
@@ -1838,7 +1876,8 @@
         // Tier row class is exclusive: owned recs tint red (gp-item-must),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
-        html += '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" title="' + _esc(mTitle) + '">' +
+        var mSub = _rowSub(match || m, true, canonSubs);
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" title="' + _esc(mTitle) + '">' +
           '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
           '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
           // Uniform pack checkbox (mockup): white box that turns green + ✓
@@ -1850,7 +1889,7 @@
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
              '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle is-worn gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : 'Carried in pack') + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : '&#128146; Carry') + '</span>' +
+          '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + ' gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : (_wtType(match || m) === 'consumable' ? 'Counts as consumed' : 'Carried in pack')) + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
@@ -1868,6 +1907,13 @@
             }) +
           '</div>' +
         '</div>';
+        if (mSub) {
+          if (!subBuckets[mSub]) subBuckets[mSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
+          subBuckets[mSub].missing += mRowHtml;
+          subBuckets[mSub].missingN++;
+        } else {
+          flatRows += mRowHtml;
+        }
       }
 
       for (var i3 = 0; i3 < items.length; i3++) {
@@ -1877,10 +1923,13 @@
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red MUST / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
+        // Manual mode recommends nothing (optimizer parity: the matrix shows
+        // no rec badges on owned picks either), so the yellow RECOMMENDED
+        // badge + its row tint are suppressed there.
         var badgeHtml = '';
         var tierCls = '';
         if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; MUST</span>'; tierCls = ' gp-item-must'; }
-        else if (g._badge === 'auto') { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
+        else if (g._badge === 'auto' && !isManual) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
         var thumb = _thumb(g);
         var lyr = _layer(g);
         // Real category · subcategory caption (user): the item's own
@@ -1895,14 +1944,21 @@
         // and never crashes on a non-string flag (seen: WidgetRegistry
         // mountProfile threw on (1).toLowerCase).
         var isWorn = (wornState[g._name] === true) || (_wtType(g) === 'worn');
-        var isWearable = (cn.toLowerCase().indexOf('cloth') >= 0 || lyr.cls === 'shoes' || lyr.cls === 'socks' || lyr.cls === 'active' || lyr.cls === 'bottom');
 
-        var wornBtnHtml = isWearable ?
-          '<span class="gp-worn-toggle' + (isWorn ? ' is-worn' : ' gp-worn-toggle--pack') + '" data-gp-worn="' + _esc(g._name) + '" title="Toggle Worn / Packed status">' +
-            (isWorn ? '&#128085; Worn' : '&#128146; Pack') +
-          '</span>' : '';
+        // Counts-as pill (user request): EVERY item shows how it counts
+        // toward the pack — Carry (🎒 backpack), Worn (👕), Consumed (🍵) —
+        // matching the weight-breakdown palette instead of a Pack/Worn
+        // toggle. Clicking cycles Carry → Worn → Consumed.
+        var countsAsType = isWorn ? 'worn' : (_wtType(g) === 'consumable' ? 'consumable' : 'carry');
+        var countsAsCls = countsAsType === 'worn' ? ' is-worn' : (countsAsType === 'consumable' ? ' gp-worn-toggle--cons' : ' gp-worn-toggle--carry');
+        var countsAsLabel = countsAsType === 'worn' ? '&#128085; Worn' : (countsAsType === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry');
+        var wornBtnHtml =
+          '<span class="gp-worn-toggle' + countsAsCls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + (countsAsType.charAt(0).toUpperCase() + countsAsType.slice(1)) + ' — click to change">' +
+            countsAsLabel +
+          '</span>';
 
-        html += '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
+        var gSub = _rowSub(g, false, canonSubs);
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
           '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
           '<span class="gp-thumb">' + (g.photo ? '<img src="' + _esc(g.photo) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />' : thumb) + '</span>' +
           '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
@@ -1932,8 +1988,59 @@
             }) +
           '</div>' +
         '</div>';
+        if (gSub) {
+          if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
+          subBuckets[gSub].items += gRowHtml;
+          subBuckets[gSub].itemsN++;
+        } else {
+          flatRows += gRowHtml;
+        }
       }
 
+      // Render the canonical subcategory sections in taxonomy order. Missing
+      // rows render before owned rows inside each section (the pack's
+      // recommendation-first flow), and EMPTY subcategories render a slim
+      // "nothing here — + Add" row so a manual-mode user sees every slot the
+      // trip's category offers and can create gear for any of them (user
+      // request: "show the same categories and subcategories even if they are
+      // empty"). Rows that matched no canonical sub (legacy/uncategorized)
+      // stay flat below the sections, exactly as before.
+      if (canonSubs.length) {
+        // Non-empty subs render as sections (header + rows). Empty subs are
+        // NOT stacked sections (user: "everything pushed downwards… with
+        // duplicates"): they collapse into ONE compact horizontal chip row at
+        // the bottom of the category — each chip is the "+ Add gear to this
+        // sub" affordance itself, so there is no duplicate header+row pair
+        // and no vertical waste. The chip row only appears when at least one
+        // sub is empty.
+        var emptyChips = '';
+        for (var ss = 0; ss < canonSubs.length; ss++) {
+          var sLabel = canonSubs[ss];
+          var bucket = subBuckets[sLabel];
+          var sCount = bucket ? (bucket.missingN || 0) + (bucket.itemsN || 0) : 0;
+          if (bucket && (bucket.missing || bucket.items)) {
+            // No sub-header row (user: "we don't need the gp-sub-h"): every
+            // row already carries its subcategory caption, so the header was
+            // duplicate chrome pushing the list down. The section wrapper
+            // (dashed separator) still groups the rows.
+            html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
+              bucket.missing + bucket.items +
+            '</div>';
+          } else {
+            emptyChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
+          }
+        }
+        if (emptyChips) {
+          // The row is ALSO a jump-to-quick-add target (user: tapping the
+          // empty-sub row should scroll to and focus the quick add from gear
+          // closet — the row sits at the bottom of a long category, so
+          // tapping it brings the search bar into view). Chips inside still
+          // open the create dialog; tapping the row background jumps to the
+          // search input.
+          html += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + emptyChips + '</div>';
+        }
+      }
+      html += flatRows;
       html += '</div></div>';
     }
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
@@ -2534,8 +2641,13 @@
       if (!n) return;
       var wt = _typicalWeight(m);
       state[n] = true;
-      ghostMap[n] = { cat: m.category || 'Essentials', wt: wt };
       var lyr = m._layer;
+      // Persist the layer class so the reconstructed ghost buckets into the
+      // SAME subcategory section as the missing row it replaces (user: "packing
+      // a not in closet element changes the order — don't"). Without it the
+      // name heuristic re-derives the layer and can land elsewhere (e.g.
+      // 'Softshell Pants' contains 'shell' → shell instead of bottom).
+      ghostMap[n] = { cat: m.category || 'Essentials', wt: wt, layer: (lyr && lyr.cls) || undefined };
       if (lyr && (lyr.cls === 'active' || lyr.cls === 'bottom' || lyr.cls === 'shoes' || lyr.cls === 'socks')) worn[n] = true;
       if (lyr && lyr.cls) packedLayers[lyr.cls] = true;
     }
@@ -3176,9 +3288,13 @@
       }
       if (dup) continue;
       var gd = ghosts[gk];
+      var gLayer = (gd && gd.layer && LAYERS[gd.layer]) || null;
       _insertAtCategoryStart(allItems, {
         name: gk, item: gk, category: (gd && gd.cat) || 'Essentials',
-        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true
+        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
+        // Re-attach the missing row's layer (persisted on ghost-pack) so the
+        // row strips + buckets exactly like its recommendation row did.
+        _layer: gLayer
       }, (gd && gd.cat) || 'Essentials');
     }
 
@@ -3347,7 +3463,7 @@
     body += _buildQuickAddBar();
 
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx, missingItems, draft);
+    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual');
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
@@ -3375,6 +3491,10 @@
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
+          // Attribution line: the pack is the Gear Optimizer filtered by the
+          // trip's weather/activity — say so under the title so users know
+          // where the recommendations come from (user request).
+          '<span class="gp-title-sub gp-powered">&#9881;&#65039; powered by Gear Optimizer</span>' +
         '</div>' +
         '<div class="gp-main-actions">' +
           // Canonical 🎭 DEMO badge — top-right of the widget, next to the
@@ -3763,22 +3883,37 @@
         return;
       }
 
-      // Worn toggle
+      // Counts-as cycle (user request): Carry → Worn → Consumed, mirroring
+      // the pill labels. Persists the type on the item (weightType) and the
+      // worn boolean for the Worn state; the Weight/Category side widgets
+      // re-mount via _refreshSideWidgets and count it correctly.
       var wornBtn = e.target.closest('[data-gp-worn]');
       if (wornBtn) {
         e.stopPropagation();
         var wName = wornBtn.getAttribute('data-gp-worn');
         if (wName) {
+          var curType = 'carry';
+          try {
+            if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
+              for (var fi = 0; fi < window.lastApiResult.totalList.length; fi++) {
+                var fIt = window.lastApiResult.totalList[fi];
+                if ((fIt.name || fIt.item || '') === wName) { curType = _wtType(fIt) || 'carry'; break; }
+              }
+            }
+          } catch (_) {}
+          var nextType = curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry');
           var wState = _getWornState();
-          wState[wName] = !(wState[wName] === true);
+          wState[wName] = nextType === 'worn';
           try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(wState)); } catch (_) {}
-          // Also update weightType in lastApiResult
           try {
             if (window.lastApiResult && window.lastApiResult.totalList) {
               for (var wi = 0; wi < window.lastApiResult.totalList.length; wi++) {
                 var itName = (window.lastApiResult.totalList[wi].name || window.lastApiResult.totalList[wi].item || '');
                 if (itName === wName) {
-                  window.lastApiResult.totalList[wi].weightType = wState[wName] ? 'worn' : 'carry';
+                  window.lastApiResult.totalList[wi].weightType = nextType;
+                  if (window.lastApiResult.totalList[wi].markedAsWeightType != null) {
+                    window.lastApiResult.totalList[wi].markedAsWeightType = nextType;
+                  }
                 }
               }
             }
@@ -3846,7 +3981,12 @@
                   if (_currentMissing[mi]._name === itemName) { _mItem = _currentMissing[mi]; break; }
                 }
                 var _gWt = _mItem ? _typicalWeight(_mItem) : 0;
-                _gm[itemName] = { cat: 'Clothing', wt: _gWt };
+                _gm[itemName] = {
+                  cat: 'Clothing', wt: _gWt,
+                  // Keep the missing row's layer so the ghost re-renders in
+                  // the same subcategory section (see markGhost).
+                  layer: (_mItem && _mItem._layer && _mItem._layer.cls) || undefined
+                };
                 _setGhostPacked(_gm);
                 if (window.globalShowToast) {
                   window.globalShowToast('\u26A0 Packed \u2014 not in your closet', {
@@ -4316,6 +4456,77 @@
         }
       }
 
+      // Subcategory add (data-gp-add-sub on an EMPTY sub's chip) → open the
+      // Add Gear dialog prefilled with the category + subcategory, so a
+      // manual-mode user can create gear for a slot the pack shows as empty
+      // (user request: show every subcategory even when empty so the user can
+      // add them).
+      var addSubBtn = e.target.closest('[data-gp-add-sub]');
+      if (addSubBtn) {
+        var addSubLabel = addSubBtn.getAttribute('data-gp-add-sub') || '';
+        var addSubGrp = addSubBtn.closest ? addSubBtn.closest('.gp-group') : null;
+        var addSubCat = addSubGrp ? (addSubGrp.getAttribute('data-gp-cat') || '') : '';
+        if (addSubLabel && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
+          try {
+            // Same prefill seam as the missing-row "+ Add to Closet": the
+            // dialog opens in CREATE mode on the right category pill + sub
+            // row; the user types a name, saves, and the re-mount shows the
+            // new item under its subcategory header. The rated conditions are
+            // also prefilled from the trip: the best-at temperature band
+            // (same bandForTemp derivation as the RECOMMENDED badge / swap
+            // ranking) and the trip's activity — so a Camp Layer created
+            // from the chip is immediately tagged for this trip's
+            // conditions (user request).
+            var addSubPrefill = {
+              name: '',
+              category: _catKey(addSubCat) || 'Other',
+              subcategory: addSubLabel
+            };
+            var addSubGk = _gk();
+            if (addSubGk && wxCtx && wxCtx.tripTempKnown) {
+              var addSubBand = wxCtx.tempHigh != null ? addSubGk.bandForTemp(wxCtx.tempHigh)
+                : (wxCtx.tempLow != null ? addSubGk.bandForTemp(wxCtx.tempLow) : null);
+              if (addSubBand) {
+                addSubPrefill.bestForTemp = (addSubGk.TEMP_TOKEN_BY_KEY && addSubGk.TEMP_TOKEN_BY_KEY[addSubBand]) || addSubBand;
+              }
+            }
+            var addSubAct = _tripActivityKey();
+            if (addSubAct && addSubAct !== 'any') {
+              addSubPrefill.bestForActivity = (addSubGk && addSubGk.ACT_TOKEN_BY_KEY && addSubGk.ACT_TOKEN_BY_KEY[addSubAct]) || addSubAct;
+            }
+            window.globalShowAddGearModalWithPrefilledItem(addSubPrefill, function () {
+              try { mountGearPackWidget(slotEl, props); } catch (_) {}
+              _refreshSideWidgets();
+            });
+          } catch (_) {}
+        } else {
+          // No dialog helper (early boot / exotic test): fall back to the
+          // quick-add search prefilled with the category label.
+          var qaInp2 = slotEl.querySelector('.gp-qa-input');
+          if (qaInp2) {
+            qaInp2.value = _catLabel(addSubCat);
+            if (qaInp2.focus) qaInp2.focus();
+            if (typeof renderQaResults === 'function') renderQaResults(qaInp2.value);
+          }
+        }
+        return;
+      }
+
+      // Empty-sub chip row background (data-gp-qa-jump) → scroll to and focus
+      // the quick-add-from-gear search, so tapping the row (which sits at the
+      // bottom of a long category) brings the search bar into view. The chips
+      // inside the row matched [data-gp-add-sub] ABOVE and already opened the
+      // create dialog, so this only fires for row-background taps.
+      var qaJump = e.target.closest ? e.target.closest('[data-gp-qa-jump]') : null;
+      if (qaJump) {
+        var qaJumpInp = slotEl.querySelector('.gp-qa-input');
+        if (qaJumpInp) {
+          try { if (qaJumpInp.scrollIntoView) qaJumpInp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+          if (qaJumpInp.focus) qaJumpInp.focus();
+        }
+        return;
+      }
+
       // Group header add-icon (✚) → focus the quick-add search prefilled with
       // the group's category, so the user can pick a closet item to add there.
       var addIcon = e.target.closest('[data-gp-focus-qa]');
@@ -4497,8 +4708,14 @@
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
-      '.gp-main-left { display:flex; align-items:center; gap:10px; min-width:0; } ' +
+      '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; } ' +
       '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
+      // Attribution line under the title ('powered by Gear Optimizer' — the
+      // pack is the optimizer filtered by the trip's weather + activity).
+      // Width-auto/margin-0/white-space:nowrap neutralize the legacy unscoped
+      // button/span leaks so the tiny line stays beside the title, and the
+      // slate color keeps it secondary to the Outfit title above.
+      '.gp-title-sub.gp-powered { font-size:8px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:var(--text-tertiary,#64748b); white-space:nowrap; width:auto; margin:0; display:inline-flex; align-items:center; gap:4px; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also
       // sets margin-left:auto — neutralize it in this header scope, or the
@@ -4631,7 +4848,12 @@
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +
       '.gp-wx-manual-cta { margin-top:5px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; } ' +
+      // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
+      // the legacy unscoped `button { width:100%; margin-top:25px }` from
+      // _forms.css — otherwise the two mode buttons stretch full-width and get
+      // pushed down below the text instead of sitting beside it (same reset as
+      // .gp-action-btn / .gp-qa-btn).
+      '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; } ' +
       '.gp-wx-mode-btn:hover { background:rgba(255,255,255,0.12); border-color:rgba(6,182,212,0.45); } ' +
       '.gp-summary-actions { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-actions--footer { padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); } ' +
@@ -4717,6 +4939,20 @@
       '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:4px 0; } ' +
+      // Canonical subcategory sections (user request: every subcategory is
+      // visible even when empty, so manual-mode users can add gear to any
+      // slot). Subs WITH rows render as sections (header = tiny uppercase
+      // label + count + compact ✚ that opens the create dialog prefilled).
+      // EMPTY subs collapse into ONE horizontal chip row — each chip is the
+      // "+ Add gear" affordance itself (user: "everything pushed downwards…
+      // with duplicates" — no stacked header+row per empty sub, no duplicate
+      // buttons). width/margin resets on the chips neutralize the legacy
+      // unscoped button leaks that would otherwise stretch/push them.
+      '.gp-sub-sec { padding:4px 8px 2px; } ' +
+      '.gp-sub-sec + .gp-sub-sec { border-top:1px dashed rgba(255,255,255,0.05); margin-top:4px; } ' +
+      '.gp-sub-empty-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 10px 7px; } ' +
+      '.gp-sub-chip { font-size:9px; font-weight:700; letter-spacing:0.3px; padding:3px 9px; border-radius:99px; border:1px dashed rgba(16,185,129,0.28); background:rgba(16,185,129,0.05); color:var(--success,#10b981); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; } ' +
+      '.gp-sub-chip:hover { background:rgba(16,185,129,0.14); border-style:solid; border-color:rgba(16,185,129,0.45); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
       '.gp-item { display:flex; align-items:center; gap:8px; padding:7px 12px; min-height:38px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
@@ -4753,8 +4989,14 @@
       // V3 parity: the Carry state shows a red backpack — the toggle reads as
       // "this goes in the pack" (red) vs "worn on body" (gray). Declared
       // after the generic hover so the red treatment wins the cascade.
-      '.gp-worn-toggle--pack { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.32); color:#f87171; } ' +
-      '.gp-worn-toggle--pack:hover { background:rgba(239,68,68,0.2); border-color:rgba(239,68,68,0.5); color:#fca5a5; } ' +
+      // Counts-as pill tints (user request): Carry = cyan (the weight
+      // breakdown's base-weight hue), Consumed = amber (consumables hue),
+      // Worn stays slate — the pill reads with the same palette as the
+      // Weight Breakdown card it feeds.
+      '.gp-worn-toggle--carry { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.3); color:#67e8f9; } ' +
+      '.gp-worn-toggle--carry:hover { background:rgba(6,182,212,0.2); border-color:rgba(6,182,212,0.5); color:#7dd3fc; } ' +
+      '.gp-worn-toggle--cons { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.32); color:#fbbf24; } ' +
+      '.gp-worn-toggle--cons:hover { background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.5); color:#fcd34d; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +

@@ -269,6 +269,8 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     t.assert(slot._innerHTML.indexOf('Gear Pack') !== -1,
       'renders card title');
+    t.assert(slot._innerHTML.indexOf('powered by Gear Optimizer') !== -1 && slot._innerHTML.indexOf('gp-powered') !== -1,
+      'title carries the powered-by-Gear-Optimizer attribution line');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
       'renders forecast pills strip');
   });
@@ -1322,15 +1324,29 @@ async function runTests() {
     t.assert(toasts.length === 1 && toasts[0].variant === 'warn' && toasts[0].title.indexOf('not in your closet') !== -1,
       'CHECKBOX pack of a not-in-closet item surfaces a warning toast');
     // 3. The pack order is preserved: the packed ghost stays at the TOP of
-    //    its category (where its missing row rendered) instead of jumping to
-    //    the end of the list (user: "packing a not in closet element changes
-    //    the order — don't").
+    //    its subcategory section (Bottoms — where its missing row rendered)
+    //    instead of jumping to the end of the list (user: "packing a not in
+    //    closet element changes the order — don't"). Rows now live inside
+    //    canonical subcategory sections (user request: show every
+    //    subcategory even when empty), so the ghost keeps its place within
+    //    its own sub while other sections may reorder around it.
     const after = slot._innerHTML;
     const idx = (name) => after.indexOf('data-gp-item="' + name + '"');
     const ghostIdx = idx('Softshell Pants');
     t.assert(ghostIdx !== -1, 'packed ghost renders as a real row after the re-mount');
-    t.assert(ghostIdx !== -1 && ghostIdx < idx('Puffy Jacket') && ghostIdx < idx('Rain Shell'),
-      'packed ghost stays BEFORE the other items of its category (order preserved)');
+    const bottomsSec = after.indexOf('data-gp-sub="Bottoms"');
+    const socksSec = after.indexOf('data-gp-sub="Socks"');
+    t.assert(ghostIdx > bottomsSec && (socksSec === -1 || ghostIdx < socksSec),
+      'packed ghost stays at the TOP of its Bottoms subcategory section (order preserved within its sub)');
+    // Subcategory structure renders for every Clothing sub: either a section
+    // (data-gp-sub, when the sub has rows — e.g. Bottoms) or an empty-sub
+    // chip (data-gp-add-sub, when it has no rows). Section headers were
+    // removed on user request ("we don't need the gp-sub-h"); rows carry
+    // their own subcaption.
+    const socksIn = after.indexOf('data-gp-sub="Socks"') !== -1 || after.indexOf('data-gp-add-sub="Socks"') !== -1;
+    const glovesIn = after.indexOf('data-gp-sub="Gloves"') !== -1 || after.indexOf('data-gp-add-sub="Gloves"') !== -1;
+    t.assert(socksIn && glovesIn,
+      'every subcategory renders (section when it has rows, chip when empty)');
   });
 
   await tester.group('NOT IN CLOSET ghost survives a reload and the + Add to Closet span still opens the dialog', (t) => {
@@ -1432,6 +1448,66 @@ async function runTests() {
       'every row uses the uniform white pack checkbox (no status cb)');
     t.assert(html.indexOf('data-gp-cb-pack') !== -1,
       'recommendation checkboxes are wired as pack checkboxes (data-gp-cb-pack)');
+  });
+
+  await tester.group('Counts-as pill: Carry / Worn / Consumed per item (user request)', (t) => {
+    // The gp-worn-toggle shows the item's Counts-As type — Carry (🎒
+    // backpack), Worn (👕), Consumed (🍵) — matching the weight-breakdown
+    // palette, on EVERY row (consumables included, previously no pill at
+    // all for non-wearables). Clicking cycles Carry → Worn → Consumed.
+    const gear = [
+      { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450, weightType: 'worn' },
+      { name: 'Water Tablets', category: 'Essentials', weight: 20, weightType: 'consumable' },
+    ];
+    const sb = buildSandbox({ gear });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('&#127890; Carry') !== -1 && html.indexOf('gp-worn-toggle--carry') !== -1,
+      'carry item shows the 🎒 Carry pill (cyan tint)');
+    t.assert(html.indexOf('&#128085; Worn') !== -1 && html.indexOf('gp-worn-toggle is-worn') !== -1,
+      'worn item shows the 👕 Worn pill (slate tint)');
+    t.assert(html.indexOf('&#127861; Consumed') !== -1 && html.indexOf('gp-worn-toggle--cons') !== -1,
+      'consumable shows the 🍵 Consumed pill (amber tint) — non-wearable rows get the pill too');
+    t.assert(html.indexOf('&#128146;') === -1 && html.indexOf('gp-worn-toggle--pack') === -1,
+      'the old Pack label + chapel icon + --pack class are gone');
+
+    // Click the Carry pill → Worn → Consumed → Carry (full cycle).
+    const card = slot._card;
+    const clickPill = (name) => {
+      card.fire('click', {
+        stopPropagation() {},
+        target: {
+          closest: (sel) => sel === '[data-gp-worn]'
+            ? { getAttribute: () => name }
+            : null,
+        },
+      });
+    };
+    clickPill('Tent');
+    let worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
+    let tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
+    t.assert(worn['Tent'] === true && tent.weightType === 'worn',
+      'cycle 1: Carry → Worn (worn state + weightType persisted)');
+    t.assert(slot._innerHTML.indexOf('&#128085; Worn') !== -1 && slot._innerHTML.indexOf('is-worn') !== -1,
+      'cycle 1: pill re-renders as Worn');
+
+    clickPill('Tent');
+    worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
+    tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
+    t.assert(worn['Tent'] !== true && tent.weightType === 'consumable',
+      'cycle 2: Worn → Consumed (worn cleared, consumable persisted)');
+    t.assert(slot._innerHTML.indexOf('&#127861; Consumed') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--cons') !== -1,
+      'cycle 2: pill re-renders as Consumed');
+
+    clickPill('Tent');
+    tent = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Tent');
+    t.assert(tent.weightType === 'carry',
+      'cycle 3: Consumed → Carry (back to default)');
+    t.assert(slot._innerHTML.indexOf('&#127890; Carry') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--carry') !== -1,
+      'cycle 3: pill re-renders as Carry');
   });
 
   await tester.group('Packed state: live checklist (td_gear_checklist) is authoritative over lastApiResult.packedItems', (t) => {
@@ -2669,6 +2745,110 @@ async function runTests() {
       'detail popover meta also carries the subcategory without the category');
   });
 
+  await tester.group('Every subcategory renders even when empty + + Add opens the create dialog (user request)', (t) => {
+    // User request: "we need to show the same categories and subcategories
+    // even if they are empty (so the user in manual mode can add them or if
+    // recommended)." The pack renders the canonical subcategory sections
+    // (GearTaxonomy subs) — subs WITH rows get a section, and ALL EMPTY subs
+    // collapse into ONE horizontal chip row at the bottom of the category
+    // (user: "everything pushed downwards… with duplicates" — no stacked
+    // header+row per empty sub, no duplicate add buttons).
+    // MANUAL strategy: recommended/missing rows are suppressed, so every
+    // Clothing sub EXCEPT the owned one is genuinely empty (the user's exact
+    // use case: "so the user in manual mode can add them"). With
+    // recommendations on, Bottoms/Socks/… fill with NOT-IN-CLOSET rows and
+    // render as sections instead.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Sun Hoody', category: 'Clothing', weight: 180, subcategory: 'Clothing>Active Layer' },
+      ],
+      storage: {
+        // Draft carries the trip's activity + temps so the chip prefill can
+        // assert the best-at conditions (24°C high → band gt18 → token
+        // range_gt18; hiking activity).
+        'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking","tempHigh":24,"tempLow":11}',
+        'td_gear_pack_strategy': 'manual',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    // 1. The owned sub (Active Layer) renders as a SECTION and buckets the
+    //    item under its header.
+    const activeSec = html.indexOf('data-gp-sub="Active Layer"');
+    const sunIdx = html.indexOf('data-gp-item="Sun Hoody"');
+    t.assert(activeSec !== -1 && sunIdx > activeSec,
+      'owned item renders INSIDE its subcategory section (Active Layer)');
+
+    // 2. All OTHER Clothing subs are empty → they render as ONE compact chip
+    //    row (every sub visible + each chip is the + Add affordance), NOT as
+    //    stacked sections. No duplicate "Nothing here yet" rows.
+    const emptyRow = html.indexOf('gp-sub-empty-row');
+    t.assert(emptyRow !== -1, 'empty subs collapse into one horizontal chip row');
+    t.assert(html.indexOf('gp-sub-empty-txt') === -1 && html.indexOf('gp-sub-empty-add') === -1,
+      'no per-sub empty-section rows (no duplicates / vertical stacking)');
+    const chipRow = html.slice(emptyRow);
+    for (const sub of ['Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories']) {
+      t.assert(chipRow.indexOf('data-gp-add-sub="' + sub + '"') !== -1,
+        'empty subcategory renders as a chip: ' + sub);
+    }
+    t.assert(chipRow.indexOf('gp-sub-empty-lbl') === -1 && chipRow.indexOf('Nothing here yet') === -1,
+      'chip row has NO leading label (just the chips, user request)');
+
+    // 3. Non-Clothing categories with NOTHING owned still render their full
+    //    sub sets as chips (Sleep: Pad…Accessories; Shelter: Tent…Stakes;
+    //    Essentials: Navigation…Sun Protection).
+    for (const sub of ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']) {
+      t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Sleep renders subcategory chip: ' + sub);
+    }
+    for (const sub of ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes']) {
+      t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Shelter renders subcategory chip: ' + sub);
+    }
+    for (const sub of ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']) {
+      t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Essentials renders subcategory chip: ' + sub);
+    }
+
+    // 4. Clicking "+ Add gear" on an empty sub opens the Add Gear dialog
+    //    prefilled with the category + subcategory (create mode).
+    let captured = null;
+    sb.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts) { captured = opts; };
+    const card = slot._card;
+    // Model the real DOM: the + Add button sits inside .gp-sub-sec inside the
+    // .gp-group, so the button's own closest('.gp-group') walks up to it.
+    const groupNode = { getAttribute: function () { return 'Shelter'; } };
+    const addBtnNode = {
+      getAttribute: function () { return 'Stakes'; },
+      closest: function (sel) { return sel === '.gp-group' ? groupNode : null; },
+    };
+    const addBtnTarget = {
+      closest: function (sel) { return sel === '[data-gp-add-sub]' ? addBtnNode : null; },
+    };
+    card.fire('click', { target: addBtnTarget });
+    t.assert(captured && captured.category === 'Shelter' && captured.subcategory === 'Stakes',
+      'empty-sub + Add opens the create dialog prefilled with category + subcategory');
+    t.assert(captured && captured.bestForTemp === 'range_gt18',
+      'prefill carries the trip best-at temperature band (24°C → range_gt18)');
+    t.assert(captured && captured.bestForActivity === 'hiking',
+      'prefill carries the trip activity (hiking)');
+
+    // 5. Tapping the chip-row BACKGROUND (data-gp-qa-jump, not a chip)
+    //    scrolls to and focuses the quick-add-from-gear search (user: "if
+    //    tapping on gp-sub-empty-row we should scroll and focus on the quick
+    //    add from gear"). Chips still open the dialog (step 4); the row
+    //    itself jumps to the search bar.
+    const qaMock = { _focused: 0, _scrolled: 0, focus() { this._focused++; }, scrollIntoView() { this._scrolled++; } };
+    slot._els['.gp-qa-input'] = qaMock;
+    const rowNode = { closest: function (sel) { return sel === '[data-gp-qa-jump]' ? { closest: function () { return null; } } : null; } };
+    const rowTarget = { closest: function (sel) { return sel === '[data-gp-qa-jump]' ? rowNode : null; } };
+    card.fire('click', { target: rowTarget });
+    t.assert(qaMock._focused === 1 && qaMock._scrolled === 1,
+      'chip-row background tap scrolls to + focuses the quick-add search');
+    t.assert(captured && captured.subcategory === 'Stakes',
+      'chip tap still opens the create dialog (row jump does not hijack chips)');
+  });
+
   await tester.group('closet-drift toasts: weight edit / better fit / ghost now in closet', (t) => {
     t.assert(/gp-item gp-qa-result/.test(mjsSrc),
       'quick-add result rows carry the gp-item base class');
@@ -2914,6 +3094,28 @@ async function runTests() {
       'the RECOMMENDED badge is on the best-for match (T-Shirt)');
     t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec">/.test(html),
       'the 0–2°C puffy does NOT get the RECOMMENDED badge on a 20°C trip');
+
+    // Manual mode suppresses the yellow RECOMMENDED badge on owned rows
+    // (optimizer parity: the matrix shows no rec badges on owned picks in
+    // manual either — user request). Same trip, strategy = manual.
+    const sbM = buildSandbox({
+      gear: [
+        { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+        { name: 'Quilt', category: 'Sleep', subcategory: 'Sleep 🛌>Bag', weight: 540, bestForTemp: 'range0_2', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 20, tempLow: 10 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
+    const slotM = buildMockSlot();
+    sbM.sandbox.window.mountGearPackWidget(slotM);
+    const htmlM = slotM._innerHTML;
+    t.assert(htmlM.indexOf('RECOMMENDED') === -1 && htmlM.indexOf('gp-badge-rec') === -1 && htmlM.indexOf('gp-item-rec') === -1,
+      'manual mode: NO yellow RECOMMENDED badge or row tint on owned items');
+    t.assert(htmlM.indexOf('data-gp-item="T-Shirt"') !== -1,
+      'manual mode: the owned item still renders without the badge');
 
     // Shared vocabulary contract: the pack's band mapping + matcher are the
     // SAME GearKit instances the optimizer renders with (window.GearKit).
