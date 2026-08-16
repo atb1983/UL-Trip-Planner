@@ -656,12 +656,34 @@
     transform: translateY(-1px);
   }
 
-  /* Selected state for Best For Temp pills. Each pill carries its own
-     inline temperature color (orange/amber/green/cyan/purple), so a class-
-     based background/border override can't win — the selection is signalled
-     with a WHITE ring + ✓ glyph instead. That also avoids color-only state
-     communication (AGENTS.md §5.2): ring + glyph + aria-pressed carry the
-     state regardless of the pill's hue. */
+  /* Best For Temp pill colors live HERE, keyed by the pill's data-temp
+     (audit: the per-pill inline style attributes bypassed the design
+     system and duplicated the palette in the template). The selection
+     state stays a WHITE ring + ✓ glyph — not color-only, so it reads
+     regardless of the pill's hue (AGENTS.md §5.2) — plus aria-pressed. */
+  .edit-modal-card .temp-pill[data-temp="any"] { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc); }
+  .edit-modal-card .temp-pill[data-temp="range_gt18"] { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24); }
+  .edit-modal-card .temp-pill[data-temp="range15_18"] { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24); }
+  .edit-modal-card .temp-pill[data-temp="range12_15"] { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399); }
+  .edit-modal-card .temp-pill[data-temp="range8_12"] { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399); }
+  .edit-modal-card .temp-pill[data-temp="range5_8"] { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4); }
+  .edit-modal-card .temp-pill[data-temp="range2_5"] { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa); }
+  .edit-modal-card .temp-pill[data-temp="range0_2"] { background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa); }
+  .edit-modal-card .temp-pill[data-temp="range_lt0"] { background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa); }
+
+  /* Form layout + brand input size — moved out of inline style attributes
+     (audit #5): the dialog's static layout lives in this style block so
+     token/design changes apply in one place. */
+  .edit-modal-card #gear-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .edit-modal-card #edit-gear-brand { font-size: 13px; }
+
+  /* Selected state for Best For Temp pills — a WHITE ring + ✓ glyph, not
+     color-only, so it reads regardless of the pill's hue (AGENTS.md §5.2),
+     plus aria-pressed. */
   .edit-modal-card .temp-pill.active {
     opacity: 1;
     font-weight: 800;
@@ -991,11 +1013,35 @@
   }
 </style>
 
-<script>
-  window._setupGearModalFocusTrap = function (_overlay) {};
-  window._releaseGearModalFocusTrap = function (_overlay) {};
+<script type="module">
+  'use strict';
 
-  // Shared with globalAutoRecommendGearFields (same IIFE scope): the live
+  /* ESM migration (window-namespace audit): this block is a module, so
+     every helper/state NOT listed in the window bridge below is module-
+     private. The window bridge is deliberately small:
+       • 5 public modal entry points — globalShowEditGearModal,
+         globalShowAddGearModal, globalShowAddGearModalWithPrefilledCategory,
+         globalShowAddGearModalWithPrefilledItem, globalShowQuickEditGearModal
+         (consumed by AllGearManager / GearClosetPanel / GearPackWidget).
+       • 8 helpers exercised by the dialog's test suites as their behavior
+         surface (gearAutofill.tests.js spies on them at call time).
+     Everything else is module-scope. Do NOT add new window bridges here;
+     record new public seams in the remediation roadmap instead. */
+  const _setupGearModalFocusTrap = function (_overlay) {};
+  const _releaseGearModalFocusTrap = function (_overlay) {};
+
+  // Internal dialog state — module-private (was window._*; zero external
+  // consumers, so the window surface shrinks instead of growing).
+  let _gearFieldsTouched = false;
+  let _gearEditDocListenersBound = false;
+  let _onEditGearSaveCallback = null;
+  // Documented test-seam state (gearAutofill.tests.js drives these directly):
+  // window._gearManualCategory flips the blur auto-fill gate, _editingGearItemData
+  // is the item working-copy the tag/auto-fill helpers read and mutate.
+  window._gearManualCategory = false;
+  window._editingGearItemData = {};
+
+  // Shared with globalAutoRecommendGearFields (same module scope): the live
   // TripWeightPicker instance for the weight popover. Held module-level so
   // Auto-Fill can push detected grams through the canonical picker without a
   // new window global (window-namespace audit).
@@ -1100,10 +1146,10 @@
     return joined;
   };
 
-  window.globalFilterEditGearTags = function () {};
+  const globalFilterEditGearTags = function () {};
 
   /** Escape a user-supplied tag for safe interpolation into innerHTML. */
-  window.globalEscapeEditGearTag = function (tag) {
+  const globalEscapeEditGearTag = function (tag) {
     return String(tag == null ? '' : tag)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1117,7 +1163,7 @@
    * Every avatar-preview code path goes through this so the trigger shows
    * the image whenever a real image is available (AGENTS.md §5.2).
    */
-  window.globalDisplayablePhotoUrl = function (url) {
+  const globalDisplayablePhotoUrl = function (url) {
     const u = String(url || '').trim();
     if (!u) return '';
     if (/^https?:\/\/(www\.)?google\.[a-z.]+\//i.test(u) && u.indexOf('/search') !== -1) return '';
@@ -1129,11 +1175,11 @@
    * show the <img> preview, photo-search pages / empty values keep the 📷
    * icon. Used by the Auto-Fill path and the photo popover input handler.
    */
-  window.globalApplyAvatarPreview = function (url) {
+  const globalApplyAvatarPreview = function (url) {
     const topDoc = window.parent?.document || document;
     const avatarIcon = topDoc.getElementById('avatar-icon');
     const avatarImg = topDoc.getElementById('avatar-img-preview');
-    const displayUrl = window.globalDisplayablePhotoUrl(url);
+    const displayUrl = globalDisplayablePhotoUrl(url);
     if (displayUrl && avatarImg) {
       avatarImg.src = displayUrl;
       avatarImg.style.display = 'block';
@@ -1150,7 +1196,7 @@
    * hosts ("store.com/product") get https:// prepended. The link chip only
    * turns into a real "open" link when this returns a value.
    */
-  window.globalValidProductUrl = function (url) {
+  const globalValidProductUrl = function (url) {
     const raw = String(url || '').trim();
     if (!raw) return '';
     let candidate = raw;
@@ -1176,9 +1222,9 @@
    * input handler and the Auto-Fill path.
    * @returns {string} the normalized valid URL, or '' when not valid.
    */
-  window.globalSyncUrlChipState = function (url) {
+  const globalSyncUrlChipState = function (url) {
     const topDoc = window.parent?.document || document;
-    const valid = window.globalValidProductUrl(url);
+    const valid = globalValidProductUrl(url);
     const chip = topDoc.getElementById('url-chip-btn');
     if (chip) {
       chip.classList.toggle('has-url', !!valid);
@@ -1204,12 +1250,12 @@
    * interpolated text is escaped — TEMP_LABELS includes '<0°C', which would
    * otherwise open a tag in innerHTML (AGENTS.md §3.6).
    */
-  window.globalSyncEditGearAdvBadges = function () {
+  const globalSyncEditGearAdvBadges = function () {
     const topDoc = window.parent?.document || document;
     const box = topDoc.getElementById('adv-toggle-badges');
     if (!box) return;
-    const esc = (v) => (window.globalEscapeEditGearTag
-      ? window.globalEscapeEditGearTag(v)
+    const esc = (v) => (globalEscapeEditGearTag
+      ? globalEscapeEditGearTag(v)
       : String(v == null ? '' : v));
     const ACTIVITY_LABELS = { any: 'Any activity', hiking: 'Hiking', walk: 'Walk', cycling: 'Cycling', running: 'Running' };
     // Custom activity pills carry the user's own name — resolve it live so
@@ -1261,7 +1307,7 @@
     box.hidden = badges.length === 0;
   };
 
-  window.globalRenderEditGearTags = function () {
+  const globalRenderEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const tagDisplay = topDoc.getElementById('edit-gear-tags-display');
     if (!tagDisplay) return;
@@ -1274,16 +1320,16 @@
     // user-controlled value, AGENTS.md §5.3).
     tagDisplay.innerHTML = currentTags.map(tag => `
       <div class="tag-bubble">
-        ${window.globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${window.globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${window.globalEscapeEditGearTag(tag)}">✕</button>
+        ${globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${globalEscapeEditGearTag(tag)}">✕</button>
       </div>
     `).join('');
     // Tag count is part of the Optional Specs badges (add/remove both flow
     // through this renderer, and the initial render on open covers temp /
     // activity / notes too since they are already in the DOM).
-    window.globalSyncEditGearAdvBadges();
+    globalSyncEditGearAdvBadges();
   };
 
-  window.globalHandleEditGearTagInput = function (event) {
+  const globalHandleEditGearTagInput = function (event) {
     if (event.key === 'Enter' && event.target.value.trim()) {
       event.preventDefault();
       const tagText = event.target.value.trim().toLowerCase();
@@ -1340,7 +1386,7 @@
     if (!clean) return false;
     if (!window._editingGearItemData.tags.includes(clean)) {
       window._editingGearItemData.tags.push(clean);
-      window.globalRenderEditGearTags();
+      globalRenderEditGearTags();
       window.globalRenderEditGearTagSuggestions();
       return true;
     }
@@ -1379,7 +1425,7 @@
       // same way so removing a bubble always hits the stored entry.
       const clean = String(tagText == null ? '' : tagText).trim().toLowerCase();
       window._editingGearItemData.tags = window._editingGearItemData.tags.filter(t => t !== clean);
-      window.globalRenderEditGearTags();
+      globalRenderEditGearTags();
       window.globalRenderEditGearTagSuggestions();
     }
   };
@@ -1504,14 +1550,15 @@
       (EDIT_GEAR_SUBCAT_TAG_POOL[normToken(tok)] || [])
         .forEach(tag => relevantKeys.add(String(tag).toLowerCase()));
     });
-    (window._allAvailableGearTags || []).forEach(tag => {
-      const key = String(tag || '').trim().toLowerCase();
-      if (!catMatched || relevantKeys.has(key)) pushTag(tag, 60);
-    });
     // 3. Generic fallback ONLY when no category-relevant tag matched — so a
     //    Clothing item never gets cooking/camping suggestions, but a fresh
     //    form with no selection still has something to offer.
-    if (!catMatched) {
+    if (catMatched) {
+      (window._allAvailableGearTags || []).forEach(tag => {
+        const key = String(tag || '').trim().toLowerCase();
+        if (relevantKeys.has(key)) pushTag(tag, 60);
+      });
+    } else {
       EDIT_GEAR_GENERIC_TAGS.forEach(tag => pushTag(tag, 30));
     }
     const shown = Array.from(ranked.entries())
@@ -1521,7 +1568,7 @@
     if (!shown.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     box.innerHTML = shown.map(tag =>
-      '<button type="button" class="tag-suggest-btn" data-suggest="' + window.globalEscapeEditGearTag(tag) + '" aria-label="Add tag ' + window.globalEscapeEditGearTag(tag) + '">+ ' + window.globalEscapeEditGearTag(tag) + '</button>'
+      '<button type="button" class="tag-suggest-btn" data-suggest="' + globalEscapeEditGearTag(tag) + '" aria-label="Add tag ' + globalEscapeEditGearTag(tag) + '">+ ' + globalEscapeEditGearTag(tag) + '</button>'
     ).join('');
   };
 
@@ -1818,18 +1865,18 @@
         // Show the detected photo in the avatar when it is a DIRECT image
         // URL. A Google Images *search* URL is a page, not an image, so the
         // 📷 icon stays for it — the stored value still opens the search.
-        window.globalApplyAvatarPreview(det.photoUrl);
-        filled.push(window.globalDisplayablePhotoUrl(det.photoUrl) ? 'Photo' : 'Photo search');
+        globalApplyAvatarPreview(det.photoUrl);
+        filled.push(globalDisplayablePhotoUrl(det.photoUrl) ? 'Photo' : 'Photo search');
       }
       const urlInput = topDoc.getElementById('popover-prod-url');
       if (det.productUrl && urlInput && !String(urlInput.value || '').trim()) {
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
         urlInput.value = det.productUrl;
         if (hiddenUrl) hiddenUrl.value = det.productUrl;
-        window.globalSyncUrlChipState(det.productUrl);
+        globalSyncUrlChipState(det.productUrl);
         filled.push('Link');
       }
-      if (filled.length) window._gearFieldsTouched = true;
+      if (filled.length) _gearFieldsTouched = true;
     }
 
     // The toast only fires on an explicit Auto-Fill click (force=true); the
@@ -1870,8 +1917,8 @@
     if (_categoryTagHeal) {
       window._editingGearItemData.tags = window._editingGearItemData.tags.filter((t) => t !== _categoryTagHeal);
     }
-    window._onEditGearSaveCallback = onSaveCallback;
-    window._gearFieldsTouched = false;
+    _onEditGearSaveCallback = onSaveCallback;
+    _gearFieldsTouched = false;
     // Reset the blur-autofill gate: a manual category pick in a PREVIOUS
     // modal open must not permanently disable blur auto-recommend (window
     // globals persist across opens — see the blur listener below).
@@ -1910,11 +1957,11 @@
     const currentImg = itemData.imgUrl || itemData.imageUrl || itemData.image || itemData.photoUrl || '';
     // The avatar shows the image whenever a DIRECT image URL is available;
     // photo-search pages (Google Images) are not images and keep the 📷 icon.
-    const avatarPreviewUrl = window.globalDisplayablePhotoUrl(currentImg);
+    const avatarPreviewUrl = globalDisplayablePhotoUrl(currentImg);
     const currentUrl = itemData.url || '';
     // Valid product link → the chip becomes a real "open" link (green + ↗
     // mark); otherwise it stays the plain 🔗 attach/edit trigger.
-    const linkActive = !!window.globalValidProductUrl(currentUrl);
+    const linkActive = !!globalValidProductUrl(currentUrl);
     const currentBestForTemp = itemData.bestForTemp || 'any';
     const currentBestForActivity = itemData.bestForActivity || 'any';
     // Activity availability (user request): the specific activity pills
@@ -1932,8 +1979,8 @@
       cycling: { icon: '🚴', label: 'Cycling' },
       running: { icon: '🏃', label: 'Running' }
     };
-    const gearEscHtml = (v) => (window.globalEscapeEditGearTag
-      ? window.globalEscapeEditGearTag(String(v == null ? '' : v))
+    const gearEscHtml = (v) => (globalEscapeEditGearTag
+      ? globalEscapeEditGearTag(String(v == null ? '' : v))
       : String(v == null ? '' : v));
     function gearActPluginOn() {
       try {
@@ -2162,13 +2209,14 @@
 
     const bodyHtml = `
       <div class="edit-modal-card">
-        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 16px;">
+        <form id="gear-edit-form">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
 
           <input type="hidden" id="edit-gear-category" value="${initialCategoryValue}">
           <input type="hidden" id="edit-gear-subcategory" value="${initialSubcategoryValue}">
-          <input type="hidden" id="edit-gear-weight" value="${currentWeight}">
-          <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
+          <!-- edit-gear-weight / edit-gear-weight-type are declared ONCE,
+               co-located with the Weight field group below (audit: the
+               duplicated top-of-form copies silently overrode them). -->
           <input type="hidden" id="edit-gear-best-temp" value="${currentBestForTemp}">
           <input type="hidden" id="edit-gear-best-activity" value="${initialActivityValue}">
           <input type="hidden" id="edit-gear-url" value="${currentUrl}">
@@ -2264,7 +2312,7 @@
           <!-- 4. Brand -->
           <div class="field-group">
             <div class="field-label">Brand</div>
-            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}" style="font-size: 13px;">
+            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}">
           </div>
 
           <!-- 5. Product Link -->
@@ -2313,15 +2361,15 @@
             <div class="field-group">
               <div class="field-label">Best For Temp <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24);">🔥 &gt;18º</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}" style="background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24);">☀️ 15–18°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399);">🍃 12–15°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}" style="background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399);">🌤️ 8–12°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}" style="background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4);">🥶 5–8°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}" style="background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa);">❄️ 2–5°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}" style="background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa);">🧊 0–2°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}" style="background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa);">🏔️ &lt;0°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}">🏔️ &lt;0°C</button>
               </div>
             </div>
 
@@ -2426,7 +2474,7 @@
       const raw = String(input.value || '').trim();
       if (!raw) { box.hidden = true; return; }
       box.hidden = false;
-      const url = window.globalDisplayablePhotoUrl(raw);
+      const url = globalDisplayablePhotoUrl(raw);
       const isSearch = !url;
       if (hint) hint.hidden = !isSearch;
       if (err) err.hidden = true;
@@ -2468,14 +2516,14 @@
       const btn = topDoc.getElementById('url-visit-btn');
       if (!btn) return;
       const hiddenUrl = topDoc.getElementById('edit-gear-url');
-      const valid = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
+      const valid = globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
       btn.hidden = !valid;
     };
     const urlVisitBtn = topDoc.getElementById('url-visit-btn');
     if (urlVisitBtn) {
       urlVisitBtn.addEventListener('click', () => {
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
-        const valid = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
+        const valid = globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
         if (valid && typeof window.open === 'function') window.open(valid, '_blank', 'noopener,noreferrer');
       });
     }
@@ -2566,9 +2614,9 @@
             const hiddenImg = topDoc.getElementById('edit-gear-img');
             if (input) input.value = thumb;
             if (hiddenImg) hiddenImg.value = thumb;
-            window.globalApplyAvatarPreview(thumb);
+            globalApplyAvatarPreview(thumb);
             renderImgPreview();
-            window._gearFieldsTouched = true;
+            _gearFieldsTouched = true;
           } catch (err) {
             if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't process that image.", 'error');
           }
@@ -2600,9 +2648,9 @@
         const url = e.target.value;
         const hiddenImg = topDoc.getElementById('edit-gear-img');
         if (hiddenImg) hiddenImg.value = url;
-        window.globalApplyAvatarPreview(url);
+        globalApplyAvatarPreview(url);
         renderImgPreview();
-        window._gearFieldsTouched = true;
+        _gearFieldsTouched = true;
       });
       // Paste an image straight onto the URL input (audit #7).
       popoverImgUrl.addEventListener('paste', (e) => {
@@ -2624,9 +2672,9 @@
         const url = e.target.value;
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
         if (hiddenUrl) hiddenUrl.value = url;
-        window.globalSyncUrlChipState(url);
+        globalSyncUrlChipState(url);
         syncUrlVisitButton();
-        window._gearFieldsTouched = true;
+        _gearFieldsTouched = true;
       });
     }
 
@@ -2651,7 +2699,7 @@
       if (weightValEl) weightValEl.innerText = String(display);
       if (weightUnitEl) weightUnitEl.innerText = unit;
       if (window._editingGearItemData) window._editingGearItemData.unit = unit;
-      if (markTouched) window._gearFieldsTouched = true;
+      if (markTouched) _gearFieldsTouched = true;
     };
     if (typeof window.globalInitTripWeightPicker === 'function') {
       _gearWeightPickerApi = window.globalInitTripWeightPicker('gew', {
@@ -2701,7 +2749,7 @@
           const tokens = window.globalSplitGearMultiValue(subInput.value);
           subInput.value = tokens.filter(t => activeNow.some(c => t.indexOf(c + '>') === 0)).join(';');
         }
-        window._gearFieldsTouched = true;
+        _gearFieldsTouched = true;
         window._gearManualCategory = true;
         window.globalRenderEditGearTagSuggestions();
         // Rebuild the subcategory row for the (new) first active main
@@ -2738,16 +2786,15 @@
         subInput.value = tokens.join(';');
         pill.classList.toggle('active', tokens.includes(token));
         pill.setAttribute('aria-pressed', tokens.includes(token) ? 'true' : 'false');
-        window._gearFieldsTouched = true;
+        _gearFieldsTouched = true;
       });
     }
 
-    topDoc.querySelectorAll('.category-sub-row .sub-pill').forEach(pill => {
-      pill.addEventListener('click', () => {
-        pill.classList.toggle('active');
-        window._gearFieldsTouched = true;
-      });
-    });
+    // Sub-pill clicks are handled ONLY by the delegated listener above:
+    // renderSubRow() rebuilds the row's innerHTML on every category change,
+    // so the direct per-pill listeners attached here would go stale (and
+    // worse, double-toggle 'active' after the delegated handler's
+    // at-least-one-sub guard had already rejected the click — audit #3).
 
     topDoc.querySelectorAll('.wt-option').forEach(wt => {
       wt.addEventListener('click', () => {
@@ -2760,7 +2807,7 @@
         const wtCode = wt.getAttribute('data-wt');
         const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
         if (hiddenWt) hiddenWt.value = wtCode;
-        window._gearFieldsTouched = true;
+        _gearFieldsTouched = true;
       });
     });
 
@@ -2770,8 +2817,8 @@
         const tempInput = topDoc.getElementById('edit-gear-best-temp');
         const groupEl = topDoc.querySelector('.temp-pills-grid');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, tempVal, tempInput);
-        window.globalSyncEditGearAdvBadges();
-        window._gearFieldsTouched = true;
+        globalSyncEditGearAdvBadges();
+        _gearFieldsTouched = true;
       });
     });
 
@@ -2781,8 +2828,8 @@
         const actInput = topDoc.getElementById('edit-gear-best-activity');
         const groupEl = topDoc.querySelector('.activity-pills-row');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, actVal, actInput);
-        window.globalSyncEditGearAdvBadges();
-        window._gearFieldsTouched = true;
+        globalSyncEditGearAdvBadges();
+        _gearFieldsTouched = true;
       });
     });
 
@@ -2807,8 +2854,8 @@
     const nameInputEl = topDoc.getElementById('edit-gear-name');
     if (nameInputEl) {
       nameInputEl.addEventListener('input', () => {
-        window._gearFieldsTouched = true;
-        window.globalUpdateEditGearSaveButton();
+        _gearFieldsTouched = true;
+        globalUpdateEditGearSaveButton();
       });
       // Blur auto-recommend stays SILENT (no toast) and only fires when the
       // user hasn't manually picked a category — with the broadened matcher,
@@ -2819,7 +2866,7 @@
     }
 
     const saveBtnEl = topDoc.getElementById('edit-gear-save-btn');
-    if (saveBtnEl) saveBtnEl.addEventListener('click', () => window.globalSaveGearEdit());
+    if (saveBtnEl) saveBtnEl.addEventListener('click', () => globalSaveGearEdit());
 
     // Explicit Cancel (audit #3): untouched form closes directly; once the
     // user edited anything, a discard confirm guards against data loss. The
@@ -2828,17 +2875,17 @@
     const cancelBtnEl = topDoc.getElementById('edit-gear-cancel-btn');
     if (cancelBtnEl) {
       cancelBtnEl.addEventListener('click', () => {
-        if (!window._gearFieldsTouched) { window.globalCloseEditGearModal(); return; }
+        if (!_gearFieldsTouched) { globalCloseEditGearModal(); return; }
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
             title: 'Discard changes?',
             message: 'You have unsaved changes to this gear item. Discard them?',
             confirmLabel: 'Discard',
             cancelLabel: 'Keep editing',
-            onConfirm: () => window.globalCloseEditGearModal()
+            onConfirm: () => globalCloseEditGearModal()
           });
         } else {
-          window.globalCloseEditGearModal();
+          globalCloseEditGearModal();
         }
       });
     }
@@ -2853,8 +2900,8 @@
         notesInputEl.style.height = Math.min(notesInputEl.scrollHeight, 130) + 'px';
       };
       notesInputEl.addEventListener('input', () => {
-        window._gearFieldsTouched = true;
-        window.globalSyncEditGearAdvBadges();
+        _gearFieldsTouched = true;
+        globalSyncEditGearAdvBadges();
         growNotes();
       });
       growNotes();
@@ -2864,7 +2911,7 @@
     const tagInputEl = topDoc.getElementById('edit-gear-tag-input');
     if (tagInputEl) {
       tagInputEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') window.globalHandleEditGearTagInput(e);
+        if (e.key === 'Enter') globalHandleEditGearTagInput(e);
       });
     }
 
@@ -2872,9 +2919,14 @@
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        window.globalSaveGearEdit();
+        globalSaveGearEdit();
       });
       form.addEventListener('keydown', (e) => {
+        // TEXTAREA is deliberately excluded: the Notes field is multiline, so
+        // Enter must insert a newline, never submit. Browsers don't submit
+        // forms from a textarea on Enter anyway, but naming it keeps the
+        // intent explicit — any future multiline control inherits the rule
+        // (audit #7).
         if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
           if (e.target.classList.contains('tag-inline-input')) return;
           // Enter inside a popover (photo URL / product link / weight)
@@ -2888,7 +2940,7 @@
             return;
           }
           e.preventDefault();
-          window.globalSaveGearEdit();
+          globalSaveGearEdit();
         }
       });
     }
@@ -2896,14 +2948,12 @@
     // Document-level listeners are bound ONCE (the modal re-renders its body
     // on every open, so element-level listeners re-bind to fresh nodes, but
     // topDoc listeners would otherwise accumulate per open — review follow-up).
-    if (!window._gearEditDocListenersBound) {
-      window._gearEditDocListenersBound = true;
-      topDoc.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
-          topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
-        }
-      });
+    if (!_gearEditDocListenersBound) {
+      _gearEditDocListenersBound = true;
+      // NOTE: Escape for popovers is handled by the single keydown listener
+      // inside the popover wiring above (it only fires when a popover is
+      // actually open and restores focus to the trigger). A second Escape
+      // path here would duplicate that behavior (audit #6).
 
       topDoc.addEventListener('click', (e) => {
         if (!e.target.closest('.popover-box') && !e.target.closest('.image-avatar-trigger') && !e.target.closest('.weight-popover-chip') && !e.target.closest('.link-attach-chip')) {
@@ -2931,12 +2981,12 @@
       });
     }
 
-    window.globalRenderEditGearTags();
+    globalRenderEditGearTags();
     window.globalRenderEditGearTagSuggestions();
     // Initial badge state (edit mode: pre-filled temp/activity/tags/notes) is
     // covered by the globalSyncEditGearAdvBadges() call inside the tag
     // renderer above — it reads all four sections, not just tags.
-    window.globalUpdateEditGearSaveButton();
+    globalUpdateEditGearSaveButton();
 
     setTimeout(() => {
       const nameInput = topDoc.getElementById('edit-gear-name');
@@ -2950,7 +3000,7 @@
     }, 100);
   };
 
-  window.globalCloseEditGearModal = function () {
+  const globalCloseEditGearModal = function () {
     if (_gearWeightPickerApi && typeof _gearWeightPickerApi.destroy === 'function') {
       _gearWeightPickerApi.destroy();
       _gearWeightPickerApi = null;
@@ -2958,7 +3008,7 @@
     window.globalCloseSharedModal('gear-edit-modal-overlay');
   };
 
-  window.globalUpdateEditGearSaveButton = function () {
+  const globalUpdateEditGearSaveButton = function () {
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
@@ -2969,7 +3019,7 @@
     saveBtn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
   };
 
-  window.globalSaveGearEdit = function () {
+  const globalSaveGearEdit = function () {
     const topDoc = window.parent?.document || document;
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
     const saveLabel = topDoc.getElementById('edit-gear-save-label');
@@ -3073,10 +3123,10 @@
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'saved');
       }
-      window.globalCloseEditGearModal();
-      if (typeof window._onEditGearSaveCallback === 'function') {
+      globalCloseEditGearModal();
+      if (typeof _onEditGearSaveCallback === 'function') {
         try {
-          window._onEditGearSaveCallback(updatedItem);
+          _onEditGearSaveCallback(updatedItem);
         } catch (cbErr) {
           _gearLog('error', 'post-save refresh callback failed', { error: String(cbErr && cbErr.message || cbErr) });
         }
@@ -3087,7 +3137,11 @@
       restoreSaveButton();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
       _gearLog('error', rpcMethod + ' failed', {
-        error: msg, code: (err && err.code) || null, issues: (err && err.issues) || null
+        // Redacted on purpose (AGENTS.md §3.1 / §4.5): err.issues can carry
+        // server-side validation details / internal paths — never log them
+        // raw. The user-facing footer below still shows err.message via
+        // textContent (safe output boundary).
+        error: msg, code: (err && err.code) || null
       });
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
@@ -3141,16 +3195,16 @@
   window.globalShowQuickEditGearModal = function (itemData, onSaveCallback) {
     window.globalShowEditGearModal(itemData, onSaveCallback);
   };
-  window.globalCloseQuickEditGearModal = function () {
-    window.globalCloseEditGearModal();
+  const globalCloseQuickEditGearModal = function () {
+    globalCloseEditGearModal();
   };
-  window.globalSaveQuickGearEdit = function () {
-    window.globalSaveGearEdit();
+  const globalSaveQuickGearEdit = function () {
+    globalSaveGearEdit();
   };
-  window.globalUpdateQuickEditSaveButton = function () {
-    window.globalUpdateEditGearSaveButton();
+  const globalUpdateQuickEditSaveButton = function () {
+    globalUpdateEditGearSaveButton();
   };
-  window.globalQuickAutoRecommend = function () {
+  const globalQuickAutoRecommend = function () {
     window.globalAutoRecommendGearFields(true);
   };
 </script>

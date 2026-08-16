@@ -55,7 +55,7 @@
     }
     setBind(slotEl, 'at-insp-gear-closet-cats', String(Object.keys(cats).length));
     setBind(slotEl, 'at-insp-gear-closet-items', String(gearList.length));
-    setBind(slotEl, 'at-insp-gear-closet-weight', totalWt > 0 ? totalWt + ' g' : '0 g');
+    setBind(slotEl, 'at-insp-gear-closet-weight', totalWt > 0 ? totalWt + 'g' : '0g');
     if (browseEl) {
       var bh = '';
       var catKeys = Object.keys(cats).sort();
@@ -68,7 +68,7 @@
           '<summary><span class="gcc-name">' + cn + '</span><span class="gcc-count">' + items.length + ' items</span><span class="gcc-wt">' + catWt + ' g</span></summary>';
         for (var ji = 0; ji < items.length; ji++) {
           var gi = items[ji];
-          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + (gi.name || 'Item') + '</span><span class="gci-wt">' + (gi.weight != null ? gi.weight + ' g' : '--') + '</span></div>';
+          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + (gi.name || 'Item') + '</span><span class="gci-wt">' + (gi.weight != null ? gi.weight + 'g' : '--') + '</span></div>';
         }
         bh += '</details>';
       }

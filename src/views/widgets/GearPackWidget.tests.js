@@ -1551,18 +1551,34 @@ async function runTests() {
     t.assert(checklist['Puffy Jacket'] === undefined, 'old packed flag removed');
   });
 
-  await tester.group('Detail popover: Swap → LogicTuner, Edit/Full Details → item modal', async (t) => {
+  await tester.group('Detail popover: Swap → in-widget drawer, Edit/Full Details → item modal', async (t) => {
     // Markup: owned-item popover buttons carry dedicated hooks instead of the
     // open-gear-closet fallthrough (which only opened the gear panel).
     t.assert(/data-gp-edit=/.test(mjsSrc) && /data-gp-detail-full=/.test(mjsSrc),
       'popover Edit + Full Details carry dedicated hooks');
+    // The rules-based LogicTuner is retired — swap must NOT open it, and the
+    // panel must not carry the tuner bridge at all.
+    t.assert(!/globalOpenSwapDialog/.test(mjsSrc) && !/_openTunerSwap/.test(mjsSrc),
+      'swap no longer routes through the retired LogicTuner (globalOpenSwapDialog/_openTunerSwap gone)');
 
-    // Swap → LogicTuner swap dialog (globalOpenSwapDialog).
-    const tunerCalls = [];
+    // Swap → in-widget swap drawer (closet alternatives), not the tuner.
     const sb = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }] });
-    sb.sandbox.window.globalOpenSwapDialog = function () { tunerCalls.push(Array.prototype.slice.call(arguments)); };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
+    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
+    const overlay = {
+      hidden: true,
+      querySelector: function (sel) {
+        if (sel === '.gp-sd-source') return { innerHTML: '' };
+        if (sel === '[data-gp-swap-source]') return { textContent: '' };
+        if (sel === '.gp-sd-header h3') return { textContent: '' };
+        if (sel === '.gp-swap-drawer') return { setAttribute: function () {} };
+        if (sel === '[data-gp-swap-options]') return optBox;
+        if (sel === '.gp-sd-close') return { focus: function () {} };
+        return null;
+      },
+    };
+    slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
     const swapTarget = {
@@ -1571,11 +1587,8 @@ async function runTests() {
       },
     };
     card.fire('click', { target: swapTarget });
-    t.assert(tunerCalls.length === 1,
-      'swap tap opens the LogicTuner swap dialog (got ' + tunerCalls.length + ')');
-    const args = tunerCalls[0] || [];
-    t.assert(args.length >= 5 && args[2] === 'Puffy Jacket' && args[4] === 'clothing',
-      'tuner args carry the item name + clothing section');
+    t.assert(overlay.hidden === false,
+      'swap tap opens the in-widget swap drawer (got hidden=' + overlay.hidden + ')');
 
     // Edit → globalShowEditGearModal with the item payload.
     const editCalls = [];

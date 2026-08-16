@@ -210,7 +210,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearClosetWidget(slot);
     t.assert(slot._innerHTML.includes('6 items'), 'item count shows 6 with populated data');
-    t.assert(slot._innerHTML.includes('2.9 kg') || slot._innerHTML.includes('2855 g'), 'total weight displayed');
+    // Tight unit format (user request): the unit sits directly against the
+    // amount — '2.9kg' / '2855g', never '2.9 kg'.
+    t.assert(slot._innerHTML.includes('2.9kg') || slot._innerHTML.includes('2855g'), 'total weight displayed');
+    t.assert(!slot._innerHTML.includes('2855 g') && !slot._innerHTML.includes('2.9 kg'),
+      'weight unit is not separated by a space');
     t.assert(slot._innerHTML.includes('Pack') && slot._innerHTML.includes('Shelter'), 'category chips rendered');
     t.assert(slot._innerHTML.includes('Weight breakdown'), 'weight distribution section rendered');
   });

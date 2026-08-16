@@ -1741,28 +1741,6 @@
     };
   }
 
-  // Open the LogicTuner swap dialog for a packed item (user request: the
-  // popover 🔄 Swap opens the logic tuner — the richest picker, with a
-  // searchable library table + temp badges). Phase 18.3 iframe-aware
-  // opener lookup, mirroring gearDialogs.globalOpenSwapDialog. Returns true
-  // when the tuner opened; callers fall back to the in-widget swap drawer.
-  function _openTunerSwap(item, ev) {
-    var w = (typeof window !== 'undefined') ? window : null;
-    if (!w) return false;
-    var tunerFn = null;
-    try {
-      if (w !== w.parent && w.parent && typeof w.parent.globalOpenSwapDialog === 'function') tunerFn = w.parent.globalOpenSwapDialog;
-      else if (typeof w.globalOpenSwapDialog === 'function') tunerFn = w.globalOpenSwapDialog;
-      if (!tunerFn && w.top && typeof w.top.globalOpenSwapDialog === 'function') tunerFn = w.top.globalOpenSwapDialog;
-    } catch (_) {}
-    if (typeof tunerFn !== 'function') return false;
-    try {
-      var lyr = _layer(item);
-      tunerFn(lyr.cls, lyr.cls, (item.name || item.item || item._name || ''), {}, 'clothing', ev);
-      return true;
-    } catch (_) { return false; }
-  }
-
   function _refreshSideWidgets() {
     try {
       var wSlot = document.getElementById('at-side-weight-content');
@@ -2516,7 +2494,7 @@
               '</button>' +
               '<button type="button" class="gp-strategy-action" data-gp-action="open-gear-optimizer">' +
                 '<span class="s-ico">&#9881;&#65039;</span>' +
-                '<div class="s-txt"><strong>Gear Optimizer</strong><span class="s-desc">Open gear logic tuner</span></div>' +
+                '<div class="s-txt"><strong>Gear Optimizer</strong><span class="s-desc">Open the full gear matrix</span></div>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -2968,6 +2946,20 @@
         return;
       }
 
+      // Strategy menu "Gear Optimizer" row: open the matrix full panel.
+      var optLink = e.target.closest('[data-gp-action="open-gear-optimizer"]');
+      if (optLink) {
+        if (typeof window !== 'undefined') {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            try { window.globalRightInspector.mountPanel('gear-optimizer'); return; } catch (_) {}
+          }
+          if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel('gear-optimizer'); return; } catch (_) {}
+          }
+        }
+        return;
+      }
+
       // Open gear closet link in pin row
       var pinLink = e.target.closest('[data-gp-action="open-gear-closet"]');
       if (pinLink) {
@@ -3066,15 +3058,13 @@
         return;
       }
 
-      // Swap item (detail-popover button): open the LogicTuner swap dialog
-      // (user request — the richest picker: searchable library table + temp
-      // badges). Falls back to the in-widget swap drawer when the tuner
-      // opener isn't loaded in the current context.
+      // Swap item (detail-popover button): the rules-based LogicTuner is
+      // retired (Gear Optimizer is now a matrix derived from the Gear Closet),
+      // so swap always uses the in-widget swap drawer with closet alternatives.
       var swapBtn = e.target.closest('[data-gp-swap]');
       if (swapBtn) {
         var swName = swapBtn.getAttribute('data-gp-swap');
         var swItem = swName ? _findFilteredItem(swName, filtered) : null;
-        if (swItem && _openTunerSwap(swItem, e)) return;
         if (swItem) _openSwapDrawer(slotEl, swItem, filtered, wxCtx);
         return;
       }

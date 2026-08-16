@@ -374,9 +374,9 @@ export function globalOpenGcDrawer(rowEl) {
   if (gcdBrand) gcdBrand.textContent = brand || 'No Brand';
   if (gcdWeight) {
     if (weightUnit === 'oz') {
-      gcdWeight.textContent = (weight * 0.035274).toFixed(1) + ' oz';
+      gcdWeight.textContent = (weight * 0.035274).toFixed(1) + 'oz';
     } else {
-      gcdWeight.textContent = weight + ' g';
+      gcdWeight.textContent = weight + 'g';
     }
   }
   if (gcdCat) gcdCat.textContent = category || 'Other';

@@ -610,9 +610,9 @@ export function globalSetWeightUnit(unit) {
     if (badge) {
       if (unit === 'oz') {
         const weightOz = (weightG * 0.035274).toFixed(1);
-        badge.textContent = weightOz + ' oz';
+        badge.textContent = weightOz + 'oz';
       } else {
-        badge.textContent = weightG + ' g';
+        badge.textContent = weightG + 'g';
       }
     }
 
@@ -662,12 +662,12 @@ export function globalSetWeightUnit(unit) {
       if (totalOz >= 16) {
         return (totalOz / 16).toFixed(2) + ' lb';
       }
-      return totalOz.toFixed(1) + ' oz';
+      return totalOz.toFixed(1) + 'oz';
     } else {
       if (wG >= 1000) {
-        return (wG / 1000).toFixed(2) + ' kg';
+        return (wG / 1000).toFixed(2) + 'kg';
       }
-      return wG + ' g';
+      return wG + 'g';
     }
   }
 

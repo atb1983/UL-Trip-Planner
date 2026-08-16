@@ -2246,6 +2246,43 @@ async function runTests() {
       'helper reachable from the loaded panel module');
   });
 
+  // ─── GearClosetPanel single-delete keeps the full panel open ─────────
+  // Regression (user request): after deleting an item the Gear Closet full
+  // panel was closing entirely. finishDelete called
+  // globalRightInspector.close(), which tears down the WHOLE inspector
+  // (removes inspector-open + fullscreen + unmounts the sheet) — the
+  // intent was only to dismiss the deleted item's detail subpanel. It must
+  // call closeSubPanel() instead, never close().
+  await tester.group('GearClosetPanel: single-delete closes the detail subpanel but keeps the full panel open', (t) => {
+    const inspectorCalls = [];
+    let confirmOpts = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      globalRightInspector: {
+        close: function () { inspectorCalls.push('close'); },
+        closeSubPanel: function () { inspectorCalls.push('closeSubPanel'); }
+      },
+      globalShowConfirmDialogV2: function (opts) { confirmOpts = opts; }
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    gcWin.globalDeleteGearItemFromDetail(0);
+    t.assert(confirmOpts !== null, 'single delete asks for confirmation first');
+    if (confirmOpts) {
+      t.assert((confirmOpts.message || '').indexOf('Tent') !== -1, 'confirm names the item being deleted');
+      confirmOpts.onConfirm();
+    }
+
+    t.assert(inspectorCalls.indexOf('closeSubPanel') !== -1,
+      'delete dismisses the item-detail SUBPANEL (closeSubPanel)');
+    t.assert(inspectorCalls.indexOf('close') === -1,
+      'delete NEVER closes the whole inspector (close() would yank the full panel)');
+    t.assert((gcWin.cachedGearItems || []).length === 0, 'item removed from the cached library');
+  });
+
   // ─── GearClosetPanel Grid/List toggle (PR-GC view-mode) ───────────
   // The view state is driven by the ⋯ popover's Grid/Table choices, which
   // update the grid/table containers and persist to td_gc_view. The visible
@@ -2275,7 +2312,7 @@ async function runTests() {
     gcObj.mount(slotEl);
     let tableEl0 = slotEl.querySelector('#gc-view-table');
     let gridEl0 = slotEl.querySelector('#gc-view-grid');
-    t.assert(tableEl0 && tableEl0.style.display === 'block' && gridEl0 && gridEl0.style.display === 'none',
+    t.assert(tableEl0 && tableEl0.classList.contains('gc-table-shown') && gridEl0 && gridEl0.style.display === 'none',
       'mount restores persisted table view (td_gc_view=table)');
 
     const segGrid = slotEl.querySelector('.gc-view-btn--grid');
@@ -2297,14 +2334,135 @@ async function runTests() {
     t.assert(popGrid && popGrid.getAttribute('aria-checked') === 'true', 'Popover Grid choice aria-checked=true after click');
     t.assert(popList && popList.getAttribute('aria-checked') === 'false', 'Popover List choice aria-checked=false after click');
     t.assert(gridEl && gridEl.style.display === 'grid', 'Grid container shown after popover click');
-    t.assert(tableEl && tableEl.style.display === 'none', 'Table/List container hidden after popover click');
+    t.assert(tableEl && !tableEl.classList.contains('gc-table-shown'), 'Table/List container hidden after popover click');
     t.assert(lsStore['td_gc_view'] === 'grid', 'View choice persisted to td_gc_view=grid');
 
     // Click the popover List choice → table shows again, storage follows.
     if (popList) popList.dispatchEvent({ type: 'click' });
     t.assert(popList && popList.getAttribute('aria-checked') === 'true', 'Popover List choice aria-checked=true after click');
-    t.assert(tableEl && tableEl.style.display === 'block', 'Table/List container restored via popover choice');
+    t.assert(tableEl && tableEl.classList.contains('gc-table-shown'), 'Table/List container restored via popover choice');
     t.assert(lsStore['td_gc_view'] === 'table', 'View choice persisted to td_gc_view=table');
+  });
+
+  // ─── GearClosetPanel Visual view (photo-first browse) ───────────────
+  // Third view option in the ⋯ overflow (◫ Visual): big photo-first cards
+  // (fallback gradient + glyph when no photo), grid + per-category
+  // carousel sub-modes, same search/sort/chips/detail contracts as the
+  // grid/table views, persisted to td_gc_view (user request).
+  await tester.group('GearClosetPanel: ◫ Visual view — toggle, cards, carousel, search, detail', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    let captured = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        // Photo present → real image in the hero (no fallback glyph).
+        { id: '1', name: 'NeoAir Pad', weight: 410, category: 'Sleep', subcategory: ['Sleep 🛌>Pad'], imgUrl: 'https://img.example.com/pad.jpg' },
+        // No photo → category gradient + glyph fallback.
+        { id: '2', name: 'Aeon Li Tent', weight: 540, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], brand: 'Zpacks' },
+        { id: '3', name: 'Stove', weight: 25, category: 'Cook & Hydration', markedAsWeightType: 1, tags: ['cooking'] },
+      ],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { captured = { id: id, opts: opts }; }
+      }
+    });
+    const gcObj = gcWin.GearClosetPanel;
+
+    // Mount-time restore: td_gc_view=visual renders the visual container and
+    // the persisted carousel sub-mode is restored too.
+    lsStore['td_gc_view'] = 'visual';
+    lsStore['td_gc_visual_mode'] = 'carousel';
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const visEl = slotEl.querySelector('#gc-view-visual');
+    const gridEl = slotEl.querySelector('#gc-view-grid');
+    const tableEl = slotEl.querySelector('#gc-view-table');
+    const visBtn = slotEl.querySelector('.gc-ov-view-visual');
+    const gridBtn = slotEl.querySelector('.gc-ov-view-grid');
+    const tableBtn = slotEl.querySelector('.gc-ov-view-table');
+    const carSect = slotEl.querySelector('#gc-visual-carousel-sect');
+    const gridSect = slotEl.querySelector('#gc-visual-grid-sect');
+    const carBtn = slotEl.querySelector('#gc-visual-mode-carousel');
+    const gridModeBtn = slotEl.querySelector('#gc-visual-mode-grid');
+    t.assert(visEl !== null, 'visual container #gc-view-visual rendered');
+    t.assert(visBtn !== null, '◫ Visual choice rendered in the ⋯ overflow View section');
+    t.assert(visEl && visEl.hidden === false, 'mount restores persisted visual view (td_gc_view=visual)');
+    t.assert(gridEl && gridEl.style.display === 'none' && tableEl && !tableEl.classList.contains('gc-table-shown'),
+      'visual view hides the grid + table containers');
+    if (visBtn) t.assert(visBtn.getAttribute('aria-checked') === 'true', 'Visual overflow choice aria-checked=true on restore');
+    // The mock element does not parse the `hidden` attribute — but the
+    // mode-restore wiring sets the real property, so a persisted carousel
+    // sub-mode must come back shown (grid section hidden).
+    t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true,
+      'mount restores the persisted carousel sub-mode (td_gc_visual_mode=carousel)');
+
+    // Click grid → visual hides, storage follows.
+    if (gridBtn) gridBtn.dispatchEvent({ type: 'click' });
+    t.assert(visEl && visEl.hidden === true, 'switching to grid hides the visual container');
+    t.assert(lsStore['td_gc_view'] === 'grid', 'view choice persisted to td_gc_view=grid');
+    if (visBtn) visBtn.dispatchEvent({ type: 'click' });
+    t.assert(visEl && visEl.hidden === false && lsStore['td_gc_view'] === 'visual',
+      'switching back to ◫ Visual shows it + persists td_gc_view=visual');
+
+    // Cards: photo item renders the real image; photo-less renders the
+    // gradient fallback + glyph; every card carries the data-* contract.
+    // The mock parses innerHTML flat, so card contents are asserted against
+    // the rendered HTML string. Each item appears twice (grid + carousel).
+    const html = slotEl._innerHTML;
+    const cardCount = (html.match(/class="vis-card"/g) || []).length;
+    t.assert(cardCount === 6, 'visual cards rendered for every item in grid + carousel (got ' + cardCount + ')');
+    t.assert(html.indexOf('vis-photo-img') !== -1 && html.indexOf('pad.jpg') !== -1,
+      'photo item renders the real image in the card hero');
+    t.assert((html.match(/vis-photo--fallback/g) || []).length === 4 && html.indexOf('vis-fallback-emoji') !== -1,
+      'photo-less items use the gradient fallback + glyph (grid + carousel copies)');
+    t.assert(html.indexOf('data-search="neoair pad sleep') !== -1 || /data-search="[^"]*neoair[^"]*"/i.test(html),
+      'visual cards carry the data-search haystack');
+    t.assert(html.indexOf('vis-sub') !== -1 && html.indexOf('Tent') !== -1, 'card renders the subcategory');
+    t.assert(html.indexOf('vis-brand') !== -1 && html.indexOf('Zpacks') !== -1, 'card renders the brand');
+    t.assert(html.indexOf('vis-wt-chip') !== -1 && html.indexOf('540g') !== -1, 'card renders the tight weight chip');
+    t.assert(html.indexOf('vis-type-chip--base') !== -1 && html.indexOf('vis-type-chip--worn') !== -1,
+      'cards render the Base + Worn type chip variants');
+
+    // Card click → detail subpanel (same seam as grid/table). The flat mock
+    // tree lets us click any .vis-card (index 1 = the tent in the grid).
+    captured = null;
+    const visCards = slotEl.querySelectorAll('.vis-card');
+    const clickable = visCards[1] || null;
+    if (clickable) clickable.dispatchEvent({ type: 'click' });
+    t.assert(captured !== null && captured.id === 'gear-detail',
+      'visual card click opens the gear-detail subpanel');
+
+    // Carousel sub-mode: per-category sections + arrows + toggle back.
+    t.assert(slotEl.querySelectorAll('.vis-carousel-section').length >= 2,
+      'one carousel track section per category');
+    const arrows = slotEl.querySelectorAll('.carousel-arrow');
+    t.assert(arrows.length >= 4 && (arrows[0].getAttribute('data-car-track') || '') !== '',
+      'carousel arrows wired per track with data-car-track');
+    if (gridModeBtn) gridModeBtn.dispatchEvent({ type: 'click' });
+    t.assert(carSect && carSect.hidden === true && gridSect && gridSect.hidden === false,
+      'grid sub-mode toggle shows the grid + hides carousels');
+    t.assert(lsStore['td_gc_visual_mode'] === 'grid', 'visual sub-mode persisted to td_gc_visual_mode=grid');
+    if (carBtn) carBtn.dispatchEvent({ type: 'click' });
+    t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true &&
+      lsStore['td_gc_visual_mode'] === 'carousel',
+      'carousel sub-mode toggle flips back + persists');
+
+    // Search filters the visual cards too (every copy — grid + carousel).
+    const searchInput = slotEl.querySelector('#gc-panel-search');
+    if (searchInput) {
+      searchInput.value = 'cooking';
+      searchInput.dispatchEvent({ type: 'input' });
+      const hiddenVis = Array.prototype.slice.call(slotEl.querySelectorAll('.vis-card')).filter((c) => (c.style.display || '') === 'none');
+      t.assert(hiddenVis.length === 4, 'tag-only search query hides the 4 non-matching visual card copies (got ' + hiddenVis.length + ')');
+      searchInput.value = '';
+      searchInput.dispatchEvent({ type: 'input' });
+    }
   });
 
   // ─── GearClosetPanel card icon visual (image > subcategory > emoji) ──
@@ -2335,6 +2493,19 @@ async function runTests() {
       },
     });
     const html = gcWin.GearClosetPanel.getContent({});
+
+    // 0. Subcategory is shown on EVERY list surface (user request): the
+    //    grid card carries a gc-card-sub line ('▸ Tent') and the table row
+    //    shows the sub under the item name (gc-td-sub). The search haystack
+    //    includes the sub label too.
+    t.assert(html.indexOf('gc-card-sub">Tent</div>') !== -1
+      && html.indexOf('gc-card-sub">Quilt</div>') !== -1,
+      'grid cards show the subcategory line under the brand/category');
+    t.assert(html.indexOf('gc-td-sub">Tent</span>') !== -1
+      && html.indexOf('gc-td-sub">Quilt</span>') !== -1,
+      'table rows show the subcategory under the item name');
+    t.assert(/data-search="tent shelter tent"/.test(html),
+      'search haystack includes the subcategory label');
 
     // 1. Real photo → <img class="gc-card-ico-img" src=...> inside the wrap.
     //    src is single-quoted so _escUrl escapes the URL (quote-injection safe).
@@ -2388,6 +2559,16 @@ async function runTests() {
       'table rows carry the same data-search haystack');
     t.assert(html.indexOf('Search gear by name, brand, category, or tags') !== -1,
       'search placeholder advertises tags as searchable');
+    // Canonical search component (user request): the gear panel uses the
+    // same search markup as Discovery/Favourites — .search-input-canonical
+    // input + prefixed icon/clear — not its old bespoke gc-search-icon.
+    t.assert(html.indexOf('class="search-input-canonical"') !== -1
+      && html.indexOf('id="gc-panel-search"') !== -1,
+      'search input uses the canonical search-input-canonical class');
+    t.assert(html.indexOf('gc-search-ico') !== -1 && html.indexOf('gc-search-icon') === -1,
+      'search icon uses the canonical prefixed ico class (old gc-search-icon gone)');
+    t.assert(html.indexOf('id="gc-search-clear"') !== -1 && html.indexOf('aria-label="Clear search"') !== -1,
+      'search clear button uses the canonical ✕ clear with aria-label');
   });
 
   // One-time tag heal on load (user request): cached gear items that still
@@ -2459,6 +2640,12 @@ async function runTests() {
       'analytics Top Categories bar uses the category emoji (🧥), not the 📦 box');
     t.assert(!/gc-analytics-bar-label">📦 Clothing/.test(html),
       'analytics bar never falls back to the generic box for a known category');
+    // Dynamic aggregation (user request): a WORN item must still appear in
+    // Top Categories — the card previously only aggregated base-weight
+    // items, so a lone worn Clothing item showed an empty card.
+    t.assert(html.indexOf('gc-analytics-bar-label">🧥 Clothing 🧥</span><div class="gc-analytics-bar-track">') !== -1
+      && html.indexOf('gc-analytics-bar-val">150g</span>') !== -1,
+      'worn item contributes to Top Categories (dynamic, not a hardcoded empty card)');
   });
 
   // ─── GearClosetPanel item detail panel mirrors the Add Gear dialog ────
@@ -2516,7 +2703,10 @@ async function runTests() {
     t.assert(html.indexOf('sp-spec-label">Subcategory</div><div class="sp-spec-value">Tent</div>') !== -1 &&
       html.indexOf('sp-spec-label">Category<') !== -1,
       'detail shows a Subcategory spec card next to Category (sub label extracted)');
-    t.assert(html.indexOf('data-gc-detail="edit"') !== -1, 'detail keeps the Edit action wired to the shared dialog');
+    // Edit/Delete/Trip/Optimizer actions wire via data attributes (the
+    // Edit button now lives in the pinned footer, the rest in the ⋯ menu).
+    t.assert((captured.opts.footerActions || '').indexOf('data-gc-detail="edit"') !== -1,
+      'detail keeps the Edit action wired to the shared dialog');
 
     // Mockup parity (gear_item_detail_mockup.html): type badge appears ONCE
     // (the weight-hero chip), the ⋯ overflow hosts all secondary actions,
@@ -2525,17 +2715,22 @@ async function runTests() {
     const typeBadgeCount = (html.match(/🎒 Base Pack|👕 Worn|⚡ Consumable/g) || []).length;
     t.assert(typeBadgeCount === 1,
       `type badge renders exactly once (weight hero) — got ${typeBadgeCount}, expected 1`);
-    t.assert(html.indexOf('data-gc-detail-more') !== -1, 'header ⋯ overflow trigger renders');
-    // Header-meta (eyebrow + name) was removed per user request: the header
+    // ⋯ overflow trigger + menu live in the subpanel HEAD-ACTIONS slot
+    // (user request: sp-detail-more belongs in the insp-subpanel-head, left
+    // of the ✕ close button), so they're no longer in the body html.
+    const headActions = captured.opts.headerActions || '';
+    t.assert(headActions.indexOf('data-gc-detail-more') !== -1, 'header ⋯ overflow trigger renders (in head actions)');
+    t.assert(html.indexOf('data-gc-detail-more') === -1, '⋯ trigger no longer renders inside the detail body');
+    // Header-meta (eyebrow + name) was removed per user request: the head
     // holds ONLY the ⋯ overflow, and the item name lives in the hero visual
     // (mockup's icon+name hero). Category still appears once in the specs card.
     t.assert(html.indexOf('sp-detail-header-meta') === -1 && html.indexOf('sp-detail-eyebrow') === -1,
       'header-meta (eyebrow + name block) is removed from the detail header');
     t.assert(html.indexOf('sp-detail-hero-name') !== -1 && html.indexOf('>Tent</div>') !== -1,
       'item name relocated into the hero visual (sp-detail-hero-name)');
-    t.assert(html.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
-    t.assert(html.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
-    t.assert(html.indexOf('data-gc-detail="trip"') !== -1 && html.indexOf('data-gc-detail="optimizer"') !== -1,
+    t.assert(headActions.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
+    t.assert(headActions.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
+    t.assert(headActions.indexOf('data-gc-detail="trip"') !== -1 && headActions.indexOf('data-gc-detail="optimizer"') !== -1,
       'overflow menu includes Add to Current Trip + View in Optimizer');
     // View in Optimizer must open the REGISTERED panel id ('gear-optimizer')
     // — the old 'optimizer' id matched no panel, so the action silently did
@@ -2549,14 +2744,22 @@ async function runTests() {
     optWin.globalViewGearInOptimizerFromDetail(0);
     t.assert(shownPanelId === 'gear-optimizer',
       'View in Optimizer opens the registered gear-optimizer panel (got ' + shownPanelId + ')');
-    // Sticky bar: exactly two buttons (Edit ghost + Duplicate primary), no
-    // standalone Delete button and no links row.
-    t.assert(html.indexOf('sp-detail-actions') !== -1, 'sticky actions bar renders');
-    t.assert(html.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the sticky bar (lives in ⋯ menu)');
+    // Pinned footer bar: exactly two buttons (Edit ghost + Duplicate
+    // primary) via the footerActions slot, no standalone Delete button and
+    // no links row.
+    const footerActions = captured.opts.footerActions || '';
+    t.assert(footerActions.indexOf('sp-detail-actions') !== -1
+      && footerActions.indexOf('data-gc-detail="edit"') !== -1
+      && footerActions.indexOf('data-gc-detail="duplicate"') !== -1,
+      'Edit/Duplicate bar renders through the pinned footer slot');
+    t.assert(html.indexOf('sp-detail-actions') === -1, 'actions bar no longer renders inside the scrollable body');
+    t.assert(footerActions.indexOf('sp-btn--danger') === -1, 'no standalone Delete button in the footer bar (lives in ⋯ menu)');
     t.assert(html.indexOf('sp-detail-links') === -1, 'no second links row (moved into ⋯ menu)');
     t.assert(html.indexOf('sp-detail-photo-link') !== -1 && html.indexOf('data-gc-detail="image"') !== -1,
       'Photo card links to the image preview (sits right of Product Link in the 2-col grid)');
     t.assert(html.indexOf('sp-spec-label">Photo<') !== -1, 'Photo spec card renders next to Product Link');
+    t.assert(html.indexOf('sp-spec-label">Brand<') !== -1 && html.indexOf('>Big Agnes<') !== -1,
+      'branded item still renders the Brand spec card with the real brand');
 
     // Negative path: a bare item (no url/tags/specs/desc) renders NO product
     // link, NO tag chips, NO spec row and NO empty notes blocks.
@@ -2577,6 +2780,10 @@ async function runTests() {
       bare.indexOf('sp-spec-label">Best For Activity') === -1 &&
       bare.indexOf('sp-detail-photo-link') === -1,
       'bare item renders no empty product-link / photo-link / tags / spec cards');
+    // No 'Gear' placeholder brand (user request): an item without a brand
+    // renders NO Brand spec card at all — never a literal 'Gear' value.
+    t.assert(bare !== null && bare.indexOf('sp-spec-label">Brand<') === -1 && bare.indexOf('>Gear<') === -1,
+      'unbranded item shows no Brand card and no Gear placeholder');
     // Dialog parity: the Notes & Specs section ALWAYS renders (the Add
     // dialog always shows its textarea) — a bare item gets the muted
     // placeholder, and temp/activity 'any' values render as badges.
@@ -2936,21 +3143,95 @@ async function runTests() {
     const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
     t.assert(cssSrc.indexOf('.sp-detail-more-menu[hidden] { display: none; }') !== -1,
       '⋯ menu has a [hidden] display:none override so it never shows by default');
+    // Table view card treatment (user request): the container carries its
+    // own background + rounded corners, rows have a base fill + clear hover
+    // highlight, and row content is vertically centered.
+    const tableWrapRule = cssSrc.slice(cssSrc.indexOf('#gc-view-table {'), cssSrc.indexOf('#gc-view-table.gc-table-shown'));
+    t.assert(tableWrapRule.indexOf('background: rgba(15, 23, 42, 0.55)') !== -1
+      && tableWrapRule.indexOf('border-radius: 12px') !== -1
+      && tableWrapRule.indexOf('border: 1px solid rgba(255, 255, 255, 0.08)') !== -1,
+      'table container has a card background + border + rounded corners');
+    t.assert(cssSrc.indexOf('.gc-table tbody tr:nth-child(even) { background:') !== -1
+      && cssSrc.indexOf('.gc-table tbody tr:hover td {') !== -1
+      && cssSrc.indexOf('box-shadow: inset 3px 0 0') !== -1,
+      'rows have a base fill + clear hover highlight with a left accent bar');
+    t.assert(cssSrc.indexOf('vertical-align: middle;') !== -1
+      && cssSrc.indexOf('.gc-td-name') !== -1
+      && cssSrc.indexOf('align-items: center') !== -1,
+      'row cells are vertically centered');
     // Sticky actions: the bar sticks to the bottom of the scrollable subpanel
     // body with a backdrop gradient. Assert the declarations exist anywhere in
     // the rule (the rule's long comment can push them past a fixed slice).
-    const actionsRule = cssSrc.slice(cssSrc.indexOf('.sp-detail-actions {'), cssSrc.indexOf('.sp-detail-actions .sp-btn'));
-    t.assert(actionsRule.indexOf('position: sticky') !== -1 && actionsRule.indexOf('bottom: 0') !== -1,
-      'Edit/Duplicate bar is sticky at the bottom of the subpanel');
-    // True bottom pinning: the wrap fills the body (min-height:100%) and the
-    // bar uses margin-top:auto, so with SHORT content the bar still sits at
-    // the panel's bottom edge (not floating mid-panel); sticky handles LONG
-    // content. The bar also gets a real footer treatment (border-top).
-    const wrapRule = cssSrc.slice(cssSrc.indexOf('.sp-detail-wrap {'), cssSrc.indexOf('/* Visual Media Banner'));
-    t.assert(wrapRule.indexOf('min-height: 100%') !== -1,
-      'detail wrap fills the subpanel body so the action bar can pin to its bottom');
-    t.assert(actionsRule.indexOf('margin: auto -16px 0') !== -1 && actionsRule.indexOf('border-top: 1px') !== -1,
-      'action bar pins via margin-top:auto (consolidated shorthand) and renders a footer border-top');
+    const footerRule = cssSrc.slice(cssSrc.indexOf('[data-subpanel="gear-detail"] .insp-subpanel-footer'), cssSrc.indexOf('.sp-detail-actions {'));
+    t.assert(footerRule.indexOf('flex: 0 0 auto') !== -1 && footerRule.indexOf('border-top: 1px') !== -1,
+      'Edit/Duplicate bar is a pinned footer below the scrollable body');
+    t.assert(cssSrc.slice(cssSrc.indexOf('.sp-detail-actions {'), cssSrc.indexOf('.sp-detail-actions .sp-btn')).indexOf('position: sticky') === -1,
+      'no sticky positioning inside the body (the panel transform breaks it — footer slot is the pin)');
+    // ⋯ overflow lives in the INSPECTOR SUBPANEL HEAD (user request), not
+    // the detail body: _buildDetailHtml returns headerActions and the body
+    // no longer carries sp-detail-header; the head wrapper renders the
+    // actions before the ✕ close button.
+    const inspSrc = fs.readFileSync(path.join(__dirname, '..', 'shell', 'InspectorSlot.mjs'), 'utf8');
+    t.assert(src.indexOf('headerActions: headerActions') !== -1
+      && src.indexOf("headerActions: built.headerActions") !== -1,
+      'gear detail returns headerActions through the subpanel head-actions slot');
+    t.assert(inspSrc.indexOf("opts.headerActions != null ? String(opts.headerActions) : ''") !== -1
+      && inspSrc.indexOf('insp-subpanel-head-actions') !== -1,
+      'InspectorSlot renders header actions in the head, before the ✕ close');
+    t.assert(src.indexOf("var html = '<div class=\"sp-detail-wrap\">'" ) !== -1
+      && src.indexOf("+ headerHtml") === -1,
+      'sp-detail-header is no longer rendered in the detail body');
+    t.assert(src.indexOf('actionsEl.innerHTML = built.headerActions') !== -1,
+      'edit-refresh re-renders the head actions alongside the body');
+    t.assert(src.indexOf('footerActions: footerActions') !== -1
+      && src.indexOf("footerActions: built.footerActions") !== -1,
+      'gear detail returns the Edit/Duplicate bar through the footer slot');
+    t.assert(src.indexOf('footerEl.innerHTML = built.footerActions') !== -1,
+      'edit-refresh re-renders the pinned footer');
+    // True bottom pinning: the footer slot lives BELOW the scrollable body
+    // in the panel's flex column (flex:0 0 auto), so the bar can never
+    // scroll away — no sticky/margin-top tricks needed.
+    t.assert(footerRule.indexOf('padding: 12px 16px 14px') !== -1,
+      'pinned footer gets its own padding (independent of the body scroll gutter)');
+    // Head-actions CSS: the trigger is a normal flex child (no absolute
+    // anchoring hack) and the head is the menu's positioning context.
+    t.assert(cssSrc.indexOf('[data-subpanel="gear-detail"] .insp-subpanel-head {') !== -1
+      && cssSrc.indexOf('position: relative;') !== -1,
+      'gear-detail head is the overflow menu positioning context');
+    t.assert(cssSrc.indexOf('[data-subpanel="gear-detail"] .sp-detail-more-menu') !== -1
+      && cssSrc.indexOf('top: calc(100% + 4px);') !== -1,
+      'overflow menu drops below the head, right-aligned under the trigger');
+    t.assert(cssSrc.indexOf('.sp-detail-header {') === -1,
+      'orphaned .sp-detail-header rule removed');
+
+    // ── Visual view CSS (photo-first browse cards) ───────────────
+    // The photo hero fills the card (aspect-ratio 3:4), photo-less items
+    // get the gradient fallback + glyph, chips overlay the hero, and the
+    // carousel tracks snap-scroll per category.
+    t.assert(cssSrc.indexOf('#gc-view-visual[hidden] { display: none; }') !== -1,
+      'visual container is hidden by default via the [hidden] rule');
+    t.assert(cssSrc.indexOf('.vis-card {') !== -1
+      && cssSrc.indexOf('aspect-ratio: 3 / 4;') !== -1
+      && cssSrc.indexOf('flex-direction: column;') !== -1,
+      'visual cards are tall photo-first 3:4 cards');
+    t.assert(cssSrc.indexOf('.vis-photo-img') !== -1
+      && cssSrc.indexOf('object-fit: cover;') !== -1,
+      'photo hero fills the card with cover-fit images');
+    t.assert(cssSrc.indexOf('.vis-photo--fallback') !== -1
+      && cssSrc.indexOf('.vis-fallback-emoji') !== -1,
+      'photo-less cards use the gradient fallback + big glyph');
+    t.assert(cssSrc.indexOf('.vis-type-chip--worn') !== -1
+      && cssSrc.indexOf('.vis-type-chip--cons') !== -1
+      && cssSrc.indexOf('.vis-type-chip--base') !== -1,
+      'type chips have the three color variants (base/worn/cons)');
+    t.assert(cssSrc.indexOf('.vis-chip-row') !== -1
+      && cssSrc.indexOf('z-index: 2;') !== -1,
+      'type + weight chips overlay the photo hero');
+    t.assert(cssSrc.indexOf('.carousel-track') !== -1
+      && cssSrc.indexOf('scroll-snap-type: x mandatory;') !== -1
+      && cssSrc.indexOf('.carousel-arrow--prev') !== -1
+      && cssSrc.indexOf('.carousel-arrow--next') !== -1,
+      'carousel sub-mode: snap-scroll track + ‹ › arrows');
   });
 
   // ─── GearClosetPanel add-item refresh callback (2026-08) ─────────
@@ -3051,6 +3332,13 @@ async function runTests() {
     // Full view keeps its management toolbar (Add Item + ⋯ menu)
     t.assert(fullHtml.indexOf('id="gc-add-item-full"') !== -1, 'full view keeps the Add Item button');
     t.assert(fullHtml.indexOf('gc-ov-trigger') !== -1, 'full view keeps its ⋯ toolbar menu');
+
+    // Weight units sit directly against the amount (user request): '2.0kg'
+    // total, never '2.0 kg' — in the condensed hero stats row.
+    t.assert(/>2\.0kg<\/strong> total</.test(condHtml),
+      'condensed total shows 2.0kg (no space between amount and unit)');
+    t.assert(condHtml.indexOf(' g</strong>') === -1 && condHtml.indexOf(' kg</strong>') === -1,
+      'no spaced unit format anywhere in the condensed hero stats');
   });
 
   // ─── GearClosetPanel single Import Data entry point (2026-08) ─────
@@ -3721,6 +4009,202 @@ async function runTests() {
     // them) so they sit centered in the filter row at content width.
     t.assert(/\.hist-filter-btn \{[^}]*margin: ?0[^}]*width: ?auto/.test(cssSrc),
       'chip buttons neutralize the legacy button margin/width leaks (fit content, not pushed down)');
+  });
+
+  // ─── GearOptimizerPanel — Gear Matrix (closet single source of truth) ──
+  // The optimizer renders the FULL temperature × activity matrix derived
+  // LIVE from the Gear Closet. No persisted rules: every (temp × activity)
+  // combination always renders; cells show the closet items whose
+  // bestForTemp / bestForActivity match (wildcard 'any' spreads across the
+  // matching axis). Assigning gear EDITS the item's best-for fields via
+  // editGearItemServer; the matrix re-derives.
+  await tester.group('GearOptimizerPanel: Gear Matrix (closet-driven, no rules)', async (t) => {
+    const CLOSET_ITEMS = [
+      { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
+      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
+      { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
+    ];
+    const ls = (extra) => {
+      const map = Object.assign({
+        'td_gop_view': 'table',
+        'td_gop_tab': 'clothing',
+      }, extra || {});
+      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
+    };
+    const base = {
+      localStorage: ls(),
+      cachedGearItems: CLOSET_ITEMS,
+      globalShowToast() {},
+      globalShowEditGearModal() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    };
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+
+    // 1. The FULL matrix always renders — all 8 temperature groups × the 4
+    //    base activities (32 rows) even with an empty closet; every cell
+    //    shows the assign affordance; the retired rules CRUD surface is gone.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert((html.match(/gop-matrix-group/g) || []).length === 8,
+        'matrix renders all 8 temperature groups (got ' + (html.match(/gop-matrix-group/g) || []).length + ')');
+      t.assert((html.match(/gop-matrix-row/g) || []).length === 32,
+        'matrix renders 8 temps × 4 activities = 32 rows (got ' + (html.match(/gop-matrix-row/g) || []).length + ')');
+      t.assert(html.indexOf('gop-cell-empty') !== -1,
+        'empty cells render a dash placeholder (actionable, not dead)');
+      t.assert((html.match(/data-gop-assign=/g) || []).length >= 32,
+        'every row ships assign triggers (cell ＋ + row Assign)');
+      t.assert(html.indexOf('gop-sort-arr') === -1 && html.indexOf('gop-bulk-bar') === -1 && html.indexOf('gop-select-all') === -1,
+        'the retired rules CRUD surface (sort headers, bulk bar, select-all) is gone');
+    }
+
+    // 2. Closet items land in the correct cells with the correct layer:
+    //    T-Shirt (>18°C, any activity) spreads to ALL four >18°C rows as a
+    //    wildcard 'any' chip (no ✕); Puffy Jacket (0–2°C, hiking) lands in
+    //    exactly one cell, in the Static/Carry column, with a removable chip.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert((html.match(/gop-chip-item--any" data-gop-item="T-Shirt"/g) || []).length === 4,
+        'any-activity item spreads to all 4 >18°C rows (got ' + (html.match(/gop-chip-item--any" data-gop-item="T-Shirt"/g) || []).length + ')');
+      t.assert((html.match(/gop-chip-item" data-gop-item="Puffy Jacket"/g) || []).length === 1,
+        'specific item appears in exactly one cell (got ' + (html.match(/gop-chip-item" data-gop-item="Puffy Jacket"/g) || []).length + ')');
+      const pIdx = html.indexOf('gop-chip-item" data-gop-item="Puffy Jacket"');
+      t.assert(pIdx !== -1 && html.slice(Math.max(0, pIdx - 120), pIdx).indexOf('data-gop-col="static"') !== -1,
+        'Camp Layer maps to the Static/Carry column');
+      // Only non-wildcard chips ship a ✕: Puffy Jacket (1) + Long Sleeve (4).
+      t.assert((html.match(/data-gop-remove=/g) || []).length === 5,
+        'exactly the 5 non-wildcard chips have a ✕ (got ' + (html.match(/data-gop-remove=/g) || []).length + ')');
+    }
+
+    // 3. Multi-value bestForTemp/bestForActivity expand into every combo.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert((html.match(/gop-chip-item" data-gop-item="Long Sleeve"/g) || []).length === 4,
+        'Long Sleeve (2 temps × 2 activities) lands in 4 cells (got ' + (html.match(/gop-chip-item" data-gop-item="Long Sleeve"/g) || []).length + ')');
+    }
+
+    // 4. Sleep tab is isolated: sleep items derive into the bag layer,
+    //    clothing items never leak in.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_tab': 'sleep' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-chip-item--any" data-gop-item="Quilt"') !== -1,
+        'sleep matrix includes the Quilt');
+      t.assert(html.indexOf('T-Shirt') === -1 && html.indexOf('Puffy Jacket') === -1,
+        'clothing items do not leak into the sleep tab');
+      const qIdx = html.indexOf('gop-chip-item--any" data-gop-item="Quilt"');
+      t.assert(qIdx !== -1 && html.slice(Math.max(0, qIdx - 120), qIdx).indexOf('data-gop-col="bag"') !== -1,
+        'Sleep > Bag maps to the bag layer column');
+    }
+
+    // 5. Assign popover: clicking a cell ＋ opens the popover anchored to the
+    //    row key; picking "New item in your closet…" opens the Add Gear
+    //    dialog prefilled with the cell's category + temp/activity.
+    {
+      const captured = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        globalShowAddGearModalWithPrefilledItem: (prefill) => { captured.push(prefill); },
+      }));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const add = slot.querySelector('[data-gop-assign="range0_2|hiking"]');
+      t.assert(add !== null, 'cell ＋ carries the row key (data-gop-assign)');
+      add.dispatchEvent(evt('click', { target: add }));
+      const pop = slot.querySelector('#gop-assign-pop');
+      t.assert(pop && pop.getAttribute('data-gop-row') === 'range0_2|hiking',
+        'popover stores the exact row key for the item handlers');
+      const newBtn = slot.querySelector('#gop-ap-new');
+      newBtn.dispatchEvent(evt('click', { target: newBtn }));
+      t.assert(captured.length === 1 && captured[0].category === 'Clothing'
+        && captured[0].bestForTemp === 'range0_2' && captured[0].bestForActivity === 'hiking',
+        'new-item flow prefills category + temp + activity from the cell (got ' + JSON.stringify(captured[0]) + ')');
+    }
+
+    // 6. Chip click opens the item in the Gear Closet editor.
+    {
+      const edited = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        globalShowEditGearModal: (item) => { edited.push(item); },
+      }));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const chip = slot.querySelector('[data-gop-item="T-Shirt"]');
+      t.assert(chip !== null, 'chips are clickable (data-gop-item)');
+      chip.dispatchEvent(evt('click', { target: chip }));
+      t.assert(edited.length === 1 && edited[0].name === 'T-Shirt',
+        'clicking a chip opens that item in the Gear Closet editor (got ' + (edited[0] && edited[0].name) + ')');
+    }
+
+    // 7. Chip ✕ removes the cell's temp+activity from the item via
+    //    editGearItemServer — the closet stays the single source of truth.
+    {
+      const calls = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        API: { rpc: (m, n, p) => { calls.push({ m, n, p }); return Promise.resolve({}); } },
+      }));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const x = slot.querySelectorAll('[data-gop-item="Puffy Jacket"]')
+        .find((el) => el.classList.contains('gop-chip-x'));
+      t.assert(x !== null, 'Puffy Jacket chip ships a ✕ remove button');
+      // The mock DOM is flat — closest can't walk to the row; simulate the
+      // browser's ancestor chain so the handler finds the row + chips bail.
+      x.closest = (sel) => {
+        if (sel === '.gop-chip-x') return x;
+        if (sel === '[data-gop-temp]') {
+          return { getAttribute: (k) => (k === 'data-gop-temp' ? 'range0_2' : (k === 'data-gop-act' ? 'hiking' : null)) };
+        }
+        return null;
+      };
+      x.dispatchEvent(evt('click', { target: x }));
+      const call = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Puffy Jacket');
+      t.assert(call !== undefined,
+        '✕ persists the removal through editGearItemServer');
+      t.assert(call && String(call.p.bestForTemp).indexOf('range0_2') === -1
+        && String(call.p.bestForActivity).indexOf('hiking') === -1,
+        'removal strips exactly this cell\'s temp + activity tokens (got temp=' + (call && call.p.bestForTemp) + ' act=' + (call && call.p.bestForActivity) + ')');
+    }
+
+    // 8. Condensed view shows the clothing/sleep counts + open-full CTA.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('sheet-condensed') !== -1 && html.indexOf('gop-open-full') !== -1,
+        'condensed view ships the open-full CTA');
+      t.assert(html.indexOf('Clothing items') !== -1 && html.indexOf('Sleep items') !== -1,
+        'condensed view reports clothing + sleep item counts');
+    }
+
+    // 9. Grid view renders combo cards with assign buttons + layer names.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_view': 'grid' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert((html.match(/gop-grid-card/g) || []).length === 32,
+        'grid view renders 32 combo cards (got ' + (html.match(/gop-grid-card/g) || []).length + ')');
+      t.assert(html.indexOf('gop-gc-assign') !== -1,
+        'grid cards ship the assign CTA');
+      t.assert(html.indexOf('Puffy Jacket') !== -1 && html.indexOf('Static/Carry') !== -1,
+        'grid cards show layer names + items');
+    }
+
+    // 10. Weather-driven highlight: rows whose range covers the forecast low
+    //     get the match treatment + the weather bar renders.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        __tdWeatherService: { getWeatherData: () => ({ current: { temp: 5, lo: 1 }, icon: '☀️', condition: 'Sunny' }) },
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-wx-bar') !== -1,
+        'weather bar renders when live forecast data is present');
+      t.assert((html.match(/gop-row-match/g) || []).length === 4,
+        'rows whose range covers the forecast low are highlighted (got ' + (html.match(/gop-row-match/g) || []).length + ')');
+      t.assert(html.indexOf('rows match') !== -1,
+        'the view reports the matching-row count');
+    }
   });
 
   const ok = tester.report();
