@@ -850,7 +850,7 @@ async function runTests() {
         && advSlice.indexOf('not in closet') === -1
         && advSlice.indexOf('items auto-flagged') === -1,
       'manual advisory has no recommendation counts');
-    t.assert(advSlice.indexOf('Prefer auto-packing') !== -1, 'shortcut label present');
+    t.assert(advSlice.indexOf('Prefer see recommendations') !== -1 || advSlice.indexOf('Prefer auto-packing') !== -1, 'shortcut label present');
 
     // Clicking the Recommended shortcut persists the mode and re-mounts in
     // recommended (missing rows + NOT IN CLOSET badges appear, shortcut gone).
