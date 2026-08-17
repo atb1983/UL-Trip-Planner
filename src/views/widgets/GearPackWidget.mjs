@@ -1594,6 +1594,16 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       }
     }
     var packed = _getPackedState();
+    var autoPackEnabled = false;
+    try {
+      autoPackEnabled = window.localStorage && window.localStorage.getItem('td_gear_autopack') === '1';
+    } catch (_) {}
+    if (autoPackEnabled) {
+      for (var apK = 0; apK < allItems.length; apK++) {
+        var apNm = allItems[apK] ? (allItems[apK].name || allItems[apK].item || '') : '';
+        if (apNm && packed[apNm] !== false) packed[apNm] = true;
+      }
+    }
 
     // Merge ghost-packed items back into the list so a recommendation packed
     // without creating it in the closet renders as a real packed row after
@@ -1846,6 +1856,12 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
                 '<div class="s-txt"><strong>Ultralight</strong><span class="s-desc">One lightest pick per layer</span></div>' +
                 '<span class="s-check">&#10003;</span>' +
               '</button>' +
+              '<div class="strategy-sep" style="height:1px; background:rgba(255,255,255,0.12); margin:6px 0;"></div>' +
+              '<button type="button" class="strategy-item' + (autoPackEnabled ? ' active' : '') + '" data-gp-autopack-toggle="1">' +
+                '<span class="s-ico">⚡</span>' +
+                '<div class="s-txt"><strong>Auto Pack</strong><span class="s-desc">Select items as packed automatically</span></div>' +
+                '<span class="s-check" style="color:' + (autoPackEnabled ? '#34d399' : '#64748b') + ';">' + (autoPackEnabled ? '✓' : '') + '</span>' +
+              '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2082,6 +2098,26 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
         var sMenu2 = slotEl.querySelector('[data-gp-strategy-menu]');
         if (sMenu2) sMenu2.hidden = true;
         _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx);
+        return;
+      }
+
+      var autoPackToggle = e.target.closest('[data-gp-autopack-toggle]');
+      if (autoPackToggle) {
+        var curAuto = false;
+        try { curAuto = window.localStorage.getItem('td_gear_autopack') === '1'; } catch (_) {}
+        var nextAuto = !curAuto;
+        try { window.localStorage.setItem('td_gear_autopack', nextAuto ? '1' : '0'); } catch (_) {}
+        var sMenuAuto = slotEl.querySelector('[data-gp-strategy-menu]');
+        if (sMenuAuto) sMenuAuto.hidden = true;
+        if (nextAuto) {
+          var packedState = _getPackedState();
+          for (var apI = 0; apI < allItems.length; apI++) {
+            var apNm = allItems[apI] ? (allItems[apI].name || allItems[apI].item || '') : '';
+            if (apNm && packedState[apNm] !== false) packedState[apNm] = true;
+          }
+          _savePackedState(packedState);
+        }
+        _softRefresh(slotEl, props);
         return;
       }
 

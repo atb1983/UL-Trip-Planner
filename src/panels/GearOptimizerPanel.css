@@ -646,6 +646,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   flex-shrink: 0; white-space: nowrap;
 }
 .gop-chip .gop-x {
+  margin-left: auto; flex-shrink: 0;
   width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 4px; color: var(--text-tertiary, #64748b); font-size: 8px; cursor: pointer;
 }
@@ -1194,11 +1195,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 @media print {
   body * { visibility: hidden !important; }
-  .pack-summary-modal-overlay, .pack-summary-modal-overlay * { visibility: visible !important; }
-  .pack-summary-modal-overlay { position: absolute !important; inset: 0 !important; background: #fff !important; }
-  .pack-summary-modal { border: none !important; box-shadow: none !important; color: #000 !important; background: #fff !important; }
+  .gop-summary-modal-overlay, .gop-summary-modal-overlay *, .gop-pack-summary-overlay, .gop-pack-summary-overlay * { visibility: visible !important; }
+  .gop-summary-modal-overlay, .gop-pack-summary-overlay { position: absolute !important; inset: 0 !important; background: #fff !important; }
+  .pack-summary-modal, .summary-modal { border: none !important; box-shadow: none !important; color: #000 !important; background: #fff !important; max-height: none !important; }
   .summary-modal-header, .summary-metrics-ribbon, .summary-cat-section, .summary-cat-head, .summary-modal-footer {
     background: #fff !important; color: #000 !important; border-color: #ccc !important;
   }
-  .summary-modal-footer, .pop-close { display: none !important; }
+  .summary-modal-body { overflow: visible !important; max-height: none !important; color: #000 !important; }
+  .summary-modal-footer, .pop-close, .gop-mcp-close { display: none !important; }
 }

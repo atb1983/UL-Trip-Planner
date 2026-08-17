@@ -168,7 +168,7 @@
       '.gp-swap-overlay button { margin-top:0; width:auto; padding:0; font-size:inherit; line-height:normal; } ' +
       '.gp-swap-overlay .gp-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; font-family:inherit; } ' +
       '.gp-swap-overlay .gp-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
-      '.gp-swap-overlay .gp-body { padding:14px 18px 16px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; } ' +
+      '.gp-swap-overlay .gp-body { padding:0 12px 12px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; } ' +
       '.gp-swap-overlay .gp-compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:stretch; gap:10px; } ' +
       '.gp-swap-overlay .gp-cc { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:9px 12px; display:flex; align-items:center; gap:10px; min-width:0; overflow:hidden; } ' +
       '.gp-swap-overlay .gp-cc.picked { border-color:rgba(16,185,129,0.55); box-shadow:0 0 0 1px rgba(16,185,129,0.25), 0 0 16px rgba(16,185,129,0.12); } ' +
