@@ -3417,88 +3417,62 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       // Forecast pills render directly (the collapsible 'Forecast Window'
       // header was removed — user request).
       '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
-      '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.05); border-radius:var(--radius-sm,8px); } ' +
-      '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.25); background:rgba(0,0,0,0.3); } ' +
-      '.gp-fc-ico { font-size:16px; line-height:1.15; filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35)); } ' +
-      // Trigger pills (user request): the LABEL is the main message (Cold /
-      // Hot / Windy / Rainy / Overnight…), the VALUE is the sublabel (the
-      // temperature, wind speed, nights…). Swapped the emphasis: label is now
-      // the bold primary, value the quiet secondary.
+      '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 5px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:10px; transition:all 0.2s ease; } ' +
+      '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
+      '.gp-fc-ico { font-size:17px; line-height:1.15; filter:drop-shadow(0 1px 3px rgba(0,0,0,0.4)); } ' +
       '.gp-fc-l { font-size:9.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-primary,#f8fafc); } ' +
-      '.gp-fc-v { font-family:ui-monospace,monospace; font-weight:700; font-size:9.5px; color:var(--text-tertiary,#94a3b8); } ' +
-      // Graded pills get their tint + value color inline (from the
-      // canonical GearKit band or the local severity tier); the inline
-      // styles intentionally beat the hover rule so graded pills keep
-      // their weather color while neutral pills keep the hover feedback.
-      // Progress bar row + a SECOND row for the action buttons (Pack
-      // Summary / Pack vs. Closet / Clear packed) — user request: the
-      // buttons get their own line below the bar instead of crowding it.
+      '.gp-fc-v { font-family:var(--font-display,Outfit,monospace); font-weight:750; font-size:9.5px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gp-progress-wrap { display:flex; align-items:center; gap:12px; margin-bottom:8px; } ' +
       '.gp-progress-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; } ' +
-      '.gp-progress-track { flex:1; height:8px; background:rgba(255,255,255,0.04); border-radius:99px; position:relative; overflow:hidden; } ' +
-      // V3 parity: fill matches the mockup's absolute-inset technique; the
-      // inline width% on the element still drives the bar (left anchored).
-      '.gp-progress-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 8px rgba(16,185,129,0.25); transition:width 0.4s cubic-bezier(0.34,1.56,0.64,1); } ' +
-      '.gp-progress-count { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; white-space:nowrap; } ' +
+      '.gp-progress-track { flex:1; height:10px; background:rgba(0,0,0,0.35); border-radius:99px; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.08); box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); } ' +
+      '.gp-progress-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 14px rgba(16,185,129,0.4); transition:width 0.4s cubic-bezier(0.34,1.56,0.64,1); } ' +
+      '.gp-progress-count { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:15px; white-space:nowrap; } ' +
       '.gp-progress-sep { color:var(--text-tertiary,#64748b); font-weight:400; } ' +
       '.gp-progress-total { color:var(--text-tertiary,#64748b); } ' +
-      '.gp-group { margin-bottom:8px; border-radius:var(--radius,12px); border:1px solid rgba(255,255,255,0.04); background:rgba(15,23,42,0.3); } ' +
-      '.gp-group:hover { border-color:rgba(255,255,255,0.08); } ' +
+      '.gp-group { margin-bottom:10px; border-radius:14px; border:1px solid rgba(255,255,255,0.07); background:rgba(15,23,42,0.45); box-shadow:0 6px 20px rgba(0,0,0,0.25); transition:border-color 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gp-group:hover { border-color:rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.35); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
-      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); border-radius:var(--radius,12px) var(--radius,12px) 0 0; cursor:pointer; user-select:none; } ' +
-      '.gp-group[data-gp-cat="Clothing"] .gp-group-h { background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(6,182,212,0.02)); border-left: 3px solid rgba(6,182,212,0.55); } ' +
-      '.gp-group[data-gp-cat="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.10), rgba(167,139,250,0.02)); border-left: 3px solid rgba(167,139,250,0.55); } ' +
-      '.gp-group[data-gp-cat="Cook"] .gp-group-h, .gp-group[data-gp-cat="Nutrition"] .gp-group-h { background: linear-gradient(135deg, rgba(244,114,182,0.10), rgba(244,114,182,0.02)); border-left: 3px solid rgba(244,114,182,0.55); } ' +
-      '.gp-group[data-gp-cat="Companion"] .gp-group-h { background: linear-gradient(135deg, rgba(52,211,153,0.10), rgba(52,211,153,0.02)); border-left: 3px solid rgba(52,211,153,0.55); } ' +
-      '.gp-group[data-gp-cat="Essentials"] .gp-group-h { background: linear-gradient(135deg, rgba(245,158,11,0.10), rgba(245,158,11,0.02)); border-left: 3px solid rgba(245,158,11,0.55); } ' +
-      '.gp-group[data-gp-cat="Other"] .gp-group-h { background: linear-gradient(135deg, rgba(148,163,184,0.10), rgba(148,163,184,0.02)); border-left: 3px solid rgba(148,163,184,0.55); } ' +
-      '.gp-group { margin-bottom:8px; border-radius:var(--radius,12px); border:1px solid rgba(255,255,255,0.04); background:rgba(15,23,42,0.3); } ' +
-      '.gp-group:hover { border-color:rgba(255,255,255,0.08); } ' +
-      '.gp-group:last-child { margin-bottom:0; } ' +
-      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.04); border-radius:var(--radius,12px) var(--radius,12px) 0 0; cursor:pointer; user-select:none; } ' +
-      '.gp-group-h:hover { background:rgba(255,255,255,0.03); } ' +
-      '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:var(--radius,12px); } ' +
-      '.gp-glabel { font-family:Outfit,sans-serif; font-weight:800; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
-      '.gp-gi { font-size:15px; } ' +
-      '.gp-gcount { font-size:8px; font-weight:700; letter-spacing:0.5px; padding:1px 6px; border-radius:99px; background:rgba(255,255,255,0.04); color:var(--text-tertiary,#64748b); } ' +
+      '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:rgba(255,255,255,0.025); border-bottom:1px solid rgba(255,255,255,0.05); border-radius:14px 14px 0 0; cursor:pointer; user-select:none; } ' +
+      '.gp-group[data-gp-cat="Clothing"] .gp-group-h { background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(6,182,212,0.02)); border-left: 3.5px solid rgba(6,182,212,0.7); } ' +
+      '.gp-group[data-gp-cat="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.12), rgba(167,139,250,0.02)); border-left: 3.5px solid rgba(167,139,250,0.7); } ' +
+      '.gp-group[data-gp-cat="Cook"] .gp-group-h, .gp-group[data-gp-cat="Nutrition"] .gp-group-h { background: linear-gradient(135deg, rgba(244,114,182,0.12), rgba(244,114,182,0.02)); border-left: 3.5px solid rgba(244,114,182,0.7); } ' +
+      '.gp-group[data-gp-cat="Companion"] .gp-group-h { background: linear-gradient(135deg, rgba(52,211,153,0.12), rgba(52,211,153,0.02)); border-left: 3.5px solid rgba(52,211,153,0.7); } ' +
+      '.gp-group[data-gp-cat="Essentials"] .gp-group-h { background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.02)); border-left: 3.5px solid rgba(245,158,11,0.7); } ' +
+      '.gp-group[data-gp-cat="Other"] .gp-group-h { background: linear-gradient(135deg, rgba(148,163,184,0.12), rgba(148,163,184,0.02)); border-left: 3.5px solid rgba(148,163,184,0.7); } ' +
+      '.gp-group-h:hover { background:rgba(255,255,255,0.04); } ' +
+      '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:14px; } ' +
+      '.gp-glabel { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
+      '.gp-gi { font-size:16px; } ' +
+      '.gp-gcount { font-size:8.5px; font-weight:800; letter-spacing:0.5px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); border:1px solid rgba(255,255,255,0.08); } ' +
       '.gp-gright { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-pack-btn { font-size:9px; font-weight:700; letter-spacing:0.3px; padding:3px 8px; border-radius:5px; background:rgba(255,255,255,0.03); color:var(--text-tertiary,#64748b); cursor:pointer; border:1px solid rgba(255,255,255,0.04); } ' +
-      '.gp-pack-btn:hover { background:rgba(16,185,129,0.10); color:var(--success,#10b981); border-color:rgba(16,185,129,0.15); } ' +
+      '.gp-pack-btn { font-size:9.5px; font-weight:750; letter-spacing:0.4px; padding:3px 9px; border-radius:6px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; } ' +
+      '.gp-pack-btn:hover { background:rgba(16,185,129,0.14); color:var(--success,#10b981); border-color:rgba(16,185,129,0.35); } ' +
       '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transition:transform 0.2s ease; display:inline-block; } ' +
       '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:4px 0; } ' +
-      // Canonical subcategory sections (user request: every subcategory is
-      // visible even when empty, so manual-mode users can add gear to any
-      // slot). Subs WITH rows render as sections (header = tiny uppercase
-      // label + count + compact ✚ that opens the create dialog prefilled).
-      // EMPTY subs collapse into ONE horizontal chip row — each chip is the
-      // "+ Add gear" affordance itself (user: "everything pushed downwards…
-      // with duplicates" — no stacked header+row per empty sub, no duplicate
-      // buttons). width/margin resets on the chips neutralize the legacy
-      // unscoped button leaks that would otherwise stretch/push them.
       '.gp-sub-sec { padding:4px 8px 2px; } ' +
       '.gp-sub-sec + .gp-sub-sec { border-top:1px dashed rgba(255,255,255,0.05); margin-top:4px; } ' +
       '.gp-sub-empty-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 10px 7px; } ' +
-      '.gp-sub-chip { font-size:9px; font-weight:700; letter-spacing:0.3px; padding:3px 9px; border-radius:99px; border:1px dashed rgba(16,185,129,0.28); background:rgba(16,185,129,0.05); color:var(--success,#10b981); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; } ' +
-      '.gp-sub-chip:hover { background:rgba(16,185,129,0.14); border-style:solid; border-color:rgba(16,185,129,0.45); } ' +
+      '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(16,185,129,0.32); background:rgba(16,185,129,0.06); color:var(--success,#10b981); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.gp-sub-chip:hover { background:rgba(16,185,129,0.16); border-style:solid; border-color:rgba(16,185,129,0.55); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      '.gp-item { display:flex; align-items:center; gap:8px; padding:7px 12px; min-height:38px; margin:1px 4px; border-radius:var(--radius-sm,8px); cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
-      '.gp-item:hover { background:rgba(6,182,212,0.04); } ' +
-      '.gp-item:active { background:rgba(6,182,212,0.06); } ' +
-      '.gp-layer-strip { width:3px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.6; align-self:center; } ' +
-      '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); overflow:hidden; } ' +
-      '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:7px; } ' +
-      '.gp-cb { order:-1; width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
-      '.gp-cb:hover { border-color:rgba(255,255,255,0.25); } ' +
-      '.gp-item.gp-checked .gp-cb { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 12px rgba(16,185,129,0.35); } ' +
+      '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
+      '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); transform:translateX(2px); } ' +
+      '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
+      '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; } ' +
+      '.gp-thumb { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
+      '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; } ' +
+      '.gp-cb { order:-1; width:20px; height:20px; border-radius:6px; border:2px solid rgba(255,255,255,0.16); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1); background:transparent; cursor:pointer; } ' +
+      '.gp-cb:hover { border-color:rgba(255,255,255,0.3); } ' +
+      '.gp-item.gp-checked .gp-cb { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 14px rgba(16,185,129,0.4); } ' +
       '.gp-cb-check { color:#fff; font-size:12px; font-weight:900; } ' +
       '.gp-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
-      '.gp-name { font-size:12px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
+      '.gp-name { font-size:12.5px; font-weight:650; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle { text-decoration:line-through; text-decoration-color:rgba(148,163,184,0.55); } ' +
-      '.gp-sub { font-size:8.5px; font-weight:600; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
+      '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       '.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; } ' +
       '.gp-layer-strip.gp-ls-bottom ~ .gp-info .gp-sub { color:#6ee7b7; } ' +
       '.gp-layer-strip.gp-ls-shoes ~ .gp-info .gp-sub { color:#fcd34d; } ' +
@@ -3512,16 +3486,9 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.gp-layer-strip.gp-ls-accessory ~ .gp-info .gp-sub { color:#7dd3fc; } ' +
       '.gp-layer-strip.gp-ls-cook ~ .gp-info .gp-sub { color:#f472b6; } ' +
       '.gp-layer-strip.gp-ls-companion ~ .gp-info .gp-sub { color:#5eead4; } ' +
-      '.gp-worn-toggle { width:56px; font-size:8px; font-weight:800; letter-spacing:0.4px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
+      '.gp-worn-toggle { width:58px; font-size:8.5px; font-weight:850; letter-spacing:0.4px; padding:3px 7px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
-      // V3 parity: the Carry state shows a red backpack — the toggle reads as
-      // "this goes in the pack" (red) vs "worn on body" (gray). Declared
-      // after the generic hover so the red treatment wins the cascade.
-      // Counts-as pill tints (user request): Carry = cyan (the weight
-      // breakdown's base-weight hue), Consumed = amber (consumables hue),
-      // Worn stays slate — the pill reads with the same palette as the
-      // Weight Breakdown card it feeds.
       '.gp-worn-toggle--carry { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.3); color:#67e8f9; } ' +
       '.gp-worn-toggle--carry:hover { background:rgba(6,182,212,0.2); border-color:rgba(6,182,212,0.5); color:#7dd3fc; } ' +
       '.gp-worn-toggle--cons { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.32); color:#fbbf24; } ' +
@@ -3529,37 +3496,35 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +
-      '.gp-weight { width:48px; font-family:ui-monospace,monospace; font-size:10px; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
+      '.gp-weight { width:48px; font-family:var(--font-display,Outfit,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
       '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:0.55; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
       '.gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } ' +
       '.gp-item .row-more:hover, .gp-item .gp-row-more:hover { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.30); } ' +
       '.gp-item.popover-open .row-more, .gp-item.popover-open .gp-row-more { opacity:1; background:rgba(6,182,212,0.16); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.4); } ' +
       '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { width:50px; } .gp-weight { width:42px; } .row-more, .gp-row-more { width:24px; height:24px; } } ' +
-      '.gp-item-must { background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.25); border-radius:var(--radius-sm,8px); } ' +
-      '.gp-item-must:hover { background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.45); } ' +
-      '.gp-item-rec { background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.25); border-radius:var(--radius-sm,8px); } ' +
-      '.gp-item-rec:hover { background:rgba(245,158,11,0.1); border-color:rgba(245,158,11,0.45); } ' +
+      '.gp-item-must { background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.3); border-radius:10px; } ' +
+      '.gp-item-must:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.55); } ' +
+      '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
+      '.gp-item-rec:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.55); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
-      '.gp-item-missing { background:rgba(168,85,247,0.06); border:1px dashed rgba(168,85,247,0.35); border-radius:var(--radius-sm,8px); } ' +
-      '.gp-item-missing:hover { background:rgba(168,85,247,0.12); border-color:rgba(168,85,247,0.55); } ' +
-      '.gp-missing-act { font-size:9px; font-weight:800; color:var(--accent,#06b6d4); padding:3px 8px; margin:0; line-height:1; border-radius:5px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; } ' +
-      '.gp-missing-act:hover { background:rgba(6,182,212,0.2); } ' +
+      '.gp-item-missing { background:rgba(168,85,247,0.07); border:1px dashed rgba(168,85,247,0.4); border-radius:10px; } ' +
+      '.gp-item-missing:hover { background:rgba(168,85,247,0.14); border-color:rgba(168,85,247,0.6); } ' +
+      '.gp-missing-act { font-size:9.5px; font-weight:850; color:var(--accent,#06b6d4); padding:3px 9px; margin:0; line-height:1; border-radius:6px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; transition:all 0.15s ease; } ' +
+      '.gp-missing-act:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
       '.gp-empty { text-align:center; padding:20px; font-size:12px; color:var(--text-tertiary); } ' +
-      '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius,12px); } ' +
-      '.gp-confirm-btn { width:100%; height:40px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 16px rgba(16,185,129,0.25); transition:all .18s ease; } ' +
-      '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
+      '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.3); border-radius:14px; } ' +
+      '.gp-confirm-btn { width:100%; height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:11px; border:1px solid rgba(16,185,129,0.55); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11.5px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 18px rgba(16,185,129,0.3); transition:all .18s ease; } ' +
+      '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 24px rgba(16,185,129,0.5); } ' +
       '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      // Nothing packed — the confirm button warns in amber (icon + tint +
-      // tooltip) but still confirms; the warning clears once packed.
-      '.gp-confirm-wrap.warn-empty { background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04)); border-color:rgba(245,158,11,0.4); } ' +
-      '.gp-confirm-wrap.warn-empty .gp-confirm-btn { border:1px solid rgba(245,158,11,0.55); background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 0 16px rgba(245,158,11,0.3); } ' +
-      '.gp-confirm-wrap.warn-empty .gp-confirm-btn:hover { box-shadow:0 0 22px rgba(245,158,11,0.45); } ' +
+      '.gp-confirm-wrap.warn-empty { background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.04)); border-color:rgba(245,158,11,0.45); } ' +
+      '.gp-confirm-wrap.warn-empty .gp-confirm-btn { border:1px solid rgba(245,158,11,0.6); background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 0 18px rgba(245,158,11,0.35); } ' +
+      '.gp-confirm-wrap.warn-empty .gp-confirm-btn:hover { box-shadow:0 0 24px rgba(245,158,11,0.5); } ' +
       '.gp-confirm-wrap.warn-empty .gp-confirm-hint { color:#f59e0b; font-weight:700; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
-      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ' +
+      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +
       // Position + open trigger for the pack's row popover. The dialog BODY
       // (dh-* / gp-badge / dla rules) is shared with the Gear Optimizer via
