@@ -252,12 +252,34 @@
       cursor: pointer;
     }
 
+    .offline-chip {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 99px;
+      padding: 2px 8px;
+      font-size: 10px !important;
+      color: #6ee7b7 !important;
+      letter-spacing: 0.3px;
+      animation: at-pulse 3s infinite ease-in-out;
+    }
+
     /* ── Row 2: Canonical Trip Summary Chips ── */
     .ha-row2 {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    @media (max-width: 640px) {
+      .ha-row2 {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .ha-row2::-webkit-scrollbar { display: none; }
+      .trip-chip { flex-shrink: 0; }
     }
     .trip-chip {
       border-radius: 999px;
@@ -543,6 +565,36 @@
       margin-top: 2px;
     }
 
+    /* Hero Warning Teaser Bar */
+    .ov-hero-warn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(245, 158, 11, 0.1));
+      border: 1.5px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      font-size: 11.5px;
+      font-weight: 750;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+      transition: all 0.2s ease;
+    }
+    .ov-hero-warn:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(245, 158, 11, 0.16));
+      border-color: #ef4444;
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.35);
+    }
+    .ov-hero-warn .warn-ic { font-size: 16px; }
+    .ov-hero-warn .warn-body { flex: 1; min-width: 0; }
+    .ov-hero-warn .warn-title { font-weight: 850; color: #fff; font-family: var(--font-display); }
+    .ov-hero-warn .warn-count { font-size: 10.5px; color: #fecaca; }
+    .ov-hero-warn .warn-count .high { color: #f87171; font-weight: 900; }
+    .ov-hero-warn .warn-count .med { color: #fde047; font-weight: 900; }
+    .ov-hero-warn .warn-arrow { color: #f87171; font-weight: 850; font-size: 11px; text-transform: uppercase; }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -579,6 +631,7 @@
         <span>⚡</span> Active Trip Flight Deck v2
       </div>
       <div class="tt-actions">
+        <button type="button" class="btn-reset" id="btn-toggle-warning" onclick="toggleWeatherWarning()" style="background:rgba(245,158,11,0.15); border-color:var(--amber); color:#fbbf24;">⚠️ Simulate Storm Warnings</button>
         <button type="button" class="btn-reset" onclick="resetDemo()">↺ Reset Progression</button>
       </div>
     </div>
@@ -604,7 +657,10 @@
 
         <div class="hh-right">
           <div class="telemetry-capsule">
-            <div class="telemetry-item">
+            <div class="telemetry-item offline-chip" id="offline-status-chip" style="display:none;">
+              <span>📶</span> <span>OFFLINE READY</span>
+            </div>
+            <div class="telemetry-item" id="telemetry-wx-item">
               <span>⛅</span> <span>18°C / 6°C</span>
             </div>
             <div class="telemetry-sep"></div>
@@ -690,7 +746,17 @@
 
       </div>
 
-      <!-- Row 3: Action Execution Footer -->
+      <!-- Hero Warning Teaser (Shown when advisories exist) -->
+      <div class="ov-hero-warn" id="at-ov-hero-warn" role="button" tabindex="0" onclick="selectStep('weather')" style="display:none;">
+        <span class="warn-ic" aria-hidden="true">🚩</span>
+        <div class="warn-body">
+          <div class="warn-title" id="warn-title">Alpine Storm & Freezing Hazard</div>
+          <div class="warn-count"><span class="high">1 HIGH</span> · <span class="med">2 MED</span> advisories detected on route</div>
+        </div>
+        <span class="warn-arrow" aria-hidden="true">Review Hazards →</span>
+      </div>
+
+      <!-- Row 4: Action Execution Footer -->
       <div class="hero-footer">
         <div class="hf-hint" id="footer-hint">
           <span>👉</span> Step 1 of 5: Review alpine weather conditions before confirming.
@@ -730,8 +796,29 @@
     let weatherConfirmed = false;
     let gearConfirmed = false;
     let tripStarted = false;
+    let trailLogged = false;
     let tripFinished = false;
     let activeStep = 'weather';
+    let hasWarnings = false;
+
+    function toggleWeatherWarning() {
+      hasWarnings = !hasWarnings;
+      const btn = document.getElementById('btn-toggle-warning');
+      if (hasWarnings) {
+        btn.textContent = '🌤️ Reset to Clear Weather';
+        btn.style.background = 'rgba(239, 68, 68, 0.2)';
+        btn.style.borderColor = '#ef4444';
+        btn.style.color = '#fca5a5';
+        showToast('🚩 Severe Alpine Storm Warnings Simulated!');
+      } else {
+        btn.textContent = '⚠️ Simulate Storm Warnings';
+        btn.style.background = 'rgba(245, 158, 11, 0.15)';
+        btn.style.borderColor = 'var(--amber)';
+        btn.style.color = '#fbbf24';
+        showToast('🌤️ Clear Weather Restored');
+      }
+      renderView();
+    }
 
     function renderView() {
       // Step Pills state
@@ -747,9 +834,9 @@
 
       if (weatherConfirmed) {
         pWeather.classList.add('done');
-        document.getElementById('state-weather').textContent = 'Verified ✓';
+        document.getElementById('state-weather').textContent = hasWarnings ? 'Reviewed ⚠️ ✓' : 'Verified ✓';
       } else {
-        document.getElementById('state-weather').textContent = 'Pending';
+        document.getElementById('state-weather').textContent = hasWarnings ? '⚠️ 3 Hazards' : 'Pending';
       }
 
       if (gearConfirmed) {
@@ -771,10 +858,34 @@
         pSummary.classList.add('done');
         document.getElementById('state-journal').textContent = '4 Entries ✓';
         document.getElementById('state-summary').textContent = 'Completed ✓';
+      } else if (trailLogged) {
+        pJournal.classList.add('done');
+        document.getElementById('state-journal').textContent = '4 Entries ✓';
+      } else {
+        document.getElementById('state-journal').textContent = tripStarted ? 'Ready to Log' : 'On Trail';
       }
 
       const activePill = document.getElementById(`step-${activeStep}`);
       if (activePill) activePill.classList.add('active');
+
+      // Warning teaser display
+      const warnTeaser = document.getElementById('at-ov-hero-warn');
+      if (warnTeaser) {
+        warnTeaser.style.display = hasWarnings ? 'flex' : 'none';
+      }
+
+      // Offline chip display during live expedition
+      const offlineChip = document.getElementById('offline-status-chip');
+      if (offlineChip) {
+        offlineChip.style.display = (tripStarted && !tripFinished) ? 'inline-flex' : 'none';
+      }
+
+      const wxTelemetryItem = document.getElementById('telemetry-wx-item');
+      if (wxTelemetryItem) {
+        wxTelemetryItem.innerHTML = hasWarnings
+          ? '<span style="color:#f87171;">⛈️</span> <span style="color:#fca5a5;">12°C / -2°C</span>'
+          : '<span>⛅</span> <span>18°C / 6°C</span>';
+      }
 
       // Status capsule & timer
       const capsule = document.getElementById('trip-status-capsule');
@@ -812,9 +923,15 @@
       ctaBtn.className = 'btn-step-action';
 
       if (!weatherConfirmed) {
-        ctaBtn.classList.add('cyan');
-        ctaLabel.textContent = 'CONFIRM WEATHER BRIEFING';
-        footerHint.innerHTML = '<span>👉</span> Step 1 of 5: Review alpine conditions & hazards before confirming weather.';
+        if (hasWarnings) {
+          ctaBtn.classList.add('amber');
+          ctaLabel.textContent = '⚠️ REVIEW 3 ADVISORIES & CONFIRM';
+          footerHint.innerHTML = '<span style="color:#f87171;">🚩 Alert:</span> 1 High / 2 Med alpine storm advisories detected. Review risks before confirming.';
+        } else {
+          ctaBtn.classList.add('cyan');
+          ctaLabel.textContent = 'CONFIRM WEATHER BRIEFING';
+          footerHint.innerHTML = '<span>👉</span> Step 1 of 5: Review alpine conditions & hazards before confirming weather.';
+        }
       } else if (!gearConfirmed) {
         ctaBtn.classList.add('emerald');
         ctaLabel.textContent = 'CONFIRM GEAR PACK (4.18 KG)';
@@ -823,10 +940,14 @@
         ctaBtn.classList.add('amber');
         ctaLabel.textContent = 'START TRIP (DEPART ON TRAIL)';
         footerHint.innerHTML = '<span>👉</span> Step 3 of 5: Weather & gear locked! Tap to deploy live GPS tracking.';
-      } else if (!tripFinished) {
+      } else if (!trailLogged) {
         ctaBtn.classList.add('purple');
+        ctaLabel.textContent = 'LOG MY TRIP IN JOURNAL';
+        footerHint.innerHTML = '<span>👉</span> Step 4 of 5: On trail! Tap to log daily notes, photo moments, and trail conditions.';
+      } else if (!tripFinished) {
+        ctaBtn.classList.add('emerald');
         ctaLabel.textContent = 'FINISH TRIP & VIEW SUMMARY';
-        footerHint.innerHTML = '<span>👉</span> Trip Live: Milestone Dusy Basin reached. Tap when expedition is complete.';
+        footerHint.innerHTML = '<span>👉</span> Step 5 of 5: Trail logged. Tap to finalize expedition and generate mission debrief.';
       } else {
         ctaBtn.classList.add('emerald');
         ctaLabel.textContent = 'EXPEDITION COMPLETED ✓';
@@ -843,15 +964,35 @@
       const inspGrid = document.getElementById('insp-grid');
 
       if (activeStep === 'weather') {
-        inspTitle.innerHTML = '<span>🌤️</span> Step 1: Weather Telemetry & Alpine Forecast Briefing';
-        inspBadge.textContent = weatherConfirmed ? 'Weather Confirmed ✓' : 'Verification Required';
-        inspGrid.innerHTML = `
-          <div class="insp-box"><div class="lbl">Daytime Temperature</div><div class="val">18°C</div><div class="sub">Clear Sky · UV 8</div></div>
-          <div class="insp-box"><div class="lbl">Nighttime Low</div><div class="val">6°C</div><div class="sub">Near Frost Advisory</div></div>
-          <div class="insp-box"><div class="lbl">Wind Vector</div><div class="val">14 km/h W</div><div class="sub">Gusts to 28 km/h</div></div>
-          <div class="insp-box"><div class="lbl">Precipitation Chance</div><div class="val">10%</div><div class="sub">Zero Rain Expected</div></div>
-        `;
+        if (hasWarnings) {
+          inspTitle.innerHTML = '<span style="color:#ef4444;">🚩</span> Step 1: Active Severe Alpine Hazards & Advisories';
+          inspBadge.textContent = '1 HIGH · 2 MED Hazards';
+          inspBadge.style.background = 'rgba(239,68,68,0.2)';
+          inspBadge.style.borderColor = '#ef4444';
+          inspBadge.style.color = '#fca5a5';
+          inspGrid.innerHTML = `
+            <div class="insp-box" style="border-color:rgba(239,68,68,0.4);"><div class="lbl" style="color:#f87171;">🚩 Freezing Overnight</div><div class="val">-2°C</div><div class="sub" style="color:#f87171;">High hypothermia risk at pass</div></div>
+            <div class="insp-box" style="border-color:rgba(245,158,11,0.4);"><div class="lbl" style="color:#fbbf24;">⚠️ Alpine Wind Gusts</div><div class="val">55 km/h</div><div class="sub" style="color:#fbbf24;">Gale force exposed ridgeline</div></div>
+            <div class="insp-box" style="border-color:rgba(245,158,11,0.4);"><div class="lbl" style="color:#fbbf24;">⚠️ Afternoon Storm</div><div class="val">65% Lightning</div><div class="sub" style="color:#fbbf24;">Clear summit before 13:00</div></div>
+            <div class="insp-box"><div class="lbl">Precipitation Chance</div><div class="val">80% Snow/Sleet</div><div class="sub" style="color:#38bdf8;">Requires hard-shell gear</div></div>
+          `;
+        } else {
+          inspTitle.innerHTML = '<span>🌤️</span> Step 1: Weather Telemetry & Alpine Forecast Briefing';
+          inspBadge.textContent = weatherConfirmed ? 'Weather Confirmed ✓' : 'Verification Required';
+          inspBadge.style.background = 'rgba(6,182,212,0.15)';
+          inspBadge.style.borderColor = 'var(--cyan)';
+          inspBadge.style.color = '#38bdf8';
+          inspGrid.innerHTML = `
+            <div class="insp-box"><div class="lbl">Daytime Temperature</div><div class="val">18°C</div><div class="sub">Clear Sky · UV 8</div></div>
+            <div class="insp-box"><div class="lbl">Nighttime Low</div><div class="val">6°C</div><div class="sub">Near Frost Advisory</div></div>
+            <div class="insp-box"><div class="lbl">Wind Vector</div><div class="val">14 km/h W</div><div class="sub">Gusts to 28 km/h</div></div>
+            <div class="insp-box"><div class="lbl">Precipitation Chance</div><div class="val">10%</div><div class="sub">Zero Rain Expected</div></div>
+          `;
+        }
       } else if (activeStep === 'gear') {
+        inspBadge.style.background = 'rgba(6,182,212,0.15)';
+        inspBadge.style.borderColor = 'var(--cyan)';
+        inspBadge.style.color = '#38bdf8';
         inspTitle.innerHTML = '<span>🎒</span> Step 2: Gear Pack & Base Weight Audit';
         inspBadge.textContent = gearConfirmed ? 'Pack Confirmed ✓' : '28/28 Items Checked';
         inspGrid.innerHTML = `
@@ -861,6 +1002,9 @@
           <div class="insp-box"><div class="lbl">Total Skin-Out Weight</div><div class="val">8.23 kg</div><div class="sub">Ultralight Mobility Dialed</div></div>
         `;
       } else if (activeStep === 'depart') {
+        inspBadge.style.background = 'rgba(6,182,212,0.15)';
+        inspBadge.style.borderColor = 'var(--cyan)';
+        inspBadge.style.color = '#38bdf8';
         inspTitle.innerHTML = '<span>🧭</span> Step 3: Trail Departure & Live GPS Telemetry';
         inspBadge.textContent = tripStarted ? 'Live Tracking Active' : 'Ready to Deploy';
         inspGrid.innerHTML = `
@@ -870,22 +1014,28 @@
           <div class="insp-box"><div class="lbl">Next Campsite</div><div class="val">Dusy Basin</div><div class="sub">ETA: 17:45 today</div></div>
         `;
       } else if (activeStep === 'journal') {
+        inspBadge.style.background = 'rgba(6,182,212,0.15)';
+        inspBadge.style.borderColor = 'var(--cyan)';
+        inspBadge.style.color = '#38bdf8';
         inspTitle.innerHTML = '<span>📓</span> Step 4: Expedition Field Journal & Checkpoints';
-        inspBadge.textContent = '4 Geotagged Notes';
+        inspBadge.textContent = trailLogged ? 'Journal Synced ✓' : 'Live Logging Active';
         inspGrid.innerHTML = `
-          <div class="insp-box"><div class="lbl">Last Waypoint</div><div class="val">Pinchot Pass</div><div class="sub">"Clear winds, fast ascent"</div></div>
-          <div class="insp-box"><div class="lbl">Photos Captured</div><div class="val">6 HD Photos</div><div class="sub">Geotagged & Saved</div></div>
-          <div class="insp-box"><div class="lbl">Water Status</div><div class="val">Flowing High</div><div class="sub">Dusy creek reliable</div></div>
-          <div class="insp-box"><div class="lbl">Trail Condition</div><div class="val">Dry / Rocky</div><div class="sub">Zero snow cover</div></div>
+          <div class="insp-box"><div class="lbl">Day 1 Note</div><div class="val">Pinchot Pass</div><div class="sub">"Clear winds, fast ascent, 3.8 km/h pace"</div></div>
+          <div class="insp-box"><div class="lbl">Geotagged Moments</div><div class="val">6 HD Photos</div><div class="sub">Dusy Lake reflection, Sunset peak</div></div>
+          <div class="insp-box"><div class="lbl">Water Reliability</div><div class="val">Flowing High</div><div class="sub">Dusy creek reliable at mile 12</div></div>
+          <div class="insp-box"><div class="lbl">Trail Hazards</div><div class="val">Dry / Clear</div><div class="sub">Zero snowpack, stable scree</div></div>
         `;
       } else if (activeStep === 'summary') {
+        inspBadge.style.background = 'rgba(6,182,212,0.15)';
+        inspBadge.style.borderColor = 'var(--cyan)';
+        inspBadge.style.color = '#38bdf8';
         inspTitle.innerHTML = '<span>📊</span> Step 5: Expedition Debrief & Readiness Score';
         inspBadge.textContent = 'Mission Score: 94 / 100';
         inspGrid.innerHTML = `
-          <div class="insp-box"><div class="lbl">Gear Efficiency</div><div class="val">98%</div><div class="sub">Zero unneeded gear</div></div>
-          <div class="insp-box"><div class="lbl">Pacing Score</div><div class="val">95%</div><div class="sub">Maintained 3.8 km/h</div></div>
-          <div class="insp-box"><div class="lbl">Hydration Discipline</div><div class="val">92%</div><div class="sub">2.4L/day optimal</div></div>
-          <div class="insp-box"><div class="lbl">Overall Readiness</div><div class="val">94%</div><div class="sub">DIALED Expedition</div></div>
+          <div class="insp-box"><div class="lbl">Gear Efficiency</div><div class="val">98%</div><div class="sub">Zero unneeded gear carried</div></div>
+          <div class="insp-box"><div class="lbl">Pacing Adherence</div><div class="val">95%</div><div class="sub">Maintained 3.8 km/h target</div></div>
+          <div class="insp-box"><div class="lbl">Hydration Discipline</div><div class="val">92%</div><div class="sub">2.4L/day optimal balance</div></div>
+          <div class="insp-box"><div class="lbl">Overall Readiness</div><div class="val">94%</div><div class="sub">DIALED Expedition Rating</div></div>
         `;
       }
     }
@@ -908,6 +1058,10 @@
         tripStarted = true;
         activeStep = 'depart';
         showToast('🧭 Trip Deployed! Live GPS Tracking Started.');
+      } else if (!trailLogged) {
+        trailLogged = true;
+        activeStep = 'journal';
+        showToast('📓 Logged into Journal! Field notes & waypoints recorded.');
       } else if (!tripFinished) {
         tripFinished = true;
         activeStep = 'summary';
@@ -922,6 +1076,7 @@
       weatherConfirmed = false;
       gearConfirmed = false;
       tripStarted = false;
+      trailLogged = false;
       tripFinished = false;
       activeStep = 'weather';
       renderView();

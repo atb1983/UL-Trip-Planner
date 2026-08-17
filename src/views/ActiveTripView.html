@@ -4942,6 +4942,17 @@
     flex-shrink: 0;
     box-shadow: 0 0 16px rgba(6,182,212,0.2);
   }
+  .ha-title-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .ha-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .ha-title {
     font-family: 'Sora', sans-serif;
     font-weight: 850;
@@ -4956,6 +4967,47 @@
     text-overflow: ellipsis;
   }
   .ha-spacer { flex: 1; min-width: 6px; }
+
+  .ha-telemetry-capsule {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 4px 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
+  }
+  .ha-telemetry-capsule:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-1px);
+  }
+  .ha-telemetry-sep {
+    width: 1px;
+    height: 22px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+  }
+  .ha-telemetry-capsule .ha-wx {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .ha-telemetry-capsule .ha-timer-stack {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .ha-telemetry-capsule:hover .ha-wx {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    transform: none;
+  }
 
   /* Hero weather block — mockup .trip-weather port: condition icon +
      hi/lo temps + one-line summary + warning chips. It is the tallest
@@ -5033,6 +5085,17 @@
     gap: 6px;
     margin-bottom: 10px;
     flex-wrap: wrap;
+  }
+  @media (max-width: 640px) {
+    .ha-row2 {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .ha-row2::-webkit-scrollbar { display: none; }
+    .ha-row2 .trip-chip { flex-shrink: 0; }
   }
   /* Hero row-2 is the CANONICAL trip-summary chip row (user request): the
      five chips (location · activity · crew · start · duration) + the three

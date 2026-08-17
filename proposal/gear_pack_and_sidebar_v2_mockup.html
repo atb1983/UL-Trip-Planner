@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gear Pack & Sidebar Widgets v2 — Refined Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #070b14;
+      --bg-gradient: radial-gradient(at 12% 10%, rgba(6, 182, 212, 0.12) 0px, transparent 40%),
+                     radial-gradient(at 88% 18%, rgba(16, 185, 129, 0.10) 0px, transparent 40%),
+                     radial-gradient(at 50% 95%, rgba(139, 92, 246, 0.08) 0px, transparent 50%),
+                     #070b14;
+      
+      --surface-base: #0b1120;
+      --surface-card: rgba(15, 23, 42, 0.75);
+      --surface-card-hover: rgba(22, 33, 60, 0.85);
+      --surface-elevated: rgba(30, 41, 59, 0.85);
+      --surface-glass: rgba(15, 23, 42, 0.65);
+      --surface-input: rgba(6, 11, 24, 0.85);
+
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-medium: rgba(255, 255, 255, 0.14);
+      --border-bright: rgba(255, 255, 255, 0.24);
+      --border-accent: rgba(6, 182, 212, 0.4);
+
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.12);
+      --cyan-glow: rgba(6, 182, 212, 0.35);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.12);
+      --emerald-glow: rgba(16, 185, 129, 0.35);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.12);
+      --amber-glow: rgba(245, 158, 11, 0.35);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.12);
+      --purple-glow: rgba(168, 85, 247, 0.35);
+      --rose: #f43f5e;
+      --blue: #3b82f6;
+
+      --activity-hiking: #10b981;
+      --activity-alpine: #06b6d4;
+      --activity-ski: #a855f7;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --text-dim: #475569;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+      --radius-full: 9999px;
+
+      --font-display: 'Outfit', sans-serif;
+      --font-sans: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-gradient);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 80px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── Main Workspace Grid (70% GearPack, 30% Sidebars) ── */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 22px;
+      width: 100%;
+      max-width: 1440px;
+      align-items: start;
+    }
+
+    @media (max-width: 1140px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       LEFT: GEAR PACK WIDGET V2 (HERO CARD)
+       ══════════════════════════════════════════════════════════════ */
+    .gearpack-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      backdrop-filter: blur(24px);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .gearpack-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #06b6d4, #10b981, #8b5cf6);
+      opacity: 0.8;
+    }
+
+    /* ── Top Header with Activity Tints & Gear Strategies ── */
+    .gp-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .gp-title-area {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .gp-avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.15));
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 4px 15px rgba(6, 182, 212, 0.2);
+    }
+    .gp-title-text h2 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 850;
+      letter-spacing: -0.3px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    
+    /* Canonical Activity Tint Badges */
+    .activity-badge {
+      font-size: 11px;
+      font-weight: 800;
+      font-family: var(--font-sans);
+      padding: 3px 9px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .activity-badge.alpine {
+      background: rgba(6, 182, 212, 0.18);
+      color: var(--cyan);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+    }
+    .activity-badge.sub-activity {
+      background: rgba(168, 85, 247, 0.15);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+    .gp-subtitle {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .profile-chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      transition: all 0.2s ease;
+    }
+    .profile-chip.active-temp {
+      background: rgba(6, 182, 212, 0.12);
+      border-color: rgba(6, 182, 212, 0.3);
+      color: #38bdf8;
+    }
+    .profile-chip.active-wind {
+      background: rgba(168, 85, 247, 0.12);
+      border-color: rgba(168, 85, 247, 0.3);
+      color: #c084fc;
+    }
+    .profile-chip.active-rain {
+      background: rgba(14, 165, 233, 0.14);
+      border-color: rgba(14, 165, 233, 0.35);
+      color: #7dd3fc;
+    }
+
+    /* ── Gear Strategy Segmented Control (MANUAL, RECOMMENDED, ULTRALIGHT) ── */
+    .strategy-control-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+    .strategy-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+    }
+    .strategy-segment {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .strat-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .strat-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .strat-btn.active {
+      background: var(--surface-elevated);
+      color: var(--cyan);
+      border: 1px solid var(--border-accent);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+    .strat-btn.active.ultralight {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.5);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+    }
+
+    /* ── Weather Dynamic Context Banner ── */
+    .weather-sync-banner {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(15, 23, 42, 0.6));
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: var(--radius-lg);
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ws-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .ws-condition {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ws-wx-icon { font-size: 22px; }
+    .ws-temp {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .ws-subtext {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ws-toggles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wx-chip {
+      font-size: 10.5px;
+      font-weight: 750;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .wx-chip:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .wx-chip.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.3);
+    }
+    .wx-chip.freeze.active {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: #60a5fa;
+      color: #93c5fd;
+    }
+    .wx-chip.rain.active {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    /* ── HIGH-PRIORITY SEARCH & QUICK-ADD COMMAND BAR ── */
+    .gp-primary-search-box {
+      background: rgba(6, 11, 24, 0.9);
+      border: 1.5px solid var(--border-medium);
+      border-radius: var(--radius-lg);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .gp-primary-search-box:focus-within {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.35);
+    }
+    .search-icon-big {
+      font-size: 18px;
+      color: var(--cyan);
+    }
+    .search-input-main {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 13.5px;
+      font-family: var(--font-sans);
+      font-weight: 600;
+    }
+    .search-input-main:focus { outline: none; }
+    .search-input-main::placeholder { color: var(--text-muted); font-weight: 500; }
+    
+    .quick-add-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .qa-cat-select {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .qa-cat-select:focus { outline: none; border-color: var(--cyan); color: #fff; }
+    .qa-wt-input-main {
+      width: 75px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      padding: 5px 8px;
+      text-align: center;
+    }
+    .qa-wt-input-main:focus { outline: none; border-color: var(--cyan); }
+    .btn-add-primary {
+      background: linear-gradient(135deg, #06b6d4, #0891b2);
+      border: none;
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      font-family: var(--font-sans);
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.3);
+    }
+    .btn-add-primary:hover {
+      background: linear-gradient(135deg, #22d3ee, #06b6d4);
+      transform: translateY(-1px);
+    }
+
+    /* ── Weight Optimizer Callout (Top Positioned, Strategy Aware) ── */
+    .weight-optimizer-strip {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(6, 182, 212, 0.08));
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      animation: fadeIn 0.25s ease;
+    }
+    .opt-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .opt-icon { font-size: 22px; }
+    .opt-title { font-size: 12.5px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .opt-desc { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
+    .opt-action-btn {
+      background: rgba(168, 85, 247, 0.25);
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      color: #e9d5ff;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .opt-action-btn:hover {
+      background: var(--purple);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
+    }
+
+    /* ── Category Filter Tabs ── */
+    .gp-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .gp-category-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 3px;
+      overflow-x: auto;
+    }
+    .cat-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-sans);
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .cat-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    .cat-tab.active {
+      background: var(--surface-elevated);
+      color: #fff;
+      border: 1px solid var(--border-medium);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    .cat-tab .tab-count {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      opacity: 0.7;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* ── Category Groups & Item Rows ── */
+    .gp-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .cat-group {
+      background: rgba(11, 17, 32, 0.5);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .cat-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+    }
+    .cat-group-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cat-group-icon {
+      font-size: 16px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cat-group-name {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .cat-group-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .cat-group-wt {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .cat-chevron {
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+    }
+    .cat-group.collapsed .cat-chevron { transform: rotate(-90deg); }
+    .cat-group.collapsed .cat-items-list { display: none; }
+
+    .cat-items-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Item Row with High-Res Image / Thumbnails ── */
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: rgba(255, 255, 255, 0.035); }
+    .item-row.packed { background: rgba(16, 185, 129, 0.03); }
+    .item-row.worn-mode { background: rgba(168, 85, 247, 0.04); }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Checkbox */
+    .custom-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 2px solid var(--border-medium);
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
+    }
+    .custom-check:hover {
+      border-color: var(--cyan);
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+      transform: scale(1.05);
+    }
+    .item-row.packed .custom-check {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
+    }
+    .custom-check svg {
+      width: 13px;
+      height: 13px;
+      stroke: #fff;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: all 0.15s ease;
+    }
+    .item-row.packed .custom-check svg { opacity: 1; transform: scale(1); }
+
+    /* Gear Item Image / Thumbnail */
+    .item-thumb-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .item-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .item-thumb-emoji {
+      font-size: 20px;
+    }
+
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .item-title-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .item-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Badges */
+    .badge-must {
+      font-size: 9.5px;
+      font-weight: 850;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #f87171;
+    }
+    .badge-auto {
+      font-size: 9.5px;
+      font-weight: 850;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(6, 182, 212, 0.2);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: #38bdf8;
+    }
+
+    /* Right Controls */
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .item-weight-pill {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .item-weight-pill:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-color: var(--border-medium);
+    }
+    .worn-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .worn-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .worn-btn.active {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: var(--purple);
+      color: var(--purple);
+    }
+    .swap-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .swap-btn:hover {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .item-menu-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .item-menu-btn:hover { color: #fff; }
+
+
+    /* ══════════════════════════════════════════════════════════════
+       RIGHT SIDEBAR: V2 INSPECTOR & METRICS CARDS
+       ══════════════════════════════════════════════════════════════ */
+    .sidebar-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .side-widget {
+      background: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      backdrop-filter: blur(24px);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sw-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sw-title-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sw-icon { font-size: 18px; color: var(--cyan); }
+    .sw-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    /* ── Progress Bar & Pack/Unpack All in Weight Breakdown ── */
+    .pack-progress-card {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pp-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pp-status-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pp-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-pack-toggle {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-pack-toggle:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    
+    .pp-bar-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .pp-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #06b6d4, #10b981);
+      transition: width 0.3s ease;
+    }
+
+    /* Base Pack Weight Hero Display */
+    .bpw-hero-display {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+    .bpw-dialed-flag {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 9.5px;
+      font-weight: 850;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--emerald);
+    }
+    .bpw-num-group { display: flex; flex-direction: column; }
+    .bpw-label {
+      font-size: 10.5px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-secondary);
+    }
+    .bpw-value {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 850;
+      color: #fff;
+      line-height: 1.1;
+      margin-top: 2px;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .bpw-unit { font-size: 14px; font-weight: 600; color: var(--cyan); }
+    .bpw-target-note {
+      font-size: 11px;
+      color: var(--emerald);
+      margin-top: 4px;
+    }
+
+    /* Weight Sub-bars */
+    .weight-bars-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wbar-row { display: flex; flex-direction: column; gap: 4px; }
+    .wbar-label-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .wbar-type { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+    .wbar-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .wbar-dot.base { background: var(--cyan); }
+    .wbar-dot.worn { background: var(--purple); }
+    .wbar-dot.consumable { background: var(--amber); }
+    .wbar-val { font-family: var(--font-mono); font-weight: 700; color: #fff; }
+    .wbar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .wbar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+    .wbar-fill.base { background: linear-gradient(90deg, #06b6d4, #0891b2); }
+    .wbar-fill.worn { background: linear-gradient(90deg, #a855f7, #9333ea); }
+    .wbar-fill.consumable { background: linear-gradient(90deg, #f59e0b, #d97706); }
+
+    /* ── MAIN CTA: CONFIRM GEAR SELECTION (DYNAMIC GREEN/ORANGE STATE) ── */
+    .confirm-gear-section {
+      margin-top: 6px;
+    }
+    .btn-confirm-gear {
+      width: 100%;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 850;
+      letter-spacing: 0.3px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+    .btn-confirm-gear.dialed {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
+    }
+    .btn-confirm-gear.dialed:hover {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(16, 185, 129, 0.5);
+    }
+    .btn-confirm-gear.warning {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4);
+    }
+    .btn-confirm-gear.warning:hover {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      transform: translateY(-2px);
+    }
+
+    /* ── SIDE WIDGET 2: CATEGORY DISTRIBUTION ── */
+    .multi-seg-bar {
+      height: 10px;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .seg-slice { height: 100%; transition: width 0.3s ease; }
+    .seg-shelter { background: #06b6d4; }
+    .seg-sleep { background: #3b82f6; }
+    .seg-clothing { background: #8b5cf6; }
+    .seg-cooking { background: #f59e0b; }
+    .seg-essentials { background: #10b981; }
+
+    .cat-dist-list { display: flex; flex-direction: column; gap: 8px; }
+    .cat-dist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cat-dist-item:hover { background: rgba(255, 255, 255, 0.06); }
+    .cd-left { display: flex; align-items: center; gap: 8px; }
+    .cd-dot { width: 8px; height: 8px; border-radius: 2px; }
+    .cd-name { font-size: 12px; font-weight: 650; color: var(--text-secondary); }
+    .cd-count {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--text-muted);
+    }
+    .cd-right { display: flex; align-items: center; gap: 8px; }
+    .cd-wt { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #fff; }
+    .cd-pct { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); width: 32px; text-align: right; }
+
+    /* ── Modals & Drawers ── */
+    .drawer-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .drawer-overlay.active { display: flex; animation: fadeIn 0.2s ease; }
+    .swap-modal {
+      background: #0b1120;
+      border: 1px solid var(--border-bright);
+      border-radius: var(--radius-xl);
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sm-head {
+      padding: 16px 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sm-title { font-family: var(--font-display); font-size: 16px; font-weight: 800; color: #fff; }
+    .sm-close { background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
+    .sm-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .sm-swap-option {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .sm-swap-option:hover { background: rgba(6, 182, 212, 0.1); border-color: var(--cyan); }
+    .sm-opt-name { font-size: 13px; font-weight: 750; color: #fff; }
+    .sm-opt-meta { font-size: 11px; color: var(--text-secondary); }
+    .sm-opt-diff {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+    }
+
+    /* Toast */
+    .toast-pill {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--cyan);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(6, 182, 212, 0.3);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 1000;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+    .toast-pill.show { transform: translateY(0); opacity: 1; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+  <!-- ── Main Workspace Grid (Direct Workspace Cards, No App-Header) ── -->
+  <main class="workspace-grid">
+
+    <!-- ══════════════════════════════════════════════════════════════
+         MAIN GEAR PACK WIDGET V2 (HERO CARD)
+         ══════════════════════════════════════════════════════════════ -->
+    <section class="gearpack-card">
+      
+      <!-- Top Head with Canonical Activity Tints & Gear Strategy Segment -->
+      <div class="gp-head">
+        <div class="gp-title-area">
+          <div class="gp-avatar">🎒</div>
+          <div class="gp-title-text">
+            <h2>
+              Trip Gear Pack
+              <span class="activity-badge alpine">🧗 Alpine Scrambling</span>
+              <span class="activity-badge sub-activity">⛺ 3-Day Bivouac</span>
+            </h2>
+            <div class="gp-subtitle" id="profileChipsContainer">
+              <span class="profile-chip active-temp" id="chipProfileRange">🌡️ Profile: 10°C–14°C Alpine Low</span>
+              <span class="profile-chip active-wind" id="chipProfileWind">💨 Wind Alert (+Windbreaker)</span>
+              <span class="profile-chip active-rain" id="chipProfileRain" style="display: none;">🌧️ Rain Trigger (+2.5L Shell)</span>
+              <span class="profile-chip" id="chipProfileBivy">⛺ Overnight Bivouac (-2°C Safe)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strategy Mode Switcher: MANUAL, RECOMMENDED, ULTRALIGHT -->
+        <div class="strategy-control-wrap">
+          <span class="strategy-label">Gear Strategy</span>
+          <div class="strategy-segment">
+            <button class="strat-btn" id="stratManual" onclick="setStrategy('manual')">MANUAL</button>
+            <button class="strat-btn active" id="stratRec" onclick="setStrategy('recommended')">RECOMMENDED</button>
+            <button class="strat-btn" id="stratUl" onclick="setStrategy('ultralight')">ULTRALIGHT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weather Dynamic Context Banner -->
+      <div class="weather-sync-banner">
+        <div class="ws-top">
+          <div class="ws-condition">
+            <span class="ws-wx-icon">🌤️</span>
+            <div>
+              <div class="ws-temp" id="wxTemp">Night Low -2°C • High 18°C</div>
+              <div class="ws-subtext">
+                <span>💨 Wind: 24 km/h gusts</span>
+                <span>•</span>
+                <span>💧 Precip: 10% chance</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ws-toggles">
+            <button class="wx-chip freeze active" id="chipFreeze" onclick="toggleWx('freeze')">❄️ Night Freeze (-2°C)</button>
+            <button class="wx-chip rain" id="chipRain" onclick="toggleWx('rain')">🌧️ Rain (85%)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HIGH-PRIORITY MAIN SEARCH & QUICK ADD ITEM INPUT -->
+      <div class="gp-primary-search-box">
+        <span class="search-icon-big">🔍</span>
+        <input type="text" id="mainSearchInput" class="search-input-main" placeholder="Search gear or type new item (e.g. DCF Groundsheet, Merino Beanie)..." oninput="handleSearch(this.value)" />
+        
+        <div class="quick-add-controls">
+          <select id="quickCatSelect" class="qa-cat-select">
+            <option value="Shelter">⛺ Shelter</option>
+            <option value="Sleep">🛏️ Sleep</option>
+            <option value="Clothing" selected>🧥 Clothing</option>
+            <option value="Cooking">🍳 Cook & Water</option>
+            <option value="Essentials">🧭 Essentials</option>
+          </select>
+          <input type="number" id="quickWtInput" class="qa-wt-input-main" placeholder="grams" value="65" />
+          <button class="btn-add-primary" onclick="addCustomItem()">➕ Quick Add</button>
+        </div>
+      </div>
+
+      <!-- Weight Optimizer Callout (Top Positioned, Visible in RECOMMENDED & ULTRALIGHT modes) -->
+      <div class="weight-optimizer-strip" id="weightOptimizerStrip">
+        <div class="opt-content">
+          <span class="opt-icon">✨</span>
+          <div>
+            <div class="opt-title">Weight Optimizer Available</div>
+            <div class="opt-desc">Swapping 2 items with closet alternatives will save <strong style="color: var(--emerald);">-280g</strong> without compromising thermal safety.</div>
+          </div>
+        </div>
+        <button class="opt-action-btn" onclick="applyQuickOptimization()">Review Swaps (-280g)</button>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="gp-filter-bar">
+        <div class="gp-category-tabs">
+          <button class="cat-tab active" onclick="filterCat('all', this)">All Categories <span class="tab-count" id="countAll">16</span></button>
+          <button class="cat-tab" onclick="filterCat('Shelter', this)">⛺ Shelter</button>
+          <button class="cat-tab" onclick="filterCat('Sleep', this)">🛏️ Sleep</button>
+          <button class="cat-tab" onclick="filterCat('Clothing', this)">🧥 Clothing</button>
+          <button class="cat-tab" onclick="filterCat('Cooking', this)">🍳 Cook & Water</button>
+          <button class="cat-tab" onclick="filterCat('Essentials', this)">🧭 Essentials</button>
+        </div>
+      </div>
+
+      <!-- Categories & Items Section (With Images & Emojis) -->
+      <div class="gp-sections" id="gearListContainer">
+        <!-- Dynamically rendered -->
+      </div>
+
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════════════════
+         RIGHT SIDEBAR: V2 INSPECTOR & METRICS CARDS
+         ══════════════════════════════════════════════════════════════ -->
+    <aside class="sidebar-stack">
+
+      <!-- ── SIDE WIDGET 1: WEIGHT BREAKDOWN V2 WITH CHECKED PROGRESS & PACK/UNPACK ALL ── -->
+      <div class="side-widget" id="weightWidget">
+        <div class="sw-head">
+          <div class="sw-title-cluster">
+            <span class="sw-icon">⚖️</span>
+            <h3 class="sw-title">Weight Breakdown</h3>
+          </div>
+          <span style="font-size: 11px; font-family: var(--font-mono); color: var(--cyan); font-weight: 800;">DIALED UL</span>
+        </div>
+
+        <!-- Base Pack Weight Hero Display -->
+        <div class="bpw-hero-display">
+          <span class="bpw-dialed-flag" id="bpwDialedFlag">⚡ SUB-4.5KG</span>
+          <div class="bpw-num-group">
+            <span class="bpw-label">Base Pack Weight (BPW)</span>
+            <div class="bpw-value">
+              <span id="sideBpwNumber">3.85</span>
+              <span class="bpw-unit">kg</span>
+            </div>
+            <div class="bpw-target-note" id="bpwDeltaNote">
+              <span>🎯 650g under 4.5kg UL Target</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Segment Weight Breakdown Bars -->
+        <div class="weight-bars-stack">
+          <div class="wbar-row">
+            <div class="wbar-label-line">
+              <span class="wbar-type"><span class="wbar-dot base"></span> Packable Base</span>
+              <span class="wbar-val" id="wtValBase">3,850 g</span>
+            </div>
+            <div class="wbar-track">
+              <div class="wbar-fill base" id="fillBase" style="width: 65%;"></div>
+            </div>
+          </div>
+
+          <div class="wbar-row">
+            <div class="wbar-label-line">
+              <span class="wbar-type"><span class="wbar-dot worn"></span> Worn & Carried</span>
+              <span class="wbar-val" id="wtValWorn">1,120 g</span>
+            </div>
+            <div class="wbar-track">
+              <div class="wbar-fill worn" id="fillWorn" style="width: 20%;"></div>
+            </div>
+          </div>
+
+          <div class="wbar-row">
+            <div class="wbar-label-line">
+              <span class="wbar-type"><span class="wbar-dot consumable"></span> Consumables (Food/Water)</span>
+              <span class="wbar-val" id="wtValConsumable">1,800 g</span>
+            </div>
+            <div class="wbar-track">
+              <div class="wbar-fill consumable" id="fillConsumable" style="width: 30%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MAIN CTA: PACK STATUS & CONFIRM GEAR SELECTION -->
+        <div class="confirm-gear-section">
+          <!-- Packing Progress Bar & Pack/Unpack All Action Buttons -->
+          <div class="pack-progress-card" style="margin-bottom: 10px;">
+            <div class="pp-top">
+              <span class="pp-status-label" id="sideProgressText">🎒 14 of 16 Packed (88%)</span>
+              <div class="pp-actions">
+                <button class="btn-pack-toggle" onclick="toggleAllPacked(true)">✅ Pack All</button>
+                <button class="btn-pack-toggle" onclick="toggleAllPacked(false)">🔄 Unpack All</button>
+              </div>
+            </div>
+            <div class="pp-bar-track">
+              <div class="pp-bar-fill" id="sideProgressBarFill" style="width: 88%;"></div>
+            </div>
+          </div>
+
+          <button class="btn-confirm-gear dialed" id="btnConfirmGear" onclick="handleConfirmGear()">
+            <span id="confirmGearIcon">🔒</span>
+            <span id="confirmGearLabel">Confirm Gear Selection</span>
+          </button>
+        </div>
+      </div>
+
+
+      <!-- ── SIDE WIDGET 2: CATEGORY DISTRIBUTION V2 ── -->
+      <div class="side-widget" id="categoryWidget">
+        <div class="sw-head">
+          <div class="sw-title-cluster">
+            <span class="sw-icon">📊</span>
+            <h3 class="sw-title">Category Distribution</h3>
+          </div>
+          <span style="font-size: 11px; color: var(--text-muted);" id="catTotalItems">16 items</span>
+        </div>
+
+        <!-- Multi-segment color bar -->
+        <div class="multi-seg-bar" id="multiSegBar">
+          <div class="seg-slice seg-shelter" style="width: 28%;"></div>
+          <div class="seg-slice seg-sleep" style="width: 25%;"></div>
+          <div class="seg-slice seg-clothing" style="width: 22%;"></div>
+          <div class="seg-slice seg-cooking" style="width: 14%;"></div>
+          <div class="seg-slice seg-essentials" style="width: 11%;"></div>
+        </div>
+
+        <!-- Category list -->
+        <div class="cat-dist-list" id="catDistList">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+    </aside>
+
+  </main>
+
+
+  <!-- ── MODAL: GEAR SWAP DRAWER ── -->
+  <div class="drawer-overlay" id="swapDrawer" onclick="closeSwapDrawer(event)">
+    <div class="swap-modal" onclick="event.stopPropagation()">
+      <div class="sm-head">
+        <div class="sm-title">🔄 Swap Gear Alternative</div>
+        <button class="sm-close" onclick="closeSwapDrawer()">✕</button>
+      </div>
+      <div class="sm-body">
+        <div style="font-size: 12px; color: var(--text-secondary);" id="swapTargetName">Target: <strong>Zpacks Duplex Tent</strong></div>
+        
+        <div class="sm-swap-option" onclick="applySwap('Durston X-Mid Pro 1', 465)">
+          <div>
+            <div class="sm-opt-name">Durston X-Mid Pro 1</div>
+            <div class="sm-opt-meta">DCF • 1-Person Ultralight</div>
+          </div>
+          <span class="sm-opt-diff">-75g (465g)</span>
+        </div>
+
+        <div class="sm-swap-option" onclick="applySwap('Hyperlite Mountain Gear Mid-1', 475)">
+          <div>
+            <div class="sm-opt-name">Hyperlite Mountain Gear Mid-1</div>
+            <div class="sm-opt-meta">DCF • Pyramid Shelter</div>
+          </div>
+          <span class="sm-opt-diff">-65g (475g)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TOAST NOTIFICATION ── -->
+  <div class="toast-pill" id="toastPill">
+    <span id="toastIcon">✨</span>
+    <span id="toastMsg">Gear updated</span>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       CLIENT JAVASCRIPT: DATA & INTERACTIONS
+       ══════════════════════════════════════════════════════════════ -->
+  <script>
+    // Gear Dataset with rich item thumbnails and categories
+    let gearItems = [
+      { id: '1', name: 'Zpacks Duplex Tent', cat: 'Shelter', desc: 'DCF 2-person trekking pole tent', wt: 540, packed: true, worn: false, must: true, auto: false, emoji: '⛺', img: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=100&auto=format&fit=crop&q=60' },
+      { id: '2', name: 'Titanium Stakes (8x)', cat: 'Shelter', desc: 'Ultralight Y-beam stakes + bag', wt: 88, packed: true, worn: false, must: true, auto: false, emoji: '📌', img: '' },
+      { id: '3', name: 'Polycryo Groundsheet', cat: 'Shelter', desc: '0.75mil ultralight shield', wt: 48, packed: true, worn: false, must: false, auto: true, emoji: '📄', img: '' },
+      
+      { id: '4', name: 'Katabatic Palisade 30°F Quilt', cat: 'Sleep', desc: '900FP hydrophobic goose down', wt: 520, packed: true, worn: false, must: true, auto: false, emoji: '🛏️', img: 'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=100&auto=format&fit=crop&q=60' },
+      { id: '5', name: 'Therm-a-Rest NeoAir XLite NXT', cat: 'Sleep', desc: 'R-value 4.5 • 3-season pad', wt: 354, packed: true, worn: false, must: true, auto: false, emoji: '💤', img: '' },
+      { id: '6', name: 'Sea to Summit Aeros Pillow', cat: 'Sleep', desc: 'Inflatable ultralight head support', wt: 60, packed: true, worn: false, must: false, auto: false, emoji: '☁️', img: '' },
+
+      { id: '7', name: 'Enlightened Equipment Torrid Puffy', cat: 'Clothing', desc: 'Apex 2.0 synthetic jacket', wt: 235, packed: true, worn: false, must: true, auto: false, emoji: '🧥', img: 'https://images.unsplash.com/photo-1544441893-675973e31985?w=100&auto=format&fit=crop&q=60' },
+      { id: '8', name: 'Montbell Versalite Rain Jacket', cat: 'Clothing', desc: 'Gore-Tex 2.5L waterproof shell', wt: 182, packed: true, worn: false, must: false, auto: true, emoji: '🌧️', img: '' },
+      { id: '9', name: 'Smartwool Merino 150 Long Sleeve', cat: 'Clothing', desc: 'Base layer next-to-skin', wt: 170, packed: true, worn: true, must: false, auto: false, emoji: '👕', img: '' },
+      { id: '10', name: 'Outdoor Research Sun Cap', cat: 'Clothing', desc: 'UPF 50+ sun protection cape', wt: 75, packed: true, worn: true, must: false, auto: false, emoji: '🧢', img: '' },
+      { id: '11', name: 'PossumDown Warm Gloves', cat: 'Clothing', desc: 'Thermal alpine gloves', wt: 42, packed: false, worn: false, must: true, auto: false, emoji: '🧤', img: '' },
+
+      { id: '12', name: 'BRS 3000T Micro Stove', cat: 'Cooking', desc: 'Titanium mini canister burner', wt: 25, packed: true, worn: false, must: false, auto: false, emoji: '🔥', img: '' },
+      { id: '13', name: 'Toaks 550ml Titanium Pot', cat: 'Cooking', desc: 'With lid & fold handles', wt: 72, packed: true, worn: false, must: false, auto: false, emoji: '🍳', img: '' },
+      { id: '14', name: 'Katadyn BeFree 1.0L Filter', cat: 'Cooking', desc: 'Hollow fiber squeeze filter', wt: 65, packed: true, worn: false, must: true, auto: false, emoji: '💧', img: '' },
+
+      { id: '15', name: 'Nitecore NU25 Headlamp (USB-C)', cat: 'Essentials', desc: '400 lumen ultralight lamp', wt: 45, packed: true, worn: false, must: true, auto: false, emoji: '🔦', img: '' },
+      { id: '16', name: 'Adventure Medical UL First Aid Kit', cat: 'Essentials', desc: 'Waterproof leukotape & meds', wt: 95, packed: false, worn: false, must: true, auto: false, emoji: '🩹', img: '' }
+    ];
+
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let currentStrategy = 'recommended';
+    let editingItemId = null;
+
+    const categoryIcons = {
+      'Shelter': '⛺',
+      'Sleep': '🛏️',
+      'Clothing': '🧥',
+      'Cooking': '🍳',
+      'Essentials': '🧭'
+    };
+
+    function setStrategy(strat) {
+      currentStrategy = strat;
+      document.getElementById('stratManual').classList.toggle('active', strat === 'manual');
+      document.getElementById('stratRec').classList.toggle('active', strat === 'recommended');
+      document.getElementById('stratUl').classList.toggle('active', strat === 'ultralight');
+      
+      const strip = document.getElementById('weightOptimizerStrip');
+      if (strat === 'manual') {
+        strip.style.display = 'none';
+      } else {
+        strip.style.display = 'flex';
+      }
+      showToast(`Switched strategy to ${strat.toUpperCase()}`, '⚡');
+    }
+
+    function renderGearList() {
+      const container = document.getElementById('gearListContainer');
+      container.innerHTML = '';
+
+      const categories = ['Shelter', 'Sleep', 'Clothing', 'Cooking', 'Essentials'];
+
+      categories.forEach(cat => {
+        if (currentFilter !== 'all' && currentFilter !== cat) return;
+
+        const items = gearItems.filter(item => {
+          const matchCat = item.cat === cat;
+          const matchSearch = !currentSearch || item.name.toLowerCase().includes(currentSearch.toLowerCase()) || item.desc.toLowerCase().includes(currentSearch.toLowerCase());
+          return matchCat && matchSearch;
+        });
+
+        if (items.length === 0) return;
+
+        const catWeight = items.reduce((sum, it) => sum + (it.worn ? 0 : it.wt), 0);
+        const packedCount = items.filter(it => it.packed).length;
+
+        const groupEl = document.createElement('div');
+        groupEl.className = 'cat-group';
+
+        groupEl.innerHTML = `
+          <div class="cat-group-header" onclick="this.parentElement.classList.toggle('collapsed')">
+            <div class="cat-group-title">
+              <span class="cat-group-icon">${categoryIcons[cat] || '📦'}</span>
+              <span class="cat-group-name">${cat}</span>
+              <span class="badge-auto" style="font-size: 10px;">${packedCount}/${items.length} packed</span>
+            </div>
+            <div class="cat-group-meta">
+              <span class="cat-group-wt">${catWeight} g</span>
+              <span class="cat-chevron">▼</span>
+            </div>
+          </div>
+          <div class="cat-items-list">
+            ${items.map(item => `
+              <div class="item-row ${item.packed ? 'packed' : ''} ${item.worn ? 'worn-mode' : ''}" id="row-${item.id}">
+                <div class="item-left">
+                  <div class="custom-check" onclick="toggleItemPacked('${item.id}', event)">
+                    <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </div>
+                  
+                  <div class="item-thumb-box">
+                    ${item.img ? `<img src="${item.img}" alt="${item.name}" />` : `<span class="item-thumb-emoji">${item.emoji || '🎒'}</span>`}
+                  </div>
+
+                  <div class="item-info">
+                    <div class="item-title-line">
+                      <span class="item-name">${item.name}</span>
+                      ${item.must ? '<span class="badge-must">MUST</span>' : ''}
+                      ${item.auto ? '<span class="badge-auto">AUTO</span>' : ''}
+                      ${item.worn ? '<span class="badge-auto" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border-color: rgba(168, 85, 247, 0.4);">WORN</span>' : ''}
+                    </div>
+                    <div class="item-desc">${item.desc}</div>
+                  </div>
+                </div>
+
+                <div class="item-right">
+                  <div class="item-weight-pill">⚖️ ${item.wt}g</div>
+                  <button class="worn-btn ${item.worn ? 'active' : ''}" onclick="toggleItemWorn('${item.id}', event)" title="Toggle Worn">👕</button>
+                  <button class="swap-btn" onclick="openSwapDrawer('${item.id}', '${item.name}')">🔄 Swap</button>
+                  <button class="item-menu-btn" onclick="deleteItem('${item.id}')">✕</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(groupEl);
+      });
+
+      updateMetrics();
+    }
+
+    function updateMetrics() {
+      const totalCount = gearItems.length;
+      const packedCount = gearItems.filter(i => i.packed).length;
+      const pct = Math.round((packedCount / totalCount) * 100);
+
+      document.getElementById('sideProgressText').textContent = `🎒 ${packedCount} of ${totalCount} Packed (${pct}%)`;
+      document.getElementById('sideProgressBarFill').style.width = `${pct}%`;
+      document.getElementById('unpackedAlertText').textContent = `${packedCount} / ${totalCount} Packed`;
+      document.getElementById('countAll').textContent = totalCount;
+
+      let baseGrams = 0;
+      let wornGrams = 0;
+      const catWeights = { 'Shelter': 0, 'Sleep': 0, 'Clothing': 0, 'Cooking': 0, 'Essentials': 0 };
+
+      gearItems.forEach(item => {
+        if (item.worn) {
+          wornGrams += item.wt;
+        } else {
+          baseGrams += item.wt;
+          if (catWeights[item.cat] !== undefined) catWeights[item.cat] += item.wt;
+        }
+      });
+
+      const bpwKg = (baseGrams / 1000).toFixed(2);
+      document.getElementById('sideBpwNumber').textContent = bpwKg;
+      document.getElementById('wtValBase').textContent = `${baseGrams.toLocaleString()} g`;
+      document.getElementById('wtValWorn').textContent = `${wornGrams.toLocaleString()} g`;
+
+      // Confirm Gear CTA state
+      const confirmBtn = document.getElementById('btnConfirmGear');
+      const confirmIcon = document.getElementById('confirmGearIcon');
+      const confirmLabel = document.getElementById('confirmGearLabel');
+
+      if (packedCount === 0) {
+        confirmBtn.className = 'btn-confirm-gear warning';
+        confirmIcon.textContent = '⚠️';
+        confirmLabel.textContent = '0 Items Packed — Pack Items';
+      } else if (packedCount < totalCount) {
+        confirmBtn.className = 'btn-confirm-gear dialed';
+        confirmIcon.textContent = '📦';
+        confirmLabel.textContent = `Confirm Selection (${packedCount}/${totalCount})`;
+      } else {
+        confirmBtn.className = 'btn-confirm-gear dialed';
+        confirmIcon.textContent = '🔒';
+        confirmLabel.textContent = 'Confirm All Gear (100% Dialed)';
+      }
+
+      renderCategoryDistribution(catWeights, baseGrams);
+    }
+
+    function renderCategoryDistribution(catWeights, totalBase) {
+      const listEl = document.getElementById('catDistList');
+      const multiBar = document.getElementById('multiSegBar');
+      listEl.innerHTML = '';
+      multiBar.innerHTML = '';
+
+      const colors = {
+        'Shelter': '#06b6d4',
+        'Sleep': '#3b82f6',
+        'Clothing': '#8b5cf6',
+        'Cooking': '#f59e0b',
+        'Essentials': '#10b981'
+      };
+
+      for (const [cat, wt] of Object.entries(catWeights)) {
+        const pct = totalBase > 0 ? Math.round((wt / totalBase) * 100) : 0;
+        const count = gearItems.filter(i => i.cat === cat).length;
+
+        const slice = document.createElement('div');
+        slice.className = 'seg-slice';
+        slice.style.width = `${pct}%`;
+        slice.style.backgroundColor = colors[cat];
+        multiBar.appendChild(slice);
+
+        const itemEl = document.createElement('div');
+        itemEl.className = 'cat-dist-item';
+        itemEl.onclick = () => filterCat(cat);
+        itemEl.innerHTML = `
+          <div class="cd-left">
+            <span class="cd-dot" style="background: ${colors[cat]};"></span>
+            <span class="cd-name">${cat}</span>
+            <span class="cd-count">${count}</span>
+          </div>
+          <div class="cd-right">
+            <span class="cd-wt">${wt.toLocaleString()}g</span>
+            <span class="cd-pct">${pct}%</span>
+          </div>
+        `;
+        listEl.appendChild(itemEl);
+      }
+    }
+
+    function toggleItemPacked(id, e) {
+      if (e) e.stopPropagation();
+      const item = gearItems.find(i => i.id === id);
+      if (item) {
+        item.packed = !item.packed;
+        renderGearList();
+      }
+    }
+
+    function toggleItemWorn(id, e) {
+      if (e) e.stopPropagation();
+      const item = gearItems.find(i => i.id === id);
+      if (item) {
+        item.worn = !item.worn;
+        renderGearList();
+      }
+    }
+
+    function toggleAllPacked(status) {
+      gearItems.forEach(i => i.packed = status);
+      renderGearList();
+      showToast(status ? 'All items packed' : 'All items unpacked', status ? '✅' : '🔄');
+    }
+
+    function filterCat(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderGearList();
+    }
+
+    function handleSearch(val) {
+      currentSearch = val;
+      renderGearList();
+    }
+
+    function addCustomItem() {
+      const name = document.getElementById('mainSearchInput').value.trim();
+      const cat = document.getElementById('quickCatSelect').value;
+      const wt = Number(document.getElementById('quickWtInput').value) || 50;
+
+      if (!name) {
+        showToast('Please type an item name in the search bar', '⚠️');
+        return;
+      }
+
+      gearItems.push({
+        id: String(Date.now()),
+        name: name,
+        cat: cat,
+        desc: 'Custom item',
+        wt: wt,
+        packed: true,
+        worn: false,
+        must: false,
+        auto: false,
+        emoji: categoryIcons[cat] || '🎒',
+        img: ''
+      });
+
+      document.getElementById('mainSearchInput').value = '';
+      currentSearch = '';
+      renderGearList();
+      showToast(`Added ${name} (${wt}g)`, '➕');
+    }
+
+    function deleteItem(id) {
+      gearItems = gearItems.filter(i => i.id !== id);
+      renderGearList();
+    }
+
+    let isFreeze = true;
+    let isRain = false;
+    let isWind = false;
+
+    function toggleWx(type) {
+      const chip = document.getElementById('chip' + type.charAt(0).toUpperCase() + type.slice(1));
+      if (type === 'freeze') {
+        isFreeze = !isFreeze;
+        chip.classList.toggle('active', isFreeze);
+        const puffy = gearItems.find(i => i.name.includes('Puffy'));
+        if (puffy) puffy.must = isFreeze;
+        document.getElementById('chipProfileRange').textContent = isFreeze ? '🌡️ Profile: 10°C–14°C Alpine Low' : '🌡️ Profile: 18°C–22°C Mild Summer';
+      } else if (type === 'rain') {
+        isRain = !isRain;
+        chip.classList.toggle('active', isRain);
+        const rainJacket = gearItems.find(i => i.name.includes('Rain'));
+        if (rainJacket) rainJacket.must = isRain;
+        document.getElementById('chipProfileRain').style.display = isRain ? 'inline-flex' : 'none';
+      }
+      renderGearList();
+      showToast('Condition profile updated', '🌤️');
+    }
+
+    function openSwapDrawer(id, name) {
+      editingItemId = id;
+      document.getElementById('swapTargetName').innerHTML = `Target: <strong>${name}</strong>`;
+      document.getElementById('swapDrawer').classList.add('active');
+    }
+    function closeSwapDrawer(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById('swapDrawer').classList.remove('active');
+    }
+    function applySwap(newName, newWt) {
+      const item = gearItems.find(i => i.id === editingItemId);
+      if (item) {
+        item.name = newName;
+        item.wt = newWt;
+        closeSwapDrawer();
+        renderGearList();
+        showToast(`Swapped to ${newName} (${newWt}g)`, '⚡');
+      }
+    }
+
+    function applyQuickOptimization() {
+      const tent = gearItems.find(i => i.cat === 'Shelter');
+      if (tent) {
+        tent.name = 'Durston X-Mid Pro 1';
+        tent.wt = 465;
+      }
+      renderGearList();
+      showToast('Swapped to Durston X-Mid Pro 1 (-75g saved)', '✨');
+    }
+
+    function handleConfirmGear() {
+      const packedCount = gearItems.filter(i => i.packed).length;
+      if (packedCount === 0) {
+        showToast('⚠️ Cannot confirm: Please pack at least 1 item', '⚠️');
+      } else {
+        showToast('🔒 Gear Selection Locked & Dialed!', '✅');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✨') {
+      const toast = document.getElementById('toastPill');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderGearList();
+    });
+  </script>
+</body>
+</html>
