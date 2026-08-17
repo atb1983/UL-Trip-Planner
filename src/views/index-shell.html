@@ -431,7 +431,10 @@
 
   <?!= include('src/components/AllGearManager'); ?>
   <?!= include('src/components/GearEditDialog'); ?>
-  <?!= include('src/components/logicTuner/logicTunerModal'); ?>
+  <!-- Logic Tuner modal (logicTunerModal.html) removed — the legacy "Tune
+       Gear Suggestion" dialog is retired; swap flows use the Gear
+       Optimizer/Pack dialogs and the Gear Logic Manager rule cells are
+       display-only (no tuner-modal actions). -->
   <?!= include('src/components/CrewQuickEditor'); ?>
   <?!= include('src/utils/Tooltips'); ?>
   <?!= include('src/components/PluginsManager'); ?>
@@ -1333,6 +1336,12 @@
   // on cell hover). Loaded before both consumers so window.GearItemDetail is
   // present when the optimizer include runs and when the pack module loads.
   <?!= include('src/components/GearItemDetail.mjs'); ?>
+  // GearSwapDialog — SHARED gear swap drawer (user request: the Gear
+  // Optimizer's Swap must show the SAME dialog the Gear Pack shows —
+  // class=gp-swap-overlay gp-swap-overlay--modal, always modal). Loaded
+  // before both consumers so window.GearSwapDialog is present when the
+  // optimizer include runs and when the pack module loads.
+  <?!= include('src/components/GearSwapDialog.mjs'); ?>
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>

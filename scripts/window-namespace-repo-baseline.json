@@ -153,6 +153,9 @@
     "src/components/GearItemDetail.mjs": [
       "GearItemDetail"
     ],
+    "src/components/GearSwapDialog.mjs": [
+      "GearSwapDialog"
+    ],
     "src/components/FavouritesPanel.html": [
       "globalOpenFavouritesPanelInline"
     ],
@@ -217,10 +220,8 @@
       "cachedLogicHtml",
       "cachedLogicRules",
       "cachedSleepRules",
-      "globalAddGearItemToCellPrompt",
       "globalAddNewLogicRulePrompt",
       "globalDeleteGearItemFromRule",
-      "globalOpenSwapDialog",
       "globalShowRowPreview"
     ],
     "src/components/GearEditDialog.html": [
@@ -361,7 +362,6 @@
       "cachedMasterGearList",
       "cachedRichGearLibrary",
       "cachedSleepRules",
-      "editLogicRuleWithLayer",
       "globalAdjustTableFont",
       "globalApplyActivityLocks",
       "globalBuildRuleKey",
@@ -388,16 +388,6 @@
       "globalUpdateRowFromTuner",
       "invalidateLogicCache",
       "preFetchGearLogicData"
-    ],
-    "src/components/logicTuner/logicTunerModal.html": [
-      "autoSelectBestAlternative",
-      "cachedRichGearLibrary",
-      "currentLogicIsAddMode",
-      "globalCloseLogicTunerModal",
-      "globalToggleTunerFullscreen",
-      "i18nDict",
-      "openLogicTunerModal",
-      "openLogicTunerModalLoading"
     ],
     "src/components/LunarForecastPanel.html": [
       "LunarForecast"
@@ -667,8 +657,7 @@
       "globalShowSignOutConfirmModal",
       "globalUpdateCurrentLocationSidebarLabel",
       "globalUpdateUserAvatar",
-      "globalUpdateUserInfo",
-      "openLogicTunerModal"
+      "globalUpdateUserInfo"
     ],
     "src/controllers/ModalsController.tests.js": [
       "FragmentLoader",

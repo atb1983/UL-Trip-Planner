@@ -2490,99 +2490,10 @@
       }
       this._executedScripts.add(fragmentId);
 
-      // Phase 33 PR-N — defensive polyfill: ensure
-      // `window.openLogicTunerModal` is always a callable function,
-      // even when the fragment that defines the canonical opener
-      // (Component_LogicTunerModal.html, inlined into Dialog.html
-      // via `<?!= include() ?>`) hasn't loaded in the current
-      // context — e.g. an iframe-only fragment mount, an injected
-      // script context line that fires before the OP's HTML was
-      // parsed, or any future point-of-entry where the modal HTML
-      // is stripped. Mirrors the Phase 32 server-side stub pattern
-      // (idempotence guard + shape-consumer-safe default):
-      //   • typeof guard runs BEFORE any window.X assignment so a
-      //     canonical or previously-stubbed opener is never clobbered.
-      //   • Stub accepts (..._args) so callers passing the canonical
-      //     8-arg signature (logicKey, logicType, currentItem,
-      //     fullClothingObject, gearRange, logicSection, ruleActivity,
-      //     isAddMode) don't throw an arity mismatch — extra args
-      //     are simply ignored, matching JS call-site semantics.
-      //   • Once-per-doc debug log via `__phase33TunerStubLogged`
-      //     so the console isn't spammed by FragmentLoader.execScripts
-      //     firing on every fragment load (logic-tuner,
-      //     all-gear-manager, map-view). The flag persists across
-      //     fragment re-loads within the same document.
-      //   • globalThis mirror for any non-window consumer (tests,
-      //     ESM bundles via the build script, hypothetical future
-      //     consumers).
-      //   • Toast UX re-uses the Phase 18.3 fallback string so users
-      //     see the same message regardless of which call site
-      //     surfaced the missing modal — copy is preserved in ONE
-      //     place for future edits.
-      //   • All polyfill work is wrapped in try/catch so a malformed
-      //     fragment-loader environment can never abort the fragment
-      //     load path mid-mount.
-      try {
-        if (typeof window.openLogicTunerModal !== 'function') {
-          window.__phase33TunerStubLogged = window.__phase33TunerStubLogged || false;
-          window.openLogicTunerModal = function openLogicTunerModalStub(..._args) {
-            // Phase 33 PR-N3 — re-check the lookup ladder at call time.
-            // The canonical opener (Component_LogicTunerModal.html,
-            // inlined into Dialog.html via `<?!= include() ?>`) may
-            // have bound itself since the stub was installed at
-            // FragmentLoader time — e.g., a cross-frame Dialog loaded
-            // AFTER our polyfill ran, or an iframe re-mounted, or a
-            // legitimate dual-window context the lookup ladder on the
-            // call site didn't traverse into before checking
-            // `window.openLogicTunerModal` (which the polyfill shadowed
-            // with the stub). Mirrors the Phase 18.3 ladder from
-            // Component_LogicTuner.html:175 +
-            // src/components/GearPreviewOverlay.html:999. Each scope lookup
-            // is wrapped in try/catch so a cross-origin DOMException
-            // (iframe parent on a different host) doesn't abort the
-            // lookup flow. Skip self (this stub function) so we don't
-            // infinite-loop on `window.openLogicTunerModal ===
-            // openLogicTunerModalStub`. If the canonical is found via
-            // any reachable scope, delegate (preserving all 8 args) and
-            // skip the toast/log — the canonical handles it normally.
-            let canonicalFn = null;
-            try {
-              const own = (typeof window.openLogicTunerModal === 'function') ? window.openLogicTunerModal : null;
-              if (own && own !== openLogicTunerModalStub) canonicalFn = own;
-            } catch (_) {}
-            if (!canonicalFn) {
-              try {
-                if (window !== window.parent
-                    && typeof window.parent.openLogicTunerModal === 'function'
-                    && window.parent.openLogicTunerModal !== openLogicTunerModalStub) {
-                  canonicalFn = window.parent.openLogicTunerModal;
-                }
-              } catch (_) {}
-            }
-            if (!canonicalFn) {
-              try {
-                if (window.top && typeof window.top.openLogicTunerModal === 'function'
-                    && window.top.openLogicTunerModal !== openLogicTunerModalStub) {
-                  canonicalFn = window.top.openLogicTunerModal;
-                }
-              } catch (_) {}
-            }
-            if (canonicalFn) {
-              return canonicalFn.apply(this, _args);
-            }
-            if (!window.__phase33TunerStubLogged) {
-              window.__phase33TunerStubLogged = true;
-              globalThis._Logger?.debug('[Phase 33 PR-N] openLogicTunerModal stub fired — modal not loaded in current context');
-            }
-            try {
-              if (typeof window.globalShowToast === 'function') {
-                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "info");
-              }
-            } catch (_) { /* toast helper missing — silent fallback */ }
-          };
-          try { globalThis.openLogicTunerModal = window.openLogicTunerModal; } catch (_) { /* cross-realm guard */ }
-        }
-      } catch (_) { /* polyfill failure must never abort the fragment-load path */ }
+      // The defensive openLogicTunerModal polyfill (Phase 33 PR-N) was
+      // removed together with the retired Logic Tuner modal
+      // (logicTunerModal.html — legacy "Tune Gear Suggestion"). No caller
+      // opens that modal anymore, so no stub is needed.
     },
 
     /**

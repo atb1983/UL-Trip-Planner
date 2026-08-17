@@ -1,10 +1,12 @@
 # Gear Selection Surfaces — Swap Drawer, Logic Tuner, Quick-Add Search — Audit & Recommendation
 
 **Date:** 2026-08-13
-**Audited code:**
+**Update (2026-08-17):** the Logic Tuner modal is **retired** — `src/components/logicTuner/logicTunerModal.html` was deleted (legacy "Tune Gear Suggestion"; user decision). Swap flows now use **one shared drawer**: `src/components/GearSwapDialog.mjs` (window bridge `GearSwapDialog`) holds the Gear Picker markup + CSS, and BOTH the Gear Pack's row-swap drawer and the Gear Optimizer's Swap action (which renders it always-modal as `gp-swap-overlay gp-swap-overlay--modal`) consume it — the same dialog on every surface. The Gear Logic Manager (`logicTuner.html`) keeps its rule table but its cells are display-only (no tuner-modal swap/add actions), and the gear-preview overlay's editable hotspots open its inline closet picker instead. References below to the tuner modal are historical.
+
+**Audited code (at time of writing):**
 - `src/views/widgets/GearPackWidget.mjs` — Swap Item Alternative drawer + quick-add search
-- `src/components/logicTuner/logicTunerModal.html` — Logic Tuner modal (1,498 lines)
-- `src/components/logicTuner/logicTuner.html` — Gear Logic Manager (opens the tuner)
+- `src/components/logicTuner/logicTunerModal.html` — Logic Tuner modal (1,498 lines; **deleted 2026-08-17**)
+- `src/components/logicTuner/logicTuner.html` — Gear Logic Manager (formerly opened the tuner)
 - `src/panels/GearClosetPanel.mjs` — canonical closet search (haystack reference)
 
 **Scope:** three surfaces that all answer the same question — *"pick a gear item from my closet/library"* — with three different implementations. This document audits each, then recommends how (and whether) to unify them.

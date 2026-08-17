@@ -180,7 +180,8 @@ All functions are exported from `gearLogicActions.mjs` and set on `window` via t
 | Function | Signature | Description |
 |---|---|---|
 | `globalResetCellFromRule` | `(key: string, layerKey: string, event?)` | Resets a specific gear cell to its default value (removes override). |
-| `globalOpenSwapDialog` | *(defined in gearDialogs.mjs)* | Opens the gear swap dialog for a cell. |
+
+> **2026-08-17:** `globalOpenSwapDialog` / `globalAddGearItemToCellPrompt` were removed with the retired Logic Tuner modal — rule cells are display-only (no swap/add affordances). Cell editing flows through the row-preview overlay (`globalEditLogicRule` → `globalShowRowPreview`).
 
 ### 4.5 Settings & UI
 

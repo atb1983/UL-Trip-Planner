@@ -114,12 +114,28 @@
       '.gid-pop .dh-temp .dh-temp-lbl { font-size:8.5px; font-weight:800; color:var(--text-secondary,#cbd5e1); letter-spacing:0.2px; } ' +
       '.gid-pop .dm { font-size:10px; color:var(--text-secondary,#94a3b8); line-height:1.5; margin-bottom:6px; } ' +
       '.gid-pop .dm strong { color:#f8fafc; font-family:Outfit,sans-serif; } ' +
-      // Category + subcategory rows carry their own inline colors (canonical
-      // category hue + the layer strip hue), so the popover reads like the
-      // pack rows instead of plain gray text (user: item details lacked
-      // icons / color grading).
-      '.gid-pop .dh-cat { font-size:9px; font-weight:800; letter-spacing:0.2px; } ' +
-      '.gid-pop .dh-sub { font-weight:700; } ' +
+      // Category + subcategory BADGES (user: "the ACTIVE could be a badge
+      // with an icon (subcategory) we need the category (clothing) as well
+      // before the active") — icon pills in a wrap row. The category badge
+      // carries its canonical category color inline (caller-provided), the
+      // sub badge is neutral here and layer-colored in the pack.
+      '.gid-pop .gid-tax { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; } ' +
+      '.gid-pop .gid-badge { display:inline-flex; align-items:center; gap:3px; font-size:8px; font-weight:800; letter-spacing:0.2px; padding:2px 7px; border-radius:99px; border:1px solid; white-space:nowrap; } ' +
+      '.gid-pop .gid-badge-sub { background:rgba(255,255,255,0.05); color:var(--text-secondary,#cbd5e1); border-color:rgba(255,255,255,0.14); } ' +
+      // Meta row: activity/reason on the left, the WEIGHT right-aligned in a
+      // bigger display font — fills the popover width instead of a
+      // left-hugging text column (user: "all the details text seem to be
+      // shown to the left, leaving a lot of empty space to the right").
+      '.gid-pop .gid-meta-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; min-width:0; } ' +
+      '.gid-pop .gid-meta-left { flex:1; min-width:0; } ' +
+      '.gid-pop .gid-wt { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; } ' +
+      // In-your-closet badge — green with a CSS-drawn wardrobe + ✓ (the
+      // purple NOT-IN-CLOSET badge draws its wardrobe + ✕; emoji glyphs
+      // ignore CSS color, so the icon is drawn like its sibling).
+      '.gid-pop .gid-closet { display:inline-flex; align-items:center; gap:4px; font-size:8px; font-weight:800; letter-spacing:0.2px; padding:2px 7px; border-radius:99px; background:rgba(16,185,129,0.13); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4); } ' +
+      '.gid-pop .gid-closet-ico { position:relative; display:inline-block; vertical-align:middle; width:7px; height:8px; flex-shrink:0; } ' +
+      '.gid-pop .gid-closet-ico::before { content:\'\'; position:absolute; inset:0; border:1px solid currentColor; border-radius:1.5px; background:linear-gradient(90deg, transparent 0 45%, currentColor 45% 55%, transparent 55%); } ' +
+      '.gid-pop .gid-closet-ico::after { content:\'\'; position:absolute; left:50%; top:56%; width:5px; height:2.8px; border-left:1px solid currentColor; border-bottom:1px solid currentColor; transform:translate(-50%,-50%) rotate(-45deg); } ' +
       // MUST reason line (user: "if an item is a must we need to add to the
       // item details the reason") — soft red so it reads as essential but
       // stays quieter than the ⚠ MUST badge itself.
@@ -152,6 +168,13 @@
       '.gp-badge-rec { background:var(--badge-rec-bg, rgba(245,158,11,0.12)); color:var(--badge-rec-color, #fbbf24); border:1px solid var(--badge-rec-border, rgba(245,158,11,0.25)); } ' +
       '.gp-badge-missing { background:var(--badge-missing-bg, rgba(168,85,247,0.15)); color:var(--badge-missing-color, #c4b5fd); border:1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); } ' +
       '.gp-badge-any { background:var(--badge-any-bg, rgba(96,165,250,0.12)); color:var(--badge-any-color, #93c5fd); border:1px solid var(--badge-any-border, rgba(96,165,250,0.35)); } ' +
+      // NOT-IN-CLOSET icon — CSS-drawn wardrobe + ✕ in currentColor (user:
+      // the 🚫 emoji rendered RED — emoji glyphs ignore CSS color; drawing
+      // it lets the icon take the badge purple). Shared here because BOTH
+      // the pack and the optimizer popovers inject this stylesheet.
+      '.gop-b-miss-ico { position:relative; display:inline-block; vertical-align:middle; width:7px; height:8px; flex-shrink:0; } ' +
+      '.gop-b-miss-ico::before { content:\'\'; position:absolute; inset:0; border:1px solid currentColor; border-radius:1.5px; background:linear-gradient(90deg, transparent 0 45%, currentColor 45% 55%, transparent 55%); } ' +
+      '.gop-b-miss-ico::after { content:\'\'; position:absolute; left:50%; top:50%; width:10px; height:10px; transform:translate(-50%,-50%); background:linear-gradient(45deg, transparent 47%, currentColor 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, currentColor 47% 53%, transparent 53%); } ' +
       '';
   }
 

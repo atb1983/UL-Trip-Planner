@@ -339,29 +339,15 @@
     {
       "path": "src/components/logicTuner/logicTuner.html",
       "disposition": "migrate",
-      "owner": "Logic Tuner domain",
-      "description": "~1,900-line logic tuner markup.",
+      "owner": "Gear Logic Manager domain",
+      "description": "~1,900-line Gear Logic Manager (Pack Optimizer) markup.",
       "callers": [
         "Shell include",
-        "logicTunerModal.html"
+        "ModalsController (globalOpenGearConfigurationDirect)"
       ],
-      "replacement": "Extract logic/rules from markup; preserve shared-modal contract.",
+      "replacement": "Extract logic/rules from markup; rule cells are display-only (the Logic Tuner modal was retired).",
       "risk": "medium",
       "removalCondition": "Logic extracted; stale overlay compatibility removed.",
-      "phase": "R3.4"
-    },
-    {
-      "path": "src/components/logicTuner/logicTunerModal.html",
-      "disposition": "migrate",
-      "owner": "Logic Tuner domain",
-      "description": "~1,400-line modal companion to logicTuner.html.",
-      "callers": [
-        "logicTuner.html",
-        "shared-modal"
-      ],
-      "replacement": "Preserve shared-modal contract; extract logic from markup.",
-      "risk": "medium",
-      "removalCondition": "Stale overlay compatibility removed after callers tested.",
       "phase": "R3.4"
     },
     {
