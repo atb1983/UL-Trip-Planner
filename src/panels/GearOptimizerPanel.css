@@ -703,13 +703,14 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 /* ── Chip hover popover — GearPack-style detail pop (Swap / Edit / Remove) ── */
 .gop-chip-pop {
-  position: fixed; z-index: 1200; width: 272px; max-width: min(272px, calc(100vw - 24px));
-  background: #131d2f; border: 1px solid rgba(255,255,255,0.22); border-radius: 12px;
-  padding: 12px; box-shadow: 0 20px 48px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.08);
+  position: fixed; z-index: 1200; width: 290px; max-width: min(290px, calc(100vw - 24px));
+  background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
+  padding: 13px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.08);
   display: none;
 }
-.gop-chip-pop.gop-open { display: block; animation: gopChipPopIn 0.14s ease; }
-@keyframes gopChipPopIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.gop-chip-pop.gop-open { display: block; animation: gopChipPopIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes gopChipPopIn { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 /* Touch: on narrow viewports the popover becomes a bottom action sheet. */
 @media (max-width: 639px) {
   .gop-chip-pop {
@@ -1014,6 +1015,26 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
 .preset-btn:hover { border-color: #fbbf24; color: #fbbf24; background: rgba(245, 158, 11, 0.1); }
+.preset-btn--trip {
+  grid-column: 1 / -1;
+  background: rgba(34, 211, 238, 0.08); border-color: rgba(34, 211, 238, 0.35); color: #38bdf8;
+}
+.preset-btn--trip:hover {
+  background: rgba(34, 211, 238, 0.18); border-color: #38bdf8; color: #fff;
+}
+.gop-sim-filter-notice {
+  margin: 0 0 10px; padding: 7px 12px; border-radius: 8px;
+  background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11px; color: var(--text-secondary, #94a3b8);
+}
+.gop-sim-filter-notice strong { color: #fbbf24; }
+.gop-sim-show-all-btn {
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 700; color: #fff;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.gop-sim-show-all-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: #fff; }
 .sim-picker-options { display: flex; flex-direction: column; gap: 6px; }
 .sim-opt-card {
   background: var(--gop-bg-surface, #141b26); border: 1px solid var(--gop-border); border-radius: 8px;

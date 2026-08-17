@@ -86,6 +86,7 @@
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
   var _activeFilters = { wildcards: false, heavy: false };
+  var _simShowAllTemps = false;
 
   // ── Full Matrix row sort (table view) ──
   // Temperature bands: 'asc' = coldest first (canonical default), 'desc' =
@@ -144,6 +145,8 @@
       if (st === 'asc' || st === 'desc') _sortTempDir = st;
       var sa = ls.getItem(STORAGE_PREFIX + 'sortact');
       if (sa === 'order' || sa === 'asc' || sa === 'desc') _sortActDir = sa;
+      var sat = ls.getItem(STORAGE_PREFIX + 'all_temps');
+      if (sat === '1' || sat === 'true') _simShowAllTemps = true;
     } catch (_) { }
   }
 
@@ -162,6 +165,7 @@
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
+      ls.setItem(STORAGE_PREFIX + 'all_temps', _simShowAllTemps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'sorttemp', _sortTempDir);
       ls.setItem(STORAGE_PREFIX + 'sortact', _sortActDir);
     } catch (_) { }
@@ -174,6 +178,25 @@
   }
   function _escAttr(s) {
     return GK ? GK.escAttr(s) : String(s == null ? '' : s);
+  }
+
+  function _getTripWeather() {
+    try {
+      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!d && typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (raw) d = JSON.parse(raw);
+      }
+      if (d && (d.temperature != null || d.lowTemp != null || d.temp != null || d.weatherCondition || d.weather)) {
+        var temp = d.lowTemp != null ? Number(d.lowTemp) : d.temperature != null ? Number(d.temperature) : d.temp != null ? Number(d.temp) : 10;
+        var cond = String(d.weatherCondition || d.weather || 'clear').toLowerCase();
+        var wx = cond.indexOf('rain') !== -1 ? 'rain' : cond.indexOf('snow') !== -1 ? 'snow' : cond.indexOf('wind') !== -1 ? 'wind' : 'clear';
+        var tVal = isNaN(temp) ? 10 : Math.round(temp);
+        var label = tVal + '°C · ' + (wx.charAt(0).toUpperCase() + wx.slice(1));
+        return { temp: tVal, weather: wx, label: label };
+      }
+    } catch (_) { }
+    return null;
   }
 
   // ═══ Canonical taxonomy + layer columns ══════════════════════════════════
@@ -1058,7 +1081,8 @@
     // (label sort). Only row EMISSION is affected — coverage math stays on
     // the full _ACTS axis (it is order-independent).
     var temps = TEMPS.slice();
-    if (_simEnabled && _mode !== 'manual') {
+    var isSimFiltered = _simEnabled && _mode !== 'manual' && !_simShowAllTemps;
+    if (isSimFiltered) {
       var curSimBandKey = _bandForTemp(_simTemp);
       temps = temps.filter(function (t) { return t.key === curSimBandKey; });
     }
@@ -1518,6 +1542,10 @@
             '<div class="sim-pop-head"><span>Set Forecast Temperature</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
             '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"/></div>' +
             '<div class="pop-quick-presets">' +
+              (function () {
+                var tw = _getTripWeather();
+                return tw ? '<button type="button" class="preset-btn preset-btn--trip" id="btn-sync-trip-weather" data-trip-temp="' + tw.temp + '" data-trip-weather="' + tw.weather + '">📍 Use Active Trip (' + _esc(tw.label) + ')</button>' : '';
+              })() +
               '<button type="button" class="preset-btn" data-preset-temp="-5">🏔️ -5°C Deep Freeze</button>' +
               '<button type="button" class="preset-btn" data-preset-temp="0">🧊 0°C Freezing</button>' +
               '<button type="button" class="preset-btn" data-preset-temp="5">🥶 5°C Chilly Spring</button>' +
@@ -1794,7 +1822,18 @@
       : (_activeAct === 'all' ? 'hiking' : _activeAct);
 
     var packedWt = 0, wornWt = 0;
-    var consWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? 3200 : 1200;
+    var tripDays = 1;
+    try {
+      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!d && typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawDraft) d = JSON.parse(rawDraft);
+      }
+      if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
+    } catch (_) { }
+    var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
+    var consWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
+    var consLabel = _simTripStyle === 'multi' ? '💧 Consumables (' + multiDays + 'd)' : '💧 Consumables';
     var sectionsHtml = '';
 
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
@@ -1872,7 +1911,7 @@
         '<div class="summary-metrics-ribbon">' +
           '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 Packed in Bag</span><span class="sum-metric-val" id="sum-modal-packed-wt">' + (packedWt / 1000).toFixed(2) + ' kg</span></div>' +
           '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 Worn Active</span><span class="sum-metric-val" id="sum-modal-worn-wt">' + (wornWt / 1000).toFixed(2) + ' kg</span></div>' +
-          '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 Consumables</span><span class="sum-metric-val" id="sum-modal-cons-wt">' + (consWt / 1000).toFixed(2) + ' kg</span></div>' +
+          '<div class="summary-metric-box"><span class="sum-metric-lbl">' + consLabel + '</span><span class="sum-metric-val" id="sum-modal-cons-wt">' + (consWt / 1000).toFixed(2) + ' kg</span></div>' +
           '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total Trip Weight</span><span class="sum-metric-val" id="sum-modal-total-wt" style="color:var(--accent,#22d3ee);">' + (totalWt / 1000).toFixed(2) + ' kg</span></div>' +
         '</div>' +
         '<div class="summary-modal-body" id="summary-modal-items-list">' + sectionsHtml + '</div>' +
@@ -2002,16 +2041,33 @@
     html += modeNoteHtml;
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
 
+    var simNoticeHtml = '';
+    if (_simEnabled && _mode !== 'manual') {
+      var isSimFiltered = !_simShowAllTemps;
+      if (isSimFiltered) {
+        var simBandObj = _tempByKey(_bandForTemp(_simTemp));
+        simNoticeHtml = '<div class="gop-sim-filter-notice">' +
+          '<span>🎯 Matrix filtered to <strong>' + _esc((simBandObj && simBandObj.label) || _simTemp + '°C') + '</strong> band (' + _simTemp + '°C Forecast)</span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-show-all-temps" title="Click to view all temperature bands in the matrix">Show all bands</button>' +
+        '</div>';
+      } else {
+        simNoticeHtml = '<div class="gop-sim-filter-notice" style="background:rgba(34,211,238,0.06); border-color:rgba(34,211,238,0.25);">' +
+          '<span>👁️ Showing all 8 temperature bands · Live Forecast: <strong>' + _simTemp + '°C</strong></span>' +
+          '<button type="button" class="gop-sim-show-all-btn" id="btn-gop-filter-sim-temp" style="border-color:#38bdf8; color:#38bdf8;">Filter to ' + _simTemp + '°C</button>' +
+        '</div>';
+      }
+    }
+
     if (kit) {
       html += '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
-        '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden><table class="gop-matrix" id="gop-matrix"></table></div>' +
+        '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     } else if (_viewMode === 'compact') {
-      html += '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden><table class="gop-matrix" id="gop-matrix"></table></div>' +
+      html += '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
         '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view">' + _compactHtml() + '</div>';
     } else {
-      html += '<div class="gop-matrix-wrap" id="gop-matrix-view"><table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
+      html += '<div class="gop-matrix-wrap" id="gop-matrix-view">' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
         '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     }
@@ -3225,6 +3281,35 @@
         _simTemp = Number(tempSlider.value);
         _saveState();
         _softRefreshAll('#picker-temp');
+      });
+    }
+
+    var tripSyncBtn = container.querySelector('#btn-sync-trip-weather');
+    if (tripSyncBtn) {
+      tripSyncBtn.addEventListener('click', function () {
+        var t = Number(tripSyncBtn.getAttribute('data-trip-temp'));
+        var w = tripSyncBtn.getAttribute('data-trip-weather');
+        if (!isNaN(t)) _simTemp = t;
+        if (w) _simWeather = w;
+        _saveState();
+        _softRefreshAll('#picker-temp');
+      });
+    }
+
+    var showAllBtn = container.querySelector('#btn-gop-show-all-temps');
+    if (showAllBtn) {
+      showAllBtn.addEventListener('click', function () {
+        _simShowAllTemps = true;
+        _saveState();
+        _softRefreshAll();
+      });
+    }
+    var filterTempBtn = container.querySelector('#btn-gop-filter-sim-temp');
+    if (filterTempBtn) {
+      filterTempBtn.addEventListener('click', function () {
+        _simShowAllTemps = false;
+        _saveState();
+        _softRefreshAll();
       });
     }
 
