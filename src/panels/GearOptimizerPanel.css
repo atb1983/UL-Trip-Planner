@@ -920,51 +920,131 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   opacity: 1;
 }
 
-/* 3. Trip Simulator Drawer */
+/* 3. Trip Simulator Drawer & v2 Cockpit */
 .gop-sim-drawer {
-  background: linear-gradient(135deg, rgba(26, 36, 54, 0.95), rgba(15, 23, 42, 0.98));
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: 14px;
-  padding: 16px 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 17, 32, 0.98) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 16px;
+  padding: 16px 18px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex; flex-direction: column; gap: 14px;
   animation: gopFadeIn 0.25s ease;
 }
 .gop-sim-drawer[hidden] { display: none !important; }
 @keyframes gopFadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 
-.sim-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding-bottom: 12px;
+.sim-cockpit-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.sim-title {
+.sim-cockpit-title-wrap {
+  display: flex; align-items: center; gap: 8px;
+}
+.sim-pulse-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #34d399; box-shadow: 0 0 10px #34d399;
+  display: inline-block; animation: simPulse 2s infinite;
+}
+@keyframes simPulse { 0% { transform: scale(0.9); opacity: 0.7; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.9); opacity: 0.7; } }
+.sim-cockpit-title {
   font-family: var(--font-display, 'Outfit', sans-serif);
-  font-size: 14px; font-weight: 800; color: #fbbf24; display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 800; color: #fbbf24; letter-spacing: 0.3px;
 }
-.sim-metrics-cluster { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.metric-card {
-  background: var(--gop-bg-surface, #141b26); border: 1px solid var(--gop-border); border-radius: 10px;
-  padding: 8px 14px; display: flex; align-items: center; gap: 12px;
+.sim-live-badge {
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+  padding: 2px 8px; border-radius: 99px; background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.28);
 }
-.metric-gauge { position: relative; width: 38px; height: 38px; display: grid; place-items: center; }
-.metric-gauge svg { transform: rotate(-90deg); width: 38px; height: 38px; }
-.metric-gauge circle { fill: none; stroke-width: 4; }
-.metric-gauge .bg-circle { stroke: rgba(255, 255, 255, 0.08); }
-.metric-gauge .val-circle {
-  stroke: #34d399; stroke-linecap: round; stroke-dasharray: 94.25; stroke-dashoffset: 8;
-  transition: stroke-dashoffset 0.6s ease;
+.sim-cockpit-grid {
+  display: grid; grid-template-columns: 1fr 1.3fr 1.1fr; gap: 12px;
 }
-.metric-gauge-text {
-  position: absolute; font-family: var(--font-display, 'Outfit', sans-serif); font-size: 10px; font-weight: 800;
+@media (max-width: 900px) {
+  .sim-cockpit-grid { grid-template-columns: 1fr; }
 }
-.metric-info { display: flex; flex-direction: column; }
-.metric-lbl { font-size: 9px; font-weight: 750; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.5px; }
-.metric-val { font-family: var(--font-display, 'Outfit', sans-serif); font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.sim-hud-card {
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.sim-hud-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.sim-hud-title {
+  font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+.sim-hud-tag {
+  font-size: 10px; font-weight: 800;
+}
+.sim-env-body {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.sim-temp-arc-wrap {
+  display: flex; flex-direction: column;
+}
+.sim-temp-big {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 26px; font-weight: 900; color: #fff; line-height: 1;
+}
+.sim-temp-unit { font-size: 14px; font-weight: 700; color: #fbbf24; margin-left: 2px; }
+.sim-temp-desc { font-size: 11px; font-weight: 700; color: var(--text-secondary, #94a3b8); margin-top: 4px; }
+.sim-env-meta-grid {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.sim-env-meta-item {
+  display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 750; color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sim-env-meta-item .sem-ico { font-size: 12px; }
+.sim-pack-body {
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sim-weight-bar-wrap {
+  width: 100%; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden;
+}
+.sim-weight-bar {
+  display: flex; width: 100%; height: 100%; border-radius: 99px; overflow: hidden;
+}
+.swb-seg { height: 100%; transition: width 0.3s ease; }
+.swb-seg.swb-base { background: #10b981; }
+.swb-seg.swb-worn { background: #38bdf8; }
+.swb-seg.swb-cons { background: #f59e0b; }
+.sim-weight-legend {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+}
+.swb-leg-item { display: flex; align-items: center; gap: 4px; }
+.swb-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.swb-dot.swb-base { background: #10b981; }
+.swb-dot.swb-worn { background: #38bdf8; }
+.swb-dot.swb-cons { background: #f59e0b; }
+.sim-total-load-line {
+  display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 6px;
+  font-size: 11px;
+}
+.stll-lbl { color: var(--text-secondary, #94a3b8); font-weight: 700; }
+.stll-val { font-family: var(--font-display, 'Outfit', sans-serif); font-size: 13px; font-weight: 900; color: #fff; }
+.sim-actions-body {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.sim-cockpit-action-btn {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px; padding: 7px 10px; display: flex; align-items: center; gap: 8px;
+  cursor: pointer; transition: all 0.15s ease; width: 100%; text-align: left;
+}
+.sim-cockpit-action-btn:hover {
+  background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.25); transform: translateY(-1px);
+}
+.sim-cockpit-action-btn .scab-ico { font-size: 16px; flex-shrink: 0; }
+.sim-cockpit-action-btn .scab-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sim-cockpit-action-btn .scab-title { font-size: 11px; font-weight: 800; color: #fff; }
+.sim-cockpit-action-btn .scab-sub { font-size: 9.5px; color: var(--text-secondary, #94a3b8); }
+.sim-cockpit-action-btn .scab-arrow { font-size: 12px; color: var(--text-secondary, #94a3b8); font-weight: 800; }
+.sim-cockpit-action-btn:hover .scab-arrow { color: #fbbf24; transform: translateX(2px); }
 
 .ul-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
-  font-size: 11px; font-weight: 750; background: var(--gop-green-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 750; background: var(--gop-green-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399;
 }
 .ul-badge.ul-light { background: var(--gop-amber-soft); border-color: rgba(245, 158, 11, 0.35); color: #fbbf24; }
 .ul-badge.ul-heavy { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
