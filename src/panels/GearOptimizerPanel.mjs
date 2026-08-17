@@ -1058,6 +1058,10 @@
     // (label sort). Only row EMISSION is affected — coverage math stays on
     // the full _ACTS axis (it is order-independent).
     var temps = TEMPS.slice();
+    if (_simEnabled && _mode !== 'manual') {
+      var curSimBandKey = _bandForTemp(_simTemp);
+      temps = temps.filter(function (t) { return t.key === curSimBandKey; });
+    }
     if (_sortTempDir === 'desc') temps.reverse();
     var acts = _ACTS;
     if (_sortActDir !== 'order') {
@@ -1561,7 +1565,6 @@
         '<div style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
           '<button type="button" class="btn-pack-summary" id="btn-open-sim-pack"><span>🎒 Pack Summary</span></button>' +
           '<button type="button" class="btn-anatomy-preview" id="btn-open-sim-anatomy"><span>🥼 Layering Anatomy</span></button>' +
-          '<button type="button" class="btn-pack-summary" id="btn-auto-optimize" style="border-color:#34d399; color:#34d399;"><span>⚡ Auto-Optimize Kit</span></button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2356,7 +2359,6 @@
       // Suggestions are by definition not in the closet — first-class purple
       // badge (same as the pack's missing rows).
       badgeHtml += '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
-      chips.push('<span class="dh-tag">Recommendation</span>');
     } else {
       // NO blue "any" badge here (user: "remove the first any — duplicated
       // data") — the wildcard already reads from the dh-temp chip ("Any
@@ -2403,10 +2405,7 @@
     // dialog looks identical; data-pop-action keeps the existing delegation.
     var actions = isSug
       ? '<button type="button" class="add gp-dpa gp-dpa-add" data-pop-action="add">🛒 Add to Closet</button>'
-      : (_viewMode === 'table'
-          ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-pop-action="swap">🔄 Swap</button>'
-          : '') +
-        '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ Edit</button>' +
+      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-pop-action="edit">✏️ Edit</button>' +
         '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-pop-action="remove">✕ Remove</button>';
     // Full Details opens the item's full Gear Item dialog — the pack's
     // popover carries the same button; here it reuses the Edit flow.
@@ -2687,7 +2686,7 @@
     var selMeta = _gpSwapFind(ov, '[data-gp-sel-meta]');
     if (selMeta) selMeta.textContent = p ? (_wtLabel(p) + ' \u00B7 ' + _layerLabel(_activeCat, p.layer)) : 'Pick an item below\u2026';
     var selIco = _gpSwapFind(ov, '[data-gp-sel-ico]');
-    if (selIco) selIco.textContent = p && p.icon ? p.icon : '\uD83E\uDD14';
+    if (selIco) selIco.textContent = p ? (p.icon || (p.raw && p.raw.icon) || (CATS[_activeCat] && CATS[_activeCat].icon) || '📦') : '\uD83E\uDD14';
     var selCard = _gpSwapFind(ov, '[data-gp-sel-card]');
     if (selCard) selCard.className = 'gp-cc' + (p ? ' picked' : '');
     var d = p ? (_wtG(p) - srcWt) : 0;
@@ -3214,7 +3213,6 @@
 
     var tempSlider = container.querySelector('#sim-temp-slider');
     if (tempSlider) {
-      var simSliderTimer = null;
       tempSlider.addEventListener('input', function () {
         _simTemp = Number(tempSlider.value);
         var simDesc = _simTemp <= 0 ? 'Freezing' : _simTemp <= 8 ? 'Chilly' : _simTemp <= 15 ? 'Mild' : 'Warm';
@@ -3222,11 +3220,11 @@
         if (disp) disp.textContent = _simTemp + '°C (' + simDesc + ')';
         var pval = container.querySelector('#pill-temp-val');
         if (pval) pval.textContent = _simTemp + '°C (' + simDesc + ')';
+      });
+      tempSlider.addEventListener('change', function () {
+        _simTemp = Number(tempSlider.value);
         _saveState();
-        // Dragging fires per tick — only the final value matters. Update the
-        // labels instantly, defer the expensive re-render until the drag stops.
-        clearTimeout(simSliderTimer);
-        simSliderTimer = setTimeout(function () { _softRefreshAll(); }, 120);
+        _softRefreshAll('#picker-temp');
       });
     }
 
@@ -3236,7 +3234,7 @@
         btn.addEventListener('click', function () {
           _simTemp = Number(btn.getAttribute('data-preset-temp'));
           _saveState();
-          _softRefreshAll();
+          _softRefreshAll('#picker-temp');
         });
       })(presets[ps]);
     }
@@ -3454,13 +3452,18 @@
       copyChecklistBtn.addEventListener('click', function () {
         var lines = ['--- UL TRIP PLANNER PACK LIST ---'];
         lines.push('Conditions: ' + _simTemp + '°C · ' + _simWeather + ' · ' + _simTripStyle);
+        var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
+        var targetAct = !_activitiesPluginEnabled() ? 'any'
+          : (_activeAct === 'all' ? 'hiking' : _activeAct);
         for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
           var cKey = TAXONOMY.ORDER[k];
-          var cat = CATS[cKey];
-          if (cat.items.length) {
+          if (_simTripStyle === 'day' && (cKey === 'Shelter' || cKey === 'Sleep')) continue;
+          var catAct = _categoryHasActivities(cKey) ? targetAct : 'any';
+          var catItems = _tablePackItems(cKey, matchedTemp.key, catAct);
+          if (catItems.length) {
             lines.push('\n[' + cKey.toUpperCase() + ']');
-            for (var i = 0; i < cat.items.length; i++) {
-              lines.push('[ ] ' + cat.items[i].name + ' (' + cat.items[i].wt + ')');
+            for (var i = 0; i < catItems.length; i++) {
+              lines.push('[ ] ' + catItems[i].name + ' (' + catItems[i].wt + ')');
             }
           }
         }
@@ -3637,7 +3640,7 @@
     }
   }
 
-  function _softRefreshAll() {
+  function _softRefreshAll(keepPickerId) {
     if (!_mountedSlot) return;
     var slot = _mountedSlot;
     _chipPopClose();
@@ -3646,6 +3649,10 @@
     _ensureSwapDialog(slot);
     _bindEvents(slot, window.__gopProps || {});
     _updateGearBadge();
+    if (keepPickerId) {
+      var picker = slot.querySelector(keepPickerId);
+      if (picker) picker.classList.add('open');
+    }
   }
 
   var _closetFetchDone = false;

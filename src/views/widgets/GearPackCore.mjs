@@ -1931,7 +1931,7 @@
       return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
         '<span class="gp-wx-ico">' + wxIcon + '</span>' +
         '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + manualTxt +
-        '<div class="gp-wx-manual-cta">Prefer auto-packing? ' +
+        '<div class="gp-wx-manual-cta">Prefer see recommendations or focus on ultralight? ' +
           '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
           '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
         '</div></div></div>';
