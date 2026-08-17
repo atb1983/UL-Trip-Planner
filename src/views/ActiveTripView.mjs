@@ -170,11 +170,19 @@ var AT_HERO_TEMPLATE = `
     <div class="ha-title-stack">
       <div class="ha-meta-line">
         <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
+        <!-- Mockup v2 meta line ("Sierra Nevada · 54.2 km"): origin ·
+             distance sub-note next to the state capsule. Hydrated by
+             atHydrateHeaderFromDraft; hidden until a draft provides it. -->
+        <span class="ha-meta-sub" id="at-hero-meta" data-bind="at-hero-meta" hidden></span>
       </div>
       <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
     </div>
     <div class="ha-spacer"></div>
     <div class="ha-telemetry-capsule">
+      <!-- Mockup v2 offline chip: shows "OFFLINE READY" while the trip is
+           LIVE (state === 'active'), hidden otherwise. Toggled by
+           atHydrateHeroTimer from the trip state. -->
+      <span class="offline-chip" id="at-hero-offline-chip" hidden aria-hidden="true">📶 OFFLINE READY</span>
       <!-- Rich weather block (mockup .trip-weather port): condition icon +
            hi/lo temps + summary line + warning chips. Hydrated by
            atHydrateHeroWeather; click opens the weather briefing. -->
@@ -227,7 +235,7 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-roadmap" id="at-rm-stepper">
     <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
-      <span class="ha-sl">Weather</span>
+      <span class="ha-sl">1. Weather</span>
       <span class="ha-sb" data-bind="rm-step-badge-weather">--</span>
       <span class="ha-step-warn" id="rm-step-weather-warn" hidden aria-hidden="true">⚠️</span>
     </div>
@@ -236,7 +244,7 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">🎒</span>
-          <span class="ha-sl">Gear</span>
+          <span class="ha-sl">2. Gear Pack</span>
         </span>
         <span class="ha-step-count" data-bind="rm-step-gear-count" hidden></span>
       </span>
@@ -247,7 +255,7 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">🧭</span>
-          <span class="ha-sl">Trail</span>
+          <span class="ha-sl">3. Start Trip</span>
         </span>
         <!-- Elapsed-since-deploy sublabel — filled by atHydrateStepper once
              the step is done (LOG MY TRIP tapped); hidden otherwise. -->
@@ -261,7 +269,7 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">📓</span>
-          <span class="ha-sl">Journal</span>
+          <span class="ha-sl">4. Journal</span>
         </span>
         <!-- Overall-score sublabel — filled by atHydrateStepper once the
              step is done (trip complete); hidden otherwise. -->
@@ -272,7 +280,7 @@ var AT_HERO_TEMPLATE = `
     <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
       <span class="ha-si">📊</span>
-      <span class="ha-sl">Summary</span>
+      <span class="ha-sl">5. Summary</span>
       <span class="ha-sb" data-bind="rm-step-badge-summary">--</span>
     </div>
   </div>
@@ -284,9 +292,9 @@ var AT_HERO_TEMPLATE = `
     <span class="warn-ic" aria-hidden="true">🚩</span>
     <div class="warn-body">
       <div class="warn-title" data-bind="at-ov-warn-title">Advisories found</div>
+      <div class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> HIGH · <span class="med" data-bind="at-ov-warn-med">0</span> MED advisories detected on route</div>
     </div>
-    <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> HIGH · <span class="med" data-bind="at-ov-warn-med">0</span> MED</span>
-    <span class="warn-arrow" aria-hidden="true">Review →</span>
+    <span class="warn-arrow" aria-hidden="true">Review Hazards →</span>
   </div>
   <!-- Row 4: NEXT / confirm CTA — drives the confirmation state machine
        (REVIEW N WARNINGS → CONTINUE → PACK GEAR → START TRIP, and
@@ -3591,9 +3599,38 @@ function atHydrateHeroTimer(canvas) {
   atSetBind(canvas, 'at-hero-timer-sub', subText);
   var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
   if (badge) {
-    var badgeText = state === 'pre-deploy' ? 'Planning' : (state === 'active' ? 'Active' : 'Complete');
+    // Mockup v2 capsule wording: pre-deploy reads "Planning & Prep" (and
+    // "Ready to Depart" once both confirms land), active reads "Live on
+    // Trail", complete reads "Completed Expedition" — matches the status
+    // capsule labels in proposal/active_trip_hero_v2_mockup.html.
+    var badgeText;
+    if (state === 'pre-deploy') {
+      var _cs = tdTripConfirmState || atLoadConfirmState();
+      badgeText = (_cs && _cs.weatherConfirmed && _cs.packedComplete) ? 'Ready to Depart' : 'Planning & Prep';
+    } else if (state === 'active') {
+      badgeText = 'Live on Trail';
+    } else {
+      badgeText = 'Completed Expedition';
+    }
     badge.textContent = badgeText;
     badge.className = 'ha-state-badge ' + state;
+  }
+  // Mockup v2 offline chip: visible only while the trip is LIVE — the
+  // hero telemetry capsule shows "📶 OFFLINE READY" during the active
+  // expedition, mirroring the v2 mockup's renderView toggle.
+  var offlineChip = canvas.querySelector('#at-hero-offline-chip');
+  if (offlineChip && offlineChip.style) {
+    if (state === 'active') {
+      offlineChip.style.display = 'inline-flex';
+      if (typeof offlineChip.removeAttribute === 'function') offlineChip.removeAttribute('hidden');
+      if (offlineChip.hidden !== undefined) offlineChip.hidden = false;
+      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('aria-hidden', 'false');
+    } else {
+      offlineChip.style.display = 'none';
+      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('hidden', '');
+      if (offlineChip.hidden !== undefined) offlineChip.hidden = true;
+      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('aria-hidden', 'true');
+    }
   }
 }
 
@@ -4142,6 +4179,23 @@ function atHydrateHeaderFromDraft(canvas) {
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
   }
+  // Mockup v2 hero meta line ("Sierra Nevada · 54.2 km"): origin ·
+  // distance sub-note next to the state capsule. Shown only when the
+  // draft provides an origin; hidden otherwise (no placeholder dashes).
+  var metaEl = canvas.querySelector('[data-bind="at-hero-meta"]');
+  if (metaEl) {
+    var metaOrigin = atFormatLocation(draft && (draft.originName || draft.origin), '');
+    var metaDist = (draft && typeof draft.distance === 'number' && draft.distance > 0)
+      ? String(draft.distance) + ' km' : '';
+    var metaText = metaOrigin ? (metaDist ? metaOrigin + ' \u00B7 ' + metaDist : metaOrigin) : '';
+    if (metaText) {
+      metaEl.textContent = metaText;
+      if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute('hidden');
+      if (metaEl.hidden !== undefined) metaEl.hidden = false;
+    } else if (metaEl.setAttribute) {
+      metaEl.setAttribute('hidden', '');
+    }
+  }
   // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
   // crew · start · duration, hydrated via the shared TripSummaryChips
   // component — the SAME ordering + formatters as the Trip Designer hero, so
@@ -4201,6 +4255,16 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         durationDays: draft.durationDays,
         activityIcon: activityEmoji
       });
+      // Mockup v2: the activity chip is the highlighted "What" pill
+      // (green accent) — the canonical chips row's highlighted sibling.
+      // Scoped to the AT hero via `.at-hero .trip-chip.highlight` so the
+      // shared TripSummaryChips chrome stays untouched.
+      try {
+        var actChip = row.querySelector('[data-chip="activity"]');
+        if (actChip && actChip.classList && typeof actChip.classList.add === 'function') {
+          actChip.classList.add('highlight');
+        }
+      } catch (_) { /* chip row may be a stub — cosmetic only */ }
       return;
     }
     // Component absent — hide every canonical chip AND the row so it never
