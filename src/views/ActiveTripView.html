@@ -5204,7 +5204,7 @@
     justify-content: center;
     gap: 6px;
     padding: 10px 12px;
-    min-height: 42px;
+    min-height: 46px; /* two-line pill: label + step-state sub-line */
     border-radius: 10px;
     background: transparent;
     border: 1px solid transparent;
@@ -5274,8 +5274,9 @@
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--success, #10b981) 80%, transparent));
   }
   /* Confirmed step — clear green confirmation: wash, border, glow.
-     atHydrateStepper sets .done + a '✓' badge, and .ha-sb renders that
-     as a solid circular check chip below. */
+     atHydrateStepper sets .done + a '✓' state line (.ha-ss) — the state
+     text itself reads the confirmation (Verified ✓ / Packed … ✓ / On Trail
+     ✓ / Completed ✓). */
   .ha-step.done {
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--success, #10b981) 12%, transparent) 0%,
@@ -5296,8 +5297,7 @@
   .ha-step.skipped .ha-sl {
     color: color-mix(in srgb, #f59e0b 72%, #fff);
   }
-  .ha-step.skipped .ha-sb {
-    background: color-mix(in srgb, #f59e0b 20%, transparent);
+  .ha-step.skipped .ha-ss {
     color: #fde68a;
   }
   /* The Trail & Depart chip inherits the generic green .ha-step.done
@@ -5419,9 +5419,13 @@
   }
 
   .ha-si { font-size: 12px; line-height: 1; flex-shrink: 0; }
-  /* Stacked chip content: the icon + label sit on ONE line (user request:
-     the gear/trail/journal chips show the emoji beside the text, not above
-     it), with the tiny count sublabel on its own line beneath. */
+  /* Two-line pill anatomy (mockup v2 .step-pill): the icon sits beside a
+     text column — label (.ha-sl) over the step-state sub-line (.ha-ss).
+     Weather + Summary use .ha-step-col; the gear/start/journal pills use
+     .ha-step-stack (same column) so their tiny count sublabels
+     (.ha-step-count: packed counts, elapsed time, score) can stack under
+     the state line. */
+  .ha-step-col,
   .ha-step-stack {
     display: flex;
     flex-direction: column;
@@ -5429,6 +5433,7 @@
     gap: 2px;
     min-width: 0;
     line-height: 1.1;
+    text-align: left;
   }
   .ha-step-stack-row {
     display: inline-flex;
@@ -5471,184 +5476,189 @@
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--success, #10b981) 55%, transparent));
   }
 
-  .ha-sb {
-    margin-left: auto;
+  /* Mockup v2 step-state sub-line (.step-state): tiny muted line under the
+     label — Pending / Locked / Ready to Pack / On Trail ✓ / Completed ✓ …
+     Tinted per state: cyan on the active step, green when done, amber for
+     skipped, muted when locked. */
+  .ha-ss {
     font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    padding: 2px 6px;
-    border-radius: 4px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--text-tertiary, #64748b);
     white-space: nowrap;
-    background: rgba(255,255,255,0.04);
-    color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    line-height: 1.25;
   }
-  .ha-step.active .ha-sb {
-    background: rgba(6,182,212,0.22);
-    color: var(--accent, #06b6d4);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
-  }
-  /* Done-but-textual badge (e.g. gear 'Packed' while the trip is live). */
-  .ha-step.done .ha-sb {
-    background: color-mix(in srgb, var(--success, #10b981) 14%, transparent);
-    color: var(--success, #10b981);
-  }
-  /* Real confirmation — the '✓' badge becomes a solid green check chip. */
-  .ha-step.rm-confirmed .ha-sb {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--success, #10b981);
-    color: #04140c;
-    font-size: 11px;
-    font-weight: 900;
-    line-height: 1;
-    box-shadow: 0 0 10px color-mix(in srgb, var(--success, #10b981) 55%, transparent);
-  }
-  /* ✓ pop-in — plays only when a step flips to confirmed mid-session
-     (JS adds .rm-pop on transition; static confirmations never animate).
-     Springy scale overshoot + a one-shot green glow ring. */
+  .ha-step.active .ha-ss { color: #7dd3fc; }
+  .ha-step.done .ha-ss { color: #6ee7b7; }
+  .ha-step.locked .ha-ss { color: var(--text-tertiary, #64748b); }
+  /* Real confirmation — the ✓ state line pops in when a step flips to
+     confirmed mid-session (JS adds .rm-pop on transition; static
+     confirmations never animate). Springy scale + a one-shot green glow. */
   @keyframes ha-rm-pop {
-    0%   { transform: scale(0.4); opacity: 0; }
-    60%  { transform: scale(1.22); opacity: 1; }
+    0%   { transform: scale(0.55); opacity: 0; }
+    60%  { transform: scale(1.12); opacity: 1; }
     100% { transform: scale(1); opacity: 1; }
   }
   @keyframes ha-rm-glow {
-    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success, #10b981) 55%, transparent); }
-    100% { box-shadow: 0 0 0 10px transparent; }
+    0%   { text-shadow: 0 0 0 0 color-mix(in srgb, var(--success, #10b981) 0%, transparent); }
+    100% { text-shadow: 0 0 8px color-mix(in srgb, var(--success, #10b981) 60%, transparent); }
   }
-  .ha-step.rm-confirmed .ha-sb.rm-pop {
+  .ha-step.rm-confirmed .ha-ss.rm-pop {
     animation:
       ha-rm-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both,
       ha-rm-glow 0.5s ease-out 0.05s both;
   }
   @media (prefers-reduced-motion: reduce) {
-    .ha-step.rm-confirmed .ha-sb.rm-pop { animation: none; }
-  }
-  .ha-step.locked .ha-sb {
-    background: rgba(255,255,255,0.03);
-    color: #475569;
+    .ha-step.rm-confirmed .ha-ss.rm-pop { animation: none; }
   }
 
-  .ha-arw {
+  /* ── Row 4: Action Execution Footer (mockup v2 .hero-footer) ──
+     One row: the step hint (.hf-hint, LEFT) + the single morphing CTA
+     (.hf-btn-group, RIGHT) via justify-content: space-between — matches
+     the mockup's footer anatomy. Exactly ONE of the five buttons is ever
+     visible (atHydrateDeployBtn swaps them by state), so the row reads as
+     the mockup's single morphing CTA. All five share the .btn-step-action
+     chrome below (gradient per state, uppercase, icon + label). */
+  .hero-footer {
     display: flex;
     align-items: center;
-    flex-shrink: 0;
-    width: 14px;
-    justify-content: center;
-    color: var(--text-muted, #64748b);
-    font-size: 10px;
-    opacity: 0.4;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
-
-  /* ── Row 4: NEXT / confirm CTA (the at-deploy-btn state machine) ── */
-  /* User request: the deploy button sits UNDER the active stepper step at
-     the SAME width as that step (not right-aligned). The row mirrors the
-     stepper's track — 5 equal 1fr step columns separated by 4×14px arrow
-     spacers with 2px gaps — so a button placed in column index*2+1 is
-     exactly as wide as the matching .ha-step. atHydrateStepper /
-     atHydrateDeployBtn set #at-deploy-btn's grid-column from the active
-     .ha-step index (atAlignDeployToStep). */
-  .ha-deploy-row {
-    margin-top: 10px;
-    /* 6px deck padding + 1px deck border — mirrors .ha-roadmap so the
-       CTA stays under the active step (mockup v2 footer alignment). */
-    padding: 0 7px;
-    display: grid;
-    grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr 14px 1fr;
-    gap: 4px;
+  .hf-hint {
+    display: flex;
     align-items: center;
-  }
-  .ha-deploy-row .deploy-btn {
-    grid-column: 1;
-    width: 100%;
+    gap: 6px;
     min-width: 0;
-    padding: 0 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
   }
-  .ha-deploy-row .deploy-btn .deploy-label {
-    /* The step-width column is narrower than the old 168px right-aligned
-       button — let long labels (e.g. "PACK ALL RECOMMENDED GEAR") wrap
-       instead of overflowing the step column. */
-    white-space: normal;
-    text-align: center;
-    line-height: 1.35;
+  .hf-hint .hint-ico {
+    font-size: 13px;
+    line-height: 1;
+    flex-shrink: 0;
   }
-  /* Confirm CTAs (weather + gear) — replace the deploy button while the
-     user is on the weather step (forecast not yet confirmed) or the gear
-     step (packing not yet confirmed). Same grid treatment as .deploy-btn:
-     each sits under its step (weather = column 1, gear = column 3) and
-     neutralizes the legacy unscoped leaks (_buttons.css
-     `button { width: 100% }` + _forms.css `button { margin-top: 25px }`)
-     that would otherwise push it down inside .ha-deploy-row (AGENTS.md
-     §5.2). Weather warning states are set by atHydrateDeployBtn from the
-     draft's advisories: .warn-amber (yellow ⚠️) and .warn-red (red 🚩). */
-  .ha-deploy-row .confirm-cta {
-    grid-column: 1;
-    width: 100%;
+  .hf-hint .hint-txt {
     min-width: 0;
-    height: 36px;
+    line-height: 1.4;
+  }
+  /* Footer Review Warnings action (user request): red pill next to the
+     warning hint. Shown only while unconfirmed weather advisories exist
+     (atHydrateDeployBtn); click scrolls to + flashes the Trip Insights &
+     Warnings widget. Neutralizes the global button width/margin leaks like
+     the shared .btn-step-action chrome. */
+  .hf-hint .hint-warn-btn {
+    width: auto;
     margin: 0;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 10px;
+    gap: 5px;
+    padding: 5px 12px;
     border-radius: 8px;
-    border: 1px solid #34d399;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff;
-    font-family: 'Sora', sans-serif;
-    font-size: 11px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-size: 10.5px;
     font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .hf-hint .hint-warn-btn:hover {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: #ef4444;
+    transform: translateY(-1px);
+  }
+  .hf-hint .hint-warn-btn:focus-visible {
+    outline: 2px solid #ef4444;
+    outline-offset: 2px;
+  }
+  .hf-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  /* Mockup .btn-step-action chrome: shared by the deploy button + every
+     confirm CTA so whichever is visible looks like the single morphing
+     CTA. Gradient per state (cyan → emerald → amber → purple), uppercase
+     Outfit 12px/850, 11px radius, glow + hover lift. */
+  .hero-footer .btn-step-action {
+    padding: 11px 22px;
+    border-radius: 11px;
+    font-family: var(--font-display, 'Outfit', sans-serif);
+    font-size: 12px;
+    font-weight: 850;
     letter-spacing: 0.5px;
     text-transform: uppercase;
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
-    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    border: 1px solid transparent;
+    color: #fff;
+    white-space: nowrap;
+    /* Neutralize the legacy unscoped leaks (_buttons.css
+       `button { width: 100% }` + _forms.css `button { margin-top: 25px }`)
+       that would otherwise stretch the button + push it down (AGENTS.md
+       §5.2). */
+    width: auto;
+    margin: 0;
   }
-  .ha-deploy-row .confirm-cta:hover {
+  .hero-footer .btn-step-action.cyan {
+    background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
+    border-color: rgba(56, 189, 248, 0.6);
+    box-shadow: 0 0 20px rgba(6, 182, 212, 0.35);
+  }
+  .hero-footer .btn-step-action.emerald {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-color: rgba(52, 211, 153, 0.6);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+  }
+  .hero-footer .btn-step-action.amber {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border-color: rgba(251, 191, 36, 0.6);
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+  }
+  .hero-footer .btn-step-action.purple {
+    background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+    border-color: rgba(167, 139, 250, 0.6);
+    box-shadow: 0 0 20px rgba(139, 92, 246, 0.35);
+  }
+  .hero-footer .btn-step-action:hover {
+    transform: translateY(-2px);
     filter: brightness(1.1);
-    transform: translateY(-1px);
   }
-  .ha-deploy-row .confirm-cta .cta-ico {
-    font-size: 13px;
-    flex-shrink: 0;
-  }
-  .ha-deploy-row .confirm-cta.confirm-weather {
-    grid-column: 1;
-  }
-  .ha-deploy-row .confirm-cta.confirm-gear {
-    grid-column: 3;
-    /* Same green as the weather CTA — the gear step sits in the same
-       column slot, only its grid position differs. */
-  }
-  /* LOG MY TRIP CTA (user request): the live trip's trail-step CTA — sits
-     under the TRAIL chip (rm-step-start, column 5) because a started trip
-     KEEPS the user on the Trail & Depart step; the CTA is what moves them
-     to the Journal. GREEN like the other confirm CTAs (user request: the
-     log CTA is a primary action, not a warning). */
-  .ha-deploy-row .confirm-cta.confirm-log {
-    grid-column: 5;
-  }
-  /* FINISH TRIP CTA (user request): once LOG MY TRIP marks the trail step
-     done, the deploy row swaps to this CTA under the JOURNAL chip
-     (rm-step-journal, column 7 = 3*2+1) — the final action of a live
-     trip. Green like the prep confirms (a deliberate completion action). */
-  .ha-deploy-row .confirm-cta.confirm-finish {
-    grid-column: 7;
-  }
-  .ha-deploy-row .confirm-cta.warn-amber {
+  /* Pre-deploy review state (unconfirmed START TRIP): the amber START TRIP
+     CTA gains an orange alarm tint + stronger glow while both prep steps
+     are outstanding (user request). */
+  .hero-footer .btn-step-action.deploy-btn.pre-deploy.review {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
     border-color: #fbbf24;
-    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+    box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
   }
-  .ha-deploy-row .confirm-cta.warn-red {
+  /* Warning overrides on the weather/gear confirm CTAs: amber (yellow ⚠️)
+     and red (🚩) follow the draft's advisories (atHydrateDeployBtn). */
+  .hero-footer .btn-step-action.warn-amber {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border-color: #fbbf24;
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+  }
+  .hero-footer .btn-step-action.warn-red {
     background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
     border-color: #f87171;
-    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.35);
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -5935,27 +5945,20 @@
     .ha-row1 { flex-wrap: wrap; }
     .ha-row2 { gap: 4px; }
     .ha-roadmap { flex-wrap: wrap; gap: 4px; }
-    .ha-arw { display: none; }
     .ha-step { min-width: 80px; flex: 1 1 auto; }
-    /* Wrapped stepper: the grid track no longer mirrors the step row, so
-       the deploy row returns to a full-width flex CTA (label back to
-       nowrap — the full row is wide enough). */
-    .ha-deploy-row {
-      display: flex;
-      justify-content: stretch;
+    /* Narrow footer: stack the hint above the CTA, let the morphing CTA
+       take the full row width (mockup footer still reads hint-left/CTA on
+       desktop; on phones the CTA goes full-width for a comfortable target). */
+    .hero-footer {
+      flex-wrap: wrap;
+      justify-content: space-between;
     }
-    .ha-deploy-row .deploy-btn {
-      width: 100%;
-      grid-column: auto;
-      min-width: 0;
-    }
-    .ha-deploy-row .deploy-btn .deploy-label {
+    .hf-hint { flex: 1 1 100%; }
+    .hf-btn-group { width: 100%; }
+    .hero-footer .btn-step-action {
+      flex: 1 1 auto;
+      justify-content: center;
       white-space: nowrap;
-    }
-    .ha-deploy-row .confirm-cta {
-      width: 100%;
-      grid-column: auto;
-      min-width: 0;
     }
   }
 

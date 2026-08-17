@@ -1,5 +1,5 @@
 /**
- * GearCategoryWidget.tests.js — Per-Category Summary side card tests.
+ * GearCategoryWidget.tests.js — V2 Category Distribution side card tests.
  *
  * Coverage:
  *   1. Static source check (imports the canonical ghost reader from
@@ -7,8 +7,11 @@
  *   2. Regression: _getPacked exists — mount previously threw a
  *      ReferenceError (calling an undefined _getPacked), which
  *      atMountGearSideWidgets swallowed and left the side card blank.
- *   3. Mount renders the card + per-category rows with packed counts.
- *   4. Packed counts read from td_gear_checklist.
+ *   3. Mount renders the mockup v2 anatomy: multi-segment bar + dot / name /
+ *      count / weight / pct list rows (and keeps data-gc-cat for the pack's
+ *      bidirectional highlight).
+ *   4. Nothing packed → the card warns in amber (sync with the confirm CTA
+ *      warn-empty).
  *   5. Ghost-packed items are injected into the distribution (a ghost-only
  *      pack shows its categories + warns instead of "No gear data").
  *   6. No-crash mount with no storage / no gear data (empty state).
@@ -111,8 +114,15 @@ async function runTests() {
       'the canonical ghost-packed map reader (td_gear_packed_missing) lives in GearPackCore');
     t.assert(mjsSrc.indexOf('function _getGhostPacked') === -1,
       'the ghost reader is NOT duplicated in the widget (single source of truth)');
+    // Mockup v2 anatomy (user request: match the sidebar mockup): multi-seg
+    // bar + dot/name/count/wt/pct rows, keeping data-gc-cat + gc-row-highlight
+    // for the pack's bidirectional highlight.
+    t.assert(/gc-segbar/.test(mjsSrc), 'renders the multi-segment color bar');
+    t.assert(/gc-dist-item/.test(mjsSrc), 'renders the distribution list rows');
+    t.assert(/data-gc-cat=/.test(mjsSrc), 'rows keep data-gc-cat (pack highlight seam)');
+    t.assert(/gc-row-highlight/.test(mjsSrc), 'keeps the gc-row-highlight class (pack highlight seam)');
     // Reskin (user request): hover-reactive styles + reduced-motion guard.
-    t.assert(/\.gc-row:hover/.test(mjsSrc) && /\.gc-card:hover/.test(mjsSrc),
+    t.assert(/\.gc-dist-item:hover/.test(mjsSrc) && /\.gc-card:hover/.test(mjsSrc),
       'rows and card are reactive to hover');
     t.assert(/--gc-c/.test(mjsSrc), 'rows carry their own --gc-c hue for hover effects');
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc),
@@ -147,7 +157,7 @@ async function runTests() {
     t.assert(!threw, 'mount completes without throwing');
   });
 
-  await tester.group('mount renders card + per-category rows with packed counts', (t) => {
+  await tester.group('mount renders the mockup v2 anatomy (seg bar + dot/name/count/wt/pct rows)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
         totalList: [
@@ -165,16 +175,23 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('Category Distribution') !== -1, 'renders the card title');
     t.assert(html.indexOf('gc-card') !== -1, 'renders the gc-card wrapper');
+    t.assert(html.indexOf('gc-segbar') !== -1, 'renders the multi-segment bar');
     t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('Cook') !== -1, 'renders category rows');
-    t.assert(html.indexOf('1/2') !== -1, 'Sleep shows 1 of 2 packed (Tent packed)');
-    t.assert(html.indexOf('1/1') !== -1, 'Clothing shows 1 of 1 packed');
-    t.assert(html.indexOf('0/1') !== -1, 'Cook shows 0 of 1 packed');
+    // Total weight = 1200 + 580 + 450 + 300 = 2530; Sleep = 1780 → 70%.
+    t.assert(html.indexOf('>4 items</span>') !== -1, 'head total reads "4 items"');
+    t.assert(html.indexOf('Sleep') !== -1 && html.indexOf('width:70%') !== -1,
+      'Sleep slice = 70% of total weight (1780/2530)');
+    t.assert(html.indexOf('data-gc-cat="Sleep"') !== -1, 'Sleep row keeps data-gc-cat');
+    t.assert(html.indexOf('1,780g') !== -1, 'Sleep row shows 1,780g');
+    t.assert(html.indexOf('>2</span>') !== -1, 'Sleep row count = 2 items');
+    t.assert(html.indexOf('450g') !== -1, 'Clothing row shows 450g');
+    t.assert(html.indexOf('300g') !== -1, 'Cook row shows 300g');
   });
 
-  await tester.group('nothing packed → chips warn in amber (sync with the confirm CTA warn-empty)', (t) => {
+  await tester.group('nothing packed → card warns in amber (sync with the confirm CTA warn-empty)', (t) => {
     // Gear present but NOTHING packed → the SAME warning state as the Gear
-    // Pack's confirm bar (gp-confirm-wrap.warn-empty): 0/n chips turn amber
-    // and the card carries the gc-warn state.
+    // Pack's confirm bar (gp-confirm-wrap.warn-empty): the card carries the
+    // gc-warn state and rows get the amber warn treatment.
     const sb = buildSandbox({
       lastApiResult: {
         totalList: [
@@ -189,8 +206,8 @@ async function runTests() {
     sb.sandbox.window.mountGearCategoryWidget(slot);
     const html = slot._innerHTML;
     t.assert(html.indexOf('gc-warn') !== -1, 'card carries the gc-warn state');
-    t.assert(html.indexOf('gc-count-chip warn') !== -1 && html.indexOf('0/1') !== -1,
-      '0/n chips warn in amber when nothing is packed');
+    t.assert(html.indexOf('gc-dist-item warn') !== -1,
+      'rows carry the warn treatment when nothing is packed');
 
     // Contrast: a packed item drops the warning.
     const sb2 = buildSandbox({
@@ -200,8 +217,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearCategoryWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gc-warn') === -1 && slot2._innerHTML.indexOf('warn') === -1,
-      'packed item → no amber warning chips');
+    t.assert(slot2._innerHTML.indexOf('gc-warn') === -1 && slot2._innerHTML.indexOf(' warn') === -1,
+      'packed item → no amber warning treatment');
   });
 
   await tester.group('ghost-packed items are injected into the distribution (ghost-only pack)', (t) => {
@@ -227,7 +244,8 @@ async function runTests() {
     t.assert(html.indexOf('Clothing') !== -1, 'ghost lands in its pack category (Clothing)');
     t.assert(html.indexOf('gc-warn') !== -1, 'ghost-only pack with nothing checked warns in amber');
 
-    // Ghost backed by a REAL row is deduped (not double-counted).
+    // Ghost backed by a REAL row is deduped (not double-counted): 450g shows
+    // exactly once (450g row), and the Clothing row keeps count 1.
     const sb2 = buildSandbox({
       lastApiResult: {
         totalList: [{ name: 'Down Parka', category: 'Clothing 🧥', weight: 450, weightType: 'carry' }],
@@ -241,8 +259,9 @@ async function runTests() {
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearCategoryWidget(slot2);
     const html2 = slot2._innerHTML;
-    t.assert(html2.indexOf('1/1') !== -1 && html2.indexOf('2/1') === -1,
-      'ghost matching a real row is not double-counted');
+    t.assert(html2.indexOf('450g') !== -1, 'real ghost row shows its weight');
+    t.assert(html2.indexOf('900g') === -1 && html2.indexOf('1,350g') === -1,
+      'ghost matching a real row is not double-counted (no summed weight)');
   });
 
   await tester.group('mount is a no-crash empty state without gear data', (t) => {

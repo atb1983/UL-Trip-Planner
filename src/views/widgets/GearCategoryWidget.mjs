@@ -1,9 +1,12 @@
 /**
- * GearCategoryWidget.mjs — V3 Per-Category Summary side card.
- * =============================================================
+ * GearCategoryWidget.mjs — V2 Category Distribution side card (mockup parity).
+ * ============================================================================
  *
  * Mounts into the right side panel on the Active Trip view.
- * Shows progress bars per gear category with packed counts.
+ * Shows the multi-segment color bar (each slice = that category's share of
+ * total weight) + the dot / name / count / weight / pct list rows, matching
+ * the gear_pack_and_sidebar_v2 mockup's sidebar card. Clicking a row scrolls
+ * to + highlights the matching category group in the Gear Pack canvas.
  *
  * Mount: window.mountGearCategoryWidget(slotEl, props)
  * Window-attached; registered as 'GearCategory' in WidgetRegistry.
@@ -86,18 +89,6 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     return String((item && item.category) || '').trim() || 'Other';
   }
 
-  // Unit sits directly against the amount (user request): '61g', '1.5kg'.
-  function _fmtWt(g) {
-    if (g == null || isNaN(g)) return '--';
-    if (g >= 1000) return (g / 1000).toFixed(2) + 'kg';
-    return Math.round(g) + 'g';
-  }
-
-  function _fmtKg(g) {
-    if (g == null || isNaN(g)) return '--';
-    return (g / 1000).toFixed(1) + 'kg';
-  }
-
   // Packed-state lookup — mirrors GearWeightWidget's implementation. The
   // canonical source is the td_gear_checklist object ({name:true}); legacy
   // ARRAY-shaped checklists are healed to an object so renders + toggles
@@ -171,17 +162,10 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     }
 
     // Nothing-packed warning — the SAME condition as the Gear Pack's confirm
-    // CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the chips warn
-    // in the same amber when the checklist is empty instead of reading as
-    // neutral 0/n counts.
+    // CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the card warns
+    // in the same amber when the checklist is empty instead of reading as a
+    // neutral distribution.
     var warnPack = Object.keys(cats).length > 0 && packedItems === 0;
-
-    var html = '<div class="gc-card' + (warnPack ? ' gc-warn' : '') + '">' +
-      '<div class="gc-head">' +
-        '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
-        '<span class="gc-total">' + _fmtKg(totalWeight) + '</span>' +
-      '</div>' +
-      '<div class="gc-list">';
 
     var catNames = Object.keys(cats).sort(function (a, b) {
       var tx = _tax();
@@ -191,24 +175,42 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
+    // Mockup anatomy: head with item-count total, multi-segment color bar
+    // (each slice = that category's share of total weight), then the list
+    // rows (dot / name / count / weight / pct).
+    var html = '<div class="gc-card' + (warnPack ? ' gc-warn' : '') + '">' +
+      '<div class="gc-head">' +
+        '<span class="gc-title"><span class="gc-emoji">&#128202;</span>Category Distribution</span>' +
+        '<span class="gc-total">' + items.length + ' items</span>' +
+      '</div>' +
+      '<div class="gc-segbar">';
+
+    for (var si = 0; si < catNames.length; si++) {
+      var sc = cats[catNames[si]];
+      var spct = totalWeight > 0 ? Math.round((sc.weight / totalWeight) * 100) : 0;
+      if (spct <= 0) continue;
+      var scolor = _tax() ? _tax().color(catNames[si]) : '#94a3b8';
+      html += '<div class="gc-seg" style="width:' + spct + '%;background:' + scolor + ';"></div>';
+    }
+    if (totalWeight <= 0) {
+      html += '<div class="gc-seg" style="width:100%;background:rgba(255,255,255,0.08);"></div>';
+    }
+    html += '</div>';
+
+    html += '<div class="gc-dist-list">';
+
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
       var c = cats[cn];
       var sharePct = totalWeight > 0 ? Math.round((c.weight / totalWeight) * 100) : 0;
-      var tx = _tax();
-      var icon = tx ? tx.icon(cn) : '📦';
-      var color = tx ? tx.color(cn) : '#94a3b8';
-      var done = c.packed === c.total && c.total > 0;
+      var color = _tax() ? _tax().color(cn) : '#94a3b8';
 
-      html += '<div class="gc-row" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
-        '<div class="gc-row-meta">' +
-          '<span class="gc-name"><span class="gc-icon">' + icon + '</span>' + _esc(cn) + '</span>' +
-          '<span class="gc-count-chip' + (done ? ' done' : '') + (warnPack ? ' warn' : '') + '">' + c.packed + '/' + c.total + (done ? ' &#10003;' : '') + '</span>' +
-        '</div>' +
-        '<div class="gc-bar-wrap">' +
-          '<div class="gc-bar"><div class="gc-fill" style="width:' + sharePct + '%;background:linear-gradient(90deg,' + color + ',' + color + 'cc);box-shadow:0 0 8px ' + color + '44;"></div></div>' +
-          '<span class="gc-weight-share">' + _fmtWt(c.weight) + (sharePct > 0 ? ' &middot; ' + sharePct + '%' : '') + '</span>' +
-        '</div>' +
+      html += '<div class="gc-dist-item' + (warnPack ? ' warn' : '') + '" data-gc-cat="' + _esc(cn) + '" style="--gc-c:' + color + ';">' +
+        '<span class="gcd-dot" style="background:' + color + ';"></span>' +
+        '<span class="gcd-name">' + _esc(cn) + '</span>' +
+        '<span class="gcd-count">' + c.total + '</span>' +
+        '<span class="gcd-wt">' + Math.round(c.weight).toLocaleString() + 'g</span>' +
+        '<span class="gcd-pct">' + sharePct + '%</span>' +
       '</div>';
     }
 
@@ -221,7 +223,7 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     slotEl.innerHTML = html;
 
     // Click row to scroll to category group in canvas
-    var rows = slotEl.querySelectorAll('.gc-row');
+    var rows = slotEl.querySelectorAll('.gc-dist-item');
     for (var ri = 0; ri < rows.length; ri++) {
       rows[ri].addEventListener('click', function () {
         var catName = this.getAttribute('data-gc-cat');
@@ -264,35 +266,26 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
       '.gc-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(245,158,11,0.65)); } ' +
       '.gc-total { font-family:var(--font-display,Outfit,sans-serif); font-weight:900; font-size:15px; color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); padding:3px 10px; border-radius:99px; text-shadow:0 0 14px rgba(245,158,11,0.45); box-shadow:0 0 14px rgba(245,158,11,0.2); transition:all 0.25s ease; } ' +
       '.gc-card:hover .gc-total { transform:scale(1.05); text-shadow:0 0 24px rgba(245,158,11,0.85); box-shadow:0 0 20px rgba(245,158,11,0.35); } ' +
-      '.gc-list { display:flex; flex-direction:column; gap:8px; } ' +
-      '.gc-row { position:relative; display:flex; flex-direction:row; align-items:center; gap:12px; padding:8px 12px 8px 14px; border-radius:12px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.05); transition:background 0.2s ease,transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; cursor:pointer; } ' +
-      '.gc-row::before { content:""; position:absolute; left:4px; top:20%; bottom:20%; width:3.5px; border-radius:99px; background:var(--gc-c,#94a3b8); opacity:0; transform:scaleY(0.3); transition:opacity 0.2s ease,transform 0.2s ease; box-shadow:0 0 8px var(--gc-c,#94a3b8); } ' +
-      '.gc-row:hover { background:rgba(255,255,255,0.06); transform:translateX(4px); border-color:rgba(255,255,255,0.1); box-shadow:0 6px 18px rgba(0,0,0,0.35); } ' +
-      '.gc-row:hover::before { opacity:1; transform:scaleY(1); } ' +
-      '.gc-row-meta { display:flex; align-items:center; gap:8px; font-size:11.5px; flex-shrink:1; min-width:0; } ' +
-      '.gc-name { display:flex; align-items:center; gap:8px; font-weight:750; color:var(--text-primary,#f8fafc); transition:color 0.2s ease; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; } ' +
-      '.gc-icon { width:24px; height:24px; border-radius:7px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; transition:transform 0.2s ease; } ' +
-      '.gc-row:hover .gc-icon { transform:scale(1.18) rotate(-6deg); } ' +
-      '.gc-count-chip { flex-shrink:0; font-size:9px; font-weight:850; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.09); padding:2px 8px; border-radius:99px; font-family:var(--font-display,Outfit,monospace); transition:all 0.2s ease; } ' +
-      '.gc-count-chip.done { color:#34d399; background:rgba(16,185,129,0.15); border-color:rgba(16,185,129,0.4); box-shadow:0 0 10px rgba(16,185,129,0.25); } ' +
-      '.gc-row:hover .gc-count-chip { color:#fff; background:rgba(255,255,255,0.15); border-color:rgba(255,255,255,0.28); transform:translateY(-1px); } ' +
-      '.gc-count-chip.warn { color:#f59e0b; background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.55); box-shadow:0 0 10px rgba(245,158,11,0.3); } ' +
-      '.gc-row:hover .gc-count-chip.warn { color:#fbbf24; background:rgba(245,158,11,0.22); border-color:rgba(245,158,11,0.7); } ' +
+      '.gc-segbar { display:flex; height:10px; border-radius:6px; overflow:hidden; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.06); margin-top:2px; } ' +
+      '.gc-seg { height:100%; transition:width 0.4s ease,filter 0.2s ease; } ' +
+      '.gc-segbar:hover .gc-seg { filter:brightness(1.2); } ' +
+      '.gc-dist-list { display:flex; flex-direction:column; gap:8px; margin-top:12px; } ' +
+      '.gc-dist-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:9px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.05); transition:background 0.2s ease,transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; cursor:pointer; } ' +
+      '.gc-dist-item:hover { background:rgba(255,255,255,0.07); transform:translateX(3px); border-color:var(--gc-c,#94a3b8); box-shadow:0 4px 14px rgba(0,0,0,0.3); } ' +
+      '.gcd-dot { width:8px; height:8px; border-radius:2px; flex-shrink:0; box-shadow:0 0 6px var(--gc-c,#94a3b8); } ' +
+      '.gcd-name { flex:1; min-width:0; font-size:11.5px; font-weight:700; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gcd-count { flex-shrink:0; font-size:9.5px; font-family:ui-monospace,monospace; background:rgba(255,255,255,0.08); padding:1px 6px; border-radius:4px; color:var(--text-muted,#64748b); } ' +
+      '.gcd-wt { flex-shrink:0; font-family:ui-monospace,monospace; font-size:11.5px; font-weight:700; color:var(--text-primary,#f8fafc); } ' +
+      '.gcd-pct { flex-shrink:0; font-family:ui-monospace,monospace; font-size:10px; color:var(--text-muted,#64748b); width:34px; text-align:right; } ' +
+      '.gc-dist-item.warn { border-color:rgba(245,158,11,0.35); } ' +
+      '.gc-dist-item.warn .gcd-count { color:#f59e0b; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.4); } ' +
       '.gc-card.gc-warn { border-color:rgba(245,158,11,0.4); } ' +
-      '.gc-bar-wrap { display:flex; align-items:center; gap:10px; flex:1; min-width:70px; } ' +
-      '.gc-bar { flex:1; height:8px; background:rgba(0,0,0,0.35); border-radius:99px; position:relative; overflow:hidden; box-shadow:inset 0 1px 3px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.06); } ' +
-      '.gc-bar::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.18),transparent); background-size:60px 100%; background-repeat:no-repeat; animation:gcShimmer 2.8s linear infinite; } ' +
-      '@keyframes gcShimmer { 0% { background-position:-60px 0; } 100% { background-position:calc(100% + 60px) 0; } } ' +
-      '.gc-fill { position:absolute; left:0; top:0; height:100%; border-radius:99px; transition:width 0.6s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gc-row:hover .gc-fill { filter:brightness(1.3); box-shadow:0 0 14px var(--gc-c,#94a3b8); } ' +
-      '.gc-weight-share { font-family:var(--font-display,Outfit,monospace); font-size:10.5px; font-weight:800; color:var(--text-secondary,#94a3b8); flex-shrink:0; min-width:78px; text-align:right; transition:color 0.2s ease; } ' +
-      '.gc-row:hover .gc-weight-share { color:var(--gc-c,#94a3b8); } ' +
-      '.gc-empty { text-align:center; font-size:10.5px; color:var(--text-tertiary,#64748b); padding:14px; border:1px dashed rgba(255,255,255,0.08); border-radius:12px; } ' +
-      '.gc-row.gc-row-highlight { background:rgba(6,182,212,0.24) !important; border:1px solid rgba(6,182,212,0.65) !important; box-shadow:0 0 20px rgba(6,182,212,0.5) !important; transform:translateX(4px); animation:catPulse 1.6s ease-in-out infinite; } ' +
+      '.gc-empty { text-align:center; font-size:10.5px; color:var(--text-tertiary,#64748b); padding:14px; border:1px dashed rgba(255,255,255,0.08); border-radius:12px; margin-top:12px; } ' +
+      '.gc-dist-item.gc-row-highlight { background:rgba(6,182,212,0.24) !important; border:1px solid rgba(6,182,212,0.65) !important; box-shadow:0 0 20px rgba(6,182,212,0.5) !important; transform:translateX(4px); animation:catPulse 1.6s ease-in-out infinite; } ' +
       '.gp-group.gp-group-highlight { outline:2px solid var(--accent,#06b6d4); box-shadow:0 0 24px rgba(6,182,212,0.3); border-radius:var(--radius-sm,8px); background:rgba(6,182,212,0.06); animation:groupGlow 1.2s ease-in-out infinite; } ' +
       '@keyframes catPulse { 0%,100% { box-shadow:0 0 14px rgba(6,182,212,0.2); } 50% { box-shadow:0 0 28px rgba(6,182,212,0.45); } } ' +
       '@keyframes groupGlow { 0%,100% { box-shadow:0 0 18px rgba(6,182,212,0.25), inset 0 0 0 1px rgba(6,182,212,0.3); } 50% { box-shadow:0 0 36px rgba(6,182,212,0.55), inset 0 0 0 1px rgba(6,182,212,0.55); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gc-card,.gc-card::after,.gc-row,.gc-row::before,.gc-icon,.gc-name,.gc-count-chip,.gc-fill,.gc-weight-share,.gc-total{transition:none!important}.gc-card::after{transform:none}.gc-bar::after,.gc-row.gc-row-highlight,.gp-group.gp-group-highlight{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gc-card,.gc-card::after,.gc-dist-item,.gcd-dot,.gcd-name,.gcd-count,.gcd-wt,.gcd-pct,.gc-total{transition:none!important}.gc-card::after{transform:none}.gc-dist-item.gc-row-highlight,.gp-group.gp-group-highlight{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

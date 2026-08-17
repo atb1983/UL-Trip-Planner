@@ -259,14 +259,23 @@
   }
 
   function _isCategoryAllowed(cat, draft) {
-    // TEMPORARY (user request): ALWAYS show every main category — no rules
-    // hide any of them for now. The user kept seeing a clothing-only pack on
-    // day/weekend trips, so visibility is unconditioned until the category
-    // rules are revisited. The dormant helpers below (_isQuickTrip,
-    // _isCookHydrationPluginEnabled, _isPluginEnabled, _hasCompanionPet)
-    // implement the earlier rules (quick trips hide Sleep/Shelter, Companion
-    // needs a pet + plugin, Cook & Hydration needs the plugins) and are kept
-    // so the gating can be restored in one place.
+    // Companion gating (user request): the gear pack shows the Companion
+    // category ONLY when the Adventure Team plugin (adventureTeam — the
+    // "adventure crew") is enabled AND at least one ACTIVE companion was
+    // added to the crew (_hasCompanionPet: draft pet flags, lastApiResult,
+    // or an active crew_partners_list pet). Inactive partners
+    // (isActive === false) never qualify; no pet and no crew → hidden.
+    // All OTHER main categories stay unconditioned (the temporary
+    // always-show rule): Sleep/Shelter are no longer duration-gated, etc.
+    if (cat === 'Companion') {
+      if (!_isPluginEnabled('adventureTeam')) return false;
+      if (!_hasCompanionPet(draft)) return false;
+    }
+    // Sleep gating (user request): the Sleep main category only shows when
+    // an overnight trip is detected (_isOvernightTrip: draft/lastApiResult
+    // overnight flags, nights / durationDays / durationHours). A day trip
+    // genuinely doesn't need sleep gear.
+    if (cat === 'Sleep' && !_isOvernightTrip(draft)) return false;
     return true;
   }
 
@@ -1359,8 +1368,11 @@
     // briefing always carries the min/max; the trigger pills below add the
     // WHY (cold / hot / windy …) on top of the raw range.
     if (!isNaN(tHigh) && !isNaN(tLow)) {
-      add('&#9650;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', '');
-      add('&#9660;&#65039;', 'Min Temp', Math.round(tLow) + '°C', '');
+      // Color-graded range pills (user request): Max reads warm (orange ☀️)
+      // and Min reads cool (sky-blue ❄️) — the same tint treatment as the
+      // Overnight pill — so the always-on range matches the trigger pills.
+      add('&#9728;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', '#fb923c'); // ☀️
+      add('&#10052;&#65039;', 'Min Temp', Math.round(tLow) + '°C', '#60a5fa'); // ❄️
     }
     var trigCount = pills.length;
 

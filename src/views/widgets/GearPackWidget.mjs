@@ -3444,6 +3444,11 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.gp-glabel { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
       '.gp-gi { font-size:16px; } ' +
       '.gp-gcount { font-size:8.5px; font-weight:800; letter-spacing:0.5px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); border:1px solid rgba(255,255,255,0.08); } ' +
+      // gp-gcount state colors (user request): red until required elements
+      // are all entered (or nothing packed), green once the category is
+      // fully packed.
+      '.gp-gcount.is-red { background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.45); } ' +
+      '.gp-gcount.is-green { background:rgba(16,185,129,0.16); color:#6ee7b7; border-color:rgba(16,185,129,0.45); } ' +
       '.gp-gright { display:flex; align-items:center; gap:8px; } ' +
       '.gp-pack-btn { font-size:9.5px; font-weight:750; letter-spacing:0.4px; padding:3px 9px; border-radius:6px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; } ' +
       '.gp-pack-btn:hover { background:rgba(16,185,129,0.14); color:var(--success,#10b981); border-color:rgba(16,185,129,0.35); } ' +

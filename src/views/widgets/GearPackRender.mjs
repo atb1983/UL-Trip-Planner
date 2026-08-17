@@ -164,11 +164,23 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       // hide any of them for now").
 
       var catPacked = 0;
+      var reqUnpacked = 0;
       for (var cii = 0; cii < items.length; cii++) {
         if (packed[items[cii]._name] === true) catPacked++;
+        else if (items[cii]._badge === 'must' || items[cii]._must === true) reqUnpacked++;
+      }
+      // Required-but-unentered: missing mandatory recommendations for this
+      // category that aren't packed yet (an owned closet match can be packed).
+      for (var cmi = 0; cmi < catMissing.length; cmi++) {
+        if (!(packed[catMissing[cmi]._name] === true)) reqUnpacked++;
       }
       var allDone = items.length > 0 && catPacked === items.length;
       var totalDisplayCount = items.length + catMissing.length;
+      var leftCount = totalDisplayCount - catPacked;
+      // gp-gcount state (user request): the badge reads "N packed · M left",
+      // RED while required elements remain unpacked or nothing is packed,
+      // GREEN once the whole category (including required) is packed,
+      // neutral otherwise (partial progress with nothing required).
 
       var catLabel = _catLabel(cn);
       // Canonical subcategory sections (user request: the pack shows the same
@@ -184,9 +196,8 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       var subBuckets = {};
       var flatRows = '';
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
-        '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +
-          '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
-            '<span class="gp-gcount">' + totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '') + '</span></span>' +
+        '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
+            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '')) + '</span></span>' +
           '<div class="gp-gright">' +
             (items.length > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
             '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(catLabel) + '">&#10010;</span>' +
