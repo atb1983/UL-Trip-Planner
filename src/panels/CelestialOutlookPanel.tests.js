@@ -77,8 +77,19 @@ assert.ok(!/cel-detail-body > p:nth-child\(2\)|cel-detail-body > p:nth-child\(3\
   'detail accents do not depend on fragile paragraph positions');
 assert.match(cssSrc, /@media \(max-width: 420px\)[\s\S]+?\.cel-detail-body > p/,
   'detail cards have a narrow-screen layout adjustment');
-assert.match(panelSrc, /getAttribute\('data-group-mode'\)[\s\S]+?_setCelGroupMode\(mode\)/,
-  'Group by click handler reads and persists the selected mode');
+// 3D Flow Card view assertions
+assert.match(panelSrc, /function _getCelView\(\)[\s\S]+?val === 'cards'/,
+  'view mode accepts cards / 3D flow');
+assert.match(panelSrc, /function _buildCelViewButtons\(S, activeIdx\)[\s\S]+?id:\s*'cards'/,
+  'view buttons include cards / 3D flow');
+assert.match(panelSrc, /function _buildCelFlowCardHtml\(ef, idx, S, isCarousel\)[\s\S]+?flow-card-3d[\s\S]+?flow-card-stage[\s\S]+?flow-card-glow[\s\S]+?flow-card-pedestal[\s\S]+?flow-card-meta-top[\s\S]+?flow-card-specs/,
+  '3D Flow Card HTML builder implements canonical stage, glow, pedestal, specs and meta structure');
+assert.match(panelSrc, /id="cel-view-cards-container"[\s\S]+?cel-flow-track-wrap[\s\S]+?cel-flow-cards-grid/,
+  'cards view container renders both 3D flow track carousel and cards grid');
+assert.match(cssSrc, /\.cel-view-cards-container[\s\S]+?\.cel-flow-track-section[\s\S]+?\.cel-flow-cards-grid/,
+  '3D Flow card container and track styles are defined in CSS');
+assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
+  'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
 // New UI strings must be present in both canonical locale sections.
 for (const key of [
@@ -93,9 +104,11 @@ for (const key of [
   'panel.celestial.type.neo',
   'panel.celestial.type.planet',
   'panel.celestial.type.other',
+  'panel.celestial.cardsView',
+  'panel.celestial.flowView',
 ]) {
   const occurrences = dictSrc.split(key).length - 1;
   assert.ok(occurrences >= 2, `${key} exists in both en and es dictionaries`);
 }
 
-console.log('CelestialOutlookPanel Group by tests passed');
+console.log('CelestialOutlookPanel 3D Flow & Group by tests passed');

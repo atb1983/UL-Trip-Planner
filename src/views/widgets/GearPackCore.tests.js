@@ -170,8 +170,10 @@ async function runTests() {
       { name: 'Wool Socks', category: 'Clothing' },
     ];
     // Warm, dry, non-overnight trip → no shell/insulation/gloves/acc needed;
-    // non-clothing kit (Companion/Cook/Essentials/Other) still shows.
-    const missing = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, {});
+    // non-clothing kit (Companion/Cook/Essentials/Other) still shows. The
+    // Companion category is gated (user request): it only participates when
+    // an active companion exists — dogComing: true here.
+    const missing = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, { dogComing: true });
     const names = missing.map((m) => m.name || m._name);
     t.assert(missing.length > 0, 'missing scan returns rows on a warm trip');
     t.assert(missing.some((m) => m.category === 'Companion'),

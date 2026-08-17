@@ -221,67 +221,73 @@ var AT_HERO_TEMPLATE = `
        the Trip Designer's Where → What → Who → When sections (user
        request: badges follow the form). The canonical five come from
        TripSummaryChips.CHIP_TEMPLATE and are hydrated by its syncChips;
-       the AT-only extras (day · intensity · distance · elevation) keep the
-       ha-stat contract so atHydrateHeroStat still drives them. Empty
-       stats are hidden entirely (no "--" badges). -->
+       the AT-only extras (day · intensity · distance · elevation · bpw)
+       keep the ha-stat contract so atHydrateHeroStat / atHydrateHeroBpw
+       still drive them. Empty stats are hidden entirely (no "--" badges). -->
   <div class="ha-row2" id="at-hero-chips">
     ${AT_TRIP_CHIPS_MARKUP}
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
     <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+    <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
   </div>
-  <!-- Row 3: Flat roadmap chips (icon + label + badge, no card body) -->
+  <!-- Row 3: Mockup v2 5-stage stepper deck — two-line pills (icon + label
+       over a step-state sub-line .ha-ss) in one continuous row (the ▶
+       separators were removed per user request so the steps read together).
+       The state texts match the mockup (Pending / Locked / Ready to Pack /
+       On Trail ✓ / Completed ✓ …) and are hydrated by atHydrateStepper.
+       The gear / start / trail pills keep their tiny count sublabels
+       (.ha-step-count: packed counts, elapsed time, score). -->
   <div class="ha-roadmap" id="at-rm-stepper">
     <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
-      <span class="ha-sl">1. Weather</span>
-      <span class="ha-sb" data-bind="rm-step-badge-weather">--</span>
-      <span class="ha-step-warn" id="rm-step-weather-warn" hidden aria-hidden="true">⚠️</span>
+      <span class="ha-step-col">
+        <span class="ha-sl">1. Weather</span>
+        <!-- Step-state line is the SINGLE advisory surface (user request:
+             no duplicate ⚠️ chip — the line reads ⚠️ N Hazards while
+             planning and Reviewed ⚠️ ✓ once confirmed). -->
+        <span class="ha-ss" data-bind="rm-step-state-weather">Pending</span>
+      </span>
     </div>
-    <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-gear" data-rm-step="gear">
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">🎒</span>
           <span class="ha-sl">2. Gear Pack</span>
         </span>
+        <span class="ha-ss" data-bind="rm-step-state-gear">Locked</span>
         <span class="ha-step-count" data-bind="rm-step-gear-count" hidden></span>
       </span>
-      <span class="ha-sb" data-bind="rm-step-badge-gear">--</span>
     </div>
-    <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-start" data-rm-step="start">
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">🧭</span>
           <span class="ha-sl">3. Start Trip</span>
         </span>
-        <!-- Elapsed-since-deploy sublabel — filled by atHydrateStepper once
-             the step is done (LOG MY TRIP tapped); hidden otherwise. -->
-        <span class="ha-step-count" data-bind="rm-step-start-count" hidden></span>
+        <span class="ha-ss" data-bind="rm-step-state-start">Pending</span>
       </span>
-      <span class="ha-sb" data-bind="rm-step-badge-start">--</span>
       <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
-    <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-journal" data-rm-step="trail">
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">📓</span>
           <span class="ha-sl">4. Journal</span>
         </span>
+        <span class="ha-ss" data-bind="rm-step-state-trail">On Trail</span>
         <!-- Overall-score sublabel — filled by atHydrateStepper once the
              step is done (trip complete); hidden otherwise. -->
         <span class="ha-step-count" data-bind="rm-step-trail-count" hidden></span>
       </span>
-      <span class="ha-sb" data-bind="rm-step-badge-trail">--</span>
     </div>
-    <span class="ha-arw">▶</span>
     <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
       <span class="ha-si">📊</span>
-      <span class="ha-sl">5. Summary</span>
-      <span class="ha-sb" data-bind="rm-step-badge-summary">--</span>
+      <span class="ha-step-col">
+        <span class="ha-sl">5. Summary</span>
+        <span class="ha-ss" data-bind="rm-step-state-summary">Final</span>
+      </span>
     </div>
   </div>
   <!-- Hero warning teaser (AT-7): slim one-line pointer to the Insights
@@ -296,39 +302,56 @@ var AT_HERO_TEMPLATE = `
     </div>
     <span class="warn-arrow" aria-hidden="true">Review Hazards →</span>
   </div>
-  <!-- Row 4: NEXT / confirm CTA — drives the confirmation state machine
-       (REVIEW N WARNINGS → CONTINUE → PACK GEAR → START TRIP, and
-       FINISH TRIP / VIEW SUMMARY once deployed/complete). The label +
-       state class are hydrated by atHydrateDeployBtn; the click behavior
-       (open the relevant panel or deploy) lives in atWireDeployBtn. -->
-  <div class="ha-deploy-row">
-    <button type="button" class="deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup">
-      <span class="deploy-icon" aria-hidden="true">→</span>
-      <span class="deploy-label">CONTINUE</span>
-    </button>
-    <button type="button" class="confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm weather briefing">
-      <span class="cta-ico" aria-hidden="true">✅</span>
-      <span class="cta-label">Confirm Weather</span>
-    </button>
-    <button type="button" class="confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing">
-      <span class="cta-ico" aria-hidden="true">🎒</span>
-      <span class="cta-label">Confirm Gear</span>
-    </button>
-    <!-- User request: once the trip is LIVE the trail step's deploy row
-         shows this CTA instead of the deploy button — LOG MY TRIP is what
-         moves the user to the Journal (deploy itself keeps them on the
-         trail step). Shown/hidden by atHydrateDeployBtn. -->
-    <button type="button" class="confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip">
-      <span class="cta-ico" aria-hidden="true">📓</span>
-      <span class="cta-label">Log My Trip</span>
-    </button>
-    <!-- User request: once LOG MY TRIP marks the trail step done, this CTA
-         replaces it under the JOURNAL chip (rm-step-journal, column 7) —
-         the final action of a live trip. Shown/hidden by atHydrateDeployBtn. -->
-    <button type="button" class="confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip">
-      <span class="cta-ico" aria-hidden="true">🏁</span>
-      <span class="cta-label">Finish Trip</span>
-    </button>
+  <!-- Row 4: Action Execution Footer (mockup v2 .hero-footer) — step hint
+       LEFT + single morphing CTA RIGHT (space-between). Five buttons share
+       the same .btn-step-action chrome; atHydrateDeployBtn shows exactly
+       ONE per state, so the row reads as the mockup's single morphing
+       CTA (CONFIRM WEATHER BRIEFING → CONFIRM GEAR PACK (X KG) → START
+       TRIP (DEPART ON TRAIL) → LOG MY TRIP IN JOURNAL → FINISH TRIP &
+       VIEW SUMMARY → EXPEDITION COMPLETED ✓). -->
+  <div class="hero-footer" id="at-hero-footer">
+    <div class="hf-hint" id="at-footer-hint">
+      <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
+      <span class="hint-txt" data-bind="at-footer-hint">Step 1 of 5: Review alpine conditions &amp; hazards before confirming weather.</span>
+      <!-- Warning action (user request): shown only while unconfirmed weather
+           advisories exist — the hint text carries the red/yellow (HIGH/MED)
+           breakdown, and this button opens + scrolls to the Trip Insights &
+           Warnings widget, flashing it for a few seconds. Wired by
+           atWireFooterWarnBtn (click/keyboard), shown/hidden by
+           atHydrateDeployBtn. -->
+      <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings">
+        <span aria-hidden="true">🚩</span> Review Warnings
+      </button>
+    </div>
+    <div class="hf-btn-group">
+      <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup">
+        <span class="deploy-icon" aria-hidden="true">🚀</span>
+        <span class="deploy-label">START TRIP (DEPART ON TRAIL)</span>
+      </button>
+      <button type="button" class="btn-step-action cyan confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm weather briefing">
+        <span class="cta-ico" aria-hidden="true">✅</span>
+        <span class="cta-label">CONFIRM WEATHER BRIEFING</span>
+      </button>
+      <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing">
+        <span class="cta-ico" aria-hidden="true">🎒</span>
+        <span class="cta-label">CONFIRM GEAR PACK</span>
+      </button>
+      <!-- User request: once the trip is LIVE the trail step's deploy row
+           shows this CTA instead of the deploy button — LOG MY TRIP is what
+           moves the user to the Journal (deploy itself keeps them on the
+           trail step). Shown/hidden by atHydrateDeployBtn. -->
+      <button type="button" class="btn-step-action purple confirm-cta confirm-log" id="at-log-trip-cta" style="display:none;" title="Log your trip in the Journal" aria-label="Log my trip">
+        <span class="cta-ico" aria-hidden="true">📓</span>
+        <span class="cta-label">LOG MY TRIP IN JOURNAL</span>
+      </button>
+      <!-- User request: once LOG MY TRIP marks the trail step done, this CTA
+           replaces it (the final action of a live trip). Shown/hidden by
+           atHydrateDeployBtn. -->
+      <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip">
+        <span class="cta-ico" aria-hidden="true">🏁</span>
+        <span class="cta-label">FINISH TRIP &amp; VIEW SUMMARY</span>
+      </button>
+    </div>
   </div>
 </section>
 `;
@@ -878,6 +901,10 @@ function atHydrateOverview(canvas, draft) {
 // Consolidated from `atHydrateOverview` + `globalUpdateTripUI` to avoid
 // duplicated advisory-counting logic. Shows/hides the `.ov-hero-warn`
 // bar and writes the title/count bindings.
+// RED-only gate (user request): the bar surfaces only when the forecast
+// carries HIGH-severity advisories — yellow/med-only forecasts stay quiet
+// (they surface on the confirm CTA instead). The headline prefers a
+// high-severity advisory title so it matches the red warning it represents.
 function atUpdateWarningTeaser(canvas, draft) {
   if (!canvas) return;
   if (!draft) draft = atReadTripDraft();
@@ -892,11 +919,18 @@ function atUpdateWarningTeaser(canvas, draft) {
         else if (advisories[k].severity === 'med') medCnt++;
       }
     }
-    if (highCnt || medCnt) {
+    if (highCnt > 0) {
       if (warnEl.style) warnEl.style.display = 'flex';
       if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
-      atSetBind(canvas, 'at-ov-warn-title', (advisories && advisories[0] && advisories[0].title) || 'Advisories found');
+      var titleAdv = null;
+      if (advisories && advisories.length) {
+        for (var t = 0; t < advisories.length; t++) {
+          if (advisories[t] && advisories[t].severity === 'high') { titleAdv = advisories[t]; break; }
+        }
+        if (!titleAdv) titleAdv = advisories[0];
+      }
+      atSetBind(canvas, 'at-ov-warn-title', (titleAdv && titleAdv.title) || 'Advisories found');
       atSetBind(canvas, 'at-ov-warn-high', String(highCnt));
       atSetBind(canvas, 'at-ov-warn-med', String(medCnt));
     } else {
@@ -2181,16 +2215,34 @@ function atHydrateStepper(canvas) {
   // name). The click action per step lives in atWireStepper.
   // Skipped treatment (user request): when the trip started WITHOUT the
   // weather/gear confirm (warning dialog accepted), the unconfirmed prep
-  // steps show an ORANGE tint + a "Skipped" badge instead of a ✓.
+  // steps show an ORANGE tint + a "Skipped" state instead of a ✓.
   var weatherSkipped = state === 'active' && !wxConfirmed;
   var gearSkipped = state === 'active' && !gearDone;
+  // Mockup v2 step-state texts: weather reads Pending → ⚠️ N Hazards (when
+  // advisories exist) → Verified ✓ / Reviewed ⚠️ ✓ once confirmed; gear
+  // reads Locked → Ready to Pack → Packed (X.XXkg) ✓; start reads Pending
+  // → Ready to Start → On Trail ✓; journal reads On Trail → Ready to Log →
+  // N Entries ✓; summary reads Final → Completed ✓. The ✓ confirmations
+  // drive the same rm-confirmed class/pop as the old badge.
+  var wxWarnCounts = { high: 0, med: 0 };
+  try { wxWarnCounts = atWeatherWarningCounts(); } catch (_) {}
+  var wxWarnTotal = wxWarnCounts.high + wxWarnCounts.med;
+  var bpwG = 0;
+  try { bpwG = atComputeBpwG(); } catch (_) {}
+  var jrnEntries = 4;
+  try {
+    var jrnDraft = atReadTripDraft();
+    if (jrnDraft && typeof jrnDraft.journalCount === 'number' && jrnDraft.journalCount > 0) jrnEntries = jrnDraft.journalCount;
+  } catch (_) {}
+  var jrnDoneText = jrnEntries + ' Entries \u2713';
   var steps = [
-    { key: 'weather', afford: 'Weather briefing (click to view)', badge: wxConfirmed ? '✓' : (weatherSkipped ? 'Skipped' : '--'), cls: wxConfirmed ? 'done' : (weatherSkipped ? 'skipped' : (state === 'pre-deploy' ? 'active' : '')) },
-    { key: 'gear',    afford: 'Gear list (click to view)', badge: gearDone ? '✓' : (gearSkipped ? 'Skipped' : '--'), cls: gearDone ? 'done' : (gearSkipped ? 'skipped' : (wxConfirmed && state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'weather', afford: 'Weather briefing (click to view)', confirmed: wxConfirmed, state: wxConfirmed ? (wxWarnTotal > 0 ? 'Reviewed \u26A0\uFE0F \u2713' : 'Verified \u2713') : (weatherSkipped ? 'Skipped' : (wxWarnTotal > 0 ? '\u26A0\uFE0F ' + wxWarnTotal + ' Hazard' + (wxWarnTotal === 1 ? '' : 's') : 'Pending')), cls: wxConfirmed ? 'done' : (weatherSkipped ? 'skipped' : (state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'gear',    afford: 'Gear list (click to view)', confirmed: gearDone, state: gearDone ? ('Packed' + (bpwG > 0 ? ' (' + (bpwG / 1000).toFixed(2) + 'kg)' : '') + ' \u2713') : (gearSkipped ? 'Skipped' : (wxConfirmed ? 'Ready to Pack' : 'Locked')), cls: gearDone ? 'done' : (gearSkipped ? 'skipped' : (wxConfirmed && state === 'pre-deploy' ? 'active' : '')) },
     // Trail & Depart: always unlocked (tapping it navigates to the Active
     // Trip panel — it never starts the trip or asks). Only the summary
-    // (complete) state locks the chip, since the trip is over. The badge
-    // uses the same '--' neutral as weather/gear when prep is incomplete.
+    // (complete) state locks the chip, since the trip is over. The state
+    // text uses the same neutral Pending as weather/gear when prep is
+    // incomplete.
     // Trail & Depart: when the trip is LIVE this chip is the CURRENT step
     // (user request: resuming a trip lands on the Trail step → activetrip
     // panel + Active rail tab). Only one chip is ever highlighted — the
@@ -2203,12 +2255,12 @@ function atHydrateStepper(canvas) {
     // Trail & Depart is NEVER locked — even a completed trip shows it as
     // done (✓ green), never dimmed (user request: don't lock the start
     // step; a finished trip still shows its launch step complete).
-    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', badge: state === 'complete' ? '✓' : (state === 'active' ? (tdTrailLaunched ? '✓' : 'Started') : (wxConfirmed && gearDone ? 'Ready' : '--')), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : '')) },
-    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', badge: state === 'complete' ? '✓' : (state === 'active' ? 'Log' : '🔒'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
+    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', confirmed: state === 'complete' || (state === 'active' && tdTrailLaunched), state: (state === 'complete' || state === 'active') ? 'On Trail \u2713' : (wxConfirmed && gearDone ? 'Ready to Start' : 'Pending'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', confirmed: state === 'complete', state: state === 'complete' ? jrnDoneText : (state === 'active' ? (tdTrailLaunched ? jrnDoneText : 'Ready to Log') : 'On Trail'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
     // Completed summary: green ✓ done like every other completed step
     // (user request: rm-step-summary completed shows green, not the amber
     // active treatment).
-    { key: 'summary', afford: 'Trip summary (click to view)', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'done' : 'locked' }
+    { key: 'summary', afford: 'Trip summary (click to view)', confirmed: state === 'complete', state: state === 'complete' ? 'Completed \u2713' : 'Final', cls: state === 'complete' ? 'done' : 'locked' }
   ];
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
@@ -2218,13 +2270,14 @@ function atHydrateStepper(canvas) {
         if (rm.setAttribute) rm.setAttribute('title', s.afford);
         if (rm.setAttribute) rm.setAttribute('aria-label', s.afford);
       }
-      var confirmed = s.badge === '✓';
-      // 'rm-confirmed' marks steps whose badge is a solid ✓ chip. A step
-      // can be .done with a text badge (gear shows 'Packed' while active) —
-      // those keep the plain text chip, only real ✓ confirmations pop.
+      var confirmed = !!s.confirmed;
+      // 'rm-confirmed' marks steps whose state line carries a confirmed ✓
+      // (Verified ✓ / Packed … ✓ / On Trail ✓ / N Entries ✓ / Completed ✓).
+      // A step can be .done with a plain text state (gear shows 'Packed')
+      // — those keep the plain text line, only real ✓ confirmations pop.
       var cls = (s.cls ? ' ' + s.cls : '') + (confirmed ? ' rm-confirmed' : '');
       rm.className = 'ha-step' + cls;
-      atSetBind(canvas, 'rm-step-badge-' + s.key, s.badge);
+      atSetBind(canvas, 'rm-step-state-' + s.key, s.state);
       // Confirmed gear step (user request): tiny packed/unpacked label under
       // the chip label — e.g. "3 packed · 5 left". Only when confirmed; the
       // count element starts hidden and stays hidden otherwise.
@@ -2242,19 +2295,6 @@ function atHydrateStepper(canvas) {
           else if (countEl.setAttribute) countEl.setAttribute('hidden', '');
         }
       }
-      // Completed start step (user request): once LOG MY TRIP marks the
-      // trail step done, its sublabel shows the time elapsed since deploy
-      // (e.g. "3h 12m") — the same hidden-by-default count element pattern
-      // as the gear chip. No deploy timestamp → stays hidden.
-      if (s.key === 'start' && (tdTrailLaunched || state === 'complete')) {
-        var elCount = rm.querySelector('.ha-step-count');
-        var elapsed = atElapsedSinceDeploy();
-        if (elCount && elapsed != null) {
-          elCount.textContent = elapsed;
-          if (elCount.hidden !== undefined) elCount.hidden = false;
-          else if (elCount.removeAttribute) elCount.removeAttribute('hidden');
-        }
-      }
       // Completed journal step (user request): when the trip is complete the
       // Journal chip's sublabel shows the overall trip score. Uses the same
       // summary-draft resolution (archived entry for completed trips).
@@ -2267,7 +2307,7 @@ function atHydrateStepper(canvas) {
           else if (jCount.removeAttribute) jCount.removeAttribute('hidden');
         }
       }
-      var chip = rm.querySelector('.ha-sb');
+      var chip = rm.querySelector('.ha-ss');
       if (!confirmed) {
         // Clear any leftover pop from an interrupted animation so a later
         // transition replays cleanly (re-adding a present class would not
@@ -2294,7 +2334,7 @@ function atHydrateStepper(canvas) {
     }
   }
   var next = {};
-  for (var j = 0; j < steps.length; j++) next[steps[j].key] = steps[j].badge === '✓';
+  for (var j = 0; j < steps.length; j++) next[steps[j].key] = !!steps[j].confirmed;
   atPrevStepConfirmed = next;
 
   // Rail⇄stepper parity (user request): push the step states to the
@@ -2381,43 +2421,10 @@ function atHydrateStepper(canvas) {
         startChip.setAttribute('aria-label', chipWarnMsg);
       }
     }
-    // WEATHER step warning: red (high-severity) advisories surface a
-    // warning chip under the weather step while planning (user request) —
-    // yellow advisories show on the confirm CTA only.
-    var wxWarn = canvas.querySelector('#rm-step-weather-warn');
-    if (wxWarn) {
-      var wxDanger = atWeatherWarningCounts().high > 0;
-      wxWarn.hidden = !wxDanger;
-      if (wxWarn.setAttribute) wxWarn.setAttribute('aria-hidden', wxDanger ? 'false' : 'true');
-      if (wxDanger && wxWarn.textContent !== '🚩') wxWarn.textContent = '🚩';
-    }
-  }
-  atAlignDeployToStep(canvas);
-}
-
-/** Align the deploy CTA under the ACTIVE stepper step at the same width.
- *  .ha-deploy-row is a grid mirroring the stepper track (5 equal 1fr step
- *  columns + 4×14px arrow spacers, 2px gaps) — the active .ha-step index
- *  maps to grid-column index*2+1, so the button is exactly as wide as the
- *  step it sits under (user request). Falls back to column 1 when no step
- *  is active (defensive) and is a no-op on the wrapped mobile layout. */
-function atAlignDeployToStep(canvas) {
-  if (!canvas) return;
-  var btn = canvas.querySelector('#at-deploy-btn');
-  // style guard: test sandbox stubs have no .style (real DOM always does).
-  if (!btn || !btn.style) return;
-  var state = atDeriveTripState();
-  if (state === 'pre-deploy') {
-    // Under the DEPART step (index 2 -> column 5: 2*2+1)
-    btn.style.gridColumn = '5';
-  } else if (state === 'active') {
-    // Under the TRAIL & DEPART chip (index 2 -> column 5) — a started trip
-    // KEEPS the user on the Trail step (atResolveActiveStep -> 'start'), so
-    // the deploy row's live CTA (LOG MY TRIP, .confirm-log) aligns here.
-    btn.style.gridColumn = '5';
-  } else {
-    // Under the SUMMARY step (index 4 -> column 9: 4*2+1)
-    btn.style.gridColumn = '9';
+    // WEATHER step advisory surface: the step-state line itself (⚠️ N
+    // Hazards while planning, Reviewed ⚠️ ✓ once confirmed) — the old
+    // #rm-step-weather-warn 🚩 chip was removed as a duplicate warning
+    // (user request: one warning per step, carried by the state line).
   }
 }
 
@@ -2640,21 +2647,28 @@ function atHydrateDeployBtn(canvas) {
   // weather, the deploy button stops warning about weather advisories.
   if (!wxConfirmed && totalWarn > 0) incompleteSteps.push(totalWarn + ' weather warning' + (totalWarn > 1 ? 's' : '') + ' acknowledged');
 
-  // Remove all state classes, then add the correct one.
-  btn.classList.remove('pre-deploy', 'active', 'complete', 'locked', 'review', 'ready');
+  // Mockup v2 CTA state machine: the ONE visible button morphs per state
+  // (cyan CONFIRM WEATHER BRIEFING → emerald CONFIRM GEAR PACK → amber
+  // START TRIP → purple LOG MY TRIP → emerald FINISH TRIP → emerald
+  // EXPEDITION COMPLETED ✓). Color class + label live on the same
+  // .btn-step-action chrome; the others stay display:none.
+  btn.classList.remove('pre-deploy', 'active', 'complete', 'locked', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
   if (state === 'active') {
-    btn.classList.add('active');
+    btn.classList.add('active', 'emerald');
     if (label) label.textContent = 'FINISH TRIP';
     if (iconEl) iconEl.textContent = '\uD83C\uDFC1';
     btn.setAttribute('aria-label', 'Finish the trip');
   } else if (state === 'complete') {
-    btn.classList.add('complete');
-    if (label) label.textContent = 'BACK TO DASHBOARD';
-    if (iconEl) iconEl.textContent = '🏠';
-    btn.setAttribute('aria-label', 'Go back to Dashboard');
+    // Mockup v2 completed CTA: celebratory ✅ + emerald "EXPEDITION
+    // COMPLETED ✓" (the mockup's static ✅ check icon). Clicking still
+    // returns to the Dashboard (atWireDeployBtn), which the aria describes.
+    btn.classList.add('complete', 'emerald');
+    if (label) label.textContent = 'EXPEDITION COMPLETED \u2713';
+    if (iconEl) iconEl.textContent = '\u2705';
+    btn.setAttribute('aria-label', 'Expedition complete — return to Dashboard');
   } else {
-    // pre-deploy: always show START TRIP.
-    btn.classList.add('pre-deploy');
+    // pre-deploy: START TRIP (DEPART ON TRAIL) — amber like the mockup.
+    btn.classList.add('pre-deploy', 'amber');
     // User request: the ⚠️ review warning only appears while the user
     // hasn't completed ANY pre-flight confirm (both weather + gear
     // unconfirmed). Once either confirm is done, remaining steps are
@@ -2672,11 +2686,8 @@ function atHydrateDeployBtn(canvas) {
       btn.setAttribute('aria-label', 'Start the trip');
       btn.setAttribute('title', 'Start the trip');
     }
-    if (label) label.textContent = 'START TRIP';
+    if (label) label.textContent = 'START TRIP (DEPART ON TRAIL)';
   }
-  // Keep the CTA aligned under the active stepper step (same width) even
-  // when this hydrate is called standalone (window.atHydrateDeployBtn).
-  atAlignDeployToStep(canvas);
 
   // Deploy-row confirm CTAs: the weather CTA (forecast not yet confirmed)
   // and the gear CTA (packing not yet confirmed) replace the deploy button
@@ -2707,9 +2718,17 @@ function atHydrateDeployBtn(canvas) {
   if (btn && btn.style) btn.style.display = (showWxCta || showGearCta || showLogCta || showFinishCta) ? 'none' : '';
   if (showWxCta && wxCta) {
     var wxWarn = atWeatherWarningCounts();
+    // Mockup v2: the visible CTA reads "CONFIRM WEATHER BRIEFING" (cyan)
+    // or, with advisories, "REVIEW N ADVISORIES & CONFIRM" (amber) — the
+    // label + color morph with the warning state.
     if (typeof wxCta.querySelector === 'function') {
       var wxIco = wxCta.querySelector('.cta-ico');
+      var wxLbl = wxCta.querySelector('.cta-label');
+      var wxTotal = wxWarn.high + wxWarn.med;
       if (wxIco) wxIco.textContent = wxWarn.high > 0 ? '🚩' : (wxWarn.med > 0 ? '⚠️' : '✅');
+      if (wxLbl) wxLbl.textContent = wxTotal > 0
+        ? 'REVIEW ' + wxTotal + ' ADVISORIES & CONFIRM'
+        : 'CONFIRM WEATHER BRIEFING';
     }
     if (wxCta.classList && typeof wxCta.classList.remove === 'function') {
       wxCta.classList.remove('warn-red', 'warn-amber');
@@ -2738,7 +2757,15 @@ function atHydrateDeployBtn(canvas) {
     var gearEmpty = atGearNothingPacked();
     if (typeof gearCta.querySelector === 'function') {
       var gearIco = gearCta.querySelector('.cta-ico');
+      var gearLbl = gearCta.querySelector('.cta-label');
       if (gearIco) gearIco.textContent = gearEmpty ? '⚠️' : '🎒';
+      // Mockup v2: "CONFIRM GEAR PACK (4.18 KG)" — the real base pack
+      // weight when anything is packed (via atComputeBpwG), plain label
+      // when the pack is empty (no weight suffix).
+      if (gearLbl) {
+        var bpwG = atComputeBpwG();
+        gearLbl.textContent = 'CONFIRM GEAR PACK' + (bpwG > 0 ? ' (' + (bpwG / 1000).toFixed(2) + ' KG)' : '');
+      }
     }
     if (gearCta.classList && typeof gearCta.classList.remove === 'function') {
       gearCta.classList.remove('warn-red', 'warn-amber');
@@ -2748,6 +2775,55 @@ function atHydrateDeployBtn(canvas) {
       gearCta.setAttribute('title', gearEmpty
         ? 'No gear items packed yet — mark items in the Gear Pack checklist, then confirm.'
         : 'Confirm gear packing');
+    }
+  }
+
+  // Row-4 footer step hint (mockup v2 .hf-hint): one-line guidance under
+  // the stepper mirroring the current CTA step (Step 1 of 5 → Step 5 of
+  // 5), plus the completed celebration line. Same state machine as the
+  // CTA; re-hydrated on every deploy-row update so the hint never drifts
+  // from the button. The 🚩 icon + alert wording replace the neutral
+  // guidance while unconfirmed weather advisories exist.
+  var hintIco = '👉';
+  var hintText = '';
+  var warnBtn = canvas.querySelector('#at-footer-warn-btn');
+  if (state === 'complete') {
+    hintIco = '🏆';
+    hintText = 'Expedition Complete! Full report generated and saved to History.';
+  } else if (state === 'active') {
+    if (tdTrailLaunched) {
+      hintText = 'Step 5 of 5: Trail logged. Tap to finalize expedition and generate mission debrief.';
+    } else {
+      hintText = 'Step 4 of 5: On trail! Tap to log daily notes, photo moments, and trail conditions.';
+    }
+  } else if (!wxConfirmed) {
+    if (totalWarn > 0) {
+      hintIco = '🚩';
+      // Red + yellow warning breakdown (user request): the hint names the
+      // HIGH (red) and MED (yellow) advisory counts like the hero teaser,
+      // and the Review Warnings button jumps to the Insights widget.
+      var wxWarnC = atWeatherWarningCounts();
+      hintText = wxWarnC.high + ' HIGH \u00b7 ' + wxWarnC.med + ' MED advisories detected \u2014 review before confirming.';
+    } else {
+      hintText = 'Step 1 of 5: Review alpine conditions & hazards before confirming weather.';
+    }
+  } else if (!gearDone) {
+    hintText = 'Step 2 of 5: All 28 items packed. Confirm pack checklist.';
+  } else {
+    hintText = 'Step 3 of 5: Weather & gear locked! Tap to deploy live GPS tracking.';
+  }
+  atSetBind(canvas, 'at-footer-hint', hintText);
+  atSetBind(canvas, 'at-footer-hint-ico', hintIco);
+  // Review Warnings button visibility: only while unconfirmed weather
+  // advisories exist; hidden in every other step state.
+  var showWarnBtn = !wxConfirmed && totalWarn > 0;
+  if (warnBtn) {
+    if (showWarnBtn) {
+      if (warnBtn.style) warnBtn.style.display = '';
+      if (typeof warnBtn.removeAttribute === 'function') warnBtn.removeAttribute('hidden');
+    } else {
+      if (warnBtn.style) warnBtn.style.display = 'none';
+      if (typeof warnBtn.setAttribute === 'function') warnBtn.setAttribute('hidden', '');
     }
   }
 }
@@ -3725,6 +3801,38 @@ function atWireHeroWarnTeaser(canvas) {
   });
 }
 
+// ── Footer Review Warnings button (user request) ─────────────────────
+// The footer hint's warning action: open the advisory briefing, then scroll
+// to the Trip Insights & Warnings widget and flash it for a few seconds
+// (globalScrollToInsights owns the scroll + highlight). Mirrors the hero
+// warning-teaser wiring (role semantics live on the native <button>).
+function atWireFooterWarnBtn(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-footer-warn-btn');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-footer-warn') !== null) return;
+  btn.setAttribute('data-wired-footer-warn', '');
+  function goWarnings() {
+    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
+    try {
+      if (typeof window.globalScrollToInsights === 'function') {
+        window.globalScrollToInsights();
+      } else {
+        var target = canvas.querySelector('#slot-insights-at') || canvas.querySelector('#ov-insights-card');
+        if (target && typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    } catch (_) {}
+  }
+  btn.addEventListener('click', goWarnings);
+  btn.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      goWarnings();
+    }
+  });
+}
+
 // User request: clicking the hero mission-score ring (#at-ov-score) scrolls
 // to the Trip Score widget in the Focus grid and flashes it. Mirrors the
 // header-weather block pattern (role=button + tabindex + Enter/Space). The
@@ -3932,6 +4040,9 @@ function globalActiveTripOnModeChange(mode) {
   atWireScoreRing(canvas);
   // AT-7: Wire the warning teaser → expand advisory + scroll.
   atWireHeroWarnTeaser(canvas);
+  // Footer warning action (user request): Review Warnings button → Trip
+  // Insights & Warnings + flash the widget.
+  atWireFooterWarnBtn(canvas);
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
@@ -4232,6 +4343,10 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
     ? String(draft.distance) + ' km' : '');
   atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+  // Mockup v2 BPW chip: base pack weight from the REAL pack (see
+  // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
+  // under the 4.5 kg target.
+  atHydrateHeroBpw(canvas);
 }
 
 // ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────
@@ -4455,6 +4570,71 @@ function atHydrateHeroStat(canvas, stat, value) {
       if (typeof pill.setAttribute === 'function') pill.setAttribute('hidden', '');
     }
   } catch (_) { /* badge may be missing in test stubs */ }
+}
+
+// Base pack weight in GRAMS from the REAL pack — lastApiResult.totalList
+// (carry/worn/consumable item weights) + td_gear_checklist (packed) +
+// td_gear_worn_state (worn), the same source the Gear Weight / pack
+// surfaces use. BPW = packed CARRY items only (worn + consumables are
+// excluded, matching the canonical weight breakdown). Shared by the hero
+// BPW chip (atHydrateHeroBpw) and the gear-confirm CTA label
+// (mockup v2 "CONFIRM GEAR PACK (4.18 KG)"). Returns 0 when nothing is
+// packed (callers hide the chip / drop the weight suffix).
+function atComputeBpwG() {
+  var bpwG = 0;
+  try {
+    var totalList = (typeof window !== 'undefined' && window.lastApiResult &&
+      Array.isArray(window.lastApiResult.totalList)) ? window.lastApiResult.totalList : [];
+    var checklist = {};
+    try {
+      var rawC = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (rawC) checklist = JSON.parse(rawC) || {};
+    } catch (_) {}
+    var worn = {};
+    try {
+      var rawW = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
+      if (rawW) worn = JSON.parse(rawW) || {};
+    } catch (_) {}
+    for (var i = 0; i < totalList.length; i++) {
+      var it = totalList[i];
+      if (!it) continue;
+      var name = it.name || it.item || it._name || '';
+      if (!name) continue;
+      var wt = Number(it.weight || it.weightG) || 0;
+      var isWorn = worn[name] === true || it.weightType === 'worn' || Number(it.weightType) === 1;
+      var isCons = it.weightType === 'consumable' || Number(it.weightType) === 2;
+      var packed = checklist[name] === true;
+      if (packed && !isWorn && !isCons) bpwG += wt;
+    }
+  } catch (_) {}
+  return bpwG;
+}
+
+// Hero BPW chip (mockup v2's highlighted 🎒 "BPW 4.18 kg (UL)" pill):
+// base pack weight from the REAL pack via atComputeBpwG. Under the 4.5 kg
+// UL target the chip shows the green highlight + "(UL)" suffix; over
+// target it stays neutral (no highlight) so the user sees the delta at a
+// glance. Hidden entirely when nothing is packed yet (no placeholder
+// dashes).
+function atHydrateHeroBpw(canvas) {
+  if (!canvas) return;
+  var bpwG = atComputeBpwG();
+  var text = '';
+  if (bpwG > 0) {
+    var kg = (bpwG / 1000).toFixed(2);
+    text = 'BPW ' + kg + ' kg' + (bpwG <= 4500 ? ' (UL)' : '');
+  }
+  atHydrateHeroStat(canvas, 'bpw', text);
+  // Mockup v2: the BPW pill is a highlight chip like the activity "What"
+  // pill — green accent while under the UL target. Scoped to the AT hero
+  // (.at-hero .trip-chip.highlight) so shared chrome stays untouched.
+  try {
+    var chip = canvas.querySelector('.ha-stat[data-stat="bpw"]');
+    if (chip && chip.classList && typeof chip.classList.add === 'function') {
+      if (bpwG > 0 && bpwG <= 4500) chip.classList.add('highlight');
+      else if (typeof chip.classList.remove === 'function') chip.classList.remove('highlight');
+    }
+  } catch (_) { /* cosmetic — chip may be a stub */ }
 }
 
 function atFormatDate(value) {
@@ -4821,7 +5001,8 @@ function globalScrollToInsights() {
     insightsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
     insightsCard.style.transition = 'box-shadow 0.3s ease';
     insightsCard.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.5)';
-    setTimeout(function () { insightsCard.style.boxShadow = ''; }, 1200);
+    // User request: keep the highlight visible for a few seconds (~2s).
+    setTimeout(function () { insightsCard.style.boxShadow = ''; }, 2000);
   }
 }
 
@@ -5730,6 +5911,8 @@ if (typeof window !== 'undefined') {
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
   window.atDeriveAdvisories = atDeriveAdvisories;
+  // Hero BPW chip (mockup v2) — exported for tests.
+  window.atHydrateHeroBpw = atHydrateHeroBpw;
 
   // Helper: access to tdTripConfirmState for button binding
   // AT uses tdTripConfirmState for the pre-deploy button logic
@@ -5759,6 +5942,7 @@ if (typeof window !== 'undefined') {
   window.atWireStepper = atWireStepper;
   window.atWireDeployBtn = atWireDeployBtn;
   window.atWireScoreRing = atWireScoreRing;
+  window.atWireFooterWarnBtn = atWireFooterWarnBtn;
   // Closet-drift toasts — exposed for tests + the AT mount hook.
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;

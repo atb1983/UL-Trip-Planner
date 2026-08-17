@@ -89,16 +89,16 @@ function _setCelRange(days) {
   return days;
 }
 
-/** Read the user's preferred view mode (default 'grid'). */
+/** Read the user's preferred view mode (default 'cards'). */
 function _getCelView() {
   try {
     var val = _tdsGet('cel_view_mode');
-    if (val === 'grid' || val === 'table') return val;
+    if (val === 'cards' || val === 'flow' || val === 'grid' || val === 'table') return val === 'flow' ? 'cards' : val;
   } catch (_) {}
-  return 'grid';
+  return 'cards';
 }
 
-/** Persist the user's preferred view mode ('grid' | 'table'). */
+/** Persist the user's preferred view mode ('cards' | 'grid' | 'table'). */
 function _setCelView(mode) {
   _tdsSet('cel_view_mode', mode);
 }
@@ -118,9 +118,12 @@ function _setCelGroupMode(mode) {
   _tdsSet('cel_group_mode', mode);
 }
 
-/** Map the persisted view mode to the VIEW_CYCLE index (grid=0, table=1). */
+/** Map the persisted view mode to the VIEW_CYCLE index (cards=0, grid=1, table=2). */
 function _celViewIdx() {
-  return _getCelView() === 'table' ? 1 : 0;
+  var v = _getCelView();
+  if (v === 'table') return 2;
+  if (v === 'grid') return 1;
+  return 0;
 }
 
 /** Canonical event-type → emoji (mirrors CelestialOutlookPanel.html#_getIcon). */
@@ -502,9 +505,10 @@ function _groupCelEvents(events, S) {
   });
 }
 
-/** Build the view toggle button markup for the overflow popover (Grid / Table). */
+/** Build the view toggle button markup for the overflow popover (3D Flow / Grid / Table). */
 function _buildCelViewButtons(S, activeIdx) {
   var views = [
+    { id: 'cards', label: S && typeof S.t === 'function' ? S.t('panel.celestial.cardsView', '🎴 3D Flow') : '🎴 3D Flow' },
     { id: 'grid',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') : '\uD83E\uDDE9 Grid' },
     { id: 'table', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') : '\uD83D\uDCCB Table' }
   ];
@@ -514,6 +518,78 @@ function _buildCelViewButtons(S, activeIdx) {
     html += '<button class="panel-overflow-chk' + (isActive ? ' active' : '') + '" data-view="' + views[v].id + '" type="button" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '">' + views[v].label + '</button>';
   }
   return html;
+}
+
+/** Accent color per event type for 3D Flow Card stage glow & accents. */
+function _celAccentColor(type) {
+  switch (type) {
+    case 'meteor': return '#f59e0b';
+    case 'eclipse': return '#ef4444';
+    case 'moon': return '#38bdf8';
+    case 'neo': return '#06b6d4';
+    case 'planet': return '#a78bfa';
+    default: return '#6366f1';
+  }
+}
+
+/** Timing / countdown label for 3D flow card footer & badges. */
+function _celTimingLabel(d) {
+  if (!d) return 'Upcoming';
+  var diffDays = Math.round((d.getTime() - Date.now()) / 86400000);
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  return 'in ' + diffDays + 'd';
+}
+
+/** Build canonical 3D Flow Card HTML for a single celestial event. */
+function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
+  var dateStr = ef.date ? _celDateLabel(ef.date) : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'UPCOMING');
+  var isToday = _celIsToday(ef.date);
+  var accent = _celAccentColor(ef.type);
+  var timing = _celTimingLabel(ef.date);
+  var typeLabel = ef.type ? (ef.type.charAt(0).toUpperCase() + ef.type.slice(1)) : 'Celestial';
+  if (S && typeof S.t === 'function') {
+    typeLabel = S.t('panel.celestial.type.' + (ef.type || 'other'), typeLabel);
+  }
+  var peakRate = ef.zhr ? (ef.zhr + '/hr') : (ef.type === 'meteor' ? 'Peak night' : (ef.type === 'moon' ? 'Full phase' : 'Optimal sky'));
+  var skyClass = ef.type === 'meteor' ? 'Bortle 1–3' : (ef.type === 'moon' ? 'Any' : (ef.type === 'eclipse' ? 'Solar Safe' : 'Dark Sky'));
+  var optics = ef.type === 'neo' ? 'Telescope' : (ef.type === 'planet' ? 'Binoculars / Eye' : 'Naked Eye');
+  var customCls = isCarousel ? ' cel-carousel-card' : '';
+
+  return '<div class="flow-card-3d cel-item-clickable cel-flow-card' + (isToday ? ' active cel-is-today' : '') + customCls + '"'
+    + ' data-flow-id="cel-ev-' + idx + '"'
+    + ' data-event-idx="' + idx + '"'
+    + ' data-cat="' + _escCele(ef.type) + '"'
+    + ' style="--flow-card-accent:' + accent + ';"'
+    + ' role="article"'
+    + ' tabindex="0">'
+    + '<div class="flow-card-stage">'
+    +   '<div class="flow-card-glow" aria-hidden="true"></div>'
+    +   '<div class="flow-card-pedestal" aria-hidden="true"></div>'
+    +   '<span class="flow-card-fallback-ico ' + _celAvaCls(ef.type) + '" aria-hidden="true">' + _celIcon(ef.type) + '</span>'
+    + '</div>'
+    + '<div class="flow-card-meta-top">'
+    +   '<span class="flow-card-pill">' + _celIcon(ef.type) + ' ' + _escCele(typeLabel) + '</span>'
+    +   '<span class="flow-card-badge">' + _escCele(timing) + '</span>'
+    + '</div>'
+    + '<div class="flow-card-body">'
+    +   '<h4 class="flow-card-title" title="' + _escCele(ef.name) + '">' + _escCele(ef.name) + '</h4>'
+    +   '<p class="flow-card-desc">' + _escCele(_celDescTranslated(S, ef)) + '</p>'
+    +   '<div class="flow-card-specs">'
+    +     '<div class="flow-card-spec-box"><span class="flow-card-spec-lbl">Date</span><span class="flow-card-spec-val">' + _escCele(dateStr) + '</span></div>'
+    +     '<div class="flow-card-spec-box"><span class="flow-card-spec-lbl">Peak / Rate</span><span class="flow-card-spec-val">' + _escCele(peakRate) + '</span></div>'
+    +     '<div class="flow-card-spec-box"><span class="flow-card-spec-lbl">Sky Class</span><span class="flow-card-spec-val">' + _escCele(skyClass) + '</span></div>'
+    +     '<div class="flow-card-spec-box"><span class="flow-card-spec-lbl">Optics</span><span class="flow-card-spec-val">' + _escCele(optics) + '</span></div>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="flow-card-footer">'
+    +   '<span class="flow-card-metric"><span class="flow-card-spark">✨ SKY</span><span>' + _escCele(timing) + '</span></span>'
+    +   '<div class="flow-card-actions">'
+    +     '<button type="button" class="flow-card-btn flow-card-btn-primary cel-card-inspect-btn" data-event-idx="' + idx + '">' + _escCele((S && typeof S.t === 'function') ? S.t('panel.celestial.inspect', 'Inspect') : 'Inspect') + ' →</button>'
+    +     '<button type="button" class="flow-card-btn flow-card-btn-icon cel-card-cal-btn" data-event-name="' + _escCele(ef.name) + '" data-event-type="' + _escCele(ef.type) + '" data-event-date="' + (ef.date ? ef.date.getTime() : '') + '" title="' + _escCele((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar') + '" aria-label="Add to Calendar">📅</button>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
 }
 
 /** Build the grouping selector buttons for the overflow popover. */
@@ -722,8 +798,41 @@ function _celestialPanelBuildBodyHtml(props) {
     + '<button class="chip cel-filter-chip" data-cat="eclipse">🌑 ' + S.t('panel.celestial.eclipses', 'Eclipses') + ' (' + eclipseCount + ')</button>'
     + '</div>';
 
-  // Grid View Container (grouping follows the persisted overflow-menu choice)
+  // ── 3D Flow Cards View Container (Canonical 3D Flow) ──
   var celGroups = _groupCelEvents(events, S);
+  html += '<div id="cel-view-cards-container" class="cel-view-cards-container">';
+  if (events.length > 0) {
+    // 3D Flow Track Carousel (Featured top events)
+    html += '<div class="cel-flow-track-section">'
+      + '<div class="cel-flow-track-head">'
+      +   '<span class="cel-flow-track-title">🌌 ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.flowTrack', '3D Flow Track') : '3D Flow Track') + '</span>'
+      +   '<span class="cel-flow-track-sub">' + Math.min(events.length, 6) + ' ' + (events.length === 1 ? 'encounter' : 'encounters') + '</span>'
+      + '</div>'
+      + '<div class="flow-track-wrap cel-flow-track-wrap" id="cel-flow-track-wrap">'
+      +   '<div class="flow-track cel-flow-track" id="cel-flow-track">';
+    for (var cti = 0; cti < Math.min(events.length, 6); cti++) {
+      html += _buildCelFlowCardHtml(events[cti], cti, S, true);
+    }
+    html += '</div></div></div>';
+
+    // Grouped 3D Flow Cards Grid
+    html += '<div class="cel-flow-cards-grid">';
+    for (var cfg = 0; cfg < celGroups.length; cfg++) {
+      var cfGrp = celGroups[cfg];
+      html += '<div class="cel-group-header">' + (cfGrp.icon || '📅') + ' ' + _escCele(cfGrp.label) + ' (' + cfGrp.items.length + ')</div>';
+      for (var cfj = 0; cfj < cfGrp.items.length; cfj++) {
+        var cfEv = cfGrp.items[cfj];
+        var cfIdx = events.indexOf(cfEv);
+        html += _buildCelFlowCardHtml(cfEv, cfIdx, S, false);
+      }
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="cel-featured-empty"><div class="cel-featured-empty-name">' + S.t('panel.celestial.empty', 'No upcoming celestial events.') + '</div></div>';
+  }
+  html += '</div>';
+
+  // Grid View Container (grouping follows the persisted overflow-menu choice)
   html += '<div id="cel-view-grid-container" class="cel-card-grid">';
   for (var mg = 0; mg < celGroups.length; mg++) {
     var mgrp = celGroups[mg];
@@ -1181,12 +1290,14 @@ function celestialPanelMount(slotEl, props) {
     slotEl.__celCountTimer = countTimer;
   }
 
-    // Wire view toggle via overflow menu chips (Grid / Table)
+    // Wire view toggle via overflow menu chips (Cards / Grid / Table)
+    var cardsContainer = slotEl.querySelector('#cel-view-cards-container');
     var gridContainer = slotEl.querySelector('#cel-view-grid-container');
     var tableContainer = slotEl.querySelector('#cel-view-table-container');
     var VIEW_CYCLE = [
-      { id: 'grid',   label: '🧩 Grid', container: gridContainer },
-      { id: 'table',  label: '📋 Table', container: tableContainer }
+      { id: 'cards', label: '🎴 3D Flow', container: cardsContainer },
+      { id: 'grid',  label: '🧩 Grid',    container: gridContainer },
+      { id: 'table', label: '📋 Table',   container: tableContainer }
     ];
     var currentViewIdx = 0;
 
@@ -1196,7 +1307,7 @@ function celestialPanelMount(slotEl, props) {
      for (var vi = 0; vi < VIEW_CYCLE.length; vi++) {
        var c = VIEW_CYCLE[vi].container;
        if (!c) continue;
-       c.style.display = (vi === idx) ? (vi === 0 ? 'grid' : 'block') : 'none';
+       c.style.display = (vi === idx) ? (vi === 1 ? 'grid' : 'block') : 'none';
      }
      // Update overflow chips
      var chips = slotEl.querySelectorAll('.panel-overflow-chk[data-view]');
@@ -1209,7 +1320,7 @@ function celestialPanelMount(slotEl, props) {
 
    // Wire view chips from overflow menu
    var viewChips = slotEl.querySelectorAll('.panel-overflow-chk[data-view]');
-   if (viewChips.length && gridContainer) {
+   if (viewChips.length && (cardsContainer || gridContainer)) {
      for (var vk = 0; vk < viewChips.length; vk++) {
        (function (chip) {
          chip.addEventListener('click', function () {
@@ -1225,7 +1336,7 @@ function celestialPanelMount(slotEl, props) {
          });
        })(viewChips[vk]);
      }
-     // Initialize with the user's persisted view (default Date)
+     // Initialize with the user's persisted view (default Cards / 3D Flow)
      _setActiveView(_celViewIdx());
    }
 
@@ -1339,6 +1450,35 @@ function celestialPanelMount(slotEl, props) {
       el.addEventListener('click', openNonTableItem);
       el.addEventListener('keydown', openNonTableItem);
     })(nonTableItems[nti]);
+  }
+
+  // Wire 3D Flow Card view items (cards, inspect buttons, calendar buttons)
+  var flowCardItems = slotEl.querySelectorAll('#cel-view-cards-container .cel-flow-card');
+  for (var fci = 0; fci < flowCardItems.length; fci++) {
+    (function (card) {
+      function openFlowCard(ev) {
+        if (ev.target && ev.target.closest && (ev.target.closest('.flow-card-btn-icon') || ev.target.closest('.cel-card-cal-btn'))) {
+          return;
+        }
+        if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+        if (ev.type === 'keydown') ev.preventDefault();
+        ev.stopPropagation();
+        var idx = parseInt(card.getAttribute('data-event-idx'), 10);
+        if (!isNaN(idx) && events[idx]) _openCelestialEventDetail(events[idx]);
+      }
+      card.addEventListener('click', openFlowCard);
+      card.addEventListener('keydown', openFlowCard);
+    })(flowCardItems[fci]);
+  }
+
+  var calBtns = slotEl.querySelectorAll('#cel-view-cards-container .cel-card-cal-btn');
+  for (var cbi = 0; cbi < calBtns.length; cbi++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(btn);
+      });
+    })(calBtns[cbi]);
   }
 }
 

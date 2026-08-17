@@ -404,9 +404,16 @@ async function runTests() {
       'neutral conditions render the Conditions Nominal pill');
     t.assert(stripN.indexOf('>Max Temp<') !== -1 && stripN.indexOf('>Min Temp<') !== -1,
       'neutral briefing still shows the trip min/max temps');
-    t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#60a5fa') === -1 && stripN.indexOf('#93c5fd') === -1
-      && stripN.indexOf('#fb923c') === -1 && stripN.indexOf('#fca5a5') === -1,
-      'neutral trip shows no severity-tinted triggers');
+    // User request: the always-on Max/Min range pills are color-graded (Max
+    // orange ☀️, Min sky-blue ❄️) even without triggers — only the TRIGGER
+    // pills must stay clean on a neutral trip (yellow UV/Windy + cold fallback
+    // red are trigger-only colors).
+    t.assert(stripN.indexOf('&#9728;&#65039;') !== -1 && stripN.indexOf('#fb923c') !== -1
+      && stripN.indexOf('&#10052;&#65039;') !== -1 && stripN.indexOf('#60a5fa') !== -1,
+      'neutral trip grades the Max (orange ☀️) + Min (blue ❄️) range pills');
+    t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#93c5fd') === -1
+      && stripN.indexOf('#fca5a5') === -1,
+      'neutral trip shows no severity-tinted trigger pills');
 
     // Trip structure: overnight (2 nights) → 🌙 Overnight pill; quick trip
     // (≤ 6 h) → ⚡ Quick Trip pill.
@@ -1174,6 +1181,9 @@ async function runTests() {
       storage: {
         'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true, 'Quilt': true, 'Trail Snacks': true }),
         'plugin_nutrition': 'true', 'plugin_hydration': 'true',
+        // Overnight seed: the Sleep category is overnight-gated (user
+        // request) — Quilt only renders when overnight is detected.
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1738,6 +1748,97 @@ async function runTests() {
       'recommendation checkboxes are wired as pack checkboxes (data-gp-cb-pack)');
   });
 
+  await tester.group('gp-gcount badge: packed/left counts + red/green state (user request)', (t) => {
+    // User request: the category badge reads "N packed · M left", RED while
+    // required elements remain unpacked or nothing is packed, GREEN once a
+    // category is fully packed, neutral otherwise.
+    function catGcount(html, cat) {
+      const at = html.indexOf('>' + cat + '<span');
+      if (at === -1) return null;
+      const slice = html.slice(at, at + 150);
+      const m = /gp-gcount([^"]*)"[^>]*>([^<]*)</.exec(slice);
+      return m ? { cls: (m[1] || '').trim(), text: m[2] } : null;
+    }
+
+    // Manual mode (no required rows) + sparse closet: nothing packed → every
+    // category badge is RED and reads "0 packed · N left".
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Water Bottle', category: 'Essentials', weight: 200 },
+    ];
+    const sbEmpty = buildSandbox({
+      gear: gear,
+      storage: { 'td_gear_pack_strategy': 'manual' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot();
+    sbEmpty.sandbox.window.mountGearPackWidget(slotEmpty);
+    let g = catGcount(slotEmpty._innerHTML, 'Clothing');
+    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 2 left',
+      'nothing packed → Clothing badge RED "0 packed · 2 left" (got ' + JSON.stringify(g) + ')');
+    g = catGcount(slotEmpty._innerHTML, 'Essentials');
+    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 1 left',
+      'nothing packed → Essentials badge RED too (got ' + JSON.stringify(g) + ')');
+
+    // Pack only the Puffy: Clothing is now PARTIAL → neutral (no required
+    // items, so no red), Essentials stays RED (nothing packed there yet).
+    const sbPartial = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPartial.sandbox);
+    const slotPartial = buildMockSlot();
+    sbPartial.sandbox.window.mountGearPackWidget(slotPartial);
+    g = catGcount(slotPartial._innerHTML, 'Clothing');
+    t.assert(g && g.cls === '' && g.text === '1 packed \u00b7 1 left',
+      'partial pack (no required) → Clothing badge neutral "1 packed · 1 left" (got ' + JSON.stringify(g) + ')');
+    g = catGcount(slotPartial._innerHTML, 'Essentials');
+    t.assert(g && g.cls.indexOf('is-red') !== -1 && g.text === '0 packed \u00b7 1 left',
+      'unpacked category stays RED (got ' + JSON.stringify(g) + ')');
+
+    // Pack everything → GREEN.
+    const sbFull = buildSandbox({
+      gear: gear,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true, 'Water Bottle': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbFull.sandbox);
+    const slotFull = buildMockSlot();
+    sbFull.sandbox.window.mountGearPackWidget(slotFull);
+    g = catGcount(slotFull._innerHTML, 'Clothing');
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '2 packed \u00b7 0 left',
+      'fully packed category → GREEN "2 packed · 0 left" (got ' + JSON.stringify(g) + ')');
+    g = catGcount(slotFull._innerHTML, 'Essentials');
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '1 packed \u00b7 0 left',
+      'fully packed Essentials → GREEN too (got ' + JSON.stringify(g) + ')');
+
+    // Recommended mode + cold draft: REQUIRED essentials stay missing → the
+    // Clothing badge stays RED even when the owned items are packed (all
+    // required elements must be entered before the badge leaves red).
+    const sbReq = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 8, precipChance: 40 }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbReq.sandbox);
+    const slotReq = buildMockSlot();
+    sbReq.sandbox.window.mountGearPackWidget(slotReq);
+    g = catGcount(slotReq._innerHTML, 'Clothing');
+    t.assert(g && g.cls.indexOf('is-red') !== -1 && /^2 packed \u00b7 [0-9]+ left$/.test(g.text || ''),
+      'required items missing → badge RED with packed/left counts (got ' + JSON.stringify(g) + ')');
+  });
+
   await tester.group('Counts-as pill: Carry / Worn / Consumed per item (user request)', (t) => {
     // The gp-worn-toggle shows the item's Counts-As type — Carry (🎒
     // backpack), Worn (👕), Consumed (🍵) — matching the weight-breakdown
@@ -1971,6 +2072,12 @@ async function runTests() {
           { name: 'Therm-a-Rest XTherm', category: 'Sleep 🛌', weight: 430 },
           { name: 'Dog Harness', category: 'Companion 🐕', weight: 180 },
         ]),
+        // Companion renders because the crew is active (adventureTeam plugin
+        // on + an active companion in the draft) — see the Companion gating
+        // group for the hidden cases. Overnight seed: the Sleep category is
+        // overnight-gated (user request).
+        'plugin_adventureTeam': 'true',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', dogComing: true, durationDays: 2, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1982,7 +2089,7 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-item="Therm-a-Rest XTherm"') !== -1 && html.indexOf('data-gp-cat="Sleep"') !== -1,
       'owned Sleep gear merges in (plan + closet union) so the category shows');
     t.assert(html.indexOf('data-gp-item="Dog Harness"') !== -1 && html.indexOf('data-gp-cat="Companion"') !== -1,
-      'Companion gear renders too (no hiding rules — user request)');
+      'Companion gear renders with an active crew (Adventure Team + companion)');
   });
 
   await tester.group('Quick trips show ALL main categories too (no hiding rules)', (t) => {
@@ -2005,8 +2112,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1 && html.indexOf('data-gp-item="Therm-a-Rest XTherm"') !== -1,
-      'quick trip shows the Sleep category + owned pad (no duration rule)');
+    // Sleep is overnight-gated (user request): a quick (day) trip hides the
+    // Sleep category entirely — the owned pad does NOT render.
+    t.assert(html.indexOf('data-gp-cat="Sleep"') === -1 && html.indexOf('Therm-a-Rest XTherm') === -1,
+      'quick trip hides the Sleep category + owned pad (overnight-gated)');
     t.assert(html.indexOf('data-gp-cat="Shelter"') !== -1 && html.indexOf('data-gp-cat="Cook &amp; Hydration"') !== -1
       && html.indexOf('data-gp-cat="Essentials"') !== -1 && html.indexOf('data-gp-cat="Clothing"') !== -1,
       'quick trip shows Shelter, Cook & Hydration, Essentials and Clothing');
@@ -2087,6 +2196,59 @@ async function runTests() {
       'clothing group renders the owned item as a real row');
     t.assert(html.indexOf('data-gp-missing="Merino Base Layer"') === -1,
       'owned active-layer item is a real row — no duplicate baselayer recommendation');
+  });
+
+  await tester.group('Companion category gated by Adventure Team + active companion (user request)', (t) => {
+    // User request: don't show the companion gear if the adventure crew is
+    // disabled OR only inactive companions were added to the crew. The
+    // Companion category renders ONLY with the adventureTeam plugin enabled
+    // AND at least one active companion (draft pet flags or an active
+    // crew_partners_list pet).
+    const gear = [{ name: 'Dog Harness', category: 'Companion', weight: 180 }];
+
+    // 1. No companion, plugin default-enabled → hidden.
+    let sb = buildSandbox({ gear: gear, storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') === -1 && slot._innerHTML.indexOf('Dog Harness') === -1,
+      'no companion added to the crew → Companion category hidden');
+
+    // 2. Adventure Team explicitly DISABLED even with a pet → hidden.
+    sb = buildSandbox({
+      gear: gear,
+      storage: {
+        'plugin_adventureTeam': 'false',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', dogComing: true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') === -1 && slot._innerHTML.indexOf('Dog Harness') === -1,
+      'adventure crew disabled → Companion hidden even with a pet');
+
+    // 3. Only INACTIVE companions in the crew → hidden.
+    sb = buildSandbox({
+      gear: gear,
+      storage: { 'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: false }]) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') === -1,
+      'only inactive companions → Companion hidden');
+
+    // 4. Active companion in the crew → Companion renders.
+    sb = buildSandbox({
+      gear: gear,
+      storage: { 'crew_partners_list': JSON.stringify([{ name: 'Rex', type: 'partner', isActive: true }]) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-cat="Companion"') !== -1 && slot._innerHTML.indexOf('Dog Harness') !== -1,
+      'active companion in the crew → Companion category renders');
   });
 
   await tester.group('Sun hat does NOT satisfy the beanie recommendation (strict accessory match)', (t) => {
@@ -2674,8 +2836,9 @@ async function runTests() {
 
     // ── Ultralight: ONE lightest pick per layer → Down Vest (300g) wins
     // over Puffy Jacket (450g); uncovered required layers get ghosts.
+    // Overnight seed: the Sleep category (Quilt) is overnight-gated.
     const sbU = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }) },
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, durationDays: 2, nights: 1 }) },
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
         { name: 'Down Vest', category: 'Clothing', weight: 300 },
@@ -3327,14 +3490,20 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1, 'group data-gp-cat normalized to canonical key');
   });
 
-  await tester.group('ALL main categories always render — no hiding rules (user request)', (t) => {
+  await tester.group('ALL main categories always render — Companion crew-gated + Sleep overnight-gated', (t) => {
     // TEMPORARY contract (user request): "always show all the main
     // categories there; no rules to hide any of them for now." Every
     // canonical main category header renders on EVERY trip — even empty
-    // ones (0 items) — and no pet/plugin/duration rule hides Companion,
-    // Sleep, Shelter or Cook & Hydration.
+    // ones (0 items) — and no plugin rule hides Shelter or Cook &
+    // Hydration. The two exceptions (user requests): Companion renders only
+    // when the Adventure Team plugin is enabled AND an active companion
+    // exists, and Sleep only when an overnight trip is detected — hence the
+    // crew + overnight seed below.
     const sb = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ duration: 1, tripType: 'day', dogComing: false }) },
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ durationDays: 2, nights: 1, dogComing: true }),
+        'plugin_adventureTeam': 'true',
+      },
       gear: [
         { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
         { name: 'Quilt', category: 'Sleep', weight: 540 },
@@ -3353,12 +3522,20 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1 && html.indexOf('data-gp-item="Sun Hoody"') !== -1,
       'Clothing group renders its items');
     t.assert(html.indexOf('data-gp-cat="Sleep"') !== -1 && html.indexOf('data-gp-item="Quilt"') !== -1,
-      'Sleep group renders its items even on a day trip (no duration rule)');
+      'Sleep group renders its items on an overnight trip (overnight-gated)');
 
     // 2. Empty categories render the header with 0 items — the user must see
     //    the full category set even when owning nothing in a category.
+    //    (Companion still needs the crew seed and Sleep an overnight seed
+    //    to render their empty headers. Manual mode suppresses the missing
+    //    suggestions so the empty categories stay genuinely empty — in
+    //    recommended mode they fill with NOT-IN-CLOSET rows.)
     const sbEmptyCats = buildSandbox({
-      storage: {},
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ dogComing: true, durationDays: 2, nights: 1 }),
+        'plugin_adventureTeam': 'true',
+        'td_gear_pack_strategy': 'manual',
+      },
       gear: [{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }],
     });
     vm.runInContext(stripEsm(mjsSrc), sbEmptyCats.sandbox);
@@ -3371,6 +3548,19 @@ async function runTests() {
     }
     t.assert(/data-gp-cat="Sleep"[\s\S]*?0 item/.test(htmlEmpty) || /0 item/.test(htmlEmpty),
       'empty categories show the 0-item count');
+
+    // 3. Companion gating (user request): the Companion category is the ONE
+    //    exception — hidden when the Adventure Team plugin is disabled or no
+    //    active companion exists (detailed in the Companion gating group).
+    const sbNoCrew = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', dogComing: false }) },
+      gear: [{ name: 'Dog Harness', category: 'Companion', weight: 180 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbNoCrew.sandbox);
+    const slotNoCrew = buildMockSlot();
+    sbNoCrew.sandbox.window.mountGearPackWidget(slotNoCrew);
+    t.assert(slotNoCrew._innerHTML.indexOf('data-gp-cat="Companion"') === -1,
+      'no active companion → Companion category hidden (single gating rule)');
 
     // 5. Dummy data removed: empty trip & empty closet renders empty message
     const sbEmpty = buildSandbox({
@@ -3526,7 +3716,7 @@ async function runTests() {
         // Draft carries the trip's activity + temps so the chip prefill can
         // assert the best-at conditions (24°C high → band gt18 → token
         // range_gt18; hiking activity).
-        'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking","tempHigh":24,"tempLow":11}',
+        'td_shell_designer_draft': '{"origin":"Sierra","activity":"hiking","tempHigh":24,"tempLow":11,"durationDays":2,"nights":1}',
         'td_gear_pack_strategy': 'manual',
       },
     });

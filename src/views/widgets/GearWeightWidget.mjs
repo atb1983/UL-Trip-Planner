@@ -1,9 +1,12 @@
 /**
- * GearWeightWidget.mjs — V3 Weight Breakdown side card.
- * =======================================================
+ * GearWeightWidget.mjs — V2 Weight Breakdown side card (mockup parity).
+ * ======================================================================
  *
- * Mounts into the right side panel on the Active Trip view.
- * Shows Carry / Worn / Consumables / Base weight + UL target bar.
+ * Mounts into the right side panel on the Active Trip view. Matches the
+ * gear_pack_and_sidebar_v2 mockup's sidebar card: BPW hero display (big
+ * number + dialed flag + UL-target note), 3 segment weight bars (Packable
+ * Base / Worn & Carried / Consumables), a packing progress card with Pack All
+ * / Unpack All, and the Confirm Gear CTA (dialed / warning states).
  *
  * Data: reads the pack item list the same way GearPackWidget does — planned
  * trip gear (window.lastApiResult.totalList) UNION the owned closet, with
@@ -14,10 +17,14 @@
  * Window-attached; registered as 'GearWeight' in WidgetRegistry.
  */
 
-// Canonical ghost-packed map reader (td_gear_packed_missing) lives in
-// GearPackCore.mjs — single source of truth shared with the Gear Pack widget
-// and the Category Distribution card (decomposition + side-widget audit).
-import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
+// Canonical pack helpers live in GearPackCore.mjs — single source of truth
+// shared with the Gear Pack widget and the Category Distribution card
+// (decomposition + side-widget audit). _getGhostPacked reads the
+// ghost-packed map; _readConfirmState / _persistConfirm own the gear
+// confirmation contract; _writeChecklist persists the live checklist (and
+// invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
+// mutate the SAME pack state the Gear Pack widget reads.
+import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -228,23 +235,25 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
       else carryWt += wt;
     }
 
-    var totalPackWt = carryWt + consWt;
-    var skinOutWt = totalPackWt + wornWt;
     // Empty-pack warning state — the SAME condition as the Gear Pack's
     // confirm CTA (gp-confirm-wrap.warn-empty: packedCount === 0), so the
     // card warns in the same amber when nothing is packed instead of showing
     // a misleading green "Dialed" badge.
     var emptyPack = packedCount === 0;
+    var totalCount = items.length;
+    var pctPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
     var targetUl = 4500; // 4.5 kg UL Base Pack Weight target
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
-    var maxScaleG = 9000;
-    var basePct = Math.min(100, Math.round((carryWt / maxScaleG) * 100));
-    var consPct = Math.min(100, Math.round((consWt / maxScaleG) * 100));
-    var wornPct = Math.min(100, Math.round((wornWt / maxScaleG) * 100));
-    // Weight scale celebration (mockup scaleCelebrate): crossing from over →
-    // under the UL target fires a one-shot pulse animation + toast. Tracked
-    // at module scope because the card re-mounts on each pack change.
+    // Weight sub-bar fills scale to the largest of the three segments so the
+    // proportions read at a glance (mockup weight-bars-stack).
+    var maxBar = Math.max(carryWt, wornWt, consWt, 1);
+    var basePct = Math.min(100, Math.round((carryWt / maxBar) * 100));
+    var consPct = Math.min(100, Math.round((consWt / maxBar) * 100));
+    var wornPct = Math.min(100, Math.round((wornWt / maxBar) * 100));
+    // BPW celebration (mockup scaleCelebrate): crossing from over → under the
+    // UL target fires a one-shot pulse on the hero number + toast. Tracked at
+    // module scope because the card re-mounts on each pack change.
     var nowUnder = !over;
     // Celebrate only on a real over→under crossing of the UL target with
     // items actually packed — an EMPTY pack (carryWt 0) also reads as
@@ -253,46 +262,87 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
     var celebrate = (_prevUnder === false && nowUnder && !emptyPack);
     _prevUnder = nowUnder;
 
+    // Head status badge (mockup sw-head right side): DIALED UL cyan when
+    // under, OVER UL amber when heavy, PACK EMPTY muted when nothing packed.
+    var statusTxt = emptyPack ? 'PACK EMPTY' : (over ? 'OVER UL' : 'DIALED UL');
+    var statusCls = emptyPack ? ' empty' : (over ? ' over' : ' dialed');
+
+    // BPW hero display (mockup bpw-hero-display): dialed flag + big number +
+    // target note. The flag + green note only show for a genuinely dialed
+    // pack; over / empty states carry their own amber treatments.
+    var flagHtml = (!emptyPack && !over)
+      ? '<span class="gw-bpw-flag">&#9889; SUB-4.5KG</span>'
+      : '';
+    var noteHtml;
+    if (emptyPack) {
+      noteHtml = '<span class="gw-note-warn">&#9888;&#65039; Pack is empty — mark items as packed.</span>';
+    } else if (over) {
+      noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over 4.5kg UL Target</span>';
+    } else {
+      noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under 4.5kg UL Target</span>';
+    }
+
+    // Confirm CTA state (mockup btn-confirm-gear): 0 packed → warning "Pack
+    // Items"; partial → 📦 "Confirm Selection (N/M)"; full → 🔒 "Confirm All
+    // Gear (100% Dialed)"; already-confirmed → locked Gear Confirmed state
+    // (same contract the pack's confirm bar uses via td_active_trip_confirm_state).
+    var confirmState = _readConfirmState();
+    var packedComplete = !!(confirmState && confirmState.packedComplete);
+    var ctaIco, ctaLbl, ctaCls;
+    if (packedComplete && packedCount > 0) {
+      ctaIco = '&#128274;'; ctaLbl = 'Gear Confirmed &#10003;'; ctaCls = ' dialed';
+    } else if (packedCount === 0) {
+      ctaIco = '&#9888;&#65039;'; ctaLbl = '0 Items Packed &#8212; Pack Items'; ctaCls = ' warning';
+    } else if (packedCount < totalCount) {
+      ctaIco = '&#128230;'; ctaLbl = 'Confirm Selection (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
+    } else {
+      ctaIco = '&#128274;'; ctaLbl = 'Confirm All Gear (100% Dialed)'; ctaCls = ' dialed';
+    }
+
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
-        '<span class="gw-total">' + _fmtKg(totalPackWt) + ' Pack</span>' +
+        '<span class="gw-status' + statusCls + '">' + statusTxt + '</span>' +
       '</div>' +
 
       // Ghost-packed warning (user request): items packed directly from a
       // NOT-IN-CLOSET recommendation exist only in the pack, not the closet.
       _ghostWarnHtml(items, packed) +
 
-      // Row icons follow the pack's Counts-As vocabulary (🎒 carry / 👕 worn
-      // / 🍵 consumed) so the card reads consistently with the gear rows the
-      // user is looking at (user request: Weight Breakdown icons). Base
-      // Weight = red backpack, Worn Gear = blue t-shirt, Consumables = amber
-      // cup, Total Skin-Out = green footprints (same icon as the pack
-      // summary's Total metric). The icon color doubles as the glow color
-      // (currentColor drop-shadow).
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#f43f5e;" aria-hidden="true">&#127890;</span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#f59e0b;" aria-hidden="true">&#127861;</span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#3b82f6;" aria-hidden="true">&#128085;</span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
-      '<div class="gw-row gw-sum-row"><span class="gw-lbl"><span class="gw-ico" style="color:#10b981;" aria-hidden="true">&#128099;</span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
-
-      '<div class="gw-row gw-target' + (emptyPack ? ' gw-target-warn' : '') + '">' +
-        '<span class="gw-lbl">&#127919; UL Target (BPW &le; 4.5 kg)</span>' +
-        // Empty state: plain value (no amber pill — user request: "remove
-        // class gw-val gw-warn"), shortened to fit the row on one line; the
-        // row border (gw-target-warn) + the tip below still carry the amber
-        // warning treatment, and the tip explains "mark items as packed".
-        '<span class="gw-val' + (emptyPack ? '' : (over ? ' gw-over' : ' gw-under')) + '">' +
-          (emptyPack ? '&#9650; Pack is empty' : (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed')) +
-        '</span>' +
+      // Base Pack Weight hero display (mockup bpw-hero-display).
+      '<div class="gw-bpw-hero' + (celebrate ? ' celebrate' : '') + '">' +
+        flagHtml +
+        '<div class="gw-bpw-num-group">' +
+          '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
+          '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
+          '<div class="gw-bpw-note">' + noteHtml + '</div>' +
+        '</div>' +
       '</div>' +
 
-      '<div class="gw-scale' + (celebrate ? ' celebrate' : '') + '" title="BPW (Cyan) + Consumables (Amber) + Worn (Slate) vs 4.5kg UL Target (Red line)">' +
-        '<div class="gw-scale-base" style="width:' + basePct + '%;"></div>' +
-        '<div class="gw-scale-cons" style="width:' + consPct + '%;"></div>' +
-        '<div class="gw-scale-worn" style="width:' + wornPct + '%;"></div>' +
-        '<div class="gw-target-pin" style="left:50%;" title="4.5 kg UL Limit"></div>' +
+      // 3 segment weight breakdown bars (mockup weight-bars-stack).
+      '<div class="gw-wbars">' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> Packable Base</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> Worn &amp; Carried</span><span class="gw-wbar-val">' + wornWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> Consumables Food/Water</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
       '</div>' +
-      '<div class="gw-labels"><span>0 kg</span><span style="color:#f43f5e;">' + (carryWt > 0 ? (carryWt/1000).toFixed(1) + ' BPW' : 'BPW') + '</span><span style="color:#f43f5e;">4.5 UL Target</span><span>9.0 kg</span></div>';
+
+      // Packing progress card + Pack All / Unpack All (mockup pack-progress-card).
+      '<div class="gw-progress-card">' +
+        '<div class="gw-pp-top">' +
+          '<span class="gw-pp-status">&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)</span>' +
+          '<span class="gw-pp-actions">' +
+            '<button type="button" class="gw-pack-btn" data-gw-pack-all>&#9989; Pack All</button>' +
+            '<button type="button" class="gw-pack-btn" data-gw-unpack-all>&#128260; Unpack All</button>' +
+          '</span>' +
+        '</div>' +
+        '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
+      '</div>' +
+
+      // Main CTA: Confirm Gear Selection (mockup btn-confirm-gear).
+      '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
+        '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
+        '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
+      '</button>';
 
     // Dynamic optimization tip: re-evaluates specific pack composition
     var tipHtml = '';
@@ -331,9 +381,75 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
 
     slotEl.innerHTML = html;
 
+    // Wire the mockup's Pack All / Unpack All + Confirm CTA. Every mutation
+    // funnels through the canonical GearPackCore seams (_writeChecklist /
+    // _persistConfirm / globalFinishPacking) and re-renders the whole side
+    // stack (weight + category + the pack canvas) so all surfaces agree.
+    try {
+      var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
+      if (packAllBtn && packAllBtn.addEventListener) {
+        packAllBtn.addEventListener('click', function () {
+          var all = {};
+          for (var ai = 0; ai < items.length; ai++) {
+            var an = items[ai] && (items[ai].name || items[ai].item || '');
+            if (an) all[an] = true;
+          }
+          _writeChecklist(all);
+          _refreshSideAndPack();
+          if (window.globalShowToast) window.globalShowToast('✅ Pack All', 'All ' + items.length + ' items packed.');
+        });
+      }
+      var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');
+      if (unpackAllBtn && unpackAllBtn.addEventListener) {
+        unpackAllBtn.addEventListener('click', function () {
+          _writeChecklist({});
+          _refreshSideAndPack();
+          if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
+        });
+      }
+      var confirmBtn = slotEl.querySelector('[data-gw-confirm]');
+      if (confirmBtn && confirmBtn.addEventListener) {
+        confirmBtn.addEventListener('click', function () {
+          if (packedCount === 0) {
+            if (window.globalShowToast) window.globalShowToast('⚠️ Pack at least one item', 'Select gear items before confirming.');
+            return;
+          }
+          if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+            try { window.globalFinishPacking(); } catch (_) {}
+          } else {
+            _persistConfirm({ packedComplete: true });
+            if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
+          }
+          _refreshSideAndPack();
+        });
+      }
+    } catch (_) {}
+
     if (celebrate && window.globalShowToast) {
       window.globalShowToast('BPW under 4.5 kg — Dialed!', { message: 'Base Pack Weight ' + _fmtKg(carryWt) + ' is now under the UL target.', variant: 'success' });
     }
+  }
+
+  // Re-render the whole gear side stack after a sidebar-initiated pack
+  // mutation (Pack All / Unpack All / Confirm) so the weight card, the
+  // category card and the pack canvas all reflect the new checklist / confirm
+  // state immediately. Mirrors GearPackWidget._refreshSideWidgets but from
+  // the side card (pack → side refresh already exists; this is the reverse).
+  function _refreshSideAndPack() {
+    try {
+      var wSlot = document.getElementById('at-side-weight-content');
+      if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
+    } catch (_) {}
+    try {
+      var cSlot = document.getElementById('at-side-category-content');
+      if (cSlot && window.mountGearCategoryWidget) window.mountGearCategoryWidget(cSlot);
+    } catch (_) {}
+    try {
+      var gpSlot = document.getElementById('slot-gearpack-at');
+      if (gpSlot && window.mountGearPackWidget) {
+        window.mountGearPackWidget(gpSlot, { showConfirm: true, progressHost: 'at-side-gear-progress' });
+      }
+    } catch (_) {}
   }
 
   function unmountGearWeightWidget(slotEl) {
@@ -357,54 +473,72 @@ import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(6,182,212,0.65)); } ' +
-      '.gw-total { font-family:var(--font-display,Outfit,sans-serif); font-weight:900; font-size:15px; color:#67e8f9; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:3px 10px; border-radius:99px; text-shadow:0 0 14px rgba(6,182,212,0.5); box-shadow:0 0 14px rgba(6,182,212,0.2); transition:all 0.25s ease; } ' +
-      '.gw-card:hover .gw-total { transform:scale(1.05); text-shadow:0 0 24px rgba(6,182,212,0.85); box-shadow:0 0 20px rgba(6,182,212,0.35); } ' +
-      '.gw-row { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; margin:0 -4px; border-bottom:1px solid rgba(255,255,255,0.04); font-size:11.5px; border-radius:10px; transition:background 0.2s ease,transform 0.2s ease,padding-left 0.2s ease; } ' +
-      '.gw-row:last-of-type { border-bottom:none; } ' +
-      '.gw-row:hover { background:rgba(255,255,255,0.05); transform:translateX(3px); padding-left:14px; } ' +
-      '.gw-lbl { display:flex; align-items:center; gap:9px; color:var(--text-secondary,#94a3b8); font-weight:600; transition:color 0.2s ease; } ' +
-      '.gw-row:hover .gw-lbl { color:var(--text-primary,#f8fafc); } ' +
-      '.gw-ico { width:24px; height:24px; border-radius:7px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; line-height:1; filter:drop-shadow(0 0 6px currentColor); transition:transform 0.2s ease,filter 0.2s ease; } ' +
-      '.gw-row:hover .gw-ico { transform:scale(1.18) rotate(-6deg); filter:drop-shadow(0 0 10px currentColor); } ' +
-      '.gw-val { font-family:var(--font-display,Outfit,monospace); font-weight:800; color:var(--text-primary,#f8fafc); font-size:12.5px; transition:color 0.2s ease; } ' +
-      '.gw-sum-row { padding:10px 12px 9px; margin:8px -4px 0; background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(6,182,212,0.06)); border:1.5px solid rgba(16,185,129,0.3); border-radius:12px; box-shadow:0 0 18px rgba(16,185,129,0.15); transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
-      '.gw-sum-row:hover { transform:translateY(-1px); box-shadow:0 0 24px rgba(16,185,129,0.3); border-color:rgba(16,185,129,0.55); } ' +
-      '.gw-sum-row .gw-lbl { font-weight:800; color:#6ee7b7; font-size:12px; } ' +
-      '.gw-sum-row .gw-val { color:#34d399; font-size:14.5px; font-weight:900; text-shadow:0 0 12px rgba(16,185,129,0.4); } ' +
-      '.gw-target { padding:9px 12px; margin-top:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.09); border-radius:12px; border-bottom:none; transition:background 0.2s ease,border-color 0.2s ease; } ' +
-      '.gw-target:hover { background:rgba(255,255,255,0.06); border-color:rgba(245,158,11,0.35); } ' +
-      '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex-shrink:1; } ' +
-      '.gw-target .gw-val { font-size:9.5px; font-weight:850; padding:3px 9px; border-radius:6px; letter-spacing:0.4px; text-transform:uppercase; white-space:nowrap; flex-shrink:0; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gw-target:hover .gw-val { transform:translateY(-1px); } ' +
-      '.gw-over { color:#fbbf24 !important; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45); box-shadow:0 0 12px rgba(245,158,11,0.25); } ' +
-      '.gw-under { color:#34d399 !important; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.45); box-shadow:0 0 12px rgba(16,185,129,0.25); } ' +
-      '.gw-target-warn { border-color:rgba(245,158,11,0.4); } ' +
-      '.gw-target-warn:hover { border-color:rgba(245,158,11,0.65); background:rgba(245,158,11,0.08); } ' +
-      '.gw-tip.gw-tip-warn { background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.05)); border:1px solid rgba(245,158,11,0.45); box-shadow:0 0 14px rgba(245,158,11,0.15); } ' +
-      '.gw-tip.gw-tip-warn:hover { border-color:rgba(245,158,11,0.7); box-shadow:0 4px 18px rgba(245,158,11,0.25); } ' +
-      '.gw-scale { height:12px; background:rgba(0,0,0,0.4); border-radius:99px; position:relative; overflow:hidden; margin:12px 0 6px; display:flex; box-shadow:inset 0 1px 4px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.09); transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gw-scale::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent); background-size:70px 100%; background-repeat:no-repeat; animation:gwShimmer 2.6s linear infinite; } ' +
-      '@keyframes gwShimmer { 0% { background-position:-70px 0; } 100% { background-position:calc(100% + 70px) 0; } } ' +
-      '.gw-scale:hover { transform:scaleY(1.22); box-shadow:0 0 20px rgba(6,182,212,0.35); } ' +
-      '.gw-scale.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
-      '.gw-scale.celebrate .gw-scale-base { box-shadow:0 0 22px rgba(16,185,129,0.7); } ' +
-      '@keyframes scaleCelebrate { 0% { transform:scaleY(1); } 30% { transform:scaleY(1.8); } 60% { transform:scaleY(0.9); } 100% { transform:scaleY(1); } } ' +
-      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#f43f5e,#fb7185); box-shadow:0 0 12px rgba(244,63,94,0.45); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.35); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
-      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#3b82f6,#60a5fa); box-shadow:0 0 10px rgba(59,130,246,0.3); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
-      '.gw-scale:hover .gw-scale-base { filter:brightness(1.3); } ' +
-      '.gw-scale:hover .gw-scale-cons { filter:brightness(1.22); } ' +
-      '.gw-scale:hover .gw-scale-worn { filter:brightness(1.18); } ' +
-      '.gw-target-pin { position:absolute; top:0; bottom:0; width:2px; background:#f43f5e; box-shadow:0 0 10px #f43f5e; z-index:2; transition:box-shadow 0.2s ease; } ' +
-      '.gw-scale:hover .gw-target-pin { box-shadow:0 0 18px #f43f5e; } ' +
-      '.gw-labels { display:flex; justify-content:space-between; font-size:8px; color:var(--text-tertiary,#64748b); font-family:ui-monospace,monospace; font-weight:800; letter-spacing:0.3px; } ' +
+      // Head status badge (mockup sw-head right side): mono badge that flips
+      // DIALED UL (cyan) / OVER UL (amber) / PACK EMPTY (muted) with state.
+      '.gw-status { font-family:ui-monospace,monospace; font-weight:800; font-size:10px; letter-spacing:0.5px; padding:3px 9px; border-radius:6px; transition:all 0.25s ease; } ' +
+      '.gw-status.dialed { color:#34d399; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.4); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
+      '.gw-status.over { color:#fbbf24; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.4); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
+      '.gw-status.empty { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); } ' +
+      '.gw-card:hover .gw-status { transform:scale(1.05); } ' +
+      // BPW hero display (mockup bpw-hero-display).
+      '.gw-bpw-hero { position:relative; display:flex; align-items:center; gap:14px; padding:14px 16px; margin-top:4px; background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(16,185,129,0.07)); border:1px solid rgba(6,182,212,0.25); border-radius:14px; transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-bpw-hero:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.5); box-shadow:0 0 22px rgba(6,182,212,0.22); } ' +
+      '.gw-bpw-hero.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
+      '.gw-bpw-flag { position:absolute; top:8px; right:10px; font-size:8.5px; font-weight:850; font-family:ui-monospace,monospace; letter-spacing:0.4px; padding:2px 7px; border-radius:4px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#34d399; } ' +
+      '.gw-bpw-num-group { display:flex; flex-direction:column; min-width:0; flex:1; } ' +
+      '.gw-bpw-label { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-bpw-value { display:flex; align-items:baseline; gap:4px; margin-top:2px; } ' +
+      '.gw-bpw-num { font-family:var(--font-display,Outfit,monospace); font-size:30px; font-weight:850; color:#fff; line-height:1.05; letter-spacing:-0.5px; } ' +
+      '.gw-bpw-unit { font-size:14px; font-weight:600; color:var(--accent,#06b6d4); } ' +
+      '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
+      '.gw-note-under { color:#34d399; font-weight:700; } ' +
+      '.gw-note-over { color:#fbbf24; font-weight:700; } ' +
+      '.gw-note-warn { color:#fbbf24; font-weight:700; } ' +
+      // 3 segment weight breakdown bars (mockup weight-bars-stack).
+      '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
+      '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +
+      '.gw-wbar-line { display:flex; align-items:center; justify-content:space-between; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-wbar-type { display:flex; align-items:center; gap:6px; font-weight:650; } ' +
+      '.gw-wbar-dot { width:8px; height:8px; border-radius:99px; flex-shrink:0; } ' +
+      '.gw-wbar-dot.base { background:var(--accent,#06b6d4); box-shadow:0 0 6px rgba(6,182,212,0.5); } ' +
+      '.gw-wbar-dot.worn { background:#a855f7; box-shadow:0 0 6px rgba(168,85,247,0.5); } ' +
+      '.gw-wbar-dot.consumable { background:#f59e0b; box-shadow:0 0 6px rgba(245,158,11,0.5); } ' +
+      '.gw-wbar-val { font-family:ui-monospace,monospace; font-weight:700; color:var(--text-primary,#f8fafc); font-size:11px; } ' +
+      '.gw-wbar-track { height:6px; background:rgba(255,255,255,0.06); border-radius:4px; overflow:hidden; } ' +
+      '.gw-wbar-fill { height:100%; border-radius:4px; transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
+      '.gw-wbar-fill.base { background:linear-gradient(90deg,#06b6d4,#0891b2); } ' +
+      '.gw-wbar-fill.worn { background:linear-gradient(90deg,#a855f7,#9333ea); } ' +
+      '.gw-wbar-fill.consumable { background:linear-gradient(90deg,#f59e0b,#d97706); } ' +
+      '.gw-wbar:hover .gw-wbar-fill { filter:brightness(1.25); } ' +
+      // Pack progress card + Pack All / Unpack All (mockup pack-progress-card).
+      '.gw-progress-card { margin-top:12px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:11px 12px; display:flex; flex-direction:column; gap:8px; transition:border-color 0.2s ease; } ' +
+      '.gw-progress-card:hover { border-color:rgba(255,255,255,0.16); } ' +
+      '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
+      '.gw-pp-status { font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; } ' +
+      '.gw-pp-actions { display:flex; align-items:center; gap:6px; } ' +
+      '.gw-pack-btn { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:9.5px; font-weight:750; padding:3px 8px; border-radius:6px; cursor:pointer; transition:all 0.15s ease; } ' +
+      '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); } ' +
+      '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gw-pp-track { height:8px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +
+      '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
+      '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
+      // Main CTA: Confirm Gear Selection (mockup btn-confirm-gear).
+      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; padding:13px; border:none; border-radius:12px; font-family:var(--font-display,Outfit,sans-serif); font-size:13.5px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
+      '.gw-confirm-btn.dialed { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 18px rgba(16,185,129,0.4); } ' +
+      '.gw-confirm-btn.dialed:hover { background:linear-gradient(135deg,#34d399,#10b981); transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,185,129,0.5); } ' +
+      '.gw-confirm-btn.warning { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 18px rgba(245,158,11,0.4); } ' +
+      '.gw-confirm-btn.warning:hover { background:linear-gradient(135deg,#fbbf24,#f59e0b); transform:translateY(-2px); box-shadow:0 8px 24px rgba(245,158,11,0.5); } ' +
+      '.gw-confirm-btn:focus-visible { outline:2px solid #fff; outline-offset:2px; } ' +
       '.gw-tip { margin-top:12px; padding:10px 14px; border-radius:10px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(124,111,240,0.06)); border:1px solid rgba(6,182,212,0.2); font-size:10.5px; line-height:1.5; display:flex; gap:9px; transition:transform 0.2s ease,border-color 0.2s ease,box-shadow 0.2s ease; } ' +
       '.gw-tip:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.45); box-shadow:0 4px 16px rgba(6,182,212,0.18); } ' +
+      '.gw-tip.gw-tip-warn { background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.05)); border:1px solid rgba(245,158,11,0.45); box-shadow:0 0 14px rgba(245,158,11,0.15); } ' +
+      '.gw-tip.gw-tip-warn:hover { border-color:rgba(245,158,11,0.7); box-shadow:0 4px 18px rgba(245,158,11,0.25); } ' +
       '.gw-ghost-warn { margin-top:10px; padding:9px 12px; border-radius:10px; background:rgba(245,158,11,0.09); border:1px solid rgba(245,158,11,0.32); font-size:10.5px; line-height:1.5; display:flex; gap:9px; align-items:flex-start; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
       '.gw-ghost-warn:hover { background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.55); } ' +
       '.gw-ghost-ico { font-size:13px; flex-shrink:0; line-height:1.3; } ' +
       '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-row,.gw-ico,.gw-lbl,.gw-val,.gw-total,.gw-sum-row,.gw-target,.gw-target .gw-val,.gw-scale,.gw-scale-base,.gw-scale-cons,.gw-scale-worn,.gw-target-pin,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-scale::after,.gw-scale.celebrate{animation:none!important}} ';
+      '@keyframes scaleCelebrate { 0% { transform:scale(1); } 30% { transform:scale(1.03); } 60% { transform:scale(0.98); } 100% { transform:scale(1); } } ' +
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-bpw-flag,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-status,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }
