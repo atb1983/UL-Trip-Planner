@@ -1476,17 +1476,12 @@
     var scoreVal = totalSlots > 0 ? Math.round((coveredSlots / totalSlots) * 100) : 100;
     var scoreText = scoreVal >= 90 ? 'Dialed' : scoreVal >= 75 ? 'Good' : scoreVal >= 50 ? 'Partial' : 'Gaps';
     var scoreColor = scoreVal >= 90 ? '#34d399' : scoreVal >= 75 ? '#38bdf8' : scoreVal >= 50 ? '#fbbf24' : '#f87171';
-    var strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
 
     var totalClosetWt = 0;
     for (var k = 0; k < TAXONOMY.ORDER.length; k++) {
       var cat = CATS[TAXONOMY.ORDER[k]];
       for (var i = 0; i < cat.items.length; i++) totalClosetWt += _wtNum(cat.items[i]);
     }
-    var baseFactor = _simTripStyle === 'day' ? 0.40 : _simTripStyle === 'multi' ? 0.95 : 0.68;
-    if (_simTemp < 0) baseFactor += 0.15;
-    else if (_simTemp < 8) baseFactor += 0.08;
-    var activeTripWt = Math.round(totalClosetWt * baseFactor);
 
     var weatherIcons = { clear: '☀️', rain: '🌧️', wind: '💨', snow: '❄️' };
     var weatherLabels = { clear: 'Clear Sky', rain: 'Rain / Deluge', wind: 'High Wind', snow: 'Freezing Snow' };
@@ -1496,42 +1491,58 @@
     var actLabel = _activeAct === 'all' ? 'All Activities' : _actDisplay(_activeAct);
     var actIcon = ACT_BASE_ICONS[_activeAct] || '🏃';
     var tempDesc = _simTemp <= 0 ? 'Freezing' : _simTemp <= 8 ? 'Chilly' : _simTemp <= 15 ? 'Mild' : 'Warm';
-    var ulCls = totalClosetWt < 4500 ? '' : totalClosetWt < 9000 ? ' ul-light' : ' ul-heavy';
-    var ulLabel = totalClosetWt < 4500 ? '🟢 Super Ultralight (<4.5kg)' : totalClosetWt < 9000 ? '🟡 Lightweight (<9.0kg)' : '🔴 Traditional (>9.0kg)';
+
+    var strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
+
+    // Live Pack Weight breakdown calculation
+    var matchedTemp = _tempByKey(_bandForTemp(_simTemp)) || TEMPS[3];
+    var targetAct = !_activitiesPluginEnabled() ? 'any' : (_activeAct === 'all' ? 'hiking' : _activeAct);
+    var simPackedWt = 0, simWornWt = 0;
+    var tripDays = 1;
+    try {
+      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
+      if (!d && typeof window !== 'undefined' && window.localStorage) {
+        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+        if (rawDraft) d = JSON.parse(rawDraft);
+      }
+      if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
+    } catch (_) { }
+    var multiDays = Math.max(2, tripDays > 1 ? tripDays : 4);
+    var simConsWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? (multiDays * 800) : 1200;
+
+    var totalItemsCount = 0;
+    for (var k2 = 0; k2 < TAXONOMY.ORDER.length; k2++) {
+      var catKey = TAXONOMY.ORDER[k2];
+      if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
+      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+      var catItems = _tablePackItems(catKey, matchedTemp.key, catAct);
+      for (var ci = 0; ci < catItems.length; ci++) {
+        var it = catItems[ci];
+        var role = (catKey === 'Clothing' && it.layer === 'active') ? 'worn' : 'packed';
+        var wt = _wtG(it);
+        if (role === 'packed') simPackedWt += wt;
+        else if (role === 'worn') simWornWt += wt;
+        totalItemsCount++;
+      }
+    }
+    var simTotalTripWt = simPackedWt + simWornWt + simConsWt;
+
+    var ulCls = simTotalTripWt < 4500 ? '' : simTotalTripWt < 9000 ? ' ul-light' : ' ul-heavy';
+    var ulLabel = simTotalTripWt < 4500 ? '🟢 Super Ultralight (<4.5kg)' : simTotalTripWt < 9000 ? '🟡 Lightweight (<9.0kg)' : '🔴 Traditional (>9.0kg)';
+
+    var basePct = Math.max(12, Math.min(75, Math.round((simPackedWt / (simTotalTripWt || 1)) * 100)));
+    var wornPct = Math.max(10, Math.min(45, Math.round((simWornWt / (simTotalTripWt || 1)) * 100)));
+    var consPct = Math.max(10, 100 - basePct - wornPct);
 
     // The drawer is a Recommended/Ultralight surface — in Manual mode it is
-    // hidden even if _simEnabled persisted true (the overflow toggle is
-    // locked there too, so the only path back is switching modes).
+    // hidden even if _simEnabled persisted true.
     var simOn = _simEnabled && _mode !== 'manual';
-    return '<div class="gop-sim-drawer" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
-      '<div class="sim-header">' +
-        '<div class="sim-title">' +
-          '<span>🎯 Live Trip Simulator</span>' +
-        '</div>' +
-        '<div class="sim-metrics-cluster">' +
-          '<div class="metric-card">' +
-            '<div class="metric-gauge">' +
-              '<svg viewBox="0 0 36 36"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
-              '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + '">' + scoreVal + '%</span>' +
-            '</div>' +
-            '<div class="metric-info">' +
-              '<span class="metric-lbl">Score</span>' +
-              '<span class="metric-val" id="metric-score-text" style="color:' + scoreColor + '">' + scoreText + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="metric-card">' +
-            '<div class="metric-info">' +
-              '<span class="metric-lbl">Active Pack Weight</span>' +
-              '<span class="metric-val" id="sim-pack-weight">' + (activeTripWt / 1000).toFixed(2) + ' kg</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="ul-badge' + ulCls + '" title="Closet weight classification (total of all gear)"><span>' + ulLabel + '</span></div>' +
-          '<div class="metric-card metric-delta-card" id="auto-opt-delta-box" hidden>' +
-            '<div class="metric-info">' +
-              '<span class="metric-lbl">Optimization Delta</span>' +
-              '<span class="metric-val" id="auto-opt-delta-val" style="font-size:12px; color:#34d399;">Active Load Dialed</span>' +
-            '</div>' +
-          '</div>' +
+    return '<div class="gop-sim-drawer gop-sim-v2" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
+      '<div class="sim-cockpit-top">' +
+        '<div class="sim-cockpit-title-wrap">' +
+          '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
+          '<span class="sim-cockpit-title">🎯 Live Trip Simulator</span>' +
+          '<span class="sim-live-badge">' + _simTemp + '°C · ' + (weatherLabels[_simWeather] || 'Clear') + '</span>' +
         '</div>' +
         '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="Close Simulator" aria-label="Close">✕</button>' +
       '</div>' +
@@ -1590,9 +1601,80 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div style="margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
-          '<button type="button" class="btn-pack-summary" id="btn-open-sim-pack"><span>🎒 Pack Summary</span></button>' +
-          '<button type="button" class="btn-anatomy-preview" id="btn-open-sim-anatomy"><span>🥼 Layering Anatomy</span></button>' +
+      '</div>' +
+      '<div class="sim-cockpit-grid">' +
+        '<div class="sim-hud-card sim-hud-env">' +
+          '<div class="sim-hud-head">' +
+            '<span class="sim-hud-title">🌍 Forecast Telemetry</span>' +
+            '<div class="metric-gauge" style="width:28px; height:28px;">' +
+              '<svg viewBox="0 0 36 36" style="width:28px; height:28px;"><circle class="bg-circle" cx="18" cy="18" r="15"/><circle class="val-circle" id="radial-gauge-circle" cx="18" cy="18" r="15" style="stroke:' + scoreColor + '; stroke-dashoffset:' + strokeDashoffset + ';"/></svg>' +
+              '<span class="metric-gauge-text" id="radial-gauge-val" style="color:' + scoreColor + '; font-size:8px;">' + scoreVal + '%</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sim-env-body">' +
+            '<div class="sim-temp-arc-wrap">' +
+              '<div class="sim-temp-big">' + _simTemp + '<span class="sim-temp-unit">°C</span></div>' +
+              '<div class="sim-temp-desc">' + tempDesc + ' · ' + (weatherLabels[_simWeather] || 'Clear') + '</div>' +
+            '</div>' +
+            '<div class="sim-env-meta-grid">' +
+              '<div class="sim-env-meta-item">' +
+                '<span class="sem-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span>' +
+                '<span class="sem-val">' + (_simWeather === 'rain' ? 'High Wet Risk' : _simWeather === 'snow' ? 'Freezing Snow' : _simWeather === 'wind' ? 'Wind Exposure' : 'Clear Skies') + '</span>' +
+              '</div>' +
+              '<div class="sim-env-meta-item">' +
+                '<span class="sem-ico">🛡️</span>' +
+                '<span class="sem-val" id="metric-score-text" style="color:' + scoreColor + ';">' + scoreText + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sim-hud-card sim-hud-pack">' +
+          '<div class="sim-hud-head">' +
+            '<span class="sim-hud-title">⚖️ Pack Weight &amp; Breakdown</span>' +
+            '<div class="ul-badge' + ulCls + '" title="Weight classification"><span>' + ulLabel + '</span></div>' +
+          '</div>' +
+          '<div class="sim-pack-body">' +
+            '<div class="sim-weight-bar-wrap">' +
+              '<div class="sim-weight-bar">' +
+                '<div class="swb-seg swb-base" style="width:' + basePct + '%;" title="Base Pack in bag: ' + (simPackedWt / 1000).toFixed(2) + 'kg"></div>' +
+                '<div class="swb-seg swb-worn" style="width:' + wornPct + '%;" title="Worn Active: ' + (simWornWt / 1000).toFixed(2) + 'kg"></div>' +
+                '<div class="swb-seg swb-cons" style="width:' + consPct + '%;" title="Consumables: ' + (simConsWt / 1000).toFixed(2) + 'kg"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sim-weight-legend">' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-base"></span><span>Pack: <strong>' + (simPackedWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-worn"></span><span>Worn: <strong>' + (simWornWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+              '<div class="swb-leg-item"><span class="swb-dot swb-cons"></span><span>Food/Water: <strong>' + (simConsWt / 1000).toFixed(2) + 'kg</strong></span></div>' +
+            '</div>' +
+            '<div class="sim-total-load-line">' +
+              '<span class="stll-lbl">Total Skin-Out Weight:</span>' +
+              '<span class="stll-val" id="sim-pack-weight">' + (simTotalTripWt / 1000).toFixed(2) + ' kg</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sim-hud-card sim-hud-actions">' +
+          '<div class="sim-hud-head">' +
+            '<span class="sim-hud-title">🔍 Live Deep-Dives</span>' +
+            '<span class="sim-hud-tag" style="color:var(--accent,#22d3ee);">Interactive</span>' +
+          '</div>' +
+          '<div class="sim-actions-body">' +
+            '<button type="button" class="sim-cockpit-action-btn btn-anatomy-preview" id="btn-open-sim-anatomy">' +
+              '<div class="scab-ico">🥼</div>' +
+              '<div class="scab-body">' +
+                '<span class="scab-title">Layering Anatomy</span>' +
+                '<span class="scab-sub">Visual Mannequin Inspection</span>' +
+              '</div>' +
+              '<span class="scab-arrow">→</span>' +
+            '</button>' +
+            '<button type="button" class="sim-cockpit-action-btn btn-pack-summary" id="btn-open-sim-pack">' +
+              '<div class="scab-ico">🎒</div>' +
+              '<div class="scab-body">' +
+                '<span class="scab-title">Pack Summary &amp; Checklist</span>' +
+                '<span class="scab-sub">' + totalItemsCount + ' Items · PDF / Copy</span>' +
+              '</div>' +
+              '<span class="scab-arrow">→</span>' +
+            '</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
