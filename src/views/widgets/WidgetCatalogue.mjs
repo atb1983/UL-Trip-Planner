@@ -103,7 +103,7 @@
   WR.registerMeta('GearPack', {
     label: 'Gear Pack', icon: '🎒', accent: '#06b6d4',
     category: 'gear', type: 'grid',
-    desc: 'Weather-driven gear recommendations with MUST/AUTO badges.',
+    desc: 'Weather-driven gear recommendations with REQUIRED/AUTO badges.',
     pluginId: 'gearManager'
   });
 

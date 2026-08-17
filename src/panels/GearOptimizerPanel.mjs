@@ -161,13 +161,16 @@
 
   // ═══ Canonical taxonomy + layer columns ══════════════════════════════════
   // Mirrors src/services/GearTaxonomy.mjs exactly (same order, same
-  // categories, same subcategory lists). Column keys are the display
-  // abbreviation; each maps to exactly one taxonomy subcategory.
+  // categories, same subcategory lists) — the canonical taxonomy IS the
+  // single source of truth for the category/subcategory order, including
+  // Clothing's body-part progression (head → torso → legs → bottom/feet).
+  // Column keys are the display abbreviation; each maps to exactly one
+  // taxonomy subcategory.
   var TAXONOMY = {
     ORDER: ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
-        subs: ['Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories'] },
+        subs: ['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes'] },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: ['Dog Gear', 'Dog Sleep'] },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
@@ -295,6 +298,16 @@
     } catch (_) { return true; }
   }
 
+  // Activity-independent categories (user request): Companion (dog gear)
+  // and Sleep (sleep system) are the same for every activity — a dog bowl or
+  // a sleeping pad doesn't care whether the trip is hiking or cycling. Their
+  // matrix collapses to the single 'any' pseudo-activity (like the
+  // plugin-off path): no activity chips, no per-activity rows, one row per
+  // temperature.
+  function _categoryHasActivities(catKey) {
+    return catKey !== 'Companion' && catKey !== 'Sleep';
+  }
+
   function _normActivityId(label) {
     return GK ? GK.normActivityId(label) : String(label == null ? '' : label).toLowerCase().trim().replace(/[^a-z0-9]/g, '');
   }
@@ -321,8 +334,9 @@
   // Cycling) plus any custom activity configured and any activity tokens
   // actually present on the user's items — nothing silently drops.
   function _activityAxis() {
-    // Plugin disabled → single 'any' pseudo-activity; items match on temp only.
-    if (!_activitiesPluginEnabled()) {
+    // Plugin disabled OR activity-independent category (Companion / Sleep)
+    // → single 'any' pseudo-activity; items match on temp only.
+    if (!_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat)) {
       return [{ key: 'any', label: 'Any Activity', icon: '✨', cls: 'any' }];
     }
     var seen = {};
@@ -485,10 +499,24 @@
     return GK ? GK.matchForBandActivity(s, tempKey, actKey) : _matches(s, tempKey, actKey);
   }
 
+  // Does the cell for (tempKey × actKey) show gear for this layer? Closet
+  // items always count; in Recommended / Ultralight the mode ALSO fills
+  // empty required layers with SUGGEST chips (the same catalog the cells
+  // render), so those count toward coverage too — otherwise the row badge
+  // would keep screaming "gap" while the cell shows a suggestion chip
+  // (user: "I see the rows all the same" — badges contradicted the cells).
+  // Manual mode stays closet-only (it recommends nothing, optimizer parity).
   function _layerHasItem(catKey, layerKey, tempKey, actKey) {
     var cat = CATS[catKey];
     for (var i = 0; i < cat.items.length; i++) {
       if (cat.items[i].layer === layerKey && _matches(cat.items[i], tempKey, actKey)) return true;
+    }
+    if (_mode !== 'recommended' && _mode !== 'ultralight') return false;
+    var sugs = (GK && typeof GK.suggestFor === 'function')
+      ? GK.suggestFor(catKey, tempKey, actKey)
+      : (SUGGEST[catKey] || []);
+    for (var s = 0; s < sugs.length; s++) {
+      if (sugs[s].layer === layerKey && _matchesSug(sugs[s], tempKey, actKey)) return true;
     }
     return false;
   }
@@ -548,6 +576,49 @@
 
   function _tempByKey(k) {
     return GK ? GK.tempByKey(k) : null;
+  }
+
+  // Activity badge chips for the item-details popover (user: the meta line
+  // showed "any activity &middot; 15–18°C" — the escaped entity rendered
+  // literally). Reuses the canonical gop-act-badge palette (hike green / run
+  // red / cycling cyan / walk blue / any purple) so the popover matches the
+  // matrix activity badges. Returns '' when the item has no activity.
+  function _actBadgeChips(actArr) {
+    if (!Array.isArray(actArr) || !actArr.length) return '';
+    var out = [];
+    for (var i = 0; i < actArr.length; i++) {
+      var key = _normActivityId(actArr[i]);
+      if (!key) continue;
+      if (key === 'any') {
+        out.push('<span class="gop-act-badge gop-ab-any">\u2728 Any</span>');
+        continue;
+      }
+      var label = _actDisplay(key);
+      var ico = ACT_BASE_ICONS[key] || '\uD83D\uDCCD';
+      var cls = ACT_BASE_CLS[key] || 'oth';
+      out.push('<span class="gop-act-badge gop-ab-' + cls + '">' + ico + ' ' + _esc(label) + '</span>');
+    }
+    return out.join('');
+  }
+
+  // Temperature range chip for the item-details popover (user request:
+  // "item details, show the temperature range for that item") — canonical
+  // GearKit gradient strip + band labels, identical to the pack's chip.
+  function _tempChipHtml(tempArr) {
+    var keys = Array.isArray(tempArr) && tempArr.length ? tempArr.slice() : ['any'];
+    var grad = _tempBarStyle(keys);
+    if (!grad) grad = 'background:linear-gradient(90deg,#fca5a5,#c4b5fd,#67e8f9,#fcd34d);';
+    var lbl = 'Any temp';
+    if (keys.indexOf('any') === -1) {
+      var labels = [];
+      for (var i = 0; i < keys.length; i++) {
+        var band = _tempByKey(keys[i]);
+        labels.push(band && band.label ? band.label : keys[i]);
+      }
+      lbl = labels.join(' \u00B7 ');
+    }
+    return '<span class="dh-temp-bar" style="' + grad + '" aria-hidden="true"></span>' +
+      '<span class="dh-temp-lbl">\uD83C\uDF21\uFE0F ' + _esc(lbl) + '</span>';
   }
 
   // Temperature band containing a live temperature — drives the simulator's
@@ -716,12 +787,18 @@
 
   function _sugChipHtml(s, catIcon) {
     var barCls = _tempBarStyle(s.temp);
-    return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" title="' + _esc(s.name) + ' · suggested — not in your closet · hover for options">' +
+    return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" title="' + _esc(s.name) + ' · recommended — not in your closet · hover for options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       // Badges first, then the icon — same order as the ANY-group chips
-      // (user request: badges before icon everywhere).
-      '<span class="gop-c-badge ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '">' + (s.must ? 'MUST' : 'rec') + '</span>' +
-      (s.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
+      // (user request: badges before icon everywhere). Suggestions are by
+      // definition NOT in the closet, so the purple NOT-IN-CLOSET badge
+      // rides ALONGSIDE the MUST/rec badge (user: "if not in closet we need
+      // to show it, even if we have a MUST or recommended badge").
+      // Icon-only badges (user: text badges take too much space): MUST ⚠ /
+      // rec ✦ / NOT-IN-CLOSET 🚫 as single glyphs with their badge color;
+      // the title (and the hover item-detail overlay) carries the full text.
+      '<span class="gop-c-badge gop-b-ico ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (s.must ? 'REQUIRED — essential' : 'RECOMMENDED — suggested') + '">' + (s.must ? '&#9888;' : '&#10022;') + '</span>' +
+      '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' +
       '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
@@ -750,7 +827,6 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + ' · hover for item options">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -766,9 +842,13 @@
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + '" ' + chipData + ' title="' + _esc(item.name) + (risk ? ' · lightest pick, but rated for warmer temps · hover for options' : ' · lightest pick · hover for options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
-      '<span class="gop-c-badge gop-b-feather">🪶</span>' +
-      (isSug ? '<span class="gop-c-badge gop-b-rec">rec</span>' : '') +
-      (risk ? '<span class="gop-c-badge gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">⚠️</span>' : '') +
+      '<span class="gop-c-badge gop-b-ico gop-b-feather">🪶</span>' +
+      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-rec" title="RECOMMENDED — suggested">&#10022;</span>' : '') +
+      // Ultralight suggestion chips are NOT in the closet — keep the purple
+      // NOT-IN-CLOSET badge alongside the rec/feather (same rule as the
+      // matrix suggestion chips).
+      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' : '') +
+      (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">&#9888;&#65039;</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -783,7 +863,6 @@
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere · hover for options' : ' · hover for item options') + '">' +
       '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
-      (item.cold ? '<span class="gop-c-badge gop-b-cold" title="Cold-relevant — check it for winter trips">❄️</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -797,7 +876,7 @@
   function _emptyCell(ctxIdx) {
     var ctx = _matrixCtx[ctxIdx];
     return '<div class="gop-cell gop-cell-empty" data-heat="0" data-gop-cell="' + _escAttr(ctx.cellKey) + '">' +
-      '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
+      '<button type="button" class="gop-cell-add" data-m-add="' + ctxIdx + '" title="Create a new gear item for this layer" aria-label="Create a new gear item for this layer">' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
       '</button></div>';
   }
@@ -815,12 +894,17 @@
       // driven by the Show Gaps toggle (gap info visible); the ⚠️ REQ badge
       // stays behind the separate Required Slot Badges toggle.
       var missingReq = _showGaps && isReq && !anyOnly;
-      var reqBadge = (_showRequiredBadges && missingReq)
-        ? '<span class="cell-req-indicator req-missing" title="Required layer (Missing!)">⚠️ REQ</span>'
+      // The ⚠️ missing-slot badge is gated by the Required Slot Badges
+      // toggle ALONE — the gold cell wash stays behind Show Gaps, but the
+      // indicator must not disappear just because Show Gaps is off (user:
+      // "Required Slot Badges ON … but I don't see it — no longer working";
+      // the two toggles were wrongly coupled).
+      var reqBadge = (_showRequiredBadges && isReq && !anyOnly)
+        ? '<span class="cell-req-indicator req-missing" title="Required layer — missing">\u26A0\uFE0F</span>'
         : '';
       return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="Required layer — no gear assigned"' : '') + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
         reqBadge +
-        '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="Assign gear from the closet" aria-label="Assign gear from the closet">' +
+        '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="Create a new gear item for this layer" aria-label="Create a new gear item for this layer">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
         '</button></div>';
     }
@@ -875,7 +959,7 @@
       var covers = isSug ? _matchesSug(best, tempKey, actKey) : _matches(best, tempKey, actKey);
       var risk = !covers && !anyOnly;
       var reqBadgeUl = (_showRequiredBadges && isReq && !anyOnly)
-        ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">★ REQ</span>'
+        ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
         : '';
       return '<div class="gop-cell" data-heat="1"><div class="gop-cell-chips">' +
         reqBadgeUl + _ultraChipHtml(best, cat.icon, isSug, risk) + '</div></div>';
@@ -890,7 +974,7 @@
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
     var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
     var reqBadgeNorm = (_showRequiredBadges && isReq && !anyOnly)
-      ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">★ REQ</span>'
+      ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
       : '';
     var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">' + reqBadgeNorm;
     var rendered = 0;
@@ -946,8 +1030,10 @@
       acts.sort(function (a, b) { return actDir * String(a.label).localeCompare(String(b.label)); });
     }
     // When filtering by a single activity the Activity column is redundant
-    // (every row shows the same activity) — hide it.
-    var showAct = _activeAct === 'all';
+    // (every row shows the same activity) — hide it. Activity-independent
+    // categories (Companion / Sleep) collapse to one 'any' row per
+    // temperature, so the column is redundant there too.
+    var showAct = _activeAct === 'all' && _categoryHasActivities(_activeCat);
     // Coverage states come from the full closet; during a search they would
     // contradict what the cells show, so hide them (search = pure lookup).
     var showState = !_searchQ;
@@ -1743,7 +1829,7 @@
     html += _renderSimulatorDrawer();
 
     html += '<div class="gop-act-row">' +
-      '<span class="gop-act-chips" id="gop-act-chips"' + (kit || !_activitiesPluginEnabled() ? ' hidden' : '') + '>' + actsChips + '</span>' +
+      '<span class="gop-act-chips" id="gop-act-chips"' + (kit || !_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat) ? ' hidden' : '') + '>' + actsChips + '</span>' +
       '<div class="gop-search-wrap">' +
         '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 Search gear…" aria-label="Search gear" value="' + _escAttr(_searchQ) + '" />' +
         '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="Clear search" title="Clear search"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +
@@ -1770,16 +1856,24 @@
         '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="Don’t show mode tips again" aria-label="Dismiss mode tips">✕</button></div>';
     }
     html += modeNoteHtml;
-    // Badge legend (user request): explains the unified badge palette so the
-    // MUST/rec/any/not-in-closet/cold chips read at a glance. Colors mirror
-    // the badge CSS (red must, yellow rec, blue any, purple not-in-closet,
-    // cyan cold-relevant).
-    html += '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Badge legend">' +
-      '<span class="gop-bl-item gop-bl-must">🔴 MUST — essential</span>' +
-      '<span class="gop-bl-item gop-bl-rec">🟡 rec — suggested</span>' +
+    // Single unified legend (user request): merges the badge palette with the
+    // old bottom legend's state swatches + actions into ONE strip — the
+    // MUST/rec/any/not-in-closet/reuse badge chips plus the covered / partial
+    // / gap row states and the cell action glyphs. Colors mirror the badge
+    // CSS (red must, yellow rec, blue any, purple not-in-closet, green reuse).
+    // The ❄️ cold-relevant badge was removed (user: "we don't use it") — cold
+    // relevance already reads from the chip temp-bar gradient.
+    html += '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Legend">' +
+      '<span class="gop-bl-item gop-bl-must">&#9888; REQUIRED — essential</span>' +
+      '<span class="gop-bl-item gop-bl-rec">&#10022; RECOMMENDED — suggested</span>' +
       '<span class="gop-bl-item gop-bl-any">🔵 any — counts everywhere</span>' +
-      '<span class="gop-bl-item gop-bl-missing">🟣 not in closet</span>' +
-      '<span class="gop-bl-item gop-bl-cold">❄️ cold-relevant</span>' +
+      '<span class="gop-bl-item gop-bl-missing">&#128683; not in closet</span>' +
+      '<span class="gop-bl-item gop-bl-reuse">🟢 reuse — in closet, works here</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial</span>' +
+      '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap</span>' +
+      '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps</span>' +
+      '<span class="gop-lg">🪶 lightest pick</span>' +
     '</div>';
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
 
@@ -1800,15 +1894,7 @@
     html += _renderAnatomyModal();
     html += _renderPackSummaryModal();
 
-    html += '<div class="gop-legend">' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-any"></span> wildcard "any" item (spreads)</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered — full layer set</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial — some layers</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap — no gear for the full set</span>' +
-      '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps (edits the closet item)</span>' +
-      '<span class="gop-lg">🪶 lightest pick · <span class="gop-lg-sw gop-s-rec">rec</span> not in closet · <span class="gop-lg-sw gop-s-reuse">reuse</span> in closet, works here · <span class="gop-lg-sw gop-s-must">MUST</span> essential for the temp</span>' +
-    '</div>' +
-    '<p class="gop-foot-note gop-shortcuts">' +
+    html += '<p class="gop-foot-note gop-shortcuts">' +
       '<span class="gop-kbd">Esc</span> close popovers / dialogs' +
       '<span class="gop-kbd-sep"></span>' +
       '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> activate focused button' +
@@ -1819,9 +1905,10 @@
   function _buildHtml(props) {
     _mapCloset();
     _ACTS = _activityAxis();
-    // No activity axis (plugin off) → a stale saved activity must not filter
-    // the collapsed 'any' matrix down to nothing.
-    if (!_activitiesPluginEnabled()) _activeAct = 'all';
+    // No activity axis (plugin off or activity-independent category) → a
+    // stale saved activity must not filter the collapsed 'any' matrix down
+    // to nothing.
+    if (!_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat)) _activeAct = 'all';
     return '<div class="gop-root">' +
       '<div class="sheet-condensed">' + _condensedHtml() + '</div>' +
       '<div class="sheet-full-only">' + _fullHtml() + '</div>' +
@@ -2097,25 +2184,25 @@
     // hover (user request: "make this shareable") — shared body markup +
     // styles from window.GearItemDetail. Tier badges use the pack's
     // gp-badge classes (unified palette: MUST red, rec yellow, NOT IN CLOSET
-    // purple, any blue, cold cyan); the dh-tags row carries the layer label +
-    // the item's real tags (like the pack) or the Recommendation chip.
+    // purple, any blue); the dh-tags row carries the layer label + the item's
+    // real tags (like the pack) or the Recommendation chip. The ❄️
+    // cold-relevant badge was removed (user: "we don't use it") — cold
+    // relevance reads from the chip temp-bar gradient instead.
     var badgeHtml = '';
     var chips = [];
     if (layerLbl) chips.push('<span class="dh-tag">' + _esc(layerLbl) + '</span>');
     if (isSug) {
       badgeHtml += cur.must
-        ? '<span class="gp-badge gp-badge-must">MUST — essential</span>'
-        : '<span class="gp-badge gp-badge-rec">rec — suggested</span>';
+        ? '<span class="gp-badge gp-badge-must">REQUIRED — essential</span>'
+        : '<span class="gp-badge gp-badge-rec">RECOMMENDED — suggested</span>';
       // Suggestions are by definition not in the closet — first-class purple
       // badge (same as the pack's missing rows).
       badgeHtml += '<span class="gp-badge gp-badge-missing">NOT IN CLOSET</span>';
-      if (cur.cold) badgeHtml += '<span class="gp-badge gp-badge-cold">❄️ cold-relevant</span>';
       chips.push('<span class="dh-tag">Recommendation</span>');
     } else {
       if (cur.temp.indexOf('any') !== -1 || cur.act.indexOf('any') !== -1) {
         badgeHtml += '<span class="gp-badge gp-badge-any">' + _esc(_anyLabel(cur)) + '</span>';
       }
-      if (cur.cold) badgeHtml += '<span class="gp-badge gp-badge-cold">❄️ cold-relevant</span>';
       // Real item tags as dh-tag chips (same as the pack's popover); fall
       // back to the layer chip already added.
       var rawTags = cur.raw && cur.raw.tags;
@@ -2136,18 +2223,12 @@
       metaHtml += '<br><span class="gop-mcp-meta-missing">Not in your closet — add it to use it</span>';
     } else {
       if (cur.wt) metaHtml += '<strong>' + _esc(cur.wt) + '</strong>';
-      if (cur.brand) metaHtml += ' &middot; &#127991;&#65039; ' + _esc(cur.brand);
-      var extra = [];
-      if (cur.act) extra.push(_actLabels(cur));
-      if (cur.temp && cur.temp.indexOf('any') === -1) {
-        var tNames = [];
-        for (var i = 0; i < cur.temp.length; i++) {
-          var tf = _tempByKey(cur.temp[i]);
-          tNames.push(tf ? tf.label : cur.temp[i]);
-        }
-        extra.push(tNames.join(' / '));
-      }
-      if (extra.length) metaHtml += '<br>' + _esc(extra.join(' &middot; '));
+      // Activities render as the canonical color-coded badges (user: the
+      // "any activity · 15–18°C" text line — with the escaped &middot;
+      // showing literally — is gone; badges carry icon + color). The
+      // temperature range lives in the dh-temp chip above.
+      var actChips = _actBadgeChips(cur.act);
+      if (actChips) metaHtml += '<br><span class="gop-dp-actchips">' + actChips + '</span>';
       metaHtml += '<br>In your closet';
     }
     // Swap is a Full Matrix power action — the compact/condensed view is a
@@ -2174,6 +2255,7 @@
           photoHtml: ico,
           url: cur.raw ? (cur.raw.url || cur.raw.imgUrl || '') : '',
           tagsHtml: tagsHtml,
+          tempHtml: _tempChipHtml(isSug ? ['any'] : cur.temp),
           metaHtml: metaHtml,
           fullHtml: fullHtml,
           actionsHtml: actions,
@@ -2347,8 +2429,8 @@
       // NOT-IN-CLOSET badge next to the must/rec badge (user request),
       // mirroring the chip popover.
       list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-gop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
-        '<span class="gop-c-badge ' + (sugArr[s2].must ? 'gop-b-must' : 'gop-b-rec') + '">' + (sugArr[s2].must ? 'MUST' : 'rec') + '</span>' +
-        '<span class="gop-c-badge gop-b-missing">NOT IN CLOSET</span>' +
+        '<span class="gop-c-badge gop-b-ico ' + (sugArr[s2].must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (sugArr[s2].must ? 'REQUIRED — essential' : 'RECOMMENDED — suggested') + '">' + (sugArr[s2].must ? '&#9888;' : '&#10022;') + '</span>' +
+        '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
     if (!list) list = '<span class="gop-compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
@@ -2664,7 +2746,7 @@
           _showRequiredBadges = !_showRequiredBadges;
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast(_showRequiredBadges
-              ? '🏷️ Required-slot badges shown — ★ marks the layers needed for a complete set.'
+              ? '🏷️ Required-slot badges shown — ✓ green marks equipped essential layers, ⚠️ amber marks the layers needed for a complete set.'
               : '🏷️ Required-slot badges hidden — cells no longer mark the essential layers.');
           }
           _saveState();
@@ -2959,10 +3041,12 @@
         btn.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
-          // The + button opens the swap-style dialog in assign mode (user
-          // report: show the Swap gear dialog instead of the inline picker).
+          // The + button opens the CREATE-ITEM dialog prefilled with the
+          // cell's context — category, temperature band, activity and layer
+          // subcategory (user request: "+ assign gear from closet should open
+          // the create item dialog"). The user types a name and saves.
           var ctx = _matrixCtx[Number(btn.getAttribute('data-m-add'))];
-          _openAssignDialog(ctx);
+          _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer);
         });
       })(addBtns[ai]);
     }

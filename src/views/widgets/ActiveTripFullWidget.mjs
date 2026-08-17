@@ -402,7 +402,7 @@ function mountActiveTripFull(slotEl, props) {
       for (var gij = 0; gij < gItems.length; gij++) {
         var gi = gItems[gij];
         var badgeTxt, badgeStyle;
-        if (gi.badge === 'must') { badgeTxt = '⚠ MUST'; badgeStyle = 'background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
+        if (gi.badge === 'must') { badgeTxt = '⚠ REQUIRED'; badgeStyle = 'background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
         else if (gi.badge === 'auto') { badgeTxt = 'AUTO'; badgeStyle = 'background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:9px; font-weight:800; padding:1px 5px; border-radius:4px;'; }
         else if (gi.type === 'worn') { badgeTxt = 'Worn'; badgeStyle = 'font-size:9.5px; color:#f59e0b; font-weight:700;'; }
         else if (gi.type === 'cons') { badgeTxt = 'Consumable'; badgeStyle = 'font-size:9.5px; color:#a855f7; font-weight:700;'; }

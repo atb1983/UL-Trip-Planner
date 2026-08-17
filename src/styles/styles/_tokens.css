@@ -71,8 +71,5 @@
       --badge-missing-color: #c4b5fd;
       --badge-missing-bg: rgba(168, 85, 247, 0.15);
       --badge-missing-border: rgba(168, 85, 247, 0.35);
-      --badge-cold-color: #67e8f9;
-      --badge-cold-bg: rgba(34, 211, 238, 0.12);
-      --badge-cold-border: rgba(34, 211, 238, 0.35);
     }
     :root {

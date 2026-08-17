@@ -2,13 +2,16 @@
  * GearCategoryWidget.tests.js — Per-Category Summary side card tests.
  *
  * Coverage:
- *   1. Static source check (no imports, window attach, registry register).
+ *   1. Static source check (imports the canonical ghost reader from
+ *      GearPackCore, window attach, registry register).
  *   2. Regression: _getPacked exists — mount previously threw a
  *      ReferenceError (calling an undefined _getPacked), which
  *      atMountGearSideWidgets swallowed and left the side card blank.
  *   3. Mount renders the card + per-category rows with packed counts.
  *   4. Packed counts read from td_gear_checklist.
- *   5. No-crash mount with no storage / no gear data (empty state).
+ *   5. Ghost-packed items are injected into the distribution (a ghost-only
+ *      pack shows its categories + warns instead of "No gear data").
+ *   6. No-crash mount with no storage / no gear data (empty state).
  *
  * Run:    node src/views/widgets/GearCategoryWidget.tests.js
  */
@@ -48,6 +51,10 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearCategoryWidget.mjs'), 'utf8');
+// GearPackCore.mjs is the canonical ghost-map reader (single source of truth
+// shared with the Gear Pack widget + Weight Breakdown card); the sandbox
+// injects the stripped source so the widget's import resolves in tests.
+const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
 
 function buildMockSlot() {
   return {
@@ -85,6 +92,9 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
+  // Inject the canonical GearPackCore source before the widget so the
+  // widget's `import { _getGhostPacked }` resolves in the sandbox.
+  try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
   return { sandbox: sb };
 }
 
@@ -92,10 +102,15 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('GearCategoryWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'has NO `import ...;` statements');
+    t.assert(/import \{[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(mjsSrc),
+      'imports the canonical ghost reader from /js/widgets/GearPackCore.mjs');
     t.assert(/window\.mountGearCategoryWidget\s*=/.test(mjsSrc), 'mount attached to window');
     t.assert(/window\.unmountGearCategoryWidget\s*=/.test(mjsSrc), 'unmount attached to window');
     t.assert(/WidgetRegistry\.register\('GearCategory'/.test(mjsSrc), 'registry registration');
+    t.assert(/td_gear_packed_missing/.test(coreSrc),
+      'the canonical ghost-packed map reader (td_gear_packed_missing) lives in GearPackCore');
+    t.assert(mjsSrc.indexOf('function _getGhostPacked') === -1,
+      'the ghost reader is NOT duplicated in the widget (single source of truth)');
     // Reskin (user request): hover-reactive styles + reduced-motion guard.
     t.assert(/\.gc-row:hover/.test(mjsSrc) && /\.gc-card:hover/.test(mjsSrc),
       'rows and card are reactive to hover');
@@ -187,6 +202,47 @@ async function runTests() {
     sb2.sandbox.window.mountGearCategoryWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('gc-warn') === -1 && slot2._innerHTML.indexOf('warn') === -1,
       'packed item → no amber warning chips');
+  });
+
+  await tester.group('ghost-packed items are injected into the distribution (ghost-only pack)', (t) => {
+    // Audit catch: the card ignored td_gear_packed_missing, so a pack made
+    // entirely of NOT-IN-CLOSET ghosts rendered "No gear data" (no warning)
+    // while the Weight Breakdown card right below it warned correctly. Ghosts
+    // now inject as _ghost rows carrying their pack category.
+    const sb = buildSandbox({
+      // No totalList / GearRepository / closet — a ghost-only pack.
+      storage: {
+        'td_gear_packed_missing': JSON.stringify({
+          'Winter Gas Mix': { cat: 'Cook & Hydration', wt: 230 },
+          'Down Parka': { cat: 'Clothing 🧥', wt: 450 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearCategoryWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('No gear data') === -1, 'ghost-only pack no longer renders the empty state');
+    t.assert(html.indexOf('Cook &amp; Hydration') !== -1, 'ghost lands in its pack category (Cook & Hydration)');
+    t.assert(html.indexOf('Clothing') !== -1, 'ghost lands in its pack category (Clothing)');
+    t.assert(html.indexOf('gc-warn') !== -1, 'ghost-only pack with nothing checked warns in amber');
+
+    // Ghost backed by a REAL row is deduped (not double-counted).
+    const sb2 = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Down Parka', category: 'Clothing 🧥', weight: 450, weightType: 'carry' }],
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Down Parka': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Down Parka': { cat: 'Clothing', wt: 450 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearCategoryWidget(slot2);
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('1/1') !== -1 && html2.indexOf('2/1') === -1,
+      'ghost matching a real row is not double-counted');
   });
 
   await tester.group('mount is a no-crash empty state without gear data', (t) => {

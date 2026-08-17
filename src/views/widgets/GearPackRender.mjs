@@ -1,0 +1,498 @@
+/**
+ * GearPackRender.mjs — Gear Pack pure HTML builders.
+ * =============================================================================
+ * Extracted from GearPackWidget.mjs (decomposition). Pure markup builders that
+ * take data and return HTML strings (pack summary, drift review, item rows,
+ * quick-add bar). No window writes, no widget module state — all shared
+ * helpers come from GearPackCore.mjs.
+ */
+
+'use strict';
+
+import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getWeightOverrides, _getWornState, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+
+  function _buildPackSummaryHtml(filtered, packed) {
+    var wornState = _getWornState();
+    var wo = _getWeightOverrides();
+    var byCat = {};
+    var packedWt = 0, wornWt = 0, consWt = 0, count = 0;
+    for (var i = 0; i < filtered.length; i++) {
+      var it = filtered[i];
+      if (!it || !it._name || packed[it._name] !== true) continue;
+      var wt = Number(it.weight || 0);
+      if (wo && wo[it._name] != null) wt = Number(wo[it._name]) || 0;
+      var role = 'packed';
+      if (wornState[it._name] === true || _wtType(it) === 'worn') role = 'worn';
+      else if (_wtType(it) === 'consumable') role = 'consumable';
+      if (role === 'worn') wornWt += wt;
+      else if (role === 'consumable') consWt += wt;
+      else packedWt += wt;
+      count++;
+      var cat = _catOfItem(it);
+      if (!byCat[cat]) byCat[cat] = [];
+      byCat[cat].push({ name: it._name, icon: it.icon || _catIcon(cat), wt: wt, role: role });
+    }
+    var totalWt = packedWt + wornWt + consWt;
+    var html = '<div class="gp-sm-metrics">' +
+      '<div class="gp-sm-metric"><span class="lbl">&#127754; In Bag</span><span class="val">' + _fmtWt(packedWt) + '</span></div>' +
+      '<div class="gp-sm-metric"><span class="lbl">&#128085; Worn</span><span class="val">' + _fmtWt(wornWt) + '</span></div>' +
+      '<div class="gp-sm-metric"><span class="lbl">&#127861; Consumed</span><span class="val">' + _fmtWt(consWt) + '</span></div>' +
+      '<div class="gp-sm-metric"><span class="lbl">&#128099; Total</span><span class="val">' + _fmtWt(totalWt) + '</span></div>' +
+      '</div>';
+    if (!count) {
+      return html + '<div class="gp-sm-empty">Nothing packed yet — mark items above, then open the summary.</div>';
+    }
+    var order = {};
+    var tx = _tax();
+    var ord = tx && tx.ORDER ? tx.ORDER : [];
+    for (var oi = 0; oi < ord.length; oi++) order[ord[oi]] = oi;
+    var cats = Object.keys(byCat).sort(function (a, b) {
+      return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
+    });
+    for (var c = 0; c < cats.length; c++) {
+      var ck = cats[c];
+      var list = byCat[ck];
+      html += '<div class="gp-sm-cat">' +
+        '<div class="gp-sm-cat-head"><span>' + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span><span>' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</span></div>';
+      for (var r = 0; r < list.length; r++) {
+        var row = list[r];
+        html += '<div class="gp-sm-row">' +
+          '<span class="nm"><span aria-hidden="true">' + row.icon + '</span><span class="ell">' + _esc(row.name) + '</span></span>' +
+          '<span class="right">' +
+            '<span class="gp-sm-role role-' + row.role + '">' + row.role + '</span>' +
+            '<span class="wt">' + _fmtWt(row.wt) + '</span>' +
+          '</span>' +
+        '</div>';
+      }
+      html += '</div>';
+    }
+    return html;
+  }
+
+  // Unifies the three drift categories (weight changes / ghosts now in the
+  // closet / lighter alternatives) into ONE review panel — the same data
+  // gearPackCheckClosetDrift returns and the passive toasts surface one at
+  // a time. Empty state: pack and closet are in sync.
+  function _buildDriftReviewHtml(drift) {
+    var w = (drift && drift.weight) || [], f = (drift && drift.fit) || [], g = (drift && drift.ghosts) || [];
+    if (!w.length && !f.length && !g.length) {
+      return '<div class="gp-drift-empty">\u2705 Pack and closet are in sync \u2014 nothing changed.</div>';
+    }
+    var html = '';
+    if (w.length) {
+      html += '<div class="gp-drift-sec"><div class="gp-drift-sec-h">&#9878;&#65039; Weight changes</div>';
+      for (var i = 0; i < w.length; i++) {
+        html += '<div class="gp-drift-row"><span class="nm">' + _esc(w[i].name) + '</span>' +
+          '<span class="dl">' + _fmtWt(w[i].oldWt) + ' \u2192 ' + _fmtWt(w[i].newWt) + '</span></div>';
+      }
+      html += '</div>';
+    }
+    if (g.length) {
+      html += '<div class="gp-drift-sec"><div class="gp-drift-sec-h">\uD83C\uDF90 Now in your closet</div>';
+      for (var j = 0; j < g.length; j++) {
+        html += '<div class="gp-drift-row"><span class="nm">' + _esc(g[j]) + '</span>' +
+          '<span class="tag">now in closet</span></div>';
+      }
+      html += '</div>';
+    }
+    if (f.length) {
+      html += '<div class="gp-drift-sec"><div class="gp-drift-sec-h">\uD83E\uDEB6 Lighter alternatives</div>';
+      for (var k = 0; k < f.length; k++) {
+        html += '<div class="gp-drift-row"><span class="nm">' + _esc(f[k].alt) + ' (' + _fmtWt(f[k].altWt) + ')</span>' +
+          '<span class="dl">replaces ' + _esc(f[k].packed) + ' (' + _fmtWt(f[k].packedWt) + ')</span></div>';
+      }
+      html += '</div>';
+    }
+    return html;
+  }
+
+  // Temperature range chip for the item-details popover (user request:
+  // "item details, show the temperature range for that item") — a compact
+  // gradient strip (canonical GearKit palette, same as the optimizer's chip
+  // micro-bars) plus the band label(s). 'any' → full cold→warm spectrum.
+  function _tempChipHtml(item) {
+    var gk = null;
+    try { gk = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null; } catch (_) {}
+    var keys = _itemTempKeys(item);
+    var grad = '';
+    if (gk && typeof gk.tempGradient === 'function') grad = gk.tempGradient(keys);
+    if (!grad) grad = 'background:linear-gradient(90deg,#fca5a5,#c4b5fd,#67e8f9,#fcd34d);';
+    var lbl = _esc(_tempRangeLabel(keys));
+    return '<span class="dh-temp-bar" style="' + grad + '" aria-hidden="true"></span>' +
+      '<span class="dh-temp-lbl">&#127777;&#65039; ' + lbl + '</span>';
+  }
+
+  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual) {
+    var wornState = _getWornState();
+    var html = '';
+    var catNames = Object.keys(categorized).sort(function (a, b) {
+      var order = (function () { var m = {}; var tx = _tax(); var ord = tx && tx.ORDER ? tx.ORDER : []; for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi; return m; })();
+      var ak = _catKey(a);
+      var bk = _catKey(b);
+      return (order[ak] != null ? order[ak] : 99) - (order[bk] != null ? order[bk] : 99);
+    });
+
+    for (var ci = 0; ci < catNames.length; ci++) {
+      var cn = catNames[ci];
+      if (!_isCategoryAllowed(cn, draft)) continue;
+      var items = categorized[cn] || [];
+      var catMissing = (missingItems || []).filter(function(m) { return _catOfItem(m) === cn; });
+      // ALWAYS render every main category header — even a category with zero
+      // items shows its header so the user can see the full category set
+      // (user request: "always show all the main categories, no rules to
+      // hide any of them for now").
+
+      var catPacked = 0;
+      for (var cii = 0; cii < items.length; cii++) {
+        if (packed[items[cii]._name] === true) catPacked++;
+      }
+      var allDone = items.length > 0 && catPacked === items.length;
+      var totalDisplayCount = items.length + catMissing.length;
+
+      var catLabel = _catLabel(cn);
+      // Canonical subcategory sections (user request: the pack shows the same
+      // subcategories as the closet/optimizer — INCLUDING empty ones — so a
+      // manual-mode user can add gear to any slot and see at a glance what
+      // the trip needs). Rows bucket into their canonical sub (stored
+      // subcategory caption first, layer-class mapping second); rows that
+      // match none (legacy/uncategorized) stay flat at the end exactly as
+      // before. When the taxonomy has no subs for the category (Other,
+      // legacy groups) the body renders flat unchanged.
+      var canonSubs = [];
+      try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
+      var subBuckets = {};
+      var flatRows = '';
+      html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
+        '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +
+          '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
+            '<span class="gp-gcount">' + totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '') + '</span></span>' +
+          '<div class="gp-gright">' +
+            (items.length > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
+            '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(catLabel) + '">&#10010;</span>' +
+            '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gp-group-body">';
+
+      // Render missing mandatory recommendations first in category. These
+      // rows mirror the real item rows (grams, worn/carry, swap) so a
+      // recommended item that isn't in the closet reads like a pack row, not
+      // a dead link. A recommendation the user already OWNS (closet match)
+      // becomes a green-dashed "Pack" row showing the real item's weight +
+      // worn/carry state; only truly-unowned requirements keep the amber
+      // dashed "+ Add to Closet" row. Both variants carry the same compact
+      // "⚠ REQUIRED" badge (reason as tooltip) — the in-closet vs missing state
+      // is conveyed by the cb, row border, and action, not by a badge
+      // (user report: a valid t-shirt in the closet was still flagged
+      // NOT IN CLOSET).
+      for (var mi = 0; mi < catMissing.length; mi++) {
+        var m = catMissing[mi];
+        var match = m._closetMatch || null;
+        var mWornCls = WORN_LAYER_CLS[m._layer.cls] === 1;
+        var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
+        var _wo = _getWeightOverrides();
+        if (_wo && _wo[m._name] != null) mWt = Number(_wo[m._name]) || 0;
+        var mIsWorn = match
+          ? ((wornState[(match.name || match.item || '')] === true) || (_wtType(match) === 'worn'))
+          : mWornCls;
+        var mTitle = match
+          ? 'In your gear closet — not packed. Click Pack to add it.'
+          : 'Not found in your gear closet. Click to add. (' + (mWornCls ? 'Worn on body' : 'Carried in pack') + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
+        // Three-tier badges (user spec): red ⚠ REQUIRED for mandatory items,
+        // yellow ✦ RECOMMENDED for auto-recommended, purple NOT IN CLOSET
+        // for items the user doesn't own. The row carries the matching tint
+        // + border (gp-item-must / gp-item-rec / gp-item-missing). The
+        // reason stays available as the badge tooltip.
+        // Multiple badges (user request): a NOT-IN-CLOSET row that is also
+        // an essential (REQUIRED) requirement carries BOTH — the red
+        // essential badge next to the purple identity badge (same pairing
+        // the optimizer's suggestion chips show: REQUIRED + NOT IN CLOSET).
+        // Owned rows keep the single red REQUIRED.
+        var badgeHtml = (m._must === true
+          ? '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; REQUIRED</span>'
+          : '') +
+          (!match
+            ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '">NOT IN CLOSET</span>'
+            : '');
+        // Speed path (user request): NOT-IN-CLOSET recommendations can be
+        // packed DIRECTLY without creating the item first — the row packs the
+        // ghost item (typical weight) and the weight widget warns. "+ Add to
+         // Closet" stays as the secondary action for users who want to create
+         // it properly.
+         // The row carries a dedicated checkbox (data-gp-cb-pack) for packing;
+        // tapping the row itself does NOT pack/unpack — only the checkbox does.
+         var mSubTxt = _subCaption(match || m) || (m._layer && m._layer.label) || '';
+        // Tier row class is exclusive: owned recs tint red (gp-item-must),
+        // unowned tint purple (gp-item-missing) — never both, or the later
+        // CSS rule would win and paint an owned row purple.
+        var mSub = _rowSub(match || m, true, canonSubs);
+        // Popover category chrome (user: item details lacked badges/icons/
+        // color grading): the recommendation's OWN category icon + label in
+        // the canonical category color, and the subcategory caption in the
+        // layer color (same palette as the row's layer strip).
+        var mCatKey = _catOfItem(match || m);
+        var mCatLbl = _catLabel(mCatKey);
+        var mCatIco = _catIcon(mCatKey);
+        var mCatClr = _catColor(mCatKey);
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-must' : ' gp-item-missing') + '" data-gp-missing="' + _esc(m._name) + '" title="' + _esc(mTitle) + '">' +
+          '<span class="gp-layer-strip gp-ls-' + m._layer.cls + '" style="background:' + m._layer.color + ';"></span>' +
+          '<span class="gp-thumb">' + (match ? _thumb(match) : m._thumb) + '</span>' +
+          // Uniform pack checkbox (mockup): white box that turns green + ✓
+          // once packed. No data-gp-cb here — the tap bubbles to the row's
+          // action (Pack the owned closet item / Pack the missing one), the
+          // same path as clicking the row or its CTA button.
+          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
+          '<div class="gp-info">' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
+             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
+          '</div>' +
+          '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + ' gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : (_wtType(match || m) === 'consumable' ? 'Counts as consumed' : 'Carried in pack')) + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
+           '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
+          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
+          '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
+            _detailPopover({
+              name: match ? (match.name || match.item) : m._name,
+              badgeHtml: badgeHtml,
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+              photoHtml: match ? _thumb(match) : m._thumb,
+              url: match && match.url,
+              // Subcategory moved OUT of the unowned tags row into the
+              // colored meta line — it previously rendered twice (tags chip
+              // + meta, user: "item details repeats the subcategory").
+              tagsHtml: match ? _tagChips(match, 'In Closet') : '<span class="dh-tag">Recommendation</span>',
+              tempHtml: _tempChipHtml(match ? match : m),
+              metaHtml: '<span class="dh-cat" style="color:' + _esc(mCatClr) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
+                ' &middot; <span class="dh-sub" style="color:' + _esc(m._layer && m._layer.color) + ';">' + _esc(mSubTxt) + '</span>' +
+                '<br>&#9878;&#65039; ' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + ' &middot; ' + _esc(m._reason || 'Auto-flagged'),
+              actionsHtml:
+                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
+                (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>')
+            }) +
+          '</div>' +
+        '</div>';
+        if (mSub) {
+          if (!subBuckets[mSub]) subBuckets[mSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
+          subBuckets[mSub].missing += mRowHtml;
+          subBuckets[mSub].missingN++;
+        } else {
+          flatRows += mRowHtml;
+        }
+      }
+
+      for (var i3 = 0; i3 < items.length; i3++) {
+        var g = items[i3];
+        if (!g || !g._name) continue;
+        var isPacked = packed[g._name] === true;
+        var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
+        // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
+        // purple NOT IN CLOSET — the row tint + border matches the badge.
+        // Manual mode recommends nothing (optimizer parity: the matrix shows
+        // no rec badges on owned picks either), so the yellow RECOMMENDED
+        // badge + its row tint are suppressed there.
+        var badgeHtml = '';
+        var tierCls = '';
+        // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the
+        // purple NOT-IN-CLOSET badge + tint — the item is still not in the
+        // closet, and packing it must NOT flip it to RECOMMENDED (user: "if
+        // something is not in closet and we pack it, don't change the badge
+        // to recommended"). The badge tooltip repeats the reason.
+        if (g._ghost) {
+          // Ghost-packed essential recommendations carry BOTH badges: the red
+          // REQUIRED (when the packed row was a requirement) + the purple NOT
+          // IN CLOSET identity (user request). The tint stays purple (missing).
+          badgeHtml = (g._must === true
+            ? '<span class="gp-badge gp-badge-must" title="Required for this trip — packed as a placeholder. Add it to the closet to make it real.">&#9888; REQUIRED</span>'
+            : '') +
+            '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real.">NOT IN CLOSET</span>';
+          tierCls = ' gp-item-missing';
+        }
+        else if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; REQUIRED</span>'; tierCls = ' gp-item-must'; }
+        else if (g._badge === 'auto' && !isManual) { badgeHtml = '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED</span>'; tierCls = ' gp-item-rec'; }
+        var thumb = _thumb(g);
+        var lyr = _layer(g);
+        // Real category · subcategory caption (user): the item's own
+        // taxonomy beats the layer heuristic label (e.g. 'Clothing · Active
+        // Layer' instead of 'Accessory · Detail'); layer label is the
+        // fallback for items without a subcategory. Carries the category
+        // tint (same canonical color as the Gear Category widgets).
+         var subTxt = _subCaption(g) || lyr.label;
+        // weightType / markedAsWeightType may be numeric (canonical closet
+        // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
+        // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
+        // and never crashes on a non-string flag (seen: WidgetRegistry
+        // mountProfile threw on (1).toLowerCase).
+        var isWorn = (wornState[g._name] === true) || (_wtType(g) === 'worn');
+
+        // Counts-as pill (user request): EVERY item shows how it counts
+        // toward the pack — Carry (🎒 backpack), Worn (👕), Consumed (🍵) —
+        // matching the weight-breakdown palette instead of a Pack/Worn
+        // toggle. Clicking cycles Carry → Worn → Consumed.
+        var countsAsType = isWorn ? 'worn' : (_wtType(g) === 'consumable' ? 'consumable' : 'carry');
+        var countsAsCls = countsAsType === 'worn' ? ' is-worn' : (countsAsType === 'consumable' ? ' gp-worn-toggle--cons' : ' gp-worn-toggle--carry');
+        var countsAsLabel = countsAsType === 'worn' ? '&#128085; Worn' : (countsAsType === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry');
+        var wornBtnHtml =
+          '<span class="gp-worn-toggle' + countsAsCls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + (countsAsType.charAt(0).toUpperCase() + countsAsType.slice(1)) + ' — click to change">' +
+            countsAsLabel +
+          '</span>';
+
+        var gSub = _rowSub(g, false, canonSubs);
+        // Popover category chrome (user: item details lacked badges/icons/
+        // color grading): category icon + label in the canonical category
+        // color, subcategory caption in the layer color (the row's strip
+        // palette). Real item tags stay in the tags row; the subcategory is
+        // NO LONGER the no-tags fallback chip (it would repeat the meta line).
+        var gCatKey = _catOfItem(g);
+        var gCatLbl = _catLabel(gCatKey);
+        var gCatIco = _catIcon(gCatKey);
+        var gCatClr = _catColor(gCatKey);
+        var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
+          || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
+          '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
+          '<span class="gp-thumb">' + (g.photo ? '<img src="' + _esc(g.photo) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />' : thumb) + '</span>' +
+          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
+            (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
+          '</div>' +
+          '<div class="gp-info">' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
+             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
+          '</div>' +
+          wornBtnHtml +
+          '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>' +
+          '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(g._name) + '" title="More options" aria-label="More options for ' + _esc(g._name) + '">&#8943;</button>' +
+          '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
+            _detailPopover({
+              name: g._name,
+              badgeHtml: badgeHtml,
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
+              photoHtml: thumb,
+              url: g.url,
+              tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
+              tempHtml: _tempChipHtml(g),
+              metaHtml: '<span class="dh-cat" style="color:' + _esc(gCatClr) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
+                ' &middot; <span class="dh-sub" style="color:' + _esc(lyr && lyr.color) + ';">' + _esc(subTxt) + '</span>' +
+                '<br>&#9878;&#65039; ' + wtStr + (g.brand ? ' &middot; &#127991;&#65039; ' + _esc(g.brand) : '') +
+                // MUST items explain WHY (user: "if an item is a must we need
+                // to add to the item details the reason"). Ghost-packed
+                // essentials carry _must; owned rows carry the rules badge.
+                ((g._badge === 'must' || g._must === true) ? '<br><span class="dh-reason">&#9888;&#65039; ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
+              fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
+              actionsHtml:
+                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+                // Ghost rows (packed NOT-IN-CLOSET placeholders) offer
+                // "+ Add to Closet" instead of "Edit" — the item isn't in the
+                // closet, so editing a non-existent row is the wrong action;
+                // promoting it to the closet is the correct one (user review:
+                // "when a new closet item is created from a ghost via
+                // '+ Add to Closet', reuse the ghost name and delete the
+                // ghost map entry immediately"). Same open-gear-closet seam
+                // as the missing-row button; the handler resolves the name
+                // via data-gp-item and the save callback clears the ghost
+                // map entry on the spot.
+                (g._ghost
+                  ? '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>'
+                  : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>') +
+                '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'
+            }) +
+          '</div>' +
+        '</div>';
+        if (gSub) {
+          if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
+          subBuckets[gSub].items += gRowHtml;
+          subBuckets[gSub].itemsN++;
+        } else {
+          flatRows += gRowHtml;
+        }
+      }
+
+      // Render the canonical subcategory sections in taxonomy order. Missing
+      // rows render before owned rows inside each section (the pack's
+      // recommendation-first flow), and EMPTY subcategories render a slim
+      // "nothing here — + Add" row so a manual-mode user sees every slot the
+      // trip's category offers and can create gear for any of them (user
+      // request: "show the same categories and subcategories even if they are
+      // empty"). Rows that matched no canonical sub (legacy/uncategorized)
+      // stay flat below the sections, exactly as before.
+      if (canonSubs.length) {
+        // Non-empty subs render as sections (header + rows). Empty subs are
+        // NOT stacked sections (user: "everything pushed downwards… with
+        // duplicates"): they collapse into ONE compact horizontal chip row at
+        // the bottom of the category — each chip is the "+ Add gear to this
+        // sub" affordance itself, so there is no duplicate header+row pair
+        // and no vertical waste. The chip row only appears when at least one
+        // sub is empty.
+        var emptyChips = '';
+        for (var ss = 0; ss < canonSubs.length; ss++) {
+          var sLabel = canonSubs[ss];
+          var bucket = subBuckets[sLabel];
+          var sCount = bucket ? (bucket.missingN || 0) + (bucket.itemsN || 0) : 0;
+          if (bucket && (bucket.missing || bucket.items)) {
+            // No sub-header row (user: "we don't need the gp-sub-h"): every
+            // row already carries its subcategory caption, so the header was
+            // duplicate chrome pushing the list down. The section wrapper
+            // (dashed separator) still groups the rows.
+            html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
+              bucket.missing + bucket.items +
+            '</div>';
+          } else {
+            emptyChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
+          }
+        }
+        if (emptyChips) {
+          // The row is ALSO a jump-to-quick-add target (user: tapping the
+          // empty-sub row should scroll to and focus the quick add from gear
+          // closet — the row sits at the bottom of a long category, so
+          // tapping it brings the search bar into view). Chips inside still
+          // open the create dialog; tapping the row background jumps to the
+          // search input.
+          html += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + emptyChips + '</div>';
+        }
+      }
+      html += flatRows;
+      html += '</div></div>';
+    }
+    return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
+  }
+
+  function _buildQuickAddBar() {
+    // The search component (.gp-qa-wrap) owns the icon + input + embedded
+    // clear button — one unit, like the canonical search fields. The pill
+    // and panel shortcuts stay as bar siblings.
+    return '<div class="gp-quick-add-bar">' +
+      '<div class="gp-qa-wrap">' +
+        // Two paths in one bar (user: "it is a search and you can also add
+        // elements to your gear pack directly without gear closet"): type to
+        // SEARCH your closet, or type a NEW name to pack it directly as a
+        // not-in-closet placeholder — the placeholder says both.
+        '<span class="gp-qa-icon" aria-hidden="true">&#128269;</span>' +
+        '<input type="text" class="gp-qa-input search-input-canonical" placeholder="Search gear closet, or type to pack new\u2026" autocomplete="off" aria-label="Search gear closet, or type to pack a new item directly" />' +
+        // Embedded clear ✕: absolutely positioned over the input's reserved
+        // right padding (the canonical input reserves 40px), so it travels
+        // with the search component instead of sitting between bar items.
+        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">\u2715</button>' +
+      '</div>' +
+      // Context pill (user request): when the search opens from a sub-chip or
+      // a group ✕, a clearable pill shows the destination category (+ sub)
+      // and filters the results to that category; clicking it (or its ✕)
+      // clears back to the unfiltered search. Filled by _renderQaPill.
+      '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
+      // Panel shortcuts (user request): one icon opens the full Gear Closet
+      // panel, the other the full Gear Optimizer matrix. They reuse the same
+      // data-gp-action seams as the strategy menu rows, so the delegated
+      // card handler (and the direct sideBtns wiring at mount) opens the
+      // panels without any new plumbing.
+      // 📦 = the app's canonical gear-closet icon (InspectorSlot ICONS map:
+      // 'gear-closet': '📦', same as the rail + sheet titles) — not the bell.
+      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet">&#128230;</button>' +
+      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix">&#9881;&#65039;</button>' +
+      '<div class="gp-qa-results" hidden>' +
+        '<div class="gp-qa-empty" hidden>No matching items in your gear closet \u2014 pack it as new below, or add it to the closet first.</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // ── V3 parity: swap drawer + mobile summary state ─────────────────────
+  // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
+  // ✚ focuses the quick-add search prefilled with the category instead.
+
+export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar };

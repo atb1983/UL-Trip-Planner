@@ -4124,11 +4124,40 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
+      // Single unified legend: the badge palette (6 color chips incl. reuse)
+      // + the covered/partial/gap state swatches + action glyphs — the old
+      // separate bottom gop-legend block is gone (user: two legends → one).
+      // The ❄️ cold-relevant chip was removed (user: "we don't use it"), so
+      // the legend is the 5 remaining meanings: MUST / rec / any /
+      // not-in-closet / reuse.
       t.assert(html.indexOf('gop-badge-legend') !== -1 && (html.match(/gop-bl-item/g) || []).length === 5,
-        'header ships the badge legend with all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
-      t.assert(html.indexOf('MUST') !== -1 && html.indexOf('not in closet') !== -1
-        && html.indexOf('cold-relevant') !== -1,
-        'legend covers MUST / rec / any / not-in-closet / cold');
+        'header ships the unified legend with all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
+      t.assert(html.indexOf('REQUIRED') !== -1 && html.indexOf('not in closet') !== -1
+        && html.indexOf('cold-relevant') === -1 && html.indexOf('reuse') !== -1,
+        'legend covers REQUIRED / RECOMMENDED / any / not-in-closet / reuse (no cold-relevant)');
+      t.assert(html.indexOf('gop-legend') === -1 && html.indexOf('gop-lg-sw') === -1,
+        'the old bottom legend block (gop-legend / gop-lg-sw chips) is removed');
+    }
+
+    // 1c. Clothing columns follow the body-part order the user asked for:
+    //     head (Acc, Gloves) → torso (Active, Static/Carry, Shell) → legs
+    //     (Bottom) → bottom/feet (Socks, Shoes).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
+      const html = win.GearOptimizerPanel.getContent({});
+      const headStart = html.indexOf('<thead>');
+      const headEnd = html.indexOf('</thead>');
+      const thead = headStart !== -1 && headEnd > headStart ? html.slice(headStart, headEnd) : '';
+      const seq = ['Acc', 'Gloves', 'Active', 'Static/Carry', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      let prev = -1;
+      let ordered = thead.length > 0;
+      for (let si = 0; si < seq.length; si++) {
+        const pos = thead.indexOf(seq[si]);
+        if (pos === -1 || pos <= prev) { ordered = false; break; }
+        prev = pos;
+      }
+      t.assert(ordered,
+        'Clothing matrix columns ordered head → torso → legs → bottom (Acc, Gloves, Active, Static/Carry, Shell, Bottom, Socks, Shoes)');
     }
 
     // 1. The FULL matrix always renders — all 8 temperature groups × the 4
@@ -4210,10 +4239,11 @@ async function runTests() {
         'clothing items do not leak into the sleep category');
     }
 
-    // 5. Assign flow: clicking a cell ＋ opens the SWAP dialog in assign
-    //    mode (user report: "show the Swap gear dialog" instead of the old
-    //    inline picker). Picking a suggestion opens the Add Gear dialog
-    //    prefilled with the CELL context + the suggestion's name/weight.
+    // 5. Create flow (user request: "+ assign gear from closet should open
+    //    the create item dialog"): clicking a cell ＋ opens the Add Gear
+    //    create dialog prefilled with the CELL context — category,
+    //    temperature band, activity and the layer subcategory — with NO name
+    //    (blank create). The old swap-style assign dialog stays hidden.
     {
       const captured = [];
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -4222,36 +4252,24 @@ async function runTests() {
       const slot = createMockElement('div');
       win.GearOptimizerPanel.mount(slot, {});
       const add = slot.querySelector('[data-m-add]');
-      t.assert(add !== null, 'cell ＋ carries the assign trigger (data-m-add)');
+      t.assert(add !== null, 'cell ＋ carries the create trigger (data-m-add)');
       add.dispatchEvent(evt('click', { target: add }));
+      t.assert(captured.length === 1 && captured[0].category === 'Clothing',
+        'clicking ＋ opens the create-item dialog prefilled with the category (got ' + JSON.stringify(captured[0]) + ')');
+      // The prefill carries a rated temperature token — the first token is
+      // NOT always 'range_…' (e.g. the 12–15°C band token is 'range12_15'),
+      // so check for any 'range…' token rather than /^range_/ (the first
+      // cell changed with the body-part column reorder).
+      t.assert(!!captured[0].bestForTemp && (captured[0].bestForTemp).indexOf('range') !== -1
+        && !!captured[0].bestForActivity
+        && !!captured[0].subcategory,
+        'create prefill carries CELL temperature + activity + layer subcategory (got ' + JSON.stringify(captured[0]) + ')');
+      t.assert(!captured[0].name, 'create prefill has NO name — the user types one (blank create)');
       const ov = slot.querySelector('.gop-swap-overlay');
-      t.assert(ov !== null && !ov.hasAttribute('hidden'), 'clicking ＋ opens the Swap gear dialog');
-      const ovTitle = ov.querySelector('[data-gop-swap-title]');
-      t.assert(ovTitle !== null && (ovTitle._innerHTML || '').indexOf('Assign gear') !== -1,
-        'dialog title reads Assign gear… in assign mode');
+      t.assert(ov === null || ov.hasAttribute('hidden'),
+        'the old swap/assign dialog stays hidden (create dialog replaces it)');
       t.assert(slot.querySelector('.gop-matrix-picker') === null,
         'the old inline assign picker is gone');
-      const sug = ov.querySelector('[data-gop-swap-sug]');
-      t.assert(sug !== null, 'assign dialog lists suggestions for empty layers');
-      const sugBadges = sug.querySelectorAll ? sug.querySelectorAll('.gop-c-badge') : [];
-      let sugHasMissing = false;
-      let sugMissingTxt = '';
-      for (const b of sugBadges) {
-        const cls = (b._attrs && b._attrs.class) || b.getAttribute('class') || '';
-        if (cls.indexOf('gop-b-missing') !== -1) {
-          sugHasMissing = true;
-          sugMissingTxt = (b._textContent || b.textContent || '').trim();
-        }
-      }
-      t.assert(sugHasMissing && sugMissingTxt.indexOf('NOT IN CLOSET') !== -1,
-        'dialog suggestion carries the purple NOT-IN-CLOSET badge (got "' + sugMissingTxt + '")');
-      sug.dispatchEvent(evt('click', { target: sug }));
-      t.assert(captured.length === 1 && captured[0].category === 'Clothing',
-        'picking a suggestion opens the Add Gear dialog prefilled with the category (got ' + JSON.stringify(captured[0]) + ')');
-      t.assert(!!captured[0].name && /^range_/.test(captured[0].bestForTemp || '') && !!captured[0].bestForActivity
-        && !!captured[0].subcategory,
-        'suggestion prefill carries name + CELL temperature + activity + layer (got ' + JSON.stringify(captured[0]) + ')');
-      t.assert(ov.hasAttribute('hidden'), 'assign dialog closes after the pick');
     }
 
     // 6. Chip hover/click popover: opening a chip shows the GearPack-style
@@ -4403,7 +4421,52 @@ async function runTests() {
       const chip = slot.querySelector('[data-chip-id="2"]'); // Puffy Jacket (0–2°C / hiking)
       chip.dispatchEvent(evt('click', { target: chip }));
       const pop = slot.querySelector('.gop-chip-pop');
-      const swap = pop.querySelector('[data-pop-action="swap"]');
+      // Temperature range chip on OWNED items (user request: "item details,
+      // show the temperature range") — the popover shows the rated band
+      // with the canonical strip.
+      const ownedTemp = pop.querySelector('.dh-temp');
+      const ownedTempLbl = ownedTemp && ownedTemp.querySelector('.dh-temp-lbl');
+      t.assert(ownedTemp !== null && ownedTemp.querySelector('.dh-temp-bar') !== null
+        && ownedTempLbl !== null && (ownedTempLbl.textContent || '').indexOf('0–2°C') !== -1,
+        'owned-item popover chip lists its rated band (got: ' + ((ownedTempLbl && ownedTempLbl.textContent) || 'none') + ')');
+      // Activities render as color-coded badges, not a plain text line (user:
+      // the "any activity &middot; 15–18°C" meta — with the escaped entity
+      // showing literally — is gone; badges carry icon + color).
+      const popHtml = pop._innerHTML || '';
+      t.assert(popHtml.indexOf('gop-dp-actchips') !== -1 && popHtml.indexOf('gop-ab-hike') !== -1
+        && popHtml.indexOf('🏔️ Hiking') !== -1,
+        'activity line replaced by the color-coded badge chips (Hiking badge)');
+      t.assert(popHtml.indexOf('&amp;middot;') === -1 && popHtml.indexOf('&middot;') === -1 && popHtml.indexOf('any activity') === -1,
+        'no literal &middot; / any-activity text remains in the owned popover');
+      // Any-activity and multi-activity items get the matching badge set:
+      // T-Shirt (any act) → purple ✨ Any; Long Sleeve (hiking+running) →
+      // both colored badges in the wrap row.
+      const open = (name) => {
+        let c = null;
+        const all = slot.querySelectorAll('[data-chip-id]');
+        for (const cc of all) {
+          const tt = (cc.getAttribute('title') || '');
+          if (tt.indexOf(name) === 0 || tt.indexOf(name) !== -1) { c = cc; break; }
+        }
+        t.assert(c !== null, 'found the ' + name + ' chip to open');
+        c.dispatchEvent(evt('click', { target: c }));
+        const p = slot.querySelector('.gop-chip-pop');
+        const h = (p._innerHTML || '') + (p.textContent || '');
+        c.dispatchEvent(evt('click', { target: c })); // close
+        return h;
+      };
+      t.assert(open('T-Shirt').indexOf('gop-ab-any') !== -1 && open('T-Shirt').indexOf('✨ Any') !== -1,
+        'any-activity item shows the purple ✨ Any badge');
+      const lsHtml = open('Long Sleeve');
+      t.assert(lsHtml.indexOf('gop-ab-hike') !== -1 && lsHtml.indexOf('gop-ab-run') !== -1
+        && lsHtml.indexOf('🏔️ Hiking') !== -1 && lsHtml.indexOf('🏃 Running') !== -1,
+        'multi-activity item shows one badge per activity (Hiking + Running)');
+      // Re-open the Puffy Jacket popover for the swap action below (the
+      // badge probes above closed it).
+      const pjChip = slot.querySelector('[data-chip-id="2"]');
+      pjChip.dispatchEvent(evt('click', { target: pjChip }));
+      const pop2 = slot.querySelector('.gop-chip-pop');
+      const swap = pop2.querySelector('[data-pop-action="swap"]');
       swap.dispatchEvent(evt('click', { target: swap }));
       // Swap opens the tuner modal (closet mode) instead of the old swap
       // overlay (the overlay survives only for the assign dialog, hidden).
@@ -4705,6 +4768,46 @@ async function runTests() {
         'toggling Show Gaps off clears the gold highlight');
     }
 
+    // 4e. Required-layer indicators are icon-only square chips (user: the
+    //     "★ REQ" text badge was too wide): equipped ✓ green, missing ⚠
+    //     amber, and neither renders the old text label.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_req': '1' }) }));
+      const slot = mount(win);
+      const filled = slot.querySelector('.req-filled');
+      t.assert(filled !== null, 'equipped required cells ship the req-filled indicator');
+      if (filled) {
+        t.assert((filled.getAttribute('title') || '').indexOf('Equipped') !== -1,
+          'req-filled title carries the full text (Required layer — Equipped)');
+        t.assert((filled.textContent || '').indexOf('✓') !== -1
+          && (filled.textContent || '').indexOf('REQ') === -1,
+          'req-filled renders the ✓ glyph only — no REQ text');
+      }
+      // Legend parity (user): REQUIRED is RED — the equipped indicator uses
+      // the must-red badge palette (--badge-must-*), not green.
+      const cssSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+      const filledCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-filled'), cssSrc.indexOf('.cell-req-indicator.req-missing'));
+      t.assert(filledCss.indexOf('--badge-must') !== -1 && /185, 129/.test(filledCss) === false,
+        'req-filled uses the REQUIRED red palette (--badge-must), not green');
+      // Top-anchored (user: the indicator "is to the bottom"): the cell is
+      // position:relative and the indicator is absolutely pinned top-right,
+      // so it never sits centered/below the chips.
+      const indCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator {'), cssSrc.indexOf('.cell-req-indicator.req-filled'));
+      t.assert(/position:\s*absolute/.test(indCss) && /top:\s*0/.test(indCss) && /right:\s*0/.test(indCss),
+        'req indicator is absolutely pinned to the cell top-right');
+      const cellCss = cssSrc.slice(cssSrc.indexOf('.gop-cell {'), cssSrc.indexOf('.gop-cell.gop-cell-empty'));
+      t.assert(/position:\s*relative/.test(cellCss),
+        '.gop-cell is position:relative (anchors the top-right indicator)');
+      const missing = slot.querySelector('.req-missing');
+      t.assert(missing !== null, 'required-but-empty cells ship the req-missing indicator');
+      if (missing) {
+        t.assert((missing.getAttribute('title') || '').indexOf('missing') !== -1
+          && (missing.textContent || '').indexOf('⚠') !== -1
+          && (missing.textContent || '').indexOf('REQ') === -1,
+          'req-missing renders the ⚠ glyph only — no REQ text');
+      }
+    }
+
     // 5. Category rail: Sleep isolates sleep items; Shelter renders the kit
     //    checklist instead of the temperature matrix.
     {
@@ -4718,36 +4821,31 @@ async function runTests() {
         'Shelter renders the kit checklist, not the temperature matrix');
     }
 
-    // 6. Assigning an EXISTING closet item into an empty cell persists the
-    //    best-for merge through editGearItemServer and closes the picker.
+    // 6. The create prefill varies with the CELL's band — a sub-freezing
+    //    cell prefills a cold token (range_lt0) and its layer subcategory,
+    //    while a warm cell prefills the hot band token — so every ＋ opens
+    //    the right create context (user: "+ assign gear from closet should
+    //    open the create item dialog").
     {
-      const calls = [];
+      const captured = [];
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
-        localStorage: ls(),
-        API: { rpc: (m, n, p) => { calls.push({ m, n, p }); return Promise.resolve({}); } },
+        globalShowAddGearModalWithPrefilledItem: (prefill) => { captured.push(prefill); },
       }));
       const slot = mount(win);
       const adds = slot.querySelectorAll('[data-m-add]');
-      let assigned = false;
+      t.assert(adds.length > 0, 'empty cells ship the create ＋ triggers');
+      const seen = new Set();
       for (const add of adds) {
-        if (assigned) break;
         add.dispatchEvent(evt('click', { target: add }));
-        const ov = slot.querySelector('.gop-swap-overlay');
-        if (!ov || ov.hasAttribute('hidden')) continue;
-        const pick = ov.querySelector('[data-gop-swap-id]');
-        if (pick) {
-          pick.dispatchEvent(evt('click', { target: pick }));
-          assigned = true;
-        } else {
-          const cls = ov.querySelector('[data-gop-swap-close]');
-          if (cls) cls.dispatchEvent(evt('click', { target: cls }));
-        }
+        const last = captured[captured.length - 1];
+        if (!last) continue;
+        seen.add((last.bestForTemp || '') + '|' + (last.bestForActivity || '') + '|' + (last.subcategory || ''));
       }
-      t.assert(assigned, 'found an empty cell offering a closet item to assign');
-      t.assert(calls.some((c) => c.m === 'editGearItemServer'),
-        'assign persists the best-for merge via editGearItemServer');
-      t.assert(slot.querySelector('.gop-swap-overlay').hasAttribute('hidden'),
-        'assign dialog closes after assign');
+      t.assert(captured.length === adds.length, 'every ＋ opens the create dialog exactly once');
+      t.assert(seen.size >= 2,
+        'create prefills differ across cells (different bands/activities/layers — got ' + seen.size + ' distinct)');
+      t.assert(![...seen].every((s) => s.indexOf('range_lt0') !== -1),
+        'not every cell is the sub-freezing band (mixed bands exercised)');
     }
   });
 
@@ -4940,9 +5038,17 @@ async function runTests() {
         'dh-tags row carries the Recommendation chip (pack-style dialog)');
       t.assert(pop.querySelector('.dh-photo') !== null && (pop.querySelector('.dt') || {}).textContent !== undefined,
         'shared dialog renders the photo strip + name header');
-      t.assert((pop.textContent || '').indexOf('MUST — essential') !== -1
+      t.assert((pop.textContent || '').indexOf('REQUIRED — essential') !== -1
         && (pop.textContent || '').indexOf('NOT IN CLOSET') !== -1,
-        'MUST + NOT IN CLOSET badge text present');
+        'REQUIRED + NOT IN CLOSET badge text present');
+      // Temperature range chip (user request: "item details, show the
+      // temperature range for that item") — suggestions span every band, so
+      // the chip shows the full-spectrum strip + 'Any temp'.
+      const tempChip = pop.querySelector('.dh-temp');
+      const tempChipLbl = tempChip && tempChip.querySelector('.dh-temp-lbl');
+      t.assert(tempChip !== null && tempChip.querySelector('.dh-temp-bar') !== null
+        && tempChipLbl !== null && (tempChipLbl.textContent || '').indexOf('Any temp') !== -1,
+        'suggestion popover carries the temp-range chip (Any temp)');
       t.assert(pop.querySelector('.gop-mcp-meta-missing') !== null
         && (pop.querySelector('.gop-mcp-meta-missing').textContent || '').indexOf('Not in your closet') !== -1,
         'not-in-closet meta carries the purple marker');
@@ -4980,6 +5086,80 @@ async function runTests() {
         'the badge renders BEFORE the icon (badgeIdx=' + badgeIdx + ', icoIdx=' + icoIdx + ')');
       t.assert(/150 g|180 g|220 g|45 g|35 g/.test(wt.textContent || ''),
         'the sublabel shows the item weight (got: ' + (wt.textContent || '') + ')');
+    }
+
+    // 4c. NOT-IN-CLOSET is always visible on suggestion chips (user: even
+    //     when the chip already carries MUST/rec, the not-in-closet state
+    //     matters — the purple badge must render alongside, never instead).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      toRecommended(slot);
+      const chips = slot.querySelectorAll('[data-chip-sug]');
+      t.assert(chips.length > 0, 'suggestion chips render');
+      let sawMustWithMissing = false;
+      for (const chip of chips) {
+        const text = chipText(chip);
+        const hasMustBadge = chip.querySelector('.gop-b-must') !== null;
+        const hasMissingBadge = chip.querySelector('.gop-b-missing') !== null;
+        if (hasMissingBadge) {
+          // Icon-only badges (user: text took too much width): the glyph is
+          // the badge; the full 'NOT IN CLOSET' text lives in the title +
+          // the hover detail overlay, and the icon chip must carry it.
+          const title = (chip.querySelector('.gop-b-missing') || {}).getAttribute
+            ? chip.querySelector('.gop-b-missing').getAttribute('title') : null;
+          t.assert(title && title.indexOf('NOT IN CLOSET') !== -1,
+            'missing icon badge carries the NOT IN CLOSET title (got: ' + (title || text.slice(0, 200)) + ')');
+          t.assert(text.indexOf('NOT IN CLOSET') === -1 && text.indexOf('REQUIRED') === -1 && text.indexOf('RECOMMENDED') === -1,
+            'chip shows ONLY icon badges — no text badges in the chip body (got: ' + text.slice(0, 200) + ')');
+        }
+        if (hasMustBadge && hasMissingBadge) sawMustWithMissing = true;
+      }
+      t.assert(sawMustWithMissing,
+        'a REQUIRED suggestion chip ALSO carries the NOT-IN-CLOSET badge (purple not-in-closet is never replaced)');
+    }
+
+    // 4d. Icon-only chip badges (user: "badges due to be text take too much
+    //     space — what if we have single icons and specific color for each"):
+    //     MUST ⚠ / rec ✦ / NOT-IN-CLOSET 🚫 render as single glyphs in the
+    //     badge color; the full text lives in the title + the hover detail
+    //     overlay (which keeps the text badges).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      toRecommended(slot);
+      let sawMustIco = false;
+      let sawRecIco = false;
+      const chips = slot.querySelectorAll('[data-chip-sug]');
+      for (const chip of chips) {
+        const mustBadge = chip.querySelector('.gop-b-must');
+        const recBadge = chip.querySelector('.gop-b-rec');
+        const missingBadge = chip.querySelector('.gop-b-missing');
+        if (mustBadge) {
+          sawMustIco = true;
+          t.assert((mustBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
+            'REQUIRED badge is the icon chip (gop-b-ico)');
+          t.assert((mustBadge.textContent || '').trim() !== 'REQUIRED',
+            'REQUIRED badge no longer renders the text label');
+          t.assert((mustBadge.getAttribute('title') || '').indexOf('REQUIRED — essential') !== -1,
+            'REQUIRED icon badge title carries the full text');
+        }
+        if (recBadge) {
+          sawRecIco = true;
+          t.assert((recBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
+            'rec badge is the icon chip (gop-b-ico)');
+          t.assert((recBadge.getAttribute('title') || '').indexOf('RECOMMENDED — suggested') !== -1,
+            'RECOMMENDED icon badge title carries the full text');
+        }
+        if (missingBadge) {
+          t.assert((missingBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
+            'NOT-IN-CLOSET badge is the icon chip (gop-b-ico)');
+        }
+      }
+      t.assert(sawMustIco && sawRecIco,
+        'sub-freezing recommendations include both REQUIRED and RECOMMENDED icon badges');
     }
 
     // 5. A suggestion's "Add to Closet" opens the create dialog FULLY
@@ -5147,6 +5327,64 @@ async function runTests() {
         'Sleep suggests sleep tops across bands (got: ' + names + ')');
       t.assert(names.indexOf('Sleep Leggings') !== -1 || names.indexOf('Sleep Shorts') !== -1,
         'Sleep suggests sleep bottoms (got: ' + names + ')');
+    }
+  });
+
+  await tester.group('GearOptimizerPanel: Companion + Sleep are activity-independent (no activity chrome)', async (t) => {
+    // User request: "for companion, sleep, we don't need to show the
+    // activities." Dog gear and sleep gear are the same for every activity,
+    // so those categories collapse to the single 'any' pseudo-activity — the
+    // activity chips row is hidden, the matrix has no Activity column, and
+    // the matrix renders one row per temperature (no per-activity rows).
+    const ls = (cat) => ({ getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': cat }[k] || null), setItem() {}, removeItem() {} });
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const base = (extra) => Object.assign({
+      localStorage: ls('Clothing'),
+      cachedGearItems: [],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    }, extra || {});
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const allText = (el) => {
+      if (!el) return '';
+      let out = (el.textContent || '');
+      for (const c of el.children) out += ' ' + allText(c);
+      return out;
+    };
+
+    for (const cat of ['Companion', 'Sleep']) {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls(cat) }));
+      const slot = mount(win);
+      const chips = slot.querySelector('#gop-act-chips');
+      t.assert(chips !== null && chips.hasAttribute('hidden'),
+        cat + ': activity chips row hidden');
+      // No Activity column header, no per-activity badges.
+      const txt = allText(slot);
+      const actBadges = slot.querySelectorAll('.gop-act-badge');
+      const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
+      t.assert(!hasPerActBadge, cat + ': no per-activity rows/badges (Hiking/Walk/Running/Cycling absent)');
+      // Still renders one row per temperature band.
+      const rows = slot.querySelectorAll('.gop-rule-row');
+      t.assert(rows.length >= 8, cat + ': matrix renders one row per temperature (got ' + rows.length + ')');
+      void txt;
+    }
+
+    // Clothing still shows the full activity axis (control).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base());
+      const slot = mount(win);
+      const chips = slot.querySelector('#gop-act-chips');
+      t.assert(chips !== null && !chips.hasAttribute('hidden'),
+        'Clothing: activity chips row still visible (control)');
+      const actBadges = slot.querySelectorAll('.gop-act-badge');
+      const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
+      t.assert(hasPerActBadge, 'Clothing: per-activity rows still render (control)');
     }
   });
 
@@ -5504,8 +5742,8 @@ async function runTests() {
       t.assert(slot2.querySelectorAll('.gop-compact-card').length === 4 && slot2.querySelectorAll('.gop-rule-row').length === 0,
         'no saved view → compact is the default (4 compact cards, matrix hidden)');
       // Mockup parity: one layer-row per Clothing column, "System" activity
-      // tag, ⚠️ missing-gear label on empty rows, and a working + assign
-      // button that opens the same picker the matrix uses.
+      // tag, ⚠️ missing-gear label on empty rows, and a working + create
+      // button that opens the same create dialog the matrix uses.
       t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 32,
         'compact renders one mockup layer-row per activity × Clothing column (got ' + slot2.querySelectorAll('.gop-compact-layer-row').length + ')');
       t.assert(/System/.test(allText(slot2.querySelector('.gop-compact-act-id'))),
@@ -5513,13 +5751,17 @@ async function runTests() {
       t.assert(slot2.querySelector('.gop-compact-missing') !== null && /Missing gear/.test(allText(slot2.querySelector('.gop-compact-missing'))),
         'empty layer rows show the ⚠️ Missing gear label');
       const cAdd = slot2.querySelector('.btn-cell-add');
-      t.assert(cAdd !== null, 'each layer row ships a + assign button');
+      t.assert(cAdd !== null, 'each layer row ships a + create button');
+      const compactCaptured = [];
+      noPref.globalShowAddGearModalWithPrefilledItem = (p) => { compactCaptured.push(p); };
       cAdd.dispatchEvent(evt('click', { target: cAdd }));
       const cOv = slot2.querySelector('.gop-swap-overlay');
-      const cTitle = cOv ? cOv.querySelector('[data-gop-swap-title]') : null;
-      t.assert(cOv !== null && !cOv.hasAttribute('hidden')
-        && cTitle !== null && (cTitle._innerHTML || '').indexOf('Assign gear') !== -1,
-        'compact + button opens the Swap gear dialog in assign mode');
+      t.assert(compactCaptured.length === 1 && compactCaptured[0].category === 'Clothing'
+        && !!compactCaptured[0].bestForTemp && !!compactCaptured[0].bestForActivity
+        && !!compactCaptured[0].subcategory,
+        'compact + opens the create-item dialog prefilled with the row context (got ' + JSON.stringify(compactCaptured[0]) + ')');
+      t.assert(cOv === null || cOv.hasAttribute('hidden'),
+        'compact + does not open the old swap/assign dialog');
 
       const savedTable = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: { getItem: (k) => (k === 'td_gop_view' ? 'table' : null), setItem() {}, removeItem() {} },
@@ -5570,6 +5812,64 @@ async function runTests() {
       const sOffCompact = mk('compact', '0');
       t.assert(sOffCompact.querySelectorAll('.gop-compact-missing').length === 0,
         'Show Gaps OFF → compact missing-gear labels hidden');
+    }
+
+    // 6c. Required Slot Badges are INDEPENDENT of Show Gaps (regression —
+    //     user: "Required-slot badges shown … but I don't see it. not longer
+    //     working"): the ⚠️/✓ cell indicators are gated by the badges toggle
+    //     alone; turning Show Gaps OFF must not hide them (only the gold
+    //     cell wash + compact labels go away).
+    {
+      const mkT = (req, gaps) => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_req': req, 'td_gop_gaps': gaps }[k] || null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const n = (slot, cls) => slot.querySelectorAll(cls).length;
+      const both = mkT('1', null);   // badges ON + gaps ON
+      const reqOnly = mkT('1', '0'); // badges ON + gaps OFF
+      const gapsOnly = mkT(null, null); // badges OFF + gaps ON
+      t.assert(n(both, '.req-filled') > 0 && n(both, '.req-missing') > 0,
+        'badges ON + gaps ON → equipped ✓ AND missing ⚠ indicators both render');
+      t.assert(n(reqOnly, '.req-filled') === n(both, '.req-filled')
+        && n(reqOnly, '.req-missing') === n(both, '.req-missing'),
+        'Show Gaps OFF keeps the required-slot indicators (decoupled toggle)');
+      t.assert(n(gapsOnly, '.req-filled') === 0 && n(gapsOnly, '.req-missing') === 0,
+        'badges OFF → no cell indicators even with gaps ON');
+    }
+
+    // 6b. Coverage badges follow the active MODE (regression — user: "I see
+    //     the rows all the same"): in Recommended / Ultralight the SUGGEST
+    //     chips that fill the cells count toward coverage, so the badge
+    //     stops contradicting the cells (manual keeps the closet-only truth).
+    {
+      const mkState = (mode) => {
+        const w = loadPanel('GearOptimizerPanel.mjs', {
+          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': mode }[k] || null), setItem() {}, removeItem() {} },
+          cachedGearItems: HERO_ITEMS,
+          globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
+        });
+        const s = createMockElement('div');
+        w.GearOptimizerPanel.mount(s, {});
+        return s;
+      };
+      const count = (slot, cls) => slot.querySelectorAll(cls).length;
+      const sManual = mkState('manual');
+      const sRec = mkState('recommended');
+      const sUl = mkState('ultralight');
+      t.assert(count(sManual, '.gop-row-state--covered') < count(sRec, '.gop-row-state--covered')
+        && count(sRec, '.gop-row-state--covered') > 0,
+        'recommended counts SUGGEST chips toward coverage — more ✓ covered rows than manual');
+      t.assert(count(sManual, '.gop-row-state--partial') > count(sRec, '.gop-row-state--partial'),
+        'manual keeps the closet-only truth (more ~ partial rows than recommended)');
+      t.assert(count(sUl, '.gop-row-state--covered') === count(sRec, '.gop-row-state--covered')
+        && count(sUl, '.gop-row-state--gap') === count(sRec, '.gop-row-state--gap'),
+        'ultralight matches recommended coverage (same SUGGEST fills the cells)');
     }
 
     // 7. Mode note: one note per mode, and the ✕ dismisses it forever.

@@ -9,28 +9,61 @@
  * Window-attached; registered as 'GearCategory' in WidgetRegistry.
  */
 
+// Canonical ghost-packed map reader (td_gear_packed_missing) lives in
+// GearPackCore.mjs — single source of truth shared with the Gear Pack widget
+// and the Weight Breakdown card (decomposition + side-widget audit).
+import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
+
   'use strict';
 
   function _getItems() {
+    var items = [];
     try {
       if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
-        return window.lastApiResult.totalList.slice();
+        items = window.lastApiResult.totalList.slice();
       }
     } catch (_) {}
+    if (!items.length) {
+      try {
+        if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+          var all = window.GearRepository.getAll();
+          if (Array.isArray(all) && all.length > 0) items = all.slice();
+        }
+      } catch (_) {}
+    }
+    if (!items.length) {
+      try {
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (raw) {
+          var closet = JSON.parse(raw);
+          if (Array.isArray(closet) && closet.length > 0) items = closet;
+        }
+      } catch (_) {}
+    }
+    // Ghost-packed NOT-IN-CLOSET items (td_gear_packed_missing) are injected
+    // as _ghost rows (skipping any name already backed by a real row) so a
+    // ghost-only pack still shows its categories + weight share and warns
+    // instead of rendering "No gear data" — same canonical read as the Gear
+    // Pack + Weight Breakdown (GearPackCore._getGhostPacked). Ghosts carry
+    // their own category from the pack map so they land in the right bucket.
     try {
-      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
-        var all = window.GearRepository.getAll();
-        if (Array.isArray(all) && all.length > 0) return all.slice();
+      var ghostMap = _getGhostPacked();
+      if (ghostMap) {
+        var seen = {};
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          if (it) seen[String(it.name || it.item || '')] = 1;
+        }
+        for (var gk in ghostMap) {
+          if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
+          if (seen[gk]) continue;
+          seen[gk] = 1;
+          var gd = ghostMap[gk];
+          items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, category: (gd && gd.cat) || undefined, _ghost: true });
+        }
       }
     } catch (_) {}
-    try {
-      var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
-      if (raw) {
-        var closet = JSON.parse(raw);
-        if (Array.isArray(closet) && closet.length > 0) return closet;
-      }
-    } catch (_) {}
-    return [];
+    return items;
   }
 
   // Canonical taxonomy lives in src/services/GearTaxonomy.mjs, reached via
@@ -232,22 +265,22 @@
       '.gc-total { font-family:Outfit,sans-serif; font-weight:900; font-size:15px; color:#fbbf24; text-shadow:0 0 14px rgba(245,158,11,0.35); transition:transform 0.25s ease,text-shadow 0.25s ease; } ' +
       '.gc-card:hover .gc-total { transform:scale(1.06); text-shadow:0 0 22px rgba(245,158,11,0.7); } ' +
       '.gc-list { display:flex; flex-direction:column; gap:6px; } ' +
-      '.gc-row { position:relative; display:flex; flex-direction:column; gap:5px; padding:7px 10px 7px 14px; border-radius:10px; transition:background 0.2s ease,transform 0.2s ease,box-shadow 0.2s ease; cursor:pointer; } ' +
+      '.gc-row { position:relative; display:flex; flex-direction:row; align-items:center; gap:10px; padding:7px 10px 7px 14px; border-radius:10px; transition:background 0.2s ease,transform 0.2s ease,box-shadow 0.2s ease; cursor:pointer; } ' +
       '.gc-row::before { content:""; position:absolute; left:4px; top:22%; bottom:22%; width:3px; border-radius:99px; background:var(--gc-c,#94a3b8); opacity:0; transform:scaleY(0.3); transition:opacity 0.2s ease,transform 0.2s ease; } ' +
       '.gc-row:hover { background:rgba(255,255,255,0.055); transform:translateX(4px); box-shadow:0 4px 14px rgba(0,0,0,0.3); } ' +
       '.gc-row:hover::before { opacity:1; transform:scaleY(1); } ' +
-      '.gc-row-meta { display:flex; align-items:center; justify-content:space-between; font-size:11px; } ' +
-      '.gc-name { display:flex; align-items:center; gap:7px; font-weight:700; color:var(--text-primary,#f8fafc); transition:color 0.2s ease; } ' +
+      '.gc-row-meta { display:flex; align-items:center; gap:8px; font-size:11px; flex-shrink:1; min-width:0; } ' +
+      '.gc-name { display:flex; align-items:center; gap:7px; font-weight:700; color:var(--text-primary,#f8fafc); transition:color 0.2s ease; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; } ' +
       '.gc-icon { font-size:13px; display:inline-block; transition:transform 0.2s ease; } ' +
       '.gc-row:hover .gc-icon { transform:scale(1.22) rotate(-6deg); } ' +
-      '.gc-count-chip { font-size:8.5px; font-weight:800; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); padding:2px 8px; border-radius:99px; font-family:ui-monospace,monospace; transition:all 0.2s ease; } ' +
+      '.gc-count-chip { flex-shrink:0; font-size:8.5px; font-weight:800; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); padding:2px 8px; border-radius:99px; font-family:ui-monospace,monospace; transition:all 0.2s ease; } ' +
       '.gc-count-chip.done { color:#34d399; background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); box-shadow:0 0 8px rgba(16,185,129,0.2); } ' +
       '.gc-row:hover .gc-count-chip { color:#fff; background:rgba(255,255,255,0.14); border-color:rgba(255,255,255,0.25); transform:translateY(-1px); } ' +
       // Nothing-packed warning — same amber as the confirm CTA's warn-empty state.
       '.gc-count-chip.warn { color:#f59e0b; background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.5); box-shadow:0 0 8px rgba(245,158,11,0.25); } ' +
       '.gc-row:hover .gc-count-chip.warn { color:#fbbf24; background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.65); } ' +
       '.gc-card.gc-warn { border-color:rgba(245,158,11,0.35); } ' +
-      '.gc-bar-wrap { display:flex; align-items:center; gap:10px; } ' +
+      '.gc-bar-wrap { display:flex; align-items:center; gap:10px; flex:1; min-width:70px; } ' +
       '.gc-bar { flex:1; height:8px; background:rgba(255,255,255,0.06); border-radius:99px; position:relative; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,0.5); } ' +
       '.gc-bar::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent); background-size:60px 100%; background-repeat:no-repeat; animation:gcShimmer 2.8s linear infinite; } ' +
       '@keyframes gcShimmer { 0% { background-position:-60px 0; } 100% { background-position:calc(100% + 60px) 0; } } ' +
