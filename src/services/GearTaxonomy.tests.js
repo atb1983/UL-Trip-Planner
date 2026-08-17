@@ -67,6 +67,17 @@ function run() {
   // ── order ───────────────────────────────────────────────────────────
   assert.deepEqual(norm(t.ORDER.slice()), ['Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     'canonical display order');
+
+  // Clothing subcategories follow the body-part progression (user request) —
+  // this is the SINGLE source of truth that GearOptimizerPanel, the Gear
+  // edit dialog and GearPackWidget mirror, so a drift here reorders every
+  // surface.
+  assert.deepEqual(norm(t.subs('Clothing')),
+    ['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
+    'Clothing subcategories ordered head → torso → legs → bottom/feet');
+  assert.deepEqual(norm(t.subs('Shelter')),
+    ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Footprint', 'Stakes'],
+    'Shelter subs keep their canonical order');
 }
 
 run();

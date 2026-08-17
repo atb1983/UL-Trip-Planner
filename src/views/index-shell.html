@@ -1323,8 +1323,9 @@
   <?!= include('src/components/TripCombinedPicker.mjs'); ?>
   <?!= include('src/components/TripRangePicker.mjs'); ?>
   // GearKit — canonical gear recommendation vocabulary (bridge for the
-  // inlined GearOptimizerPanel + window-attached GearPackWidget, which
-  // cannot import). Side-effect import sets window.GearKit before the
+  // inlined GearOptimizerPanel — a classic include that cannot import — and
+  // GearPackCore, which keeps the bridge read so every surface shares one
+  // vocabulary). Side-effect import sets window.GearKit before the
   // optimizer include below runs. See src/services/GearKit.mjs.
   import '/js/services/GearKit.mjs';
   // GearItemDetail — SHARED gear-item detail popover (user request: the Gear

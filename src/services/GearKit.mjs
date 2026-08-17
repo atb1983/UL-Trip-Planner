@@ -222,12 +222,14 @@ function actLabels(actArr) {
 }
 
 // Wildcard label for an item with any-temp / any-activity ratings.
+// "any act" was shortened to "any" (user request) — the matrix chip tag
+// uppercases it, so it rendered as "ANY ACT" next to "ANY TEMP".
 function anyLabel(item) {
   var tAny = item && item.temp && item.temp.indexOf('any') !== -1;
   var aAny = item && item.act && item.act.indexOf('any') !== -1;
   if (tAny && aAny) return 'any';
   if (tAny) return 'any temp';
-  return 'any act';
+  return 'any';
 }
 
 // ═══ Badge-chip vocabulary — single source of truth ═════════════════════

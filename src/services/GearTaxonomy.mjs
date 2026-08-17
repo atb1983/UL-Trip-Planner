@@ -57,7 +57,12 @@ const ORDER = Object.freeze([
 const CATEGORIES = Object.freeze({
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
-    subs: Object.freeze(['Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories']),
+    // Clothing subcategory ORDER is the body-part progression (user request):
+    // head (Accessories, Gloves) → torso (Active Layer, Camp Layer, Shell) →
+    // legs (Bottoms) → bottom/feet (Socks, Shoes). This is the SINGLE source
+    // of truth — GearOptimizerPanel, GearEditDialog, GearPackWidget and
+    // GearClosetPanel all render their Clothing subs in this order.
+    subs: Object.freeze(['Accessories', 'Gloves', 'Active Layer', 'Camp Layer', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',

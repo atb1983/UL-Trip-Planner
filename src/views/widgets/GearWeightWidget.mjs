@@ -5,11 +5,19 @@
  * Mounts into the right side panel on the Active Trip view.
  * Shows Carry / Worn / Consumables / Base weight + UL target bar.
  *
- * Data: reads from window.lastApiResult.totalList + packed state.
+ * Data: reads the pack item list the same way GearPackWidget does — planned
+ * trip gear (window.lastApiResult.totalList) UNION the owned closet, with
+ * ghost-packed NOT-IN-CLOSET items injected — plus the packed checklist
+ * (td_gear_checklist), worn state, and ghost map.
  *
  * Mount: window.mountGearWeightWidget(slotEl, props)
  * Window-attached; registered as 'GearWeight' in WidgetRegistry.
  */
+
+// Canonical ghost-packed map reader (td_gear_packed_missing) lives in
+// GearPackCore.mjs — single source of truth shared with the Gear Pack widget
+// and the Category Distribution card (decomposition + side-widget audit).
+import { _getGhostPacked } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -30,11 +38,67 @@
     return (g / 1000).toFixed(1) + ' kg';
   }
 
+  // Normalized name for dedup — strips emoji/punctuation so a planned item
+  // ('Puffy Jacket 🧥') and its closet twin ('Puffy Jacket') count as one.
+  // Mirrors GearPackWidget._normGearName so both surfaces resolve items the
+  // same way (single source of truth for the pack item list).
+  function _normGearName(n) {
+    return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function _getOwnedClosetItems() {
+    var closet = [];
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length > 0) closet = all.slice();
+      }
+    } catch (_) {}
+    if (!closet.length) {
+      try {
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (raw) closet = JSON.parse(raw);
+      } catch (_) {}
+    }
+    return closet;
+  }
+
+  // The weight card's item list = planned trip gear UNION the owned closet
+  // (when a plan exists), deduped by normalized name — the SAME resolution
+  // GearPackWidget._getGearItems uses. Before this, the card only read
+  // window.lastApiResult.totalList, a Plan-Trip dashboard global; on the
+  // Active Trip view it is absent, so a fully-packed pack rendered as "Pack
+  // is empty" (user report). With no plan the closet is the list.
+  // Ghost-packed NOT-IN-CLOSET items (td_gear_packed_missing) are injected
+  // as _ghost rows (skipping any name already backed by a real row) so a
+  // ghost-only pack still computes its weight and isn't flagged empty.
   function _getItems() {
     try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        return window.lastApiResult.totalList.slice();
+      var items = [];
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
+        items = window.lastApiResult.totalList.slice();
       }
+      var closet = _getOwnedClosetItems();
+      var seen = {};
+      for (var i = 0; i < items.length; i++) {
+        seen[_normGearName(items[i].name || items[i].item)] = 1;
+      }
+      for (var ci = 0; ci < closet.length; ci++) {
+        var key = _normGearName(closet[ci].name || closet[ci].item);
+        if (!key || seen[key]) continue;
+        seen[key] = 1;
+        items.push(closet[ci]);
+      }
+      var ghostMap = _getGhostPacked();
+      for (var gk in ghostMap) {
+        if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
+        var gKey = _normGearName(gk);
+        if (!gKey || seen[gKey]) continue;
+        seen[gKey] = 1;
+        var gd = ghostMap[gk];
+        items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, _ghost: true });
+      }
+      return items;
     } catch (_) {}
     return [];
   }
@@ -87,20 +151,8 @@
     return {};
   }
 
-  // Items packed DIRECTLY from a NOT-IN-CLOSET recommendation (speed path in
-  // the Gear Pack widget — "allow me to pack not-in-closet items"). The
-  // widget warns about these so the user knows the pack contains items that
-  // don't exist in the closet yet.
-  function _getGhostPacked() {
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
-      if (raw) {
-        var g = JSON.parse(raw);
-        if (g && typeof g === 'object') return g;
-      }
-    } catch (_) {}
-    return {};
-  }
+  // _getGhostPacked is imported from GearPackCore.mjs (the canonical reader
+  // shared with the Gear Pack widget + Category card).
 
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -194,7 +246,11 @@
     // under the UL target fires a one-shot pulse animation + toast. Tracked
     // at module scope because the card re-mounts on each pack change.
     var nowUnder = !over;
-    var celebrate = (_prevUnder === false && nowUnder);
+    // Celebrate only on a real over→under crossing of the UL target with
+    // items actually packed — an EMPTY pack (carryWt 0) also reads as
+    // "under", so clearing a heavy pack must NOT fire the Dialed! toast
+    // (side-widget audit catch).
+    var celebrate = (_prevUnder === false && nowUnder && !emptyPack);
     _prevUnder = nowUnder;
 
     var html = '<div class="gw-card">' +
@@ -207,15 +263,26 @@
       // NOT-IN-CLOSET recommendation exist only in the pack, not the closet.
       _ghostWarnHtml(items, packed) +
 
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#06b6d4;color:#06b6d4;"></span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#f59e0b;color:#f59e0b;"></span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
-      '<div class="gw-row"><span class="gw-lbl"><span class="gw-dot" style="background:#94a3b8;color:#94a3b8;"></span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
-      '<div class="gw-row gw-sum-row"><span class="gw-lbl"><span class="gw-dot" style="background:#10b981;color:#10b981;"></span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
+      // Row icons follow the pack's Counts-As vocabulary (🎒 carry / 👕 worn
+      // / 🍵 consumed) so the card reads consistently with the gear rows the
+      // user is looking at (user request: Weight Breakdown icons). Base
+      // Weight = red backpack, Worn Gear = blue t-shirt, Consumables = amber
+      // cup, Total Skin-Out = green footprints (same icon as the pack
+      // summary's Total metric). The icon color doubles as the glow color
+      // (currentColor drop-shadow).
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#f43f5e;" aria-hidden="true">&#127890;</span>Base Weight (BPW)</span><span class="gw-val">' + _fmtKg(carryWt) + '</span></div>' +
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#f59e0b;" aria-hidden="true">&#127861;</span>Consumables</span><span class="gw-val">' + _fmtKg(consWt) + '</span></div>' +
+      '<div class="gw-row"><span class="gw-lbl"><span class="gw-ico" style="color:#3b82f6;" aria-hidden="true">&#128085;</span>Worn Gear</span><span class="gw-val">' + _fmtKg(wornWt) + '</span></div>' +
+      '<div class="gw-row gw-sum-row"><span class="gw-lbl"><span class="gw-ico" style="color:#10b981;" aria-hidden="true">&#128099;</span>Total Skin-Out</span><span class="gw-val">' + _fmtKg(skinOutWt) + '</span></div>' +
 
       '<div class="gw-row gw-target' + (emptyPack ? ' gw-target-warn' : '') + '">' +
         '<span class="gw-lbl">&#127919; UL Target (BPW &le; 4.5 kg)</span>' +
-        '<span class="gw-val' + (emptyPack ? ' gw-warn' : (over ? ' gw-over' : ' gw-under')) + '">' +
-          (emptyPack ? '&#9650; Pack is empty — mark items' : (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed')) +
+        // Empty state: plain value (no amber pill — user request: "remove
+        // class gw-val gw-warn"), shortened to fit the row on one line; the
+        // row border (gw-target-warn) + the tip below still carry the amber
+        // warning treatment, and the tip explains "mark items as packed".
+        '<span class="gw-val' + (emptyPack ? '' : (over ? ' gw-over' : ' gw-under')) + '">' +
+          (emptyPack ? '&#9650; Pack is empty' : (over ? '▲ +' + _fmtKg(delta) + ' over · Heavy' : '✓ -' + _fmtKg(Math.abs(delta)) + ' under · Dialed')) +
         '</span>' +
       '</div>' +
 
@@ -225,7 +292,7 @@
         '<div class="gw-scale-worn" style="width:' + wornPct + '%;"></div>' +
         '<div class="gw-target-pin" style="left:50%;" title="4.5 kg UL Limit"></div>' +
       '</div>' +
-      '<div class="gw-labels"><span>0 kg</span><span style="color:#06b6d4;">' + (carryWt > 0 ? (carryWt/1000).toFixed(1) + ' BPW' : 'BPW') + '</span><span style="color:#f43f5e;">4.5 UL Target</span><span>9.0 kg</span></div>';
+      '<div class="gw-labels"><span>0 kg</span><span style="color:#f43f5e;">' + (carryWt > 0 ? (carryWt/1000).toFixed(1) + ' BPW' : 'BPW') + '</span><span style="color:#f43f5e;">4.5 UL Target</span><span>9.0 kg</span></div>';
 
     // Dynamic optimization tip: re-evaluates specific pack composition
     var tipHtml = '';
@@ -297,8 +364,8 @@
       '.gw-row:hover { background:rgba(255,255,255,0.05); transform:translateX(3px); padding-left:13px; } ' +
       '.gw-lbl { display:flex; align-items:center; gap:8px; color:var(--text-secondary,#94a3b8); font-weight:500; transition:color 0.2s ease; } ' +
       '.gw-row:hover .gw-lbl { color:var(--text-primary,#f8fafc); } ' +
-      '.gw-dot { width:9px; height:9px; border-radius:99px; flex-shrink:0; box-shadow:0 0 6px currentColor; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
-      '.gw-row:hover .gw-dot { transform:scale(1.45); box-shadow:0 0 12px currentColor; } ' +
+      '.gw-ico { font-size:13px; flex-shrink:0; line-height:1; filter:drop-shadow(0 0 5px currentColor); transition:transform 0.2s ease,filter 0.2s ease; } ' +
+      '.gw-row:hover .gw-ico { transform:scale(1.25) rotate(-6deg); filter:drop-shadow(0 0 9px currentColor); } ' +
       '.gw-val { font-family:ui-monospace,monospace; font-weight:700; color:var(--text-primary,#f8fafc); font-size:12px; transition:color 0.2s ease; } ' +
       // Total Skin-Out summary row — previously shared the .gw-total class
       // with the head number (the boxed chrome leaked onto the head); the
@@ -309,13 +376,14 @@
       '.gw-sum-row .gw-val { color:#34d399; font-size:14px; font-weight:800; text-shadow:0 0 10px rgba(16,185,129,0.3); } ' +
       '.gw-target { padding:8px 10px; margin-top:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; border-bottom:none; transition:background 0.2s ease,border-color 0.2s ease; } ' +
       '.gw-target:hover { background:rgba(255,255,255,0.05); border-color:rgba(245,158,11,0.3); } ' +
-      '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; } ' +
-      '.gw-target .gw-val { font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:0.3px; text-transform:uppercase; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
+      // One-line target row: the label truncates with an ellipsis instead of
+      // wrapping, and the value never wraps (flex-shrink:0) — so the row
+      // stays a single line in the narrow right panel (user request).
+      '.gw-target .gw-lbl { color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex-shrink:1; } ' +
+      '.gw-target .gw-val { font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:0.3px; text-transform:uppercase; white-space:nowrap; flex-shrink:0; transition:transform 0.2s ease,box-shadow 0.2s ease; } ' +
       '.gw-target:hover .gw-val { transform:translateY(-1px); } ' +
       '.gw-over { color:#fbbf24 !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
       '.gw-under { color:#34d399 !important; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
-      // Empty-pack warning — same amber as the confirm CTA's warn-empty state.
-      '.gw-warn { color:#f59e0b !important; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.55); box-shadow:0 0 12px rgba(245,158,11,0.3); } ' +
       '.gw-target-warn { border-color:rgba(245,158,11,0.35); } ' +
       '.gw-target-warn:hover { border-color:rgba(245,158,11,0.55); background:rgba(245,158,11,0.06); } ' +
       '.gw-tip.gw-tip-warn { background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04)); border:1px solid rgba(245,158,11,0.4); } ' +
@@ -327,9 +395,9 @@
       '.gw-scale.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
       '.gw-scale.celebrate .gw-scale-base { box-shadow:0 0 18px rgba(16,185,129,0.6); } ' +
       '@keyframes scaleCelebrate { 0% { transform:scaleY(1); } 30% { transform:scaleY(1.8); } 60% { transform:scaleY(0.9); } 100% { transform:scaleY(1); } } ' +
-      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#06b6d4,#3b82f6); box-shadow:0 0 12px rgba(6,182,212,0.4); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
+      '.gw-scale-base { height:100%; background:linear-gradient(90deg,#f43f5e,#fb7185); box-shadow:0 0 12px rgba(244,63,94,0.4); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease,box-shadow 0.2s ease; } ' +
       '.gw-scale-cons { height:100%; background:linear-gradient(90deg,#f59e0b,#fbbf24); box-shadow:0 0 12px rgba(245,158,11,0.3); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
-      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#64748b,#94a3b8); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
+      '.gw-scale-worn { height:100%; background:linear-gradient(90deg,#3b82f6,#60a5fa); transition:width 0.5s cubic-bezier(.22,1,.36,1),filter 0.2s ease; } ' +
       '.gw-scale:hover .gw-scale-base { filter:brightness(1.28); } ' +
       '.gw-scale:hover .gw-scale-cons { filter:brightness(1.2); } ' +
       '.gw-scale:hover .gw-scale-worn { filter:brightness(1.15); } ' +
@@ -342,7 +410,7 @@
       '.gw-ghost-warn:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.45); } ' +
       '.gw-ghost-ico { font-size:12px; flex-shrink:0; line-height:1.3; } ' +
       '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-row,.gw-dot,.gw-lbl,.gw-val,.gw-total,.gw-sum-row,.gw-target,.gw-target .gw-val,.gw-scale,.gw-scale-base,.gw-scale-cons,.gw-scale-worn,.gw-target-pin,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-scale::after,.gw-scale.celebrate{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-row,.gw-ico,.gw-lbl,.gw-val,.gw-total,.gw-sum-row,.gw-target,.gw-target .gw-val,.gw-scale,.gw-scale-base,.gw-scale-cons,.gw-scale-worn,.gw-target-pin,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-scale::after,.gw-scale.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

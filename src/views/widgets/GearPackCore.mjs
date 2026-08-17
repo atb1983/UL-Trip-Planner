@@ -1,0 +1,1991 @@
+/**
+ * GearPackCore.mjs — Gear Pack pure logic + data access + closet-drift.
+ * =============================================================================
+ * Extracted from GearPackWidget.mjs (decomposition). Contains everything the
+ * pack needs that does NOT depend on the widget mount/event layer: HTML
+ * escaping + URL guards, trip-draft + checklist + ghost + weight-override
+ * persistence, the closet-drift snapshot checker, layer/category
+ * classification (via the window.GearTaxonomy / window.GearKit bridges),
+ * weather context, MUST/AUTO tagging and the mandatory-gap scan.
+ *
+ * This module is a real ESM module mirrored to /js/widgets/GearPackCore.mjs.
+ * It attaches NO window globals; GearPackWidget.mjs imports these functions.
+ * Test sandboxes inject the stripped source so the same names resolve.
+ */
+
+'use strict';
+
+
+  // ── Helpers ──────────────────────────────────────────────────────────
+
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Only allow http/https product URLs (no javascript: / data: schemes).
+  function _safeUrl(value) {
+    var url = String(value || '').trim();
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+
+  // Render real gear tags as dh-tag chips, falling back to the subcategory
+  // caption when the item has no tags. Handles array and comma-separated
+  // string tag shapes (GearRepository stores a joined cell).
+  function _tagChips(item, fallback) {
+    var tags = (item && item.tags) || [];
+    if (typeof tags === 'string') {
+      tags = tags.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+    if (!Array.isArray(tags)) tags = [];
+    if (!tags.length) return '<span class="dh-tag">' + _esc(fallback) + '</span>';
+    var out = '';
+    for (var ti = 0; ti < tags.length && ti < 4; ti++) {
+      out += '<span class="dh-tag">' + _esc(tags[ti]) + '</span>';
+    }
+    return out;
+  }
+
+  function _fmtWt(g) {
+    // Shared weight formatter (GearKit — same as the Gear Optimizer).
+    var gk = _gk();
+    return gk ? gk.fmtWt(g) : '--';
+  }
+
+  // ── Shared gear-item detail popover ──────────────────────────────────
+  // The row-hover dialog is the SAME dialog the Gear Optimizer shows on cell
+  // hover (user request: "make this shareable"). The body markup + styles
+  // come from src/components/GearItemDetail.mjs (window.GearItemDetail,
+  // included in the shell module block before this widget). This wrapper
+  // degrades to a minimal fallback if the shared module is absent (test
+  // sandboxes without the include) — the fallback is a close + actions only,
+  // never a second full markup source.
+  function _detailPopover(o) {
+    if (typeof window !== 'undefined' && window.GearItemDetail && typeof window.GearItemDetail.render === 'function') {
+      return window.GearItemDetail.render(o);
+    }
+    // Tier badges in their own row BELOW the head/photo (user request) — the
+    // shared GearItemDetail.render moved them out of the title; this no-
+    // GearItemDetail fallback keeps the same layout (no photo here, so the
+    // badges sit right under the header).
+    var head = '<div class="dh-head"><div class="dt">' + _esc(o.name || '') + '</div>' + (o.closeHtml || '') + '</div>';
+    var badges = o.badgeHtml ? '<div class="dh-badges">' + o.badgeHtml + '</div>' : '';
+    var meta = o.metaHtml ? '<div class="dh-meta dm gp-dp-meta">' + o.metaHtml + '</div>' : '';
+    var actions = o.actionsHtml ? '<div class="dla gp-dp-actions">' + o.actionsHtml + '</div>' : '';
+    return head + badges + meta + actions;
+  }
+
+  // ── Data access ──────────────────────────────────────────────────────
+
+  function _readDraft() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) { var p = JSON.parse(raw); if (p && p.origin) return p; }
+    } catch (_) {}
+    return null;
+  }
+
+  // UX audit Rec 4: read the active-trip confirmation state
+  // (td_active_trip_confirm_state — same key ActiveTripView uses) so the
+  // confirm bar only shows in pre-deploy and hides once confirmed.
+  function _readConfirmState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+      if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+    } catch (_) {}
+    return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  }
+
+  // Best-effort persistence fallback when globalFinishPacking isn't wired
+  // yet (isolated context / early boot) — mirrors ActiveTripView's
+  // atSaveConfirmState. Manual merge (ES5-style module, no Object.assign).
+  function _persistConfirm(update) {
+    try {
+      var cur = _readConfirmState();
+      var next = {};
+      for (var k in cur) { if (cur.hasOwnProperty(k)) next[k] = cur[k]; }
+      for (var uk in (update || {})) { if (update.hasOwnProperty(uk)) next[uk] = update[uk]; }
+      window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
+    } catch (_) {}
+  }
+
+  // Persist the live checklist AND invalidate the gear confirmation. Every
+  // pack mutation funnels through here, so any change after "Gear checklist
+  // confirmed" forces a re-confirmation (user request): clearing
+  // packedComplete brings the widget's confirm bar back and re-enables the
+  // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string
+  // (the undo-restore path stores the checklist verbatim).
+  function _writeChecklist(state) {
+    try {
+      window.localStorage.setItem('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state));
+    } catch (_) {}
+    _invalidateGearConfirmation();
+  }
+
+  function _invalidateGearConfirmation() {
+    try {
+      var cs = _readConfirmState();
+      if (!cs || !cs.packedComplete) return;
+      _persistConfirm({ packedComplete: false });
+      // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm
+      // CTA) so the invalidation is visible immediately. Guarded for
+      // non-AT / early-boot contexts where the canvas isn't mounted yet.
+      if (typeof window.globalUpdateTripUI === 'function') {
+        var c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
+        if (c) { try { window.globalUpdateTripUI(c); } catch (_) {} }
+      }
+    } catch (_) {}
+  }
+
+  function _isPluginEnabled(id) {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') {
+          return !!window.globalIsPluginEnabled(id);
+        }
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_' + id);
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function _hasCompanionPet(draft) {
+    try {
+      if (draft) {
+        if (draft.dogComing === true || draft.hasDog === true || draft.companionPet === true || draft.hasPet === true) return true;
+        if (Number(draft.petCount) > 0 || Number(draft.pets) > 0) return true;
+        if (draft.crew === 'dog' || draft.crew === 'pet' || draft.crew === 'pets') return true;
+      }
+      if (typeof window !== 'undefined') {
+        if (window.lastApiResult && (window.lastApiResult.dogComing === true || Number(window.lastApiResult.petCount) > 0)) {
+          return true;
+        }
+        if (typeof document !== 'undefined') {
+          var dogCb = document.getElementById('dog-coming');
+          if (dogCb && dogCb.checked) return true;
+        }
+        if (window.localStorage) {
+          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (rawDraft) {
+            var pd = JSON.parse(rawDraft);
+            if (pd && (pd.dogComing === true || pd.hasDog === true || pd.companionPet === true || Number(pd.petCount) > 0 || Number(pd.pets) > 0)) {
+              return true;
+            }
+          }
+          var rawPartners = window.localStorage.getItem('crew_partners_list');
+          if (rawPartners) {
+            var partners = JSON.parse(rawPartners);
+            if (Array.isArray(partners) && partners.some(function (p) { return p && p.isActive !== false; })) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _isOvernightTrip(draft) {
+    try {
+      if (draft) {
+        if (draft.isOvernight === true || draft.stayOvernight === true || draft.overnight === true) return true;
+        if (draft.tripType === 'overnight' || draft.duration === 'overnight') return true;
+        if (Number(draft.nights) > 0 || Number(draft.durationDays) > 1 || Number(draft.durationHours) >= 18) return true;
+        if (typeof draft.duration === 'number' && draft.duration > 1) return true;
+      }
+      if (typeof window !== 'undefined') {
+        if (window.lastApiResult) {
+          var res = window.lastApiResult;
+          if (res.isOvernight === true || res.duration === 'overnight' || Number(res.nights) > 0 || Number(res.durationDays) > 1 || Number(res.durationHours) >= 18) {
+            return true;
+          }
+        }
+        if (window.localStorage) {
+          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (rawDraft) {
+            var p = JSON.parse(rawDraft);
+            if (p && (p.tripType === 'overnight' || p.duration === 'overnight' || p.isOvernight || p.stayOvernight || Number(p.nights) > 0 || Number(p.durationDays) > 1 || Number(p.durationHours) >= 18 || (typeof p.duration === 'number' && p.duration > 1))) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // A "quick trip" is a few hours (the wizard's Quick session, 2-4h) —
+  // short enough that overnight categories (Sleep, Shelter) are out of scope.
+  // Day trips (full-day / overnight) show everything (user report: "day
+  // trips do need shelter, essentials, cook and others; if it's a quick trip
+  // we don't show shelter, but we do show essentials and others").
+  function _isQuickTrip(draft) {
+    try {
+      var hourVals = function (o) {
+        return [
+          Number(o && o.durationHours), Number(o && o.durationDays) * 24,
+          Number(o && o.durationMinutes) / 60,
+        ];
+      };
+      var anyHours = function (vals) { return vals.some(function (h) { return !isNaN(h) && h > 0; }); };
+      var quickHours = function (o) {
+        if (!o) return false;
+        if (o.duration === 'quick' || o.tripType === 'quick' || o.session === 'quick') return true;
+        var hs = hourVals(o);
+        if (!anyHours(hs)) return false;
+        return Math.min.apply(null, hs.filter(function (h) { return !isNaN(h) && h > 0; })) <= 6;
+      };
+      if (quickHours(draft)) return true;
+      if (typeof window !== 'undefined') {
+        if (window.lastApiResult && quickHours(window.lastApiResult)) return true;
+        if (window.localStorage) {
+          var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+          if (rawDraft) {
+            var p = JSON.parse(rawDraft);
+            if (quickHours(p)) return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _isCookHydrationPluginEnabled() {
+    return _isPluginEnabled('nutrition') && _isPluginEnabled('hydration');
+  }
+
+  function _isCategoryAllowed(cat, draft) {
+    // TEMPORARY (user request): ALWAYS show every main category — no rules
+    // hide any of them for now. The user kept seeing a clothing-only pack on
+    // day/weekend trips, so visibility is unconditioned until the category
+    // rules are revisited. The dormant helpers below (_isQuickTrip,
+    // _isCookHydrationPluginEnabled, _isPluginEnabled, _hasCompanionPet)
+    // implement the earlier rules (quick trips hide Sleep/Shelter, Companion
+    // needs a pet + plugin, Cook & Hydration needs the plugins) and are kept
+    // so the gating can be restored in one place.
+    return true;
+  }
+
+  // Normalized name for dedup — strips emoji/punctuation so a planned item
+  // ('Puffy Jacket 🧥') and its closet twin ('Puffy Jacket') count as one.
+  function _normGearName(n) {
+    return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  // The pack's item list = planned trip gear UNION the owned closet (when a
+  // plan exists), deduped by normalized name. Before this, an existing plan
+  // (lastApiResult.totalList) took over entirely — and MissionPlanner strips
+  // overnight-only gear from day-trip plans — so a day trip showed only the
+  // plan's clothing and your owned tent/pad/cook kit never appeared (user
+  // report: "I still don't see more main categories"). With no plan the
+  // closet is the list, as before.
+  function _getGearItems() {
+    if (typeof window === 'undefined') return [];
+    var tripItems = [];
+    try {
+      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
+        tripItems = window.lastApiResult.totalList.slice();
+      }
+    } catch (_) {}
+
+    var closet = _getOwnedClosetItems();
+    if (tripItems.length) {
+      var seen = {};
+      for (var i = 0; i < tripItems.length; i++) seen[_normGearName(tripItems[i].name || tripItems[i].item)] = 1;
+      for (var ci = 0; ci < closet.length; ci++) {
+        var key = _normGearName(closet[ci].name || closet[ci].item);
+        if (!key || seen[key]) continue;
+        seen[key] = 1;
+        tripItems.push(closet[ci]);
+      }
+      return tripItems;
+    }
+
+    if (closet.length) return closet;
+    return tripItems;
+  }
+
+  // Ghost-packed items: recommendations the user packed DIRECTLY without
+  // creating them in the closet first ("allow me to pack not-in-closet items"
+  // — done for speed so the user isn't stuck). Persisted as a name → {cat,wt}
+  // map so the row survives reloads (the weight widget warns about these).
+  function _getGhostPacked() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (raw) {
+        var g = JSON.parse(raw);
+        if (g && typeof g === 'object') return g;
+      }
+    } catch (_) {}
+    return {};
+  }
+  function _setGhostPacked(map) {
+    try { window.localStorage.setItem('td_gear_packed_missing', JSON.stringify(map)); } catch (_) {}
+  }
+
+  // Weight overrides from the inline weight picker — name → grams. Applied
+  // on every mount (mirrors the ghost map) so in-place weight edits survive
+  // re-mounts without mutating the closet/trip source of truth.
+  function _getWeightOverrides() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_pack_weight_overrides');
+      if (raw) {
+        var w = JSON.parse(raw);
+        if (w && typeof w === 'object') return w;
+      }
+    } catch (_) {}
+    return {};
+  }
+  function _setWeightOverrides(map) {
+    try { window.localStorage.setItem('td_gear_pack_weight_overrides', JSON.stringify(map)); } catch (_) {}
+  }
+
+  // ── Weight override → closet sync (user review: "weight override never
+  // promotes to closet") ────────────────────────────────────────────────
+  // When the user confirms a pack weight override, the closet item still
+  // carries its old weight — the two silently diverge. Offer (ONE time per
+  // item per session) to push the override into the closet through the same
+  // editGearItemServer RPC the Gear Edit dialog uses, so the pack weight and
+  // the closet stay in sync.
+
+  // ── Closet-drift alert (returning to an Active Trip) ─────────────────
+  // While a trip is active the user may edit the gear closet (change a
+  // weight, add a lighter alternative, or finally add a ghost-packed item).
+  // The next Active Trip mount surfaces that as toasts. Baseline snapshot
+  // `td_gear_pack_snapshot` records, at capture time, every packed item's
+  // closet weight + layer and the lightest closet alternative per layer;
+  // the check compares the CURRENT closet and refreshes the baseline, so a
+  // given change toasts exactly once.
+  var GP_SNAPSHOT_KEY = 'td_gear_pack_snapshot';
+
+  function _readPackSnapshot() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GP_SNAPSHOT_KEY);
+      if (!raw) return null;
+      var snap = JSON.parse(raw);
+      if (snap && typeof snap === 'object' && snap.items) return snap;
+    } catch (_) {}
+    return null;
+  }
+
+  function _writePackSnapshot(snap) {
+    try { window.localStorage.setItem(GP_SNAPSHOT_KEY, JSON.stringify(snap)); } catch (_) {}
+  }
+
+  function _closetByName() {
+    var owned = _getOwnedClosetItems();
+    var byName = {};
+    for (var i = 0; i < owned.length; i++) {
+      var o = owned[i];
+      var on = (o && (o.name || o.item)) || '';
+      if (on) byName[on] = o;
+    }
+    return byName;
+  }
+
+  // Lightest owned item satisfying a layer (the engine's notion of the best
+  // candidate for that requirement), excluding already-packed names.
+  function _bestAltForLayer(owned, layerCls, excludeNames) {
+    var best = null;
+    for (var i = 0; i < owned.length; i++) {
+      var o = owned[i];
+      var on = (o && (o.name || o.item)) || '';
+      if (!on || (excludeNames && excludeNames[on])) continue;
+      if (!_satisfiesLayer(o, layerCls)) continue;
+      var w = Number(o.weight || 0);
+      if (w <= 0) continue;
+      if (!best || w < best.wt) best = { name: on, wt: w };
+    }
+    return best;
+  }
+
+  // Set of currently packed item names (used to exclude packed items from
+  // the "lightest alternative" scan).
+  function _packedNameSet() {
+    var packed = _getPackedState();
+    var names = {};
+    for (var pn0 in packed) {
+      if (Object.prototype.hasOwnProperty.call(packed, pn0) && packed[pn0]) names[pn0] = true;
+    }
+    return names;
+  }
+
+  function _capturePackSnapshot() {
+    var packed = _getPackedState();
+    var owned = _getOwnedClosetItems();
+    var byName = _closetByName();
+    var exclude = _packedNameSet();
+    var items = {}, layers = {}, alts = {}, layerSeen = {};
+    for (var pn in packed) {
+      if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
+      var ow = byName[pn];
+      var lyr = ow ? (_layer(ow).cls || '') : '';
+      items[pn] = ow ? Number(ow.weight || 0) : 0;
+      layers[pn] = lyr;
+      if (lyr && !layerSeen[lyr]) {
+        layerSeen[lyr] = true;
+        var alt = _bestAltForLayer(owned, lyr, exclude);
+        alts[lyr] = alt ? { name: alt.name, wt: alt.wt } : null;
+      }
+    }
+    _writePackSnapshot({ v: 1, ts: Date.now(), items: items, layers: layers, alts: alts });
+  }
+
+  // Returns { weight:[{name,oldWt,newWt}], fit:[{layer,layerLabel,alt,
+  // altWt,packed,packedWt}], ghosts:[name] }. Refreshes the baseline after
+  // the check so each change toasts exactly once.
+  function gearPackCheckClosetDrift() {
+    var drift = { weight: [], fit: [], ghosts: [] };
+    try {
+      var snap = _readPackSnapshot();
+      var packed = _getPackedState();
+      var owned = _getOwnedClosetItems();
+      var byName = _closetByName();
+      var exclude = _packedNameSet();
+
+      if (snap && snap.items) {
+        // 1) Weight edits on packed items (closet weight != packed-at weight).
+        for (var pn in packed) {
+          if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
+          if (!Object.prototype.hasOwnProperty.call(snap.items, pn)) continue;
+          var cur = byName[pn];
+          if (!cur) continue;
+          var oldWt = Number(snap.items[pn] || 0);
+          var newWt = Number(cur.weight || 0);
+          if (oldWt > 0 && newWt > 0 && oldWt !== newWt) {
+            drift.weight.push({ name: pn, oldWt: oldWt, newWt: newWt });
+          }
+        }
+        // 2) Better (lighter) closet fit per packed layer — fires when the
+        //    lightest alternative changed vs the baseline (new lighter item
+        //    added, or the alternative's weight edited) AND it's lighter
+        //    than the item currently packed for that layer.
+        var snapAlts = snap.alts || {};
+        for (var lc in snapAlts) {
+          if (!Object.prototype.hasOwnProperty.call(snapAlts, lc)) continue;
+          var before = snapAlts[lc];
+          var best = _bestAltForLayer(owned, lc, exclude);
+          if (!best) continue;
+          var changed = !before || !before.name || before.name !== best.name || before.wt !== best.wt;
+          if (!changed) continue;
+          var packedName = '';
+          var packedWt = 0;
+          var snapLayers = snap.layers || {};
+          for (var pn2 in snapLayers) {
+            if (!Object.prototype.hasOwnProperty.call(snapLayers, pn2)) continue;
+            if (snapLayers[pn2] === lc && packed[pn2]) { packedName = pn2; break; }
+          }
+          if (packedName) {
+            var pw = byName[packedName];
+            packedWt = pw ? Number(pw.weight || 0) : 0;
+          }
+          if (packedWt > 0 && best.wt < packedWt) {
+            drift.fit.push({
+              layer: lc,
+              layerLabel: (LAYERS[lc] && LAYERS[lc].label) || lc,
+              alt: best.name,
+              altWt: best.wt,
+              packed: packedName,
+              packedWt: packedWt
+            });
+          }
+        }
+      }
+
+      // 3) Ghost-packed items the user has since added to the closet.
+      var ghosts = _getGhostPacked();
+      for (var gn in ghosts) {
+        if (Object.prototype.hasOwnProperty.call(ghosts, gn) && byName[gn]) drift.ghosts.push(gn);
+      }
+      if (drift.ghosts.length) {
+        var remaining = {};
+        for (var gn2 in ghosts) {
+          if (Object.prototype.hasOwnProperty.call(ghosts, gn2) && !byName[gn2]) remaining[gn2] = ghosts[gn2];
+        }
+        _setGhostPacked(remaining);
+      }
+    } catch (_) {
+      return { weight: [], fit: [], ghosts: [] };
+    }
+    // Always refresh the baseline (first visit seeds it silently; later
+    // visits re-baseline after surfacing any drift).
+    _capturePackSnapshot();
+    return drift;
+  }
+
+  // "Nice toast" surfacing: per-drift toasts (capped at 3) + a summary
+  // toast when more changes remain.
+  function gearPackSurfaceDriftToasts(drift) {
+    if (!drift || typeof window.globalShowToast !== 'function') return;
+    var w = drift.weight || [], f = drift.fit || [], g = drift.ghosts || [];
+    var total = w.length + f.length + g.length;
+    if (!total) return;
+    var shown = 0;
+    for (var wi = 0; wi < w.length && shown < 3; wi++, shown++) {
+      window.globalShowToast('\u2696\uFE0F Weight updated', {
+        message: w[wi].name + ' now weighs ' + _fmtWt(w[wi].newWt) + ' in your closet (was ' + _fmtWt(w[wi].oldWt) + ')',
+        variant: 'info'
+      });
+    }
+    for (var fi = 0; fi < f.length && shown < 3; fi++, shown++) {
+      window.globalShowToast('\uD83C\uDF90 Better fit found', {
+        message: f[fi].alt + ' (' + _fmtWt(f[fi].altWt) + ') is a lighter ' + f[fi].layerLabel +
+          ' than ' + f[fi].packed + ' (' + _fmtWt(f[fi].packedWt) + ')',
+        variant: 'success'
+      });
+    }
+    for (var gi = 0; gi < g.length && shown < 3; gi++, shown++) {
+      window.globalShowToast('\uD83C\uDF90 Now in your closet', {
+        message: g[gi] + ' was packed for speed and is now in your gear closet.',
+        variant: 'success'
+      });
+    }
+    if (total > shown) {
+      var rest = total - shown;
+      window.globalShowToast('\uD83E\uDDEA Gear closet changed', {
+        message: rest + ' more item' + (rest === 1 ? '' : 's') + ' changed \u2014 review the Gear Pack.',
+        variant: 'info'
+      });
+    }
+  }
+
+  function _getPackedState() {
+    // Authoritative packed state is the LIVE checklist (td_gear_checklist) —
+    // the checkbox toggles write here. The key's PRESENCE wins even when it
+    // is '{}' (Clear packed), so a cleared checklist can't be resurrected by
+    // the plan-time snapshot below. Checking it FIRST fixes the shadowing
+    // bug where MissionPlanner's lastApiResult.packedItems (an array, even
+    // when empty — always truthy) hid the user's real checklist, so toggles
+    // never persisted across reloads (user report: can't pack items).
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (raw !== null && raw !== undefined) {
+        var packedLive = JSON.parse(raw);
+        // Heal legacy ARRAY-shaped checklists (written by the old toggle when
+        // it stringified a raw array — JSON.stringify drops string-keyed
+        // props, so the new entry never persisted). Normalize to {name:true}
+        // so renders + toggles behave; the next toggle writes a proper object.
+        if (Array.isArray(packedLive)) {
+          var packedLiveMap = {};
+          for (var pli = 0; pli < packedLive.length; pli++) {
+            if (packedLive[pli]) packedLiveMap[packedLive[pli]] = true;
+          }
+          return packedLiveMap;
+        }
+        if (packedLive && typeof packedLive === 'object') return packedLive;
+      }
+    } catch (_) {}
+    // Plan-time snapshot fallback (MissionPlanner output) — only consulted
+    // when the user has never touched the checklist in this context.
+    try {
+      if (window.lastApiResult && typeof window.lastApiResult.getPackedItems === 'function') {
+        var packedFnResult = window.lastApiResult.getPackedItems();
+        if (packedFnResult && typeof packedFnResult === 'object') return packedFnResult;
+      }
+    } catch (_) {}
+    try {
+      if (window.lastApiResult && window.lastApiResult.packedItems) {
+        var packedList = window.lastApiResult.packedItems;
+        if (Array.isArray(packedList)) {
+          // Normalize array-of-names to { name: true } so toggles and render
+          // treat it uniformly (mutating a raw array never serialized the
+          // new key into JSON).
+          var packedLookup = {};
+          for (var pki = 0; pki < packedList.length; pki++) {
+            if (packedList[pki]) packedLookup[packedList[pki]] = true;
+          }
+          return packedLookup;
+        }
+        if (packedList && typeof packedList === 'object') return packedList;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  // ── Weather context ──────────────────────────────────────────────────
+
+  function _getWeather(draft) {
+    var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
+                tempHigh: null, tempLow: null, rain: null, hasLive: false,
+                tripTempKnown: false };
+
+    try {
+      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var origin = (draft && draft.origin) || '';
+        var src = (draft && draft.forecastSource) || 'live';
+        var w = window.__tdWeatherService.getWeatherData(origin, false, src);
+        if (w && w.current) {
+          ctx.hasLive = true;
+          var c = w.current;
+          if (typeof c.temp === 'number') { ctx.tempHigh = c.temp; ctx.dayTemp = Math.round(c.temp) + '°C'; }
+          if (typeof c.lo === 'number') { ctx.tempLow = c.lo; ctx.nightTemp = Math.round(c.lo) + '°C'; }
+          if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
+          if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
+          if (w.icon) ctx.sky = w.icon;
+          if (w.condition) ctx.sky = w.condition;
+          if (w.daily && w.daily.length > 0) {
+            var d0 = w.daily[0];
+            if (d0.low != null) { ctx.tempLow = d0.low; ctx.nightTemp = Math.round(d0.low) + '°C'; }
+            if (d0.high != null) { ctx.tempHigh = d0.high; ctx.dayTemp = Math.round(d0.high) + '°C'; }
+          }
+          ctx.tripTempKnown = true;
+          return ctx;
+        }
+      }
+    } catch (_) {}
+
+    if (draft) {
+      ctx.tripTempKnown = true;
+      var intensity = draft.intensity || 'mod';
+      ctx.tempHigh = draft.tempHigh ? parseFloat(draft.tempHigh) : (intensity === 'low' ? 21 : intensity === 'high' ? 10 : 15);
+      ctx.tempLow = draft.tempLow ? parseFloat(draft.tempLow) : (intensity === 'low' ? 10 : intensity === 'high' ? 0 : 5);
+      ctx.dayTemp = ctx.tempHigh + '°C';
+      ctx.nightTemp = ctx.tempLow + '°C';
+      ctx.wind = draft.windMax ? draft.windMax + ' km/h' : '--';
+      ctx.rain = draft.precipChance ? parseFloat(draft.precipChance) : 0;
+      ctx.precip = ctx.rain + '%';
+      ctx.sky = draft.weatherCondition || '⛅';
+    }
+    return ctx;
+  }
+
+  // ── MUST / AUTO tagging heuristics ──────────────────────────────────
+
+  function _tagItem(item, wxCtx) {
+    var name = ((item && (item.name || item.item)) || '').toLowerCase();
+    var cat = ((item && item.category) || '').toLowerCase();
+    var tags = (item && item.tags) || [];
+    if (!Array.isArray(tags) && typeof tags === 'string') tags = tags.split(',').map(function (s) { return s.trim().toLowerCase(); });
+
+    // Ghost-packed items (a NOT-IN-CLOSET recommendation packed directly,
+    // never created in the closet) are NOT recommendations — they're
+    // placeholders. They carry no bestForTemp/Activity, so the best-for
+    // matcher would treat that as 'any' and flip them to the yellow
+    // RECOMMENDED badge the moment they're packed (user: "if something is
+    // not in closet and we pack it, don't change the badge to recommended").
+    // The row keeps its purple NOT-IN-CLOSET badge instead (see render).
+    if (item && item._ghost) return null;
+
+    // Respect pre-existing tags from gear data
+    if (tags.indexOf('must-pack') >= 0 || tags.indexOf('must') >= 0) return 'must';
+    if (tags.indexOf('auto-recommend') >= 0 || tags.indexOf('auto') >= 0) return 'auto';
+
+    var tempLow = wxCtx.tempLow;
+    var tempHigh = wxCtx.tempHigh;
+    var rain = wxCtx.rain;
+
+    // MUST: critical insulation for sub-freezing
+    if (tempLow != null && tempLow <= 0) {
+      if (name.indexOf('puffy') >= 0 || name.indexOf('down') >= 0 ||
+          name.indexOf('insulated') >= 0 || name.indexOf('quilt') >= 0 ||
+          name.indexOf('sleeping bag') >= 0 || name.indexOf('20') >= 0 ||
+          name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) return 'must';
+      if (cat.indexOf('sleep') >= 0 && (name.indexOf('bag') >= 0 || name.indexOf('quilt') >= 0)) return 'must';
+    }
+
+    // MUST: extreme cold (below -5°C) — base layers critical
+    if (tempLow != null && tempLow <= -5) {
+      if (name.indexOf('base layer') >= 0 || name.indexOf('merino') >= 0 ||
+          name.indexOf('thermal') >= 0 || name.indexOf('fleece') >= 0) return 'must';
+    }
+
+    // AUTO: precautionary shell if rain > 20%
+    if (rain != null && rain > 20) {
+      if (name.indexOf('shell') >= 0 || name.indexOf('rain') >= 0 ||
+          name.indexOf('hardshell') >= 0 || name.indexOf('waterproof') >= 0) return 'auto';
+    }
+
+    // AUTO: microspikes if sub-freezing nights
+    if (tempLow != null && tempLow <= 2) {
+      if (name.indexOf('microspik') >= 0 || name.indexOf('crampon') >= 0) return 'auto';
+    }
+
+    // AUTO: sun hoody if hot
+    if (tempHigh != null && tempHigh >= 28) {
+      if (name.indexOf('sun hoody') >= 0 || name.indexOf('sun hat') >= 0) return 'auto';
+    }
+
+    // Best-for recommendation — shared engine with the Gear Optimizer: an
+    // item whose rated conditions (bestForTemp × bestForActivity) fit the
+    // trip's temperature band × activity gets the RECOMMENDED badge. The SAME
+    // item the optimizer shows at that band + activity row. Runs only when
+    // the trip has real temperature context (live weather or a designed
+    // draft) — never the bare defaults.
+    if (wxCtx && wxCtx.tripTempKnown) {
+      var gk = _gk();
+      if (gk && typeof gk.matchForBandActivity === 'function') {
+        var fitBand = tempHigh != null ? gk.bandForTemp(tempHigh)
+          : (tempLow != null ? gk.bandForTemp(tempLow) : null);
+        if (fitBand) {
+          var fitAct = _tripActivityKey();
+          if (gk.matchForBandActivity(item, fitBand, fitAct)) return 'auto';
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // Human reason for a MUST badge — mirrors the _tagItem MUST rules so the
+  // item-details popover can explain WHY an item is essential (user: "if an
+  // item is a must we need to add to the item details the reason"). Missing
+  // rows carry their own rich _reason; this fills the gap for OWNED + GHOST
+  // rows that the rules tag as MUST.
+  function _mustReason(item, wxCtx) {
+    var name = ((item && (item.name || item.item || item._name)) || '').toLowerCase();
+    var cat = ((item && item.category) || '').toLowerCase();
+    var tempLow = (wxCtx && wxCtx.tempLow != null) ? Number(wxCtx.tempLow) : NaN;
+    if (!isNaN(tempLow)) {
+      if (tempLow <= 0) {
+        if (name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) {
+          return 'Required for freezing temps \u00B7 Hand frostbite protection';
+        }
+        if (name.indexOf('sleeping bag') >= 0) {
+          return 'Required for freezing temps \u00B7 Rated bag for sub-zero nights';
+        }
+        if (name.indexOf('puffy') >= 0 || name.indexOf('down') >= 0 || name.indexOf('insulated') >= 0 ||
+            name.indexOf('quilt') >= 0 || name.indexOf('20') >= 0) {
+          return 'Required for freezing temps \u00B7 Insulation required';
+        }
+        if (cat.indexOf('sleep') >= 0 && (name.indexOf('bag') >= 0 || name.indexOf('quilt') >= 0)) {
+          return 'Required for freezing temps \u00B7 Sleep insulation for sub-zero nights';
+        }
+      }
+      if (tempLow <= -5 && (name.indexOf('base layer') >= 0 || name.indexOf('merino') >= 0 ||
+          name.indexOf('thermal') >= 0 || name.indexOf('fleece') >= 0)) {
+        return 'Required for extreme cold \u00B7 Thermal base layer';
+      }
+    }
+    return 'Required for this trip \u00B7 Mandatory gear';
+  }
+
+  // ── Item thumbnail mapping ──────────────────────────────────────────
+
+  var THUMBS = {
+    'sun hoody': '👕', 'shirt': '👕', 'base layer': '👕', 'merino': '👕',
+    'puffy': '🧥', 'jacket': '🧥', 'insulated': '🧥', 'down': '🧥', 'fleece': '🧥',
+    'shell': '🧥', 'rain': '🧥', 'hardshell': '🧥',
+    'pants': '👖', 'hiking pants': '👖', 'bottom': '👖', 'leggings': '👖', 'shorts': '🩳',
+    'microspikes': '🧊', 'crampons': '🧊',
+    'socks': '🧦', 'merino socks': '🧦',
+    'shoes': '🥾', 'boots': '🥾', 'trail': '🥾',
+    'gloves': '🧤', 'mittens': '🧤',
+    'hat': '🧢', 'beanie': '🧢', 'buff': '🧢',
+    'sleeping pad': '🛌', 'neoair': '🛌', 'xlite': '🛌', 'xtherm': '🛌',
+    'quilt': '🛌', 'sleeping bag': '🛌', 'aegismax': '🛌',
+    'tent': '⛺', 'shelter': '⛺', 'tarptent': '⛺', 'tarp': '⛺', 'bivy': '⛺',
+    'stake': '📍', 'groundhog': '📍', 'groundsheet': '📐', 'polycro': '📐',
+    'stove': '🔥', 'pot': '🍳', 'cook': '🍳',
+    'water filter': '💧', 'sawyer': '💧', 'hydration': '💧',
+    'pack': '🎒', 'backpack': '🎒',
+    'headlamp': '🔦', 'first aid': '🩹', 'knife': '🔪', 'trekking pole': '🥢',
+    'pillow': '🛏️', 'sunglasses': '🕶️', 'battery': '🔋', 'food': '🍫',
+  };
+
+  function _thumb(item) {
+    var name = ((item && (item.name || item.item)) || '').toLowerCase();
+    for (var k in THUMBS) { if (name.indexOf(k) >= 0) return THUMBS[k]; }
+    var cat = ((item && item.category) || '').toLowerCase();
+    if (cat.indexOf('clothing') >= 0) return '👕';
+    if (cat.indexOf('sleep') >= 0) return '🛌';
+    if (cat.indexOf('shelter') >= 0) return '⛺';
+    if (cat.indexOf('cook') >= 0) return '🍳';
+    return '📦';
+  }
+
+  // ── Layer strip color ───────────────────────────────────────────────
+
+  var LAYERS = {
+    active:       { cls: 'active',      label: 'Active layer · Baselayer',        color: '#fdba74' },
+    insulation:   { cls: 'insulation',  label: 'Insulation layer · Static',       color: '#fca5a5' },
+    shell:        { cls: 'shell',       label: 'Shell layer · Weather protection', color: '#93c5fd' },
+    bottom:       { cls: 'bottom',      label: 'Bottom layer · Legs',             color: '#6ee7b7' },
+    socks:        { cls: 'socks',       label: 'Socks · Feet',                    color: '#c4b5fd' },
+    shoes:        { cls: 'shoes',       label: 'Footwear · Traction',             color: '#fcd34d' },
+    gloves:       { cls: 'gloves',      label: 'Gloves · Hands',                  color: '#fda4af' },
+    pad:          { cls: 'pad',         label: 'Sleep pad · Insulation',          color: '#67e8f9' },
+    bag:          { cls: 'bag',         label: 'Sleeping bag · Warmth',           color: '#fdba74' },
+    tent:         { cls: 'tent',        label: 'Shelter · Tent',                  color: '#d8b4fe' },
+    accessory:    { cls: 'accessory',   label: 'Accessory · Detail',              color: '#7dd3fc' },
+    carry:        { cls: 'carry',       label: 'Pack · Carry system',             color: '#86efac' },
+    // Kit-category layers (Companion / Sleep extras / Shelter / Cook &
+    // Hydration / Essentials / Other) — the SAME layer keys the optimizer's
+    // matrix columns + kit checklists use, so the pack's recommendation rows
+    // bucket into the canonical subcategory sections and render like real
+    // pack rows (same SUGGEST catalog = one source of truth).
+    dog:          { cls: 'dog',         label: 'Dog gear · Companion',            color: '#52d399' },
+    'dog-sleep':  { cls: 'dog-sleep',   label: 'Dog sleep · Companion',           color: '#52d399' },
+    top:          { cls: 'top',         label: 'Sleep top · Warmth',              color: '#fdba74' },
+    tarp:         { cls: 'tarp',        label: 'Shelter · Tarp',                  color: '#d8b4fe' },
+    bivy:         { cls: 'bivy',        label: 'Shelter · Bivy',                  color: '#d8b4fe' },
+    ground:       { cls: 'ground',      label: 'Shelter · Groundsheet',           color: '#d8b4fe' },
+    foot:         { cls: 'foot',        label: 'Shelter · Footprint',             color: '#d8b4fe' },
+    stakes:       { cls: 'stakes',      label: 'Shelter · Stakes',                color: '#d8b4fe' },
+    stove:        { cls: 'stove',       label: 'Cook · Stove',                    color: '#f472b6' },
+    cookware:     { cls: 'cookware',    label: 'Cook · Cookware',                 color: '#f472b6' },
+    filter:       { cls: 'filter',      label: 'Cook · Filter',                   color: '#f472b6' },
+    bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
+    food:         { cls: 'food',        label: 'Cook · Food',                     color: '#f472b6' },
+    nav:          { cls: 'nav',         label: 'Essentials · Navigation',         color: '#f59e0b' },
+    first:        { cls: 'first',       label: 'Essentials · First aid',          color: '#f59e0b' },
+    light:        { cls: 'light',       label: 'Essentials · Headlamp',           color: '#f59e0b' },
+    repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
+    sun:          { cls: 'sun',         label: 'Essentials · Sun protection',     color: '#f59e0b' },
+    other:        { cls: 'other',       label: 'Other · Kit',                     color: '#94a3b8' }
+  };
+
+  function _layer(item) {
+    var name = ((item && (item.name || item.item)) || '').toLowerCase();
+    if (name.indexOf('pad') >= 0 || name.indexOf('xlite') >= 0 || name.indexOf('neoair') >= 0) return LAYERS.pad;
+    if (name.indexOf('quilt') >= 0 || name.indexOf('sleeping bag') >= 0 || name.indexOf('aegismax') >= 0) return LAYERS.bag;
+    if (name.indexOf('tent') >= 0 || name.indexOf('shelter') >= 0 || name.indexOf('tarp') >= 0 || name.indexOf('bivy') >= 0) return LAYERS.tent;
+    if (name.indexOf('sun hoody') >= 0 || name.indexOf('base') >= 0 || name.indexOf('merino') >= 0) return LAYERS.active;
+    if (name.indexOf('puffy') >= 0 || name.indexOf('down') >= 0 || name.indexOf('insulated') >= 0 || name.indexOf('fleece') >= 0) return LAYERS.insulation;
+    if (name.indexOf('shell') >= 0 || name.indexOf('rain') >= 0 || name.indexOf('hardshell') >= 0) return LAYERS.shell;
+    if (name.indexOf('pants') >= 0 || name.indexOf('bottom') >= 0 || name.indexOf('short') >= 0) return LAYERS.bottom;
+    if (name.indexOf('sock') >= 0) return LAYERS.socks;
+    if (name.indexOf('shoe') >= 0 || name.indexOf('boot') >= 0 || name.indexOf('microspik') >= 0) return LAYERS.shoes;
+    if (name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) return LAYERS.gloves;
+    if (name.indexOf('stake') >= 0) return LAYERS.stakes;
+    if (name.indexOf('groundsheet') >= 0 || name.indexOf('ground sheet') >= 0 || name.indexOf('polycro') >= 0) return LAYERS.ground;
+    // Kit-category classification (Companion / Shelter / Cook & Hydration /
+    // Essentials / Other): same name→layer mapping the optimizer's kit
+    // checklists use, so owned kit items bucket into the canonical
+    // subcategory sections like the recommendations do.
+    if (name.indexOf('tarp') >= 0) return LAYERS.tarp;
+    if (name.indexOf('bivy') >= 0 || name.indexOf('bivouac') >= 0) return LAYERS.bivy;
+    if (name.indexOf('footprint') >= 0 || name.indexOf('foot print') >= 0) return LAYERS.foot;
+    if (name.indexOf('stove') >= 0 || name.indexOf('gas mix') >= 0 || name.indexOf('canister') >= 0) return LAYERS.stove;
+    if (name.indexOf('pot') >= 0 || name.indexOf('pan') >= 0 || name.indexOf('cookware') >= 0 || name.indexOf('utensil') >= 0 || name.indexOf('spork') >= 0) return LAYERS.cookware;
+    if (name.indexOf('filter') >= 0 || name.indexOf('purif') >= 0) return LAYERS.filter;
+    if (name.indexOf('bottle') >= 0 || name.indexOf('bladder') >= 0 || name.indexOf('reservoir') >= 0 || name.indexOf('dromedary') >= 0) return LAYERS.bottle;
+    if (name.indexOf('meal') >= 0 || name.indexOf('food') >= 0 || name.indexOf('snack') >= 0 || name.indexOf('trail mix') >= 0) return LAYERS.food;
+    if (name.indexOf('map') >= 0 || name.indexOf('compass') >= 0 || name.indexOf('gps') >= 0 || name.indexOf('navigation') >= 0) return LAYERS.nav;
+    if (name.indexOf('first aid') >= 0 || name.indexOf('fak') >= 0 || name.indexOf('medic') >= 0) return LAYERS.first;
+    if (name.indexOf('headlamp') >= 0 || name.indexOf('flashlight') >= 0 || name.indexOf('lamp') >= 0) return LAYERS.light;
+    if (name.indexOf('repair') >= 0 || name.indexOf('tape') >= 0 || name.indexOf('patch') >= 0 || name.indexOf('tweezer') >= 0) return LAYERS.repair;
+    if (name.indexOf('sunscreen') >= 0 || name.indexOf('sunglasses') >= 0 || name.indexOf('sun screen') >= 0) return LAYERS.sun;
+    if (name.indexOf('dog') >= 0) {
+      if (name.indexOf('sleep') >= 0 || name.indexOf('bed') >= 0 || name.indexOf('blanket') >= 0 || name.indexOf('pad') >= 0) return LAYERS['dog-sleep'];
+      return LAYERS.dog;
+    }
+    if (name.indexOf('pack') >= 0 || name.indexOf('backpack') >= 0) return LAYERS.carry;
+    return LAYERS.accessory;
+  }
+
+  // Typical weights + on-body status for MISSING mandatory recommendations:
+  // the item isn't in the closet yet, so there is no real data — show an
+  // honest "~N g" estimate and whether the layer is worn or carried so the
+  // missing row reads like a real pack row (user report: missing rows showed
+  // neither grams nor worn/carry).
+  var TYPICAL_LAYER_WEIGHTS = {
+    active: 150, bottom: 280, shoes: 350, socks: 45, gloves: 55,
+    insulation: 350, shell: 300, pad: 450, bag: 700, tent: 1100, accessory: 60,
+    // Kit-category layers (typical grams for NOT-IN-CLOSET recommendations).
+    'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
+    ground: 120, foot: 150, stakes: 60, stove: 200, cookware: 130,
+    filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
+    light: 60, repair: 45, sun: 50, other: 100
+  };
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, socks: 1, gloves: 1, insulation: 1, shell: 1, accessory: 1 };
+
+  function _typicalWeight(item) {
+    var cls = (item && item._layer && item._layer.cls) || '';
+    return TYPICAL_LAYER_WEIGHTS[cls] || 0;
+  }
+
+  // Does an owned closet item satisfy a mandatory layer recommendation? Mirrors
+  // the same name/layer heuristics _detectMissingMandatory uses so "in closet"
+  // matches agree with the requirement checks (user report: a valid t-shirt in
+  // the closet was still flagged NOT IN CLOSET).
+  // `band` (optional band rank, see the TEMP_IDX lookup in
+  // _detectMissingMandatory) makes the accessory match band-aware:
+  // sub-freezing (rank ≤ 1) needs a WARM hat —
+  // a sun cap is NOT a warm beanie — while milder bands accept any headwear
+  // (sun cap / buff / beanie), so a warm-band "Sun Hat / Cap" requirement is
+  // satisfied by an owned Running Cap. When no band is passed (the closet-
+  // drift snapshot scans), the strict warm-hat match is kept as the
+  // conservative default.
+  function _satisfiesLayer(it, cls, band) {
+    if (!it) return false;
+    var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+    var lyr = _layer(it);
+    // NOTE: stricter than the flag loop's heuristics on purpose — this match
+    // surfaces a CONCRETE item as the answer to a requirement, so bare 'base'
+    // ('tent base plate') and bare 'hat' ('sun hat') must not match. Keep this
+    // in lockstep with the requirement checks in _detectMissingMandatory.
+    if (cls === 'active') return lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base layer') >= 0 || nm.indexOf('baselayer') >= 0 || nm.indexOf('base-layer') >= 0 || nm.indexOf('merino') >= 0;
+    if (cls === 'bottom') return lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0;
+    if (cls === 'shoes') return lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0;
+    if (cls === 'socks') return lyr.cls === 'socks' || nm.indexOf('sock') >= 0;
+    if (cls === 'gloves') return lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0;
+    if (cls === 'insulation') return lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0;
+    if (cls === 'shell') return lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0;
+    if (cls === 'pad') return lyr.cls === 'pad' || nm.indexOf('pad') >= 0 || nm.indexOf('mat') >= 0 || nm.indexOf('xlite') >= 0 || nm.indexOf('xtherm') >= 0;
+    if (cls === 'bag') return lyr.cls === 'bag' || nm.indexOf('quilt') >= 0 || nm.indexOf('sleeping bag') >= 0;
+    if (cls === 'tent') return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+    // Kit-category layers (Companion / Shelter extras / Cook & Hydration /
+    // Essentials / Other) — same name matching as _layer, so an owned stove
+    // satisfies the stove recommendation, an owned dog harness satisfies dog
+    // gear, etc. (one source of truth with the recommendation classifier).
+    if (cls === 'top') return lyr.cls === 'top' || nm.indexOf('sleep top') >= 0 || nm.indexOf('sleep tee') >= 0 || nm.indexOf('sleep shirt') >= 0;
+    if (cls === 'tarp') return lyr.cls === 'tarp' || nm.indexOf('tarp') >= 0;
+    if (cls === 'bivy') return lyr.cls === 'bivy' || nm.indexOf('bivy') >= 0 || nm.indexOf('bivouac') >= 0;
+    if (cls === 'ground') return lyr.cls === 'ground' || nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 || nm.indexOf('polycro') >= 0;
+    if (cls === 'foot') return lyr.cls === 'foot' || nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0;
+    if (cls === 'stakes') return lyr.cls === 'stakes' || nm.indexOf('stake') >= 0;
+    if (cls === 'stove') return lyr.cls === 'stove' || nm.indexOf('stove') >= 0 || nm.indexOf('gas mix') >= 0 || nm.indexOf('canister') >= 0;
+    if (cls === 'cookware') return lyr.cls === 'cookware' || nm.indexOf('pot') >= 0 || nm.indexOf('pan') >= 0 || nm.indexOf('cookware') >= 0 || nm.indexOf('utensil') >= 0 || nm.indexOf('spork') >= 0;
+    if (cls === 'filter') return lyr.cls === 'filter' || nm.indexOf('filter') >= 0 || nm.indexOf('purif') >= 0;
+    if (cls === 'bottle') return lyr.cls === 'bottle' || nm.indexOf('bottle') >= 0 || nm.indexOf('bladder') >= 0 || nm.indexOf('reservoir') >= 0 || nm.indexOf('dromedary') >= 0;
+    if (cls === 'food') return lyr.cls === 'food' || nm.indexOf('meal') >= 0 || nm.indexOf('food') >= 0 || nm.indexOf('snack') >= 0 || nm.indexOf('trail mix') >= 0;
+    if (cls === 'nav') return lyr.cls === 'nav' || nm.indexOf('map') >= 0 || nm.indexOf('compass') >= 0 || nm.indexOf('gps') >= 0 || nm.indexOf('navigation') >= 0;
+    if (cls === 'first') return lyr.cls === 'first' || nm.indexOf('first aid') >= 0 || nm.indexOf('fak') >= 0 || nm.indexOf('medic') >= 0;
+    if (cls === 'light') return lyr.cls === 'light' || nm.indexOf('headlamp') >= 0 || nm.indexOf('flashlight') >= 0 || nm.indexOf('lamp') >= 0;
+    if (cls === 'repair') return lyr.cls === 'repair' || nm.indexOf('repair') >= 0 || nm.indexOf('tape') >= 0 || nm.indexOf('patch') >= 0 || nm.indexOf('tweezer') >= 0;
+    if (cls === 'sun') return lyr.cls === 'sun' || nm.indexOf('sunscreen') >= 0 || nm.indexOf('sunglasses') >= 0 || nm.indexOf('sun screen') >= 0;
+    if (cls === 'dog') return lyr.cls === 'dog' || nm.indexOf('dog') >= 0;
+    if (cls === 'dog-sleep') return lyr.cls === 'dog-sleep' || (nm.indexOf('dog') >= 0 && (nm.indexOf('sleep') >= 0 || nm.indexOf('bed') >= 0 || nm.indexOf('blanket') >= 0 || nm.indexOf('pad') >= 0));
+    if (cls === 'other') return lyr.cls === 'other';
+    // Headwear classification is band-aware (see the band param doc above).
+    // A sun cap is NOT a warm beanie — see the 'Sun hat does NOT satisfy the
+    // beanie recommendation' test — so sub-freezing stays strict, but a warm
+    // band's Sun Hat / Cap requirement accepts any owned headwear.
+    if (cls === 'accessory') {
+      if (lyr.cls !== 'accessory') return false;
+      var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      if (band == null || band <= 1) return isWarmHat;
+      return isWarmHat || nm.indexOf('sun hat') >= 0 || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
+    }
+    return false;
+  }
+
+  // ── Category labels + icons (canonical GearTaxonomy) ──────────────
+  // Single source of truth is src/services/GearTaxonomy.mjs, exposed through
+  // the `window.GearTaxonomy` bridge (classic surfaces — GearClosetPanel,
+  // GearEditDialog — reach it the same way; this module keeps the bridge read
+  // so every consumer shares one enum). The bridge is loaded in the shell
+  // module block before the widget mounts. `_tax()` returns the bridge or
+  // null; when null (a test sandbox that has not injected the taxonomy, or a
+  // failed load) the helpers degrade to a raw-label pass-through so the
+  // widget never throws — the real enum is NOT duplicated here.
+  function _tax() {
+    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
+  }
+
+  // GearKit — canonical gear recommendation vocabulary (src/services/GearKit.mjs)
+  // shared with the Gear Optimizer: same temperature bands + grading, same
+  // best-for matcher, same SUGGEST catalog, same weight formatting. The shell
+  // module block imports it (side-effect) before this widget mounts; `_gk()`
+  // returns the bridge or null so the widget degrades instead of throwing
+  // (same contract as `_tax()` — the real vocabulary is NOT duplicated here).
+  function _gk() {
+    try { return (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null; } catch (_) { return null; }
+  }
+
+  // ── Item temperature range (item details) ──────────────────────────
+  // Shared with the Gear Optimizer popover: an item's bestForTemp field is
+  // a ';'-separated list of legacy tokens ('range_lt0', 'range15_18', …) or
+  // the canonical short keys ('lt0', …); 'any' (or absent) means the item
+  // counts for every band. Normalized via GearKit's canonical vocabulary so
+  // both surfaces label a stored value identically (user request: "item
+  // details, show the temperature range for that item").
+  function _itemTempKeys(item) {
+    var gk = _gk();
+    var raw = item && (item.bestForTemp != null ? item.bestForTemp : (item.temp != null ? item.temp : ''));
+    var parts = [];
+    if (gk && typeof gk.splitMulti === 'function') parts = gk.splitMulti(raw);
+    else if (raw != null && String(raw).trim()) parts = String(raw).trim().split(/[;|]/);
+    if (!parts.length) return ['any'];
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var k = gk && typeof gk.normTempKey === 'function' ? gk.normTempKey(parts[i]) : String(parts[i] || '').toLowerCase().trim();
+      if (k && out.indexOf(k) === -1) out.push(k);
+    }
+    return out.length ? out : ['any'];
+  }
+
+  // Human label for the range ('Any temp' / '15–18°C' / '0–2°C · 8–12°C').
+  function _tempRangeLabel(keys) {
+    var gk = _gk();
+    var arr = Array.isArray(keys) && keys.length ? keys : ['any'];
+    if (arr.indexOf('any') !== -1) return 'Any temp';
+    var labels = [];
+    for (var i = 0; i < arr.length; i++) {
+      var band = gk && typeof gk.tempByKey === 'function' ? gk.tempByKey(arr[i]) : null;
+      labels.push(band && band.label ? band.label : arr[i]);
+    }
+    return labels.join(' \u00B7 ');
+  }
+
+  // Clothing layer → taxonomy subcategory for the create-dialog prefill —
+  // the same vocabulary the Gear Optimizer's LAYER_COLS uses, so "Add to
+  // Closet" opens the dialog on the right subcategory row (e.g. a bottom
+  // suggestion lands on 'Bottoms').
+  var GP_LAYER_SUB = {
+    active: 'Active Layer', static: 'Camp Layer', shell: 'Shell', bottom: 'Bottoms',
+    socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves', acc: 'Accessories',
+    pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy'
+  };
+
+  // Layer class → canonical subcategory label (same vocabulary as
+  // GP_LAYER_SUB, extended with the LAYERS classes that appear on owned item
+  // rows: insulation→Camp Layer, accessory→Accessories). Used to bucket rows
+  // into the canonical subcategory sections (user request: the pack shows the
+  // same subcategories as the closet/optimizer even when empty).
+  var LAYER_CLS_SUB = {
+    active: 'Active Layer', insulation: 'Camp Layer', static: 'Camp Layer', shell: 'Shell',
+    bottom: 'Bottoms', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves',
+    acc: 'Accessories', accessory: 'Accessories',
+    pad: 'Pad', bag: 'Bag', tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy',
+    // Kit-category layers → canonical subcategory sections (Companion /
+    // Sleep extras / Shelter / Cook & Hydration / Essentials).
+    'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
+    ground: 'Groundsheet', foot: 'Footprint', stakes: 'Stakes',
+    stove: 'Stove', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
+    nav: 'Navigation', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    other: 'Other'
+  };
+
+  // Canonical subcategory a row belongs to, or null when it matches none of
+  // the category's taxonomy subs (legacy/uncategorized rows stay flat). The
+  // stored subcategory caption wins ('Active Layer · Sun Protection' → the
+  // first token that matches), then the layer-class mapping ('insulation' →
+  // 'Camp Layer') so a row with no stored sub still lands under its layer
+  // header instead of being orphaned.
+  function _rowSub(row, isMissing, canonSubs) {
+    if (!row || !canonSubs || !canonSubs.length) return null;
+    var cap = _subCaption(row) || '';
+    if (cap) {
+      var tokens = cap.split('·');
+      for (var ti = 0; ti < tokens.length; ti++) {
+        var tok = String(tokens[ti]).trim().toLowerCase();
+        if (!tok) continue;
+        for (var si = 0; si < canonSubs.length; si++) {
+          if (tok === String(canonSubs[si]).toLowerCase()) return canonSubs[si];
+        }
+      }
+    }
+    // Prefer an explicitly attached layer (missing rows carry LAYERS.*, and
+    // ghost-packed rows re-attach the missing row's layer on reconstruction)
+    // so bucketing matches the recommendation that produced the row; fall
+    // back to the name heuristic for ordinary owned items.
+    var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
+    var lbl = LAYER_CLS_SUB[cls];
+    if (lbl) {
+      var ll = lbl.toLowerCase();
+      for (var sj = 0; sj < canonSubs.length; sj++) {
+        if (ll === String(canonSubs[sj]).toLowerCase()) return canonSubs[sj];
+      }
+    }
+    return null;
+  }
+
+  // Match a missing-row recommendation to its GearKit SUGGEST entry (exact
+  // name, or catalog name as a prefix — the pack's rows like 'Trail Pants /
+  // Shorts' are the catalog's own picks, a couple carry extra words e.g.
+  // 'Rain Shell (Waterproof Jacket)'). Returns null for rows with no catalog
+  // pick so the create dialog falls back to name + category only.
+  function _suggestForName(name) {
+    var gk = _gk();
+    if (!gk || !gk.SUGGEST) return null;
+    for (var c in gk.SUGGEST) {
+      if (!Object.prototype.hasOwnProperty.call(gk.SUGGEST, c)) continue;
+      var list = gk.SUGGEST[c];
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && e.name && (e.name === name || name.indexOf(e.name) === 0)) return e;
+      }
+    }
+    return null;
+  }
+
+  // The trip's activity (draft → shared activity id) or 'any' when the draft
+  // doesn't carry one — used to match the same best-for conditions the Gear
+  // Optimizer's activity rows use.
+  function _tripActivityKey() {
+    var gk = _gk();
+    try {
+      var draft = _readDraft();
+      var act = draft && draft.activity;
+      if (act && gk) return gk.normActivityId(act);
+      if (act) return String(act).toLowerCase();
+    } catch (_) {}
+    return 'any';
+  }
+
+  function _getWornState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_worn_state');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {};
+  }
+
+  function _catKey(cat) {
+    var tx = _tax();
+    if (tx) return tx.normalizeCategory(cat);
+    var raw = String(cat || '').trim();
+    return raw || 'Other';
+  }
+  // MissionPlanner's planned items carry `categoryType` ('clothing', 'sleep',
+  // 'nutrition', 'base', 'safety', 'dog', 'other'), NOT the taxonomy
+  // `category` field — so raw they'd all land in 'Other' and the pack would
+  // look clothing-only (user report). Map the known types to the canonical
+  // category before the taxonomy resolves the rest.
+  var _CATEGORY_TYPE_MAP = {
+    'clothing': 'Clothing',
+    'sleep': 'Sleep',
+    'dog': 'Companion',
+    'nutrition': 'Cook & Hydration',
+    'safety': 'Essentials',
+    'base': 'Essentials',
+  };
+  // Resolve an item's category (Sleep→Shelter reclassification included).
+  function _catOfItem(item) {
+    if (!item) return 'Other';
+    var raw = String((item && item.category) || '').trim();
+    if (!raw) {
+      var ctype = String((item && item.categoryType) || '').trim().toLowerCase();
+      if (_CATEGORY_TYPE_MAP[ctype]) {
+        try { item = Object.assign({}, item, { category: _CATEGORY_TYPE_MAP[ctype] }); }
+        catch (_) { item = { category: _CATEGORY_TYPE_MAP[ctype], name: item.name || item.item, subcategory: item.subcategory, weight: item.weight }; }
+      }
+    }
+    var tx = _tax();
+    if (tx) return tx.resolveCategory(item);
+    return String((item && item.category) || '').trim() || 'Other';
+  }
+
+  // Insert an entry at the START of its category so a packed ghost lands
+  // where its missing row rendered (missing rows render first in the
+  // category) instead of jumping to the end of the list (user: "packing a
+  // not-in-closet element changes the order — don't"). Category matching
+  // mirrors the categorize pass (_catOfItem).
+  function _insertAtCategoryStart(list, entry, cat) {
+    var key = _catKey(cat || 'Essentials');
+    for (var ci = 0; ci < list.length; ci++) {
+      var cit = list[ci];
+      if (!cit || !cit.category) continue;
+      if (_catOfItem(cit) === key) {
+        list.splice(ci, 0, entry);
+        return;
+      }
+    }
+    list.push(entry);
+  }
+
+  function _insertAtCategorySub(list, entry, cat, sub) {
+    var key = _catKey(cat || 'Essentials');
+    var subLower = (sub || '').toLowerCase().trim();
+    var lastSubIdx = -1;
+    var firstCatIdx = -1;
+    for (var ci = 0; ci < list.length; ci++) {
+      var cit = list[ci];
+      if (!cit || !cit.category) continue;
+      if (_catOfItem(cit) === key) {
+        if (firstCatIdx === -1) firstCatIdx = ci;
+        var cSub = _subCaption(cit) || (cit.subcategory ? String(cit.subcategory) : '');
+        if (subLower && cSub && (cSub.toLowerCase().indexOf(subLower) >= 0 || subLower.indexOf(cSub.toLowerCase()) >= 0)) {
+          lastSubIdx = ci;
+        }
+      }
+    }
+    if (lastSubIdx !== -1) {
+      list.splice(lastSubIdx + 1, 0, entry);
+      return;
+    }
+    if (firstCatIdx !== -1) {
+      list.splice(firstCatIdx, 0, entry);
+      return;
+    }
+    list.push(entry);
+  }
+  function _catLabel(cat) {
+    var tx = _tax();
+    if (tx) return tx.label(cat);
+    return String(cat || '');
+  }
+  function _catIcon(cat) {
+    var tx = _tax();
+    if (tx) return tx.icon(cat);
+    return '📦';
+  }
+  function _catColor(cat) {
+    var tx = _tax();
+    if (tx) return tx.color(cat);
+    return '#94a3b8';
+  }
+
+  // Subcategory caption for item rows (user: the gp-sub line showed the
+  // layer heuristic label like 'Accessory · Detail' instead of the item's
+  // actual taxonomy). Stored subcategory tokens are display-form
+  // ('Clothing 🧥>Active Layer' — parent label > sub label, ';'-joined for
+  // multiple, or an array). Returns the sub-parts of every token (';'-split,
+  // deduped, joined with ' · ' — e.g. 'Active Layer'), or '' when the item
+  // has no subcategory so the caller can fall back to the layer label. The
+  // category name is NOT included: the group header already labels it, so a
+  // sub of 'Clothing · Active Layer' would just repeat the header (user:
+  // "the sub labels shouldn't show the category"). Never returns user text
+  // unescaped — callers _esc() the result.
+  function _subCaption(item) {
+    if (!item) return '';
+    var raw = item.subcategory;
+    var tokens = Array.isArray(raw)
+      ? raw.map(function (s) { return String(s).trim(); }).filter(Boolean)
+      : (typeof raw === 'string' && raw.trim()
+          ? raw.split(';').map(function (s) { return String(s).trim(); }).filter(Boolean)
+          : []);
+    if (!tokens.length) return '';
+    var subs = [];
+    for (var ti = 0; ti < tokens.length; ti++) {
+      var parts = String(tokens[ti]).split('>');
+      // Skip parent-only tokens (no '>' separator) so a bare 'Clothing 🧥'
+      // never produces a duplicated 'Clothing · Clothing 🧥' caption — same
+      // rule GearClosetPanel._subCatIcon uses for icon lookups.
+      if (parts.length < 2) continue;
+      var sub = parts[parts.length - 1].trim();
+      if (sub && subs.indexOf(sub) === -1) subs.push(sub);
+    }
+    if (!subs.length) return '';
+    return subs.join(' · ');
+  }
+
+  // Canonical weight-type resolver (gear closet semantics). The same flag
+  // lives in three representations across the app:
+  //   1. weightType STRING ('worn'/'carry'/'consumable') — trip-designer items
+  //   2. markedAsWeightType NUMBER (0 = base, 1 = worn, 2 = consumable) —
+  //      closet items (GearClosetPanel + server normalizeSheetWeightType)
+  //   3. isWorn / isConsumable BOOLEANS — MissionPlanner plan output
+  // Normalize all three so numeric 1 / isWorn read as worn here instead of
+  // being lumped into carry (user request: align with the Gear Closet).
+  function _wtType(item) {
+    var t = ((item && (item.weightType || item.markedAsWeightType)) || '').toString().toLowerCase();
+    if (t === '1') return 'worn';
+    if (t === '2') return 'consumable';
+    if (t) return t;
+    if (item && item.isWorn === true) return 'worn';
+    if (item && item.isConsumable === true) return 'consumable';
+    return '';
+  }
+
+  // ── Build HTML ──────────────────────────────────────────────────────
+
+  // One-line summary for the collapsed forecast header — keeps the essentials
+  // visible (temps, precip, wind) without the 5-pill grid.
+  function _forecastSummary(ctx) {
+    var parts = [];
+    if (ctx && ctx.dayTemp) parts.push('&#9650; ' + _esc(ctx.dayTemp));
+    if (ctx && ctx.nightTemp) parts.push('&#9660; ' + _esc(ctx.nightTemp));
+    if (ctx && ctx.precip) parts.push('&#127783; ' + _esc(ctx.precip));
+    if (ctx && ctx.wind) parts.push('&#128168; ' + _esc(ctx.wind));
+    return parts.length ? parts.join(' &middot; ') : 'Forecast';
+  }
+
+  // ── Forecast pill severity grading ──────────────────────────────────
+  // Temperature pills grade from the CANONICAL GearKit TEMPS band
+  // (bandForTemp → tempByKey → the band's own icon + color), so the
+  // forecast strip reads with the exact palette of the Gear Optimizer
+  // matrix. Wind / precip / sky use local severity tiers (no canonical
+  // vocabulary exists for them) with the same token hues (#67e8f9 cyan,
+  // #fcd34d amber, #fca5a5 red, #93c5fd blue). Neutral conditions keep
+  // the default pill chrome — grading only appears when a threshold hits.
+  function _fcHexToRgba(hex, alpha) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return '';
+    var r = parseInt(h.substring(0, 2), 16);
+    var g = parseInt(h.substring(2, 4), 16);
+    var b = parseInt(h.substring(4, 6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '';
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  // Live temperature (°C) → GearKit band (icon + color), or null when the
+  // kit is unavailable / the value isn't a number.
+  function _fcTempBand(celsius) {
+    var t = parseFloat(celsius);
+    if (isNaN(t)) return null;
+    var gk = _gk();
+    if (!gk || typeof gk.bandForTemp !== 'function' || typeof gk.tempByKey !== 'function') return null;
+    try {
+      var key = gk.bandForTemp(t);
+      return gk.tempByKey(key) || null;
+    } catch (_) { return null; }
+  }
+
+  // Overnight sublabel for the trip-structure trigger: nights when known,
+  // else a generic 'Sleep gear' hint.
+  function _nightsTxt(d) {
+    var n = Number(d && d.nights);
+    if (!isNaN(n) && n > 0) return n + (n === 1 ? ' night' : ' nights');
+    var days = Number(d && d.durationDays);
+    if (!isNaN(days) && days > 1) return (days - 1) + (days === 2 ? ' night' : ' nights');
+    return 'Sleep gear';
+  }
+
+  // Trigger strip (user request): instead of a raw weather forecast (max /
+  // min temp, wind, precip — "that is more like a weather forecast"), the
+  // banner lists the CONDITIONS that drove the gear recommendations: cold /
+  // very cold / hot, UV, windy, rainy, plus trip structure (overnight /
+  // quick trip). Each pill = icon + trigger label (the MAIN message) +
+  // value sublabel (e.g. 🥶 Cold / -3°C). Temperature colors come from the
+  // canonical GearKit bands (same source of truth as the optimizer matrix);
+  // wind/rain/UV use the local severity tiers. With weather but no active
+  // trigger, a neutral 'Conditions Nominal' pill is shown; with no weather
+  // and no trip triggers the strip is omitted (the amber unavailable banner
+  // already covers that case).
+  function _triggerStrip(ctx, draft, hasWeather) {
+    if (!ctx) return '';
+    var pills = [];
+    function add(icon, label, value, color) {
+      var tint = color ? ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"' : '';
+      var vStyle = color ? ' style="color:' + color + ';"' : '';
+      pills.push('<div class="gp-fc-pill"' + tint + '>' +
+        '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
+        '<span class="gp-fc-l">' + label + '</span>' +
+        '<span class="gp-fc-v"' + vStyle + '>' + value + '</span>' +
+        '</div>');
+    }
+    var tHigh = ctx.tempHigh != null ? Number(ctx.tempHigh) : NaN;
+    var tLow = ctx.tempLow != null ? Number(ctx.tempLow) : NaN;
+    var wind = parseFloat(ctx.wind);
+    var rain = ctx.rain != null ? Number(ctx.rain) : parseFloat(ctx.precip);
+
+    // Trip temperature range — ALWAYS shown when the trip has temps, so the
+    // briefing always carries the min/max; the trigger pills below add the
+    // WHY (cold / hot / windy …) on top of the raw range.
+    if (!isNaN(tHigh) && !isNaN(tLow)) {
+      add('&#9650;&#65039;', 'Max Temp', Math.round(tHigh) + '°C', '');
+      add('&#9660;&#65039;', 'Min Temp', Math.round(tLow) + '°C', '');
+    }
+    var trigCount = pills.length;
+
+    // Temperature triggers — the label is the condition, the temp is the sub.
+    if (!isNaN(tLow)) {
+      if (tLow <= -10) {
+        add('&#129482;', 'Very Cold', Math.round(tLow) + '°C', '#a5b4fc'); // 🧊
+      } else if (tLow < 0) {
+        var cB = _fcTempBand(tLow);
+        add('&#129398;', 'Cold', Math.round(tLow) + '°C', (cB && cB.color) || '#fca5a5'); // 🥶
+      }
+    }
+    if (!isNaN(tHigh) && tHigh > 25) {
+      var hB = _fcTempBand(tHigh);
+      add('&#9728;&#65039;', 'Hot', Math.round(tHigh) + '°C', (hB && hB.color) || '#fb923c'); // ☀️
+    }
+    // UV / sun protection — the sun-hat + sunglasses rules trigger from warm
+    // days even before 'hot'.
+    if (!isNaN(tHigh) && tHigh >= 20) add('&#128374;&#65039;', 'UV', 'Sun protection', '#fcd34d'); // 🕶️
+    // Windy — strong+ only (calm/breezy are not gear triggers).
+    if (!isNaN(wind) && wind > 25) add('&#128168;', 'Windy', Math.round(wind) + ' km/h', '#fcd34d'); // 💨
+    // Rainy — shell/rain gear triggers from >30%.
+    if (!isNaN(rain) && rain > 30) add('&#127783;&#65039;', 'Rainy', Math.round(rain) + '%', '#60a5fa'); // 🌧️
+    // Trip structure.
+    if (_isOvernightTrip(draft)) add('&#127769;', 'Overnight', _nightsTxt(draft), '#c4b5fd'); // 🌙
+    else if (_isQuickTrip(draft)) add('&#9889;', 'Quick Trip', '&le; 6 h', '#67e8f9'); // ⚡
+
+    // Nominal counts only the TRIGGER pills (the temp range above is always
+    // present, so it must not suppress the neutral badge).
+    if (hasWeather && pills.length === trigCount) add('&#127780;&#65039;', 'Conditions Nominal', 'No weather triggers', ''); // 🌤️
+    if (!pills.length) return '';
+    return '<div class="gp-fc-strip">' + pills.join('') + '</div>';
+  }
+
+  // Missing-mandatory detection — band-scaled, shared GearKit model.
+  // WHAT is required comes from GearKit.requiredLayers('Clothing', band) —
+  // the exact band-scaled coverage model the Gear Optimizer matrix renders
+  // (base active+bottom+acc always — sun hat when hot, beanie/buff when
+  // cold; shoes from 12–15°C down; thin gloves from 8–12°C down; socks from
+  // 5–8°C; shell+static from 0–2°C) — plus the same rain override the
+  // optimizer applies (wet forces the shell; wet + cold also gloves/acc).
+  // Whether the user HAS a layer stays name-based
+  // (`_layer`/`_satisfiesLayer`): name matching is how we recognize items
+  // that were never subcategorized, so it lives here, not in GearKit.
+
+  // SUGGEST catalog layer keys → pack LAYERS entries (the same layer
+  // vocabulary the optimizer's matrix columns + kit checklists use). One
+  // source of truth: the pack's recommendation rows render with the same
+  // layers the optimizer shows, so they bucket into the same subcategory
+  // sections.
+  var SUG_LAYER_MAP = {
+    active: LAYERS.active, static: LAYERS.insulation, shell: LAYERS.shell,
+    bottom: LAYERS.bottom, socks: LAYERS.socks, shoes: LAYERS.shoes,
+    gloves: LAYERS.gloves, acc: LAYERS.accessory,
+    pad: LAYERS.pad, bag: LAYERS.bag, top: LAYERS.top,
+    tent: LAYERS.tent, tarp: LAYERS.tarp, bivy: LAYERS.bivy,
+    ground: LAYERS.ground, foot: LAYERS.foot, stakes: LAYERS.stakes,
+    stove: LAYERS.stove, cookware: LAYERS.cookware, filter: LAYERS.filter,
+    bottle: LAYERS.bottle, food: LAYERS.food,
+    nav: LAYERS.nav, first: LAYERS.first, light: LAYERS.light,
+    repair: LAYERS.repair, sun: LAYERS.sun,
+    dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
+    Other: LAYERS.other
+  };
+
+  // Human reason for a kit-category recommendation row (the badge tooltip /
+  // detail meta). Stays pack-specific copy; the NAME/icon/weight come from
+  // the shared SUGGEST catalog.
+  function _kitRecReason(catKey, layerKey, pick, wxCtx) {
+    var map = {
+      'Companion': 'Companion Essential · Recommended gear for your dog',
+      'Sleep': 'Overnight Essential · Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--'),
+      'Shelter': 'Overnight Essential · Wind, condensation & weather protection',
+      'Cook & Hydration': 'Kit Essential · Cooking & hydration for the trip',
+      'Essentials': 'Safety Essential · Basic safety & comfort kit',
+      'Other': 'Recommended Kit · Useful item for the trip'
+    };
+    return map[catKey] || 'Recommended · ' + (pick.name || 'Kit item');
+  }
+
+  function _detectMissingMandatory(allItems, wxCtx, draft) {
+    var hasActive = false;
+    var hasBottom = false;
+    var hasShoes = false;
+    var hasSocks = false;
+    var hasGloves = false;
+    var hasWarmHat = false; // beanie/toque/knit hat — required at sub-freezing
+    var hasAcc = false;     // any headwear incl. sun cap/buff — counts when milder
+    var hasInsulation = false;
+    var hasShell = false;
+
+    for (var i = 0; i < allItems.length; i++) {
+      var it = allItems[i];
+      if (!it) continue;
+      var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+      var lyr = _layer(it);
+
+      if (lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base') >= 0 || nm.indexOf('merino') >= 0) hasActive = true;
+      if (lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0) hasBottom = true;
+      if (lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0) hasShoes = true;
+      if (lyr.cls === 'socks' || nm.indexOf('sock') >= 0) hasSocks = true;
+      if (lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0) hasGloves = true;
+      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      // "Any headwear" for the milder bands — MUST stay in lockstep with
+      // _satisfiesLayer('accessory')'s warm-band acceptance (which includes
+      // 'neck gaiter'). Before this, an owned Neck Gaiter / Buff left the
+      // warm-band Sun Hat / Cap requirement flagged NOT IN CLOSET (a false
+      // claim — the user owns suitable headwear), because the has* scan
+      // missed the 'neck gaiter' token that the stricter match accepts
+      // (audit fix). Sub-freezing bands are unaffected: they require
+      // hasWarmHat, not hasAcc.
+      if (warmHat || nm.indexOf('sun hat') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
+      if (warmHat) hasWarmHat = true;
+      if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
+      if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
+    }
+
+    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
+    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
+    var isCold = tempLow != null && tempLow <= 5;
+    var isWet = (wxCtx && wxCtx.rain != null && wxCtx.rain > 20) || (tempLow != null && tempLow <= 8 && wxCtx && wxCtx.rain != null && wxCtx.rain > 10);
+
+    // ── Shared band-scaled requirement set (GearKit) ────────────────────
+    // The trip's coldest temp maps onto the matrix row: bandForTemp(5) ===
+    // 'range2_5' → the SAME required set the optimizer's 2–5°C column shows.
+    // Unknown temps → warm default (base layers only).
+    var reqSet = [];
+    var rank = 7;
+    var gk = _gk();
+    if (gk && typeof gk.strategyPlan === 'function') {
+      // THE single method — same mode × weather × activity call the Gear
+      // Optimizer consumes (GearKit strategyPlan → canonical band, weather
+      // token and weather-adjusted requirement spec). The pack passes its
+      // forecast (temps + rain %) and the trip activity; the optimizer
+      // passes its simulator state — both resolve to the SAME data. The
+      // wet rule (rain > 20%, or >10% when the low is ≤ 8°C) and the
+      // rain/snow/wind shell overrides live in GearKit, not here.
+      // Unspecified trip activity ('any') defaults the SUGGEST lookup to the
+      // foot family (hiking) — the pre-shared behavior — so the catalog can't
+      // mix cycling + trail picks on a generic trip. The requirement spec is
+      // activity-independent; only the suggestion set changes.
+      var sugAct = _tripActivityKey();
+      if (!sugAct || sugAct === 'any') sugAct = 'hiking';
+      var plan = gk.strategyPlan('recommended', {
+        tempLow: tempLow, tempHigh: tempHigh,
+        activity: sugAct,
+        rain: (wxCtx && wxCtx.rain) || 0
+      });
+      var rankOf = gk.TEMP_IDX;
+      rank = (rankOf && rankOf[plan.bandKey] != null) ? rankOf[plan.bandKey] : 7;
+      reqSet = plan.required.req.slice();
+    } else {
+      // Degrade (no GearKit — early boot / exotic test): old always-on base
+      // + wet shell, so the pack still flags the essentials it always did.
+      reqSet = ['active', 'bottom', 'shoes'];
+      if (isWet && reqSet.indexOf('shell') === -1) reqSet.push('shell');
+    }
+
+    var missing = [];
+
+    function pushIfMissing(layerKey, row) {
+      if (reqSet.indexOf(layerKey) === -1) return;
+      if (layerKey === 'active' && hasActive) return;
+      if (layerKey === 'bottom' && hasBottom) return;
+      if (layerKey === 'shoes' && hasShoes) return;
+      if (layerKey === 'socks' && hasSocks) return;
+      if (layerKey === 'gloves' && hasGloves) return;
+      // Band-aware headwear: sub-freezing needs a WARM hat (a sun cap won't
+      // do at -2°C); milder bands accept any headwear (sun cap / buff).
+      if (layerKey === 'acc' && (rank <= 1 ? hasWarmHat : hasAcc)) return;
+      if (layerKey === 'static' && hasInsulation) return;
+      if (layerKey === 'shell' && hasShell) return;
+      missing.push(row);
+    }
+
+    // ── 🧥 CLOTHING CATEGORY ──────────────────────────────────────────
+    // Row order follows the shared LAYER_SETS order (active, bottom, shoes,
+    // socks, shell, static, gloves, acc) — the same order the optimizer's
+    // coverage row lists them. Rows are activity-aware: a cycling trip gets
+    // cycling-specific picks (jersey, padded shorts, cycling socks, cycling
+    // gloves, windbreaker/softshell) at every band — never trail gear
+    // (user reports: "trail sandals for cycling???", "do the same for socks
+    // pants maillot etc").
+    var tripActKey = _tripActivityKey();
+    var cycling = tripActKey === 'cycling';
+    // Missing-row NAMES + ICONS come from the SHARED SUGGEST catalog — the
+    // exact entries strategyPlan returns and the optimizer's matrix cells
+    // render — so the pack can never drift from the optimizer's vocabulary
+    // (user request: same names/icons on both sides). `sugPick(layer)` finds
+    // the band × activity pick (preferring `must` entries); the branch
+    // literals below are only the no-GearKit fallback. The `_reason` copy
+    // stays pack-specific.
+    function sugPick(layerKey) {
+      if (!plan || !plan.suggestions) return null;
+      var best = null;
+      for (var si = 0; si < plan.suggestions.length; si++) {
+        var se = plan.suggestions[si];
+        if (!se || se.layer !== layerKey) continue;
+        if (!best || (se.must && !best.must)) best = se;
+      }
+      return best;
+    }
+    // Applies the catalog name/icon to a row; returns true when found.
+    function nameRow(row, layerKey) {
+      var pick = sugPick(layerKey);
+      if (!pick) return false;
+      row._name = pick.name;
+      row.name = pick.name;
+      if (pick.icon) row._thumb = pick.icon;
+      return true;
+    }
+    // All clothing requirement rows are ESSENTIAL (_must: true) — they are
+    // only pushed when the band's required set (reqSet) needs the layer, so a
+    // NOT-IN-CLOSET row for one carries the red MUST badge next to the purple
+    // identity badge (user request: add an essential badge when applicable).
+    var activeRow = { category: 'Clothing', _isMissing: true, _must: true, _layer: LAYERS.active };
+    if (!nameRow(activeRow, 'active')) {
+      if (cycling) {
+        activeRow._name = rank >= 4 ? 'Cycling Jersey' : 'Merino Cycling Base';
+        activeRow.name = activeRow._name;
+        activeRow._thumb = '👕';
+      } else {
+        activeRow._name = 'Active Baselayer / Sun Hoody';
+        activeRow.name = activeRow._name;
+        activeRow._thumb = '👕';
+      }
+    }
+    activeRow._reason = cycling
+      ? (rank >= 4 ? 'Cycling Essential · Breathable jersey for pedaling effort' : 'Cycling Essential · Thermal base layer under the jersey')
+      : 'Required · You need to wear this';
+    pushIfMissing('active', activeRow);
+    var bottomRow = { category: 'Clothing', _isMissing: true, _must: true, _layer: LAYERS.bottom };
+    if (!nameRow(bottomRow, 'bottom')) {
+      if (cycling) {
+        bottomRow._name = rank >= 4 ? 'Padded Cycling Shorts' : 'Cycling Tights';
+        bottomRow.name = bottomRow._name;
+        bottomRow._thumb = '🩳';
+      } else {
+        bottomRow._name = 'Hiking Pants / Shorts';
+        bottomRow.name = bottomRow._name;
+        bottomRow._thumb = '👖';
+      }
+    }
+    bottomRow._reason = cycling
+      ? (rank >= 4 ? 'Cycling Essential · Chamois pad for saddle comfort' : 'Cycling Essential · Thermal tights for cold rides')
+      : 'Required · Bottom layer required on body';
+    pushIfMissing('bottom', bottomRow);
+    // Shoes + socks rows are band-aware: a hot trip needs trail sandals +
+    // liner socks, a cold one boots + merino — the catalog picks by band
+    // (both layers are always required). Cycling gets stiff-soled cycling
+    // shoes + cycling socks at every band — never sandals or trail socks.
+    var shoesRow = { category: 'Clothing', _isMissing: true, _must: true, _layer: LAYERS.shoes };
+    if (!nameRow(shoesRow, 'shoes')) {
+      if (tripActKey === 'cycling') {
+        shoesRow._name = 'Cycling Shoes';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '👟';
+      } else if (rank >= 6) {
+        shoesRow._name = 'Trail Sandals';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '🩴';
+      } else {
+        shoesRow._name = 'Trail Running Shoes / Boots';
+        shoesRow.name = shoesRow._name;
+        shoesRow._thumb = '🥾';
+      }
+    }
+    shoesRow._reason = tripActKey === 'cycling'
+      ? 'Cycling Essential · Stiff-soled pedaling efficiency & foot protection'
+      : (rank >= 6 ? 'Trail Essential · Breathable foot protection for warm weather'
+        : 'Required · Trail traction & foot protection');
+    pushIfMissing('shoes', shoesRow);
+    var socksRow = { category: 'Clothing', _isMissing: true, _thumb: '🧦', _must: true, _layer: LAYERS.socks };
+    if (!nameRow(socksRow, 'socks')) {
+      if (cycling) {
+        socksRow._name = 'Cycling Socks';
+        socksRow.name = socksRow._name;
+      } else if (rank >= 4) {
+        socksRow._name = 'Ankle Liner Socks';
+        socksRow.name = socksRow._name;
+      } else {
+        socksRow._name = 'Merino Wool Hiking Socks';
+        socksRow.name = socksRow._name;
+      }
+    }
+    socksRow._reason = cycling
+      ? 'Cycling Essential · Foot comfort & blister defense'
+      : (rank >= 4 ? 'Trail Essential · Blister defense & foot comfort'
+        : (isCold ? 'Winter Essential' : 'Trail Essential') + ' · Thermal foot insulation & blister defense');
+    pushIfMissing('socks', socksRow);
+    var shellRow = { category: 'Clothing', _isMissing: true, _thumb: '🧥', _must: true, _layer: LAYERS.shell };
+    if (!nameRow(shellRow, 'shell')) {
+      if (cycling && rank >= 3) {
+        shellRow._name = 'Cycling Windbreaker';
+        shellRow.name = shellRow._name;
+      } else if (cycling) {
+        shellRow._name = 'Cycling Softshell';
+        shellRow.name = shellRow._name;
+      } else {
+        shellRow._name = 'Rain Shell (Waterproof Jacket)';
+        shellRow.name = shellRow._name;
+      }
+    }
+    shellRow._reason = cycling
+      ? (rank >= 3 ? 'Cycling Essential · Packable wind protection for fast descents' : 'Cycling Essential · Windproof insulation for freezing rides')
+      : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
+    pushIfMissing('shell', shellRow);
+    var staticRow = { category: 'Clothing', _isMissing: true, _must: true, _layer: LAYERS.insulation };
+    if (!nameRow(staticRow, 'static')) {
+      staticRow._name = 'Insulation Layer (Puffy / Down Jacket)';
+      staticRow.name = staticRow._name;
+      staticRow._thumb = '🧥';
+    }
+    staticRow._reason = 'Static Warmth Critical · Required for low temps (' + (wxCtx.nightTemp || '--') + ')';
+    pushIfMissing('static', staticRow);
+    // Gloves + acc rows are band-aware: a warm trip needs a sun cap, a mild
+    // one light gloves + buff, a freezing one insulated gloves + beanie —
+    // the catalog picks by band.
+    var glovesRow = { category: 'Clothing', _isMissing: true, _thumb: '🧤', _must: true, _layer: LAYERS.gloves };
+    if (!nameRow(glovesRow, 'gloves')) {
+      if (cycling) {
+        glovesRow._name = 'Cycling Gloves';
+        glovesRow.name = glovesRow._name;
+      } else if (rank >= 2) {
+        glovesRow._name = 'Light Gloves / Liners';
+        glovesRow.name = glovesRow._name;
+      } else {
+        glovesRow._name = 'Thermal Gloves / Wind Mitts';
+        glovesRow.name = glovesRow._name;
+      }
+    }
+    glovesRow._reason = cycling
+      ? 'Cycling Essential · Grip, wind & cold protection'
+      : (rank >= 2 ? 'Trail Essential · Hand warmth & wind protection'
+        : 'Sub-Zero Safety · Hand frostbite protection for ' + (wxCtx.nightTemp || '--'));
+    pushIfMissing('gloves', glovesRow);
+    var accRow = { category: 'Clothing', _isMissing: true, _thumb: '🧢', _must: true, _layer: LAYERS.accessory };
+    if (!nameRow(accRow, 'acc')) {
+      if (cycling && rank >= 5) {
+        accRow._name = 'Cycling Cap';
+        accRow.name = accRow._name;
+      } else if (rank >= 5) {
+        accRow._name = 'Sun Hat / Cap';
+        accRow.name = accRow._name;
+      } else if (rank >= 3) {
+        accRow._name = 'Buff / Neck Gaiter';
+        accRow.name = accRow._name;
+      } else {
+        accRow._name = 'Warm Beanie / Thermal Toque';
+        accRow.name = accRow._name;
+      }
+    }
+    accRow._reason = (cycling && rank >= 5)
+      ? 'Sun Protection · Ventilated cap under the helmet'
+      : (rank >= 5 ? 'Sun Protection · UV protection for head & eyes'
+        : (rank >= 3 ? 'Head Protection · wind & sun coverage'
+          : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
+    pushIfMissing('acc', accRow);
+
+    // ── NON-CLOTHING CATEGORIES: SAME SUGGEST catalog as the optimizer ──
+    // Companion, Sleep, Shelter, Cook & Hydration, Essentials and Other all
+    // fetch their gap-fill recommendations from the SAME GearKit suggestFor
+    // call the optimizer's matrix cells + kit checklists make (user: "we
+    // need to have 1 source of truth! if it's shown in 1 place it needs to
+    // be shown here at the gear pack too"). One row per suggestion layer the
+    // user doesn't already own, named + weighed from the shared catalog.
+    // Sleep + Shelter stay overnight-gated (a day trip genuinely doesn't
+    // need a tent); Companion / Cook & Hydration / Essentials / Other show
+    // like the optimizer's always-on kit checklists. The old hardcoded
+    // pad/bag/tent literals are gone — the catalog names win.
+    if (gk && typeof gk.suggestFor === 'function') {
+      var kitAct = sugAct; // already normalized (hiking fallback)
+      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempHigh != null ? tempHigh : (tempLow != null ? tempLow : 18)) : 'range5_8');
+      var kitPlan = [
+        { cat: 'Companion', overnight: false },
+        { cat: 'Sleep', overnight: true },
+        { cat: 'Shelter', overnight: true },
+        { cat: 'Cook & Hydration', overnight: false },
+        { cat: 'Essentials', overnight: false },
+        { cat: 'Other', overnight: false }
+      ];
+      for (var kci = 0; kci < kitPlan.length; kci++) {
+        var kc = kitPlan[kci];
+        if (kc.overnight && !_isOvernightTrip(draft)) continue;
+        var kSugs = gk.suggestFor(kc.cat, kitBand, kitAct) || [];
+        if (!kSugs.length) continue;
+        // Dedupe by layer — prefer `must` (e.g. two dog entries both match
+        // a warm band; the essential one wins). One recommendation row per
+        // layer keeps the pack list scannable (the optimizer's matrix can
+        // stack chips in one cell; the pack shows one row per slot).
+        var bestByLayer = {};
+        for (var ksj = 0; ksj < kSugs.length; ksj++) {
+          var ks = kSugs[ksj];
+          if (!ks || !ks.layer) continue;
+          var cur = bestByLayer[ks.layer];
+          if (!cur || (ks.must && !cur.must)) bestByLayer[ks.layer] = ks;
+        }
+        for (var kl in bestByLayer) {
+          if (!Object.prototype.hasOwnProperty.call(bestByLayer, kl)) continue;
+          var pick = bestByLayer[kl];
+          var layerObj = SUG_LAYER_MAP[kl] || LAYERS.accessory;
+          // Already covered by a trip/closet item for this layer? (The
+          // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
+          // keep their own base checks below where relevant.)
+          var covered = false;
+          for (var cov = 0; cov < allItems.length; cov++) {
+            if (allItems[cov] && _satisfiesLayer(allItems[cov], layerObj.cls, rank)) { covered = true; break; }
+          }
+          if (covered) continue;
+          missing.push({
+            _name: pick.name,
+            name: pick.name,
+            category: kc.cat,
+            _reason: _kitRecReason(kc.cat, kl, pick, wxCtx),
+            _isMissing: true,
+            // Kit rows keep the catalog's own MUST designation (1 source of
+            // truth with the optimizer's MUST badge).
+            _must: !!pick.must,
+            _thumb: pick.icon || '📦',
+            _layer: layerObj
+          });
+        }
+      }
+    }
+
+    // A recommendation is only truly "NOT IN CLOSET" when the user owns NO
+    // suitable item. Scan the owned closet (GearRepository + td_gear_closet)
+    // and attach the first match so the row offers "Pack" instead of a false
+    // "add to closet" claim (user report: a valid t-shirt in the closet was
+    // still flagged NOT IN CLOSET).
+    var owned = _getOwnedClosetItems();
+    var inTrip = {};
+    for (var ti = 0; ti < allItems.length; ti++) {
+      if (allItems[ti]) inTrip[(allItems[ti].name || allItems[ti].item || '')] = true;
+    }
+    for (var mj = 0; mj < missing.length; mj++) {
+      var mm = missing[mj];
+      for (var oi = 0; oi < owned.length; oi++) {
+        var oit = owned[oi];
+        var oname = (oit.name || oit.item || '');
+        if (!oname || inTrip[oname]) continue;
+        // Band-aware accessory match: the same band rank that decided the
+        // acc requirement (warm hat vs any headwear) decides what satisfies it.
+        if (_satisfiesLayer(oit, mm._layer.cls, rank)) { mm._closetMatch = oit; break; }
+      }
+    }
+
+    missing = missing.filter(function (m) {
+      return _isCategoryAllowed(m.category, draft);
+    });
+
+    return missing;
+  }
+
+  // ── Demo / API-key badge (canonical demo strategy) ──────────────────
+  // When the weather plugin has no validated API key, the forecast pills +
+  // advisory are DEMO data, not the user's live conditions. Render the
+  // SAME canonical badge the other widgets use — PluginKeyAvailability's
+  // 🎭 DEMO `.plugin-demo-badge` (class + label read from the helper's own
+  // exposed constants, so there's one source of truth for the badge
+  // vocabulary) — pinned top-right of the widget header, routing to
+  // Preferences → API Keys on click. Guarded (PKA exists? computeStatus
+  // exists? demo === true?) so early boot / test contexts render nothing.
+  function _weatherDemoBadge() {
+    var isDemo = false;
+    var badgeClass = 'plugin-demo-badge';
+    var badgeLabel = 'DEMO';
+    var badgeIcon = '&#127917;'; // 🎭 — the canonical PluginKeyAvailability demo icon
+    var badgeKey = '';
+    var onClickAttr = '';
+    try {
+      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA && typeof PKA.computeStatus === 'function') {
+        var st = PKA.computeStatus('weather');
+        isDemo = !!(st && st.demo === true);
+        badgeKey = (st && st.keyName) ? String(st.keyName) : '';
+      }
+      // Canonical vocabulary straight from the helper (falls back to the
+      // literals above only when the helper exposes no constants).
+      if (PKA && PKA.DEMO_BADGE_CLASS) badgeClass = String(PKA.DEMO_BADGE_CLASS);
+      if (PKA && PKA.DEMO_BADGE_LABEL) badgeLabel = String(PKA.DEMO_BADGE_LABEL);
+    } catch (_) { /* helper or DTO unavailable — treat as not demo */ }
+    if (!isDemo) return '';
+
+    try {
+      // Clicking the badge opens the right inspector's API-keys sub-panel
+      // DIRECTLY, focused on the OpenWeather card (the key this badge says
+      // is missing) — the same flow as the topbar weather pill
+      // (globalOpenWeatherApiKeyConfig). Fall back to the shared
+      // PluginKeyAvailability handler when the shell chrome global isn't
+      // loaded yet (early boot / tests).
+      if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+      } else {
+        var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+        if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
+          onClickAttr = ' onclick="' + String(PKA2.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+        }
+      }
+    } catch (_) {}
+
+    return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+      ' title="API key required for live data — showing demo data instead. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">' + badgeIcon + '</span> ' + badgeLabel +
+      '</span>';
+  }
+
+  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual) {
+    if (!ctx) return '';
+    // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
+    // draft weather is available, surface an amber "weather unavailable"
+    // banner instead of a misleading nominal-conditions copy.
+    if (!hasWeather) {
+      var demoNkAttr = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+          demoNkAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+        } else {
+          var PKA3 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+          if (PKA3 && typeof PKA3.getBadgeClickHandler === 'function') {
+            demoNkAttr = ' onclick="' + String(PKA3.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+          }
+        }
+      } catch (_) {}
+      return '<div class="gp-wx-ctx gp-wx-ctx--nw"' + demoNkAttr + '>' +
+        '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
+        '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; The Detailed Forecast plugin is disabled or your API key is missing. ' +
+        '<span class="gp-txt-missing">No auto-flags or weather-driven pins are applied.</span></div>' +
+        '<span class="gp-wx-demo-link" aria-hidden="true">&#128273; ADD API KEY &rarr;</span>' +
+        '</div>';
+    }
+    var tempLow = ctx.tempLow;
+    var tempHigh = ctx.tempHigh;
+    var wxIcon = '🌤️';
+    var ruleDetail = '';
+    var desc = '';
+    if (tempLow != null && tempLow < 0) {
+      wxIcon = '🌡️';
+      ruleDetail = 'overnight warmth & rain protection';
+      desc = 'Min temp <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C triggers sub-zero rules: ';
+    } else if (tempHigh != null && tempHigh > 25) {
+      wxIcon = '☀️';
+      ruleDetail = 'sun protection';
+      desc = 'Max temp <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C triggers heat rules: ';
+    } else if (ctx.rain != null && ctx.rain > 30) {
+      wxIcon = '🌧️';
+      ruleDetail = 'rain protection';
+      desc = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% triggers shell rules: ';
+    } else {
+      wxIcon = '🌤️';
+      desc = 'Conditions nominal · ';
+    }
+
+    // Manual mode recommends nothing (optimizer parity), so the advisory is
+    // weather guidance only — how to dress for the trip's conditions — plus
+    // a shortcut to the auto modes in case the user changes their mind.
+    if (isManual) {
+      var manualTxt;
+      if (tempLow != null && tempLow < 0) {
+        manualTxt = 'It will be <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C overnight — pack warm layers, gloves and a beanie for the cold.';
+      } else if (tempHigh != null && tempHigh > 25) {
+        manualTxt = 'It will be <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C — pack light layers and sun protection for the heat.';
+      } else if (ctx.rain != null && ctx.rain > 30) {
+        manualTxt = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% — pack rain &amp; shell protection for wet weather.';
+      } else {
+        manualTxt = 'Conditions nominal — pack your usual kit for this trip&#8217;s weather.';
+      }
+      return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
+        '<span class="gp-wx-ico">' + wxIcon + '</span>' +
+        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + manualTxt +
+        '<div class="gp-wx-manual-cta">Prefer auto-packing? ' +
+          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
+          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
+        '</div></div></div>';
+    }
+
+    var notOwned = 0, inCloset = 0;
+    for (var mi2 = 0; mi2 < (missingItems || []).length; mi2++) {
+      if (missingItems[mi2] && missingItems[mi2]._closetMatch) inCloset++;
+      else notOwned++;
+    }
+    var missingCount = notOwned + inCloset;
+    var parts = [];
+    if (notOwned > 0) parts.push('<span class="gp-txt-missing">' + notOwned + ' required ' + (notOwned === 1 ? 'item' : 'items') + ' not in closet</span>');
+    if (inCloset > 0) parts.push('<span class="gp-txt-incloset">' + inCloset + ' in closet — pack</span>');
+    if (mustCount > 0) parts.push('<span class="gp-txt-must">' + mustCount + ' items flagged required</span>');
+    if (autoCount > 0) parts.push('<span class="gp-txt-auto">' + autoCount + ' recommended</span>');
+
+    var summaryTxt = parts.join(' · ') || 'all gear ready';
+    if (ruleDetail) {
+      summaryTxt += ' for ' + ruleDetail;
+    }
+
+    return '<div class="gp-wx-ctx">' +
+      '<span class="gp-wx-ico">' + wxIcon + '</span>' +
+      '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + desc + summaryTxt + '</div>' +
+      '</div>';
+  }
+
+  // Quick packed-items summary (user request): a card-scoped modal listing
+  // every packed item by category with its weight + worn/carry role, plus
+  // in-bag / worn / consumed / total metrics — mirrors the Gear Optimizer's
+  // simulator "Pack Summary" modal (reused affordance, pack-native data).
+  // Ghost-packed items are already in the item list (packed:true), so they
+  // count here like any other packed row.
+  function _getOwnedClosetItems() {
+    var closet = [];
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length > 0) closet = all.slice();
+      }
+    } catch (_) {}
+    if (!closet.length) {
+      try {
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (raw) closet = JSON.parse(raw);
+      } catch (_) {}
+    }
+    return closet;
+  }
+
+  function _getAllClosetItems() {
+    return _getOwnedClosetItems();
+  }
+
+
+export { _esc, _safeUrl, _tagChips, _fmtWt, _detailPopover, _readDraft, _readConfirmState, _persistConfirm, _writeChecklist, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _getGearItems, _getGhostPacked, _setGhostPacked, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, TYPICAL_LAYER_WEIGHTS, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcHexToRgba, _fcTempBand, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems };

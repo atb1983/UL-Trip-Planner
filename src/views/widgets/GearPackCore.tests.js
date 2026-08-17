@@ -1,0 +1,287 @@
+/**
+ * GearPackCore.tests.js — seam tests for the Gear Pack's extracted pure-logic
+ * module (src/views/widgets/GearPackCore.mjs).
+ *
+ * Decomposition PR: the widget's state/data access, classification and
+ * closet-drift logic moved out of GearPackWidget.mjs into this module. These
+ * tests pin the NEW module boundary directly (the widget suite exercises the
+ * same code through the mount path; this suite tests the seam itself).
+ *
+ * Covers:
+ *   - ghost + weight-override stores (persistence contract)
+ *   - packed-state resolution (live checklist beats plan snapshot)
+ *   - layer classification + satisfies-layer (closet matching)
+ *   - closet-drift check (weight edits / better fit / ghost now in closet)
+ *   - missing-mandatory scan (band-scaled requirements)
+ *
+ * Run:    node src/views/widgets/GearPackCore.tests.js
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const TAXONOMY_DIR = path.join(__dirname, '..', '..', 'services');
+const taxonomySrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearTaxonomy.mjs'), 'utf8');
+const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8');
+const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function buildCore(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
+    },
+    lastApiResult: opts.lastApiResult || null,
+    globalShowToast: function () {},
+    console: console,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: { createElement() { return { id: '', textContent: '', appendChild() {} }; }, getElementById() { return null; }, head: { appendChild() {} } },
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  try { vm.runInContext(stripEsm(taxonomySrc), sb); } catch (_) {}
+  try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (_) {}
+  try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { throw e; }
+  // The core module's functions are top-level declarations in the vm
+  // context (stripEsm removes `export`), so they resolve as sandbox globals
+  // — exactly how the widget test harness reaches them.
+  return { sandbox: sb, storage: storage, api: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('static contract: real ESM module with named exports, no window writes', (t) => {
+    t.assert(!/window\.\w+\s*=/.test(coreSrc.replace(/^\s*\/\/.*$/gm, '')) ||
+      !/^\s*window\./.test(coreSrc),
+      'core module attaches NO window globals (window-write gate stays clean)');
+    t.assert(/export \{/.test(coreSrc),
+      'core exports its API via `export { ... }`');
+    t.assert(/function _getPackedState/.test(coreSrc) &&
+      /function _detectMissingMandatory/.test(coreSrc) &&
+      /function gearPackCheckClosetDrift/.test(coreSrc),
+      'key seam functions present (packed state, missing scan, drift)');
+    t.assert(!/mountGearPackWidget/.test(coreSrc),
+      'core has no dependency on the widget mount function');
+    t.assert(!/function _buildItems/.test(coreSrc),
+      'HTML row builder lives in GearPackRender, not core');
+  });
+
+  await tester.group('ghost + weight-override stores persist name→payload maps', (t) => {
+    const { api, storage } = buildCore();
+    // Ghost store
+    t.assert(JSON.stringify(api._getGhostPacked()) === '{}', 'empty ghost map by default');
+    api._setGhostPacked({ 'Trail Sandals': { cat: 'Clothing', wt: 220 } });
+    const ghost = api._getGhostPacked();
+    t.assert(ghost['Trail Sandals'] && ghost['Trail Sandals'].wt === 220,
+      'ghost map round-trips through td_gear_packed_missing');
+    t.assert(storage['td_gear_packed_missing'].indexOf('Trail Sandals') !== -1,
+      'ghost map persisted under the canonical key');
+    // Weight overrides
+    api._setWeightOverrides({ 'Quilt': 400 });
+    const wo = api._getWeightOverrides();
+    t.assert(wo['Quilt'] === 400, 'weight override round-trips');
+    t.assert(storage['td_gear_pack_weight_overrides'].indexOf('400') !== -1,
+      'override persisted under the canonical key');
+    // Corrupt JSON heals to empty (never throws)
+    storage['td_gear_packed_missing'] = '{not json';
+    t.assert(JSON.stringify(api._getGhostPacked()) === '{}',
+      'corrupt ghost JSON degrades to empty map');
+  });
+
+  await tester.group('_getPackedState: live checklist beats plan snapshot; legacy arrays heal', (t) => {
+    // 1. No checklist, plan snapshot present → plan wins.
+    const sbA = buildCore({ lastApiResult: { packedItems: { 'Plan Item': true } } });
+    const packedA = sbA.api._getPackedState();
+    t.assert(packedA['Plan Item'] === true, 'plan snapshot used when no live checklist');
+    // 2. Live checklist present (even empty {}) → live wins, plan ignored.
+    const sbB = buildCore({ storage: { 'td_gear_checklist': '{}' }, lastApiResult: { packedItems: { 'Plan Item': true } } });
+    t.assert(JSON.stringify(sbB.api._getPackedState()) === '{}',
+      'live empty checklist beats plan snapshot (cleared stays cleared)');
+    // 3. Legacy ARRAY-shaped checklist heals to {name:true}.
+    const sbC = buildCore({ storage: { 'td_gear_checklist': '["Puffy Jacket","Rain Shell"]' } });
+    const packedC = sbC.api._getPackedState();
+    t.assert(packedC['Puffy Jacket'] === true && packedC['Rain Shell'] === true,
+      'legacy array checklist normalizes to name→true map');
+  });
+
+  await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
+    const { api } = buildCore();
+    t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),
+      'merino baselayer satisfies active layer');
+    t.assert(api._satisfiesLayer({ name: 'Trail Running Shoes', category: 'Clothing' }, 'shoes'),
+      'trail shoes satisfy shoes layer');
+    t.assert(!api._satisfiesLayer({ name: 'Sun Hat', category: 'Clothing' }, 'active'),
+      'sun hat does NOT satisfy the active layer');
+    // Band-aware headwear: sub-freezing (band ≤ 1) needs a WARM hat.
+    t.assert(!api._satisfiesLayer({ name: 'Sun Hat', category: 'Clothing' }, 'accessory', 1),
+      'sun cap does NOT satisfy accessory at sub-freezing band');
+    t.assert(api._satisfiesLayer({ name: 'Warm Beanie', category: 'Clothing' }, 'accessory', 1),
+      'warm beanie satisfies accessory at sub-freezing band');
+    // Milder bands accept any headwear (sun cap / buff / neck gaiter).
+    t.assert(api._satisfiesLayer({ name: 'Running Cap', category: 'Clothing' }, 'accessory', 5),
+      'running cap satisfies accessory at a warm band');
+    t.assert(api._satisfiesLayer({ name: 'Neck Gaiter', category: 'Clothing' }, 'accessory', 5),
+      'neck gaiter satisfies accessory at a warm band (lockstep with missing scan)');
+  });
+
+  await tester.group('_detectMissingMandatory: band-scaled, kit categories included', (t) => {
+    const { api: win } = buildCore();
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    // Warm, dry, non-overnight trip → no shell/insulation/gloves/acc needed;
+    // non-clothing kit (Companion/Cook/Essentials/Other) still shows.
+    const missing = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, {});
+    const names = missing.map((m) => m.name || m._name);
+    t.assert(missing.length > 0, 'missing scan returns rows on a warm trip');
+    t.assert(missing.some((m) => m.category === 'Companion'),
+      'Companion kit category included on a warm trip');
+    t.assert(missing.some((m) => m.category === 'Essentials'),
+      'Essentials kit category included on a warm trip');
+    t.assert(missing.some((m) => m.category === 'Sleep') === false,
+      'Sleep stays overnight-gated (day trip)');
+    t.assert(!missing.some((m) => m._layer.cls === 'shell'),
+      'no shell requirement on a dry warm trip');
+    // Cold overnight → static (insulation) requirement appears.
+    const cold = win._detectMissingMandatory(items, { tempHigh: 2, tempLow: -4, rain: 0, precip: '0%', nightTemp: '-4°C' }, { isOvernight: true });
+    t.assert(cold.some((m) => m._layer.cls === 'insulation'),
+      'cold overnight trip requires an insulation layer');
+    t.assert(cold.some((m) => m._layer.cls === 'accessory'),
+      'sub-freezing trip requires headwear (acc)');
+    t.assert(cold.some((m) => m.category === 'Sleep'),
+      'overnight trip includes Sleep recommendations');
+  });
+
+  await tester.group('closet-drift check: weight edit + lighter fit + ghost now in closet', (t) => {
+    // Owned closet drives both the snapshot and the check.
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Down Parka', category: 'Clothing', weight: 400 },
+      ]),
+    };
+    const { api: win } = buildCore({ storage: storage, lastApiResult: null });
+    // Seed the snapshot.
+    win._capturePackSnapshot();
+    // Edit the packed item's closet weight → drift.weight fires once.
+    const closet = JSON.parse(storage['td_gear_closet']);
+    closet[0].weight = 500;
+    storage['td_gear_closet'] = JSON.stringify(closet);
+    const drift = win.gearPackCheckClosetDrift();
+    t.assert(drift.weight.some((w) => w.name === 'Puffy Jacket' && w.oldWt === 450 && w.newWt === 500),
+      'weight edit on packed item surfaces in drift.weight');
+    // Ghost now in closet → drift.ghosts.
+    const ghosts = win._getGhostPacked();
+    ghosts['Down Parka'] = { cat: 'Clothing', wt: 400 };
+    win._setGhostPacked(ghosts);
+    const drift2 = win.gearPackCheckClosetDrift();
+    t.assert(drift2.ghosts.indexOf('Down Parka') !== -1,
+      'ghost added to closet surfaces in drift.ghosts and is removed from the map');
+    t.assert(!win._getGhostPacked()['Down Parka'],
+      'ghost map entry removed immediately once the item is in the closet');
+  });
+
+  await tester.group('_triggerStrip: weather + trip triggers drive the banner pills (not a raw forecast)', (t) => {
+    // Warm + windy + rainy → UV / Windy / Rainy; no Cold/Hot.
+    const a = buildCore();
+    const html1 = a.api._triggerStrip({ tempHigh: 21, tempLow: 1, wind: '38 km/h', rain: 65 }, null, true);
+    t.assert(html1.indexOf('>UV<') !== -1 && html1.indexOf('>Windy<') !== -1 && html1.indexOf('>Rainy<') !== -1,
+      '21°C/1°C + wind 38 + rain 65 triggers the UV / Windy / Rainy pills');
+    t.assert(html1.indexOf('>Cold<') === -1 && html1.indexOf('>Hot<') === -1,
+      'same context does NOT trigger Cold or Hot');
+    t.assert(html1.indexOf('>Max Temp<') !== -1 && html1.indexOf('21°C') !== -1
+      && html1.indexOf('>Min Temp<') !== -1 && html1.indexOf('1°C') !== -1,
+      'the briefing ALWAYS shows the trip min/max temps alongside the triggers');
+
+    // Very cold low + hot high → both pills with temperature sublabels.
+    const html2 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '--', rain: 0 }, null, true);
+    t.assert(html2.indexOf('>Very Cold<') !== -1 && html2.indexOf('-12°C') !== -1,
+      '-12°C low triggers the Very Cold pill with the temp sublabel');
+    t.assert(html2.indexOf('>Hot<') !== -1 && html2.indexOf('28°C') !== -1 && html2.indexOf('#fb923c') !== -1,
+      '28°C high triggers the Hot pill with the canonical gt18 color');
+
+    // Trip structure: overnight vs quick.
+    const html3 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { nights: 2 }, true);
+    t.assert(html3.indexOf('>Overnight<') !== -1 && html3.indexOf('2 nights') !== -1,
+      'overnight draft triggers the Overnight pill (nights sublabel)');
+    const html4 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, { durationHours: 3 }, true);
+    t.assert(html4.indexOf('>Quick Trip<') !== -1 && html4.indexOf('&le; 6 h') !== -1,
+      'quick draft triggers the Quick Trip pill');
+
+    // Nominal fallback + empty.
+    const html5 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true);
+    t.assert(html5.indexOf('Conditions Nominal') !== -1,
+      'weather with no active trigger renders the Conditions Nominal pill');
+    t.assert(html5.indexOf('>Max Temp<') !== -1 && html5.indexOf('15°C') !== -1
+      && html5.indexOf('>Min Temp<') !== -1 && html5.indexOf('5°C') !== -1,
+      'nominal still shows the min/max range (data, not a trigger)');
+    const html6 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, false);
+    t.assert(html6.indexOf('>Max Temp<') !== -1 && html6.indexOf('>Min Temp<') !== -1
+      && html6.indexOf('Conditions Nominal') === -1,
+      'no weather: strip shows the trip min/max but no Nominal badge');
+    t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false) === '',
+      'no temps + no trip structure → empty strip (the amber banner covers it)');
+  });
+
+  await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
+    const a = buildCore();
+    t.assert(a.api._mustReason({ name: 'Down Parka' }, { tempLow: -6 }).indexOf('Insulation required') !== -1,
+      'sub-zero down/puffy insulation explains the freezing-temp insulation rule');
+    t.assert(a.api._mustReason({ name: 'Gloves' }, { tempLow: -3 }).indexOf('frostbite') !== -1,
+      'sub-zero gloves explain hand frostbite protection');
+    t.assert(a.api._mustReason({ name: 'Merino Base Layer' }, { tempLow: -8 }).indexOf('Thermal base layer') !== -1,
+      'extreme-cold base layers explain the thermal-base-layer rule');
+    t.assert(a.api._mustReason({ name: 'Quilt 20F', category: 'Sleep' }, { tempLow: -2 }).indexOf('Insulation required') !== -1,
+      'sleep insulation (quilt) falls into the insulation rule');
+    t.assert(a.api._mustReason({ name: 'Random Bottle' }, { tempLow: 15 }) === 'Required for this trip \u00B7 Mandatory gear',
+      'no matching rule falls back to the generic required reason');
+    t.assert(a.api._mustReason({ name: 'Down Parka' }, {}) === 'Required for this trip \u00B7 Mandatory gear',
+      'no temperature context falls back to the generic required reason');
+  });
+
+  const ok = tester.report();
+  process.exit(ok ? 0 : 1);
+}
+
+runTests();

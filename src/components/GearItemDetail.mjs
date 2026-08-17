@@ -61,17 +61,27 @@
       ? '<a class="dh-link" href="' + _esc(url) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>'
       : '';
     var tags = o.tagsHtml || '';
+    var temp = o.tempHtml || '';
     var meta = o.metaHtml || '';
     var full = o.fullHtml || '';
     var actions = o.actionsHtml || '';
+    // Tier badges live in their own row BELOW the photo (user request) — the
+    // title keeps just the name, and the badges sit directly under the item
+    // thumbnail instead of crowding the header next to it.
+    var badges = badge ? '<div class="dh-badges">' + badge + '</div>' : '';
     var html =
       '<div class="dh-head">' +
-        '<div class="dt">' + name + ' ' + badge + '</div>' +
+        '<div class="dt">' + name + '</div>' +
         close +
       '</div>' +
       (photo ? '<div class="dh-photo" aria-hidden="true">' + photo + '</div>' : '') +
+      badges +
       link +
       (tags ? '<div class="dh-tags">' + tags + '</div>' : '') +
+      // Temperature range chip (user request: "item details, show the
+      // temperature range for that item") — its own row under the tags so
+      // the canonical gradient strip + label read at a glance.
+      (temp ? '<div class="dh-temp">' + temp + '</div>' : '') +
       (meta ? '<div class="dh-meta dm gp-dp-meta">' + meta + '</div>' : '') +
       full +
       (actions ? '<div class="dla gp-dp-actions">' + actions + '</div>' : '');
@@ -88,14 +98,32 @@
       '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px; } ' +
       '.gid-pop .dt { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); line-height:1.3; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
+      // Tier badges row below the photo (user request): wraps so MUST + NOT
+      // IN CLOSET + any stay on one line when they fit.
+      '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; } ' +
       '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
       '.gid-pop .dh-photo { width:100%; height:75px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--text-tertiary,#64748b); } ' +
       '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
       '.gid-pop .dh-link:hover { text-decoration:underline; } ' +
       '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; } ' +
       '.gid-pop .dh-tag { font-size:7.5px; font-weight:800; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); color:var(--text-secondary,#94a3b8); } ' +
+      // Temperature range chip — the strip uses the canonical GearKit
+      // gradient (the same palette as the matrix chips), label right of it.
+      '.gid-pop .dh-temp { display:flex; align-items:center; gap:4px; margin-bottom:6px; } ' +
+      '.gid-pop .dh-temp .dh-temp-bar { width:34px; height:5px; border-radius:99px; flex-shrink:0; } ' +
+      '.gid-pop .dh-temp .dh-temp-lbl { font-size:8.5px; font-weight:800; color:var(--text-secondary,#cbd5e1); letter-spacing:0.2px; } ' +
       '.gid-pop .dm { font-size:10px; color:var(--text-secondary,#94a3b8); line-height:1.5; margin-bottom:6px; } ' +
       '.gid-pop .dm strong { color:#f8fafc; font-family:Outfit,sans-serif; } ' +
+      // Category + subcategory rows carry their own inline colors (canonical
+      // category hue + the layer strip hue), so the popover reads like the
+      // pack rows instead of plain gray text (user: item details lacked
+      // icons / color grading).
+      '.gid-pop .dh-cat { font-size:9px; font-weight:800; letter-spacing:0.2px; } ' +
+      '.gid-pop .dh-sub { font-weight:700; } ' +
+      // MUST reason line (user: "if an item is a must we need to add to the
+      // item details the reason") — soft red so it reads as essential but
+      // stays quieter than the ⚠ MUST badge itself.
+      '.gid-pop .dh-reason { display:block; margin-top:5px; font-size:9.5px; font-weight:700; line-height:1.4; color:#fca5a5; } ' +
       '.gid-pop .dh-detail-btn { width:100%; padding:7px 10px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; margin-top:6px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; } ' +
       '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.20); border-color:rgba(96,165,250,0.40); } ' +
       '.gid-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
@@ -111,8 +139,10 @@
       '.gid-pop .dla .pack { background:rgba(16,185,129,0.12); color:#34d399; } ' +
       '.gid-pop .dla .pack:hover { filter:brightness(1.3); background:rgba(16,185,129,0.22); } ' +
       // Unified tier badges (user request): MUST red, rec yellow, NOT IN
-      // CLOSET purple, any-temp blue, cold-relevant cyan. Same classes in
-      // the pack rows, the pack popover and the optimizer popover.
+      // CLOSET purple, any-temp blue. Same classes in the pack rows, the
+      // pack popover and the optimizer popover. (The ❄️ cold-relevant badge
+      // was retired — user: "we don't use it"; cold relevance reads from the
+      // chip temp-bar gradient.)
       '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
       '.gp-badge[title] { cursor:help; } ' +
       // Badge palette comes from the canonical tokens (_tokens.css
@@ -122,7 +152,6 @@
       '.gp-badge-rec { background:var(--badge-rec-bg, rgba(245,158,11,0.12)); color:var(--badge-rec-color, #fbbf24); border:1px solid var(--badge-rec-border, rgba(245,158,11,0.25)); } ' +
       '.gp-badge-missing { background:var(--badge-missing-bg, rgba(168,85,247,0.15)); color:var(--badge-missing-color, #c4b5fd); border:1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); } ' +
       '.gp-badge-any { background:var(--badge-any-bg, rgba(96,165,250,0.12)); color:var(--badge-any-color, #93c5fd); border:1px solid var(--badge-any-border, rgba(96,165,250,0.35)); } ' +
-      '.gp-badge-cold { background:var(--badge-cold-bg, rgba(34,211,238,0.12)); color:var(--badge-cold-color, #67e8f9); border:1px solid var(--badge-cold-border, rgba(34,211,238,0.35)); } ' +
       '';
   }
 
