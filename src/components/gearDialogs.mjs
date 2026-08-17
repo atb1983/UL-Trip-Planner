@@ -17,79 +17,6 @@
  */
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 1. globalOpenSwapDialog — open the "Swap Item" dialog in the Logic Tuner
-// ═══════════════════════════════════════════════════════════════════════════
-export function globalOpenSwapDialog(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
-  if (event) event.stopPropagation();
-  // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
-  // Widened to top window so the modal-opener surfaces even when called
-  // from a doubly-nested iframe where the immediate parent's tuner is undefined.
-  let tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-    ? window.parent.openLogicTunerModal
-    : window.openLogicTunerModal;
-  if (!tunerFn) {
-    try {
-      if (window.top && typeof window.top.openLogicTunerModal === 'function') {
-        tunerFn = window.top.openLogicTunerModal;
-      }
-    } catch (_) {}
-  }
-  if (tunerFn) {
-    const range = (fullRuleObject && (fullRuleObject.temp || fullRuleObject.minTemp || fullRuleObject.tempText)) || "";
-    tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
-  } else {
-    if (window.globalShowToast) {
-      window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
-    }
-    // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
-    globalThis._Logger?.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 2. globalAddGearItemToCellPrompt — open the "Add Item" prompt for a cell
-// ═══════════════════════════════════════════════════════════════════════════
-export function globalAddGearItemToCellPrompt(key, layerKey, isSleep, fullRuleObject, event) {
-  if (fullRuleObject && typeof fullRuleObject.preventDefault === 'function') {
-    event = fullRuleObject;
-    fullRuleObject = null;
-  }
-  if (event) event.stopPropagation();
-
-  if (!fullRuleObject) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-    const row = doc.getElementById(`logic-row-${key}`) || doc.getElementById(`sleep-logic-row-${key}`);
-    if (row) {
-      fullRuleObject = {
-        key: key,
-        activity: row.getAttribute('data-activity') || '',
-        temp: row.getAttribute('data-temp') || '',
-        loadout: row.getAttribute('data-loadout') || ''
-      };
-    }
-  }
-
-  // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
-  const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-    ? window.parent.openLogicTunerModal
-    : window.openLogicTunerModal;
-  if (tunerFn) {
-    const range = (fullRuleObject && (fullRuleObject.temp || fullRuleObject.minTemp || fullRuleObject.tempText)) || "";
-    const activity = (fullRuleObject && (fullRuleObject.activity || fullRuleObject.activityText)) || "";
-    tunerFn(key, layerKey, "", fullRuleObject || {}, range, isSleep ? 'sleep' : 'clothing', activity, true);
-  } else {
-    if (window.globalShowToast) {
-      window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
-    }
-    globalThis._Logger?.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // 3. globalDeleteGearItemFromRule — remove a gear item from a rule cell
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
@@ -158,11 +85,13 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
   const updatedStr = updatedItems.length > 0 ? updatedItems.join(' + ') : '-';
   const cellIsModified = (updatedStr !== defaultVal);
 
+  // The legacy Logic Tuner modal is retired — rule cells are display-only
+  // (item name + per-item ✕ delete). No click-to-swap / ➕ add affordance
+  // (they only opened the tuner modal).
   let parts;
-  const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:var(--success,#10b981); font-weight:bold; flex-shrink:0;">➕</span>`;
 
   if (updatedItems.length === 0) {
-    parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '-', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:var(--accent,#06b6d4); cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
+    parts = `<span class="tuneable-gear-item" style="display:inline-block;">-</span>`;
   } else {
     parts = updatedItems.map(t => {
       const originalEl = Array.from(firstCell.querySelectorAll('.tuneable-gear-item')).find(el => getItemText(el).toLowerCase() === t.toLowerCase());
@@ -180,7 +109,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
       }
       const name = t.trim();
       const cleanNameText = name.replace(/'/g, "\\'");
-      return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanNameText}', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:var(--accent,#06b6d4); cursor:pointer; display:inline-block;" title="Click to swap item">` +
+      return `<span class="tuneable-gear-item" style="display:inline-block;">` +
         `${icon} ${name}` +
         `<span class="gear-action-icons">` +
         `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanNameText}', event)" role="button" tabindex="0" aria-label="Remove item" title="Remove item">&times;</span>` +
@@ -191,7 +120,6 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
 
   const cellHtml = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
     `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
-    `${plusBtn}` +
     `</div>`;
 
   // Apply the innerHTML update and modifications to ALL matching rows in the DOM
@@ -739,8 +667,8 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
 // Bridge: set on window for onclick handlers
 // ═══════════════════════════════════════════════════════════════════════════
 if (typeof window !== 'undefined') {
-  window.globalOpenSwapDialog = globalOpenSwapDialog;
-  window.globalAddGearItemToCellPrompt = globalAddGearItemToCellPrompt;
+  // globalOpenSwapDialog / globalAddGearItemToCellPrompt removed — they only
+  // opened the retired Logic Tuner modal (legacy "Tune Gear Suggestion").
   window.globalDeleteGearItemFromRule = globalDeleteGearItemFromRule;
   window.globalAddNewLogicRulePrompt = globalAddNewLogicRulePrompt;
   window.globalShowRowPreview = globalShowRowPreview;

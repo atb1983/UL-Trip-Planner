@@ -102,11 +102,6 @@
       "classicScripts": 1,
       "esmIncludes": 0
     },
-    "src/components/logicTuner/logicTunerModal.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
     "src/components/LunarForecastPanel.html": {
       "gasIncludes": 0,
       "classicScripts": 1,

@@ -1793,9 +1793,44 @@
       var items = _readItems();
       var item = items[idx];
       var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
-      if (item && slotEl) {
+      if (!item) return;
+      if (slotEl) {
         _openEditForm(item, idx, slotEl);
+        return;
       }
+      // No closet mount — the detail subpanel was opened from another
+      // surface (e.g. the Gear Optimizer's Full Details). Open the SAME
+      // edit modal directly; on save, notify gear listeners so any open
+      // surface (closet/optimizer/pack) refreshes.
+      if (typeof window.globalShowEditGearModal === 'function') {
+        window.globalShowEditGearModal(item, function () {
+          _notifyGearChanged();
+        });
+      }
+    };
+
+    // Optimizer 'Full Details' seam: opens the SAME read-only item-detail
+    // subpanel the Gear Closet uses (right inspector), from any surface that
+    // holds a closet item. The item is re-matched by id/name against the
+    // closet list so the detail's actions (edit/delete/… via data-gc-idx)
+    // keep working. Returns true when the subpanel opened, false otherwise
+    // so the caller can fall back.
+    window.globalOpenGearItemDetail = function (item) {
+      if (!item) return false;
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      if (!insp || typeof insp.openSubPanel !== 'function') return false;
+      var items = _readItems();
+      var name = String(item.name || item.item || item.displayName || '').trim().toLowerCase();
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var sameId = item.id != null && it.id != null && String(item.id) === String(it.id);
+        var itName = String(it.name || it.item || it.displayName || '').trim().toLowerCase();
+        if (sameId || (name && itName === name)) {
+          _openDetailPanel(it, i);
+          return true;
+        }
+      }
+      return false;
     };
 
     window.globalDeleteGearItemFromDetail = function (idx) {

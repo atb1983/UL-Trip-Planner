@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-17T08:26:08.752Z
+  Generated: 2026-08-17T13:15:33.868Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -6135,315 +6135,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   text-transform: uppercase;
 }
 
-/* ==========================================================================
-   LOGIC TUNER MODAL (Swap / Add Item / New Rule)
-   ========================================================================== */
-
-/* -- Panel ---------------------------------------------------------------- */
-.ltm-panel,
-#smc-logic-tuner .ltm-panel {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important; /* pre-color-mix fallback */
-  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  border-radius: 16px !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
-  overflow: hidden;
-}
-
-/* -- Header --------------------------------------------------------------- */
-.ltm-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ltm-title {
-  font-family: 'Sora', 'Outfit', sans-serif;
-  font-weight: 850;
-  font-size: 15px;
-  color: var(--text-primary);
-}
-
-.ltm-subtitle {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-.ltm-layer-pill {
-  display: inline-block;
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 99px;
-  background: rgba(6, 182, 212, 0.15);
-  color: var(--accent);
-  letter-spacing: 0.5px;
-}
-
-/* -- Close / fullscreen buttons ------------------------------------------- */
-.ltm-close-btn,
-.ltm-fullscreen-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.12s ease;
-}
-
-.ltm-close-btn:focus-visible,
-.ltm-fullscreen-btn:focus-visible {
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 2px;
-}
-
-.ltm-close-btn:hover,
-.ltm-fullscreen-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-primary);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-/* -- Body ----------------------------------------------------------------- */
-.ltm-body {
-  padding: 16px 20px;
-}
-
-/* -- Compare blocks (Current vs New) -------------------------------------- */
-.ltm-compare-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.ltm-compare-block {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 14px;
-  text-align: center;
-  min-height: 80px;
-}
-
-.ltm-compare-current {
-  border-color: rgba(255, 255, 255, 0.06);
-  opacity: 0.85;
-}
-
-.ltm-compare-new {
-  border-color: rgba(6, 182, 212, 0.25);
-  background: rgba(6, 182, 212, 0.06);
-}
-
-.ltm-compare-label {
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--text-tertiary);
-  margin-bottom: 6px;
-}
-
-.ltm-compare-value {
-  font-family: 'Sora', 'Outfit', sans-serif;
-  font-weight: 850;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-
-.ltm-compare-value-new {
-  color: var(--accent);
-}
-
-.ltm-compare-arrow {
-  font-size: 20px;
-  color: var(--accent);
-  font-weight: 800;
-}
-
-/* -- Search wrap ---------------------------------------------------------- */
-.ltm-search-wrap {
-  position: relative;
-  margin-bottom: 10px;
-}
-
-.ltm-search-input {
-  width: 100%;
-  padding: 10px 36px 10px 36px !important;
-  background: rgba(0, 0, 0, 0.30) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  border-radius: 10px !important;
-  color: var(--text-primary) !important;
-  font-family: inherit !important;
-  font-size: 12px !important;
-  outline: none !important;
-  margin-top: 0 !important;
-}
-
-.ltm-search-input:focus {
-  border-color: var(--accent) !important;
-  background: rgba(6, 182, 212, 0.06) !important;
-}
-
-.ltm-search-input:focus-visible {
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 2px;
-}
-
-.ltm-search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
-  pointer-events: none;
-}
-
-.ltm-search-clear {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 14px;
-  padding: 4px;
-}
-
-/* -- Magic / best button -------------------------------------------------- */
-.ltm-magic-btn {
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.15)) !important;
-  border: 1px solid rgba(6, 182, 212, 0.35) !important;
-  color: var(--accent) !important;
-  font-weight: 800 !important;
-  font-size: 16px !important;
-  padding: 0 !important;
-  width: 38px !important;
-  height: 38px !important;
-  border-radius: 10px !important;
-  cursor: pointer !important;
-  transition: all 0.12s ease !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex-shrink: 0 !important;
-  margin: 0 !important;
-  box-sizing: border-box !important;
-}
-
-.ltm-magic-btn:focus-visible {
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 2px;
-}
-
-.ltm-magic-btn:hover {
-  background: rgba(6, 182, 212, 0.28) !important;
-  border-color: rgba(6, 182, 212, 0.5) !important;
-  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.25) !important;
-  transform: translateY(-1px) !important;
-}
-
-/* -- Alternatives list ---------------------------------------------------- */
-.ltm-list-wrap {
-  max-height: 240px;
-  overflow-y: auto;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.15);
-}
-
-.ltm-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.ltm-list-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  cursor: pointer;
-  transition: background 0.12s ease;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-  font-size: 12px;
-  color: var(--text-primary);
-}
-
-.ltm-list-item:focus-visible {
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 2px;
-}
-
-.ltm-list-item:hover {
-  background: rgba(6, 182, 212, 0.08);
-}
-
-.ltm-list-item .ltm-item-weight {
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-left: auto;
-}
-
-/* -- Footer --------------------------------------------------------------- */
-.ltm-footer {
-  padding: 12px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ltm-btn {
-  padding: 8px 18px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.12s ease;
-  border: none;
-  font-family: inherit;
-  width: auto;
-  margin-top: 0;
-}
-
-.ltm-btn-save {
-  background: linear-gradient(135deg, #06b6d4, #0891b2);
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3);
-}
-
-.ltm-btn-save:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
-}
-
-.ltm-btn-cancel {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-secondary);
-}
-
-.ltm-btn-cancel:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-}
+/* The .ltm-* / #smc-logic-tuner block (Logic Tuner modal styles) was removed
+   together with the retired logicTunerModal.html (legacy "Tune Gear
+   Suggestion"). Swap flows use the Gear Optimizer/Pack dialogs. */
 
 /* ==========================================================================
    IMPORT DIALOG (Gear Library Import Modal)
@@ -6550,8 +6244,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    GENERAL BUTTON RESETS (within gear views)
    ========================================================================== */
 #all-gear-manager-root button,
-#logic-manager-root button,
-.ltm-panel button {
+#logic-manager-root button {
   font-family: 'Inter', sans-serif;
   font-weight: 700;
   font-size: 11px;
@@ -6561,8 +6254,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 #all-gear-manager-root button.primary,
-#logic-manager-root button.primary,
-.ltm-panel button.primary {
+#logic-manager-root button.primary {
   background: linear-gradient(135deg, #06b6d4, #0891b2);
   color: #fff;
   border: none;
@@ -6616,13 +6308,10 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   .logic-row,
   .agm-gear-row,
   .tuneable-gear-item,
-  .ltm-list-item,
   .glm-tab-btn,
   .agm-unit-btn,
   #all-gear-manager-root button,
-  #logic-manager-root button,
-  .ltm-magic-btn,
-  .ltm-btn {
+  #logic-manager-root button {
     transition: none !important;
   }
 }

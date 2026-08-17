@@ -178,30 +178,6 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
     });
   }
 
-  function openLogicTuner(event, element) {
-    event.stopPropagation();
-    const logicKey = element.getAttribute('data-logic-key');
-    const logicType = element.getAttribute('data-logic-type');
-    const logicSection = element.getAttribute('data-section'); // Get the section (clothing, sleep, dog)
-    const currentItem = element.querySelector('.strike-label').innerText;
-
-    // Open the new modal for a prettier and more functional experience
-    // Route through parent window so it opens above the Gear Manager dialog/iframe    // Phase 18.3 iframe-aware lookup widened to top window so the
-    // modal-opener surfaces even when called from a doubly-nested
-    // iframe where the immediate parent's tuner is undefined.
-    let tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-      ? window.parent.openLogicTunerModal
-      : window.openLogicTunerModal;
-    if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
-    if (tunerFn) {
-      tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
-    } else {
-      if (window.globalShowToast) window.globalShowToast("Logic Tuner unavailable in this view", "error");
-      console.warn("[LogicTuner] openLogicTunerModal not found");
-    }
-  }
-
-
   /**
    * Loads and displays the full Gear Logic Manager.
    * Typically called from the Settings dialog.
@@ -391,91 +367,15 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
   // spreadsheet-default versions to revert to (changes are applied
   // directly), so the reset action is gone.
 
-  /**
-   * Placeholder for editLogicRule - will open the same modal for editing existing rules.
-   */
-  function editLogicRule(key) {
-    editLogicRuleWithLayer(key, 'active');
-  }
-
-  function editLogicRuleWithLayer(key, layerKey, isSleep) {
-    const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
-
-    // Open the modal immediately in a loading state — no perceived delay
-    const loadingFn = (window !== window.parent && window.parent.openLogicTunerModalLoading) ? window.parent.openLogicTunerModalLoading : window.openLogicTunerModalLoading;
-    if (loadingFn) loadingFn(layerKey);
-
-    const handleRules = rules => {
-      const rule = rules.find(r => r.key === key);
-      if (rule) {
-        let currentClothingObject = {};
-        if (rule.override) {
-          currentClothingObject = rule.override;
-        } else {
-          if (isSleep) {
-            currentClothingObject = {
-              pad: rule.pad || "-",
-              tent: rule.tent || "-",
-              bag: rule.bag || "-",
-              base: rule.base || "-",
-              accessories: rule.accessories || "-",
-              dog: rule.dog || "-"
-            };
-          } else {
-            currentClothingObject = {
-              active: rule.active || "-",
-              static: rule.static || "-",
-              shell: rule.shell || "-",
-              bottom: rule.bottom || "-",
-              socks: rule.socks || "-",
-              shoes: rule.shoes || "-",
-              gloves: rule.gloves || "-",
-              accessories: rule.accessories || "-",
-              dogActive: rule.dog || "-"
-            };
-          }
-        }
-
-        const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
-        // Route through parent window so it opens above the Gear Manager dialog/iframe
-        const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
-        if (tunerFn) {
-          tunerFn(rule.key, layerKey, currentValue, currentClothingObject, rule.temp, isSleep ? 'sleep' : 'clothing', rule.activity);
-        } else {
-          if (window.globalShowToast) window.globalShowToast("Logic Tuner unavailable in this view", "error");
-          console.warn("[LogicTuner] openLogicTunerModal not found");
-        }
-      } else {
-        const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
-        if (closeFn) closeFn();
-        globalShowToast("Rule not found for editing.");
-      }
-    };
-
-    if (isSleep) {
-      window.API.rpc('getSleepLogicData', clientOverrides, currentActivity)
-        .then(handleRules)
-        .catch(err => {
-          const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
-          if (closeFn) closeFn();
-          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
-        });
-    } else {
-      window.API.rpc('getClothingLogicData', clientOverrides)
-        .then(handleRules)
-        .catch(err => {
-          const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
-          if (closeFn) closeFn();
-          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
-        });
-    }
-  }
-  window.editLogicRuleWithLayer = editLogicRuleWithLayer;
+  // editLogicRule / editLogicRuleWithLayer removed — they only opened the
+  // retired Logic Tuner modal (legacy "Tune Gear Suggestion"). Rule-cell
+  // editing in the Gear Logic Manager now routes through the row-preview
+  // overlay (globalEditLogicRule → globalShowRowPreview).
 
   /**
-   * Called by Component_LogicTunerModal after a successful save.
-   * Directly updates the table row DOM to show the override without needing a full reload.
+   * Updates a rule row's cell DOM after a logic-rule change (previously
+   * called by the retired Logic Tuner modal; kept as the shared cell
+   * renderer for rule edits that flow through the row-preview overlay).
    */
   window.globalUpdateRowFromTuner = function (key, layerKey, newValue, isSleep) {
     globalThis._Logger?.info("> [TUNER] globalUpdateRowFromTuner called.", { key, layerKey, newValue, isSleep });
@@ -509,18 +409,18 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
       const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
       const icon = window.globalGetGearIcon ? window.globalGetGearIcon(cleanNew, layerKey) : '👕';
 
+      // The legacy Logic Tuner modal is retired — rule cells are
+      // display-only (item name + per-item ✕ delete). No click-to-swap /
+      // ➕ add affordance (they only opened the tuner modal).
       const cleanItemText = cleanNew.replace(/'/g, "\\'");
-      const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanItemText}', {}, '${rowIsSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
+      const itemSpan = `<span class="tuneable-gear-item" style="display:inline-block;">` +
         `${icon} ${cleanNew}` +
         `<span class="gear-action-icons">` +
         `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanItemText}', event)" title="Remove item">&times;</span>` +
         `</span></span>`;
 
-      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${rowIsSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
-
       cell.innerHTML = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
         `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${itemSpan}</span>` +
-        `${plusBtn}` +
         `</div>`;
 
       // Determine if any column is now overridden

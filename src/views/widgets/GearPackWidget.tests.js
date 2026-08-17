@@ -746,6 +746,9 @@ async function runTests() {
       'missing essentials show the purple NOT IN CLOSET badge');
     t.assert(slot1._innerHTML.indexOf('class="gp-badge gp-badge-missing" title="Required · You need to wear this"') !== -1,
       'NOT IN CLOSET badge carries the reason as tooltip');
+    t.assert(slot1._innerHTML.indexOf('gop-b-miss-ico') !== -1
+      && slot1._innerHTML.indexOf('&#9888; REQUIRED') !== -1,
+      'NOT IN CLOSET badge carries the drawn closet icon; REQUIRED carries ⚠ (icon vocabulary)');
     t.assert(slot1._innerHTML.indexOf('gp-cb-missing') === -1,
       'recommendation rows use the uniform white pack checkbox, not the old status cb');
     t.assert(slot1._innerHTML.indexOf('gp-name-txt') !== -1,
@@ -2326,7 +2329,14 @@ async function runTests() {
     t.assert(/data-gp-delete=/.test(renderSrc), 'row/detail delete buttons carry data-gp-delete (GearPackRender)');
     t.assert(/data-gp-detail=/.test(renderSrc), 'row detail button carries data-gp-detail (GearPackRender)');
     t.assert(/gp-swap-overlay/.test(mjsSrc), 'fast-swap drawer overlay markup exists');
-    t.assert(/gp-picker/.test(mjsSrc) && /data-gp-tbody/.test(mjsSrc), 'swap dialog is the V3 gear picker (compare cards + table)');
+    // The drawer markup + CSS are SHARED (GearSwapDialog.mjs) — the pack
+    // consumes the bridge instead of carrying its own copy (single source of
+    // truth, same as GearItemDetail). The shell ships the V3 gear picker
+    // (compare cards + table); the pack still owns Replace + magic wiring.
+    t.assert(/window\.GearSwapDialog/.test(mjsSrc)
+      && /window\.GearSwapDialog\.shell/.test(mjsSrc)
+      && /window\.GearSwapDialog\.css/.test(mjsSrc),
+      'swap drawer consumed from the SHARED GearSwapDialog bridge (shell + css)');
     t.assert(/data-gp-apply/.test(mjsSrc) && /data-gp-magic/.test(mjsSrc), 'picker has Replace + magic lightest buttons');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
@@ -3083,10 +3093,12 @@ async function runTests() {
     const actsIdx = html.indexOf('gp-dp-actions', popStart);
     const popEnd = html.indexOf('</div>', actsIdx);
     const popRegion = html.slice(popStart, popEnd);
-    t.assert(popRegion.indexOf('<span class="dh-cat" style="color:') !== -1 && popRegion.indexOf('Clothing') !== -1,
-      'popover meta carries the colored category chip (dh-cat)');
-    t.assert(popRegion.indexOf('class="dh-sub" style="color:') !== -1 && popRegion.indexOf('Camp Layer') !== -1,
-      'popover meta carries the layer-colored subcategory (dh-sub)');
+    t.assert(popRegion.indexOf('class="gid-badge gid-badge-cat" style="color:') !== -1 && popRegion.indexOf('Clothing') !== -1,
+      'popover meta carries the colored category badge (gid-badge-cat)');
+    t.assert(popRegion.indexOf('class="gid-badge gid-badge-sub" style="color:') !== -1 && popRegion.indexOf('Camp Layer') !== -1,
+      'popover meta carries the layer-colored subcategory badge (gid-badge-sub)');
+    t.assert(popRegion.indexOf('gid-closet') !== -1 && popRegion.indexOf('In your closet') !== -1,
+      'owned-row popover closes with the green in-your-closet badge');
     t.assert(popRegion.indexOf('class="dh-tags"') === -1,
       'no-tags item renders NO dh-tags row (sub no longer the fallback chip)');
     // The sub appears exactly once INSIDE the popover (the dh-sub line) —
@@ -3124,8 +3136,8 @@ async function runTests() {
     const html3 = slot3._innerHTML;
     t.assert(html3.indexOf('<span class="dh-tag">Recommendation</span><span class="dh-tag">') === -1,
       'recommendation popover no longer appends the sub as a second tag');
-    t.assert(html3.indexOf('class="dh-cat" style="color:') !== -1,
-      'recommendation popover carries the colored category chip too');
+    t.assert(html3.indexOf('class="gid-badge gid-badge-cat" style="color:') !== -1,
+      'recommendation popover carries the colored category badge too');
   });
 
   await tester.group('REQUIRED items explain WHY in the item details (user)', (t) => {
@@ -3487,7 +3499,7 @@ async function runTests() {
       'parent-only token falls back to the layer-label caption');
     const meta = (() => {
       const start = rowOf('adidas t shirt blue').indexOf('gp-dp-meta');
-      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 200);
+      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 500);
     })();
     t.assert(meta.indexOf('Active Layer') !== -1 && meta.indexOf('Clothing · Active Layer') === -1,
       'detail popover meta also carries the subcategory without the category');

@@ -28,6 +28,22 @@
       (document.head || document.documentElement).appendChild(st);
     } catch (_) { /* best-effort */ }
   })();
+  // Shared gear swap drawer styles (GearSwapDialog.mjs) — the SAME drawer
+  // the Gear Pack shows on row swap (user request: "we want class=gp-swap-
+  // overlay gp-swap-overlay--modal instead"). Single source of truth: the
+  // optimizer injects the shared css() once, the pack appends it to its own
+  // style element. Same gid-styles pattern.
+  (function _injectSwapStyles() {
+    try {
+      if (typeof document === 'undefined') return;
+      if (document.getElementById('gop-swap-styles')) return;
+      if (typeof window === 'undefined' || !window.GearSwapDialog || typeof window.GearSwapDialog.css !== 'function') return;
+      var st2 = document.createElement('style');
+      st2.id = 'gop-swap-styles';
+      st2.textContent = window.GearSwapDialog.css();
+      (document.head || document.documentElement).appendChild(st2);
+    } catch (_) { /* best-effort */ }
+  })();
 
   // ═══ Gear Optimizer v2 — Gear Matrix ═══════════════════════════════════
   // 1:1 port of proposal/gear-optimizer-v2-mockup.html into the real panel.
@@ -60,9 +76,13 @@
   var _simTemp = 5;
   var _simWeather = 'clear';       // 'clear' | 'rain' | 'wind' | 'snow'
   var _simTripStyle = 'overnight'; // 'overnight' | 'day' | 'multi'
-  var _showRequiredBadges = false;
   var _modeNoteDismissed = false;   // ✕ on the mode note — dismissed forever
-  var _showGaps = true;             // ⋯ overflow toggle — hides all gap indicators when off
+  // ONE Matrix Guides toggle (user: "remove required slot badges option, show
+  // the gaps and the required-slot badges all in 1"): Show Gaps controls the
+  // gold required-cell wash, the coverage badges, the compact missing labels
+  // AND the ✓/⚠️ required-slot cell indicators — the old separate
+  // "Required Slot Badges" option (td_gop_req) is retired.
+  var _showGaps = true;
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
   var _activeFilters = { wildcards: false, heavy: false };
@@ -105,8 +125,6 @@
       if (sw) _simWeather = sw;
       var ss = ls.getItem(STORAGE_PREFIX + 'style');
       if (ss) _simTripStyle = ss;
-      var rb = ls.getItem(STORAGE_PREFIX + 'req');
-      if (rb === '1' || rb === 'true') _showRequiredBadges = true;
       var flt = ls.getItem(STORAGE_PREFIX + 'filters');
       if (flt) {
         var parsed = JSON.parse(flt);
@@ -141,7 +159,6 @@
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
-      ls.setItem(STORAGE_PREFIX + 'req', _showRequiredBadges ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
@@ -193,7 +210,7 @@
     'Socks':            { key: 'socks',  ico: '🧦', label: 'Socks' },
     'Shoes':            { key: 'shoes',  ico: '🥾', label: 'Shoes' },
     'Gloves':           { key: 'gloves', ico: '🧤', label: 'Gloves' },
-    'Accessories':      { key: 'acc',    ico: '🧣', label: 'Acc' },
+    'Accessories':      { key: 'acc',    ico: '🧣', label: 'Accessories' },
     'Dog Gear':         { key: 'dog',    ico: '🦴', label: 'Dog Gear' },
     'Dog Sleep':        { key: 'dog-sleep', ico: '🐾', label: 'Dog Sleep' },
     'Pad':              { key: 'pad',    ico: '🛌', label: 'Pad' },
@@ -574,6 +591,21 @@
     return key;
   }
 
+  // Layer column object (icon + label) for the item-details taxonomy badge.
+  function _layerCol(catKey, key) {
+    var cat = CATS[catKey] || NO_ENTRY;
+    for (var c = 0; c < cat.cols.length; c++) if (cat.cols[c].key === key) return cat.cols[c];
+    return null;
+  }
+
+  // Hex → rgba() for inline badge tints (canonical category color + alpha).
+  function _hexA(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return 'rgba(148,163,184,' + a + ')';
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   function _tempByKey(k) {
     return GK ? GK.tempByKey(k) : null;
   }
@@ -798,7 +830,10 @@
       // rec ✦ / NOT-IN-CLOSET 🚫 as single glyphs with their badge color;
       // the title (and the hover item-detail overlay) carries the full text.
       '<span class="gop-c-badge gop-b-ico ' + (s.must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (s.must ? 'REQUIRED — essential' : 'RECOMMENDED — suggested') + '">' + (s.must ? '&#9888;' : '&#10022;') + '</span>' +
-      '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' +
+      // NOT-IN-CLOSET badge: CSS-drawn closet + ✕ (user: the 🚫 emoji
+      // rendered RED — it ignores the badge color; the drawn icon uses
+      // currentColor so it always reads purple like the legend).
+      '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
       '<span class="gop-c-ico">' + (s.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(s.name) + '</span>' +
@@ -847,7 +882,7 @@
       // Ultralight suggestion chips are NOT in the closet — keep the purple
       // NOT-IN-CLOSET badge alongside the rec/feather (same rule as the
       // matrix suggestion chips).
-      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' : '') +
+      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' : '') +
       (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="Rated for warmer temps — lightest may underperform in the cold">&#9888;&#65039;</span>' : '') +
       '<span class="gop-c-ico">' + (item.icon || catIcon) + '</span>' +
       '<span class="gop-c-main">' +
@@ -894,12 +929,10 @@
       // driven by the Show Gaps toggle (gap info visible); the ⚠️ REQ badge
       // stays behind the separate Required Slot Badges toggle.
       var missingReq = _showGaps && isReq && !anyOnly;
-      // The ⚠️ missing-slot badge is gated by the Required Slot Badges
-      // toggle ALONE — the gold cell wash stays behind Show Gaps, but the
-      // indicator must not disappear just because Show Gaps is off (user:
-      // "Required Slot Badges ON … but I don't see it — no longer working";
-      // the two toggles were wrongly coupled).
-      var reqBadge = (_showRequiredBadges && isReq && !anyOnly)
+      // Required-slot indicators follow the SINGLE Show Gaps toggle (the
+      // old separate "Required Slot Badges" option is retired — user
+      // request). Gold wash + ⚠️ badge appear/clear together.
+      var reqBadge = (_showGaps && isReq && !anyOnly)
         ? '<span class="cell-req-indicator req-missing" title="Required layer — missing">\u26A0\uFE0F</span>'
         : '';
       return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="Required layer — no gear assigned"' : '') + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
@@ -958,10 +991,13 @@
       var isSug = closetCands.indexOf(best) === -1;
       var covers = isSug ? _matchesSug(best, tempKey, actKey) : _matches(best, tempKey, actKey);
       var risk = !covers && !anyOnly;
-      var reqBadgeUl = (_showRequiredBadges && isReq && !anyOnly)
+      var reqBadgeUl = (_showGaps && isReq && !anyOnly)
         ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
         : '';
-      return '<div class="gop-cell" data-heat="1"><div class="gop-cell-chips">' +
+      // Cell-level ultralight risk warning (user: when the lightest pick is
+      // rated for warmer temps and we're "risking" it, warn on the cell —
+      // not just the tiny ⚠ chip badge).
+      return '<div class="gop-cell' + (risk ? ' gop-cell-risk' : '') + '" data-heat="1"' + (risk ? ' title="Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here"' : '') + '><div class="gop-cell-chips">' +
         reqBadgeUl + _ultraChipHtml(best, cat.icon, isSug, risk) + '</div></div>';
     }
 
@@ -973,7 +1009,7 @@
     var expanded = !!_expandedCells[moreKey];
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
     var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
-    var reqBadgeNorm = (_showRequiredBadges && isReq && !anyOnly)
+    var reqBadgeNorm = (_showGaps && isReq && !anyOnly)
       ? '<span class="cell-req-indicator req-filled" title="Required layer (Equipped)">\u2713</span>'
       : '';
     var html = '<div class="gop-cell" data-heat="' + heat + '"><div class="gop-cell-chips">' + reqBadgeNorm;
@@ -1111,9 +1147,10 @@
         var ar2 = acts[a2];
         var st = _coverageState(_activeCat, tr.key, ar2.key);
         var frac = showState ? _coverageFraction(_activeCat, tr.key, ar2.key) : null;
-        // Show Gaps off → drop the partial/gap state badges (gap info hidden);
-        // the ✓ covered badge stays as positive feedback.
-        var showBadge = showState && (_showGaps || st === 'covered');
+        // Show Gaps off → drop ALL row state badges, including the ✓ covered
+        // one (user request: the covered mark is part of the gap indicators,
+        // so it only appears when Show Gaps is on).
+        var showBadge = showState && _showGaps;
         html += '<tr class="gop-rule-row" style="--tg-c:' + tr.color + '">' +
           '<td><div class="gop-row-meta">' +
             '<div class="gop-cell-combo">' +
@@ -1227,9 +1264,19 @@
           if (ss[s].layer === col.key && _searchOk(ss[s]) && _matchesSug(ss[s], simBand, ar.key)) suggs.push(ss[s]);
         }
         var chipsHtml = '';
+        var rowRisk = false;
         if (_mode === 'ultralight') {
+          // Compact rows live at the simulator band (simBand) — same risk
+          // contract as the matrix cells: the lightest pick may be rated for
+          // warmer temps and get "risked" here, so the ⚠ badge + amber row
+          // wash must show (user: warn on the cells in ultralight mode).
           var best = _lightestOf(items) || _lightestOf(suggs);
-          if (best) chipsHtml = _ultraChipHtml(best, cat.icon, items.indexOf(best) === -1, false);
+          if (best) {
+            var isSugUl = items.indexOf(best) === -1;
+            var coversUl = isSugUl ? _matchesSug(best, simBand, ar.key) : _matches(best, simBand, ar.key);
+            rowRisk = !coversUl;
+            chipsHtml = _ultraChipHtml(best, cat.icon, isSugUl, rowRisk);
+          }
         } else {
           for (var k = 0; k < items.length; k++) chipsHtml += _compactChipHtml(items[k], cat.icon);
           if (_mode === 'recommended') for (var r3 = 0; r3 < reuse.length; r3++) chipsHtml += _reuseChipHtml(reuse[r3], cat.icon);
@@ -1244,7 +1291,7 @@
         _matrixCtx.push({ layer: col.key, tempKey: simBand, actKey: ar.key, cellKey: cellKey });
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
         var rowStyle = (!_showGaps || items.length) ? '' : ' style="--row-color:var(--gop-red)"';
-        html += '<div class="gop-compact-layer-row" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + '>' +
+        html += '<div class="gop-compact-layer-row' + (rowRisk ? ' gop-cell-risk' : '') + '" data-gop-cell="' + _escAttr(cellKey) + '"' + rowStyle + (rowRisk ? ' title="Ultralight pick — the lightest option is rated for warmer temperatures and may underperform here"' : '') + '>' +
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
@@ -1424,11 +1471,14 @@
     var ulCls = totalClosetWt < 4500 ? '' : totalClosetWt < 9000 ? ' ul-light' : ' ul-heavy';
     var ulLabel = totalClosetWt < 4500 ? '🟢 Super Ultralight (<4.5kg)' : totalClosetWt < 9000 ? '🟡 Lightweight (<9.0kg)' : '🔴 Traditional (>9.0kg)';
 
-    return '<div class="gop-sim-drawer" id="trip-simulator-drawer"' + (_simEnabled ? '' : ' hidden') + '>' +
+    // The drawer is a Recommended/Ultralight surface — in Manual mode it is
+    // hidden even if _simEnabled persisted true (the overflow toggle is
+    // locked there too, so the only path back is switching modes).
+    var simOn = _simEnabled && _mode !== 'manual';
+    return '<div class="gop-sim-drawer" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
       '<div class="sim-header">' +
         '<div class="sim-title">' +
           '<span>🎯 Live Trip Simulator</span>' +
-          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="Close Simulator" aria-label="Close">✕</button>' +
         '</div>' +
         '<div class="sim-metrics-cluster">' +
           '<div class="metric-card">' +
@@ -1455,6 +1505,7 @@
             '</div>' +
           '</div>' +
         '</div>' +
+        '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="Close Simulator" aria-label="Close">✕</button>' +
       '</div>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
@@ -1662,6 +1713,68 @@
     }
   }
 
+  // The items the matrix table actually SHOWS for a category at the
+  // simulated conditions — mirrors _cellHtml's per-cell selection (closet
+  // hits + reuse + suggestions per mode), so the Pack Summary assumes
+  // "everything on the table will be checked as packed" (user request).
+  // Suggestions carry their display weight (wt: '150 g'), which _wtNum
+  // can't see (no weightNum) — the summary reads weights via _wtG.
+  function _tablePackItems(catKey, tempKey, actKey) {
+    var cat = CATS[catKey] || NO_ENTRY;
+    var items = cat.items;
+    var out = [];
+    var seen = {};
+    function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
+    for (var c = 0; c < cat.cols.length; c++) {
+      var layer = cat.cols[c].key;
+      // Closet hits — any-temp items count at every band (same as the table).
+      var hits = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.layer !== layer) continue;
+        if (it.temp.indexOf('any') !== -1 || _matches(it, tempKey, actKey)) hits.push(it);
+      }
+      // Suggestions (canonical GearKit catalog, same as the cells).
+      var sugArr = [];
+      var sugs = (GK && typeof GK.suggestFor === 'function')
+        ? GK.suggestFor(catKey, tempKey, actKey)
+        : (SUGGEST[catKey] || []);
+      for (var s = 0; s < sugs.length; s++) {
+        if (sugs[s].layer !== layer || !_searchOk(sugs[s])) continue;
+        if (sugs[s].temp.indexOf('any') !== -1 || _matchesSug(sugs[s], tempKey, actKey)) sugArr.push(sugs[s]);
+      }
+      // Reuse (recommended mode only — same gate as the cells).
+      var reuse = [];
+      if (_mode === 'recommended') {
+        for (var r = 0; r < items.length; r++) {
+          var ri = items[r];
+          if (ri.layer !== layer) continue;
+          var tCompatible = ri.temp.indexOf('any') !== -1 || ri.temp.indexOf(tempKey) !== -1;
+          if (tCompatible && ri.act.indexOf('any') === -1 && ri.act.indexOf(actKey) === -1) reuse.push(ri);
+        }
+      }
+      if (_mode === 'ultralight') {
+        // One lightest pick per layer — closet candidate first, suggestion only
+        // when the layer has nothing (mirrors the ultralight cell logic).
+        var cands = [];
+        for (var u = 0; u < items.length; u++) {
+          var ui = items[u];
+          if (ui.layer !== layer) continue;
+          if (ui.temp.indexOf('any') !== -1 || ui.act.indexOf('any') !== -1 || ui.act.indexOf(actKey) !== -1) cands.push(ui);
+        }
+        add(_lightestOf(cands) || _lightestOf(sugArr));
+      } else {
+        for (var h = 0; h < hits.length; h++) add(hits[h]);
+        if (_mode === 'recommended') {
+          for (var r2 = 0; r2 < reuse.length; r2++) add(reuse[r2]);
+          // Suggestions fill a layer only when nothing matches or reuses.
+          if (!hits.length && !reuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) add(sugArr[s2]);
+        }
+      }
+    }
+    return out;
+  }
+
   function _renderPackSummaryModal() {
     // The pack list follows the LIVE simulator temperature, not the anatomy
     // band — otherwise the badge (simTemp) and the listed items disagree.
@@ -1671,6 +1784,11 @@
     var actLabel = _activitiesPluginEnabled()
       ? (_activeAct === 'all' ? 'Hiking' : _actDisplay(_activeAct))
       : 'Any Activity';
+    // The simulated trip commits to ONE activity (the badge shows it):
+    // Hiking when 'all' is selected, otherwise the active filter; 'any' for
+    // activity-independent categories (Companion / Sleep) and plugin-off.
+    var targetAct = !_activitiesPluginEnabled() ? 'any'
+      : (_activeAct === 'all' ? 'hiking' : _activeAct);
 
     var packedWt = 0, wornWt = 0;
     var consWt = _simTripStyle === 'day' ? 500 : _simTripStyle === 'multi' ? 3200 : 1200;
@@ -1680,10 +1798,11 @@
       var catKey = TAXONOMY.ORDER[k];
       if (_simTripStyle === 'day' && (catKey === 'Shelter' || catKey === 'Sleep')) continue;
       var cat = CATS[catKey];
-      var catItems = cat.items.filter(function (it) {
-        if (it.temp.indexOf('any') !== -1) return true;
-        return it.temp.indexOf(matchedTemp.key) !== -1;
-      });
+      // Everything the table would show for the simulated conditions gets
+      // packed (user request) — closet hits, reuse AND suggestions, deduped
+      // per category. Activity-independent categories match on 'any'.
+      var catAct = _categoryHasActivities(catKey) ? targetAct : 'any';
+      var catItems = _tablePackItems(catKey, matchedTemp.key, catAct);
       if (!catItems.length) continue;
 
       sectionsHtml += '<div class="summary-cat-section">' +
@@ -1706,17 +1825,25 @@
           if (it.layer === 'sun' || it.name.toLowerCase().indexOf('inreach') !== -1) role = 'worn';
         }
 
-        var wt = _wtNum(it);
+        // _wtG parses the display weight ('150 g' / '124 g') — suggestions
+        // carry only wt, so _wtNum (weightNum-based) would count them as 0.
+        var wt = _wtG(it);
         if (role === 'packed') packedWt += wt;
         else if (role === 'worn') wornWt += wt;
         else if (role === 'consumable') consWt += wt;
 
         var col = (LAYER_COLS[it.layer] || NO_ENTRY).label || it.layer;
+        // Suggestions are NOT in the closet — the summary assumes everything
+        // on the table is packed (user request), but the purple NOT-IN-CLOSET
+        // marker keeps the identity honest (same signal as the matrix chips).
+        var isSug = !it.raw;
 
         sectionsHtml += '<div class="summary-item-row">' +
           '<div class="sum-item-left">' +
             '<span>' + (it.icon || cat.icon) + '</span>' +
-            '<div><span style="font-weight:750; color:#fff;">' + _esc(it.name) + '</span> <span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(col) + ')</span></div>' +
+            '<div><span style="font-weight:750; color:#fff;">' + _esc(it.name) + '</span> <span style="font-size:10px; color:var(--text-secondary,#94a3b8);">(' + _esc(col) + ')</span>' +
+            (isSug ? ' <span class="sum-not-closet" title="Not in your closet — suggested for this trip">NOT IN CLOSET</span>' : '') +
+          '</div>' +
           '</div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
             '<span class="sum-role-badge role-' + role + '">' + role + '</span>' +
@@ -1779,7 +1906,17 @@
             '<button type="button" class="gop-ov-chk' + (_mode === 'recommended' ? ' active' : '') + '" data-mode="recommended" role="menuitemradio" aria-checked="' + (_mode === 'recommended') + '">✨ Recommended</button>' +
             '<button type="button" class="gop-ov-chk' + (_mode === 'ultralight' ? ' active' : '') + '" data-mode="ultralight" role="menuitemradio" aria-checked="' + (_mode === 'ultralight') + '">🪶 Ultralight</button>' +
           '</div>' +
-          '<div class="gop-ov-hint">Manual: your closet only · Recommended: adds suggestions + reuse · Ultralight: one lightest pick per layer</div>' +
+          // Only the SELECTED mode's hint shows (user request) — the other
+          // modes' descriptions were a wall of text; the mode buttons already
+          // carry the mode name + icon, so the hint explains just the active
+          // behaviour under the radio group.
+          '<div class="gop-ov-hint gop-ov-hint--' + _mode + '">' +
+            (_mode === 'ultralight'
+              ? '🪶 One lightest pick per layer — the feather marks it. Any-temp items repeat across every temperature row.'
+              : _mode === 'recommended'
+                ? '✨ Your closet plus suggested gear for this trip — suggestions are purple and marked NOT IN CLOSET.'
+                : '🖐️ Your closet only — no suggestions, no reuse picks. Every cell shows exactly what you own.') +
+          '</div>' +
         '</div>' +
         '<div class="gop-ov-section">' +
           '<div class="gop-ov-section-label">View Layout</div>' +
@@ -1791,14 +1928,18 @@
         '<div class="gop-ov-section">' +
           '<div class="gop-ov-section-label">Trip Simulation</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">🎯 Live Simulator (' + (_simEnabled ? 'ON' : 'OFF') + ')</button>' +
+            (_mode === 'manual'
+              // Trip Simulation is a Recommended/Ultralight feature — in
+              // Manual mode the option is locked (no toggle) with a tooltip
+              // explaining why (user request).
+              ? '<span class="gop-ov-chk gop-ov-chk--locked" title="Trip Simulation needs ✨ Recommended or 🪶 Ultralight mode — switch modes to enable it.">🔒 Live Simulator</span>'
+              : '<button type="button" class="gop-ov-chk' + (_simEnabled ? ' active' : '') + '" id="gop-sim-toggle">🎯 Live Simulator (' + (_simEnabled ? 'ON' : 'OFF') + ')</button>') +
           '</div>' +
         '</div>' +
         '<div class="gop-ov-section">' +
           '<div class="gop-ov-section-label">Matrix Guides</div>' +
           '<div class="gop-ov-row">' +
             '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">👁️ Show Gaps (' + (_showGaps ? 'ON' : 'OFF') + ')</button>' +
-            '<button type="button" class="gop-ov-chk' + (_showRequiredBadges ? ' active' : '') + '" id="gop-req-toggle">🏷️ Required Slot Badges (' + (_showRequiredBadges ? 'ON' : 'OFF') + ')</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1856,25 +1997,6 @@
         '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="Don’t show mode tips again" aria-label="Dismiss mode tips">✕</button></div>';
     }
     html += modeNoteHtml;
-    // Single unified legend (user request): merges the badge palette with the
-    // old bottom legend's state swatches + actions into ONE strip — the
-    // MUST/rec/any/not-in-closet/reuse badge chips plus the covered / partial
-    // / gap row states and the cell action glyphs. Colors mirror the badge
-    // CSS (red must, yellow rec, blue any, purple not-in-closet, green reuse).
-    // The ❄️ cold-relevant badge was removed (user: "we don't use it") — cold
-    // relevance already reads from the chip temp-bar gradient.
-    html += '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Legend">' +
-      '<span class="gop-bl-item gop-bl-must">&#9888; REQUIRED — essential</span>' +
-      '<span class="gop-bl-item gop-bl-rec">&#10022; RECOMMENDED — suggested</span>' +
-      '<span class="gop-bl-item gop-bl-any">🔵 any — counts everywhere</span>' +
-      '<span class="gop-bl-item gop-bl-missing">&#128683; not in closet</span>' +
-      '<span class="gop-bl-item gop-bl-reuse">🟢 reuse — in closet, works here</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial</span>' +
-      '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap</span>' +
-      '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps</span>' +
-      '<span class="gop-lg">🪶 lightest pick</span>' +
-    '</div>';
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
 
     if (kit) {
@@ -1894,11 +2016,32 @@
     html += _renderAnatomyModal();
     html += _renderPackSummaryModal();
 
-    html += '<p class="gop-foot-note gop-shortcuts">' +
-      '<span class="gop-kbd">Esc</span> close popovers / dialogs' +
-      '<span class="gop-kbd-sep"></span>' +
-      '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> activate focused button' +
-    '</p>';
+    // Footer: the unified legend EMBEDDED with the keyboard shortcuts — one
+    // strip at the bottom (user request: "move this to the footer, embed it
+    // with the keyboard footer, we only need 1"). The badge palette chips
+    // (REQUIRED/rec/any/not-in-closet/reuse), the covered/partial/gap row
+    // states and the action glyphs sit above the shortcuts row, separated by
+    // a hairline divider.
+    html += '<div class="gop-foot-note">' +
+      '<div class="gop-badge-legend" id="gop-badge-legend" aria-label="Legend">' +
+        '<span class="gop-bl-item gop-bl-must">&#9888; REQUIRED — essential</span>' +
+        '<span class="gop-bl-item gop-bl-rec">&#10022; RECOMMENDED — suggested</span>' +
+        '<span class="gop-bl-item gop-bl-any">🔵 any — counts everywhere</span>' +
+        '<span class="gop-bl-item gop-bl-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> not in closet</span>' +
+        '<span class="gop-bl-item gop-bl-reuse">🟢 reuse — in closet, works here</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-ok"></span> covered</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-par"></span> partial</span>' +
+        '<span class="gop-lg"><span class="gop-sw gop-sw-gap"></span> gap</span>' +
+        '<span class="gop-lg">➕ assigns · ✕ removes · 🔄 swaps</span>' +
+        '<span class="gop-lg">🪶 lightest pick</span>' +
+      '</div>' +
+      '<div class="gop-foot-divider"></div>' +
+      '<p class="gop-shortcuts">' +
+        '<span class="gop-kbd">Esc</span> close popovers / dialogs' +
+        '<span class="gop-kbd-sep"></span>' +
+        '<span class="gop-kbd">Enter</span> / <span class="gop-kbd">Space</span> activate focused button' +
+      '</p>' +
+    '</div>';
     return html;
   }
 
@@ -2179,32 +2322,48 @@
     var isSug = !cur.raw;
     var name = cur.name;
     var ico = cur.icon || cat.icon;
-    var layerLbl = _layerLabel(_activeCat, cur.layer);
+    // Taxonomy badges (user: "the ACTIVE could be a badge with an icon
+    // (subcategory) we need the category (clothing) as well before the
+    // active"): category icon + label in the canonical category color, then
+    // the subcategory icon + label. The sub no longer renders as a dh-tag
+    // chip in the tags row (it would repeat the badge — the same dedupe the
+    // pack's popover does).
+    var catMeta = TAXONOMY.CATEGORIES[_activeCat] || { label: _activeCat, icon: '📦', color: '#94a3b8' };
+    var subCol = _layerCol(_activeCat, cur.layer);
+    var subLbl = subCol ? subCol.label : (_layerLabel(_activeCat, cur.layer) || '');
+    var subIco = subCol ? (subCol.ico || '') : '';
+    var catClr = catMeta.color || '#94a3b8';
+    var catBadge = '<span class="gid-badge gid-badge-cat" style="color:' + catClr + ';background:' + _hexA(catClr, 0.12) + ';border-color:' + _hexA(catClr, 0.35) + ';">' + (catMeta.icon || '📦') + ' ' + _esc(catMeta.label || _activeCat) + '</span>';
+    var subBadge = subLbl ? '<span class="gid-badge gid-badge-sub">' + (subIco || '📦') + ' ' + _esc(subLbl) + '</span>' : '';
+    var taxHtml = '<div class="gid-tax">' + catBadge + subBadge + '</div>';
     // The cell-hover dialog is the SAME dialog the Gear Pack shows on row
     // hover (user request: "make this shareable") — shared body markup +
     // styles from window.GearItemDetail. Tier badges use the pack's
     // gp-badge classes (unified palette: MUST red, rec yellow, NOT IN CLOSET
-    // purple, any blue); the dh-tags row carries the layer label + the item's
-    // real tags (like the pack) or the Recommendation chip. The ❄️
-    // cold-relevant badge was removed (user: "we don't use it") — cold
-    // relevance reads from the chip temp-bar gradient instead.
+    // purple, any blue); the dh-tags row carries the item's real tags (like
+    // the pack) or the Recommendation chip. The ❄️ cold-relevant badge was
+    // removed (user: "we don't use it") — cold relevance reads from the
+    // chip temp-bar gradient instead.
     var badgeHtml = '';
     var chips = [];
-    if (layerLbl) chips.push('<span class="dh-tag">' + _esc(layerLbl) + '</span>');
     if (isSug) {
+      // Badges carry the same icon vocabulary as the matrix chips (user:
+      // "RECOMMENDED — suggested and similar should have their icon"): ⚠
+      // REQUIRED, ✦ RECOMMENDED, drawn closet ✕ NOT IN CLOSET.
       badgeHtml += cur.must
-        ? '<span class="gp-badge gp-badge-must">REQUIRED — essential</span>'
-        : '<span class="gp-badge gp-badge-rec">RECOMMENDED — suggested</span>';
+        ? '<span class="gp-badge gp-badge-must">&#9888; REQUIRED — essential</span>'
+        : '<span class="gp-badge gp-badge-rec">&#10022; RECOMMENDED — suggested</span>';
       // Suggestions are by definition not in the closet — first-class purple
       // badge (same as the pack's missing rows).
-      badgeHtml += '<span class="gp-badge gp-badge-missing">NOT IN CLOSET</span>';
+      badgeHtml += '<span class="gp-badge gp-badge-missing"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
       chips.push('<span class="dh-tag">Recommendation</span>');
     } else {
-      if (cur.temp.indexOf('any') !== -1 || cur.act.indexOf('any') !== -1) {
-        badgeHtml += '<span class="gp-badge gp-badge-any">' + _esc(_anyLabel(cur)) + '</span>';
-      }
-      // Real item tags as dh-tag chips (same as the pack's popover); fall
-      // back to the layer chip already added.
+      // NO blue "any" badge here (user: "remove the first any — duplicated
+      // data") — the wildcard already reads from the dh-temp chip ("Any
+      // temp") and the ✨ Any activity chip below; a third badge repeated it.
+      // Real item tags as dh-tag chips (same as the pack's popover); the
+      // subcategory reads from the taxonomy badge in the meta, so it is NOT
+      // repeated here (same dedupe the pack's popover does).
       var rawTags = cur.raw && cur.raw.tags;
       if (rawTags) {
         var tArr = Array.isArray(rawTags) ? rawTags : String(rawTags).split(/[,;]/);
@@ -2215,21 +2374,27 @@
       }
     }
     var tagsHtml = chips.join('');
-    var metaHtml = '';
+    // Meta: taxonomy badges first, then a fill-width row with the weight
+    // right-aligned in a bigger display font (user: "all the details text
+    // seem to be shown to the left, leaving a lot of empty space to the
+    // right — maybe the weight could be on the right and in a bigger text
+    // font"), then the closet status badge.
+    var metaHtml = taxHtml;
     if (isSug) {
-      if (cur.wt) metaHtml += '<strong>' + _esc(cur.wt) + '</strong>';
       // Purple NOT-IN-CLOSET marker — same signal the pack's missing rows
       // carry, so the popover's missing status reads at a glance.
-      metaHtml += '<br><span class="gop-mcp-meta-missing">Not in your closet — add it to use it</span>';
+      metaHtml += '<div class="gid-meta-row">' +
+        '<span class="gid-meta-left gop-mcp-meta-missing">Not in your closet — add it to use it</span>' +
+        (cur.wt ? '<span class="gid-wt">' + _esc(cur.wt) + '</span>' : '') +
+        '</div>';
     } else {
-      if (cur.wt) metaHtml += '<strong>' + _esc(cur.wt) + '</strong>';
-      // Activities render as the canonical color-coded badges (user: the
-      // "any activity · 15–18°C" text line — with the escaped &middot;
-      // showing literally — is gone; badges carry icon + color). The
-      // temperature range lives in the dh-temp chip above.
       var actChips = _actBadgeChips(cur.act);
-      if (actChips) metaHtml += '<br><span class="gop-dp-actchips">' + actChips + '</span>';
-      metaHtml += '<br>In your closet';
+      var leftHtml = actChips ? '<span class="gid-meta-left"><span class="gop-dp-actchips">' + actChips + '</span></span>' : '';
+      var wtHtml = cur.wt ? '<span class="gid-wt">' + _esc(cur.wt) + '</span>' : '';
+      if (leftHtml || wtHtml) metaHtml += '<div class="gid-meta-row">' + leftHtml + wtHtml + '</div>';
+      // In-your-closet badge (user): green with the CSS-drawn wardrobe ✓ —
+      // the mirror of the purple NOT-IN-CLOSET wardrobe ✕.
+      metaHtml += '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>';
     }
     // Swap is a Full Matrix power action — the compact/condensed view is a
     // glanceable packing surface and must NOT open the Swap Item dialog
@@ -2274,75 +2439,329 @@
   }
 
   // ═══ Swap Item dialog — modal overlay with closet alternatives ══════════
-  // Mirrors the Gear Pack's swap drawer (the rules-based Logic Tuner is
-  // retired): picking an alternative exchanges the two items' rated
-  // conditions — single source of truth, the items themselves.
-  // Closet-swap hook for the Logic Tuner modal (the tuner's own Save writes
-  // legacy gear-logic overrides, which the closet-derived matrix ignores).
-  // When the tuner is opened from this panel it calls this hook on Save,
-  // which swaps the two closet items' rated conditions (bestForTemp /
-  // bestForActivity) — the same effect the old swap dialog had, inside the
-  // tuner's richer UI. Exposed on window because the tuner modal lives in
-  // the shell scope, outside this module.
-  function _gopTunerSwap(currentName, selectedName) {
-    if (!currentName || !selectedName || currentName === selectedName) {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Pick a different item to swap in.', 'warning');
-      }
-      return;
-    }
-    var findByName = function (name) {
-      for (var c = 0; c < CATS[_activeCat].items.length; c++) {
-        var it = CATS[_activeCat].items[c];
-        if ((it.name || it.raw && (it.raw.name || it.raw.item)) === name) return it;
-      }
-      return null;
-    };
-    var cur = findByName(currentName);
-    var src = findByName(selectedName);
-    if (!cur || !cur.raw || !src || !src.raw) {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Could not find both items in your Gear Closet.', 'error');
-      }
-      return;
-    }
-    _swapBestFor(cur, src);
+  // Swap Item drawer — SHARED Gear Picker (GearSwapDialog.mjs, user: "we
+  // want class=gp-swap-overlay gp-swap-overlay--modal instead"). The SAME
+  // drawer the Gear Pack shows on row swap, always modal. The drawer markup
+  // + CSS come from the shared module (single source of truth); the
+  // optimizer fills the dynamic cells (compare cards, context pill, tbody
+  // rows) and binds its own interactions. Picking a same-layer closet
+  // alternative + Replace exchanges the two items' RATED CONDITIONS
+  // (bestForTemp / bestForActivity) via _swapBestFor — both stay in the
+  // closet, nothing is lost. The legacy Logic Tuner bridge is retired.
+  var _gpSwapCur = null;      // mapped item being swapped
+  var _gpSwapQ = '';          // drawer search query
+  var _gpSwapSort = 'weight'; // 'name' | 'category' | 'weight' | 'delta'
+  var _gpSwapSortAsc = true;
+  var _gpSwapPicked = null;   // mapped picked alternative
+  var _gpSwapOv = null;       // the gp-swap-overlay element
+
+  function _gpSwapOverlay() {
+    if (!_mountedSlot || !_mountedSlot.querySelector) return null;
+    return _mountedSlot.querySelector('.gp-swap-overlay') || null;
   }
 
-  function _openTunerSwap(cur) {
-    var layerLbl = _layerLabel(_activeCat, cur.layer) || cur.layer || 'item';
-    var range = '';
-    if (cur.temp && cur.temp.length) {
-      var names = [];
-      for (var ti = 0; ti < cur.temp.length; ti++) {
-        var tb = _tempByKey(cur.temp[ti]);
-        names.push(tb ? tb.label : cur.temp[ti]);
+  // Create the shared drawer overlay once (static shell + events). Always
+  // modal: the optimizer is a full panel, not a card, so the drawer is
+  // created with the --modal class (position:fixed viewport overlay) and
+  // never teleported.
+  function _ensureGpSwapDrawer(slot) {
+    if (!slot || typeof document === 'undefined') return null;
+    var existing = _gpSwapOverlay();
+    if (existing) return existing;
+    if (typeof window === 'undefined' || !window.GearSwapDialog || typeof window.GearSwapDialog.shell !== 'function') return null;
+    var ov = document.createElement('div');
+    ov.innerHTML = window.GearSwapDialog.shell({ chips: false });
+    var root = ov.children && ov.children[0] ? ov.children[0] : ov;
+    if (root.classList) root.classList.add('gp-swap-overlay--modal');
+    _gpSwapOv = root;
+    slot.appendChild(root);
+    _gpSwapBindStatic(root);
+    return root;
+  }
+
+  function _gpSwapFind(ov, sel) {
+    return ov && ov.querySelector ? ov.querySelector(sel) : null;
+  }
+
+  // Static drawer controls bound ONCE at creation (close/backdrop/cancel/
+  // apply/search/clear/magic/sort) — per-open row bindings live in
+  // _gpSwapRenderRows. Mirrors the pack's drawer wiring.
+  function _gpSwapBindStatic(ov) {
+    if (!ov) return;
+    var closeBtn = _gpSwapFind(ov, '[data-gp-swap-close]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        _closeGpSwapDrawer();
+      });
+    }
+    var cancelBtn = _gpSwapFind(ov, '[data-gp-cancel]');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        _closeGpSwapDrawer();
+      });
+    }
+    if (typeof ov.addEventListener === 'function') {
+      ov.addEventListener('click', function (e) {
+        if (e && e.target === ov) _closeGpSwapDrawer();
+      });
+    }
+    var applyBtn = _gpSwapFind(ov, '[data-gp-apply]');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        _gpSwapApply();
+      });
+    }
+    var searchInp = _gpSwapFind(ov, '[data-gp-search]');
+    if (searchInp) {
+      searchInp.addEventListener('input', function () {
+        _gpSwapQ = String(searchInp.value || '');
+        var clearBtn = _gpSwapFind(ov, '[data-gp-clear]');
+        if (clearBtn) clearBtn.hidden = !_gpSwapQ;
+        _gpSwapRenderRows(ov);
+      });
+    }
+    var clearBtn2 = _gpSwapFind(ov, '[data-gp-clear]');
+    if (clearBtn2) {
+      clearBtn2.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        _gpSwapQ = '';
+        var sInp = _gpSwapFind(ov, '[data-gp-search]');
+        if (sInp) { sInp.value = ''; if (sInp.focus) { try { sInp.focus(); } catch (_) {} } }
+        clearBtn2.hidden = true;
+        _gpSwapRenderRows(ov);
+      });
+    }
+    var magicBtn = _gpSwapFind(ov, '[data-gp-magic]');
+    if (magicBtn) {
+      magicBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        var list = _gpSwapVisibleList();
+        var lt = _lightestOf(list);
+        if (lt) {
+          _gpSwapPicked = lt;
+          _gpSwapUpdateSelected(ov);
+          _gpSwapRenderRows(ov);
+        }
+      });
+    }
+    if (ov.querySelectorAll) {
+      var sorts = ov.querySelectorAll('[data-gp-sort]');
+      for (var i = 0; i < sorts.length; i++) {
+        (function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var fld = btn.getAttribute('data-gp-sort');
+            if (_gpSwapSort === fld) _gpSwapSortAsc = !_gpSwapSortAsc;
+            else { _gpSwapSort = fld; _gpSwapSortAsc = fld === 'delta'; }
+            _gpSwapRenderSortIndicators(ov);
+            _gpSwapRenderRows(ov);
+          });
+        })(sorts[i]);
       }
-      range = names.join(' / ');
-    } else if (_simTemp != null) {
-      range = Math.round(_simTemp) + '°C';
     }
-    // Bridge to the shell-scoped Logic Tuner modal (legacy component, kept
-    // for its swap/add UI). The tuner Save routes through __gopTunerSwap so
-    // it persists to the CLOSET, not the retired rule overrides.
-    try { window.__gopTunerSwap = _gopTunerSwap; } catch (_) { }
-    try { window.__gopTunerClosetMode = true; } catch (_) { }
-    var openFn = null;
+  }
+
+  function _gpSwapRenderSortIndicators(ov) {
+    if (!ov || !ov.querySelectorAll) return;
+    var sBtns = ov.querySelectorAll('[data-gp-sort]');
+    for (var i = 0; i < sBtns.length; i++) {
+      var ind = sBtns[i].querySelector ? sBtns[i].querySelector('.gp-sort-ind') : null;
+      if (ind) ind.textContent = (sBtns[i].getAttribute('data-gp-sort') === _gpSwapSort)
+        ? (_gpSwapSortAsc ? '\u2191' : '\u2193') : '\u21C5';
+    }
+  }
+
+  // Same-layer closet candidates (exclude the swapped item), filtered by the
+  // drawer search query, sorted by the active column. Weight = _wtG grams;
+  // delta = weight difference vs the current item.
+  function _gpSwapVisibleList() {
+    var cat = CATS[_activeCat];
+    if (!cat || !_gpSwapCur) return [];
+    var source = cat.items || [];
+    var q = _gpSwapQ.toLowerCase().trim();
+    var out = [];
+    for (var i = 0; i < source.length; i++) {
+      var m = source[i];
+      if (m.layer !== _gpSwapCur.layer || m.id === _gpSwapCur.id) continue;
+      if (q && String(m.name || '').toLowerCase().indexOf(q) < 0) continue;
+      out.push(m);
+    }
+    var srcWt = _wtG(_gpSwapCur);
+    out.sort(function (a, b) {
+      var va, vb;
+      if (_gpSwapSort === 'name') { va = String(a.name || '').toLowerCase(); vb = String(b.name || '').toLowerCase(); }
+      else if (_gpSwapSort === 'category') { va = String(a.layer || ''); vb = String(b.layer || ''); }
+      else if (_gpSwapSort === 'delta') { va = _wtG(a) - srcWt; vb = _wtG(b) - srcWt; }
+      else { va = _wtG(a); vb = _wtG(b); }
+      if (va < vb) return _gpSwapSortAsc ? -1 : 1;
+      if (va > vb) return _gpSwapSortAsc ? 1 : -1;
+      return 0;
+    });
+    return out;
+  }
+
+  // Canonical temp pill (GearKit band) for a candidate row — same colors the
+  // pack's picker and the matrix cells use, so the drawer never disagrees.
+  function _gpSwapTempInfo(m) {
+    var tKeys = m && m.temp && m.temp.length ? m.temp : ['any'];
+    var any = tKeys.indexOf('any') !== -1;
+    if (any) {
+      return { label: 'Any', icon: '\uD83C\uDF24\uFE0F', bg: 'rgba(148,163,184,0.10)', bd: 'rgba(148,163,184,0.25)', tx: '#94a3b8' };
+    }
+    var band = _tempByKey(tKeys[0]);
+    if (band) {
+      return { label: band.label, icon: band.icon, bg: band.color + '22', bd: band.color + '55', tx: band.color };
+    }
+    return { label: tKeys[0], icon: '\uD83C\uDF21\uFE0F', bg: 'rgba(16,185,129,0.12)', bd: 'rgba(16,185,129,0.35)', tx: '#6ee7b7' };
+  }
+
+  // Delta label in grams with sign handled by the caller (pack parity).
+  function _gpSwapDeltaLabel(d) {
+    var abs = Math.abs(d);
+    if (abs >= 1000) return (abs / 1000).toFixed(2) + ' kg';
+    return Math.round(abs) + ' g';
+  }
+
+  function _gpSwapRenderRows(ov) {
+    if (!ov) return;
+    var tbody = _gpSwapFind(ov, '[data-gp-tbody]');
+    var emptyEl = _gpSwapFind(ov, '[data-gp-empty]');
+    if (!tbody) return;
+    var list = _gpSwapVisibleList();
+    if (!list.length) {
+      tbody.innerHTML = '';
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    var srcWt = _wtG(_gpSwapCur);
+    var h = '';
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      var d = _wtG(m) - srcWt;
+      var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
+      var dArrow = d < 0 ? '\u25BC' : (d > 0 ? '\u25B2' : '\u2022');
+      var tInfo = _gpSwapTempInfo(m);
+      var picked = !!(_gpSwapPicked && _gpSwapPicked.id === m.id);
+      h += '<tr class="gp-row' + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-id="' + m.id + '" data-gp-pick-name="' + _esc(m.name) + '" data-gp-pick-cat="' + _esc(_layerLabel(_activeCat, m.layer)) + '" data-gp-pick-wt="' + _wtG(m) + '">' +
+        '<td><div class="gp-cell-item"><span class="thumb">' + (m.icon || '\uD83D\uDCE6') + '</span>' +
+          '<span class="nm">' + (m.brand ? '<span class="brand">' + _esc(m.brand) + '</span>' : '') + '<span class="name">' + _esc(m.name) + '</span></span></div></td>' +
+        '<td class="gp-cell-cat">' + _esc(_layerLabel(_activeCat, m.layer)) + '</td>' +
+        '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span></td>' +
+        '<td class="gp-cell-wt">' + _esc(m.wt || '') + '</td>' +
+        '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpSwapDeltaLabel(d) + '</td>' +
+      '</tr>';
+    }
+    tbody.innerHTML = h;
+    _gpSwapBindRowPicks(ov);
+  }
+
+  function _gpSwapBindRowPicks(ov) {
+    if (!ov || !ov.querySelectorAll) return;
+    var rows = ov.querySelectorAll('[data-gp-pick]');
+    for (var i = 0; i < rows.length; i++) {
+      (function (row) {
+        row.addEventListener('click', function (e) {
+          if (e) { e.preventDefault(); e.stopPropagation(); }
+          var id = Number(row.getAttribute('data-gp-pick-id'));
+          var m = _findMappedById(id);
+          if (!m) return;
+          _gpSwapPicked = m;
+          _gpSwapUpdateSelected(ov);
+          _gpSwapRenderRows(ov);
+        });
+      })(rows[i]);
+    }
+  }
+
+  // Fill the compare cards + delta badge + enable Replace after a pick.
+  function _gpSwapUpdateSelected(ov) {
+    if (!ov) return;
+    var p = _gpSwapPicked;
+    var srcWt = _wtG(_gpSwapCur);
+    var selVal = _gpSwapFind(ov, '[data-gp-sel-val]');
+    if (selVal) { selVal.textContent = p ? p.name : '\u2014'; selVal.className = 'gp-cc-val' + (p ? '' : ' ph'); }
+    var selMeta = _gpSwapFind(ov, '[data-gp-sel-meta]');
+    if (selMeta) selMeta.textContent = p ? (_wtLabel(p) + ' \u00B7 ' + _layerLabel(_activeCat, p.layer)) : 'Pick an item below\u2026';
+    var selIco = _gpSwapFind(ov, '[data-gp-sel-ico]');
+    if (selIco) selIco.textContent = p && p.icon ? p.icon : '\uD83E\uDD14';
+    var selCard = _gpSwapFind(ov, '[data-gp-sel-card]');
+    if (selCard) selCard.className = 'gp-cc' + (p ? ' picked' : '');
+    var d = p ? (_wtG(p) - srcWt) : 0;
+    var cls = p ? (d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral')) : 'neutral';
+    var badge = _gpSwapFind(ov, '[data-gp-delta-badge]');
+    if (badge) badge.className = 'gp-delta ' + cls;
+    var deltaVal = _gpSwapFind(ov, '[data-gp-delta-val]');
+    if (deltaVal) deltaVal.textContent = p ? ((d < 0 ? '\u2212' : '+') + _gpSwapDeltaLabel(d) + (d === 0 ? '' : (d < 0 ? ' saved' : ' heavier'))) : '\u2014';
+    var applyBtn = _gpSwapFind(ov, '[data-gp-apply]');
+    if (applyBtn) applyBtn.disabled = !p;
+  }
+
+  function _gpSwapApply() {
+    var cur = _gpSwapCur;
+    var picked = _gpSwapPicked;
+    _closeGpSwapDrawer();
+    if (cur && cur.raw && picked && picked.raw && cur.id !== picked.id) _swapBestFor(cur, picked);
+  }
+
+  function _openSwapDialog(cur) {
+    var slot = _mountedSlot;
+    if (!slot || !cur || !cur.raw) return;
+    _gpSwapCur = cur;
+    _gpSwapQ = '';
+    _gpSwapSort = 'weight';
+    _gpSwapSortAsc = true;
+    _gpSwapPicked = null;
+    var ov = _ensureGpSwapDrawer(slot);
+    if (!ov) return; // no shared drawer bridge (early boot / exotic test)
+    // Context pill: SAME LAYER · <cat> · <layer> · <temp> · <activity>.
+    var ctxPill = _gpSwapFind(ov, '[data-gp-context-pill]');
+    if (ctxPill) {
+      var simBand = _tempByKey(_bandForTemp(_simTemp));
+      ctxPill.textContent = 'SAME LAYER \u00B7 ' + String((CATS[_activeCat] && CATS[_activeCat].label) || _activeCat).toUpperCase()
+        + ' \u00B7 ' + String(_layerLabel(_activeCat, cur.layer)).toUpperCase()
+        + (_simEnabled ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'any' : _activeAct)).toUpperCase() : '');
+    }
+    // Current compare card.
+    var curVal = _gpSwapFind(ov, '[data-gp-cur-val]');
+    if (curVal) curVal.textContent = cur.name;
+    var curIco = _gpSwapFind(ov, '[data-gp-cur-ico]');
+    if (curIco) curIco.textContent = cur.icon || '\uD83D\uDCE6';
+    var curMeta = _gpSwapFind(ov, '[data-gp-cur-meta]');
+    if (curMeta) curMeta.textContent = _wtLabel(cur) + ' \u00B7 ' + _layerLabel(_activeCat, cur.layer);
+    // Reset search + sort indicators + selected card.
+    var sInp = _gpSwapFind(ov, '[data-gp-search]');
+    if (sInp) sInp.value = '';
+    var clearBtn = _gpSwapFind(ov, '[data-gp-clear]');
+    if (clearBtn) clearBtn.hidden = true;
+    _gpSwapRenderSortIndicators(ov);
+    _gpSwapUpdateSelected(ov);
+    _gpSwapRenderRows(ov);
+    ov.removeAttribute('hidden');
     try {
-      openFn = (window !== window.parent && window.parent && window.parent.openLogicTunerModal)
-        ? window.parent.openLogicTunerModal
-        : window.openLogicTunerModal;
-    } catch (_) { openFn = window.openLogicTunerModal; }
-    if (typeof openFn === 'function') {
-      openFn('closet', layerLbl, cur.name, {}, range, 'clothing', null, false);
-    } else if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Logic Tuner unavailable in this view.', 'error');
-    }
+      var search = _gpSwapFind(ov, '[data-gp-search]');
+      if (search && search.focus) search.focus();
+      else {
+        var close = _gpSwapFind(ov, '[data-gp-swap-close]');
+        if (close && close.focus) close.focus();
+      }
+    } catch (_) {}
+  }
+
+  function _closeGpSwapDrawer() {
+    var ov = _gpSwapOverlay();
+    if (ov) ov.setAttribute('hidden', '');
+    _gpSwapCur = null;
+    _gpSwapPicked = null;
   }
   // Assign dialog target: picks gear for an EMPTY cell — closet items +
   // suggestions for the layer; picking assigns (or creates) instead of
-  // swapping. The old swap-item dialog is retired (user request: Swap now
-  // opens the Logic Tuner modal in closet mode via _openTunerSwap).
+  // swapping. The .gop-swap-overlay modal hosts ONLY this assign flow —
+  // the Swap Item action uses the SHARED gp-swap-overlay drawer
+  // (GearSwapDialog.mjs, always modal).
   var _swapAssignCtx = null;
 
   function _ensureSwapDialog(slot) {
@@ -2353,12 +2772,14 @@
     else ov.className = 'gop-swap-overlay';
     ov.setAttribute('hidden', '');
     ov.innerHTML =
-      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="Assign gear">' +
+      '<div class="gop-swap-drawer" role="dialog" aria-modal="true" aria-label="Gear picker">' +
         '<div class="gop-swap-head">' +
-          '<span class="gop-swap-title" data-gop-swap-title=""><span class="gop-swap-ico" aria-hidden="true">➕</span>Assign Gear</span>' +
+          '<span class="gop-swap-title" data-gop-swap-title=""><span class="gop-swap-ico" aria-hidden="true">➕</span>Gear Picker</span>' +
           '<button type="button" class="gop-swap-close" data-gop-swap-close="" aria-label="Close" title="Close">✕</button>' +
         '</div>' +
-        '<div class="gop-swap-source">Pick gear for <strong data-gop-swap-source="">&mdash;</strong> <span data-gop-swap-layer="">layer</span></div>' +
+        // Source line is rebuilt per open (assign vs swap) — one container
+        // the mode functions fill with textContent / escaped innerHTML.
+        '<div class="gop-swap-source" data-gop-swap-source-line=""></div>' +
         '<div class="gop-swap-options" data-gop-swap-options=""></div>' +
       '</div>';
     // Bind the STATIC close/backdrop handlers exactly once, here at creation:
@@ -2395,11 +2816,11 @@
     if (!ov) return;
     var titleEl = ov.querySelector('[data-gop-swap-title]');
     if (titleEl) titleEl.innerHTML = '<span class="gop-swap-ico" aria-hidden="true">➕</span>Assign gear&hellip;';
-    var srcEl = ov.querySelector('[data-gop-swap-source]');
+    var dlg = ov.querySelector ? ov.querySelector('[role="dialog"]') : null;
+    if (dlg) dlg.setAttribute('aria-label', 'Assign gear');
+    var srcEl = ov.querySelector('[data-gop-swap-source-line]');
     var tempLbl = _tempByKey(ctx.tempKey);
-    if (srcEl) srcEl.textContent = 'Pick gear for ' + (tempLbl ? tempLbl.label : ctx.tempKey) + ' · ' + _actDisplay(ctx.actKey);
-    var layerEl = ov.querySelector('[data-gop-swap-layer]');
-    if (layerEl) layerEl.textContent = _layerLabel(_activeCat, ctx.layer) || ctx.layer;
+    if (srcEl) srcEl.textContent = 'Pick gear for ' + (tempLbl ? tempLbl.label : ctx.tempKey) + ' · ' + _actDisplay(ctx.actKey) + ' · ' + (_layerLabel(_activeCat, ctx.layer) || ctx.layer);
     ov.removeAttribute('hidden');
     _renderSwapOptions(ov, { layer: ctx.layer, id: -1, name: '—' });
     try {
@@ -2430,7 +2851,7 @@
       // mirroring the chip popover.
       list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-gop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
         '<span class="gop-c-badge gop-b-ico ' + (sugArr[s2].must ? 'gop-b-must' : 'gop-b-rec') + '" title="' + (sugArr[s2].must ? 'REQUIRED — essential' : 'RECOMMENDED — suggested') + '">' + (sugArr[s2].must ? '&#9888;' : '&#10022;') + '</span>' +
-        '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET">&#128683;</span>' +
+        '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
     if (!list) list = '<span class="gop-compact-pick-title">Nothing to swap in — create it in the Gear Closet</span>';
@@ -2532,22 +2953,31 @@
       // Swap is gated to the Full Matrix (table) view — the compact view
       // never renders the button, so a stale click can't open the dialog.
       if (_viewMode !== 'table') { _chipPopClose(); return; }
-      // Open the Logic Tuner modal in closet-swap mode (user request: the
-      // tune gear dialog replaces the old swap dialog; its Save swaps the
-      // rated conditions in the CLOSET via __gopTunerSwap).
+      // Swap Item dialog (user: the legacy Logic Tuner / "Tune Gear
+      // Suggestion" is gone — Swap opens the same modal swap-item dialog
+      // the Gear Pack shows; picking a same-layer alternative exchanges the
+      // two items' rated conditions in the CLOSET).
       var curS = _chipPopFind();
       _chipPopClose();
-      if (curS && curS.raw) _openTunerSwap(curS);
+      if (curS && curS.raw) _openSwapDialog(curS);
       return;
     }
     if (a === 'edit' || a === 'full') {
-      // Open the full Gear Item dialog in edit mode (the same modal as
+      // Edit opens the full Gear Item dialog in edit mode (the same modal as
       // Create New Gear Item, prefilled + saving back to the same item).
-      // 'full' is the popover's Full Details button — same dialog, matching
-      // the Gear Pack's Full Details behavior.
+      // 'full' is the popover's Full Details button — it opens the SAME
+      // read-only item-detail subpanel the Gear Closet uses (right
+      // inspector), not the edit dialog; it falls back to the edit dialog
+      // only when the closet seam is unavailable (early boot / test sandbox)
+      // or the item is no longer in the closet.
       var curE = _chipPopFind();
       _chipPopClose();
-      if (curE && curE.raw) _openEditItemModal(curE.raw);
+      if (!curE || !curE.raw) return;
+      if (a === 'full' && typeof window.globalOpenGearItemDetail === 'function'
+          && window.globalOpenGearItemDetail(curE.raw) !== false) {
+        return;
+      }
+      _openEditItemModal(curE.raw);
       return;
     }
   }
@@ -2718,6 +3148,10 @@
       var simToggleBtn = ovPop.querySelector('#gop-sim-toggle');
       if (simToggleBtn) {
         simToggleBtn.addEventListener('click', function () {
+          // Defense in depth: the toggle is never rendered in Manual mode
+          // (replaced by the 🔒 locked row), but a stale handler must not
+          // enable the sim either.
+          if (_mode === 'manual') return;
           _simEnabled = !_simEnabled;
           _saveState();
           ovPop.setAttribute('hidden', '');
@@ -2731,23 +3165,8 @@
           _showGaps = !_showGaps;
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast(_showGaps
-              ? '👁️ Gap indicators shown — coverage bar, gap states and missing-gear labels are visible again.'
+              ? '👁️ Gap indicators shown — coverage bar, gap states, missing-gear labels and the ✓/⚠️ required-slot badges are visible again.'
               : '👁️ Gap indicators hidden — the optimizer now shows only what you have.');
-          }
-          _saveState();
-          ovPop.setAttribute('hidden', '');
-          ovBtn.setAttribute('aria-expanded', 'false');
-          _softRefreshAll();
-        });
-      }
-      var reqToggleBtn = ovPop.querySelector('#gop-req-toggle');
-      if (reqToggleBtn) {
-        reqToggleBtn.addEventListener('click', function () {
-          _showRequiredBadges = !_showRequiredBadges;
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_showRequiredBadges
-              ? '🏷️ Required-slot badges shown — ✓ green marks equipped essential layers, ⚠️ amber marks the layers needed for a complete set.'
-              : '🏷️ Required-slot badges hidden — cells no longer mark the essential layers.');
           }
           _saveState();
           ovPop.setAttribute('hidden', '');
@@ -2880,23 +3299,66 @@
             break;
           }
         }
-        var deltaBox = container.querySelector('#auto-opt-delta-box');
-        if (found && deltaBox) {
-          deltaBox.removeAttribute('hidden');
-          var deltaVal = container.querySelector('#auto-opt-delta-val');
-          if (deltaVal) deltaVal.textContent = 'Add ' + found.name + ' (' + found.wt + ') for ' + matchedTemp.label;
-        }
         if (found) {
-          // Pass the suggestion itself so the create dialog prefills the
-          // name + typical weight too, not just category/subcategory/band.
-          _openNewItemFlow('Clothing', matchedTemp.key, targetAct, found.layer, {
+          // Auto-Optimize ADDS the recommended gear directly — it must not
+          // open the create-item dialog (user: "btn-auto-optimize opens the
+          // create item gear. which is incorrect"). The suggestion lands in
+          // the closet with its canonical subcategory + full rated
+          // temp/activity span, and the matrix refreshes to show it.
+          var grams = parseFloat(String(found.wt || '').replace(/[^0-9.]/g, '')) || 0;
+          var subName = _taxonomySubFor(found.layer);
+          var tToks = [];
+          for (var ti = 0; ti < (found.temp || []).length; ti++) tToks.push(TEMP_TOKEN_BY_KEY[found.temp[ti]] || found.temp[ti]);
+          var aToks = [];
+          for (var ai = 0; ai < (found.act || []).length; ai++) aToks.push(ACT_TOKEN_BY_KEY[found.act[ai]] || found.act[ai]);
+          var newItem = {
             name: found.name,
-            weight: found.wt,
-            bestForTemp: found.temp.join(';'),
-            bestForActivity: found.act.join(';')
-          });
+            brand: '',
+            category: 'Clothing 🧥',
+            subcategory: 'Clothing 🧥>' + (subName || 'Active Layer'),
+            weight: grams,
+            unit: 'g',
+            quantity: 1,
+            markedAsWeightType: 0,
+            price: '',
+            description: '',
+            imageUrl: '',
+            url: '',
+            tags: [],
+            bestForTemp: tToks.join(';') || 'any',
+            bestForActivity: aToks.join(';') || 'any'
+          };
+          var closet = window.cachedGearItems;
+          if (!Array.isArray(closet)) closet = [];
+          closet.push(newItem);
+          window.cachedGearItems = closet;
+          try {
+            if (window.localStorage) {
+              window.localStorage.setItem('td_gear_closet', JSON.stringify(closet));
+              window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(closet));
+            }
+          } catch (_) { }
+          if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
+            window.GearRepository.createItem(newItem);
+            if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
+          }
+          if (window.API && typeof window.API.rpc === 'function') {
+            // Same best-effort server contract as the Gear Closet's add path
+            // (addGearItemServer mirrors into the sheets Master Gear).
+            window.API.rpc('addGearItemServer', newItem).catch(function () { });
+          }
+          _clearGearLibraryCache();
+          _softRefreshAll();
+          // The refresh re-renders the delta card hidden — surface it again
+          // on the fresh DOM with the real added weight.
+          var deltaBox2 = container.querySelector('#auto-opt-delta-box');
+          if (deltaBox2) {
+            deltaBox2.removeAttribute('hidden');
+            var deltaVal2 = container.querySelector('#auto-opt-delta-val');
+            if (deltaVal2) deltaVal2.textContent = 'Added ' + found.name + ' (' + found.wt + ') · +' + grams + ' g dialed';
+          }
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('⚡ Auto-optimized layering kit for ' + _simTemp + '°C ' + _simWeather + '!');
+            window.globalShowToast('⚡ Added "' + found.name + '" (' + found.wt + ') to your Gear Closet for ' + matchedTemp.label + '.');
           }
         } else if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('✅ Layering kit already dialed for ' + _simTemp + '°C ' + _simWeather + '!');

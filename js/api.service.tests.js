@@ -1436,94 +1436,12 @@ async function runTests() {
       `Phase 18.2 marker comment appears \u22653 times in src/components/GearPreviewOverlay.html (one per activity variant); found ${phaseMarkerCount}`);
   });
 
-  // 18b. Phase 18.3 — safer iframe-aware openLogicTunerModal lookup
-  // contract. Pins the bug fix for the user's "openLogicTunerModal
-  // function not found" console error: every source-file call site
-  // cross the iframe boundary ONLY when actually inside a child
-  // iframe (`window !== window.parent` guard), AND every missing-modal
-  // path emits a user-facing `globalShowToast` alongside a dev-only
-  // `console.warn` (never just a silent `console.error`). Pin all
-  // three halves so a future regression can't quietly revert one site
-  // back to the fragile `(window.parent && window.parent.X)` form and
-  // can't drop the user-facing toast (which would silently regress
-  // users to a no-feedback error).
-  await tester.group('API.rpc — Phase 18.3 openLogicTunerModal lookup safety contract', async (t) => {
-    const fs3 = require('fs');
-    const path3 = require('path');
-    const projRoot3 = path3.join(__dirname, '..');
-    const sources = [
-      { rel: 'js/gear-preview.mjs', minOccurrences: 1 }, // 1 call site
-      { rel: 'src/components/GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
-      { rel: 'src/components/logicTuner/logicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
-    ].filter(s => fs3.existsSync(path3.join(projRoot3, s.rel)));
-
-    // Per-file positive pin: every source file carries the safer
-    // iframe-aware lookup at least minOccurrences times. Catches a
-    // partial revert that only patches one of the 4 buggy call sites.
-    sources.forEach(({ rel, minOccurrences }) => {
-      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
-      const matchCount = (src.match(/window !== window\.parent\s*&&\s*window\.parent\.openLogicTunerModal/g) || []).length;
-      t.assert(
-        matchCount >= minOccurrences,
-        `${rel} carries the safer iframe-aware openLogicTunerModal lookup \u2265${minOccurrences} time(s) \u2014 found ${matchCount}`
-      );
-    });
-
-    // Aggregate negative pin: NO source file contains the OLD fragile
-    // pattern. Manual exact-match required because the new pattern is
-    // a strict substring of `window.parent && window.parent.X`-shaped
-    // tokens \u2014 a naive substring grep would falsely match the new
-    // pattern. The exact prefix that must NOT appear:
-    //   `(window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal`
-    sources.forEach(({ rel }) => {
-      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
-      const oldExactPattern = /\(window\.parent\s*&&\s*window\.parent\.openLogicTunerModal\)\s*\?\s*window\.parent\.openLogicTunerModal\s*:\s*window\.openLogicTunerModal/;
-      t.assert(
-        !oldExactPattern.test(src),
-        `${rel} does NOT carry the OLD fragile lookup (parent ternary without the `!==` self-guard)`
-      );
-    });
-
-    // Positive pin: every source file emits a user-facing toast on
-    // the missing-modal path. The test accepts EITHER the original
-    // "refresh to retry" copy OR the Phase 18.3 review-tweaked copy
-    // "open it from the gear grid" \u2014 the contract is "user-visible
-    // feedback exists", not the exact wording (which is a copy
-    // refinement, not a behavioural contract). A future refactor
-    // that drops the toast reverts to the silent-failure mode.
-    sources.forEach(({ rel }) => {
-      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
-      t.assert(
-        /globalShowToast\([^)]*Logic\s+Tuner[^)]*\)/.test(src),
-        `${rel} emits a user-facing globalShowToast on the missing-modal path`
-      );
-      // Companion dev-only console signal \u2014 both halves matter: drop toast
-      // and users see a silent failure; drop the console.* call and devs
-      // lose the grep target when users report the symptom. Phase 18.3
-      // widening: the bracket was originally `console.warn(...)` (which
-      // flooded dev consoles across the wider iframe chain). The accepted
-      // level set is now `warn|debug|info|log` \u2014 the contract is
-      // "non-error dev-side signal exists", not the literal verb. console.error
-      // remains banned (see the negative pin immediately below).
-      t.assert(
-        /console\.(warn|debug|info)\([^)]*openLogicTunerModal[^)]*not\s+found/i.test(src),
-        `${rel} emits a dev-only console.{warn|debug|info} alongside the missing-modal toast (Phase 18.3 widening \u2014 the verb is flexible for non-error dev signals; console.error is still banned, and console.log is intentionally excluded \u2014 it would be invisible without an explicit filter)`
-      );
-    });
-
-    // Aggregate negative pin: NO source file still has the silent
-    // `console.error("openLogicTunerModal ... not found")` that the
-    // user originally reported. A future regression that re-introduces
-    // the silent failure mode (e.g. someone re-running an old git diff
-    // or restoring the lookup before adding the toast) is caught here.
-    sources.forEach(({ rel }) => {
-      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
-      t.assert(
-        !/console\.error\(\s*["']openLogicTunerModal[^)]*not\s+found/i.test(src),
-        `${rel} does NOT carry the silent console.error('openLogicTunerModal ... not found') that the user originally reported`
-      );
-    });
-  });
+  // 18b. Phase 18.3 openLogicTunerModal lookup-safety contract was REMOVED
+  // 2026-08-17 together with the retired Logic Tuner modal
+  // (logicTunerModal.html — legacy "Tune Gear Suggestion"). No caller opens
+  // that modal anymore: the optimizer swap uses its own Swap Item dialog,
+  // the Gear Pack uses its swap drawer, and the gear-preview editable
+  // hotspots open the preview's inline closet picker.
 
   // 19. Phase 19 — Item Pack Optimiser Rules banner → onboarding Tour migration.
   // Pins down that the deprecated inline info banner is FULLY removed and the

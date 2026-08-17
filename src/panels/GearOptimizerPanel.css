@@ -216,7 +216,18 @@
 .gop-ov-chk:hover { border-color: var(--gop-border-strong); color: var(--text-primary, #f8fafc); }
 .gop-ov-chk.active { background: var(--gop-cyan-soft); border-color: rgba(34,211,238,0.35); color: var(--accent, #22d3ee); }
 .gop-ov-chk:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
-.gop-ov-hint { font-size: 9px; line-height: 1.55; color: var(--text-tertiary, #64748b); margin-top: 6px; max-width: 214px; }
+/* Locked variant — Trip Simulation in Manual mode: a non-interactive span
+   (no toggle) with a dashed border + tooltip explaining why it is locked. */
+.gop-ov-chk--locked {
+  cursor: not-allowed; opacity: 0.55; border-style: dashed;
+  background: var(--gop-chip-bg, rgba(255,255,255,0.04));
+  color: var(--text-tertiary, #94a3b8);
+}
+.gop-ov-chk--locked:hover {
+  border-color: var(--gop-border); color: var(--text-tertiary, #94a3b8);
+  background: var(--gop-chip-bg, rgba(255,255,255,0.04));
+}
+.gop-ov-hint { font-size: 9px; line-height: 1.55; color: var(--text-tertiary, #64748b); margin-top: 6px; }
 
 /* ── Kit checklist view (Shelter / Cook / Essentials / Other) ── */
 .gop-kit-view { margin-top: 12px; }
@@ -309,10 +320,11 @@
 .gop-compact-pick--create:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 .gop-compact-pick .gop-c-create-hint { font-size: 8px; color: var(--text-tertiary, #64748b); font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 700; flex-shrink: 0; }
 
-/* ── Badge legend (unified badge palette) ──────────────────────────────── */
+/* ── Badge legend (unified badge palette) — lives INSIDE the footer note
+   (user: "move this to the footer, embed it with the keyboard footer"). */
 .gop-badge-legend {
   display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: center;
-  padding: 0 20px 8px; font-size: 8.5px; font-weight: 750; letter-spacing: 0.3px;
+  padding: 0; font-size: 8.5px; font-weight: 750; letter-spacing: 0.3px;
   color: var(--text-secondary, #9aa7b8);
 }
 .gop-bl-item {
@@ -522,6 +534,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-root tr.gop-tg-any-row:hover td { background: rgba(167,139,250,0.10); }
 .gop-cell-combo { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 2px 4px; min-width: 0; white-space: nowrap; }
 .gop-cell-combo--act { min-width: 92px; }
+/* Leading meta columns (Temperature + Activity) share one width so the
+   matrix reads as aligned columns — the row-meta cell must match the
+   activity cell's 92px minimum (user: "all those columns should have
+   the same width"). */
+.gop-matrix thead th:first-child,
+.gop-root tr.gop-rule-row td:first-child,
+.gop-root tr.gop-temp-group td:first-child { min-width: 92px; }
 /* Combo cells (row state/temp + activity badges) sit in the leading matrix
    columns — the row height is driven by the taller chip cells, so center
    them vertically instead of hugging the top of the row. */
@@ -542,6 +561,17 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    (Hiking + Running) fit the popover width. */
 .gop-dp-actchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 
+/* Ultralight risk warning (user: when the lightest pick is rated for warmer
+   temps and we're "risking" it, warn on the cells). Amber wash + inset ring
+   on the whole cell/row so the risk reads at a glance — not just from the
+   tiny ⚠ chip badge. */
+.gop-cell.gop-cell-risk,
+.gop-compact-layer-row.gop-cell-risk {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.4);
+}
+.gop-cell.gop-cell-risk { border-radius: 6px; }
+
 .gop-cell { min-height: 26px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; position: relative; }
 .gop-cell.gop-cell-empty { color: var(--text-tertiary, #64748b); font-size: 10.5px; opacity: 0.5; justify-content: center; padding-left: 6px; }
 /* Chips flow on ONE line per row — horizontal scroll only when a cell
@@ -552,6 +582,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   scrollbar-color: rgba(255,255,255,0.12) transparent;
   /* Clearance for the top-right required-layer indicator (absolute). */
   padding-top: 6px;
+  /* Fill the cell so a lone chip can expand to the available width. */
+  width: 100%;
 }
 .gop-cell-chips::-webkit-scrollbar { height: 4px; }
 .gop-cell-chips::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
@@ -588,9 +620,14 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-chip {
   display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 650;
   background: var(--gop-chip-bg); border: 1px solid var(--gop-chip-border); border-radius: 6px;
-  padding: 3px 7px; max-width: 150px; min-width: 0; overflow: hidden;
-  cursor: pointer; transition: all 0.12s; flex-shrink: 0; color: var(--text-primary, #e6edf3);
+  padding: 3px 7px; min-width: 0; overflow: hidden;
+  cursor: pointer; transition: all 0.12s; flex: 0 1 auto; color: var(--text-primary, #e6edf3);
 }
+/* Single-chip cells (and sparse cells) expand the chip to the available
+   cell width — a lone long item name reads in full instead of being capped
+   at 150px (user request: "try to expand the cell width to the available
+   space"). Multi-chip cells keep natural sizing (flex-basis auto). */
+.gop-cell-chips:has(> .gop-chip:only-child) .gop-chip { flex: 1 1 auto; max-width: none; }
 .gop-chip:hover { border-color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); }
 /* Two-line chip body: icon left + vertically centred, name on top, weight as
    the sublabel below (user request — chips no longer run flat). The name
@@ -634,6 +671,28 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-chip .gop-c-badge.gop-b-rec, .gop-compact-pick .gop-c-badge.gop-b-rec  { color: var(--badge-rec-color, #fbbf24); background: var(--badge-rec-bg, rgba(245,158,11,0.12)); border: 1px solid var(--badge-rec-border, rgba(245,158,11,0.3)); }
 .gop-chip .gop-c-badge.gop-b-any  { color: var(--badge-any-color, #93c5fd); background: var(--badge-any-bg, rgba(96,165,250,0.12)); border: 1px solid var(--badge-any-border, rgba(96,165,250,0.35)); }
 .gop-chip .gop-c-badge.gop-b-missing, .gop-compact-pick .gop-c-badge.gop-b-missing { color: var(--badge-missing-color, #c4b5fd); background: var(--badge-missing-bg, rgba(168,85,247,0.15)); border: 1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); }
+/* NOT-IN-CLOSET icon — CSS-drawn wardrobe + ✕ (user: the 🚫 emoji rendered
+   RED because emoji glyphs ignore the CSS color; drawing it lets the icon
+   take currentColor so it always reads purple like the legend). The closet
+   is a double-door wardrobe outline; the ✕ overlays it diagonally. */
+.gop-b-miss-ico {
+  position: relative; display: inline-block; vertical-align: middle;
+  width: 7px; height: 8px; flex-shrink: 0;
+}
+/* wardrobe body: box outline + center door seam */
+.gop-b-miss-ico::before {
+  content: ''; position: absolute; inset: 0;
+  border: 1px solid currentColor; border-radius: 1.5px;
+  background: linear-gradient(90deg, transparent 0 45%, currentColor 45% 55%, transparent 55%);
+}
+/* ✕ overlay: two crossing diagonal bars */
+.gop-b-miss-ico::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 10px; height: 10px; transform: translate(-50%, -50%);
+  background:
+    linear-gradient(45deg, transparent 47%, currentColor 47% 53%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, currentColor 47% 53%, transparent 53%);
+}
 .gop-chip .gop-c-badge.gop-b-feather, .gop-compact-pick .gop-c-badge.gop-b-feather { color: #67e8f9; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.35); }
 .gop-chip .gop-c-badge.gop-b-risk, .gop-compact-pick .gop-c-badge.gop-b-risk { color: var(--warning, #f59e0b); background: var(--gop-amber-soft); border: 1px solid rgba(245,158,11,0.45); }
 .gop-chip.gop-chip-reuse { border-style: dashed; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.10); }
@@ -726,7 +785,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-mcp-btn--danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.55); }
 .gop-mcp-btn--primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; color: #fff; }
 .gop-mcp-btn--primary:hover { filter: brightness(1.1); }
-/* ── Swap Item dialog (modal overlay) — mirrors the Gear Pack swap drawer ── */
+/* ── Assign gear dialog (empty-cell ＋) — the .gop-swap-overlay modal hosts
+   ONLY the assign flow now; the Swap Item action opens the SHARED
+   gp-swap-overlay drawer (GearSwapDialog.mjs, always modal). ── */
 .gop-swap-overlay {
   position: fixed; inset: 0; z-index: 1250;
   background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);
@@ -773,6 +834,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 .gop-foot-note { margin: 22px 20px 0; font-size: 11px; color: var(--text-tertiary, #64748b); line-height: 1.7; border-top: 1px solid var(--gop-border); padding: 14px 0 20px; }
 .gop-foot-note code { color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
+/* Hairline between the legend and the keyboard-shortcuts row inside the
+   footer note. */
+.gop-foot-divider { height: 1px; background: var(--gop-border); margin: 10px 0 12px; }
 
 /* Keyboard-shortcut footer (replaces the concept-notes paragraph) */
 .gop-shortcuts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -822,19 +886,24 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 9px; font-weight: 900; line-height: 1;
 }
 .cell-req-indicator.req-filled {
-  /* REQUIRED is red in the unified legend (MUST) — an equipped required
-     layer carries the same red signal as the REQUIRED badge, not green
-     (green belongs to the reuse badge). Tokens: --badge-must-*. */
-  background: var(--badge-must-bg, rgba(239, 68, 68, 0.12)); color: var(--badge-must-color, #fca5a5);
-  border: 1px solid var(--badge-must-border, rgba(239, 68, 68, 0.3));
+  /* Equipped required layer = a POSITIVE, done state — green ✓ (success
+     palette), not red: red is the warning (missing). Green also matches
+     the reuse/covered signals in the legend. Tokens: --badge-reuse-*. */
+  background: rgba(16, 185, 129, 0.14); color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
 }
 .cell-req-indicator.req-missing {
-  background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px dashed rgba(245, 158, 11, 0.45);
+  /* REQUIRED is RED in the unified legend — a missing required layer is
+     the same red signal as the REQUIRED badge (amber belongs to
+     RECOMMENDED). Dashed border + pulse keep it distinct from the
+     equipped ✓. Tokens: --badge-must-*. */
+  background: var(--badge-must-bg, rgba(239, 68, 68, 0.12)); color: var(--badge-must-color, #fca5a5);
+  border: 1px dashed var(--badge-must-border, rgba(239, 68, 68, 0.45));
   animation: pulseReq 2s infinite;
 }
 @keyframes pulseReq {
   0%, 100% { opacity: 0.8; }
-  50% { opacity: 1; border-color: rgba(245, 158, 11, 0.8); }
+  50% { opacity: 1; border-color: rgba(239, 68, 68, 0.8); }
 }
 /* Required-but-empty matrix cell — the most actionable gap. Gold wash +
    inset ring matching the --partial row-state palette; shown while the
@@ -1074,7 +1143,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sum-role-badge.role-packed { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
 .sum-role-badge.role-worn { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); }
 .sum-role-badge.role-consumable { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
-
+/* NOT-IN-CLOSET marker on summary rows (user: the summary assumes everything
+   on the table is packed — but suggestions keep their purple identity). */
+.sum-not-closet {
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0.3px; padding: 1px 5px; border-radius: 3px;
+  color: var(--badge-missing-color, #c4b5fd); background: var(--badge-missing-bg, rgba(168, 85, 247, 0.15));
+  border: 1px solid var(--badge-missing-border, rgba(168, 85, 247, 0.35)); vertical-align: middle;
+}
 .summary-modal-footer {
   padding: 10px 20px; background: #182338; border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

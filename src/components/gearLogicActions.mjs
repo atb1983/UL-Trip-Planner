@@ -175,8 +175,8 @@ export function globalToggleLogicTunerSettingsPanel() {
   if (panel) {
     const isHidden = panel.classList.toggle('glm-settings-hidden');
     Storage?.glm?.setSettingsPanelOpen?.(isHidden ? 'false' : 'true');
-    // The toggle button can be rendered in the iframe OR in the parent doc
-    // (openLogicTunerModal injects into the parent). Mirror the panel's lookup.
+    // The toggle button can be rendered in the iframe OR in the parent doc.
+    // Mirror the panel's lookup.
     var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
     if (!settingsBtn && window.parent && window.parent.document) {
       var parentIframe2 = window.parent.document.querySelector('#modal-body iframe');

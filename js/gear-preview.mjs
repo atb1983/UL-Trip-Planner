@@ -1135,28 +1135,11 @@ function globalShowGearPreview(params) {
         e.stopPropagation();
         const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
         if (isEditable) {
-          closePreview();
-          let tunerFn = null;
-          try { if (typeof window.openLogicTunerModal === 'function') tunerFn = window.openLogicTunerModal; } catch (_) {}
-          if (!tunerFn) {
-            try {
-              tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-                ? window.parent.openLogicTunerModal
-                : null;
-              if (typeof tunerFn !== 'function') tunerFn = null;
-            } catch (_) {}
-          }
-          if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
-          if (tunerFn) {
-            const currentItem = gear[layerKey] || '-';
-            const logicSection = isSleep ? 'sleep' : 'clothing';
-            tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
-          } else {
-            if (window.globalShowToast) {
-              window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
-            }
-            console.debug("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
-          }
+          // Legacy Logic Tuner modal retired — editable hotspots open the
+          // preview's OWN inline closet picker for the layer (same "pick
+          // gear for this layer" intent, no modal; the pick lands in the
+          // gear draft that Save Changes persists).
+          showInlinePicker(apiLayerKey);
         } else {
           closePreview();
           if (onHotspotClick) {

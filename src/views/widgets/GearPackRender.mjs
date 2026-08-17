@@ -11,6 +11,27 @@
 
 import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getWeightOverrides, _getWornState, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 
+  // Layer class → icon for the item-details subcategory badge (the LAYERS
+  // entries in GearPackCore carry cls/label/color but no icon; this map
+  // mirrors the optimizer's LAYER_COLS icon vocabulary so the badge reads
+  // the same in both popovers).
+  var LAYER_ICOS = {
+    active: '👕', insulation: '🧥', shell: '🛡️', bottom: '👖', socks: '🧦', shoes: '🥾',
+    gloves: '🧤', accessory: '🧣', carry: '🎒', pad: '🛌', bag: '😴', tent: '⛺',
+    tarp: '🎪', bivy: '🛏️', ground: '🧶', foot: '🪢', stakes: '📌', stove: '🔥',
+    cookware: '🍲', filter: '💧', bottle: '🧴', food: '🥣', nav: '🧭', first: '⛑️',
+    light: '🔦', repair: '🩹', sun: '🕶️', top: '👕', dog: '🦴', 'dog-sleep': '🐾'
+  };
+
+  // Hex → rgba() for inline badge tints (canonical category/layer color +
+  // alpha) — same helper the optimizer's popover uses.
+  function _hexA(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return 'rgba(148,163,184,' + a + ')';
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   function _buildPackSummaryHtml(filtered, packed) {
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
@@ -212,7 +233,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
           ? '<span class="gp-badge gp-badge-must" title="' + _esc(m._reason) + '">&#9888; REQUIRED</span>'
           : '') +
           (!match
-            ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '">NOT IN CLOSET</span>'
+            ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
             : '');
         // Speed path (user request): NOT-IN-CLOSET recommendations can be
         // packed DIRECTLY without creating the item first — the row packs the
@@ -261,9 +282,27 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
               // + meta, user: "item details repeats the subcategory").
               tagsHtml: match ? _tagChips(match, 'In Closet') : '<span class="dh-tag">Recommendation</span>',
               tempHtml: _tempChipHtml(match ? match : m),
-              metaHtml: '<span class="dh-cat" style="color:' + _esc(mCatClr) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-                ' &middot; <span class="dh-sub" style="color:' + _esc(m._layer && m._layer.color) + ';">' + _esc(mSubTxt) + '</span>' +
-                '<br>&#9878;&#65039; ' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + ' &middot; ' + _esc(m._reason || 'Auto-flagged'),
+              // Category + subcategory BADGES (user: "the ACTIVE could be a
+              // badge with an icon (subcategory) we need the category
+              // (clothing) as well before the active") — same gid-badge
+              // treatment as the optimizer popover; category carries the
+              // canonical category color, sub carries the layer strip color.
+              // Weight moves to the RIGHT in the bigger display font, the
+              // reason stays left. The sub is NO LONGER a tags chip (it
+              // would repeat the badge).
+              metaHtml:
+                '<div class="gid-tax">' +
+                  '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
+                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.10) + ';border-color:' + _hexA(m._layer && m._layer.color, 0.30) + ';">' + (LAYER_ICOS[m._layer && m._layer.cls] || '📦') + ' ' + _esc(mSubTxt) + '</span>' : '') +
+                '</div>' +
+                '<div class="gid-meta-row">' +
+                  '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || 'Auto-flagged') + '</span>' +
+                  (mWt ? '<span class="gid-wt">' + (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) + '</span>' : '') +
+                '</div>' +
+                // A recommendation the user already OWNS (closet match) gets
+                // the same green in-your-closet badge as owned rows; truly
+                // unowned rows keep the purple NOT-IN-CLOSET badge instead.
+                (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' : ''),
               actionsHtml:
                 '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
                 (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button>')
@@ -303,7 +342,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
           badgeHtml = (g._must === true
             ? '<span class="gp-badge gp-badge-must" title="Required for this trip — packed as a placeholder. Add it to the closet to make it real.">&#9888; REQUIRED</span>'
             : '') +
-            '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real.">NOT IN CLOSET</span>';
+            '<span class="gp-badge gp-badge-missing" title="Not found in your gear closet — packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
           tierCls = ' gp-item-missing';
         }
         else if (g._badge === 'must') { badgeHtml = '<span class="gp-badge gp-badge-must">&#9888; REQUIRED</span>'; tierCls = ' gp-item-must'; }
@@ -369,9 +408,21 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
               tempHtml: _tempChipHtml(g),
-              metaHtml: '<span class="dh-cat" style="color:' + _esc(gCatClr) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
-                ' &middot; <span class="dh-sub" style="color:' + _esc(lyr && lyr.color) + ';">' + _esc(subTxt) + '</span>' +
-                '<br>&#9878;&#65039; ' + wtStr + (g.brand ? ' &middot; &#127991;&#65039; ' + _esc(g.brand) : '') +
+              // Category + subcategory BADGES (same treatment as the
+              // optimizer popover): category in the canonical category
+              // color, sub in the layer strip color + its icon. Weight
+              // moves to the RIGHT in the bigger display font; brand stays
+              // left. Owned rows close with the green in-your-closet badge.
+              metaHtml:
+                '<div class="gid-tax">' +
+                  '<span class="gid-badge gid-badge-cat" style="color:' + _esc(gCatClr) + ';background:' + _hexA(gCatClr, 0.12) + ';border-color:' + _hexA(gCatClr, 0.35) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
+                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(subTxt) + '</span>' : '') +
+                '</div>' +
+                '<div class="gid-meta-row">' +
+                  (g.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+                  '<span class="gid-wt">' + wtStr + '</span>' +
+                '</div>' +
+                '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' +
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.

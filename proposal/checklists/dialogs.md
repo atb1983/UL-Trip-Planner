@@ -140,10 +140,9 @@
 - [ ] **Trigger.** Sponsor widget click.
 - [ ] **Close.** X / backdrop / ESC.
 
-### 4.15 Logic Tuner (`smc-logic-tuner`)
+### 4.15 ~~Logic Tuner (`smc-logic-tuner`)~~ — retired
 
-- [ ] **Trigger.** Gear logic tuning.
-- [ ] **Close.** X / backdrop / ESC.
+Removed 2026-08-17 (legacy "Tune Gear Suggestion"; `logicTunerModal.html` deleted). Swap flows use **one shared Gear Picker drawer** — `src/components/GearSwapDialog.mjs` (`window.GearSwapDialog`, shell + css) — shown by both the Gear Pack's row swap and the Gear Optimizer's Swap action (always-modal `gp-swap-overlay gp-swap-overlay--modal`).
 
 ### 4.16 Lifetime Stats (`smc-lifetime-stats`)
 

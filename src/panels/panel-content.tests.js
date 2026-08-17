@@ -368,6 +368,15 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const gidSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'GearItemDetail.mjs'), 'utf8');
     vm.runInContext(stripEsm(gidSrc), sandbox, { filename: 'GearItemDetail.mjs' });
   }
+  // Inject the SHARED gear swap drawer (GearSwapDialog.mjs) whenever the
+  // loaded module consumes it — the optimizer's Swap opens the SAME drawer
+  // the Gear Pack shows (gp-swap-overlay gp-swap-overlay--modal, always
+  // modal), so tests exercise the real shared shell + css (mirrors the shell
+  // module-block include).
+  if (src.indexOf('window.GearSwapDialog') !== -1) {
+    const gsdSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    vm.runInContext(stripEsm(gsdSrc), sandbox, { filename: 'GearSwapDialog.mjs' });
+  }
   // Preload shared components the panel composes (same sandbox window).
   (preloadFiles || []).forEach((rel) => {
     const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
@@ -2854,6 +2863,44 @@ async function runTests() {
       'bare item renders Any Temp / Any Activity badges (fit always stated)');
   });
 
+  // ─── GearClosetPanel: globalOpenGearItemDetail seam ─────────────────
+  // The Gear Optimizer's item-details 'Full Details' button opens the SAME
+  // read-only gear-detail subpanel the Gear Closet uses. The seam re-matches
+  // the caller's item by id/name against the closet list so the detail's
+  // actions (data-gc-idx) keep working, and returns false when it cannot
+  // open so the caller can fall back.
+  await tester.group('GearClosetPanel: globalOpenGearItemDetail opens the shared gear-detail subpanel for external surfaces', (t) => {
+    const opened = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], tags: [] },
+        { id: '2', name: 'Puffy Jacket', weight: 450, category: 'Clothing', tags: [] },
+      ],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { opened.push({ id: id, opts: opts }); }
+      }
+    });
+    t.assert(typeof gcWin.globalOpenGearItemDetail === 'function', 'globalOpenGearItemDetail seam is exposed');
+    const ok = gcWin.globalOpenGearItemDetail({ name: 'Puffy Jacket', weight: 450 });
+    t.assert(ok === true && opened.length === 1 && opened[0].id === 'gear-detail',
+      'opens the gear-detail subpanel');
+    if (!opened.length) return;
+    t.assert(opened[0].opts.title === 'Puffy Jacket', 'subpanel titled with the matched closet item name');
+    t.assert((opened[0].opts.props.html || '').indexOf('sp-detail-wrap') !== -1
+      && (opened[0].opts.props.html || '').indexOf('sp-detail-weight-val') !== -1,
+      'subpanel body is the read-only item detail (weight hero present)');
+    t.assert((opened[0].opts.footerActions || '').indexOf('data-gc-detail="edit"') !== -1
+      && (opened[0].opts.headerActions || '').indexOf('data-gc-detail-more') !== -1,
+      'detail actions (footer Edit / header ⋯) are wired');
+    const missing = gcWin.globalOpenGearItemDetail({ name: 'Not In Closet' });
+    t.assert(missing === false && opened.length === 1,
+      'item not in the closet → false, no subpanel (caller falls back)');
+    gcWin.globalRightInspector = null;
+    const noInsp = gcWin.globalOpenGearItemDetail({ name: 'Tent' });
+    t.assert(noInsp === false && opened.length === 1,
+      'no right inspector → false, no subpanel');
+  });
+
   // ─── GearClosetPanel: multi-select temp/activity badges ────────────
   // The Add Gear dialog stores bestForTemp / bestForActivity as ';'-joined
   // multi-select strings (GEAR_MULTI_SEP contract). The detail badge row
@@ -4124,14 +4171,19 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
-      // Single unified legend: the badge palette (6 color chips incl. reuse)
-      // + the covered/partial/gap state swatches + action glyphs — the old
-      // separate bottom gop-legend block is gone (user: two legends → one).
-      // The ❄️ cold-relevant chip was removed (user: "we don't use it"), so
-      // the legend is the 5 remaining meanings: MUST / rec / any /
+      // Single unified legend: the badge palette (5 chips) + the
+      // covered/partial/gap state swatches + action glyphs — EMBEDDED in the
+      // footer note with the keyboard shortcuts (user: "move this to the
+      // footer, embed it with the keyboard footer — we only need 1"). The ❄️
+      // cold-relevant chip was removed (user: "we don't use it"), so the
+      // legend is the 5 remaining meanings: REQUIRED / rec / any /
       // not-in-closet / reuse.
       t.assert(html.indexOf('gop-badge-legend') !== -1 && (html.match(/gop-bl-item/g) || []).length === 5,
-        'header ships the unified legend with all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
+        'legend carries all 5 color meanings (got ' + (html.match(/gop-bl-item/g) || []).length + ')');
+      t.assert(/gop-foot-note[\s\S]*gop-badge-legend[\s\S]*gop-shortcuts/.test(html),
+        'legend is EMBEDDED in the footer note, above the keyboard shortcuts (single footer strip)');
+      t.assert(html.indexOf('gop-cat-rail') !== -1 && html.indexOf('gop-cat-rail') < html.indexOf('gop-badge-legend'),
+        'legend is no longer in the header — it renders after the category rail');
       t.assert(html.indexOf('REQUIRED') !== -1 && html.indexOf('not in closet') !== -1
         && html.indexOf('cold-relevant') === -1 && html.indexOf('reuse') !== -1,
         'legend covers REQUIRED / RECOMMENDED / any / not-in-closet / reuse (no cold-relevant)');
@@ -4140,15 +4192,17 @@ async function runTests() {
     }
 
     // 1c. Clothing columns follow the body-part order the user asked for:
-    //     head (Acc, Gloves) → torso (Active, Static/Carry, Shell) → legs
-    //     (Bottom) → bottom/feet (Socks, Shoes).
+    //     head (Accessories, Gloves) → torso (Active, Static/Carry, Shell)
+    //     → legs (Bottom) → bottom/feet (Socks, Shoes). The accessories
+    //     column reads "Accessories", not the old "Acc" abbreviation
+    //     (user request).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
       const headStart = html.indexOf('<thead>');
       const headEnd = html.indexOf('</thead>');
       const thead = headStart !== -1 && headEnd > headStart ? html.slice(headStart, headEnd) : '';
-      const seq = ['Acc', 'Gloves', 'Active', 'Static/Carry', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      const seq = ['Accessories', 'Gloves', 'Active', 'Static/Carry', 'Shell', 'Bottom', 'Socks', 'Shoes'];
       let prev = -1;
       let ordered = thead.length > 0;
       for (let si = 0; si < seq.length; si++) {
@@ -4306,6 +4360,49 @@ async function runTests() {
       t.assert(typeof saveCb === 'function', 'save callback wired for post-save refresh');
     }
 
+    // 6b. Full Details (user request): clicking it opens the SAME read-only
+    //     item-detail subpanel the Gear Closet uses (right inspector) — the
+    //     raw closet item is handed to window.globalOpenGearItemDetail, and
+    //     the edit dialog is NOT opened. Without the closet seam the button
+    //     falls back to the edit dialog (prior behavior) so it never dies.
+    {
+      const detailItems = [];
+      const editOpened = [];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        globalShowEditGearModal: (item, cb) => { editOpened.push(item); },
+        globalOpenGearItemDetail: (item) => { detailItems.push(item); return true; },
+      }));
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const chip = slot.querySelector('[data-chip-id="2"]');
+      t.assert(chip !== null, 'closet chip renders for the Full Details test');
+      chip.dispatchEvent(evt('click', { target: chip }));
+      const pop = slot.querySelector('.gop-chip-pop');
+      const full = pop && pop.querySelector('[data-pop-action="full"]');
+      t.assert(full !== null, 'closet-item popover ships the Full Details button');
+      full.dispatchEvent(evt('click', { target: full }));
+      t.assert(detailItems.length === 1 && detailItems[0] && detailItems[0].name === 'Puffy Jacket',
+        'Full Details hands the raw closet item to the gear-detail subpanel seam');
+      t.assert(editOpened.length === 0, 'Full Details does NOT open the edit dialog');
+      t.assert(!pop.classList.contains('gop-open'), 'popover closes when Full Details opens the subpanel');
+
+      // Fallback: no closet seam → Full Details opens the edit dialog.
+      const editOpened2 = [];
+      const win2 = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        globalShowEditGearModal: (item, cb) => { editOpened2.push(item); },
+      }));
+      const slot2 = createMockElement('div');
+      win2.GearOptimizerPanel.mount(slot2, {});
+      const chip2 = slot2.querySelector('[data-chip-id="2"]');
+      chip2.dispatchEvent(evt('click', { target: chip2 }));
+      const pop2 = slot2.querySelector('.gop-chip-pop');
+      const full2 = pop2 && pop2.querySelector('[data-pop-action="full"]');
+      t.assert(full2 !== null, 'fallback surface still ships Full Details');
+      full2.dispatchEvent(evt('click', { target: full2 }));
+      t.assert(editOpened2.length === 1 && editOpened2[0] && editOpened2[0].name === 'Puffy Jacket',
+        'without the closet seam, Full Details falls back to the edit dialog');
+    }
+
     // 7. Chip ✕ removes the item from the closet (single source of truth):
     //    it confirms first, then deletes via deleteGearItemServer.
     {
@@ -4388,11 +4485,25 @@ async function runTests() {
 
     // 12. Modes: Recommended adds suggestion + reuse chips; Ultralight shows
     //     one lightest pick per layer (feather badge, no any-temp group).
+    //     The overflow hint shows ONLY the selected mode's description
+    //     (user: "only show the hint associated with the selected
+    //     optimization mode") — not the old three-mode wall of text.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
       const html = win.GearOptimizerPanel.getContent({});
       t.assert(html.indexOf('gop-chip-sug') !== -1 && html.indexOf('gop-chip-reuse') !== -1,
         'recommended mode adds suggestion + reuse chips');
+      t.assert(html.indexOf('gop-ov-hint--recommended') !== -1
+        && html.indexOf('gop-ov-hint--manual') === -1 && html.indexOf('gop-ov-hint--ultralight') === -1,
+        'overflow hint renders ONLY the recommended-mode description');
+      t.assert(html.indexOf('your closet only · Recommended') === -1,
+        'old three-mode hint text is gone');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'manual' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-ov-hint--manual') !== -1 && html.indexOf('gop-ov-hint--recommended') === -1,
+        'manual mode shows only its own hint');
     }
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
@@ -4402,13 +4513,42 @@ async function runTests() {
       t.assert(html.indexOf('gop-tg-any"') === -1,
         'ultralight hides the pinned any-temp group (relocated into rows)');
     }
+    // 12b. Ultralight risk warning (user: when the lightest pick is rated
+    //     for warmer temps and we're "risking" it, warn on the cells). The
+    //     compact view is the default landing view, so the ⚠ badge + amber
+    //     cell/row wash must render there too — not just the full matrix.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_view': 'compact' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-b-risk') !== -1 && html.indexOf('gop-cell-risk') !== -1,
+        'compact view warns when the ultralight pick is rated for warmer temps (⚠ badge + amber row wash)');
+      t.assert(html.indexOf('may underperform here') !== -1,
+        'risk rows carry the explanatory tooltip');
+    }
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_view': 'table' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-b-risk') !== -1 && html.indexOf('gop-cell-risk') !== -1,
+        'full matrix warns on risky ultralight cells too');
+    }
+    {
+      // No-risk control: an ANY-temp item covers every band, so the lightest
+      // pick is never "risked" — no ⚠ badge, no amber wash on any cell.
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        cachedGearItems: [{ name: 'Merino Tee', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 120 }],
+        localStorage: ls({ 'td_gop_mode': 'ultralight' }),
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('gop-b-risk') === -1 && html.indexOf('gop-cell-risk') === -1,
+        'no risk warning when the lightest pick is rated for the sim band');
+    }
 
-    // 13. Swap now opens the Logic Tuner modal in closet mode (user request:
-    //     "show the tune gear dialog instead") — the tuner's Save routes
-    //     through the optimizer's __gopTunerSwap hook, which swaps the two
-    //     closet items' rated conditions (bestForTemp / bestForActivity)
-    //     through editGearItemServer — both stay in the closet, nothing is
-    //     lost. The old gop-swap-overlay dialog is gone.
+    // 13. Swap opens the modal Swap Item dialog (user: the legacy Logic
+    //     Tuner / "Tune Gear Suggestion" is retired — Swap shows the same
+    //     pack-style swap dialog, always modal). Same-layer closet
+    //     alternatives are listed; picking one exchanges the two items'
+    //     rated conditions (bestForTemp / bestForActivity) through
+    //     editGearItemServer — both stay in the closet, nothing is lost.
     {
       const calls = [];
       const tunerOpens = [];
@@ -4438,6 +4578,32 @@ async function runTests() {
         'activity line replaced by the color-coded badge chips (Hiking badge)');
       t.assert(popHtml.indexOf('&amp;middot;') === -1 && popHtml.indexOf('&middot;') === -1 && popHtml.indexOf('any activity') === -1,
         'no literal &middot; / any-activity text remains in the owned popover');
+      // No duplicated wildcard (user: "remove the first any"): the blue
+      // gp-badge-any badge is gone — the dh-temp chip ("Any temp") and the
+      // ✨ Any activity chip below are the single sources for wildcard
+      // status, so the popover no longer repeats "any" twice.
+      t.assert(popHtml.indexOf('gp-badge-any') === -1,
+        'owned popover drops the blue any badge (dedupe — chip + activity row carry it)');
+      // Meta stacks cleanly: weight line, activity line, closet line — no
+      // empty leading line when the weight is absent (user: "improve the
+      // layout — some elements can be placed vertically"). The Puffy
+      // Jacket fixture has no weight, so the stack must start with the
+      // activity row, not an empty <br> line.
+      const dmHtml = popHtml.slice(popHtml.indexOf('<div class="dh-meta'));
+      t.assert(dmHtml.indexOf('gop-dp-actchips') !== -1 && dmHtml.indexOf('In your closet') !== -1,
+        'meta is a vertical stack (activities → closet status)');
+      t.assert(dmHtml.slice(dmHtml.indexOf('>') + 1).indexOf('<br>') !== 0,
+        'no empty leading line in the meta when weight is missing');
+      // Taxonomy badges (user: "the ACTIVE could be a badge with an icon
+      // (subcategory) we need the category (clothing) as well before the
+      // active"): the meta opens with the category badge (🧥 Clothing)
+      // followed by the subcategory icon badge — no bare dh-tag chip.
+      t.assert(dmHtml.indexOf('gid-tax') !== -1 && dmHtml.indexOf('gid-badge-cat') !== -1 && dmHtml.indexOf('>🧥 Clothing<') !== -1,
+        'meta opens with the category badge (🧥 Clothing)');
+      t.assert(dmHtml.indexOf('gid-badge-sub') !== -1,
+        'subcategory renders as an icon badge (not a tags chip)');
+      t.assert(dmHtml.indexOf('gid-closet') !== -1,
+        'closet status is the green in-your-closet badge (gid-closet)');
       // Any-activity and multi-activity items get the matching badge set:
       // T-Shirt (any act) → purple ✨ Any; Long Sleeve (hiking+running) →
       // both colored badges in the wrap row.
@@ -4468,30 +4634,60 @@ async function runTests() {
       const pop2 = slot.querySelector('.gop-chip-pop');
       const swap = pop2.querySelector('[data-pop-action="swap"]');
       swap.dispatchEvent(evt('click', { target: swap }));
-      // Swap opens the tuner modal (closet mode) instead of the old swap
-      // overlay (the overlay survives only for the assign dialog, hidden).
-      const ov = slot.querySelector('.gop-swap-overlay');
-      t.assert(tunerOpens.length === 1 && (!ov || ov.hasAttribute('hidden')),
-        'Swap opens the Logic Tuner modal — the old swap dialog is gone');
-      const args = tunerOpens[0] || [];
-      t.assert(args[1] === 'Static/Carry' && args[2] === 'Puffy Jacket',
-        'tuner receives the layer + current item (got ' + JSON.stringify(args) + ')');
-      // The tuner Save path calls the optimizer's closet-swap hook: exchange
-      // Puffy Jacket with Down Vest (same layer) → conditions swap through
-      // editGearItemServer.
-      const swapFn = win.__gopTunerSwap;
-      t.assert(typeof swapFn === 'function', 'optimizer exposes the closet-swap hook for the tuner');
-      swapFn('Puffy Jacket', 'Down Vest');
+      // Swap opens the SHARED Gear Picker drawer (user request: the SAME
+      // dialog the Gear Pack shows — class=gp-swap-overlay
+      // gp-swap-overlay--modal, always modal; the legacy Logic Tuner /
+      // "Tune Gear Suggestion" is retired). The tuner must NOT open.
+      const ov = slot.querySelector('.gp-swap-overlay');
+      t.assert(ov !== null && !ov.hasAttribute('hidden')
+        && ov.classList.contains('gp-swap-overlay--modal'),
+        'Swap opens the shared Gear Picker drawer, always modal (gp-swap-overlay gp-swap-overlay--modal visible)');
+      t.assert(tunerOpens.length === 0,
+        'Swap no longer opens the Logic Tuner / tune-gear modal');
+      const ovTitle = (ov.querySelector('.gp-title') || {}).textContent || '';
+      t.assert(ovTitle.indexOf('Swap Item') !== -1,
+        'drawer title reads Swap Item (got: ' + ovTitle + ')');
+      // The current compare card names the swapped item; the context pill
+      // shows the same-layer scope (SAME LAYER · CLOTHING · …).
+      const curVal = (ov.querySelector('[data-gp-cur-val]') || {}).textContent || '';
+      t.assert(curVal.indexOf('Puffy Jacket') !== -1,
+        'current compare card names the item being swapped (got: ' + curVal + ')');
+      const ctxPill = (ov.querySelector('[data-gp-context-pill]') || {}).textContent || '';
+      t.assert(ctxPill.indexOf('SAME LAYER') !== -1 && ctxPill.indexOf('CLOTHING') !== -1,
+        'context pill scopes the swap to SAME LAYER · CLOTHING (got: ' + ctxPill + ')');
+      // Rows are same-layer closet alternatives: Down Vest (Camp Layer →
+      // static, same layer as Puffy Jacket) is listed; different-layer items
+      // (T-Shirt / Long Sleeve, Active Layer) and the current item are not.
+      const rowsText = (ov.querySelector('[data-gp-tbody]') || { _innerHTML: '' })._innerHTML || '';
+      t.assert(rowsText.indexOf('Down Vest') !== -1 && rowsText.indexOf('T-Shirt') === -1
+        && rowsText.indexOf('Long Sleeve') === -1 && rowsText.indexOf('Puffy Jacket') === -1,
+        'swap rows list same-layer alternatives only (Down Vest, no Active Layer items, no self)');
+      // Picking Down Vest selects it (compare card + enabled Replace), then
+      // Replace exchanges the two items' rated conditions through
+      // editGearItemServer — both stay in the closet, nothing is lost.
+      const vestRow = ov.querySelector('[data-gp-pick-name="Down Vest"]');
+      t.assert(vestRow !== null, 'Down Vest renders as a pickable drawer row');
+      vestRow.dispatchEvent(evt('click', { target: vestRow }));
+      const selVal = (ov.querySelector('[data-gp-sel-val]') || {}).textContent || '';
+      t.assert(selVal.indexOf('Down Vest') !== -1,
+        'picking Down Vest fills the Selected compare card (got: ' + selVal + ')');
+      const applyBtn = ov.querySelector('[data-gp-apply]');
+      t.assert(applyBtn !== null && applyBtn.disabled === false,
+        'Replace button enables after a pick');
+      applyBtn.dispatchEvent(evt('click', { target: applyBtn }));
+      t.assert(ov.hasAttribute('hidden'), 'Replace closes the swap drawer');
       const puffyEdit = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Puffy Jacket');
       const vestEdit = calls.find((c) => c.m === 'editGearItemServer' && c.n === 'Down Vest');
       t.assert(puffyEdit && vestEdit,
-        'tuner swap persists both items through editGearItemServer');
+        'swap persists both items through editGearItemServer');
       t.assert(puffyEdit && String(puffyEdit.p.bestForTemp).indexOf('range2_5') !== -1
         && String(puffyEdit.p.bestForActivity).indexOf('cycling') !== -1,
         'Puffy Jacket adopts Down Vest\u2019s conditions (got temp=' + (puffyEdit && puffyEdit.p.bestForTemp) + ' act=' + (puffyEdit && puffyEdit.p.bestForActivity) + ')');
       t.assert(vestEdit && String(vestEdit.p.bestForTemp).indexOf('range0_2') !== -1
         && String(vestEdit.p.bestForActivity).indexOf('hiking') !== -1,
         'Down Vest adopts Puffy Jacket\u2019s conditions (got temp=' + (vestEdit && vestEdit.p.bestForTemp) + ' act=' + (vestEdit && vestEdit.p.bestForActivity) + ')');
+      t.assert(win.__gopTunerSwap === undefined && win.__gopTunerClosetMode === undefined,
+        'the tuner bridge globals are retired (no __gopTunerSwap / __gopTunerClosetMode)');
     }
 
     // 13b. The assign dialog (cell ＋) static close/backdrop listeners bind
@@ -4769,10 +4965,11 @@ async function runTests() {
     }
 
     // 4e. Required-layer indicators are icon-only square chips (user: the
-    //     "★ REQ" text badge was too wide): equipped ✓ green, missing ⚠
-    //     amber, and neither renders the old text label.
+    //     "★ REQ" text badge was too wide): equipped ✓ red, missing ⚠
+    //     amber, and neither renders the old text label. They follow the
+    //     single Show Gaps toggle (the retired td_gop_req key is gone).
     {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_req': '1' }) }));
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_gaps': '1' }) }));
       const slot = mount(win);
       const filled = slot.querySelector('.req-filled');
       t.assert(filled !== null, 'equipped required cells ship the req-filled indicator');
@@ -4783,12 +4980,32 @@ async function runTests() {
           && (filled.textContent || '').indexOf('REQ') === -1,
           'req-filled renders the ✓ glyph only — no REQ text');
       }
-      // Legend parity (user): REQUIRED is RED — the equipped indicator uses
-      // the must-red badge palette (--badge-must-*), not green.
+      // Palette contract (user): the equipped ✓ is a POSITIVE done state →
+      // green (matches reuse/covered); the missing ⚠ is a WARNING → red
+      // (the REQUIRED badge color, not amber which belongs to RECOMMENDED).
       const cssSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
       const filledCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-filled'), cssSrc.indexOf('.cell-req-indicator.req-missing'));
-      t.assert(filledCss.indexOf('--badge-must') !== -1 && /185, 129/.test(filledCss) === false,
-        'req-filled uses the REQUIRED red palette (--badge-must), not green');
+      t.assert(/185, 129/.test(filledCss) && filledCss.indexOf('--badge-must') === -1 && /239, 68, 68/.test(filledCss) === false,
+        'req-filled is the green done palette (185,129 success) — not red');
+      const missingCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-missing'), cssSrc.indexOf('@keyframes pulseReq'));
+      t.assert(missingCss.indexOf('--badge-must') !== -1 && /245, 158, 11/.test(missingCss) === false,
+        'req-missing uses the REQUIRED red palette too (no amber — warning red)');
+      // Chip width (user: "try to expand the cell width to the available
+      // space"): the hard 150px chip cap is gone and a lone chip in a cell
+      // expands to fill the available width (no truncated names).
+      const chipCss = cssSrc.slice(cssSrc.indexOf('.gop-chip {'), cssSrc.indexOf('.gop-chip:hover'));
+      t.assert(/max-width:\s*150px/.test(chipCss) === false && /flex:\s*0 1 auto/.test(chipCss),
+        'chip no longer capped at 150px (flex-basis auto)');
+      t.assert(/gop-cell-chips:has\(> \.gop-chip:only-child\) \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*max-width:\s*none/.test(cssSrc),
+        'a lone chip expands to the full cell width (flex 1 1 auto, no max)');
+      t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
+        'the chips container fills the cell so chips can use the space');
+      // Equal leading meta columns (user: "gop-row-meta all those columns
+      // should have the same width"): the Temperature row-meta cell, its
+      // group-header label cell and the header th all share the Activity
+      // column's 92px minimum so the two leading columns read aligned.
+      t.assert(/gop-matrix thead th:first-child,\s*\.gop-root tr\.gop-rule-row td:first-child,\s*\.gop-root tr\.gop-temp-group td:first-child \{[^}]*min-width:\s*92px/.test(cssSrc),
+        'temperature meta column matches the 92px activity column width');
       // Top-anchored (user: the indicator "is to the bottom"): the cell is
       // position:relative and the indicator is absolutely pinned top-right,
       // so it never sits centered/below the chips.
@@ -5041,6 +5258,13 @@ async function runTests() {
       t.assert((pop.textContent || '').indexOf('REQUIRED — essential') !== -1
         && (pop.textContent || '').indexOf('NOT IN CLOSET') !== -1,
         'REQUIRED + NOT IN CLOSET badge text present');
+      // Badges carry the chip icon vocabulary (user: "RECOMMENDED — suggested
+      // and similar should have their icon"): ⚠ REQUIRED / ✦ RECOMMENDED /
+      // drawn closet ✕ NOT IN CLOSET — no bare text pills.
+      const popInner = pop._innerHTML || '';
+      t.assert(popInner.indexOf('&#9888; REQUIRED — essential') !== -1
+        && popInner.indexOf('gop-b-miss-ico') !== -1,
+        'popover REQUIRED badge carries the ⚠ icon; NOT IN CLOSET carries the drawn closet icon');
       // Temperature range chip (user request: "item details, show the
       // temperature range for that item") — suggestions span every band, so
       // the chip shows the full-spectrum strip + 'Any temp'.
@@ -5052,6 +5276,10 @@ async function runTests() {
       t.assert(pop.querySelector('.gop-mcp-meta-missing') !== null
         && (pop.querySelector('.gop-mcp-meta-missing').textContent || '').indexOf('Not in your closet') !== -1,
         'not-in-closet meta carries the purple marker');
+      t.assert(popInner.indexOf('gid-tax') !== -1 && popInner.indexOf('gid-badge-cat') !== -1,
+        'suggestion popover carries the category badge too (gid-badge-cat)');
+      t.assert(popInner.indexOf('gid-wt') !== -1,
+        'suggestion weight renders right-aligned in the display font (gid-wt)');
       t.assert(pop.querySelector('[data-pop-action="full"]') === null,
         'suggestions skip the Full Details button (nothing to edit yet)');
     }
@@ -5156,6 +5384,12 @@ async function runTests() {
         if (missingBadge) {
           t.assert((missingBadge.getAttribute('class') || '').indexOf('gop-b-ico') !== -1,
             'NOT-IN-CLOSET badge is the icon chip (gop-b-ico)');
+          // Purple drawn closet + ✕ (user: the 🚫 emoji rendered RED — it
+          // ignores the CSS color; the drawn icon takes currentColor). The
+          // glyph is a nested .gop-b-miss-ico span, no red emoji in the body.
+          const ico = missingBadge.querySelector('.gop-b-miss-ico');
+          t.assert(ico !== null && (missingBadge.textContent || '').indexOf('\uD83D\uDEAB') === -1,
+            'NOT-IN-CLOSET badge uses the drawn purple closet icon (no red 🚫 emoji)');
         }
       }
       t.assert(sawMustIco && sawRecIco,
@@ -5416,16 +5650,39 @@ async function runTests() {
       win.GearOptimizerPanel.mount(slot, {});
       return slot;
     };
+    // Switch the optimization mode via the ⋯ overflow (the sim is gated to
+    // Recommended/Ultralight — see test 1).
+    const setMode = (slot, mode) => {
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      slot.querySelector('[data-mode="' + mode + '"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="' + mode + '"]') }));
+    };
 
-    // 1. Simulator drawer: hidden by default, toggles from the ⋯ overflow,
-    //    renders live metrics (score gauge + pack weight), closes cleanly.
+    // 1. Trip Simulation is a Recommended/Ultralight feature (user request):
+    //    in Manual mode the ⋯ overflow shows a 🔒 locked row (no toggle, with
+    //    a tooltip) and the drawer stays hidden; in Recommended mode the
+    //    toggle reveals the drawer with live metrics (score gauge + pack
+    //    weight) and the close button hides it again. Switching BACK to
+    //    Manual hides the drawer even while the sim is on.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base());
       const slot = mount(win);
       const drawer = slot.querySelector('#trip-simulator-drawer');
       t.assert(drawer !== null && drawer.hasAttribute('hidden'),
         'simulator drawer renders hidden by default');
+      // Manual mode: locked row, no toggle button.
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      const locked = slot.querySelector('.gop-ov-chk--locked');
+      t.assert(locked !== null && /🔒/.test(locked.textContent || '')
+        && /Recommended or 🪶 Ultralight/.test(locked.getAttribute('title') || ''),
+        'Manual mode shows the 🔒 locked sim row with the mode tooltip');
+      t.assert(slot.querySelector('#gop-sim-toggle') === null,
+        'Manual mode hides the sim toggle entirely');
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      // Recommended mode: toggle appears and reveals the drawer.
+      setMode(slot, 'recommended');
+      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+      t.assert(slot.querySelector('#gop-sim-toggle') !== null && slot.querySelector('.gop-ov-chk--locked') === null,
+        'Recommended mode swaps the locked row for the live toggle');
       slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
       t.assert(slot.querySelector('#trip-simulator-drawer') !== null
         && !slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
@@ -5436,6 +5693,14 @@ async function runTests() {
       t.assert(slot.querySelector('#sim-pack-weight') !== null
         && (slot.querySelector('#sim-pack-weight').textContent || '').indexOf('kg') !== -1,
         'drawer renders the active pack weight');
+      // Switching to Manual with the sim ON hides the drawer again.
+      setMode(slot, 'manual');
+      t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'Manual mode hides the drawer even while the sim is enabled');
+      // Back to Recommended: the drawer returns (preference preserved).
+      setMode(slot, 'recommended');
+      t.assert(!slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
+        'returning to Recommended restores the enabled drawer');
       slot.querySelector('#btn-close-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-close-sim-drawer') }));
       t.assert(slot.querySelector('#trip-simulator-drawer').hasAttribute('hidden'),
         'close button hides the drawer');
@@ -5515,9 +5780,42 @@ async function runTests() {
         'pack list has exactly the 4 warm/any items (got ' + slot.querySelectorAll('.summary-item-row').length + ')');
     }
 
-    // 4. Auto-Optimize plans against the LIVE sim temp: at −5°C it prefills
-    //    the Add Gear dialog with range_lt0 (the cold-insulation suggestion);
-    //    at 25°C the layering kit is already dialed (no dialog, toast says so).
+    // 3b. Pack Summary assumes EVERYTHING ON THE TABLE is packed (user
+    //     request) — in Recommended mode with an empty closet, the summary
+    //     pulls the suggestion chips the table shows (NOT IN CLOSET rows with
+    //     real weights), across ALL categories, not just closet matches.
+    {
+      const allText = (el) => {
+        if (!el) return '';
+        let s = el.textContent || '';
+        (el.children || []).forEach((c) => { s += allText(c); });
+        return s;
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'recommended' }),
+      }));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
+      slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
+      const modal = slot.querySelector('#pack-summary-modal');
+      const body = allText(modal);
+      t.assert(body.indexOf('NOT IN CLOSET') !== -1,
+        'empty closet + recommended → summary lists the suggested gear (NOT IN CLOSET rows)');
+      t.assert(slot.querySelectorAll('.sum-not-closet').length > 0,
+        'suggestion rows carry the purple NOT-IN-CLOSET marker');
+      t.assert(body.indexOf('Clothing') !== -1 && body.indexOf('Shelter') !== -1 && body.indexOf('Sleep') !== -1,
+        'summary covers the non-clothing categories too (Shelter + Sleep present)');
+      const rows = slot.querySelectorAll('.summary-item-row').length;
+      t.assert(rows > 4,
+        'recommended summary lists more than the manual closet rows (got ' + rows + ')');
+    }
+
+    // 4. Auto-Optimize plans against the LIVE sim temp and ADDS the missing
+    //    suggestion directly to the closet — no create-item dialog (user:
+    //    "btn-auto-optimize opens the create item gear. which is incorrect").
+    //    At −5°C it adds the cold base layer; at 25°C it adds the hot-band
+    //    shoe pick (Trail Sandals) — the "dialed" toast only fires when
+    //    every required layer exists.
     {
       const prefills = [];
       const toasts = [];
@@ -5526,23 +5824,36 @@ async function runTests() {
         globalShowAddGearModalWithPrefilledItem: (prefill) => { prefills.push(prefill); },
       }));
       const slot = mount(win);
+      const closet = () => win.cachedGearItems || [];
+      const inCloset = (name) => closet().some((it) => (it.name || '') === name);
+      const findItem = (name) => closet().find((it) => (it.name || '') === name);
+
       slot.querySelector('[data-preset-temp="-5"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="-5"]') }));
       slot.querySelector('#btn-auto-optimize').dispatchEvent(evt('click', { target: slot.querySelector('#btn-auto-optimize') }));
-      t.assert(prefills.length === 1 && prefills[0].name === 'Merino Base Layer'
-        && prefills[0].bestForTemp === 'lt0;range0_2;range2_5' && prefills[0].weight === '150 g',
-        'auto-opt at −5°C opens Add Gear prefilled with the cold base layer — full span + name + weight (got ' + JSON.stringify(prefills[0]) + ')');
+      t.assert(prefills.length === 0,
+        'auto-opt adds directly — never opens the create-item dialog');
+      const merino = findItem('Merino Base Layer');
+      t.assert(merino !== undefined && merino.weight === 150 && merino.bestForTemp === 'range_lt0;range0_2;range2_5'
+        && merino.bestForActivity.indexOf('hiking') !== -1 && merino.subcategory.indexOf('Active Layer') !== -1,
+        'auto-opt at −5°C adds Merino Base Layer to the closet — weight + full cold span + layer (got ' + JSON.stringify(merino) + ')');
+      t.assert(slot.querySelector('#auto-opt-delta-box') !== null
+        && !slot.querySelector('#auto-opt-delta-box').hasAttribute('hidden')
+        && (slot.querySelector('#auto-opt-delta-val').textContent || '').indexOf('Merino Base Layer') !== -1,
+        'auto-opt shows the delta card with the added item after refresh');
 
       slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
       slot.querySelector('#btn-auto-optimize').dispatchEvent(evt('click', { target: slot.querySelector('#btn-auto-optimize') }));
       // Shoes + socks are now ALWAYS required: this closet has no footwear,
-      // so auto-opt at 25°C recommends the hot-band shoe pick (Trail Sandals)
+      // so auto-opt at 25°C adds the hot-band shoe pick (Trail Sandals)
       // instead of the old "dialed" toast (user report: no shoe/sock rec at
-      // >18º). The dialed toast only fires when every required layer exists.
-      t.assert(prefills.length === 2 && prefills[1].name === 'Trail Sandals'
-        && prefills[1].bestForTemp === 'range15_18;gt18' && prefills[1].weight === '420 g',
-        'auto-opt at 25°C prefills the missing footwear — Trail Sandals, full warm span + weight (got ' + JSON.stringify(prefills[1]) + ')');
-      t.assert(!toasts.some((m) => m.indexOf('dialed') !== -1),
+      // >18º).
+      const sandals = findItem('Trail Sandals');
+      t.assert(sandals !== undefined && sandals.weight === 420 && sandals.bestForTemp === 'range15_18;range_gt18',
+        'auto-opt at 25°C adds the missing footwear — Trail Sandals, full warm span + weight (got ' + JSON.stringify(sandals) + ')');
+      t.assert(inCloset('Merino Base Layer') && !toasts.some((m) => m.indexOf('dialed') !== -1),
         'auto-opt at 25°C no longer claims the kit is dialed when shoes are missing');
+      t.assert(toasts.some((m) => m.indexOf('Merino Base Layer') !== -1 && m.indexOf('Gear Closet') !== -1),
+        'auto-opt toasts the added closet item');
     }
 
     // 5. Compact view anatomy button carries the LIVE sim band (not a
@@ -5631,7 +5942,15 @@ async function runTests() {
       };
       const win = loadPanel('GearOptimizerPanel.mjs', base());
       const slot = mount(win);
-      // UL badge lives in the simulator drawer (hidden until enabled).
+      // Manual mode-note banner shows by default (before any mode switch).
+      const gNote = slot.querySelector('#gop-mode-note');
+      t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Manual/.test(allText(gNote)),
+        'manual mode shows the manual mode-note banner');
+      // UL badge lives in the simulator drawer (hidden until enabled) — the
+      // sim is gated to Recommended/Ultralight, so switch modes first.
+      setMode(slot, 'recommended');
+      t.assert(/Recommended/.test(allText(slot.querySelector('#gop-mode-note'))),
+        'recommended mode switches the mode-note text');
       slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
       const ulBadge = slot.querySelector('.ul-badge');
@@ -5645,13 +5964,6 @@ async function runTests() {
       // single explanation, and it ships one note per mode.
       t.assert(slot.querySelectorAll('.gop-tg-sub').length === 0,
         'group headers no longer carry the gop-tg-sub mode subtext');
-      const gNote = slot.querySelector('#gop-mode-note');
-      t.assert(gNote !== null && !gNote.hasAttribute('hidden') && /Manual/.test(allText(gNote)),
-        'manual mode shows the manual mode-note banner');
-      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
-      slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
-      t.assert(/Recommended/.test(allText(slot.querySelector('#gop-mode-note'))),
-        'recommended mode switches the mode-note text');
     }
   });
 
@@ -5800,6 +6112,8 @@ async function runTests() {
         'toggling Show Gaps OFF hides the coverage bar');
       t.assert(sOn.querySelectorAll('.gop-row-state--partial').length === 0 && sOn.querySelectorAll('.gop-row-state--gap').length === 0,
         'Show Gaps OFF → partial/gap row badges gone');
+      t.assert(sOn.querySelectorAll('.gop-row-state--covered').length === 0,
+        'Show Gaps OFF → ✓ covered badge hidden too (user: row states only when Show Gaps is on)');
       t.assert(sOn.querySelectorAll('.gop-row-state--any').length > 0,
         'Show Gaps OFF → non-gap badges (any) still visible');
       // Persisted OFF on a fresh mount.
@@ -5814,15 +6128,15 @@ async function runTests() {
         'Show Gaps OFF → compact missing-gear labels hidden');
     }
 
-    // 6c. Required Slot Badges are INDEPENDENT of Show Gaps (regression —
-    //     user: "Required-slot badges shown … but I don't see it. not longer
-    //     working"): the ⚠️/✓ cell indicators are gated by the badges toggle
-    //     alone; turning Show Gaps OFF must not hide them (only the gold
-    //     cell wash + compact labels go away).
+    // 6c. ONE Matrix Guides toggle (regression — user: "remove required slot
+    //     badges option, show the gaps and the required-slot badges all in
+    //     1"): the ✓/⚠️ required-slot indicators are gated by Show Gaps
+    //     (default ON); the retired td_gop_req key has no effect; gaps OFF
+    //     hides them together with the other gap indicators.
     {
-      const mkT = (req, gaps) => {
+      const mkT = (gaps, legacyReq) => {
         const w = loadPanel('GearOptimizerPanel.mjs', {
-          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_req': req, 'td_gop_gaps': gaps }[k] || null), setItem() {}, removeItem() {} },
+          localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_gaps': gaps, 'td_gop_req': legacyReq }[k] || null), setItem() {}, removeItem() {} },
           cachedGearItems: HERO_ITEMS,
           globalShowToast() {}, globalShowConfirmDialogV2() {}, globalShowAddGearModalWithPrefilledItem() {}, API: null,
         });
@@ -5831,16 +6145,15 @@ async function runTests() {
         return s;
       };
       const n = (slot, cls) => slot.querySelectorAll(cls).length;
-      const both = mkT('1', null);   // badges ON + gaps ON
-      const reqOnly = mkT('1', '0'); // badges ON + gaps OFF
-      const gapsOnly = mkT(null, null); // badges OFF + gaps ON
-      t.assert(n(both, '.req-filled') > 0 && n(both, '.req-missing') > 0,
-        'badges ON + gaps ON → equipped ✓ AND missing ⚠ indicators both render');
-      t.assert(n(reqOnly, '.req-filled') === n(both, '.req-filled')
-        && n(reqOnly, '.req-missing') === n(both, '.req-missing'),
-        'Show Gaps OFF keeps the required-slot indicators (decoupled toggle)');
-      t.assert(n(gapsOnly, '.req-filled') === 0 && n(gapsOnly, '.req-missing') === 0,
-        'badges OFF → no cell indicators even with gaps ON');
+      const on = mkT(null, null);        // gaps default ON
+      const off = mkT('0', null);        // gaps OFF
+      const offReqLegacy = mkT('0', '1'); // gaps OFF + legacy req ON → still off
+      t.assert(n(on, '.req-filled') > 0 && n(on, '.req-missing') > 0,
+        'Show Gaps ON → equipped ✓ AND missing ⚠ indicators both render');
+      t.assert(n(off, '.req-filled') === 0 && n(off, '.req-missing') === 0,
+        'Show Gaps OFF → required-slot indicators hidden (one toggle)');
+      t.assert(n(offReqLegacy, '.req-filled') === 0 && n(offReqLegacy, '.req-missing') === 0,
+        'the retired td_gop_req key has no effect — Show Gaps is the only gate');
     }
 
     // 6b. Coverage badges follow the active MODE (regression — user: "I see
@@ -5932,8 +6245,11 @@ async function runTests() {
         'wiring attributes survive on the new opt-card structure');
     }
 
-    // 9. ⋯ display toggles toast what the user will see (Show Gaps + Required
-    //    Slot Badges), same pattern as the rest of the panel's feedback.
+    // 9. ⋯ display toggles toast what the user will see — ONE toggle now
+    //    (user: "remove required slot badges option — show the gaps and the
+    //    required-slot badges all in 1"): Show Gaps controls the coverage
+    //    bar, gap states, missing labels AND the ✓/⚠️ required-slot badges;
+    //    the old Required Slot Badges toggle is gone.
     {
       const toasts = [];
       const mk9 = () => {
@@ -5952,15 +6268,25 @@ async function runTests() {
       const s9 = mk9();
       let ob9 = s9.querySelector('#gop-overflow-btn');
       ob9.dispatchEvent(evt('click', { target: ob9 }));
+      // The merged toggle is the only one in Matrix Guides — no req toggle.
+      t.assert(s9.querySelector('#gop-gaps-toggle') !== null && s9.querySelector('#gop-req-toggle') === null,
+        'only the Show Gaps toggle remains (Required Slot Badges option removed)');
       s9.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: s9.querySelector('#gop-gaps-toggle') }));
       t.assert(toasts.length === 1 && /Gap indicators hidden/.test(toasts[0]),
         'Show Gaps OFF toasts what the user will see (got ' + JSON.stringify(toasts) + ')');
-      // Re-open the ⋯ menu after the re-render and toggle the badges too.
-      ob9 = s9.querySelector('#gop-overflow-btn');
-      ob9.dispatchEvent(evt('click', { target: ob9 }));
-      s9.querySelector('#gop-req-toggle').dispatchEvent(evt('click', { target: s9.querySelector('#gop-req-toggle') }));
-      t.assert(toasts.length === 2 && /Required-slot badges shown/.test(toasts[1]),
-        'Required Slot Badges ON toasts what the user will see (got ' + JSON.stringify(toasts[1]) + ')');
+      // The indicators follow the same toggle: OFF → no ✓/⚠️ required-slot
+      // badges; back ON → they return.
+      const s9b = mk9();
+      let ob9b = s9b.querySelector('#gop-overflow-btn');
+      ob9b.dispatchEvent(evt('click', { target: ob9b }));
+      s9b.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: s9b.querySelector('#gop-gaps-toggle') }));
+      t.assert(s9b.querySelectorAll('.req-filled').length === 0 && s9b.querySelectorAll('.req-missing').length === 0,
+        'Show Gaps OFF hides the required-slot indicators too');
+      ob9b = s9b.querySelector('#gop-overflow-btn');
+      ob9b.dispatchEvent(evt('click', { target: ob9b }));
+      s9b.querySelector('#gop-gaps-toggle').dispatchEvent(evt('click', { target: s9b.querySelector('#gop-gaps-toggle') }));
+      t.assert(s9b.querySelectorAll('.req-filled').length > 0 && s9b.querySelectorAll('.req-missing').length > 0,
+        'Show Gaps back ON restores the ✓/⚠️ required-slot badges');
     }
   });
 
@@ -6002,7 +6328,11 @@ async function runTests() {
     const chips = slot.querySelector('#gop-act-chips');
     t.assert(chips !== null && chips.hasAttribute('hidden'),
       'activity chips row is hidden when the plugin is off');
+    // The sim is gated to Recommended/Ultralight — switch modes first.
     let ob = slot.querySelector('#gop-overflow-btn');
+    ob.dispatchEvent(evt('click', { target: ob }));
+    slot.querySelector('[data-mode="recommended"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="recommended"]') }));
+    ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
     slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
     const actOpts = slot.querySelectorAll('[data-act-opt]');
@@ -6022,9 +6352,14 @@ async function runTests() {
     const allTxt = allText(slot);
     t.assert(allTxt.indexOf('T-Shirt') !== -1 && allTxt.indexOf('Puffy Jacket') !== -1,
       'items tagged walk/hiking still render in the any-activity matrix');
-    t.assert(allTxt.indexOf('Hiking') === -1 && allTxt.indexOf('Walk') === -1
-      && allTxt.indexOf('Running') === -1 && allTxt.indexOf('Cycling') === -1,
-      'no per-activity labels leak into the collapsed matrix');
+    // No per-activity ROWS/badges leak into the collapsed matrix — only the
+    // ✨ Any Activity pseudo-activity badge may render. (Raw-text scanning
+    // would false-positive on suggestion item names in recommended mode,
+    // e.g. "Hiking Shoes".)
+    const actBadges = slot.querySelectorAll('.gop-act-badge');
+    let hasOtherAct = false;
+    for (const b of actBadges) if (!/Any Activity/.test(allText(b))) { hasOtherAct = true; break; }
+    t.assert(!hasOtherAct, 'no per-activity labels leak into the collapsed matrix');
 
     // 4. Plugin back ON restores the full axis (default branch).
     const win2 = loadPanel('GearOptimizerPanel.mjs', {
