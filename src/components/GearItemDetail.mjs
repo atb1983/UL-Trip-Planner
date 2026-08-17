@@ -95,23 +95,23 @@
   // each surface (row-relative in the pack, fixed in the optimizer).
   function css() {
     return '' +
-      '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px; } ' +
-      '.gid-pop .dt { font-family:Outfit,sans-serif; font-weight:850; font-size:12.5px; color:var(--text-primary,#f8fafc); line-height:1.3; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
-      '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:20px; height:20px; border-radius:6px; cursor:pointer; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
+      '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
+      '.gid-pop .dt { font-family:Outfit,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-tertiary,#94a3b8); width:22px; height:22px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
       // Tier badges row below the photo (user request): wraps so MUST + NOT
       // IN CLOSET + any stay on one line when they fit.
-      '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; } ' +
+      '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
       '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
-      '.gid-pop .dh-photo { width:100%; height:75px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--text-tertiary,#64748b); } ' +
+      '.gid-pop .dh-photo { width:100%; height:82px; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
       '.gid-pop .dh-link:hover { text-decoration:underline; } ' +
       '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; } ' +
-      '.gid-pop .dh-tag { font-size:7.5px; font-weight:800; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.10); color:var(--text-secondary,#94a3b8); } ' +
+      '.gid-pop .dh-tag { font-size:8px; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); } ' +
       // Temperature range chip — the strip uses the canonical GearKit
       // gradient (the same palette as the matrix chips), label right of it.
-      '.gid-pop .dh-temp { display:flex; align-items:center; gap:4px; margin-bottom:6px; } ' +
-      '.gid-pop .dh-temp .dh-temp-bar { width:34px; height:5px; border-radius:99px; flex-shrink:0; } ' +
-      '.gid-pop .dh-temp .dh-temp-lbl { font-size:8.5px; font-weight:800; color:var(--text-secondary,#cbd5e1); letter-spacing:0.2px; } ' +
+      '.gid-pop .dh-temp { display:flex; align-items:center; gap:6px; margin-bottom:8px; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); } ' +
+      '.gid-pop .dh-temp .dh-temp-bar { width:38px; height:6px; border-radius:99px; flex-shrink:0; } ' +
+      '.gid-pop .dh-temp .dh-temp-lbl { font-size:9.5px; font-weight:800; color:var(--text-secondary,#cbd5e1); letter-spacing:0.2px; } ' +
       '.gid-pop .dm { font-size:10px; color:var(--text-secondary,#94a3b8); line-height:1.5; margin-bottom:6px; } ' +
       '.gid-pop .dm strong { color:#f8fafc; font-family:Outfit,sans-serif; } ' +
       // Category + subcategory BADGES (user: "the ACTIVE could be a badge
@@ -119,20 +119,20 @@
       // before the active") — icon pills in a wrap row. The category badge
       // carries its canonical category color inline (caller-provided), the
       // sub badge is neutral here and layer-colored in the pack.
-      '.gid-pop .gid-tax { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; } ' +
-      '.gid-pop .gid-badge { display:inline-flex; align-items:center; gap:3px; font-size:8px; font-weight:800; letter-spacing:0.2px; padding:2px 7px; border-radius:99px; border:1px solid; white-space:nowrap; } ' +
-      '.gid-pop .gid-badge-sub { background:rgba(255,255,255,0.05); color:var(--text-secondary,#cbd5e1); border-color:rgba(255,255,255,0.14); } ' +
+      '.gid-pop .gid-tax { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
+      '.gid-pop .gid-badge { display:inline-flex; align-items:center; gap:4px; font-size:8.5px; font-weight:800; letter-spacing:0.2px; padding:3px 8px; border-radius:99px; border:1px solid; white-space:nowrap; } ' +
+      '.gid-pop .gid-badge-sub { background:rgba(255,255,255,0.06); color:var(--text-secondary,#cbd5e1); border-color:rgba(255,255,255,0.16); } ' +
       // Meta row: activity/reason on the left, the WEIGHT right-aligned in a
       // bigger display font — fills the popover width instead of a
       // left-hugging text column (user: "all the details text seem to be
       // shown to the left, leaving a lot of empty space to the right").
-      '.gid-pop .gid-meta-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; min-width:0; } ' +
+      '.gid-pop .gid-meta-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; min-width:0; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); } ' +
       '.gid-pop .gid-meta-left { flex:1; min-width:0; } ' +
-      '.gid-pop .gid-wt { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; } ' +
+      '.gid-pop .gid-wt { font-family:Outfit,sans-serif; font-weight:850; font-size:16px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; text-shadow:0 1px 4px rgba(0,0,0,0.5); } ' +
       // In-your-closet badge — green with a CSS-drawn wardrobe + ✓ (the
       // purple NOT-IN-CLOSET badge draws its wardrobe + ✕; emoji glyphs
       // ignore CSS color, so the icon is drawn like its sibling).
-      '.gid-pop .gid-closet { display:inline-flex; align-items:center; gap:4px; font-size:8px; font-weight:800; letter-spacing:0.2px; padding:2px 7px; border-radius:99px; background:rgba(16,185,129,0.13); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4); } ' +
+      '.gid-pop .gid-closet { display:inline-flex; align-items:center; gap:5px; font-size:8.5px; font-weight:800; letter-spacing:0.2px; padding:3px 9px; border-radius:99px; background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid rgba(16,185,129,0.4); margin-bottom:4px; } ' +
       '.gid-pop .gid-closet-ico { position:relative; display:inline-block; vertical-align:middle; width:7px; height:8px; flex-shrink:0; } ' +
       '.gid-pop .gid-closet-ico::before { content:\'\'; position:absolute; inset:0; border:1px solid currentColor; border-radius:1.5px; background:linear-gradient(90deg, transparent 0 45%, currentColor 45% 55%, transparent 55%); } ' +
       '.gid-pop .gid-closet-ico::after { content:\'\'; position:absolute; left:50%; top:56%; width:5px; height:2.8px; border-left:1px solid currentColor; border-bottom:1px solid currentColor; transform:translate(-50%,-50%) rotate(-45deg); } ' +
@@ -140,18 +140,19 @@
       // item details the reason") — soft red so it reads as essential but
       // stays quieter than the ⚠ MUST badge itself.
       '.gid-pop .dh-reason { display:block; margin-top:5px; font-size:9.5px; font-weight:700; line-height:1.4; color:#fca5a5; } ' +
-      '.gid-pop .dh-detail-btn { width:100%; padding:7px 10px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; margin-top:6px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; } ' +
-      '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.20); border-color:rgba(96,165,250,0.40); } ' +
+      '.gid-pop .dh-detail-btn { width:100%; padding:8px 10px; border-radius:7px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; margin-top:8px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; transition:all 0.15s ease; } ' +
+      '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.22); border-color:rgba(96,165,250,0.50); color:#fff; transform:translateY(-1px); } ' +
       '.gid-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
-      '.gid-pop .dla button { flex:1; margin:0; padding:7px 8px; border-radius:6px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; cursor:pointer; border:none; transition:filter 0.15s, background 0.15s; font-family:inherit; } ' +
-      '.gid-pop .dla .swap { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); } ' +
-      '.gid-pop .dla .swap:hover { filter:brightness(1.3); background:rgba(6,182,212,0.22); } ' +
-      '.gid-pop .dla .edit { background:rgba(96,165,250,0.10); color:#93c5fd; } ' +
-      '.gid-pop .dla .edit:hover { filter:brightness(1.3); background:rgba(96,165,250,0.20); } ' +
-      '.gid-pop .dla .unpin { background:rgba(239,68,68,0.08); color:#fca5a5; } ' +
-      '.gid-pop .dla .unpin:hover { filter:brightness(1.3); background:rgba(239,68,68,0.16); } ' +
-      '.gid-pop .dla .add { background:rgba(52,211,153,0.10); color:#6ee7b7; } ' +
-      '.gid-pop .dla .add:hover { filter:brightness(1.3); background:rgba(52,211,153,0.20); } ' +
+      '.gid-pop .dla button { flex:1; margin:0; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; border:none; transition:all 0.15s ease; font-family:inherit; } ' +
+      '.gid-pop .dla button:hover { transform:translateY(-1px); } ' +
+      '.gid-pop .dla .swap { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.3); } ' +
+      '.gid-pop .dla .swap:hover { filter:brightness(1.25); background:rgba(6,182,212,0.25); border-color:var(--accent,#06b6d4); color:#fff; } ' +
+      '.gid-pop .dla .edit { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.25); } ' +
+      '.gid-pop .dla .edit:hover { filter:brightness(1.25); background:rgba(96,165,250,0.25); border-color:rgba(96,165,250,0.45); color:#fff; } ' +
+      '.gid-pop .dla .unpin { background:rgba(239,68,68,0.10); color:#fca5a5; border:1px solid rgba(239,68,68,0.22); } ' +
+      '.gid-pop .dla .unpin:hover { filter:brightness(1.25); background:rgba(239,68,68,0.22); border-color:rgba(239,68,68,0.45); color:#fff; } ' +
+      '.gid-pop .dla .add { background:linear-gradient(135deg, rgba(16,185,129,0.25) 0%, rgba(5,150,105,0.35) 100%); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45); box-shadow:0 2px 8px rgba(16,185,129,0.15); } ' +
+      '.gid-pop .dla .add:hover { background:linear-gradient(135deg, rgba(16,185,129,0.38) 0%, rgba(5,150,105,0.50) 100%); color:#fff; border-color:#34d399; box-shadow:0 4px 12px rgba(16,185,129,0.3); } ' +
       '.gid-pop .dla .pack { background:rgba(16,185,129,0.12); color:#34d399; } ' +
       '.gid-pop .dla .pack:hover { filter:brightness(1.3); background:rgba(16,185,129,0.22); } ' +
       // Unified tier badges (user request): MUST red, rec yellow, NOT IN
@@ -159,14 +160,14 @@
       // pack popover and the optimizer popover. (The ❄️ cold-relevant badge
       // was retired — user: "we don't use it"; cold relevance reads from the
       // chip temp-bar gradient.)
-      '.gp-badge { font-size:7.5px; font-weight:800; letter-spacing:0.3px; padding:2px 6px; border-radius:4px; flex-shrink:0; } ' +
+      '.gp-badge { font-size:8px; font-weight:800; letter-spacing:0.3px; padding:3px 7px; border-radius:5px; flex-shrink:0; } ' +
       '.gp-badge[title] { cursor:help; } ' +
       // Badge palette comes from the canonical tokens (_tokens.css
       // --badge-*-color/bg/border) — the SAME palette the optimizer's
       // matrix chips use; the literals below are only pre-boot fallbacks.
-      '.gp-badge-must { background:var(--badge-must-bg, rgba(239,68,68,0.12)); color:var(--badge-must-color, #fca5a5); border:1px solid var(--badge-must-border, rgba(239,68,68,0.15)); } ' +
-      '.gp-badge-rec { background:var(--badge-rec-bg, rgba(245,158,11,0.12)); color:var(--badge-rec-color, #fbbf24); border:1px solid var(--badge-rec-border, rgba(245,158,11,0.25)); } ' +
-      '.gp-badge-missing { background:var(--badge-missing-bg, rgba(168,85,247,0.15)); color:var(--badge-missing-color, #c4b5fd); border:1px solid var(--badge-missing-border, rgba(168,85,247,0.35)); } ' +
+      '.gp-badge-must { background:var(--badge-must-bg, rgba(239,68,68,0.12)); color:var(--badge-must-color, #fca5a5); border:1px solid var(--badge-must-border, rgba(239,68,68,0.25)); } ' +
+      '.gp-badge-rec { background:var(--badge-rec-bg, rgba(245,158,11,0.12)); color:var(--badge-rec-color, #fbbf24); border:1px solid var(--badge-rec-border, rgba(245,158,11,0.3)); } ' +
+      '.gp-badge-missing { background:var(--badge-missing-bg, rgba(168,85,247,0.15)); color:var(--badge-missing-color, #c4b5fd); border:1px solid var(--badge-missing-border, rgba(168,85,247,0.4)); } ' +
       '.gp-badge-any { background:var(--badge-any-bg, rgba(96,165,250,0.12)); color:var(--badge-any-color, #93c5fd); border:1px solid var(--badge-any-border, rgba(96,165,250,0.35)); } ' +
       // NOT-IN-CLOSET icon — CSS-drawn wardrobe + ✕ in currentColor (user:
       // the 🚫 emoji rendered RED — emoji glyphs ignore CSS color; drawing
