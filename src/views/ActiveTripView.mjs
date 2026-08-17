@@ -164,30 +164,35 @@ function atClearHeroTimerInterval() {
 
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
-  <!-- Row 1: Icon + Title + State badge + Weather block + Timer + Score ring + Menu -->
+  <!-- Row 1: Icon + Title stack + State badge + Telemetry capsule + Score ring + Menu -->
   <div class="ha-row1">
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
-    <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
-    <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
-    <!-- Hero timer stack: countdown/countup + its context label ("Starts
-         in" / "Elapsed since deploy"). The sub element was styled
-         (.ha-timer-sub) + hydrated (at-hero-timer-sub) but missing from the
-         template — the countdown had no context label. -->
-    <span class="ha-timer-stack">
-      <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
-      <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
-    </span>
-    <div class="ha-spacer"></div>
-    <!-- Rich weather block (mockup .trip-weather port): condition icon +
-         hi/lo temps + summary line + warning chips. Hydrated by
-         atHydrateHeroWeather; click opens the weather briefing. -->
-    <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
-      <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
-      <div class="wx-main">
-        <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
-        <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
-        <div class="wx-warn" id="at-hero-wx-warn"></div>
+    <div class="ha-title-stack">
+      <div class="ha-meta-line">
+        <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
       </div>
+      <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
+    </div>
+    <div class="ha-spacer"></div>
+    <div class="ha-telemetry-capsule">
+      <!-- Rich weather block (mockup .trip-weather port): condition icon +
+           hi/lo temps + summary line + warning chips. Hydrated by
+           atHydrateHeroWeather; click opens the weather briefing. -->
+      <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+        <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
+        <div class="wx-main">
+          <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
+          <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+          <div class="wx-warn" id="at-hero-wx-warn"></div>
+        </div>
+      </div>
+      <div class="ha-telemetry-sep" aria-hidden="true"></div>
+      <!-- Hero timer stack: countdown/countup + its context label ("Starts
+           in" / "Elapsed since deploy"). -->
+      <span class="ha-timer-stack">
+        <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
+        <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
+      </span>
     </div>
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
          Designer hero — shared SVG + dashoffset). Score-driven color is
