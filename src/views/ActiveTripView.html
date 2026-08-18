@@ -5218,6 +5218,11 @@
     white-space: nowrap;
   }
   .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+  /* Demo / API-key badge row (atWeatherDemoBadge): the global
+     plugin-demo-badge carries a title-adjacent margin-left: 8px — neutralize
+     it here so the badge starts flush as its own row under the desc. */
+  .ha-wx .wx-demo { margin-top: 4px; }
+  .ha-wx .wx-demo .plugin-demo-badge { margin-left: 0; }
   .ha-wx .at-trip-wx-chip { font-family: 'Sora', 'Inter', sans-serif; }
 
   /* Chips */

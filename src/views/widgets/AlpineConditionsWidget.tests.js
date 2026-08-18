@@ -1,0 +1,241 @@
+/**
+ * AlpineConditionsWidget.tests.js — Alpine Conditions & Summit Lapse Rate widget tests.
+ * ===================================================================================
+ *
+ * Tests:
+ *   1. Module structure & exports
+ *   2. BaseWidget chrome compliance (header + container + labelledBy)
+ *   3. Mount rendering (Dual Telemetry Cards, glanceable pills, mini preview)
+ *   4. Dual-View Toggle (Telemetry Cards vs Mountain Profile view)
+ *   5. Interactive physics calculation (Lapse Delta, Wind Chill, Pressure, O2%)
+ *   6. Degraded / Demo mode detection
+ *   7. Unmount & cleanup
+ *
+ * Run: node src/views/widgets/AlpineConditionsWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'AlpineConditionsWidget.mjs'), 'utf8');
+
+function createMockElement(tag) {
+  const listeners = {};
+  const attrs = {};
+  const classes = new Set();
+  const children = [];
+
+  return {
+    tagName: (tag || 'div').toUpperCase(),
+    style: {},
+    className: '',
+    _innerHTML: '',
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      contains(c) { return classes.has(c); },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classes.has(c)) classes.delete(c); else classes.add(c);
+        } else if (force) classes.add(c); else classes.delete(c);
+      }
+    },
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    get textContent() { return this._textContent !== undefined ? this._textContent : this._innerHTML.replace(/<[^>]+>/g, ''); },
+    set textContent(v) { this._textContent = String(v); },
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k] !== undefined ? attrs[k] : null; },
+    addEventListener(type, fn) {
+      if (!listeners[type]) listeners[type] = [];
+      listeners[type].push(fn);
+    },
+    trigger(type, ev) {
+      if (listeners[type]) listeners[type].forEach(fn => fn(ev || {}));
+    },
+    appendChild(child) { children.push(child); return child; },
+    querySelector(selector) {
+      if (selector === '#ac-view-toggle-btn') return this._toggleBtn || (this._toggleBtn = createMockElement('button'));
+      if (selector === '#ac-view-telemetry') return this._viewTelemetry || (this._viewTelemetry = createMockElement('div'));
+      if (selector === '#ac-view-profile') return this._viewProfile || (this._viewProfile = createMockElement('div'));
+      if (selector === '#ac-elev-slider') return this._slider || (this._slider = createMockElement('input'));
+      if (selector === '#ac-summit-temp') return this._summitTemp || (this._summitTemp = createMockElement('div'));
+      if (selector === '#ac-chill-val') return this._chillVal || (this._chillVal = createMockElement('strong'));
+      if (selector === '#ac-summit-gust') return this._summitGust || (this._summitGust = createMockElement('span'));
+      if (selector === '#ac-summit-press') return this._summitPress || (this._summitPress = createMockElement('span'));
+      if (selector === '#ac-summit-o2') return this._summitO2 || (this._summitO2 = createMockElement('span'));
+      if (selector === '#ac-slider-val') return this._sliderVal || (this._sliderVal = createMockElement('span'));
+      if (selector === '#ac-gain-display') return this._gainDisp || (this._gainDisp = createMockElement('span'));
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === '.ac-chip-btn') {
+        if (!this._chipBtns) {
+          this._chipBtns = [1420, 2250, 3240, 4421].map(e => {
+            const b = createMockElement('button');
+            b.setAttribute('data-elev', String(e));
+            return b;
+          });
+        }
+        return this._chipBtns;
+      }
+      return [];
+    }
+  };
+}
+
+function runSandbox(customGlobals = {}) {
+  const registered = {};
+  const mockBaseWidget = {
+    header: (emoji, title, meta, opts) => {
+      opts = opts || {};
+      return `<div class="w-h"><span class="w-emoji">${emoji}</span><span class="w-title" id="${opts.titleId || ''}">${title}</span>${meta || ''}</div>`;
+    },
+    container: (body, extraClass, opts) => {
+      opts = opts || {};
+      return `<div class="widget ${extraClass || ''}" role="region" aria-labelledby="${opts.labelledBy || ''}">${body}</div>`;
+    }
+  };
+
+  const sandbox = {
+    console: console,
+    window: {
+      BaseWidget: mockBaseWidget,
+      WidgetRegistry: {
+        register: (name, desc) => { registered[name] = desc; }
+      },
+      PluginKeyAvailability: {
+        computeStatus: () => ({ configured: true })
+      },
+      ...customGlobals
+    },
+    document: {
+      createElement: (tag) => createMockElement(tag)
+    }
+  };
+  sandbox.window.window = sandbox.window;
+  sandbox.window.document = sandbox.document;
+
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(stripEsm(mjsSrc), ctx);
+  return { sandbox: sandbox.window, registered };
+}
+
+const tester = new SimpleTester();
+
+(async function () {
+  await tester.group('1. Module Structure & Registration', (t) => {
+    const { sandbox, registered } = runSandbox();
+    t.assert(typeof sandbox.mountAlpineConditionsWidget === 'function', 'mountAlpineConditionsWidget exported on window');
+    t.assert(typeof sandbox.unmountAlpineConditionsWidget === 'function', 'unmountAlpineConditionsWidget exported on window');
+    t.assert(typeof sandbox.refreshAlpineConditionsWidget === 'function', 'refreshAlpineConditionsWidget exported on window');
+    t.assert(registered.AlpineConditions != null, 'Registered in WidgetRegistry as AlpineConditions');
+    t.assert(typeof registered.AlpineConditions.mount === 'function', 'WidgetRegistry entry has mount');
+  });
+
+  await tester.group('2. BaseWidget Compliance & Mounting', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountAlpineConditionsWidget(slot);
+
+    t.assert(slot.innerHTML.includes('alpine-conditions-widget'), 'Rendered with alpine-conditions-widget class');
+    t.assert(slot.innerHTML.includes('aria-labelledby="alpine-conditions-title"'), 'Complies with BaseWidget ARIA labelledBy');
+    t.assert(slot.innerHTML.includes('Alpine Conditions &amp; Summit Lapse Rate') || slot.innerHTML.includes('Alpine Conditions'), 'Rendered title in header');
+    t.assert(slot.innerHTML.includes('ac-mini-preview'), 'Included collapsed mini-preview state');
+    t.assert(slot.innerHTML.includes('ac-telemetry-grid'), 'Included dual telemetry cards');
+    t.assert(slot.innerHTML.includes('ac-mountain-stage-wrap'), 'Included mountain profile SVG stage');
+  });
+
+  await tester.group('3. Dual-View Toggle Interaction', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountAlpineConditionsWidget(slot);
+
+    const toggleBtn = slot.querySelector('#ac-view-toggle-btn');
+    const viewTelemetry = slot.querySelector('#ac-view-telemetry');
+    const viewProfile = slot.querySelector('#ac-view-profile');
+
+    t.assert(toggleBtn != null, 'Found view toggle button');
+    
+    // Toggle to Mountain Profile
+    toggleBtn.trigger('click');
+    t.assert(viewTelemetry.style.display === 'none', 'Telemetry view hidden after 1st click');
+    t.assert(viewProfile.style.display === 'flex', 'Profile view displayed after 1st click');
+
+    // Toggle back to Telemetry Cards
+    toggleBtn.trigger('click');
+    t.assert(viewProfile.style.display === 'none', 'Profile view hidden after 2nd click');
+    t.assert(viewTelemetry.style.display === 'grid', 'Telemetry view restored after 2nd click');
+  });
+
+  await tester.group('4. Interactive Physics Calculation', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    // Base = 1420m (16.0°C), Target = 3240m (+1820m gain -> delta = -11.83°C -> summit = 4.17°C)
+    sandbox.mountAlpineConditionsWidget(slot, { baseElev: 1420, baseTemp: 16.0, targetElev: 3240 });
+
+    t.assert(slot.innerHTML.includes('4.2°C'), 'Calculated correct summit lapse temperature (~4.2°C)');
+
+    const summitTemp = slot.querySelector('#ac-summit-temp');
+    const chipBtns = slot.querySelectorAll('.ac-chip-btn');
+    // Click Mount Whitney 4,421m (+3001m gain -> delta = -19.5°C -> summit = -3.5°C)
+    chipBtns[3].trigger('click');
+    t.assert(summitTemp.textContent.includes('-3.5°C'), 'Updated physics for Whitney 4,421m (-3.5°C)');
+  });
+
+  await tester.group('5. Degraded / Demo Mode Gating', (t) => {
+    const { sandbox } = runSandbox({
+      PluginKeyAvailability: {
+        computeStatus: () => ({ configured: false })
+      }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountAlpineConditionsWidget(slot);
+
+    t.assert(slot.innerHTML.includes('DEMO MODE'), 'Rendered demo banner when weather API key is unconfigured');
+  });
+
+  await tester.group('6. Unmount Cleanup', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountAlpineConditionsWidget(slot);
+    t.assert(slot.innerHTML.length > 0, 'Slot populated on mount');
+
+    sandbox.unmountAlpineConditionsWidget(slot);
+    t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
+  });
+
+  const success = tester.report();
+  process.exit(success ? 0 : 1);
+})();
