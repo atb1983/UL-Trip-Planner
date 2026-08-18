@@ -930,34 +930,93 @@
       box-shadow: 0 0 10px var(--success-glow);
     }
 
-    .gp-wx-banner {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
-      border: 1px solid rgba(6, 182, 212, 0.25);
+    .gp-wx-rules-bar {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(15, 23, 42, 0.75) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.3);
       border-radius: var(--radius-md);
-      padding: 10px 12px;
+      padding: 12px 14px;
       margin-bottom: 14px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
 
-    .gp-wx-h {
+    .gp-wx-rules-h {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 800;
       color: var(--accent);
-      cursor: pointer;
     }
 
-    .gp-wx-triggers {
+    .gp-wx-rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .wx-rule-chip {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 0.15s ease;
+    }
+    .wx-rule-chip:hover {
+      border-color: rgba(6, 182, 212, 0.4);
+    }
+
+    .wx-rule-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .wx-rule-action {
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .wx-sim-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
       font-size: 10px;
+      flex-wrap: wrap;
+    }
+
+    .wx-sim-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
       color: var(--text-secondary);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .wx-sim-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .wx-sim-btn.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     .weight-optimizer-strip {
@@ -998,9 +1057,8 @@
     .gp-quick-add-bar {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 14px;
-      position: relative;
     }
 
     .gp-qa-wrap {
@@ -1044,18 +1102,24 @@
       font-size: 11px;
     }
 
-    .gp-qa-pill {
+    .btn-quick-add-item {
       background: rgba(6, 182, 212, 0.15);
       border: 1px solid rgba(6, 182, 212, 0.4);
       color: var(--accent);
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-size: 10.5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      font-size: 11px;
       font-weight: 750;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn-quick-add-item:hover {
+      background: var(--accent);
+      color: #000;
     }
 
     .gp-filter-bar {
@@ -1198,6 +1262,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
       overflow: hidden;
+      transition: all 0.2s ease;
     }
 
     .gp-cat-header {
@@ -1212,6 +1277,67 @@
       font-family: var(--font-display);
     }
 
+    /* ── Category Color Tints ────────────────── */
+    .gp-cat-block[data-cat-block="shelter"] {
+      border-color: rgba(96, 165, 250, 0.25);
+    }
+    .gp-cat-block[data-cat-block="shelter"] .gp-cat-header {
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.12), rgba(96, 165, 250, 0.02));
+      border-left: 3.5px solid #60a5fa;
+      color: #93c5fd;
+    }
+    .gp-cat-block[data-cat-block="shelter"] .item-row {
+      background: rgba(96, 165, 250, 0.025);
+    }
+    .gp-cat-block[data-cat-block="shelter"] .item-row:hover {
+      background: rgba(96, 165, 250, 0.07);
+    }
+
+    .gp-cat-block[data-cat-block="clothing"] {
+      border-color: rgba(6, 182, 212, 0.25);
+    }
+    .gp-cat-block[data-cat-block="clothing"] .gp-cat-header {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.02));
+      border-left: 3.5px solid #06b6d4;
+      color: #67e8f9;
+    }
+    .gp-cat-block[data-cat-block="clothing"] .item-row {
+      background: rgba(6, 182, 212, 0.025);
+    }
+    .gp-cat-block[data-cat-block="clothing"] .item-row:hover {
+      background: rgba(6, 182, 212, 0.07);
+    }
+
+    .gp-cat-block[data-cat-block="kitchen"] {
+      border-color: rgba(244, 114, 182, 0.25);
+    }
+    .gp-cat-block[data-cat-block="kitchen"] .gp-cat-header {
+      background: linear-gradient(135deg, rgba(244, 114, 182, 0.12), rgba(244, 114, 182, 0.02));
+      border-left: 3.5px solid #f472b6;
+      color: #f472b6;
+    }
+    .gp-cat-block[data-cat-block="kitchen"] .item-row {
+      background: rgba(244, 114, 182, 0.025);
+    }
+    .gp-cat-block[data-cat-block="kitchen"] .item-row:hover {
+      background: rgba(244, 114, 182, 0.07);
+    }
+
+    .gp-cat-block[data-cat-block="safety"] {
+      border-color: rgba(52, 211, 153, 0.25);
+    }
+    .gp-cat-block[data-cat-block="safety"] .gp-cat-header {
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.12), rgba(52, 211, 153, 0.02));
+      border-left: 3.5px solid #34d399;
+      color: #6ee7b7;
+    }
+    .gp-cat-block[data-cat-block="safety"] .item-row {
+      background: rgba(52, 211, 153, 0.025);
+    }
+    .gp-cat-block[data-cat-block="safety"] .item-row:hover {
+      background: rgba(52, 211, 153, 0.07);
+    }
+
     .item-row {
       display: flex;
       align-items: center;
@@ -1220,15 +1346,55 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.03);
       font-size: 11.5px;
       transition: background 0.15s;
+      position: relative;
     }
     .item-row:last-child { border-bottom: none; }
-    .item-row:hover { background: rgba(255, 255, 255, 0.03); }
 
     .item-left-side {
       display: flex;
       align-items: center;
       gap: 10px;
     }
+
+    /* Subcategory Layer Strip */
+    .layer-strip {
+      width: 3.5px;
+      height: 24px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+    .layer-strip.tent { background: #d8b4fe; }
+    .layer-strip.pad { background: #67e8f9; }
+    .layer-strip.insulation { background: #fca5a5; }
+    .layer-strip.shell { background: #93c5fd; }
+    .layer-strip.active { background: #fdba74; }
+    .layer-strip.cook { background: #f472b6; }
+    .layer-strip.water { background: #38bdf8; }
+    .layer-strip.nav { background: #34d399; }
+    .layer-strip.first { background: #f87171; }
+
+    /* Subcategory Badges */
+    .subcat-badge {
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 4px;
+    }
+    .subcat-badge.subcat-tent { background: rgba(216, 180, 254, 0.15); color: #d8b4fe; border: 1px solid rgba(216, 180, 254, 0.35); }
+    .subcat-badge.subcat-pad { background: rgba(103, 232, 249, 0.15); color: #67e8f9; border: 1px solid rgba(103, 232, 249, 0.35); }
+    .subcat-badge.subcat-insulation { background: rgba(252, 165, 165, 0.15); color: #fca5a5; border: 1px solid rgba(252, 165, 165, 0.35); }
+    .subcat-badge.subcat-shell { background: rgba(147, 197, 253, 0.15); color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.35); }
+    .subcat-badge.subcat-active { background: rgba(253, 186, 116, 0.15); color: #fdba74; border: 1px solid rgba(253, 186, 116, 0.35); }
+    .subcat-badge.subcat-cook { background: rgba(244, 114, 182, 0.15); color: #f472b6; border: 1px solid rgba(244, 114, 182, 0.35); }
+    .subcat-badge.subcat-water { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .subcat-badge.subcat-nav { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .subcat-badge.subcat-first { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.35); }
 
     .item-check {
       width: 18px;
@@ -1240,6 +1406,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .item-check.checked {
       background: var(--success);
@@ -1269,6 +1436,18 @@
       color: #38bdf8;
     }
 
+    .badge-rule-tag {
+      font-size: 8px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
     .item-weight-tag {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -1277,6 +1456,41 @@
       background: rgba(255, 255, 255, 0.04);
       padding: 3px 6px;
       border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    /* ── ... Ellipsis More Button ────────────── */
+    .row-more {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: var(--text-tertiary);
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.65;
+      transition: all 0.15s ease;
+      padding: 0;
+      margin: 0;
+      flex-shrink: 0;
+    }
+    .item-row:hover .row-more,
+    .row-more:focus-visible {
+      opacity: 1;
+      color: var(--text-secondary);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .row-more:hover {
+      opacity: 1;
+      background: rgba(6, 182, 212, 0.15);
+      color: var(--accent);
+      border-color: rgba(6, 182, 212, 0.35);
     }
 
     /* ══════════════════════════════════════════════════════════════
@@ -1326,6 +1540,7 @@
       width: 100%;
       background: linear-gradient(90deg, var(--accent), var(--success));
       border-radius: 4px;
+      transition: width 0.25s ease;
     }
 
     /* Weight Sub-bars */
@@ -1333,7 +1548,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 6px;
     }
 
     .wbar-line {
@@ -1351,7 +1566,7 @@
       overflow: hidden;
     }
 
-    .wbar-f { height: 100%; border-radius: 3px; }
+    .wbar-f { height: 100%; border-radius: 3px; transition: width 0.2s ease; }
     .wbar-f.base { background: var(--accent); }
     .wbar-f.food { background: var(--purple); }
     .wbar-f.water { background: #38bdf8; }
@@ -1391,20 +1606,58 @@
       padding: 6px 8px;
       border-radius: 4px;
       font-size: 10.5px;
+      gap: 6px;
     }
 
-    .scale-dual-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .btn-apply-swap {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--success);
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-apply-swap:hover {
+      background: var(--success);
+      color: #000;
+    }
+    .btn-apply-swap.applied {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-subtle);
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    /* Primary Confirm CTA Buttons */
+    .btn-confirm-pack-primary {
+      width: 100%;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 850;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       gap: 8px;
-      background: rgba(0, 0, 0, 0.3);
-      padding: 8px 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle);
+      margin-top: 18px;
+      box-shadow: 0 4px 20px var(--success-glow);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-confirm-pack-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(16, 185, 129, 0.45);
     }
 
-    /* Confirm CTA */
-    .btn-confirm-gear-main {
+    .btn-insp-confirm-gear {
       width: 100%;
       padding: 12px;
       border-radius: var(--radius-md);
@@ -1419,11 +1672,11 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      margin-top: 12px;
+      margin-top: 14px;
       box-shadow: 0 4px 16px var(--success-glow);
       transition: transform 0.15s;
     }
-    .btn-confirm-gear-main:hover { transform: translateY(-1px); }
+    .btn-insp-confirm-gear:hover { transform: translateY(-1px); }
 
     /* ─── STEP 3: WATER WAYPOINT RADAR & CHECK-IN ─── */
     .water-actions-bar {
@@ -1996,49 +2249,79 @@
             <!-- 1. PACKING MODE HUD & CALCULATORS -->
             <div id="gp-packing-section">
               
-              <!-- Collapsible Weather Briefing Banner -->
-              <div class="gp-wx-banner" id="gp-wx-banner">
-                <div class="gp-wx-h" id="gp-wx-toggle">
-                  <span>🌤️ Weather Briefing &amp; Rules (High Sierra · 3 Days)</span>
-                  <span id="gp-wx-fold-arrow" style="font-size:9px;">▲</span>
-                </div>
-                <div class="gp-wx-triggers" id="gp-wx-details">
-                  <span>🌡️ <strong>Night Low:</strong> -1.8°C (Triggers MUST Insulation)</span> ·
-                  <span>💨 <strong>Peak Gusts:</strong> 48 km/h (Triggers Wind Shell)</span> ·
-                  <span>🌧️ <strong>Precipitation:</strong> 0% (Clear Skies)</span> ·
-                  <span class="card-badge green" style="font-size:8.5px;">RULES ACTIVE</span>
-                </div>
-              </div>
-
-              <!-- Strategy & Auto-Pack Mode Row -->
+              <!-- Strategy & Packing Mode Row (Positioned at Top) -->
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span style="font-size:11px; font-weight:750; color:var(--text-secondary);">Strategy:</span>
                   <div class="strategy-segment">
-                    <button type="button" class="strat-btn">Manual</button>
-                    <button type="button" class="strat-btn">Recommended</button>
-                    <button type="button" class="strat-btn active">⚡ Auto-Pack Ultralight</button>
+                    <button type="button" class="strat-btn" id="strat-manual" data-strat="manual" title="Manual mode: unchecks all items for custom selection & shows trail weather triggers">📋 Manual (0/7)</button>
+                    <button type="button" class="strat-btn" id="strat-rec" data-strat="rec" title="Recommended: checks curated essential base + weather layers">✨ Recommended (5/7)</button>
+                    <button type="button" class="strat-btn active" id="strat-auto" data-strat="auto" title="Auto-Pack: checks all mandatory and active-rule gear">⚡ Auto-Pack Ultralight (7/7)</button>
                   </div>
                 </div>
                 <button type="button" class="opt-action-btn" id="btn-auto-pack-now" style="font-size:10.5px; padding:5px 10px;">
-                  ⚡ Auto-Pack Mandatory Gear
+                  ⚡ Auto-Pack All Active Rules
                 </button>
+              </div>
+
+              <!-- Adaptive Weather Context Bar (Morphs between Active Rules and Manual Weather Triggers) -->
+              <div class="gp-wx-rules-bar" id="gp-wx-rules-bar">
+                <div class="gp-wx-rules-h" id="gp-wx-rules-h">
+                  <span style="display:flex; align-items:center; gap:6px;">
+                    <span id="wx-banner-icon">⚡</span> <strong id="wx-banner-title">Active Weather Rules &amp; Dynamic Gear Logic</strong>
+                  </span>
+                  <span class="card-badge green" id="wx-rules-active-badge" style="font-size:9px;">3 RULES APPLIED</span>
+                </div>
+
+                <div class="gp-wx-rules-grid" id="gp-wx-rules-grid">
+                  <div class="wx-rule-chip" id="chip-rule-freeze" title="Forecast Night Low (-1.8°C < 0°C) triggers mandatory sub-zero insulation & R-4+ sleeping pad">
+                    <div class="wx-rule-top">
+                      <span>❄️ Freeze Guard (-1.8°C)</span>
+                      <span class="card-badge green" style="font-size:8px;">ACTIVE</span>
+                    </div>
+                    <div class="wx-rule-action">
+                      <span>🧥 Auto-packs EE Torrid &amp; NeoAir NXT</span>
+                    </div>
+                  </div>
+
+                  <div class="wx-rule-chip" id="chip-rule-gusts" title="High Ridge Gusts (48 km/h > 40 km/h) triggers weather-proof shell layer">
+                    <div class="wx-rule-top">
+                      <span>💨 Ridge Gusts (48 km/h)</span>
+                      <span class="card-badge green" style="font-size:8px;">ACTIVE</span>
+                    </div>
+                    <div class="wx-rule-action">
+                      <span>🌧️ Auto-packs Montbell Versalite Shell</span>
+                    </div>
+                  </div>
+
+                  <div class="wx-rule-chip" id="chip-rule-precip" title="Clear skies (0% rain) flags heavy rain shell for potential ultralight swap">
+                    <div class="wx-rule-top">
+                      <span>☀️ Dry Radar (0% Rain)</span>
+                      <span class="card-badge cyan" style="font-size:8px;">OPPORTUNITY</span>
+                    </div>
+                    <div class="wx-rule-action">
+                      <span>💡 Rain Shell swap candidate (-130g)</span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <!-- Quick-Add Search Bar with Closet Autocomplete -->
               <div class="gp-quick-add-bar">
                 <div class="gp-qa-wrap">
                   <span class="gp-qa-icon">🔍</span>
-                  <input type="text" class="gp-qa-input" id="gp-qa-input" placeholder="Search gear closet, or type to pack new item directly..." autocomplete="off" />
+                  <input type="text" class="gp-qa-input" id="gp-qa-input" placeholder="Filter packed gear list or search closet..." autocomplete="off" />
                   <button type="button" class="gp-qa-clear" id="gp-qa-clear" style="display:none;">✕</button>
                 </div>
-                <button type="button" class="gp-qa-pill" id="gp-qa-pill" style="display:none;"><span>⛺ Shelter</span> ✕</button>
+                <button type="button" class="btn-quick-add-item" id="btn-quick-add-item">
+                  <span>＋</span> Add Item to Pack
+                </button>
               </div>
 
               <!-- Category Filter Tabs -->
               <div class="gp-filter-bar">
                 <div class="gp-category-tabs" id="gp-cat-tabs">
-                  <button type="button" class="cat-tab active" data-cat="all">All Categories <span class="tab-count">9</span></button>
+                  <button type="button" class="cat-tab active" data-cat="all">All Categories <span class="tab-count" id="tab-count-all">7</span></button>
                   <button type="button" class="cat-tab" data-cat="shelter">⛺ Shelter <span class="tab-count">2</span></button>
                   <button type="button" class="cat-tab" data-cat="clothing">👕 Clothing <span class="tab-count">3</span></button>
                   <button type="button" class="cat-tab" data-cat="kitchen">🍳 Kitchen <span class="tab-count">2</span></button>
@@ -2122,17 +2405,18 @@
             <div class="gp-cat-accordion">
               
               <!-- Shelter & Sleep -->
-              <div class="gp-cat-block">
+              <div class="gp-cat-block" data-cat-block="shelter">
                 <div class="gp-cat-header">
                   <span>⛺ Shelter &amp; Sleep System (2 Items)</span>
                   <span class="mono" style="color:var(--text-secondary);">849 g</span>
                 </div>
-                <div class="item-row" data-weight="495" data-type="gear">
+                <div class="item-row" data-id="item-tent" data-weight="495" data-type="gear" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip tent"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Durston X-Mid Pro 1 Tent <span class="badge-must">MUST</span></div>
-                      <div style="font-size:10px; color:var(--text-muted);">DCF Trekking Pole Tent</div>
+                      <div style="font-weight:700;">Durston X-Mid Pro 1 Tent <span class="subcat-badge subcat-tent">⛺ Shelter</span> <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">DCF Trekking Pole Tent · Single Wall</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2142,14 +2426,16 @@
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag">495 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Durston X-Mid Pro 1 Tent" title="More options" aria-label="More options for Durston X-Mid Pro 1 Tent">⋯</button>
                   </div>
                 </div>
-                <div class="item-row" data-weight="354" data-type="gear">
+                <div class="item-row" data-id="item-pad" data-weight="354" data-type="gear" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip pad"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Therm-a-Rest NeoAir NXT <span class="badge-must">MUST</span></div>
-                      <div style="font-size:10px; color:var(--text-muted);">R-4.5 Insulated Sleeping Pad</div>
+                      <div style="font-weight:700;">Therm-a-Rest NeoAir NXT <span class="subcat-badge subcat-pad">🛌 Sleep</span> <span class="badge-must">MUST</span> <span class="badge-rule-tag" id="tag-pad">Rule: Freeze Guard R-4.5</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">R-4.5 Insulated Sleeping Pad · Cold Ground Barrier</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2159,21 +2445,23 @@
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag">354 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Therm-a-Rest NeoAir NXT" title="More options" aria-label="More options for Therm-a-Rest NeoAir NXT">⋯</button>
                   </div>
                 </div>
               </div>
 
               <!-- Clothing & Layers -->
-              <div class="gp-cat-block">
+              <div class="gp-cat-block" data-cat-block="clothing">
                 <div class="gp-cat-header">
                   <span>👕 Clothing &amp; Thermal Layers (3 Items)</span>
                   <span class="mono" style="color:var(--text-secondary);">685 g</span>
                 </div>
-                <div class="item-row" data-weight="240" data-type="gear">
+                <div class="item-row" data-id="item-puffy" data-weight="240" data-type="gear" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip insulation"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Enlightened Equipment Torrid Puffy <span class="badge-must">MUST</span></div>
+                      <div style="font-weight:700;">Enlightened Equipment Torrid Puffy <span class="subcat-badge subcat-insulation">🧥 Insulation</span> <span class="badge-must">MUST</span> <span class="badge-rule-tag" id="tag-puffy">Rule: Sub-Zero -1.8°C</span></div>
                       <div style="font-size:10px; color:var(--text-muted);">Apex 2.0oz Ultralight Insulation (-2°C rated)</div>
                     </div>
                   </div>
@@ -2184,14 +2472,16 @@
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag">240 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Enlightened Equipment Torrid Puffy" title="More options" aria-label="More options for Enlightened Equipment Torrid Puffy">⋯</button>
                   </div>
                 </div>
-                <div class="item-row" data-weight="185" data-type="gear">
+                <div class="item-row" data-id="item-rain-jacket" data-weight="185" data-type="gear" data-essential="false">
                   <div class="item-left-side">
+                    <span class="layer-strip shell"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Montbell Versalite Rain Jacket <span class="badge-auto">AUTO</span></div>
-                      <div style="font-size:10px; color:var(--text-muted);">Gore-Tex Windstopper Rain Shell</div>
+                      <div style="font-weight:700;" id="title-rain-shell">Montbell Versalite Rain Jacket <span class="subcat-badge subcat-shell">🛡️ Shell</span> <span class="badge-auto" id="badge-rain-shell">AUTO</span> <span class="badge-rule-tag" id="tag-rain-shell">Rule: Gusts 48km/h</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);" id="sub-rain-shell">Gore-Tex Windstopper Rain Shell</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2200,15 +2490,17 @@
                       <button type="button" class="util-tag-btn dead active">⚠️ Dead</button>
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
-                    <span class="item-weight-tag" style="color:#f87171;">185 g (Dead Wt)</span>
+                    <span class="item-weight-tag" id="wt-rain-shell">185 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Montbell Versalite Rain Jacket" title="More options" aria-label="More options for Montbell Versalite Rain Jacket">⋯</button>
                   </div>
                 </div>
-                <div class="item-row" data-weight="260" data-type="worn">
+                <div class="item-row" data-id="item-worn-hoody" data-weight="260" data-type="worn" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip active"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Outdoor Research Echo Sun Hoody</div>
-                      <div style="font-size:10px; color:var(--text-muted);">Worn Layer · UPF 15</div>
+                      <div style="font-weight:700;">Outdoor Research Echo Sun Hoody <span class="subcat-badge subcat-active">👕 Active</span> <span class="badge-rule-tag">WORN · UPF 15</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Active Worn Layer · UPF Sun Protection</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2218,22 +2510,24 @@
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag" style="color:var(--purple);">260 g (Worn)</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Outdoor Research Echo Sun Hoody" title="More options" aria-label="More options for Outdoor Research Echo Sun Hoody">⋯</button>
                   </div>
                 </div>
               </div>
 
               <!-- Kitchen & Hydration -->
-              <div class="gp-cat-block">
+              <div class="gp-cat-block" data-cat-block="kitchen">
                 <div class="gp-cat-header">
                   <span>🍳 Kitchen &amp; Water Filtration (2 Items)</span>
                   <span class="mono" style="color:var(--text-secondary);">198 g</span>
                 </div>
-                <div class="item-row" data-weight="104" data-type="gear">
+                <div class="item-row" data-id="item-stove-pot" data-weight="104" data-type="gear" data-essential="false">
                   <div class="item-left-side">
+                    <span class="layer-strip cook"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">BRS-3000T Stove + Toaks 550ml Pot</div>
-                      <div style="font-size:10px; color:var(--text-muted);">Titanium Cook System</div>
+                      <div style="font-weight:700;" id="title-cook-pot">BRS-3000T Stove + Toaks 550ml Pot <span class="subcat-badge subcat-cook">🔥 Cook</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);" id="sub-cook-pot">Titanium Cook System</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2242,14 +2536,16 @@
                       <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
-                    <span class="item-weight-tag">104 g</span>
+                    <span class="item-weight-tag" id="wt-cook-pot">104 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="BRS-3000T Stove + Toaks 550ml Pot" title="More options" aria-label="More options for BRS-3000T Stove + Toaks 550ml Pot">⋯</button>
                   </div>
                 </div>
-                <div class="item-row" data-weight="94" data-type="gear">
+                <div class="item-row" data-id="item-filter" data-weight="94" data-type="gear" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip water"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Sawyer Squeeze + Cnoc 2L Bag <span class="badge-must">MUST</span></div>
+                      <div style="font-weight:700;">Sawyer Squeeze + Cnoc 2L Bag <span class="subcat-badge subcat-water">💧 Filter</span> <span class="badge-must">MUST</span></div>
                       <div style="font-size:10px; color:var(--text-muted);">Hollow Fiber Water Filter System</div>
                     </div>
                   </div>
@@ -2260,22 +2556,24 @@
                       <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag">94 g</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Sawyer Squeeze + Cnoc 2L Bag" title="More options" aria-label="More options for Sawyer Squeeze + Cnoc 2L Bag">⋯</button>
                   </div>
                 </div>
               </div>
 
               <!-- Safety, First Aid & Electronics (Exempt from Dead Weight Penalty) -->
-              <div class="gp-cat-block">
+              <div class="gp-cat-block" data-cat-block="safety">
                 <div class="gp-cat-header">
                   <span>🛡️ Safety, First Aid &amp; Navigation (2 Items)</span>
                   <span class="mono" style="color:var(--purple);">240 g</span>
                 </div>
-                <div class="item-row" data-weight="100" data-type="safety">
+                <div class="item-row" data-id="item-inreach" data-weight="100" data-type="safety" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip nav"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Garmin inReach Mini 2 <span class="badge-must">MUST</span></div>
-                      <div style="font-size:10px; color:var(--text-muted);">Satellite SOS Communicator · Essential Safety</div>
+                      <div style="font-weight:700;">Garmin inReach Mini 2 <span class="subcat-badge subcat-nav">🧭 Nav</span> <span class="badge-must">MUST</span> <span class="badge-rule-tag">Satellite SOS</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Satellite Communicator · Essential Safety</div>
                     </div>
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
@@ -2285,13 +2583,15 @@
                       <button type="button" class="util-tag-btn safety active">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag" style="color:var(--purple);">100 g (Safety)</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Garmin inReach Mini 2" title="More options" aria-label="More options for Garmin inReach Mini 2">⋯</button>
                   </div>
                 </div>
-                <div class="item-row" data-weight="140" data-type="safety">
+                <div class="item-row" data-id="item-firstaid" data-weight="140" data-type="safety" data-essential="true">
                   <div class="item-left-side">
+                    <span class="layer-strip first"></span>
                     <div class="item-check checked">✓</div>
                     <div>
-                      <div style="font-weight:700;">Ultralight First Aid &amp; Splint Kit <span class="badge-must">MUST</span></div>
+                      <div style="font-weight:700;">Ultralight First Aid &amp; Splint Kit <span class="subcat-badge subcat-first">🩹 First Aid</span> <span class="badge-must">MUST</span> <span class="badge-rule-tag">Medical Reserve</span></div>
                       <div style="font-size:10px; color:var(--text-muted);">Emergency Medical Kit · Unused is Ideal</div>
                     </div>
                   </div>
@@ -2302,11 +2602,17 @@
                       <button type="button" class="util-tag-btn safety active">🛡️ Safety</button>
                     </div>
                     <span class="item-weight-tag" style="color:var(--purple);">140 g (Safety)</span>
+                    <button type="button" class="row-more gp-row-more" data-item="Ultralight First Aid &amp; Splint Kit" title="More options" aria-label="More options for Ultralight First Aid &amp; Splint Kit">⋯</button>
                   </div>
                 </div>
               </div>
 
             </div>
+
+            <!-- PRIMARY CONFIRMATION CTA -->
+            <button type="button" class="btn-confirm-pack-primary" id="btn-confirm-pack-primary">
+              <span>✅</span> Confirm Pack &rarr; Start Trip (Step 3)
+            </button>
 
           </div>
 
@@ -2631,6 +2937,44 @@
         </div>
         <button type="button" id="btn-save-water" style="padding:8px; border-radius:6px; background:var(--accent); border:none; color:#fff; font-weight:800; font-size:11px; cursor:pointer; margin-top:8px;">
           ✓ Save Water Point
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Add Gear Item Modal -->
+  <div class="modal-overlay" id="gear-item-modal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span style="font-weight:800; font-size:13px;">🎒 Add Custom Gear Item to Pack</span>
+        <button type="button" id="btn-close-gear-modal" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px;">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:11px;">
+        <div>
+          <label style="color:var(--text-secondary); font-weight:700;">Item Name</label>
+          <input type="text" id="inp-g-name" placeholder="e.g., Montbell Tachyon Windshirt" style="width:100%; padding:6px 10px; border-radius:6px; background:#0f172a; border:1px solid var(--border-subtle); color:#fff; font-size:11.5px; margin-top:3px;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="color:var(--text-secondary); font-weight:700;">Category</label>
+            <select id="inp-g-cat" style="width:100%; padding:6px 10px; border-radius:6px; background:#0f172a; border:1px solid var(--border-subtle); color:#fff; font-size:11.5px; margin-top:3px;">
+              <option value="shelter">⛺ Shelter</option>
+              <option value="clothing" selected>👕 Clothing</option>
+              <option value="kitchen">🍳 Kitchen</option>
+              <option value="safety">🛡️ Safety</option>
+            </select>
+          </div>
+          <div>
+            <label style="color:var(--text-secondary); font-weight:700;">Weight (grams)</label>
+            <input type="number" id="inp-g-weight" value="55" style="width:100%; padding:6px 10px; border-radius:6px; background:#0f172a; border:1px solid var(--border-subtle); color:#fff; font-size:11.5px; margin-top:3px;" />
+          </div>
+        </div>
+        <div>
+          <label style="color:var(--text-secondary); font-weight:700;">Description / Subtitle</label>
+          <input type="text" id="inp-g-desc" placeholder="e.g., 7D Ultralight Wind Shell (55g)" style="width:100%; padding:6px 10px; border-radius:6px; background:#0f172a; border:1px solid var(--border-subtle); color:#fff; font-size:11.5px; margin-top:3px;" />
+        </div>
+        <button type="button" id="btn-save-gear-item" style="padding:8px; border-radius:6px; background:var(--accent); border:none; color:#000; font-weight:800; font-size:11px; cursor:pointer; margin-top:8px;">
+          ✓ Add &amp; Auto-Pack Item
         </button>
       </div>
     </div>
@@ -3014,6 +3358,120 @@
     const inspectorBadge = document.getElementById('inspector-badge');
     const inspectorContent = document.getElementById('inspector-content');
 
+    // ─── STATE MANAGEMENT FOR GEAR PACK & WEATHER RULES ───
+    let currentWaterLiters = 1.5;
+    let activeGearStrategy = 'auto'; // 'manual' | 'rec' | 'auto'
+    let activeWeatherSim = 'frost';  // 'frost' | 'rain' | 'summer'
+    const appliedSwaps = {
+      windshirt: false,
+      dcfMug: false
+    };
+
+    function calculatePackWeights() {
+      let dryBpwGrams = 0;
+      let checkedCount = 0;
+      const allRows = document.querySelectorAll('.gp-cat-accordion .item-row');
+      const totalCount = allRows.length;
+
+      allRows.forEach(row => {
+        const isChecked = row.querySelector('.item-check').classList.contains('checked');
+        const wt = parseInt(row.getAttribute('data-weight'), 10) || 0;
+        const isWorn = row.getAttribute('data-type') === 'worn';
+
+        if (isChecked) {
+          checkedCount++;
+          if (!isWorn) {
+            dryBpwGrams += wt;
+          }
+        }
+      });
+
+      const dryBpwKg = dryBpwGrams / 1000;
+      const foodKg = 1.85;
+      const waterKg = currentWaterLiters;
+      const tpwKg = dryBpwKg + foodKg + waterKg;
+      const totalMass = tpwKg;
+
+      const basePct = totalMass > 0 ? Math.round((dryBpwKg / totalMass) * 100) : 0;
+      const foodPct = totalMass > 0 ? Math.round((foodKg / totalMass) * 100) : 0;
+      const waterPct = totalMass > 0 ? Math.max(0, 100 - basePct - foodPct) : 0;
+      const packProgressPct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+      return {
+        dryBpwGrams,
+        dryBpwKg,
+        foodKg,
+        waterKg,
+        tpwKg,
+        basePct,
+        foodPct,
+        waterPct,
+        checkedCount,
+        totalCount,
+        packProgressPct
+      };
+    }
+
+    function updatePackUI() {
+      const math = calculatePackWeights();
+
+      // Update BPW Hero in Inspector if rendered
+      const inspHeroBpw = document.getElementById('insp-hero-bpw');
+      if (inspHeroBpw) inspHeroBpw.innerHTML = `${math.dryBpwKg.toFixed(2)} <span style="font-size:14px; font-weight:700; color:var(--accent);">kg</span>`;
+
+      const inspHeroSub = document.getElementById('insp-hero-sub');
+      if (inspHeroSub) {
+        if (math.dryBpwKg <= 4.5) {
+          inspHeroSub.textContent = '✓ Within Ultralight Sub-5kg Target';
+          inspHeroSub.style.color = 'var(--success)';
+        } else {
+          inspHeroSub.textContent = '⚠️ Exceeds Ultralight Sub-5kg Target';
+          inspHeroSub.style.color = 'var(--warning)';
+        }
+      }
+
+      // Update Pack Progress
+      const inspProgText = document.getElementById('insp-progress-text');
+      if (inspProgText) inspProgText.textContent = `${math.checkedCount} / ${math.totalCount} Packed (${math.packProgressPct}%)`;
+
+      const inspProgFill = document.getElementById('insp-progress-fill');
+      if (inspProgFill) inspProgFill.style.width = `${math.packProgressPct}%`;
+
+      // Update Weight Breakdown lines & tracks
+      const inspBaseLine = document.getElementById('insp-base-line');
+      if (inspBaseLine) inspBaseLine.textContent = `${math.dryBpwKg.toFixed(2)} kg (${math.basePct}%)`;
+      const inspBaseTrack = document.getElementById('insp-base-track');
+      if (inspBaseTrack) inspBaseTrack.style.width = `${math.basePct}%`;
+
+      const inspFoodLine = document.getElementById('insp-food-line');
+      if (inspFoodLine) inspFoodLine.textContent = `${math.foodKg.toFixed(2)} kg (${math.foodPct}%)`;
+      const inspFoodTrack = document.getElementById('insp-food-track');
+      if (inspFoodTrack) inspFoodTrack.style.width = `${math.foodPct}%`;
+
+      const inspWaterLine = document.getElementById('insp-water-line');
+      if (inspWaterLine) inspWaterLine.textContent = `${math.waterKg.toFixed(2)} kg (${math.waterPct}%)`;
+      const inspWaterTrack = document.getElementById('insp-water-track');
+      if (inspWaterTrack) inspWaterTrack.style.width = `${math.waterPct}%`;
+
+      // Update Water slider label
+      const sliderWaterLbl = document.getElementById('slider-water-lbl');
+      if (sliderWaterLbl) sliderWaterLbl.textContent = `${math.waterKg.toFixed(1)} Liters (${math.waterKg.toFixed(2)} kg)`;
+
+      // Update TPW Displays & CTA Text
+      const inspTpwDisplay = document.getElementById('insp-tpw-display');
+      if (inspTpwDisplay) inspTpwDisplay.textContent = `${math.tpwKg.toFixed(2)} kg`;
+
+      const btnConfirmPrimary = document.getElementById('btn-confirm-pack-primary');
+      if (btnConfirmPrimary) {
+        btnConfirmPrimary.innerHTML = `<span>✅</span> Confirm Pack (${math.tpwKg.toFixed(2)} kg TPW) &rarr; Start Trip (Step 3)`;
+      }
+
+      const btnInspConfirm = document.getElementById('btn-insp-confirm-gear');
+      if (btnInspConfirm) {
+        btnInspConfirm.innerHTML = `<span>✅</span> Confirm Pack (${math.tpwKg.toFixed(2)} kg) &rarr; Step 3`;
+      }
+    }
+
     function renderInspectorForStep(step) {
       if (step === '1') {
         inspectorTitle.innerHTML = '<span>🌤️</span> Conditions Companion';
@@ -3042,115 +3500,194 @@
         inspectorTitle.innerHTML = '<span>🎒</span> Gear Pack Companion';
         inspectorBadge.textContent = 'STEP 2/5';
         inspectorBadge.className = 'card-badge green';
+
+        const math = calculatePackWeights();
+
         inspectorContent.innerHTML = `
-          <!-- Base Pack Weight Hero -->
+          <!-- CARD 1: BPW HERO + PACK PROGRESS -->
           <div class="bpw-hero-card">
             <span class="bpw-flag">DIALED ✓ &lt; 4.5kg UL</span>
-            <div style="font-size:10px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">Base Pack Weight (BPW)</div>
-            <div style="font-family:var(--font-display); font-size:28px; font-weight:900; color:#fff; line-height:1.1; margin-top:2px;">
-              4.35 <span style="font-size:14px; font-weight:700; color:var(--accent);">kg</span>
+            <div style="font-size:10px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">Base Pack Weight (Dry BPW)</div>
+            <div style="font-family:var(--font-display); font-size:28px; font-weight:900; color:#fff; line-height:1.1; margin-top:2px;" id="insp-hero-bpw">
+              ${math.dryBpwKg.toFixed(2)} <span style="font-size:14px; font-weight:700; color:var(--accent);">kg</span>
             </div>
-            <div style="font-size:10.5px; color:var(--success); font-weight:700; margin-top:3px;">
+            <div style="font-size:10.5px; color:var(--success); font-weight:700; margin-top:3px;" id="insp-hero-sub">
               ✓ Within Ultralight Sub-5kg Target
             </div>
-          </div>
-
-          <!-- Pack Progress -->
-          <div class="pack-progress-wrap">
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">
-              <span style="font-weight:700;">Pack Checklist Progress</span>
-              <span class="mono" style="color:var(--success); font-weight:800;">7 / 7 Packed (100%)</span>
-            </div>
-            <div class="pp-bar"><div class="pp-fill"></div></div>
-          </div>
-
-          <!-- Weight Breakdown Bars -->
-          <div class="wbar-stack">
-            <div>
-              <div class="wbar-line"><span>Base Pack (Dry)</span><span class="mono" style="color:var(--accent); font-weight:700;">4.35 kg (56%)</span></div>
-              <div class="wbar-track"><div class="wbar-f base" style="width:56%;"></div></div>
-            </div>
-            <div>
-              <div class="wbar-line"><span>Consumables (Food/Fuel)</span><span class="mono" style="color:var(--purple); font-weight:700;">1.85 kg (24%)</span></div>
-              <div class="wbar-track"><div class="wbar-f food" style="width:24%;"></div></div>
-            </div>
-            <div>
-              <div class="wbar-line"><span>Water Carry (1.5L)</span><span class="mono" style="color:#38bdf8; font-weight:700;" id="insp-water-display">1.50 kg (20%)</span></div>
-              <div class="wbar-track"><div class="wbar-f water" style="width:20%;"></div></div>
+            
+            <div class="pack-progress-wrap" style="margin-top:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">
+                <span style="font-weight:700;">Pack Checklist Progress</span>
+                <span class="mono" style="color:var(--success); font-weight:800;" id="insp-progress-text">${math.checkedCount} / ${math.totalCount} Packed (${math.packProgressPct}%)</span>
+              </div>
+              <div class="pp-bar"><div class="pp-fill" id="insp-progress-fill" style="width:${math.packProgressPct}%;"></div></div>
             </div>
           </div>
 
-          <!-- Card 2: 🍱 Consumables Math & Nutrition Info -->
+          <!-- CARD 2: WEIGHT BREAKDOWN & HYDRATION SLIDER -->
+          <div class="companion-card">
+            <div class="companion-card-h">
+              <span style="display:flex; align-items:center; gap:6px; color:#38bdf8;">
+                <span>💧</span> Total Pack Weight &amp; Hydration
+              </span>
+              <span class="card-badge cyan" style="font-size:9px;" id="insp-tpw-display">${math.tpwKg.toFixed(2)} kg</span>
+            </div>
+
+            <div class="wbar-stack">
+              <div>
+                <div class="wbar-line"><span>Base Pack (Dry)</span><span class="mono" style="color:var(--accent); font-weight:700;" id="insp-base-line">${math.dryBpwKg.toFixed(2)} kg (${math.basePct}%)</span></div>
+                <div class="wbar-track"><div class="wbar-f base" id="insp-base-track" style="width:${math.basePct}%;"></div></div>
+              </div>
+              <div>
+                <div class="wbar-line"><span>Consumables (Food/Fuel)</span><span class="mono" style="color:var(--purple); font-weight:700;" id="insp-food-line">${math.foodKg.toFixed(2)} kg (${math.foodPct}%)</span></div>
+                <div class="wbar-track"><div class="wbar-f food" id="insp-food-track" style="width:${math.foodPct}%;"></div></div>
+              </div>
+              <div>
+                <div class="wbar-line"><span>Water Carry (${currentWaterLiters.toFixed(1)}L)</span><span class="mono" style="color:#38bdf8; font-weight:700;" id="insp-water-line">${math.waterKg.toFixed(2)} kg (${math.waterPct}%)</span></div>
+                <div class="wbar-track"><div class="wbar-f water" id="insp-water-track" style="width:${math.waterPct}%;"></div></div>
+              </div>
+            </div>
+
+            <div class="slider-row" style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
+              <span style="font-size:10.5px; font-weight:700;">Water: <strong id="slider-water-lbl">${currentWaterLiters.toFixed(1)} Liters (${currentWaterLiters.toFixed(2)} kg)</strong></span>
+              <input type="range" min="0.5" max="4.0" step="0.5" value="${currentWaterLiters}" class="slider-input" id="water-slider" />
+            </div>
+          </div>
+
+          <!-- CARD 3: CONSUMABLES MATH & NUTRITION -->
           <div class="companion-card">
             <div class="companion-card-h">
               <span style="display:flex; align-items:center; gap:6px; color:var(--purple);">
-                <span>🍱</span> Consumables &amp; Hydration
+                <span>🍱</span> Consumables &amp; Pack Math
               </span>
-              <span class="card-badge purple" style="font-size:8.5px;">ESTIMATED</span>
+              <span class="card-badge purple" style="font-size:8.5px;">CALCULATED</span>
             </div>
             <div class="slider-row" style="font-size:11px;">
-              <span>Ration: <strong id="cal-display">3,000 kcal / 680g</strong>/day</span>
+              <span>Ration: <strong>3,000 kcal / 680g</strong>/day</span>
               <span class="mono" style="color:var(--purple); font-weight:700;">3 Days = 2.04 kg</span>
             </div>
             <div class="slider-row" style="font-size:11px;">
-              <span>Fuel: <strong>2 Hot Meals/day</strong></span>
-              <span class="mono" style="color:var(--purple); font-weight:700;">100g Canister</span>
+              <span>Fuel: <strong>2 Hot Meals/day (14g burn)</strong></span>
+              <span class="mono" style="color:var(--purple); font-weight:700;">100g Isopro Canister</span>
             </div>
-            <div class="slider-row" style="font-size:11px;">
-              <span>Water: <strong id="slider-water-lbl">1.5 Liters (1.5 kg)</strong></span>
-              <input type="range" min="0.5" max="4.0" step="0.5" value="1.5" class="slider-input" id="water-slider" />
+            <div class="slider-row" style="font-size:11px; padding-top:4px; border-top:1px dashed rgba(255,255,255,0.08);">
+              <span style="color:var(--text-muted);">Total Consumables Mass:</span>
+              <span class="mono" style="color:#fff; font-weight:800;">2.14 kg</span>
             </div>
           </div>
 
-          <!-- Card 3: ✨ Gear Weight Optimizer -->
+          <!-- CARD 4: GEAR WEIGHT OPTIMIZER -->
           <div class="companion-card" id="weightOptimizerCard">
             <div class="companion-card-h">
               <span style="display:flex; align-items:center; gap:6px; color:var(--success);">
                 <span>✨</span> Gear Weight Optimizer
               </span>
-              <span class="card-badge green" style="font-size:8.5px;">-210g POTENTIAL</span>
+              <span class="card-badge green" style="font-size:8.5px;">${appliedSwaps.windshirt && appliedSwaps.dcfMug ? '0g (ALL APPLIED)' : '-189g POTENTIAL'}</span>
             </div>
             <div class="optimizer-swap-list">
               <div class="optimizer-swap-item">
-                <span>🌧️ Rain Shell &rarr; Windshirt</span>
-                <span class="mono" style="color:var(--success); font-weight:700;">-130g</span>
+                <div>
+                  <div style="font-weight:700;">🌧️ Rain Shell &rarr; Windshirt</div>
+                  <div style="font-size:9.5px; color:var(--text-muted);">Dry forecast allows lighter 55g shell</div>
+                </div>
+                <button type="button" class="btn-apply-swap ${appliedSwaps.windshirt ? 'applied' : ''}" id="btn-swap-windshirt">
+                  ${appliedSwaps.windshirt ? '✓ Swapped (-130g)' : 'Apply Swap (-130g)'}
+                </button>
               </div>
               <div class="optimizer-swap-item">
-                <span>🍲 Ti Pot &rarr; DCF Mug</span>
-                <span class="mono" style="color:var(--success); font-weight:700;">-59g</span>
+                <div>
+                  <div style="font-weight:700;">🍲 Ti Pot &rarr; DCF Mug</div>
+                  <div style="font-size:9.5px; color:var(--text-muted);">Freeze-dried meals only need mug</div>
+                </div>
+                <button type="button" class="btn-apply-swap ${appliedSwaps.dcfMug ? 'applied' : ''}" id="btn-swap-dcf">
+                  ${appliedSwaps.dcfMug ? '✓ Swapped (-59g)' : 'Apply Swap (-59g)'}
+                </button>
               </div>
             </div>
-            <button type="button" class="opt-action-btn" id="btn-review-swaps" style="width:100%; text-align:center; padding:6px; margin-top:2px;">
-              Review Swaps Matrix (-210g)
-            </button>
           </div>
 
-          <!-- Card 4: ⚖️ Pre-Trail Luggage Scale Check -->
-          <div class="companion-card">
-            <div class="companion-card-h">
-              <span style="display:flex; align-items:center; gap:6px; color:#fff;">
-                <span>⚖️</span> Luggage Scale Check
-              </span>
-              <span class="card-badge green" style="font-size:8.5px;">-50g Δ ✓</span>
-            </div>
-            <div style="font-size:10px; color:var(--text-secondary); line-height:1.4;">
-              Cross-check digital calculated TPW against real hanging luggage scale.
-            </div>
-            <div class="scale-dual-grid">
-              <div>
-                <div style="font-size:9.5px; color:var(--text-muted); text-transform:uppercase;">Calculated TPW</div>
-                <div style="font-family:var(--font-mono); font-size:13px; font-weight:800; color:var(--text-primary); margin-top:2px;" id="scale-calc-tpw">7.70 kg</div>
-              </div>
-              <div>
-                <div style="font-size:9.5px; color:var(--text-muted); text-transform:uppercase;">Hanging Scale</div>
-                <div style="display:flex; align-items:center; gap:4px; margin-top:2px;">
-                  <input type="text" class="scale-input" value="7.65" id="scale-input" style="width:55px; padding:2px 4px; font-size:12px;" />
-                  <span style="font-size:10.5px; font-weight:700; color:var(--text-secondary);">kg</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <!-- PRIMARY INSPECTOR CONFIRM CTA -->
+          <button type="button" class="btn-insp-confirm-gear" id="btn-insp-confirm-gear">
+            <span>✅</span> Confirm Pack (${math.tpwKg.toFixed(2)} kg) &rarr; Step 3
+          </button>
         `;
+
+        // Wire Water Slider inside Inspector
+        const waterSlider = document.getElementById('water-slider');
+        if (waterSlider) {
+          waterSlider.addEventListener('input', (e) => {
+            currentWaterLiters = parseFloat(e.target.value);
+            updatePackUI();
+          });
+        }
+
+        // Wire Swap Buttons inside Inspector
+        const btnSwapWindshirt = document.getElementById('btn-swap-windshirt');
+        if (btnSwapWindshirt) {
+          btnSwapWindshirt.addEventListener('click', () => {
+            if (activeWeatherSim === 'rain') {
+              alert('⚠️ Cannot swap Rain Shell: Active Cold Rainstorm rule (+85% precipitation) requires fully waterproof Gore-Tex protection.');
+              return;
+            }
+            appliedSwaps.windshirt = !appliedSwaps.windshirt;
+            const shellRow = document.querySelector('.item-row[data-id="item-rain-jacket"]');
+            const titleEl = document.getElementById('title-rain-shell');
+            const subEl = document.getElementById('sub-rain-shell');
+            const wtEl = document.getElementById('wt-rain-shell');
+
+            if (shellRow && titleEl && subEl && wtEl) {
+              if (appliedSwaps.windshirt) {
+                shellRow.setAttribute('data-weight', '55');
+                titleEl.innerHTML = 'Montbell Tachyon Windshirt <span class="badge-auto">SWAPPED</span> <span class="badge-rule-tag">Optimized -130g</span>';
+                subEl.textContent = '7D Ultralight Wind Shell (Dry Skies)';
+                wtEl.textContent = '55 g';
+              } else {
+                shellRow.setAttribute('data-weight', '185');
+                titleEl.innerHTML = 'Montbell Versalite Rain Jacket <span class="badge-auto" id="badge-rain-shell">AUTO</span> <span class="badge-rule-tag" id="tag-rain-shell">Rule: Gusts 48km/h</span>';
+                subEl.textContent = 'Gore-Tex Windstopper Rain Shell';
+                wtEl.textContent = '185 g';
+              }
+            }
+            renderInspectorForStep('2');
+            updatePackUI();
+          });
+        }
+
+        const btnSwapDcf = document.getElementById('btn-swap-dcf');
+        if (btnSwapDcf) {
+          btnSwapDcf.addEventListener('click', () => {
+            appliedSwaps.dcfMug = !appliedSwaps.dcfMug;
+            const potRow = document.querySelector('.item-row[data-id="item-stove-pot"]');
+            const titleEl = document.getElementById('title-cook-pot');
+            const subEl = document.getElementById('sub-cook-pot');
+            const wtEl = document.getElementById('wt-cook-pot');
+
+            if (potRow && titleEl && subEl && wtEl) {
+              if (appliedSwaps.dcfMug) {
+                potRow.setAttribute('data-weight', '45');
+                titleEl.innerHTML = 'BRS Stove + Ultralight 550ml DCF Mug <span class="badge-rule-tag">Optimized -59g</span>';
+                subEl.textContent = 'Micro Titanium + DCF Cook Setup';
+                wtEl.textContent = '45 g';
+              } else {
+                potRow.setAttribute('data-weight', '104');
+                titleEl.textContent = 'BRS-3000T Stove + Toaks 550ml Pot';
+                subEl.textContent = 'Titanium Cook System';
+                wtEl.textContent = '104 g';
+              }
+            }
+            renderInspectorForStep('2');
+            updatePackUI();
+          });
+        }
+
+        // Wire Inspector Confirm CTA
+        const btnInspConfirm = document.getElementById('btn-insp-confirm-gear');
+        if (btnInspConfirm) {
+          btnInspConfirm.addEventListener('click', () => {
+            goToStep('3');
+          });
+        }
+
       } else if (step === '3') {
         inspectorTitle.innerHTML = '<span>🧭</span> Launch Radar Companion';
         inspectorBadge.textContent = 'STEP 3/5';
@@ -3191,110 +3728,470 @@
       }
     }
 
+    function goToStep(step) {
+      stepBtns.forEach(b => b.classList.remove('active'));
+      const targetBtn = document.querySelector(`.step-btn[data-step="${step}"]`);
+      if (targetBtn) targetBtn.classList.add('active');
+
+      Object.keys(sections).forEach(s => {
+        sections[s].classList.toggle('active', s === step);
+      });
+
+      renderInspectorForStep(step);
+      updatePackUI();
+
+      const mainCanvas = document.querySelector('.main-canvas');
+      if (mainCanvas) mainCanvas.scrollTop = 0;
+    }
+
     stepBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        stepBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
         const step = btn.getAttribute('data-step');
-
-        Object.keys(sections).forEach(s => {
-          sections[s].classList.toggle('active', s === step);
-        });
-
-        renderInspectorForStep(step);
+        goToStep(step);
       });
     });
 
-    renderInspectorForStep('1');
-
-    // AMOLED toggle logic
-    const amoledToggle = document.getElementById('amoled-toggle');
-    amoledToggle.addEventListener('click', () => {
-      document.body.classList.toggle('amoled-mode');
-      amoledToggle.classList.toggle('on');
-    });
-
-    // Dynamic water slider calculation
-    const waterSlider = document.getElementById('water-slider');
-    const waterValDisplay = document.getElementById('water-val-display');
-    const sliderWaterLbl = document.getElementById('slider-water-lbl');
-    const tpwValDisplay = document.getElementById('tpw-val-display');
-
-    if (waterSlider) {
-      waterSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value);
-        waterValDisplay.textContent = val.toFixed(2) + ' kg';
-        sliderWaterLbl.textContent = val.toFixed(1) + ' Liters (' + val.toFixed(2) + ' kg)';
-        const tpw = 4.35 + 1.85 + val;
-        tpwValDisplay.textContent = tpw.toFixed(2) + ' kg';
-        
-        const inspWater = document.getElementById('insp-water-display');
-        if (inspWater) inspWater.textContent = val.toFixed(2) + ' kg';
-        const inspBtn = document.getElementById('btn-insp-confirm-gear');
-        if (inspBtn) inspBtn.textContent = `✅ CONFIRM GEAR PACK (${tpw.toFixed(2)} KG)`;
+    // Primary Confirm CTA on checklist bottom
+    const btnConfirmPrimary = document.getElementById('btn-confirm-pack-primary');
+    if (btnConfirmPrimary) {
+      btnConfirmPrimary.addEventListener('click', () => {
+        const math = calculatePackWeights();
+        if (math.checkedCount === 0) {
+          alert('⚠️ Please check at least mandatory shelter and warmth items before starting your trip.');
+          return;
+        }
+        goToStep('3');
       });
     }
 
-    // ─── STEP 3: INTERACTIVE WAYPOINT CHECK-IN ───
-    const waypoints = [
-      { name: 'Mile 4.2: Crystal Spring', plan: '07:45', dist: '4.2 km', pace: '4.8 km/h' },
-      { name: 'Mile 9.8: Shadow Creek Pass', plan: '09:30', dist: '5.6 km remaining', pace: '4.6 km/h' },
-      { name: 'Mile 15.1: High Tarn Camp', plan: '12:15', dist: '5.3 km remaining', pace: '4.2 km/h' }
-    ];
-    let currentWpIndex = 0;
+    // ─── GEAR PACK STRATEGY TOGGLE LOGIC ───
+    const stratBtns = document.querySelectorAll('.strategy-segment .strat-btn');
+    function applyGearStrategy(strategy) {
+      activeGearStrategy = strategy;
+      stratBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-strat') === strategy));
 
-    const chkTitle = document.getElementById('chk-title');
-    const chkSub = document.getElementById('chk-sub');
-    const btnCheckin = document.getElementById('btn-checkin');
-    const btnResetCheckin = document.getElementById('btn-reset-checkin');
-    const checkinLog = document.getElementById('checkin-log');
-    const checkinBadge = document.getElementById('checkin-badge');
+      const allRows = document.querySelectorAll('.gp-cat-accordion .item-row');
+      const bannerIcon = document.getElementById('wx-banner-icon');
+      const bannerTitle = document.getElementById('wx-banner-title');
+      const rulesBadge = document.getElementById('wx-rules-active-badge');
+      const rulesGrid = document.getElementById('gp-wx-rules-grid');
 
-    btnCheckin.addEventListener('click', () => {
-      if (currentWpIndex < waypoints.length) {
-        const wp = waypoints[currentWpIndex];
-        const logEntry = document.createElement('div');
-        logEntry.style.padding = '4px 8px';
-        logEntry.style.background = 'rgba(16, 185, 129, 0.1)';
-        logEntry.style.borderRadius = '4px';
-        logEntry.style.color = '#6ee7b7';
-        logEntry.innerHTML = `✓ <strong>${wp.name}</strong> checked in @ 07:33 AM <span style="color:#94a3b8;">(+12m ahead of planned ${wp.plan})</span>`;
-        
-        if (currentWpIndex === 0) checkinLog.innerHTML = '';
-        checkinLog.prepend(logEntry);
+      if (strategy === 'manual') {
+        // Manual mode: switch banner to informational trail weather triggers
+        if (bannerIcon) bannerIcon.textContent = '🌤️';
+        if (bannerTitle) bannerTitle.textContent = 'Trail Weather Triggers & Packing Advisory';
+        if (rulesBadge) {
+          rulesBadge.textContent = 'MANUAL ADVISORY';
+          rulesBadge.className = 'card-badge cyan';
+        }
+        if (rulesGrid) {
+          rulesGrid.innerHTML = `
+            <div class="wx-rule-chip" title="Dawn low of -1.8°C: freezing ground alert">
+              <div class="wx-rule-top">
+                <span>❄️ Dawn Low (-1.8°C)</span>
+                <span class="card-badge amber" style="font-size:8px;">FREEZE RISK</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>⚠️ Sub-zero night dip · Warm sleep pad suggested</span>
+              </div>
+            </div>
+            <div class="wx-rule-chip" title="High day heat and UV on exposed alpine terrain">
+              <div class="wx-rule-top">
+                <span>☀️ Day Peak (21.4°C / UV 8)</span>
+                <span class="card-badge cyan" style="font-size:8px;">EXPOSURE</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>🧢 Sun hoody or UPF coverage suggested</span>
+              </div>
+            </div>
+            <div class="wx-rule-chip" title="Ridge gusts of 48 km/h above treeline">
+              <div class="wx-rule-top">
+                <span>💨 Ridge Gusts (48 km/h)</span>
+                <span class="card-badge amber" style="font-size:8px;">WIND CHILL</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>💨 Wind-blocking shell or jacket suggested</span>
+              </div>
+            </div>
+            <div class="wx-rule-chip" title="0% precipitation probability across next 72h">
+              <div class="wx-rule-top">
+                <span>🌧️ Rain Risk (0% · 0mm)</span>
+                <span class="card-badge green" style="font-size:8px;">DRY SKIES</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>✓ Clear 72h window · Heavy rain suit optional</span>
+              </div>
+            </div>
+          `;
+        }
 
-        currentWpIndex++;
-        if (currentWpIndex < waypoints.length) {
-          const nextWp = waypoints[currentWpIndex];
-          chkTitle.textContent = `Approaching: ${nextWp.name}`;
-          chkSub.innerHTML = `Planned arrival: <strong>${nextWp.plan}</strong> · ${nextWp.dist} · Target Pace: ${nextWp.pace}`;
-          btnCheckin.textContent = `📍 Mark Arrived (${nextWp.name.split(':')[0]})`;
-          btnResetCheckin.style.display = 'inline-block';
-        } else {
-          chkTitle.textContent = '🎉 All Trail Waypoints Completed!';
-          chkSub.textContent = 'Arrived at final destination ahead of schedule.';
-          btnCheckin.style.display = 'none';
-          btnResetCheckin.style.display = 'inline-block';
-          checkinBadge.textContent = 'COMPLETE';
-          checkinBadge.className = 'card-badge green';
+        // Uncheck all items for user's manual selection
+        allRows.forEach(row => {
+          row.querySelector('.item-check').classList.remove('checked');
+        });
+      } else {
+        // Recommended or Auto-Pack: restore prescriptive weather rules
+        if (bannerIcon) bannerIcon.textContent = '⚡';
+        if (bannerTitle) bannerTitle.textContent = 'Active Weather Rules & Dynamic Gear Logic';
+        if (rulesBadge) {
+          rulesBadge.textContent = strategy === 'auto' ? '3 RULES APPLIED' : '2 RULES APPLIED';
+          rulesBadge.className = 'card-badge green';
+        }
+        if (rulesGrid) {
+          rulesGrid.innerHTML = `
+            <div class="wx-rule-chip" id="chip-rule-freeze" title="Forecast Night Low (-1.8°C < 0°C) triggers mandatory sub-zero insulation & R-4+ sleeping pad">
+              <div class="wx-rule-top">
+                <span>❄️ Freeze Guard (-1.8°C)</span>
+                <span class="card-badge green" style="font-size:8px;">ACTIVE</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>🧥 Auto-packs EE Torrid &amp; NeoAir NXT</span>
+              </div>
+            </div>
+            <div class="wx-rule-chip" id="chip-rule-gusts" title="High Ridge Gusts (48 km/h > 40 km/h) triggers weather-proof shell layer">
+              <div class="wx-rule-top">
+                <span>💨 Ridge Gusts (48 km/h)</span>
+                <span class="card-badge green" style="font-size:8px;">ACTIVE</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>🌧️ Auto-packs Montbell Versalite Shell</span>
+              </div>
+            </div>
+            <div class="wx-rule-chip" id="chip-rule-precip" title="Clear skies (0% rain) flags heavy rain shell for potential ultralight swap">
+              <div class="wx-rule-top">
+                <span>☀️ Dry Radar (0% Rain)</span>
+                <span class="card-badge cyan" style="font-size:8px;">OPPORTUNITY</span>
+              </div>
+              <div class="wx-rule-action">
+                <span>💡 Rain Shell swap candidate (-130g)</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (strategy === 'rec') {
+          // Recommended mode: curated essential subset
+          allRows.forEach(row => {
+            const isEssential = row.getAttribute('data-essential') === 'true';
+            const chk = row.querySelector('.item-check');
+            if (isEssential) {
+              chk.classList.add('checked');
+            } else {
+              chk.classList.remove('checked');
+            }
+          });
+        } else if (strategy === 'auto') {
+          // Auto-Pack mode: check all items according to rules
+          allRows.forEach(row => {
+            row.querySelector('.item-check').classList.add('checked');
+          });
         }
       }
+
+      updatePackUI();
+      renderInspectorForStep('2');
+    }
+
+    stratBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const strat = btn.getAttribute('data-strat');
+        applyGearStrategy(strat);
+      });
     });
 
-    btnResetCheckin.addEventListener('click', () => {
-      currentWpIndex = 0;
-      const wp = waypoints[0];
-      chkTitle.textContent = `Approaching: ${wp.name}`;
-      chkSub.innerHTML = `Planned arrival: <strong>${wp.plan}</strong> · Current clock: 07:33 · Target Pace: 4.5 km/h`;
-      btnCheckin.textContent = '📍 Mark Arrived Now';
-      btnCheckin.style.display = 'inline-block';
-      btnResetCheckin.style.display = 'none';
-      checkinLog.innerHTML = '<span style="font-style:italic;">No waypoints checked in yet today.</span>';
-      checkinBadge.textContent = 'NEXT TARGET';
-      checkinBadge.className = 'card-badge cyan';
+    // ─── ACTIVE WEATHER RULES SIMULATION SWITCHER ───
+    const wxSimBtns = document.querySelectorAll('.wx-sim-btn');
+    function applyWeatherSimulation(sim) {
+      activeWeatherSim = sim;
+      wxSimBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-sim') === sim));
+
+      const badgeRules = document.getElementById('wx-rules-active-badge');
+      const chipFreeze = document.getElementById('chip-rule-freeze');
+      const chipGusts = document.getElementById('chip-rule-gusts');
+      const chipPrecip = document.getElementById('chip-rule-precip');
+
+      const tagPuffy = document.getElementById('tag-puffy');
+      const tagPad = document.getElementById('tag-pad');
+      const tagRain = document.getElementById('tag-rain-shell');
+      const badgeRain = document.getElementById('badge-rain-shell');
+
+      if (sim === 'frost') {
+        if (badgeRules) badgeRules.textContent = '3 RULES APPLIED';
+        if (chipFreeze) {
+          chipFreeze.innerHTML = `
+            <div class="wx-rule-top"><span>❄️ Freeze Guard (-1.8°C)</span><span class="card-badge green" style="font-size:8px;">ACTIVE</span></div>
+            <div class="wx-rule-action"><span>🧥 Auto-packs EE Torrid &amp; NeoAir NXT</span></div>
+          `;
+        }
+        if (chipGusts) {
+          chipGusts.innerHTML = `
+            <div class="wx-rule-top"><span>💨 Ridge Gusts (48 km/h)</span><span class="card-badge green" style="font-size:8px;">ACTIVE</span></div>
+            <div class="wx-rule-action"><span>🌧️ Auto-packs Montbell Versalite Shell</span></div>
+          `;
+        }
+        if (chipPrecip) {
+          chipPrecip.innerHTML = `
+            <div class="wx-rule-top"><span>☀️ Dry Radar (0% Rain)</span><span class="card-badge cyan" style="font-size:8px;">OPPORTUNITY</span></div>
+            <div class="wx-rule-action"><span>💡 Rain Shell swap candidate (-130g)</span></div>
+          `;
+        }
+        if (tagPuffy) tagPuffy.textContent = 'Rule: Sub-Zero -1.8°C';
+        if (tagPad) tagPad.textContent = 'Rule: Freeze Guard R-4.5';
+        if (badgeRain) badgeRain.textContent = 'AUTO';
+        if (tagRain) tagRain.textContent = 'Rule: Gusts 48km/h';
+      } else if (sim === 'rain') {
+        if (badgeRules) badgeRules.textContent = '4 RULES APPLIED';
+        if (chipFreeze) {
+          chipFreeze.innerHTML = `
+            <div class="wx-rule-top"><span>🌧️ Rainstorm (+85% Rain)</span><span class="card-badge critical" style="font-size:8px;">MANDATORY</span></div>
+            <div class="wx-rule-action"><span>🌧️ Versalite Shell Locked for Rain Defense</span></div>
+          `;
+        }
+        if (chipGusts) {
+          chipGusts.innerHTML = `
+            <div class="wx-rule-top"><span>💨 High Wind (54 km/h)</span><span class="card-badge green" style="font-size:8px;">ACTIVE</span></div>
+            <div class="wx-rule-action"><span>⛺ Durston Tent Guyline Pitch Req</span></div>
+          `;
+        }
+        if (chipPrecip) {
+          chipPrecip.innerHTML = `
+            <div class="wx-rule-top"><span>💧 Heavy Precipitation</span><span class="card-badge amber" style="font-size:8px;">NO SWAP</span></div>
+            <div class="wx-rule-action"><span>⚠️ Windshirt swap disabled by storm</span></div>
+          `;
+        }
+        if (badgeRain) {
+          badgeRain.textContent = 'MUST';
+          badgeRain.className = 'badge-must';
+        }
+        if (tagRain) tagRain.textContent = 'Rule: 85% Rainstorm Defense';
+      } else if (sim === 'summer') {
+        if (badgeRules) badgeRules.textContent = '1 RULE APPLIED';
+        if (chipFreeze) {
+          chipFreeze.innerHTML = `
+            <div class="wx-rule-top"><span>☀️ Mild Dawn (14°C)</span><span class="card-badge cyan" style="font-size:8px;">MILD</span></div>
+            <div class="wx-rule-action"><span>👕 Puffy optional (Microfleece swap ok)</span></div>
+          `;
+        }
+        if (chipGusts) {
+          chipGusts.innerHTML = `
+            <div class="wx-rule-top"><span>🍃 Light Breeze (12 km/h)</span><span class="card-badge cyan" style="font-size:8px;">CALM</span></div>
+            <div class="wx-rule-action"><span>☀️ Sun Hoody primary layer</span></div>
+          `;
+        }
+        if (chipPrecip) {
+          chipPrecip.innerHTML = `
+            <div class="wx-rule-top"><span>☀️ 0% Rain / Clear</span><span class="card-badge cyan" style="font-size:8px;">OPPORTUNITY</span></div>
+            <div class="wx-rule-action"><span>💡 Swap Shell for Windshirt</span></div>
+          `;
+        }
+        if (tagPuffy) tagPuffy.textContent = 'Rule: Mild Summer Temp';
+        if (tagRain) tagRain.textContent = 'Optional Wind Layer';
+      }
+
+      renderInspectorForStep('2');
+      updatePackUI();
+    }
+
+    wxSimBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sim = btn.getAttribute('data-sim');
+        applyWeatherSimulation(sim);
+      });
     });
 
-    // ─── STEP 2: GEAR PACK MODE SWITCHER & UTILIZATION TAGGING & SHAKEDOWN ───
+    // Auto-Pack Button on top row
+    const btnAutoPackNow = document.getElementById('btn-auto-pack-now');
+    if (btnAutoPackNow) {
+      btnAutoPackNow.addEventListener('click', () => {
+        applyGearStrategy('auto');
+        btnAutoPackNow.innerHTML = '✓ All Mandatory Gear Auto-Packed';
+        btnAutoPackNow.style.background = 'var(--success)';
+        btnAutoPackNow.style.color = '#000';
+        setTimeout(() => {
+          btnAutoPackNow.innerHTML = '⚡ Auto-Pack All Active Rules';
+          btnAutoPackNow.style.background = 'rgba(16, 185, 129, 0.2)';
+          btnAutoPackNow.style.color = 'var(--success)';
+        }, 2000);
+      });
+    }
+
+    // ─── CHECKLIST ITEM CHECKBOX TOGGLING & ROW MORE ACTIONS ───
+    function bindChecklistEvents() {
+      const itemRows = document.querySelectorAll('.gp-cat-accordion .item-row');
+      itemRows.forEach(row => {
+        const checkEl = row.querySelector('.item-check');
+        if (checkEl && !checkEl.dataset.bound) {
+          checkEl.dataset.bound = 'true';
+          checkEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            checkEl.classList.toggle('checked');
+            updatePackUI();
+            renderInspectorForStep('2');
+          });
+        }
+
+        const moreBtn = row.querySelector('.row-more');
+        if (moreBtn && !moreBtn.dataset.bound) {
+          moreBtn.dataset.bound = 'true';
+          moreBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const itemName = moreBtn.getAttribute('data-item') || 'Selected Gear Item';
+            const wt = row.getAttribute('data-weight');
+            const isWorn = row.getAttribute('data-type') === 'worn';
+            
+            const action = prompt(`⚙️ Options for "${itemName}" (${wt}g):\n\n1. Mark Worn on Body (deduct from BPW)\n2. Flag as Safety Gear (exempt)\n3. Edit Item Name/Weight\n4. Remove from Pack\n\nType 1, 2, 3, or 4:`, '1');
+            
+            if (action === '1') {
+              row.setAttribute('data-type', isWorn ? 'gear' : 'worn');
+              const wtTag = row.querySelector('.item-weight-tag');
+              if (wtTag) {
+                wtTag.textContent = isWorn ? `${wt} g` : `${wt} g (Worn)`;
+                wtTag.style.color = isWorn ? 'var(--text-secondary)' : 'var(--purple)';
+              }
+              updatePackUI();
+              renderInspectorForStep('2');
+            } else if (action === '2') {
+              row.setAttribute('data-type', 'safety');
+              const wtTag = row.querySelector('.item-weight-tag');
+              if (wtTag) {
+                wtTag.textContent = `${wt} g (Safety)`;
+                wtTag.style.color = 'var(--purple)';
+              }
+              updatePackUI();
+              renderInspectorForStep('2');
+            } else if (action === '3') {
+              const newWt = prompt(`Enter new weight in grams for ${itemName}:`, wt);
+              if (newWt && !isNaN(parseInt(newWt, 10))) {
+                row.setAttribute('data-weight', parseInt(newWt, 10));
+                const wtTag = row.querySelector('.item-weight-tag');
+                if (wtTag) wtTag.textContent = `${newWt} g`;
+                updatePackUI();
+                renderInspectorForStep('2');
+              }
+            } else if (action === '4') {
+              row.remove();
+              updatePackUI();
+              renderInspectorForStep('2');
+            }
+          });
+        }
+      });
+    }
+    bindChecklistEvents();
+
+    // ─── QUICK-ADD SEARCH FILTER ───
+    const gpQaInput = document.getElementById('gp-qa-input');
+    const gpQaClear = document.getElementById('gp-qa-clear');
+
+    if (gpQaInput) {
+      gpQaInput.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        if (gpQaClear) gpQaClear.style.display = query ? 'inline-block' : 'none';
+
+        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => {
+          const text = row.textContent.toLowerCase();
+          row.style.display = (query === '' || text.includes(query)) ? 'flex' : 'none';
+        });
+      });
+    }
+
+    if (gpQaClear && gpQaInput) {
+      gpQaClear.addEventListener('click', () => {
+        gpQaInput.value = '';
+        gpQaClear.style.display = 'none';
+        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => row.style.display = 'flex');
+      });
+    }
+
+    // ─── CATEGORY FILTER TABS ───
+    const catTabs = document.querySelectorAll('#gp-cat-tabs .cat-tab');
+    catTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        catTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const cat = tab.getAttribute('data-cat');
+
+        document.querySelectorAll('.gp-cat-accordion .gp-cat-block').forEach(block => {
+          if (cat === 'all') {
+            block.style.display = 'block';
+          } else {
+            const blockCat = block.getAttribute('data-cat-block');
+            block.style.display = blockCat === cat ? 'block' : 'none';
+          }
+        });
+      });
+    });
+
+    // ─── QUICK ADD GEAR ITEM MODAL ───
+    const gearModal = document.getElementById('gear-item-modal');
+    const btnQuickAddItem = document.getElementById('btn-quick-add-item');
+    const btnCloseGearModal = document.getElementById('btn-close-gear-modal');
+    const btnSaveGearItem = document.getElementById('btn-save-gear-item');
+
+    if (btnQuickAddItem && gearModal) {
+      btnQuickAddItem.addEventListener('click', () => { gearModal.style.display = 'flex'; });
+    }
+    if (btnCloseGearModal && gearModal) {
+      btnCloseGearModal.addEventListener('click', () => { gearModal.style.display = 'none'; });
+    }
+
+    if (btnSaveGearItem && gearModal) {
+      btnSaveGearItem.addEventListener('click', () => {
+        const name = document.getElementById('inp-g-name').value.trim() || 'Custom Ultralight Gear';
+        const cat = document.getElementById('inp-g-cat').value;
+        const weight = parseInt(document.getElementById('inp-g-weight').value, 10) || 50;
+        const desc = document.getElementById('inp-g-desc').value.trim() || 'Packed custom gear item';
+
+        const layerClsMap = {
+          shelter: 'tent',
+          clothing: 'active',
+          kitchen: 'cook',
+          safety: 'nav'
+        };
+        const subBadgeMap = {
+          shelter: '<span class="subcat-badge subcat-tent">⛺ Shelter</span>',
+          clothing: '<span class="subcat-badge subcat-active">👕 Clothing</span>',
+          kitchen: '<span class="subcat-badge subcat-cook">🔥 Kitchen</span>',
+          safety: '<span class="subcat-badge subcat-nav">🛡️ Safety</span>'
+        };
+
+        const catBlock = document.querySelector(`.gp-cat-accordion .gp-cat-block[data-cat-block="${cat}"]`);
+        if (catBlock) {
+          const row = document.createElement('div');
+          row.className = 'item-row';
+          row.setAttribute('data-weight', weight);
+          row.setAttribute('data-type', 'gear');
+          row.setAttribute('data-essential', 'false');
+          row.innerHTML = `
+            <div class="item-left-side">
+              <span class="layer-strip ${layerClsMap[cat] || 'active'}"></span>
+              <div class="item-check checked">✓</div>
+              <div>
+                <div style="font-weight:700;">${name} ${subBadgeMap[cat] || ''} <span class="badge-rule-tag">Custom Added</span></div>
+                <div style="font-size:10px; color:var(--text-muted);">${desc}</div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="utilization-tag-segment" style="display:none;">
+                <button type="button" class="util-tag-btn used active">✓ Used</button>
+                <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+              </div>
+              <span class="item-weight-tag">${weight} g</span>
+              <button type="button" class="row-more gp-row-more" data-item="${name}" title="More options" aria-label="More options for ${name}">⋯</button>
+            </div>
+          `;
+          catBlock.appendChild(row);
+        }
+
+        bindChecklistEvents();
+        updatePackUI();
+        renderInspectorForStep('2');
+        gearModal.style.display = 'none';
+      });
+    }
+
+    // ─── STEP 2: MODE SWITCHER (PACKING / UTILIZATION / SHAKEDOWN) ───
     const btnModePack = document.getElementById('btn-mode-pack');
     const btnModeUtil = document.getElementById('btn-mode-util');
     const btnModeShakedown = document.getElementById('btn-mode-shakedown');
@@ -3302,8 +4199,6 @@
     const gpUtilSection = document.getElementById('gp-utilization-section');
     const gpShakedownSection = document.getElementById('gp-shakedown-section');
     const gpMainTitle = document.getElementById('gp-main-title');
-    const itemChecks = document.querySelectorAll('.item-check');
-    const utilTagSegments = document.querySelectorAll('.utilization-tag-segment');
 
     function setGearPackMode(mode) {
       if (btnModePack) btnModePack.classList.toggle('active', mode === 'pack');
@@ -3313,6 +4208,9 @@
       if (gpPackingSection) gpPackingSection.style.display = mode === 'pack' ? 'block' : 'none';
       if (gpUtilSection) gpUtilSection.style.display = mode === 'util' ? 'block' : 'none';
       if (gpShakedownSection) gpShakedownSection.style.display = mode === 'shakedown' ? 'block' : 'none';
+
+      const itemChecks = document.querySelectorAll('.item-check');
+      const utilTagSegments = document.querySelectorAll('.utilization-tag-segment');
 
       if (mode === 'pack') {
         if (gpMainTitle) gpMainTitle.textContent = 'Gear Pack Checklist';
@@ -3335,140 +4233,83 @@
       btnModeShakedown.addEventListener('click', () => setGearPackMode('shakedown'));
     }
 
-    // Weather Briefing Fold Toggle
-    const gpWxToggle = document.getElementById('gp-wx-toggle');
-    const gpWxDetails = document.getElementById('gp-wx-details');
-    const gpWxFoldArrow = document.getElementById('gp-wx-fold-arrow');
-    let isGpWxCollapsed = false;
-
-    if (gpWxToggle && gpWxDetails && gpWxFoldArrow) {
-      gpWxToggle.addEventListener('click', () => {
-        isGpWxCollapsed = !isGpWxCollapsed;
-        gpWxDetails.style.display = isGpWxCollapsed ? 'none' : 'flex';
-        gpWxFoldArrow.textContent = isGpWxCollapsed ? '▼' : '▲';
+    // AMOLED toggle logic
+    const amoledToggle = document.getElementById('amoled-toggle');
+    if (amoledToggle) {
+      amoledToggle.addEventListener('click', () => {
+        document.body.classList.toggle('amoled-mode');
+        amoledToggle.classList.toggle('on');
       });
     }
 
-    // Auto-Pack Button
-    const btnAutoPackNow = document.getElementById('btn-auto-pack-now');
-    if (btnAutoPackNow) {
-      btnAutoPackNow.addEventListener('click', () => {
-        btnAutoPackNow.innerHTML = '✓ All Mandatory Gear Auto-Packed';
-        btnAutoPackNow.style.background = 'var(--success)';
-        btnAutoPackNow.style.color = '#000';
-        document.querySelectorAll('.gp-cat-accordion .item-check').forEach(chk => chk.classList.add('checked'));
-      });
-    }
+    // ─── STEP 3: INTERACTIVE WAYPOINT CHECK-IN ───
+    const waypoints = [
+      { name: 'Mile 4.2: Crystal Spring', plan: '07:45', dist: '4.2 km', pace: '4.8 km/h' },
+      { name: 'Mile 9.8: Shadow Creek Pass', plan: '09:30', dist: '5.6 km remaining', pace: '4.6 km/h' },
+      { name: 'Mile 15.1: High Tarn Camp', plan: '12:15', dist: '5.3 km remaining', pace: '4.2 km/h' }
+    ];
+    let currentWpIndex = 0;
 
-    // Weight Optimizer Review Swaps
-    const btnReviewSwaps = document.getElementById('btn-review-swaps');
-    if (btnReviewSwaps) {
-      btnReviewSwaps.addEventListener('click', () => {
-        alert('Weight Optimizer Matrix:\n\n1. Replace Rain Shell (185g) with Ultralight Windshirt (55g) -> Saves 130g\n2. Replace Titanium Cook Pot (104g) with 550ml DCF Mug (45g) -> Saves 59g\n\nTotal Savings: -210g without compromising thermal safety.');
-      });
-    }
+    const chkTitle = document.getElementById('chk-title');
+    const chkSub = document.getElementById('chk-sub');
+    const btnCheckin = document.getElementById('btn-checkin');
+    const btnResetCheckin = document.getElementById('btn-reset-checkin');
+    const checkinLog = document.getElementById('checkin-log');
+    const checkinBadge = document.getElementById('checkin-badge');
 
-    // Quick-Add Input & Filter
-    const gpQaInput = document.getElementById('gp-qa-input');
-    const gpQaClear = document.getElementById('gp-qa-clear');
-    const gpQaPill = document.getElementById('gp-qa-pill');
+    if (btnCheckin) {
+      btnCheckin.addEventListener('click', () => {
+        if (currentWpIndex < waypoints.length) {
+          const wp = waypoints[currentWpIndex];
+          const logEntry = document.createElement('div');
+          logEntry.style.padding = '4px 8px';
+          logEntry.style.background = 'rgba(16, 185, 129, 0.1)';
+          logEntry.style.borderRadius = '4px';
+          logEntry.style.color = '#6ee7b7';
+          logEntry.innerHTML = `✓ <strong>${wp.name}</strong> checked in @ 07:33 AM <span style="color:#94a3b8;">(+12m ahead of planned ${wp.plan})</span>`;
+          
+          if (currentWpIndex === 0 && checkinLog) checkinLog.innerHTML = '';
+          if (checkinLog) checkinLog.prepend(logEntry);
 
-    if (gpQaInput) {
-      gpQaInput.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        if (gpQaClear) gpQaClear.style.display = query ? 'inline-block' : 'none';
-
-        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => {
-          const text = row.textContent.toLowerCase();
-          row.style.display = (query === '' || text.includes(query)) ? 'flex' : 'none';
-        });
-      });
-    }
-
-    if (gpQaClear && gpQaInput) {
-      gpQaClear.addEventListener('click', () => {
-        gpQaInput.value = '';
-        gpQaClear.style.display = 'none';
-        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => row.style.display = 'flex');
-      });
-    }
-
-    // Category Filter Tabs
-    const catTabs = document.querySelectorAll('#gp-cat-tabs .cat-tab');
-    catTabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        catTabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        const cat = tab.getAttribute('data-cat');
-
-        document.querySelectorAll('.gp-cat-accordion .gp-cat-block').forEach(block => {
-          if (cat === 'all') {
-            block.style.display = 'block';
+          currentWpIndex++;
+          if (currentWpIndex < waypoints.length) {
+            const nextWp = waypoints[currentWpIndex];
+            if (chkTitle) chkTitle.textContent = `Approaching: ${nextWp.name}`;
+            if (chkSub) chkSub.innerHTML = `Planned arrival: <strong>${nextWp.plan}</strong> · ${nextWp.dist} · Target Pace: ${nextWp.pace}`;
+            if (btnCheckin) btnCheckin.textContent = `📍 Mark Arrived (${nextWp.name.split(':')[0]})`;
+            if (btnResetCheckin) btnResetCheckin.style.display = 'inline-block';
           } else {
-            const hText = block.querySelector('.gp-cat-header').textContent.toLowerCase();
-            block.style.display = hText.includes(cat) ? 'block' : 'none';
+            if (chkTitle) chkTitle.textContent = '🎉 All Trail Waypoints Completed!';
+            if (chkSub) chkSub.textContent = 'Arrived at final destination ahead of schedule.';
+            if (btnCheckin) btnCheckin.style.display = 'none';
+            if (btnResetCheckin) btnResetCheckin.style.display = 'inline-block';
+            if (checkinBadge) {
+              checkinBadge.textContent = 'COMPLETE';
+              checkinBadge.className = 'card-badge green';
+            }
           }
-        });
-      });
-    });
-
-    const gpItemRows = document.querySelectorAll('.gp-cat-accordion .item-row');
-    const hudDeadWt = document.getElementById('hud-dead-wt');
-    const hudNextBpw = document.getElementById('hud-next-bpw');
-
-    function recalcGpDeadWeight() {
-      let deadG = 0;
-      let safetyG = 0;
-      gpItemRows.forEach(row => {
-        const wt = parseInt(row.getAttribute('data-weight'), 10) || 0;
-        const type = row.getAttribute('data-type');
-        if (type === 'worn') return; // Worn gear excluded from dry BPW
-
-        const deadBtn = row.querySelector('.util-tag-btn.dead');
-        const safetyBtn = row.querySelector('.util-tag-btn.safety');
-
-        if (deadBtn && deadBtn.classList.contains('active')) {
-          deadG += wt;
-        } else if (safetyBtn && safetyBtn.classList.contains('active')) {
-          safetyG += wt;
         }
       });
-
-      const bpwGrams = 4350;
-      const pct = ((deadG / bpwGrams) * 100).toFixed(1);
-      const nextKg = ((bpwGrams - deadG) / 1000).toFixed(2);
-
-      if (hudDeadWt) hudDeadWt.textContent = `${deadG} g (${pct}%)`;
-      if (hudNextBpw) hudNextBpw.textContent = `${nextKg} kg`;
-
-      // Also update Step 5 summary if present
-      const shakedownDead = document.getElementById('shakedown-dead-wt');
-      const shakedownBpw = document.getElementById('shakedown-next-bpw');
-      if (shakedownDead) shakedownDead.textContent = `${deadG} g`;
-      if (shakedownBpw) shakedownBpw.textContent = `${nextKg} kg`;
     }
 
-    gpItemRows.forEach(row => {
-      const tagBtns = row.querySelectorAll('.util-tag-btn');
-      tagBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          tagBtns.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-
-          const wtTag = row.querySelector('.item-weight-tag');
-          const wt = row.getAttribute('data-weight');
-          if (btn.classList.contains('dead')) {
-            if (wtTag) { wtTag.textContent = `${wt} g (Dead Wt)`; wtTag.style.color = '#f87171'; }
-          } else if (btn.classList.contains('safety')) {
-            if (wtTag) { wtTag.textContent = `${wt} g (Safety)`; wtTag.style.color = 'var(--purple)'; }
-          } else {
-            if (wtTag) { wtTag.textContent = `${wt} g`; wtTag.style.color = 'var(--text-primary)'; }
-          }
-
-          recalcGpDeadWeight();
-        });
+    if (btnResetCheckin) {
+      btnResetCheckin.addEventListener('click', () => {
+        currentWpIndex = 0;
+        const wp = waypoints[0];
+        if (chkTitle) chkTitle.textContent = `Approaching: ${wp.name}`;
+        if (chkSub) chkSub.innerHTML = `Planned arrival: <strong>${wp.plan}</strong> · Current clock: 07:33 · Target Pace: 4.5 km/h`;
+        if (btnCheckin) {
+          btnCheckin.textContent = '📍 Mark Arrived Now';
+          btnCheckin.style.display = 'inline-block';
+        }
+        if (btnResetCheckin) btnResetCheckin.style.display = 'none';
+        if (checkinLog) checkinLog.innerHTML = '<span style="font-style:italic;">No waypoints checked in yet today.</span>';
+        if (checkinBadge) {
+          checkinBadge.textContent = 'NEXT TARGET';
+          checkinBadge.className = 'card-badge cyan';
+        }
       });
-    });
+    }
 
     // ─── STEP 3: WATER WAYPOINT MODAL & FETCH ───
     const waterModal = document.getElementById('water-modal');
@@ -3478,30 +4319,34 @@
     const btnFetchOsm = document.getElementById('btn-fetch-osm');
     const waterTableBody = document.getElementById('water-table-body');
 
-    btnAddWaterPoint.addEventListener('click', () => { waterModal.style.display = 'flex'; });
-    btnCloseModal.addEventListener('click', () => { waterModal.style.display = 'none'; });
+    if (btnAddWaterPoint && waterModal) btnAddWaterPoint.addEventListener('click', () => { waterModal.style.display = 'flex'; });
+    if (btnCloseModal && waterModal) btnCloseModal.addEventListener('click', () => { waterModal.style.display = 'none'; });
 
-    btnSaveWater.addEventListener('click', () => {
-      const name = document.getElementById('inp-w-name').value;
-      const dist = document.getElementById('inp-w-dist').value;
-      const rel = document.getElementById('inp-w-rel').value;
-      const dotCls = rel === 'reliable' ? 'reliable' : (rel === 'seasonal' ? 'seasonal' : 'dry');
-      const relTxt = rel === 'reliable' ? 'Reliable Spring' : (rel === 'seasonal' ? 'Seasonal Creek' : 'Dry / Filter Req');
-      const carryBadge = rel === 'reliable' ? '<span class="card-badge cyan">1.0 L</span>' : '<span class="card-badge amber">2.0 L Carry</span>';
+    if (btnSaveWater && waterModal) {
+      btnSaveWater.addEventListener('click', () => {
+        const name = document.getElementById('inp-w-name').value;
+        const dist = document.getElementById('inp-w-dist').value;
+        const rel = document.getElementById('inp-w-rel').value;
+        const dotCls = rel === 'reliable' ? 'reliable' : (rel === 'seasonal' ? 'seasonal' : 'dry');
+        const relTxt = rel === 'reliable' ? 'Reliable Spring' : (rel === 'seasonal' ? 'Seasonal Creek' : 'Dry / Filter Req');
+        const carryBadge = rel === 'reliable' ? '<span class="card-badge cyan">1.0 L</span>' : '<span class="card-badge amber">2.0 L Carry</span>';
 
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${name}</td><td class="mono">${dist}</td><td class="mono">+450m</td><td><span class="water-status-dot ${dotCls}"></span>${relTxt}</td><td>${carryBadge}</td>`;
-      waterTableBody.appendChild(tr);
-      waterModal.style.display = 'none';
-    });
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${name}</td><td class="mono">${dist}</td><td class="mono">+450m</td><td><span class="water-status-dot ${dotCls}"></span>${relTxt}</td><td>${carryBadge}</td>`;
+        if (waterTableBody) waterTableBody.appendChild(tr);
+        waterModal.style.display = 'none';
+      });
+    }
 
-    btnFetchOsm.addEventListener('click', () => {
-      btnFetchOsm.textContent = '⏳ Scanning GPX Route...';
-      setTimeout(() => {
-        btnFetchOsm.textContent = '✓ Scanned 3 Sources';
-        alert('GPX Route Corridor Scanned: 3 water waypoints verified via OpenStreetMap Overpass API (2 Reliable, 1 Seasonal).');
-      }, 600);
-    });
+    if (btnFetchOsm) {
+      btnFetchOsm.addEventListener('click', () => {
+        btnFetchOsm.textContent = '⏳ Scanning GPX Route...';
+        setTimeout(() => {
+          btnFetchOsm.textContent = '✓ Scanned 3 Sources';
+          alert('GPX Route Corridor Scanned: 3 water waypoints verified via OpenStreetMap Overpass API (2 Reliable, 1 Seasonal).');
+        }, 600);
+      });
+    }
 
     // ─── STEP 4: DEAD WEIGHT RECALCULATION ───
     const deadWeightItems = document.querySelectorAll('.dead-weight-item');
@@ -3518,7 +4363,7 @@
       });
 
       const pct = ((deadGrams / 4350) * 100).toFixed(1);
-      deadWeightSum.textContent = `${deadGrams} g (${pct}% of BPW)`;
+      if (deadWeightSum) deadWeightSum.textContent = `${deadGrams} g (${pct}% of BPW)`;
       if (shakedownDeadWt) shakedownDeadWt.textContent = `${deadGrams} g`;
       if (shakedownNextBpw) {
         const nextKg = ((4350 - deadGrams) / 1000).toFixed(2);
@@ -3542,10 +4387,16 @@
       });
     });
 
-    // Export button alert
-    document.getElementById('btn-export-shakedown').addEventListener('click', () => {
-      alert('Copied Markdown Shakedown Format to Clipboard!\n\nReady to paste into Reddit r/Ultralight or backpacking forums.');
-    });
+    // Step 5 Export button
+    const btnExportShakedown = document.getElementById('btn-export-shakedown');
+    if (btnExportShakedown) {
+      btnExportShakedown.addEventListener('click', () => {
+        alert('Copied Markdown Shakedown Format to Clipboard!\n\nReady to paste into Reddit r/Ultralight or backpacking forums.');
+      });
+    }
+
+    // Initialize Step 1
+    goToStep('1');
   </script>
 </body>
 </html>
