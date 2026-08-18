@@ -67,8 +67,8 @@
   })();
 
   var TRIP_ITEM_TEMPLATE =
-        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 6px;border-radius:8px;position:relative;align-items:center;transition:background 0.15s ease;cursor:pointer;" tabindex="0" role="button">'+
-          '<div style="display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;">'+
+        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 6px;border-radius:8px;position:relative;align-items:flex-start;transition:background 0.15s ease;cursor:pointer;" tabindex="0" role="button">'+
+          '<div style="display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;padding-top:2px;">'+
             '<div class="thw-dot" style="width:10px;height:10px;border-radius:50%;background:var(--accent,#06b6d4);border:2px solid var(--bg,#0b0f19);box-shadow:0 0 8px rgba(6,182,212,0.4);flex-shrink:0;z-index:1;"></div>'+
           '</div>'+
           '<div style="flex:1;min-width:0;padding-bottom:1px;">'+
@@ -78,6 +78,9 @@
             '</div>'+
             '<div style="display:flex;align-items:center;gap:8px;margin-top:2px;">'+
               '<span class="thw-when" style="font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;">__WHEN__</span>'+
+              '<span class="thw-loc" style="font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">__LOC__</span>'+
+            '</div>'+
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:3px;">'+
               '<span class="thw-stats" style="font-size:10px;color:var(--accent,#06b6d4);font-weight:750;">__STATS__</span>'+
             '</div>'+
           '</div>'+
@@ -172,13 +175,38 @@
     return '🏔️';
   }
 
+  // Stat summary mirrors _sharedPanel.tripStatSummary (buildTripDetailHtml's
+  // stat cards) so the timeline row matches the full trip-detail panel 1:1.
+  // Prefers the canonical helper when available; falls back to a local mirror.
   function formatStats(trip) {
     var parts = [];
-    var km = (typeof trip.distance === 'number') ? trip.distance : (typeof trip.km === 'number' ? trip.km : (typeof trip.distanceKm === 'number' ? trip.distanceKm : null));
-    var elev = (typeof trip.elevation === 'number') ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null);
-    if (km !== null) parts.push(Math.round(km) + 'km');
-    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + 'm');
-    return parts.join(' · ');
+    var km = (typeof trip.km === 'number') ? trip.km : (typeof trip.distance === 'number' ? trip.distance : (typeof trip.distanceKm === 'number' ? trip.distanceKm : null));
+    var elev = (typeof trip.elevationGain === 'number') ? trip.elevationGain : (typeof trip.elevation === 'number' ? trip.elevation : null);
+    var hrs = (typeof trip.durationHrs === 'number') ? trip.durationHrs : (typeof trip.hours === 'number' ? trip.hours : null);
+    if (hrs === null && typeof trip.durationDays === 'number') hrs = trip.durationDays * 24;
+    var bw = (typeof trip.baseWeight === 'number') ? trip.baseWeight : (typeof trip.packWeight === 'number' ? trip.packWeight : null);
+    if (bw === null && trip.missionParams && typeof trip.missionParams === 'object') {
+      bw = (typeof trip.missionParams.baseWeight === 'number') ? trip.missionParams.baseWeight : (typeof trip.missionParams.packWeight === 'number' ? trip.missionParams.packWeight : null);
+    }
+    if (km !== null) parts.push(Math.round(km).toLocaleString() + ' km');
+    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + ' m');
+    if (hrs !== null) parts.push(Math.round(hrs) + ' hrs');
+    if (bw !== null) parts.push(bw.toFixed(1) + ' kg');
+    return parts;
+  }
+
+  function resolveStats(trip) {
+    if (typeof window !== 'undefined' && window._sharedPanel && typeof window._sharedPanel.tripStatSummary === 'function') {
+      return window._sharedPanel.tripStatSummary(trip);
+    }
+    return formatStats(trip);
+  }
+
+  function resolveName(trip) {
+    if (typeof window !== 'undefined' && window._sharedPanel && typeof window._sharedPanel.tripDisplayName === 'function') {
+      return window._sharedPanel.tripDisplayName(trip);
+    }
+    return (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || 'Trip';
   }
 
   function sortTrips(logs) {
@@ -243,18 +271,17 @@
     var rendered = 0;
     for (var i = 0; i < trips.length; i++) {
       var t = trips[i];
-      var name = t.name || t.title || t.activity || 'Trip';
-      var location = t.locationName || '';
+      var name = resolveName(t);
+      var location = t.locationName || t.location || t.region || '';
       var when = formatWhen(t.completedAt || t.endTs || t.startTs || t.date || t.timestamp);
       var emoji = resolveEmoji(t.activity);
-      var stats = formatStats(t);
-
-      if (location) name = location;
+      var stats = resolveStats(t).join(' · ');
 
       var itemHtml = TRIP_ITEM_TEMPLATE
         .replace('EMOJI', emoji)
         .replace('NAME', _esc(name))
         .replace('__WHEN__', _esc(when))
+        .replace('__LOC__', _esc((location && location !== name) ? location : ''))
         .replace('__STATS__', stats || '');
 
       html += itemHtml;

@@ -29,7 +29,9 @@
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:22px;" aria-hidden="true">🛡️</span>' +
         '<span data-bind="ov-scorecard-num" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
-        '<span data-bind="ov-scorecard-badge" style="margin-left:auto;font-size:10px;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
+        // User request: the mini version showed the demo badge TWICE — the
+        // canonical badge lives in the header (#ov-scorecard-badge); the
+        // cyan duplicate in the mini preview is removed.
       '</div>' +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
@@ -157,6 +159,54 @@
     }
     // Legacy fallback: no shared module → jump straight to the API-key config.
     _openApiKeys();
+  }
+
+  // ── Card tap → full version in the modal right panel ────────────────
+  function _openScoreFullPanel() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { window.globalOpenWidgetFullPanel('Score'); return; } catch (_) { /* fall through */ }
+    }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountScoreFull === 'function') {
+        var fullName = 'ScoreFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (slotEl2, props2) { window.mountScoreFull(slotEl2, props2 || {}); },
+            unmount: function (slotEl2) { if (typeof window.unmountScoreFull === 'function') window.unmountScoreFull(slotEl2); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _clearScoreFullTap(slotEl) {
+    if (slotEl && slotEl.__scoreFullTap && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__scoreFullTap); } catch (_) {}
+    }
+    try { delete slotEl.__scoreFullTap; } catch (_) { slotEl.__scoreFullTap = null; }
+  }
+
+  function _wireScoreFullTap(slotEl) {
+    _clearScoreFullTap(slotEl);
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    var handler = function (event) {
+      var target = event && event.target;
+      // Interactive controls own their taps (⋯ menu trigger, buttons,
+      // links, the demo badge) — only card-background taps open the full
+      // version in the right panel.
+      var interactive = target && target.closest
+        ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+        : null;
+      if (interactive) return;
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      _openScoreFullPanel();
+    };
+    slotEl.__scoreFullTap = handler;
+    slotEl.addEventListener('click', handler);
   }
 
   function mountScoreWidget(slotEl, props) {
@@ -372,23 +422,18 @@
       setBind(slotEl, 'ov-scorecard-sub', 'Heuristic estimate based on trip intensity.');
     }
 
-    try {
-      var card = slotEl.querySelector('.at-card');
-      if (card && typeof card.addEventListener === 'function') {
-        card.style.cursor = 'pointer';
-        card.addEventListener('click', function (e) {
-          if (e.target && e.target.closest && (e.target.closest('.wam-trigger') || e.target.closest('.wam-close-btn') || e.target.closest('.wam-menu') || e.target.closest('[role="button"]') || e.target.closest('button'))) {
-            return;
-          }
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            try { window.globalShowPanel('score'); } catch (_) {}
-          }
-        });
-      }
-    } catch (_) {}
+    // ── Card tap → full version in the modal right panel ──────────────
+    // User request (TODO): tapping the Score card opens the FULL Score
+    // version in the right inspector — same globalOpenWidgetFullPanel
+    // contract as the Forecast/Insights widgets (ScoreFull registry
+    // variant). Attached to the SLOT (the old .at-card query never matched
+    // the Score TEMPLATE — dead wiring, hence the silent no-op). The demo
+    // badge ([role=button]) keeps its own demo-dialog action.
+    _wireScoreFullTap(slotEl);
   }
 
   function unmountScoreWidget(slotEl) {
+    _clearScoreFullTap(slotEl);
     if (slotEl) slotEl.innerHTML = '';
   }
 

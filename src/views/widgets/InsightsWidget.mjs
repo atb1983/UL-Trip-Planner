@@ -215,6 +215,58 @@
     return advisories;
   }
 
+  // ── Card tap → full version in the right inspector ────────────────
+  // Mirrors the Forecast widget contract: tapping the card background
+  // opens the FULL Insights & Warnings panel (InsightsFull, registered in
+  // the WidgetRegistry) in the right inspector. Interactive controls
+  // inside the card (⋯ menu trigger, buttons) keep their own actions.
+  function _openInsightsFullPanel() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { window.globalOpenWidgetFullPanel('Insights'); return; } catch (_) { /* fall through */ }
+    }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountInsightsFull === 'function') {
+        var fullName = 'InsightsFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (slotEl2, props) { window.mountInsightsFull(slotEl2, props || {}); },
+            unmount: function (slotEl2) { if (typeof window.unmountInsightsFull === 'function') window.unmountInsightsFull(slotEl2); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _clearFullPanelTap(slotEl) {
+    if (slotEl && slotEl.__insightsFullTap && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__insightsFullTap); } catch (_) {}
+    }
+    try { delete slotEl.__insightsFullTap; } catch (_) { slotEl.__insightsFullTap = null; }
+  }
+
+  function _wireFullPanelTap(slotEl) {
+    _clearFullPanelTap(slotEl);
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    var handler = function (event) {
+      var target = event && event.target;
+      // Interactive controls own their taps (⋯ menu trigger, buttons,
+      // links, the demo badge) — only card-background taps open the full
+      // version in the right panel.
+      var interactive = target && target.closest
+        ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+        : null;
+      if (interactive) return;
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      _openInsightsFullPanel();
+    };
+    slotEl.__insightsFullTap = handler;
+    slotEl.addEventListener('click', handler);
+  }
+
   // ── Demo / API-key strategy (mirrors ForecastWidget) ───────────────
   // The advisory synthesis is only trustworthy with live weather. When the
   // provider key is missing, the card badge reads "Demo data" and tapping
@@ -243,7 +295,12 @@
         metaEl.textContent = 'Live data';
         metaEl.className = 'w-meta success';
       } else {
-        metaEl.style.display = 'none';
+        // REMOVE (not hide) the badge: a hidden-but-present .w-meta still
+        // matches the widget-action-menu sibling rule (.w-meta + .wam-trigger),
+        // which pins the ⋯ trigger next to the title (margin-left: 8px)
+        // instead of the widget's right edge. Without the sibling, the ⋯
+        // falls back to margin-left: auto → all the way to the right.
+        if (metaEl.parentNode) metaEl.parentNode.removeChild(metaEl);
       }
     }
 
@@ -284,10 +341,13 @@
       list.innerHTML = html;
     }
 
-
+    // Card tap → full version in the right inspector (user request),
+    // wired on every mount so re-renders keep the tap working.
+    _wireFullPanelTap(slotEl);
   }
 
   function unmountInsightsWidget(slotEl) {
+    _clearFullPanelTap(slotEl);
     if (slotEl) slotEl.innerHTML = '';
   }
 

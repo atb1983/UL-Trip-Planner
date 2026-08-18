@@ -47,12 +47,28 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'InsightsWidget.mjs'), 'utf8');
 
-function buildMockSlot() {
+function buildMockSlot(opts) {
+  opts = opts || {};
+  const listeners = {};
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _listeners: listeners,
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    addEventListener: function (type, fn) {
+      if (!opts.withEvents) return;
+      (listeners[type] = listeners[type] || []).push(fn);
+    },
+    removeEventListener: function (type, fn) {
+      if (!opts.withEvents || !listeners[type]) return;
+      listeners[type] = listeners[type].filter(function (f) { return f !== fn; });
+    },
+    _dispatchClick: function (ev) {
+      ev = ev || { target: null };
+      if (!listeners.click) return;
+      listeners.click.slice().forEach(function (fn) { fn(ev); });
+    },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -113,6 +129,7 @@ function buildSandbox(opts) {
     __tdWeatherService: opts.weatherService || null,
     PluginKeyAvailability: opts.pluginKeyAvailability || null,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
+    globalOpenWidgetFullPanel: opts.globalOpenWidgetFullPanel || function() {},
     // TEMPLATE builds through BaseWidget chrome at module load — stub it.
     BaseWidget: {
       header: function(icon, title, badge, o) {
@@ -170,6 +187,8 @@ async function runTests() {
       'badge is hidden (no live source → no badge)');
     t.assert(!/DemoDataDialog\.open/.test(mjsSrc) && !/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
       'no API-key CTA wiring remains in the widget (source check)');
+    t.assert(/metaEl\.parentNode\.removeChild\(metaEl\)/.test(mjsSrc),
+      'no-live badge is REMOVED from the DOM (not just display:none) so the ⋯ trigger keeps margin-left:auto → widget right edge');
     t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'advisories still render without weather');
   });
 
@@ -183,6 +202,34 @@ async function runTests() {
     sb.sandbox.window.mountInsightsWidget(slot);
     t.assert(slot._textByFingerprint['.w-meta'] === 'Live data',
       'card badge reads "Live data" when live weather is available');
+  });
+
+  await tester.group('card tap opens the full version in the right inspector', (t) => {
+    // User request: tapping the Insights & Warnings card opens the FULL
+    // version in the modal right panel — the same globalOpenWidgetFullPanel
+    // contract the Forecast widget uses. Interactive controls (⋯ menu,
+    // buttons) keep their own actions; unmount removes the handler.
+    const calls = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      globalOpenWidgetFullPanel: function (name) { calls.push(name); }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({ withEvents: true });
+    sb.sandbox.window.mountInsightsWidget(slot);
+    // Card-background tap → full panel.
+    slot._dispatchClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1 && calls[0] === 'Insights',
+      'card tap opens the full panel via globalOpenWidgetFullPanel("Insights")');
+    // Interactive control tap → ignored (⋯ trigger / buttons own their tap).
+    slot._dispatchClick({ target: { closest: function () { return { tagName: 'BUTTON' }; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1,
+      'interactive control tap does NOT open the full panel');
+    // Unmount removes the handler.
+    sb.sandbox.window.unmountInsightsWidget(slot);
+    slot._dispatchClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1,
+      'unmount removes the tap handler');
   });
 
   await tester.group('mount populates high/med counts from advisories', (t) => {

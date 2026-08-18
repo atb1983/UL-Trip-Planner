@@ -316,7 +316,9 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '<div class="mini-section hist-pad-0-20-12">'
       + '<div class="hist-drawer-hint">'
       +   '<span class="hist-drawer-hint-ico" aria-hidden="true">📜</span>'
-      +   '<span class="hist-drawer-hint-txt">' + trips.length + ' ' + (trips.length === 1 ? 'trip' : 'trips') + ' — open full pane for 3D adventure cards & filters.</span>'
+      // User request: no "3D adventure cards" mention — the full pane
+      // opens the trip list with its filters.
+      +   '<span class="hist-drawer-hint-txt">' + trips.length + ' ' + (trips.length === 1 ? 'trip' : 'trips') + ' — open the full pane for the complete list & filters.</span>'
       + '</div>'
       + '<div class="hist-mini-timeline">';
 

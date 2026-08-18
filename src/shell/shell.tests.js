@@ -167,6 +167,14 @@ function buildMockContainer(id) {
      * bug the mock is meant to catch.
      */
     querySelector(selector) {
+      // Sheet-head fullscreen toggle (InspectorSlot.setContent hideFullscreen
+      // opt-in + mountPanel per-panel rules). Persistent node so tests can
+      // read .hidden after the write.
+      if (selector === '[data-sheet-fullscreen]') {
+        if ((this._innerHTML || '').indexOf('data-sheet-fullscreen') === -1) return null;
+        if (!this._fullscreenToggle) this._fullscreenToggle = { hidden: false };
+        return this._fullscreenToggle;
+      }
       if (typeof selector !== 'string' || !selector.startsWith('#')) return null;
       const id = selector.slice(1);
       const idRe = new RegExp('id=["\']' + id + '["\']');
@@ -577,6 +585,32 @@ async function runTests() {
     const iMissing = new InspectorSlot('does-not-exist');
     const result = iMissing.setContent('whatever');
     t.assert(result === false, 'setContent returns false when container missing');
+  });
+
+  // ─── 6b. InspectorSlot: setContent hideFullscreen opt-in ────────────
+  await tester.group('InspectorSlot: setContent hideFullscreen opt-in (AT right panel)', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+
+    // Default: toggle stays visible.
+    i.setContent('<button data-sheet-fullscreen="true">⛶</button>');
+    const t0 = i.container.querySelector('[data-sheet-fullscreen]');
+    t.assert(t0 && t0.hidden !== true,
+      'fullscreen toggle stays visible by default');
+
+    // hideFullscreen: true → toggle hidden (Active Trip right panel).
+    i.setContent('<button data-sheet-fullscreen="true">⛶</button>', { hideFullscreen: true });
+    t.assert(i.container._fullscreenToggle && i.container._fullscreenToggle.hidden === true,
+      'hideFullscreen: true hides the sheet-head fullscreen toggle');
+
+    // A later panel mount re-applies per-panel rules (map) — the toggle is
+    // restored for non-map panels, so the AT hide never leaks to the dashboard.
+    const insSrc = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'), 'utf8');
+    t.assert(/fullToggle\.hidden = \(panelId === 'map'\)/.test(insSrc),
+      'mountPanel still re-applies per-panel fullscreen rules (restores toggle outside AT)');
   });
 
   // ─── 7. globalMountShell: ALWAYS mounts (P1.6 shell decommission) ─────

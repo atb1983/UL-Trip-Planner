@@ -40,6 +40,8 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;}'
     + '.fcf-meta-left{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;}'
     + '.fcf-meta-left b{color:var(--text-primary,#f8fafc);font-weight:700;}'
+    + '.fcf-meta-right{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.fcf-meta-right b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
     + '.fcf-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
     + '.fcf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
@@ -50,12 +52,15 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-cell-v{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-trend-wrap{padding:10px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
     + '.fcf-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
-    + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;}'
+    // User request: breathing room above the "5-Day Outlook" title.
+    + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;padding-top:10px;}'
     + '.fcf-metrics{margin:2px 0;}'
     + '.fcf-day-list{display:flex;flex-direction:column;gap:6px;}'
     + '.fcf-day-row{border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);overflow:hidden;}'
     + '.fcf-day-row.today{border-color:rgba(6,182,212,0.28);background:rgba(6,182,212,0.05);}'
-    + '.fcf-day-head{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;background:transparent;border:none;cursor:pointer;color:inherit;font-family:inherit;text-align:left;transition:background 0.12s ease;}'
+    // margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
+    // leak (AGENTS.md §5.2) — without it the day-head row is pushed down.
+    + '.fcf-day-head{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 12px;background:transparent;border:none;cursor:pointer;color:inherit;font-family:inherit;text-align:left;transition:background 0.12s ease;}'
     + '.fcf-day-head:hover{background:rgba(6,182,212,0.07);}'
     + '.fcf-day-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-1px;}'
     + '.fcf-day-name{font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);min-width:64px;text-transform:uppercase;letter-spacing:0.4px;}'
@@ -153,6 +158,15 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
       }
     } catch (_) {}
     return null;
+  }
+
+  // User request: the full forecast shows when it was refreshed — the
+  // data is fetched at render time, so "Updated at" is the render clock.
+  function _fmtUpdatedAt() {
+    try {
+      var now = new Date();
+      return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    } catch (_) { return '--:--'; }
   }
 
   // ── Build the current-conditions hero ─────────────────────────
@@ -355,6 +369,12 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
         '</div>'
       : '') +
       _buildHero(wx) +
+      // User request: the full forecast shows WHERE it's for + when it was
+      // refreshed (location · updated at), right under the hero.
+      '<div class="fcf-meta-row">' +
+        '<span class="fcf-meta-left">📍 <b>' + _esc(locName || '--') + '</b></span>' +
+        '<span class="fcf-meta-right">Updated <b>' + _fmtUpdatedAt() + '</b></span>' +
+      '</div>' +
       '<div class="fcf-metrics">' + _buildMetrics(wx) + '</div>';
 
     // Trend chart (shared builder, bigger canvas for the full panel)
