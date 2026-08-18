@@ -431,12 +431,14 @@ var AT_FOCUS_GRID_TEMPLATE = `
            planning / weather / celestial / discovery / trips / gear /
            activity) — atUpdateCanvasTools counts + filters on it. -->
       <div id="slot-activetrip-at" data-widget="ActiveTripFull" data-widget-cat="activity" class="span-2"></div>
+      <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
       <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
       <div id="slot-hydration-at" data-widget="Hydration" data-widget-cat="activity"></div>
+      <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
       <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-celestial-at" data-widget="Celestial" data-widget-cat="celestial" style="display:none"></div>
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
@@ -465,6 +467,8 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
       <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather"></div>
+      <div id="slot-alpine-conditions-at" data-widget="AlpineConditions" data-widget-cat="weather"></div>
+      <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-2"></div>
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
@@ -1734,51 +1738,54 @@ function globalArrangeActiveTripWidgets() {
 // mode, tests without a DOM).
 // Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
 // demoted slots to their template position when leaving a focused step.
+// Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
+// demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
-  'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
-  'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
+  'slot-activetrip-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
+  'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-water-radar-at',
   'slot-trends-at', 'slot-lunar-at', 'slot-advice-at', 'slot-mission-tips-at'
 ];
 
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-weather-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-gearpack-at', 'slot-hydration-at'],
-  'start': ['slot-activetrip-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
-  'trail': ['slot-journal-at'],
+  'gear': ['slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
+  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
+  'trail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-journal-at'],
   'summary': ['slot-debrief-at', 'slot-score-at', 'slot-today-at']
 };
 
 // Step → widgets that belong in the SECONDARY grid (ordered by priority)
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
-    'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at'
+    'slot-gearpack-at', 'slot-water-radar-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at'
   ],
   'gear': [
-    'slot-weather-at', 'slot-insights-at', 'slot-score-at',
+    'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at'
   ],
   'start': [
-    'slot-weather-at', 'slot-insights-at', 'slot-gearpack-at', 'slot-celestial-at',
+    'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
     'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at'
   ],
   'trail': [
-    'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-insights-at',
-    'slot-score-at', 'slot-gearpack-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'summary': [
-    'slot-journal-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-hydration-at',
-    'slot-weather-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
+    'slot-gearpack-at', 'slot-journal-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
+    'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at',
     'slot-advice-at', 'slot-mission-tips-at'
   ]
@@ -1786,8 +1793,8 @@ var AT_STEP_SECONDARY_SLOTS = {
 
 // Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
 var AT_STEP_HIDDEN_SLOTS = {
-  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-gearpack-at', 'slot-timer-at'],
-  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at'],
+  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
+  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
   'start': ['slot-journal-at', 'slot-debrief-at'],
   'trail': ['slot-debrief-at'],
   'summary': ['slot-timer-at']
@@ -4379,16 +4386,18 @@ function globalActiveTripOnModeChange(mode) {
     // B7 PR-N: define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
-      // User request: the Hydration widget belongs on the conditions step
-      // too (it joins GearPack in Focus on the gear step; on the weather
-      // step it sits under Everything Else). It was missing from this
-      // profile, so mountProfile cleared its slot and it never rendered.
-      wr.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'Hydration']);
-      // User request: the Insights widget belongs to the base plugin and
-      // must be shown during an ACTIVE trip too (previously missing from
-      // the at-active profile).
-      wr.setProfile('at-active', ['ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'Hydration', 'Pitch', 'Journal', 'Forecast', 'Insights']);
-      wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score', 'Journal', 'Forecast']);
+      wr.setProfile('at-pre-deploy', [
+        'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'Hydration',
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips'
+      ]);
+      wr.setProfile('at-active', [
+        'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'Hydration', 'Pitch', 'Journal', 'Forecast', 'Insights',
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile'
+      ]);
+      wr.setProfile('at-complete', [
+        'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
+        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline'
+      ]);
     }
     // Mount only widgets for the current trip state profile. Falls back to
     // mountSlots when mountProfile isn't available (older WidgetRegistry builds).

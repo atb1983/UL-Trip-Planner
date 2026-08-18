@@ -40,7 +40,8 @@
       'slot-elevation', 'slot-hydration', 'slot-insights',
       'slot-mission-tips', 'slot-trip-prep',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
-      'slot-near-events', 'slot-pitch',
+      'slot-near-events', 'slot-pitch', 'slot-waypoint',
+      'slot-water-radar', 'slot-weather-timeline', 'slot-alpine-conditions',
     ];
 
     /** Check if an ID is a known canonical widget slot. */
