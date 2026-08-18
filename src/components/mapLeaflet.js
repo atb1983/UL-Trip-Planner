@@ -113,14 +113,37 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     // ─── Leaflet CDN lazy-loader ──────────────────────────────────────────
+    var LEAFLET_CSS_HREF = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+
+    // Leaflet 1.9.4's Icon.Default._detectIconPath() first tries a
+    // .leaflet-default-icon-path div's background-image (only works once
+    // leaflet.css is applied); when that fails it falls back to the CSS
+    // <link> href and strips 'leaflet.css' AND the trailing '/', producing
+    // a base like '.../dist' with no 'images/' segment — so the default
+    // marker icons 404 as '.../distmarker-shadow.png'. The broken base is
+    // cached on IconDefault.imagePath after the FIRST default-icon marker,
+    // so it sticks even once the CSS has loaded. Pin the canonical
+    // dist/images/ path explicitly (the documented imagePath override)
+    // whenever Leaflet becomes available.
+    function _pinDefaultIconPath(L) {
+      try {
+        if (L && L.Icon && L.Icon.Default && typeof L.Icon.Default === 'object') {
+          L.Icon.Default.imagePath = LEAFLET_CSS_HREF.substring(0, LEAFLET_CSS_HREF.length - 'leaflet.css'.length) + 'images/';
+        }
+      } catch (_) { /* best-effort */ }
+    }
+
     function ensureLeaflet() {
-      if (window.L && window.L.map) return Promise.resolve(window.L);
+      if (window.L && window.L.map) {
+        _pinDefaultIconPath(window.L);
+        return Promise.resolve(window.L);
+      }
       if (leafletPromise) return leafletPromise;
       leafletPromise = new Promise(function (resolve, reject) {
 
         var css = document.createElement('link');
         css.rel = 'stylesheet';
-        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        css.href = LEAFLET_CSS_HREF;
         css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
         css.crossOrigin = '';
         document.head.appendChild(css);
@@ -131,6 +154,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         script.crossOrigin = '';
         script.onload = function () {
           if (!window.L || !window.L.map) { reject(new Error('Leaflet script loaded but window.L is not defined.')); return; }
+          _pinDefaultIconPath(window.L);
           resolve(window.L);
         };
         script.onerror = function () { reject(new Error('Failed to load Leaflet from unpkg.')); };

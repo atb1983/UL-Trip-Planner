@@ -3312,6 +3312,10 @@ async function runTests() {
                 const val = parts[1].replace(/["']/g, '');
                 child.setAttribute(k, val);
               }
+              // Mirrors real DOM: innerHTML-parsed children carry their
+              // parentNode (the sheet-body → sheet-panel ancestry matters
+              // for the plugin-credit sibling regression test).
+              child.parentNode = this;
               this.children.push(child);
             }
           }
@@ -3394,6 +3398,24 @@ async function runTests() {
       'footer reads the owning plugin label (got "' + (credit && credit.textContent) + '")');
     t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'weather',
       'footer carries data-sheet-plugin=weather');
+
+    // Regression (user report): the Forecast full panel showed NO credit.
+    // Root cause: async Full widgets (ForecastFull, InsightsFull, …) render
+    // a loading shell, then REPLACE the sheet body's innerHTML when their
+    // RPC resolves — a credit appended INSIDE the body was wiped. It must
+    // live on the sheet panel (sibling of the body) and survive a body
+    // innerHTML rewrite.
+    const bodyEl = inspEl.querySelector('.rail-sheet-body');
+    t.assert(bodyEl !== null, 'sheet chrome has a .rail-sheet-body');
+    t.assert(credit && bodyEl && credit.parentNode === bodyEl.parentNode,
+      'credit is a SIBLING of the sheet body (same parent), NOT a child of the body');
+    t.assert(credit && bodyEl && credit.parentNode !== bodyEl,
+      'credit is not appended inside the body (async rewrites must not wipe it)');
+    // Simulate the async widget rewrite (innerHTML setter clears children).
+    bodyEl.innerHTML = '<p>async refreshed forecast</p>';
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit !== null && credit.textContent === 'Weather plugin',
+      'credit SURVIVES the async body innerHTML rewrite (was: wiped → no credit on ForecastFull)');
 
     // Base-name fallback: panel registered as 'ScoreFull' with no own meta
     // resolves through the base 'Score' meta.
@@ -3610,6 +3632,26 @@ async function runTests() {
     i.mountPanel('preferences', null, { push: true });
     t.assert(i.canGoBack() === true, 'generic drill-in still pushes the stack');
     t.assert(backBtn().hidden === true, 'back HIDDEN for generic drill-in despite stack');
+
+    // ── Full-widget panels hide the ⛶ fullscreen toggle (user request) ──
+    // globalOpenWidgetFullPanel mounts the widget's Full variant (e.g.
+    // ForecastFull) as a panel — that panel IS the full widget view, so the
+    // ⛶ Full screen / Exit toggle must not appear (same rationale as the
+    // map panel). A later plain-panel mount must restore the toggle.
+    const fullToggleBtn = function () { return inspEl.querySelector('[data-sheet-fullscreen]'); };
+    i.registerPanel('ForecastFull', stubPanel);
+    i.mountPanel('ForecastFull');
+    t.assert(fullToggleBtn() !== null, 'sheet chrome includes a fullscreen toggle');
+    t.assert(fullToggleBtn().hidden === true,
+      'Full widget panel (ForecastFull) hides the ⛶ fullscreen toggle');
+    // Back rule must NOT re-show it: mount with back absent (top-level) —
+    // the Full-widget hide stays.
+    i.mountPanel('saved-routes');
+    t.assert(fullToggleBtn().hidden === false,
+      'non-Full panel (saved-routes) restores the fullscreen toggle');
+    i.mountPanel('ForecastFull');
+    t.assert(fullToggleBtn().hidden === true,
+      're-mount of a Full widget panel hides the toggle again');
   });
 
   // ─── 26b. Sheet-head polish: Routes naming + map chrome ─────────────
@@ -3621,6 +3663,18 @@ async function runTests() {
     // Map full panel hides the ⛶ Full screen / Exit toggle — Back + X only.
     t.assert(/fullToggle\.hidden = \(panelId === 'map'\)/.test(insSrc),
       'fullscreen toggle hidden when the map panel is active');
+    // User request: Full widget variants (ForecastFull / ScoreFull / …,
+    // mounted via globalOpenWidgetFullPanel) hide the ⛶ toggle too — the
+    // panel IS the full widget view, so fullscreen is redundant. The
+    // back-visible rule only ADDS hiding; it must never re-show a toggle
+    // the map/Full rules hid (was: `fullToggle.hidden = !backBtn.hidden`
+    // which re-showed the toggle whenever the back button was hidden).
+    t.assert(/fullToggle\.hidden = \(panelId === 'map'\) \|\| \/Full\$\/\.test\(panelId\)/.test(insSrc),
+      'fullscreen toggle hidden for Full widget variants too');
+    t.assert(/\) \|\| \/Full\$\/\.test\(panelId\);/.test(insSrc),
+      'Full-variant hide is part of the same expression as the map rule');
+    t.assert(/if \(fullToggle && backBtn && !backBtn\.hidden\) \{\s*fullToggle\.hidden = true;/.test(insSrc),
+      'back-visible rule only adds hiding (never re-shows the map/Full hide)');
     // Back button click slides the sheet out before restoring (animation),
     // while goBack() itself stays synchronous for direct callers/tests.
     t.assert(/backWithAnimation\(\)/.test(insSrc) &&
@@ -3631,6 +3685,12 @@ async function runTests() {
     const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
     t.assert(/sheet-back-nav \{[\s\S]*?translateX\(100%\)/.test(shellHtml),
       'CSS slides the sheet out right for the back-nav state');
+    // The toggle carries an explicit display:inline-flex, which overrides
+    // the UA [hidden] rule — the CSS must force display:none so the JS
+    // hidden attribute actually hides it (same pattern as
+    // .rail-sheet-back[hidden]).
+    t.assert(/\.rail-sheet-full\[hidden\] \{[\s\S]*?display: none;/.test(shellHtml),
+      'CSS hides .rail-sheet-full when [hidden] is set (display:inline-flex would otherwise win)');
   });
 
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────

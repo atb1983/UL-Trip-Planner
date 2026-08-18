@@ -958,6 +958,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.on': 'On',
     'widget.gallery.previewHint': 'Click to preview \u2022 Toggle to show/hide',
     'widget.gallery.previewLabel': 'Widget preview',
+    'widget.gallery.close': 'Close preview',
     'widget.gallery.icon': 'Icon',
     'widget.gallery.loading': 'Loading widget\u2026',
 
@@ -2195,6 +2196,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.on': 'Activo',
     'widget.gallery.previewHint': 'Haz clic para previsualizar \u2022 Alternar para mostrar/ocultar',
     'widget.gallery.previewLabel': 'Vista previa del widget',
+    'widget.gallery.close': 'Cerrar vista previa',
     'widget.gallery.icon': 'Icono',
     'widget.gallery.loading': 'Cargando widget\u2026',
 

@@ -46,6 +46,23 @@ function _getTripState() {
   return 'pre-deploy';
 }
 
+// Plugin availability (canonical gate, mirrors atIsPluginEnabled in
+// ActiveTripView + the rail's _deployedPluginEnabled): the Gear Pack /
+// Route / Weather & Sun tabs are hidden when their owning plugin is
+// disabled — same parity as the stepper skipping the step and the rail
+// dropping the button (user request).
+function _pluginEnabled(id) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled(id);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + id) !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
 // ── Real-data helpers (user request: the panel must not show dummy data) ──
 // All values are derived from the app's live sources: the trip draft, the
 // applied route (draft.routeId → SavedRoutesPanel), the weather service
@@ -321,6 +338,13 @@ function mountActiveTripFull(slotEl, props) {
 
   var draft = props.draft || _getDraft();
   var state = props.state || _getTripState();
+  // Plugin-gated tabs (user request): with the Gear Manager / Map /
+  // Detailed Forecast plugin off the matching tab disappears so the panel
+  // never links to a surface its plugin doesn't provide. Briefing is the
+  // base tab and always stays.
+  var tabGearOn = _pluginEnabled('gearManager');
+  var tabRouteOn = _pluginEnabled('map');
+  var tabSunOn = _pluginEnabled('weather');
   var cs = _getConfirm();
   var wData = _getWeather();
   var route = _getRoute();
@@ -493,12 +517,14 @@ function mountActiveTripFull(slotEl, props) {
         '<span class="atf-badge"><span class="dot" aria-hidden="true"></span> ' + (state === 'active' ? 'Active Trail' : 'Step 2c Depart') + '</span>' +
       '</div>' +
 
-      // Tabs Bar
+      // Tabs Bar — plugin-gated (user request): tabs whose owning plugin
+      // is disabled are omitted entirely, mirroring the stepper skipping
+      // the step and the rail dropping the button.
       '<div class="atf-tabs-bar">' +
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
-        '<button type="button" class="atf-tab" data-atf-tab="gear">🎒 Gear Pack</button>' +
-        '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' +
-        '<button type="button" class="atf-tab" data-atf-tab="sun">🌤️ Weather &amp; Sun</button>' +
+        (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">🎒 Gear Pack</button>' : '') +
+        (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
+        (tabSunOn ? '<button type="button" class="atf-tab" data-atf-tab="sun">🌤️ Weather &amp; Sun</button>' : '') +
       '</div>' +
 
       // Body Panes
@@ -571,7 +597,7 @@ function mountActiveTripFull(slotEl, props) {
           '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🌍</span> Route Map &amp; Leg 1 Itinerary</span>' +
-              '<span class="atf-card-action" data-jump-tab="route">' + (routeWps.length ? 'Waypoints (' + routeWps.length + ') →' : 'Details →') + '</span>' +
+              (tabRouteOn ? '<span class="atf-card-action" data-jump-tab="route">' + (routeWps.length ? 'Waypoints (' + routeWps.length + ') →' : 'Details →') + '</span>' : '') +
             '</div>' +
             '<div class="atf-map-wrap">' +
               '<svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none">' +

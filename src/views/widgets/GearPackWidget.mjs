@@ -1374,6 +1374,20 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         '</div>' +
       '</div>' +
 
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the card is collapsed in a secondary-grid slot (the AT canvas
+      // collapses secondary-grid widgets via setWidgetState('mini')). The
+      // interactive checklist carries .w-h + .widget-mini-preview, so the
+      // registry preserves them; this summary card has NEITHER, so without
+      // this block EVERY child would be hidden and the card would vanish
+      // from the canvas (user report: gear pack missing on the active trip).
+      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
+        '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
+        '<span class="mp-k">Packed</span>' +
+        '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalCount + '</span>' +
+        '<span class="mp-badge">' + _fmtWt(totalG) + '</span>' +
+      '</div>' +
+
       '<div class="gp-summary-metrics">' +
         '<div class="gp-summary-tile"><span class="gp-st-label">Total Pack</span><span class="gp-st-value gp-st-total">' + _fmtWt(totalG) + '</span></div>' +
         '<div class="gp-summary-tile"><span class="gp-st-label">Base Wt</span><span class="gp-st-value gp-st-base">' + _fmtWt(baseG) + '</span></div>' +

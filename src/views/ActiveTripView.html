@@ -2375,6 +2375,15 @@
     justify-content: space-between;
     margin-bottom: 12px;
   }
+  /* Hydration card header keeps the base-widget separator (user request):
+     the shared .widget .w-h.ov-card-head rule strips the .w-h border-bottom
+     from legacy ov-card headers, but the hydration card has no divider of
+     its own — restore the canonical header underline here. */
+  .widget#ov-hydration-card .w-h.ov-card-head {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
 
   .ov-card-title {
     font-family: 'Sora', sans-serif;
@@ -5974,6 +5983,25 @@
     gap: 8px;
   }
   .at-side-title .emoji { font-size: 16px; }
+
+  /* Plugin attribution footer on AT side panels (user request): sidebar-
+     opened panels say at the bottom which plugin provides the widget —
+     mirrors the rail-sheet .sheet-plugin-credit footer
+     (InspectorSlot._applyPluginAttribution). Appended to the .at-side-panel
+     (a sibling of the mount target) so async re-renders don't wipe it. */
+  .at-canvas-side .at-side-panel .sheet-plugin-credit {
+    margin: 12px 0 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-tertiary, #64748b);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-align: center;
+  }
 
   /* Briefing side panel — TODO-item polish: the top border now reads the
      deployed mode chroma (var(--shell-chroma), was a hardcoded hex) and

@@ -317,6 +317,32 @@ async function runTests() {
       'meta line shows an updated-at HH:MM time');
   });
 
+  await tester.group('full widget meta row (fcf-meta-row) has vertical padding', (t) => {
+    // User request: the full forecast's location · updated-at row needs a
+    // bit of top and bottom padding (was padding:0 2px — the text sat flush
+    // against the hero above and the metrics below).
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const cssMatch = fullSrc.match(/\.fcf-meta-row\{[^}]*\}/);
+    t.assert(!!cssMatch, 'ForecastFullWidget defines the .fcf-meta-row rule');
+    const paddingMatch = cssMatch && cssMatch[0].match(/padding:([^;}]+)/);
+    t.assert(!!paddingMatch && paddingMatch[1].trim() !== '0 2px',
+      'fcf-meta-row has vertical padding (got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+    t.assert(!!paddingMatch && /\d+px 2px/.test(paddingMatch[1]),
+      'fcf-meta-row vertical padding is a real value like 6px 2px (got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+  });
+
+  await tester.group('full widget trend wrap (fcf-trend-wrap) has top padding', (t) => {
+    // User request: the temperature-trend box needs a bit of top padding —
+    // the title sat tight against the box's top edge (was uniform
+    // padding:10px). Guard against it collapsing back to a flat value.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const cssMatch = fullSrc.match(/\.fcf-trend-wrap\{[^}]*\}/);
+    t.assert(!!cssMatch, 'ForecastFullWidget defines the .fcf-trend-wrap rule');
+    const paddingMatch = cssMatch && cssMatch[0].match(/padding:([^;}]+)/);
+    t.assert(!!paddingMatch && /^14px 10px 10px$/.test((paddingMatch[1] || '').trim()),
+      'fcf-trend-wrap has a taller top padding (14px 10px 10px, got "' + (paddingMatch ? paddingMatch[1] : 'none') + '")');
+  });
+
   await tester.group('Spanish demo copy is localized', (t) => {
     const context = buildSandbox({ locale: 'es' });
     vm.runInContext(stripEsm(source), context.sandbox);

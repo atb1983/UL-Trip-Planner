@@ -528,21 +528,30 @@ export class InspectorSlot {
         })()
         || '📋';
 
-      // Map full panel: the fullscreen toggle (⛶ Full screen / Exit) is
-      // redundant inside the map's own fullscreen drill-in — the user
-      // navigates with Back (←) + X instead (user request). Hide it for
-      // the map panel only; every other panel keeps the toggle.
+      // The fullscreen toggle (⛶ Full screen / Exit) is redundant — and
+      // therefore hidden — when the panel is one of:
+      //   • the map panel (its own fullscreen drill-in; user navigates
+      //     with Back ← + X instead — user request)
+      //   • a Full widget variant (ForecastFull / ScoreFull / … mounted via
+      //     globalOpenWidgetFullPanel): the panel IS the full widget view
+      //     already, so ⛶ would re-open the same full surface — user request
+      //   • a drill-in nav stack (back button visible; Back + Close is the
+      //     navigation, same rationale as the map)
+      // Every other panel keeps the toggle. The back rule below only ADDS
+      // hiding — it must never re-show the toggle the map/Full rules hid.
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
-      if (fullToggle) fullToggle.hidden = (panelId === 'map');
+      if (fullToggle) fullToggle.hidden = (panelId === 'map') || /Full$/.test(panelId);
       if (textEl) textEl.textContent = TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
       // Hide fullscreen toggle when the back button is visible (user is in
       // a drill-in nav stack; fullscreen is redundant with Back + Close).
+      // Only adds hiding — a map / Full-widget mount stays hidden even when
+      // the back button is absent.
       const backBtn = c.querySelector('[data-sheet-back]');
-      if (fullToggle && backBtn) {
-        fullToggle.hidden = !backBtn.hidden;
+      if (fullToggle && backBtn && !backBtn.hidden) {
+        fullToggle.hidden = true;
       }
     }
 
@@ -572,7 +581,15 @@ export class InspectorSlot {
   _applyPluginAttribution(body, panelId) {
     if (!body || !panelId || typeof window === 'undefined' ||
         typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-    const old = body.querySelector && body.querySelector('.sheet-plugin-credit');
+    // The credit is a SIBLING of the scrollable body, not a child: many
+    // Full widgets render a loading shell first, then REPLACE the body's
+    // innerHTML when their async RPC resolves (e.g. ForecastFull's
+    // cachedRpc → _render). A credit appended inside the body would be
+    // wiped by that rewrite; appending to the sheet panel (the body's
+    // parent) keeps it pinned under the sheet body no matter how often
+    // the widget re-renders.
+    const host = (body && body.parentNode) || body;
+    const old = host.querySelector && host.querySelector('.sheet-plugin-credit');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const wr = window.WidgetRegistry;
     if (!wr || typeof wr.getMeta !== 'function') return;
@@ -585,7 +602,7 @@ export class InspectorSlot {
     credit.className = 'sheet-plugin-credit';
     credit.setAttribute('data-sheet-plugin', pluginId);
     credit.textContent = label + ' plugin';
-    body.appendChild(credit);
+    host.appendChild(credit);
   }
 
   /**

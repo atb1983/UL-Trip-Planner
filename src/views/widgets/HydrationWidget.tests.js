@@ -141,6 +141,49 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-hydro-meta') !== -1, 'renders meta grid');
   });
 
+  await tester.group('card tap opens the FULL hydration widget in the modal right panel', (t) => {
+    // User request (bug fix): tapping the hydration card must open the
+    // FULL widget in the modal right panel — same card-tap contract as the
+    // Score/Insights/Forecast widgets. The whole card is tappable
+    // (non-interactive areas only), and the expand button stays wired.
+    const opened = [];
+    const win = {
+      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      navigator: { language: 'en-US' },
+      addEventListener() {},
+      console: console,
+      globalOpenWidgetFullPanel: function (name) { opened.push(name); return true; },
+    };
+    const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
+    vm.createContext(sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const listeners = {};
+    const slot = {
+      _innerHTML: '',
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = String(v); },
+      addEventListener: function (type, fn) { listeners[type] = fn; },
+      removeEventListener: function (type) { delete listeners[type]; },
+      querySelector() { return null; },
+    };
+    win.mountHydrationWidget(slot);
+    t.assert(typeof listeners.click === 'function', 'card tap handler wired on the slot');
+
+    // Non-interactive target → opens the full panel.
+    listeners.click({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    t.assert(opened.length === 1 && opened[0] === 'Hydration',
+      'card-background tap opens globalOpenWidgetFullPanel(\'Hydration\')');
+
+    // Interactive target (e.g. the expand button / ⋯ trigger) → ignored.
+    listeners.click({ target: { closest: function (sel) { return sel === 'button, input, a, select, textarea, .wam-trigger, [role="button"]' ? {} : null; } } });
+    t.assert(opened.length === 1, 'interactive-element tap does NOT open the full panel');
+
+    // Unmount cleans up the handler.
+    win.unmountHydrationWidget(slot);
+    t.assert(typeof listeners.click === 'undefined', 'unmount removes the card-tap handler');
+  });
+
   await tester.group('mount populates data from draft intensity', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"high","activity":"Hiking"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

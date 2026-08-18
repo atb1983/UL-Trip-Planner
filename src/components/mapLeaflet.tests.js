@@ -138,6 +138,19 @@ function run() {
     && /\['mozPressure', 'mozInputSource'\]\.forEach/.test(mjsSrc),
     'shim overrides both accessors unconditionally (no existence guard)');
 
+  // ── Default-icon path pinning (user-reported 404 ──
+  //     GET https://unpkg.com/leaflet@1.9.4/distmarker-shadow.png ) ──
+  // Leaflet 1.9.4's _detectIconPath() falls back to the CSS <link> href
+  // (stripping 'leaflet.css' AND the trailing '/') when the
+  // .leaflet-default-icon-path background-image trick fails, producing a
+  // base with no 'images/' segment — and the broken value is cached on
+  // IconDefault.imagePath at first use. mapLeaflet must pin the canonical
+  // dist/images/ path when Leaflet loads.
+  t.assert(/LEAFLET_CSS_HREF\.substring\(0, LEAFLET_CSS_HREF\.length - 'leaflet\.css'\.length\) \+ 'images\/'/.test(mjsSrc),
+    'pins Icon.Default.imagePath from the CSS href with the images/ segment (no distmarker concatenation)');
+  t.assert(!/['\"]distmarker/.test(mjsSrc),
+    'no hardcoded distmarker-style URL literal in the source');
+
   // ── PR-A7: deep map interface (mapLeaflet.openMap) ────────────────────
   return (async () => {
     // normalizeMapOpenArgs
@@ -228,6 +241,55 @@ function run() {
     const e = loadMapLeafletV2();
     const noOpener = await e.mapLeaflet.openMap(40, -3);
     t.assert(noOpener === undefined, 'openMap: no registered opener fails safe (no crash)');
+
+    // Behavioural: ensureLeaflet resolves → window.L.Icon.Default.imagePath
+    // is set to the canonical dist/images/ path even when Leaflet's own
+    // detection would have produced the broken base (CSS not applied yet).
+    const created = {};
+    const iconDoc = {
+      head: { appendChild() {} },
+      body: { contains: () => true, appendChild() {}, removeChild() {} },
+      getElementById: () => null,
+      createElement: (tag) => {
+        const el = { appendChild() {}, setAttribute() {} };
+        if (tag === 'script') created.script = el;
+        return el;
+      }
+    };
+    const iconWin = { console: { log() {}, warn() {}, error() {} } };
+    const iconSb = { window: iconWin, document: iconDoc, console, setTimeout, clearTimeout };
+    vm.createContext(iconSb);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), iconSb);
+    const iconP = iconWin.mapLeaflet.ensureLeaflet();
+    // Simulate Leaflet finishing load with an Icon.Default that carries a
+    // stale/broken imagePath (as if _detectIconPath ran early).
+    iconWin.L = {
+      map: function () {},
+      Icon: { Default: { imagePath: 'https://unpkg.com/leaflet@1.9.4/dist' } }
+    };
+    created.script.onload();
+    await iconP;
+    t.assert(iconWin.L.Icon.Default.imagePath === 'https://unpkg.com/leaflet@1.9.4/dist/images/',
+      'ensureLeaflet onload pins Icon.Default.imagePath to dist/images/ (got "' + iconWin.L.Icon.Default.imagePath + '")');
+    // Re-entrancy: a second ensureLeaflet call (already-loaded Leaflet) also
+    // re-pins the canonical path over any stale value.
+    const secondWin = { console: { log() {}, warn() {}, error() {} } };
+    const secondDoc = {
+      head: { appendChild() {} },
+      body: { contains: () => true, appendChild() {}, removeChild() {} },
+      getElementById: () => null,
+      createElement: () => ({ appendChild() {}, setAttribute() {} })
+    };
+    const secondSb = { window: secondWin, document: secondDoc, console, setTimeout, clearTimeout };
+    vm.createContext(secondSb);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), secondSb);
+    secondWin.L = {
+      map: function () {},
+      Icon: { Default: { imagePath: 'https://unpkg.com/leaflet@1.9.4/dist' } }
+    };
+    const resolved = await secondWin.mapLeaflet.ensureLeaflet();
+    t.assert(resolved === secondWin.L && secondWin.L.Icon.Default.imagePath === 'https://unpkg.com/leaflet@1.9.4/dist/images/',
+      'fast path (L already loaded) re-pins the canonical imagePath');
 
     // bootInlineMap must bail cleanly (null) before MapView registers its
     // opener — a regression where the guard checked the always-present

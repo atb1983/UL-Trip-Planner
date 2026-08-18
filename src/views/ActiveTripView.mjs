@@ -212,6 +212,11 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-main">
           <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
           <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+          <!-- Demo / API-key badge: hydrated by atHydrateHeroWeather with
+               the canonical plugin-demo-badge when the weather plugin has
+               no OpenWeather key (same strategy as the Gear Pack / Forecast
+               cards — click goes to the API-key configuration). -->
+          <div class="wx-demo" id="at-hero-wx-demo"></div>
           <div class="wx-warn" id="at-hero-wx-warn"></div>
         </div>
       </div>
@@ -353,7 +358,11 @@ var AT_HERO_TEMPLATE = `
         <span class="deploy-icon" aria-hidden="true">🚀</span>
         <span class="deploy-label">START TRIP (DEPART ON TRAIL)</span>
       </button>
-      <button type="button" class="btn-step-action cyan confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing">
+      <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
+           CTA color (amber, same .btn-step-action.amber as #at-deploy-btn)
+           instead of the old cyan — the step reads as one continuous CTA.
+           warn-red/warn-amber still override on advisories. -->
+      <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing">
         <span class="cta-ico" aria-hidden="true">✅</span>
         <span class="cta-label">CONFIRM CONDITIONS BRIEFING</span>
       </button>
@@ -2433,7 +2442,10 @@ function atHydrateStepper(canvas) {
     // Trail & Depart is NEVER locked — even a completed trip shows it as
     // done (✓ green), never dimmed (user request: don't lock the start
     // step; a finished trip still shows its launch step complete).
-    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', confirmed: state === 'complete' || (state === 'active' && tdTrailLaunched), state: (state === 'complete' || state === 'active') ? 'On Trail \u2713' : (wxConfirmed && gearDone ? 'Ready to Start' : 'Pending'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : '')) },
+    // Gear Manager off → the gear step is skipped entirely, so the start
+    // step is ready/active as soon as weather is confirmed (gearDone is
+    // never set without the plugin — treat the step as satisfied).
+    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', confirmed: state === 'complete' || (state === 'active' && tdTrailLaunched), state: (state === 'complete' || state === 'active') ? 'On Trail \u2713' : ((wxConfirmed && (gearDone || !gearOn)) ? 'Ready to Start' : 'Pending'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : ((wxConfirmed && (gearDone || !gearOn) && state === 'pre-deploy') ? 'active' : '')) },
     { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', confirmed: state === 'complete', state: state === 'complete' ? jrnDoneText : (state === 'active' ? (tdTrailLaunched ? jrnDoneText : 'Ready to Log') : 'On Trail'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
     // Completed summary: green ✓ done like every other completed step
     // (user request: rm-step-summary completed shows green, not the amber
@@ -2541,7 +2553,12 @@ function atHydrateStepper(canvas) {
   try {
     var activeStepKey = null;
     for (var as = 0; as < steps.length; as++) {
-      if (steps[as].cls === 'active') { activeStepKey = steps[as].key; break; }
+      var _st = steps[as];
+      // Hidden steps (plugin off) must never drive the rail highlight —
+      // with the gear step skipped the highlight lands on the VISIBLE
+      // current step (start), not the hidden chip's rail tab.
+      if ((_st.key === 'gear' && !gearOn) || (_st.key === 'trail' && !journalOn)) continue;
+      if (_st.cls === 'active') { activeStepKey = _st.key; break; }
     }
     if (activeStepKey) atSyncRailHighlight(activeStepKey);
   } catch (_) {}
@@ -2581,12 +2598,15 @@ function atHydrateStepper(canvas) {
     var startWarnParts = [];
     var startIncomplete = false;
     if (startWarn) {
-      startIncomplete = !wxConfirmed || !gearDone;
+      // Gear Manager off → the gear step doesn't exist, so an unpacked
+      // (never-set) gear flag can't make the depart step look incomplete
+      // or list 'Gear list not packed' in the tooltip.
+      startIncomplete = !wxConfirmed || (gearOn && !gearDone);
       startWarn.hidden = !startIncomplete;
       if (startWarn.setAttribute) {
         startWarn.setAttribute('aria-hidden', startIncomplete ? 'false' : 'true');
         if (!wxConfirmed) startWarnParts.push('Weather forecast not confirmed');
-        if (!gearDone) startWarnParts.push('Gear list not packed');
+        if (gearOn && !gearDone) startWarnParts.push('Gear list not packed');
         startWarn.setAttribute('title', startIncomplete ? ('Before starting: ' + startWarnParts.join('; ')) : '');
       }
     }
@@ -2867,7 +2887,7 @@ function atHydrateDeployBtn(canvas) {
   } catch (_) {}
 
   // Mockup v2 CTA state machine: the ONE visible button morphs per state
-  // (cyan CONFIRM WEATHER BRIEFING → emerald CONFIRM GEAR PACK → amber
+  // (amber CONFIRM WEATHER BRIEFING → emerald CONFIRM GEAR PACK → amber
   // START TRIP → purple LOG MY TRIP → emerald FINISH TRIP → emerald
   // EXPEDITION COMPLETED ✓). Color class + label live on the same
   // .btn-step-action chrome; the others stay display:none.
@@ -2972,9 +2992,10 @@ function atHydrateDeployBtn(canvas) {
   if (btn && btn.style) btn.style.display = (showWxCta || showGearCta || showLogCta || showFinishCta) ? 'none' : '';
   if (showWxCta && wxCta) {
     var wxWarn = atWeatherWarningCounts();
-    // Mockup v2: the visible CTA reads "CONFIRM WEATHER BRIEFING" (cyan)
-    // or, with advisories, "REVIEW N ADVISORIES & CONFIRM" (amber) — the
-    // label + color morph with the warning state.
+    // Mockup v2: the visible CTA reads "CONFIRM WEATHER BRIEFING" (amber,
+    // matching the hero CTA — user request) or, with advisories, "REVIEW N
+    // ADVISORIES & CONFIRM" (warn-amber/warn-red) — the label + color
+    // morph with the warning state.
     if (typeof wxCta.querySelector === 'function') {
       var wxIco = wxCta.querySelector('.cta-ico');
       var wxLbl = wxCta.querySelector('.cta-label');
@@ -3046,15 +3067,19 @@ function atHydrateDeployBtn(canvas) {
     hintText = 'Expedition Complete! Full report generated and saved to History.';
   } else if (state === 'active') {
     if (journalOn) {
+      // Dynamic numbering (user request): the roadmap count shrinks with
+      // each hidden step — with the Gear Manager plugin off the trail
+      // step is 3 of 4 (weather → start → journal → summary), never the
+      // fixed 4-of-5/5-of-5. On-trail = the journal (trail) step position.
       if (tdTrailLaunched) {
-        hintText = 'Step 5 of 5: Trail logged. Tap to finalize expedition and generate mission debrief.';
+        hintText = 'Step ' + (gearOn ? 5 : 4) + ' of ' + stepTotal + ': Trail logged. Tap to finalize expedition and generate mission debrief.';
       } else {
-        hintText = 'Step 4 of 5: On trail! Tap to log daily notes, photo moments, and trail conditions.';
+        hintText = 'Step ' + (gearOn ? 4 : 3) + ' of ' + stepTotal + ': On trail! Tap to log daily notes, photo moments, and trail conditions.';
       }
     } else {
       // Journal plugin off: no journaling phase — the live trip's last
-      // step is the finish (summary) itself.
-      hintText = 'Step 4 of 4: On trail! Tap to finish the expedition and view the summary.';
+      // step is the finish (summary) itself (its position = stepTotal).
+      hintText = 'Step ' + stepTotal + ' of ' + stepTotal + ': On trail! Tap to finish the expedition and view the summary.';
     }
   } else if (!wxConfirmed) {
     if (totalWarn > 0) {
@@ -4560,10 +4585,14 @@ function globalActiveTripOnModeChange(mode) {
       // not revert the user back to the Trail step.
       _defaultPanel = (tdTrailLaunched && _jrnOn) ? 'journal' : 'activetrip';
     } else {
-      // pre-deploy: show the first uncompleted step
+      // pre-deploy: show the first uncompleted step. The steps are DYNAMIC
+      // — a step whose plugin is disabled is skipped (mirrors
+      // atResolveActiveStep + the stepper): with the Gear Manager plugin
+      // off, weather-confirmed advances straight to the depart state
+      // (plan) instead of opening the (non-existent) gear-checklist panel.
       if (!_cs.weatherConfirmed) {
         _defaultPanel = 'briefing';
-      } else if (!_cs.packedComplete) {
+      } else if (atIsPluginEnabled('gearManager') && !_cs.packedComplete) {
         _defaultPanel = 'gear-checklist';
       } else {
         _defaultPanel = 'plan';
@@ -4806,6 +4835,14 @@ function atHydrateHeroWeather(canvas, draft) {
   // the header) so the stepper chip shows the real condition when
   // available, not the static template emoji.
   atSetBind(canvas, 'rm-step-icon-weather', icon);
+  // Demo / API-key badge: with the weather plugin ON but its OpenWeather
+  // key missing, the telemetry capsule shows the canonical plugin-demo-badge
+  // (same strategy as Gear Pack / Forecast — click opens the API-key
+  // configuration). When the plugin is OFF the whole block is hidden above.
+  var demoEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-demo') : null;
+  if (demoEl && typeof demoEl.innerHTML !== 'undefined') {
+    demoEl.innerHTML = wxPluginOn ? atWeatherDemoBadge() : '';
+  }
   var warnEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-warn') : null;
   if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
     // Chip markup is built from hard-coded strings only — no user input.
@@ -4814,6 +4851,52 @@ function atHydrateHeroWeather(canvas, draft) {
     }).join('');
   }
   atWireHeroWeather(canvas);
+}
+
+/**
+ * Canonical weather demo / API-key badge (user request): when the weather
+ * plugin is enabled but its API key is missing, surfaces carrying live
+ * weather show the same gold "Demo data" badge + deep-link strategy as the
+ * Gear Pack card (`_weatherDemoBadge` in GearPackCore) and the Forecast
+ * widget. Detection goes through the canonical PluginKeyAvailability
+ * status seam (window.__apiKeyStatus DTO — never raw credentials); the
+ * click prefers the canonical globalOpenWeatherApiKeyConfig flow, then
+ * DemoDataDialog.openApiKeyConfig, then the preferences API-keys section.
+ * Returns '' when the key is configured (or the seam is unavailable).
+ */
+function atWeatherDemoBadge() {
+  var isDemo = false;
+  var badgeKey = '';
+  try {
+    var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var st = PKA.computeStatus('weather');
+      if (st && (st.available === false || st.demo === true)) {
+        isDemo = true;
+        badgeKey = st.keyName ? String(st.keyName) : '';
+      }
+    }
+  } catch (_) { /* seam unavailable — no badge */ }
+  if (!isDemo) return '';
+
+  var onClickAttr = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+    } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+    } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
+    }
+  } catch (_) { /* best-effort — badge stays informational */ }
+
+  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys' +
+    (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+    ' title="' + title + '">' +
+    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data' +
+    '</span>';
 }
 
 /**
@@ -5088,6 +5171,29 @@ function atInit() {
       if (!canvas.querySelector('#ov-focus-grid')) return; // not the AT canvas
       var wr = window.WidgetRegistry;
       if (!wr || typeof wr.mountProfile !== 'function') return;
+      // A step-gating plugin toggle (journal / gearManager) invalidates
+      // any session stepper-click layout override — the step may no
+      // longer exist, so re-derive the canonical step (mirrors how
+      // confirm-state advances clear the override). A disabled journal
+      // also nulls the LOG-MY-TRIP flag: with no journal there is no
+      // trail-launched state to resume on.
+      try {
+        tdStepFocusOverride = null;
+        if (!atIsPluginEnabled('journal')) {
+          tdTrailLaunched = false;
+          try { atSetTrailLaunched(false); } catch (_) {}
+        }
+      } catch (_) {}
+      // Rail ⇄ stepper parity: the deployed sidebar hides tabs whose
+      // plugin is disabled (journal / gear-checklist) — re-render it so
+      // a mid-session toggle drops the button without a mode flip. Runs
+      // BEFORE globalUpdateTripUI so the fresh tabs receive the stepper's
+      // locked/done/active state push (syncDeployedRailState) on top.
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalRefreshSidebar === 'function') {
+          window.globalRefreshSidebar();
+        }
+      } catch (_) {}
       try { atApplyStepWidgetLayout(canvas); } catch (_) {}
       try {
         wr.mountProfile(canvas, 'at-' + atDeriveTripState(), { showConfirm: true, compact: true });
@@ -5108,6 +5214,11 @@ function atInit() {
         }
       }
       try { globalUpdateTripUI(canvas); } catch (_) {}
+      // Weather plugin toggle: the hero weather block, score ring, and
+      // warning teaser show/hide on the weather plugin (atHydrateOverview
+      // gates them) — re-run the briefing-card hydration so a toggle
+      // applies without waiting for a re-mount.
+      try { atHydrateBriefingCards(canvas); } catch (_) {}
       try { atUpdateCanvasTools(); } catch (_) {}
       try { atRefreshTripMapPreview(canvas); } catch (_) {}
     } catch (_) { /* best-effort — never break a plugin toggle */ }
@@ -5947,6 +6058,50 @@ var AT_RAIL_MOUNT_FNS = {
   'sponsor': 'mountSponsorFull'
 };
 
+// AT side panel → owning plugin (user request): the panels opened from the
+// deployed sidebar must also say at the bottom which plugin provides the
+// widget — mirrors InspectorSlot._applyPluginAttribution on the rail-sheet
+// Full widgets. Panels without a declared owner (base AT surfaces like
+// activetrip / briefing / summary) render no footer. Keys mirror the rail
+// tab ids (RailMounts._deployedTabPluginId) + the generic routed panels.
+var AT_PANEL_PLUGIN_IDS = {
+  'journal': 'journal',
+  'gear-checklist': 'gearManager',
+  'weather': 'weather',
+  'map': 'map',
+  'celestial': 'celestial',
+  'pitch': 'pitch',
+  'sponsor': 'sponsorslideshow',
+  'trip-history': 'history',
+  'insights': 'insights'
+};
+
+function _atPanelPluginId(panelName) {
+  return AT_PANEL_PLUGIN_IDS[panelName] || null;
+}
+
+// Append a quiet "X plugin" footer under an AT side panel (user request),
+// mirroring the rail-sheet credit: no declared owner → no footer. The
+// credit is a SIBLING of the mount target (appended to the closest
+// .at-side-panel) so async widget re-renders that replace the target's
+// innerHTML don't wipe it.
+function _atAppendPanelPluginCredit(target, panelName) {
+  if (!target || !panelName || typeof document === 'undefined' ||
+      typeof document.createElement !== 'function') return;
+  var pluginId = _atPanelPluginId(panelName);
+  if (!pluginId) return;
+  var host = (target.closest && target.closest('.at-side-panel')) || target;
+  var old = host.querySelector && host.querySelector('.sheet-plugin-credit');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+  var labels = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_LABELS) || {};
+  var label = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
+  var credit = document.createElement('div');
+  credit.className = 'sheet-plugin-credit';
+  credit.setAttribute('data-sheet-plugin', pluginId);
+  credit.textContent = label + ' plugin';
+  host.appendChild(credit);
+}
+
 // Mount the gear weight/category widgets into the Gear Pack right panel
 // (idempotent — safe to call on every reveal; skips already-populated
 // slots so rapid tab-switching doesn't reset widget state). Extracted so
@@ -6041,6 +6196,8 @@ function atRoutePanelToSideInspector(panelName) {
         }
       } catch (_) {}
     }
+    // Base AT surface — no owning plugin, so no credit footer is appended
+    // (the Active Trip panel IS the trip, not a plugin-provided widget).
     return true;
   }
 
@@ -6063,6 +6220,7 @@ function atRoutePanelToSideInspector(panelName) {
           window.mountJournalFullWidget(journalTarget, {});
         }
       } catch (_) {}
+      _atAppendPanelPluginCredit(journalTarget, 'journal');
     }
     return true;
   }
@@ -6087,6 +6245,7 @@ function atRoutePanelToSideInspector(panelName) {
       if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
       if (mapCard && mapCard.style) mapCard.style.display = 'none';
       atMountGearSideWidgets();
+      _atAppendPanelPluginCredit(gearPanel, 'gear-checklist');
       return true;
     }
   }
@@ -6182,6 +6341,9 @@ function atRoutePanelToSideInspector(panelName) {
   } catch (_) {
     target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">Failed to load panel.</div>';
   }
+  // Plugin credit (user request): sidebar-opened panels say at the bottom
+  // which plugin provides the widget (mirrors the rail-sheet Full widgets).
+  _atAppendPanelPluginCredit(target, panelName);
   // Clean up the animation class after the animation completes
   // so re-opening the same panel re-triggers the animation.
   setTimeout(function () {

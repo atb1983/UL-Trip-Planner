@@ -4201,6 +4201,43 @@ async function runTests() {
       'renders Packed status badge');
   });
 
+  await tester.group('summary card survives secondary-grid mini collapse (widget-mini-preview present)', (t) => {
+    // User report: gear pack was MISSING from the active trip's main canvas.
+    // The AT canvas collapses secondary-grid widgets via
+    // WidgetRegistry.setWidgetState('mini'), which hides every child of the
+    // .widget wrapper EXCEPT .w-h and .widget-mini-preview. The interactive
+    // checklist carries both; the summary card carried NEITHER, so all its
+    // children (head/metrics/cats) were display:none → empty box.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { mode: 'summary' });
+
+    t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
+      'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
+    t.assert(/mp-v mp-timer">2<span class="mp-sep">\/<\/span>3<\/span>/.test(slot._innerHTML),
+      'mini row shows the packed/total count (got ' + (slot._innerHTML.match(/mp-v mp-timer">[^<]+/) || ['none'])[0] + ')');
+    t.assert(/mp-badge">[\d.]+ ?(kg|g|lb)?</.test(slot._innerHTML),
+      'mini row shows the total pack weight badge');
+    t.assert(slot._innerHTML.indexOf('gp-summary-head') !== -1 &&
+      slot._innerHTML.indexOf('gp-summary-metrics') !== -1,
+      'expanded content still renders alongside the mini preview');
+
+    // Registry simulation: hide every child except .w-h/.widget-mini-preview
+    // — exactly what setWidgetState('mini') does — and confirm the mini row
+    // is the ONLY visible survivor (no .w-h class in the summary head).
+    const miniSurvivors = (slot._innerHTML.match(/class="(w-h|widget-mini-preview)[^"]*"/g) || [])
+      .filter((c) => c.indexOf('widget-mini-preview') !== -1);
+    t.assert(miniSurvivors.length === 1,
+      'mini collapse keeps exactly the mini-preview block visible');
+  });
+
   await tester.group('summary mode: compact 1-column reskin — no footer, slot drops span-2, checklist restores it', (t) => {
     const sb = buildSandbox({
       storage: {
