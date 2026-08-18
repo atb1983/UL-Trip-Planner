@@ -88,7 +88,7 @@
   // entry point: tapping it opens a friendly dialog explaining why the
   // score is a preview and deep-links straight to the API-key
   // configuration (Preferences → API Keys). Without any live data it
-  // reads "Limited data".
+  // reads "Demo data".
   function _t(key, fallback) {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       try { return window.globalT(key) || fallback || key; } catch (_) {}
@@ -372,7 +372,8 @@
     // cannot be computed from live weather, the badge reads "Demo data"
     // and doubles as the entry point — tapping it opens a friendly
     // explainer dialog deep-linked to the API-key configuration;
-    // otherwise → "Limited data".
+    // otherwise → "Demo data" too (user request: 'Limited data' reads as
+    // demo data).
     var demoReason = !hasRealWeather ? _demoReason(wData) : null;
     var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
     if (badgeEl && badgeEl.style) {
@@ -415,9 +416,9 @@
         }
       }
     } else if (demoReason === 'unavailable') {
-      setBind(slotEl, 'ov-scorecard-badge', 'Limited data');
+      setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
       // The grade advice ("Good conditions…") would contradict the
-      // Limited-data badge — say plainly that this is a preview score.
+      // demo-data badge — say plainly that this is a preview score.
       setBind(slotEl, 'ov-scorecard-advice', 'Score preview — live weather unavailable.');
       setBind(slotEl, 'ov-scorecard-sub', 'Heuristic estimate based on trip intensity.');
     }

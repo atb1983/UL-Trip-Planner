@@ -531,7 +531,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.changeLocationAria': 'Change location',
     'widget.map.learnMore': '📖 Learn more',
     'widget.title.lifetimeTelemetry': 'Lifetime Telemetry',
-    'widget.title.lastAdventure': 'Last Adventure',
+
     'widget.title.gearCloset': 'Gear Closet',
     'widget.title.gearProgress': 'Gear Progress',
     'widget.title.packWeight': 'Pack Weight',
@@ -1769,7 +1769,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.changeLocationAria': 'Cambiar ubicación',
     'widget.map.learnMore': '📖 Saber más',
     'widget.title.lifetimeTelemetry': 'Telemetría de por Vida',
-    'widget.title.lastAdventure': 'Última Aventura',
+
     'widget.title.gearCloset': 'Armario de Equipo',
     'widget.title.gearProgress': 'Progreso de Equipo',
     'widget.title.packWeight': 'Peso del Equipo',

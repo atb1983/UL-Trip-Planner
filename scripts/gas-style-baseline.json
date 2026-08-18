@@ -82,11 +82,6 @@
       "classicScripts": 1,
       "esmIncludes": 0
     },
-    "src/components/LastAdventure.html": {
-      "gasIncludes": 0,
-      "classicScripts": 1,
-      "esmIncludes": 0
-    },
     "src/components/LifetimeStats.html": {
       "gasIncludes": 0,
       "classicScripts": 1,

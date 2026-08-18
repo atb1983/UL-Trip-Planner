@@ -1875,7 +1875,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           profileChipsHtml +
         '</div>' +
         '<div class="gp-main-actions">' +
-          // Canonical Limited data / DEMO badge — top-right of the widget, next to the
+          // Canonical Demo data / DEMO badge — top-right of the widget, next to the
           // strategy menu, when the weather key is missing or weather is disabled.
           _weatherDemoBadge() +
           '<div class="gp-strategy-wrap strategy-wrap">' +

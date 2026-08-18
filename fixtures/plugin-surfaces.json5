@@ -701,28 +701,6 @@
   },
 
   {
-    id: 'lastAdventure',
-    tier: 'basic',
-    category: 'Planning Utilities',
-    label: 'Last Adventure',
-    icon: '🏔️',
-    desc: 'Display a summary card of your most recent completed trip on the dashboard.',
-    isCard: false,
-    location: 'plugin',
-    surfaces: {
-      sidebar: [],
-      widget: [
-        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure', focus: ['returning'] },
-      ],
-      active: [],
-      designer: [],
-      inspector: [],
-      badge: [],
-    },
-    notifications: [],
-  },
-
-  {
     id: 'history',
     tier: 'basic',
     category: 'Settings',
@@ -751,7 +729,7 @@
 
   {
     id: 'journal',
-    tier: 'basic',
+    tier: 'pro',
     category: 'Planning Utilities',
     label: 'Trip Journal',
     icon: '📓',

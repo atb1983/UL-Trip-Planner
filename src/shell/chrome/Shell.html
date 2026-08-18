@@ -442,6 +442,24 @@
     padding: 0;
   }
 
+  /* Full-widget plugin attribution (user request): a quiet footer under
+     the sheet body saying which plugin owns the mounted Full widget
+     (InspectorSlot._applyPluginAttribution — e.g. "Weather plugin" on
+     the Forecast full panel). Always at the bottom, never in the way. */
+  .rail-sheet-body .sheet-plugin-credit {
+    margin: 8px 12px 14px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-tertiary, #64748b);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
   /* Fullscreen modes */
   .rail-sheet-wrapper.fullscreen .rail-sheet-panel {
     width: 100%;

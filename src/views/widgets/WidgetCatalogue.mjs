@@ -37,12 +37,6 @@
   // These appear in the dashboard's 3-column widget grid (data-widget in
   // DashboardView.html / DashboardView.mjs).
 
-  WR.registerMeta('LastAdventure', {
-    label: 'Last Adventure', icon: '🏔️', accent: '#10b981',
-    category: 'activity', type: 'grid',
-    desc: 'Summary card of your most recent completed trip.'
-  });
-
   WR.registerMeta('LifetimeStats', {
     label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa',
     category: 'gear', type: 'grid',
@@ -83,7 +77,10 @@
     label: 'Trip Journal', icon: '📓', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.',
-    pluginId: 'journal'
+    pluginId: 'journal',
+    // Trip Journal is Pro-tier (user request 2026-08) — matches
+    // fixtures/plugin-surfaces.json5 and the gallery catalogue.
+    tier: 'pro'
   });
 
   WR.registerMeta('LunarPhase', {

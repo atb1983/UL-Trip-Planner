@@ -157,6 +157,10 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountScoreWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountScoreWidget\s*=/.test(mjsSrc), 'unmount attached');
+    // User request: the mini version showed the demo badge TWICE (header +
+    // cyan mini-preview duplicate) — only ONE data-bind remains.
+    t.assert((mjsSrc.match(/data-bind="ov-scorecard-badge"/g) || []).length === 1,
+      'only ONE ov-scorecard-badge binding remains (the header badge; the cyan mini duplicate is removed)');
   });
 
   await tester.group('mount renders score card markup', (t) => {
@@ -275,15 +279,15 @@ async function runTests() {
       'demo score still shown behind the honest badge');
   });
 
-  await tester.group('demo/API-key strategy: no live data without key status → Limited data', (t) => {
+  await tester.group('demo/API-key strategy: no live data without key status → Demo data', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Limited data',
-      'badge reads Limited data when no live weather is available');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
+      'badge reads Demo data when no live weather is available');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') !== -1,
       'advice calls the score a preview instead of grade copy');
   });

@@ -2412,6 +2412,61 @@ async function runTests() {
       'disabled rail tab shows a 🔒 lock badge in labels mode (glyph tile)');
   });
 
+  // ─── 24a.2. globalMountRail: deployed rail mirrors the stepper's
+  // plugin gating (user request) ────────────────────────────────────────
+  // The Active Trip sidebar must match the mission stepper: when the
+  // journal plugin is disabled the stepper skips the journal step, so the
+  // rail must NOT render the Journal button either (same for Gear Pack /
+  // gearManager). Mirrors atHydrateStepper's stepVisibleKeys gating.
+  await tester.group('globalMountRail: deployed rail hides journal/gear buttons when their plugin is disabled', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    sb.window.globalShowPanel = function () {};
+    vm.runInContext(
+      '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('deployed');
+    }
+
+    // Journal plugin OFF → journal rail button must not render.
+    sb.window.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+    const container = buildMockContainer('shell-rail');
+    sb.globalMountRail(container);
+    t.assert(container._innerHTML.indexOf('data-tab="journal"') === -1,
+      'journal plugin disabled → NO Journal button on the deployed rail');
+    t.assert(container._innerHTML.indexOf('data-tab="briefing"') !== -1
+      && container._innerHTML.indexOf('data-tab="active"') !== -1
+      && container._innerHTML.indexOf('data-tab="summary"') !== -1,
+      'journal off: briefing/active/summary buttons still render');
+
+    // Gear Manager plugin OFF → Gear Pack button must not render.
+    sb.window.globalIsPluginEnabled = function (id) { return id !== 'gearManager'; };
+    const container2 = buildMockContainer('shell-rail');
+    sb.globalMountRail(container2);
+    t.assert(container2._innerHTML.indexOf('data-tab="gear-checklist"') === -1,
+      'gearManager plugin disabled → NO Gear Pack button on the deployed rail');
+
+    // Both plugins ON (default) → all 5 middle tabs render (regression).
+    sb.window.globalIsPluginEnabled = function () { return true; };
+    const container3 = buildMockContainer('shell-rail');
+    sb.globalMountRail(container3);
+    t.assert(container3._innerHTML.indexOf('data-tab="journal"') !== -1
+      && container3._innerHTML.indexOf('data-tab="gear-checklist"') !== -1,
+      'plugins enabled → Journal + Gear Pack buttons render (no regression)');
+
+    // buildDeployedTabs (context-menu surface) applies the same gate.
+    sb.window.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+    const ctxTabs = sb.window.buildDeployedTabs(true);
+    t.assert(!ctxTabs.some(function (tab) { return tab.id === 'journal'; }),
+      'buildDeployedTabs omits the journal tab when the plugin is disabled');
+    sb.window.globalIsPluginEnabled = function () { return true; };
+    t.assert(sb.window.buildDeployedTabs(true).some(function (tab) { return tab.id === 'journal'; }),
+      'buildDeployedTabs keeps journal when the plugin is enabled');
+  });
+
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
   //
   // Regression test for the bug: clicking the Favourites (or any panel-
@@ -3219,6 +3274,143 @@ async function runTests() {
     t.assert(gated === false, 'a regular plugin-owned panel still fails closed when disabled');
     t.assert(toasts.length === 1 && toasts[0].indexOf('extension is disabled') !== -1,
       'disabled plugin-owned panel still shows the unavailable warning');
+  });
+
+  // ─── 26c. InspectorSlot: full-widget plugin attribution footer ────────
+  // User request: every full-widget right panel says at the bottom which
+  // plugin owns that widget (e.g. "Weather plugin" on ForecastFull). The
+  // owning plugin comes from WidgetRegistry meta pluginId — resolved for
+  // the Full variant first, then the base widget name — and the footer is
+  // appended under the sheet body after the panel mounts.
+  await tester.group('InspectorSlot: full-widget plugin attribution footer (26c)', (t) => {
+    function mkEl(tag) {
+      const el = {
+        tagName: tag, _attrs: {}, _classes: new Set(), children: [], _listeners: {},
+        parentNode: null,
+        set className(v) {
+          this._className = String(v || '');
+          this._classes.clear();
+          const self = this;
+          this._className.split(/\s+/).forEach(function (c) { if (c) self._classes.add(c); });
+        },
+        get className() { return Array.from(this._classes).join(' '); },
+        set innerHTML(v) {
+          this._html = String(v == null ? '' : v);
+          this.children = [];
+          if (typeof v === 'string') {
+            const tagMatches = v.match(/<[a-z0-9-]+[^>]*>/gi) || [];
+            for (const t of tagMatches) {
+              const child = makeEl('div');
+              const clsMatch = t.match(/class=["']([^"']+)["']/i);
+              if (clsMatch) {
+                clsMatch[1].split(/\s+/).forEach(c => child.classList.add(c));
+              }
+              const attrMatches = t.match(/([a-z0-9-]+)=["']([^"']*)["']/gi) || [];
+              for (const a of attrMatches) {
+                const parts = a.split('=');
+                const k = parts[0].trim();
+                const val = parts[1].replace(/["']/g, '');
+                child.setAttribute(k, val);
+              }
+              this.children.push(child);
+            }
+          }
+        },
+        get innerHTML() { return this._html || ''; },
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return this._attrs[k] != null ? this._attrs[k] : null; },
+        classList: {
+          add: function (c) { el._classes.add(c); },
+          remove: function (c) { el._classes.delete(c); },
+          contains: function (c) { return el._classes.has(c); },
+          toggle: function (c) { if (el._classes.has(c)) el._classes.delete(c); else el._classes.add(c); }
+        },
+        appendChild: function (n) { n.parentNode = this; this.children.push(n); return n; },
+        removeChild: function (n) { this.children = this.children.filter(function (ch) { return ch !== n; }); if (n) n.parentNode = null; return n; },
+        addEventListener: function () {},
+        querySelector: function (sel) { return this._find(sel, false); },
+        querySelectorAll: function (sel) { return this._find(sel, true); },
+        _matches: function (sel) {
+          const clean = sel.replace(/:[a-z-]+/gi, '');
+          if (clean.indexOf('.') === 0) return this._classes.has(clean.slice(1));
+          if (clean.indexOf('[') === 0) { const k = clean.slice(1, -1).split('=')[0]; return this._attrs[k] != null; }
+          return this.tagName && this.tagName.toLowerCase() === clean.toLowerCase();
+        },
+        _find: function (sel, all) {
+          const out = [];
+          const walk = (node) => {
+            for (const ch of node.children || []) {
+              if (ch._matches && ch._matches(sel)) { if (all) out.push(ch); else return ch; }
+              const r = walk(ch); if (!all && r) return r;
+            }
+            return all ? out : null;
+          };
+          return walk(this);
+        }
+      };
+      return el;
+    }
+    function makeEl(tag) { const el = mkEl(tag); return el; }
+
+    const inspEl = mkEl('div');
+    inspEl.setAttribute('id', 'shell-inspector');
+    const doc = {
+      getElementById: function (id) { return id === 'shell-inspector' ? inspEl : null; },
+      createElement: function (tag) { return mkEl(tag); },
+      addEventListener: function () {},
+      removeEventListener: function () {},
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; }
+    };
+    const sb = buildSandbox({
+      document: doc,
+      window: {
+        WidgetRegistry: {
+          getMeta: function (name) {
+            const metas = {
+              ForecastFull: { pluginId: 'weather' },
+              Forecast: { pluginId: 'weather' },
+              Score: { pluginId: 'system' },
+            };
+            return metas[name] || undefined;
+          },
+        },
+        __WIDGET_PLUGIN_LABELS: { weather: 'Weather', system: 'System' },
+      },
+    });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+
+    // Full variant meta carries the pluginId → footer rendered with the
+    // plugin label + data-sheet-plugin.
+    const wxPanel = { mount: function (el) { el.innerHTML = 'wx-full'; }, unmount: function () {} };
+    i.registerPanel('ForecastFull', wxPanel);
+    const r = i.mountPanel('ForecastFull');
+    t.assert(r === true, 'ForecastFull mounts');
+    let credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit !== null, 'plugin attribution footer appended under the sheet body');
+    t.assert(credit && credit.textContent === 'Weather plugin',
+      'footer reads the owning plugin label (got "' + (credit && credit.textContent) + '")');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'weather',
+      'footer carries data-sheet-plugin=weather');
+
+    // Base-name fallback: panel registered as 'ScoreFull' with no own meta
+    // resolves through the base 'Score' meta.
+    const scPanel = { mount: function (el) { el.innerHTML = 'score-full'; }, unmount: function () {} };
+    i.registerPanel('ScoreFull', scPanel);
+    const r2 = i.mountPanel('ScoreFull');
+    t.assert(r2 === true, 'ScoreFull mounts');
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'system',
+      'base-name meta fallback resolves Score → system');
+
+    // No pluginId (non-Full panel / unknown widget) → no footer.
+    const plainPanel = { mount: function (el) { el.innerHTML = 'plain'; }, unmount: function () {} };
+    i.registerPanel('preferences', plainPanel);
+    i.mountPanel('preferences');
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit === null, 'panels without a declared plugin owner render no footer');
   });
 
   // ─── 26b. InspectorSlot: openSubPanel / closeSubPanel (nested overlay) ──

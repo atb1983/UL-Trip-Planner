@@ -342,11 +342,6 @@
       "__journalAutosaveWired",
       "globalSaveJournalDraft"
     ],
-    "src/components/LastAdventure.html": [
-      "__componentLastAdventureLoaded",
-      "globalDismissLastAdventure",
-      "globalRenderLastAdventure"
-    ],
     "src/components/LifetimeStats.html": [
       "__componentLifetimeStatsLoaded",
       "computeLifetimeStats",
@@ -1550,16 +1545,6 @@
       "JournalFullTemplate",
       "mountJournalFull",
       "unmountJournalFull"
-    ],
-    "src/views/widgets/LastAdventureFullWidget.mjs": [
-      "LastAdventureFullTemplate",
-      "mountLastAdventureFull",
-      "unmountLastAdventureFull"
-    ],
-    "src/views/widgets/LastAdventureWidget.mjs": [
-      "mountLastAdventureWidget",
-      "refreshLastAdventureWidget",
-      "unmountLastAdventureWidget"
     ],
     "src/views/widgets/LifetimeStatsFullWidget.mjs": [
       "LifetimeStatsFullTemplate",

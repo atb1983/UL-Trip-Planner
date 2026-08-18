@@ -5880,6 +5880,60 @@ async function runTests() {
       'pill click still opens the destination picker (keyboard/AT control intact)');
   });
 
+  // Group — Origin display normalization (user request): when the start
+  // point IS the user's own saved home location (coords match
+  // user_location_coords within ~1km), every display surface reads "My
+  // Location" — never raw coords and never a reverse-geocoded foreign town
+  // name. tdOriginLabel is the canonical label used by the pill, the
+  // summary rows, and the trip preview.
+  await tester.group('origin label: home coords → "My Location" (pill, summary, preview)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const canvas = sb.canvas;
+
+    // Seed the user's home coords (canonical location-store key).
+    sb.sandbox.window.localStorage.setItem('user_location_coords',
+      JSON.stringify({ lat: 38.984, lon: -3.9298 }));
+    sb.sandbox.window.localStorage.setItem('user_location_name', 'Villanueva de los Infantes');
+
+    // Home coords as the start point (full-precision string, as the
+    // picker writes it) + a reverse-geocoded name that is NOT shown.
+    st.origin = '38.9840,-3.9298';
+    st.originName = 'Villanueva de los Infantes';
+    st.originLat = 38.984;
+    st.originLon = -3.9298;
+    sb.sandbox.tdRenderLocationPills(canvas, st);
+    t.assert(canvas.querySelector('#td-pill-origin-text').textContent === 'My Location',
+      'pill shows My Location for the user\'s own home start point (got "' + canvas.querySelector('#td-pill-origin-text').textContent + '")');
+
+    // Same coords, but NOT the user's home → formatted coords, never the
+    // foreign reverse-geocoded name.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.origin = '40.4168,-3.7038';
+    st2.originName = 'Madrid';
+    sb2.sandbox.tdRenderLocationPills(sb2.canvas, st2);
+    t.assert(sb2.canvas.querySelector('#td-pill-origin-text').textContent === 'Madrid',
+      'named non-home origin keeps its real name (got "' + sb2.canvas.querySelector('#td-pill-origin-text').textContent + '")');
+
+    // Named origin still wins over the home-coords check when it is NOT
+    // the user's own coords (a planned trip elsewhere).
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb3);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const st3 = sb3.sandbox.window.__tripDesignerState;
+    st3.origin = '37.7749,-122.4194';
+    st3.originName = 'San Francisco';
+    sb3.sandbox.tdRenderLocationPills(sb3.canvas, st3);
+    t.assert(sb3.canvas.querySelector('#td-pill-origin-text').textContent === 'San Francisco',
+      'foreign named origin unaffected by the home check');
+  });
+
   // Group — Starting-point gate prominence: while the Quick Presets
   // banner is the ACTIVE gate (fresh plan / after Reset — the forms host
   // lacks .td-start-chosen) and expanded, CSS gives it a stronger accent

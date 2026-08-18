@@ -85,6 +85,16 @@ if (!elevationCatalogueLine || !elevationRegistryBlock ||
   throw new Error('Elevation metadata parity drifted between the gallery catalogue and WidgetRegistry');
 }
 
+// Trip Journal was promoted to the Pro tier (user request 2026-08): the
+// plugin surface, the gallery catalogue, and the canonical registry meta
+// must all agree so Basic users see the locked/badge treatment everywhere.
+present(fixture, "id: 'journal',\n    tier: 'pro'", 'plugin-surfaces.json5: journal is Pro-tier');
+present(generatedCatalog, 'tier: "pro"', 'generated catalog carries pro tier');
+const journalCatalogueLine = widgetCatalogue.split('\n').find((line) => line.includes("id: 'slot-journal'"));
+if (!journalCatalogueLine || !journalCatalogueLine.includes("tier: 'pro'")) {
+  throw new Error('widget-catalogue.mjs: journal gallery entry must carry tier:\'pro\'');
+}
+
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
 present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all toolbar action');

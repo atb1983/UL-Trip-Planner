@@ -548,10 +548,44 @@ export class InspectorSlot {
 
     const mountTarget = body || c;
     panel.mount(mountTarget, props);
+    // User request: every full-widget right panel says at the bottom which
+    // plugin owns that widget (e.g. "Weather plugin" on ForecastFull). The
+    // owning plugin comes from the canonical WidgetRegistry meta
+    // (pluginId), resolved for the Full variant first, then the base
+    // widget name; panels without a declared owner get no footer.
+    this._applyPluginAttribution(body, panelId);
     this._activePanelId = panelId;
     this.open();
     this._syncBackButton(c);
     return true;
+  }
+
+  /**
+   * Full-widget plugin attribution (user request): append a small footer
+   * under the sheet body saying which plugin owns the mounted Full widget.
+   * Resolution: panelId (e.g. 'ForecastFull') → WidgetRegistry meta
+   * pluginId (Full name first, then base name) → plugin label via
+   * window.__WIDGET_PLUGIN_LABELS (falling back to the raw pluginId).
+   * Panels without a declared owner (non-Full panels, base/system widgets
+   * without a pluginId) render no footer.
+   */
+  _applyPluginAttribution(body, panelId) {
+    if (!body || !panelId || typeof window === 'undefined' ||
+        typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    const old = body.querySelector && body.querySelector('.sheet-plugin-credit');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const wr = window.WidgetRegistry;
+    if (!wr || typeof wr.getMeta !== 'function') return;
+    const meta = wr.getMeta(panelId) || wr.getMeta(panelId.replace(/Full$/, ''));
+    const pluginId = meta && meta.pluginId ? meta.pluginId : null;
+    if (!pluginId) return;
+    const labels = window.__WIDGET_PLUGIN_LABELS || {};
+    const label = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
+    const credit = document.createElement('div');
+    credit.className = 'sheet-plugin-credit';
+    credit.setAttribute('data-sheet-plugin', pluginId);
+    credit.textContent = label + ' plugin';
+    body.appendChild(credit);
   }
 
   /**

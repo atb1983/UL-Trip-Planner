@@ -2170,6 +2170,51 @@ function tdLooksLikeCoords(str) {
 }
 
 /**
+ * Canonical origin label for display (user request): when the start point
+ * IS the user's own saved home location, show "My Location" instead of
+ * raw coords or a reverse-geocoded town name. Otherwise mirror the pill
+ * fallback chain — originName (non-coords) → origin (non-coords) →
+ * 'My Location' for a coords-only value → '' when unset.
+ */
+function tdOriginLabel(state) {
+  if (!state) return '';
+  var val = state.origin || '';
+  var m = null;
+  if (tdLooksLikeCoords(val)) {
+    m = String(val).trim().match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
+    if (m) {
+      var lat = parseFloat(m[1]);
+      var lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon) && tdIsHomeCoords(lat, lon)) return 'My Location';
+    }
+  }
+  if (state.originName && !tdLooksLikeCoords(state.originName)) return state.originName;
+  if (val && !tdLooksLikeCoords(val)) return val;
+  if (val) return 'My Location'; // coords only – friendly fallback
+  return '';
+}
+
+// The user's own saved home coordinates, when available.
+function tdHomeCoords() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('user_location_coords');
+    if (!raw) return null;
+    var c = JSON.parse(raw);
+    if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+// True when `lat`/`lon` match the user's saved home location (within ~1km
+// / 0.01°) — mirrors ActiveTripView._atHomeNameFor's tolerance so every
+// surface agrees on what "the user's own location" means.
+function tdIsHomeCoords(lat, lon) {
+  var home = tdHomeCoords();
+  return !!(home && Math.abs(home.lat - lat) < 0.01 && Math.abs(home.lon - lon) < 0.01);
+}
+
+/**
  * Helper: detect and return available user location object { lat, lon, name, locationName }
  * Reads window.userlocation, window.userLocation, window.__userLocation or localStorage.
  */
@@ -3162,7 +3207,7 @@ function tdWireHeader(canvasEl) {
         var deployMsg = tdResolveBadgeText('designer.deploy.toast',
           'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {days}d')
           .replace('{activity}', state.activity || 'Adventure')
-          .replace('{origin}', state.origin || 'the wild')
+          .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
           .replace('{days}', String(state.durationDays));
         window.globalShowToast(deployMsg, 'success');
       } catch (_) {}
@@ -3361,11 +3406,7 @@ function tdRenderLocationPills(canvasEl, state) {
   var originText = canvasEl.querySelector('#td-pill-origin-text');
   var destText = canvasEl.querySelector('#td-pill-dest-text');
   if (pillOrigin && originText) {
-    var val = state.origin || '';
-    var display = '';
-    if (state.originName && !tdLooksLikeCoords(state.originName)) display = state.originName;
-    else if (val && !tdLooksLikeCoords(val)) display = val;
-    else if (val) display = 'My Location';  // coords only – show friendly fallback
+    var display = tdOriginLabel(state);
 
     if (display && display.length > 0) {
       originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
@@ -6213,10 +6254,10 @@ function tdBuildTripPreview(state) {
   } else {
     parts.push('A <span class="tp-accent" data-field="activity">trip</span>');
   }
-  // From origin — prefer the reverse-geocoded display name over raw coords.
-  var originDisplay = (state.originName && !tdLooksLikeCoords(state.originName))
-    ? state.originName
-    : ((state.origin && !tdLooksLikeCoords(state.origin)) ? state.origin : (state.origin ? 'My Location' : null));
+  // From origin — canonical label (user request): the user's own home
+  // start point reads "My Location" instead of raw coords / a foreign
+  // town name; named origins still win.
+  var originDisplay = tdOriginLabel(state) || null;
   if (originDisplay) {
     parts.push('from <span class="tp-accent" data-field="origin">' + tdEscapeHtml(originDisplay) + '</span>');
   }
@@ -7581,7 +7622,9 @@ function tdRefreshTripSummary(rootEl, state) {
     return distKm.toFixed(1) + ' km';
   }
   var fields = [
-    { key: 'origin',      val: state.originName || state.origin || '', optional: false },
+    // Canonical origin label (user request): raw coords never appear —
+    // the user's own home start point reads "My Location".
+    { key: 'origin',      val: tdOriginLabel(state), optional: false },
     { key: 'destination', val: state.destination || '',            optional: true  },
     { key: 'tripName',    val: state.tripName || '',               optional: true  },
     { key: 'distance',    val: fmtDistance(),                      optional: true  },

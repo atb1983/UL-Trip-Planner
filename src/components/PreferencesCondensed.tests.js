@@ -242,6 +242,15 @@ checkPresent(component, 'pref-plugin-table-head', 'extension table header row');
 checkPresent(component, 'pref-plugin-table-row', 'extension table data rows');
 checkPresent(component, 'ext-table-pro', 'per-tier extension table id (Pro)');
 checkPresent(component, 'pref-plugin-table-configure', 'table-row Configure action');
+// User request: the missing-key warning ⚠️ must be clickable — it carries
+// the same data-plugin-configure="api-keys" + plugin id hook the tile CTA
+// uses, so tapping it opens THAT plugin's API-key config (the row click
+// handler excludes [data-plugin-configure], so plugin-detail doesn't fire).
+checkPresent(component, 'data-plugin-configure="api-keys" data-plugin-configure-id="\' + p.id + \'"',
+  'table ⚠️ key cell is clickable → api-keys sub-panel focused on the plugin');
+checkPresent(component, 'is-missing is-clickable', 'table ⚠️ cell carries the clickable affordance class');
+checkPresent(component, '.pref-plugin-table-key.is-missing.is-clickable:hover', 'clickable ⚠️ cell hover affordance');
+checkPresent(component, 'role="button" tabindex="0"', 'clickable ⚠️ cell is keyboard-operable');
 checkPresent(component, '.pref-root[data-view-mode="table"] .pref-plugin-category', 'table mode replaces category cards');
 checkPresent(component, 'role="columnheader"', 'table headers use columnheader semantics');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');

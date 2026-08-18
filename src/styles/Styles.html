@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-17T19:26:51.423Z
+  Generated: 2026-08-18T15:21:29.704Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -6359,7 +6359,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
-      width: 100%; max-width: 600px; padding: 20px; color: #eee;
+      width: 100%; max-width: 100%; padding: 20px; color: #eee;
       box-shadow: 0 10px 40px rgba(0,0,0,0.8);
       box-sizing: border-box;
     }
@@ -6995,13 +6995,13 @@ input.location-input {
        Back button + "N of M" stack badge. Both are inline-flex by default
        but set to display:none in the rendered HTML; the shared-modal core
        flips them to inline-flex at mount time when the live stack has 2+
-       modals. Subtle chrome — same color tokens as .smc-btn so it reads
-       as part of the same control family. */
+       modals. Subtle chrome — identical metrics to .smc-btn (16px glyph,
+       32x32 hit target) so it reads as part of the same control family. */
     .smc-back-btn {
       background: transparent;
       border: none;
       color: rgba(255, 255, 255, 0.5);
-      font-size: 18px;
+      font-size: 16px;
       line-height: 1;
       cursor: pointer;
       width: 32px;
@@ -7015,7 +7015,7 @@ input.location-input {
       margin: 0;
       font-family: inherit;
       flex-shrink: 0;
-      font-weight: 700;
+      font-weight: 400;
     }
     .smc-back-btn:hover {
       background: rgba(255, 255, 255, 0.08);
@@ -8289,6 +8289,10 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   flex-shrink: 0;
 }
 .panel-view-chip {
+  /* margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
+     leak (AGENTS.md §5.2) — without it the Grid/Table chips are shoved
+     downward inside the toggle. Mirrors the .at-qa-btn fix. */
+  margin: 0;
   height: 32px;
   padding: 0 12px;
   border-radius: 6px;
@@ -9218,7 +9222,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .pp-flex-center { display: flex; align-items: center; }
 
 /* ── Shared trip-detail subpanel view ──────────────────────────────
-   Used by HistoryPanel + LastAdventureWidget via
+   Used by HistoryPanel via
    window._sharedPanel.openTripDetail(trip) / buildTripDetailHtml(trip).
    Rendered inside the generic insp-subpanel-body overlay. */
 .trip-detail-wrap { display: flex; flex-direction: column; gap: 16px; padding: 4px; font-family: 'Inter', sans-serif; color: var(--text-primary, #f8fafc); }
@@ -9227,8 +9231,61 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-info { flex: 1; min-width: 0; }
 .trip-detail-trip-name { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); line-height: 1.25; }
 .trip-detail-trip-meta { font-size: 12px; color: var(--accent, #06b6d4); font-weight: 700; margin-top: 3px; }
+.trip-detail-activity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6,182,212,0.14);
+  border: 1px solid rgba(6,182,212,0.4);
+  color: var(--accent, #06b6d4);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+  letter-spacing: 0.3px;
+}
+.trip-detail-cover {
+  position: relative;
+  height: 150px;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+  background-image:
+    radial-gradient(circle at 50% 60%, rgba(6,182,212,0.18) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(15,23,42,0.5) 100%);
+}
+.trip-detail-cover-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15,23,42,0.05) 0%, rgba(15,23,42,0.6) 100%);
+  pointer-events: none;
+}
+.trip-detail-cover-emoji {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 48px;
+  line-height: 1;
+  filter: drop-shadow(0 8px 16px rgba(0,0,0,0.75));
+}
 .trip-detail-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
-.trip-detail-stat-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 10px; text-align: center; }
+.trip-detail-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  padding: 12px 10px;
+  text-align: center;
+}
+.trip-detail-stat-ico { font-size: 16px; margin-bottom: 4px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)); }
 .trip-detail-stat-v { font-family: 'Outfit', sans-serif; font-size: 17px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; }
 .trip-detail-stat-v--accent { color: var(--accent, #06b6d4); }
 .trip-detail-stat-v--warn { color: var(--warning, #f59e0b); }

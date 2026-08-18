@@ -6,7 +6,6 @@
  *   1. The WelcomeHero block from proposal/dashboard_mockup.html
  *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
  *   2. A responsive widget grid containing:
- *      - LastAdventureWidget (most recent trip card + empty state)
  *      - InspirationWidget   (curated featured gradient card)
  *      - LifetimeStatsWidget (4 stat rows: distance/elevation/longest/weight)
  *      - TripHistoryWidget   (consolidates Recent Activity + Last Adventure)
@@ -36,8 +35,7 @@
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
  * Tests: src/views/DashboardView.tests.js
- *         src/views/widgets/{LastAdventureWidget,
- *                            InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
+ *         src/views/widgets/{InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
  *                            TipsWidget,SponsorWidget,TripPrepWidget,TripQuickWidget}.tests.js
  */
 
@@ -393,7 +391,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
-      <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
@@ -434,7 +431,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history', 'slot-journal',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights',
@@ -453,7 +450,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-forecast': 'weather',
   'slot-saved-routes': 'map',
   'slot-skyline': 'sky',
-  'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
   'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
@@ -477,7 +473,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Forecast': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
-  'LastAdventure': 'lastAdventure',
   'LifetimeStats': 'lifetime',
   'Inspiration': 'discovery',
   'Tips': 'tips',
@@ -503,7 +498,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Forecast': 'slot-forecast',
   'SavedRoutes': 'slot-saved-routes',
   'Skyline': 'slot-skyline',
-  'LastAdventure': 'slot-last-adventure',
   'LifetimeStats': 'slot-stats',
   'Inspiration': 'slot-inspiration',
   'Tips': 'slot-tips',
@@ -636,7 +630,7 @@ function _registerDashboardProfiles() {
   var profile_active = ['TripPrep', 'Forecast', 'Insights', 'GearPack'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
-  var profile_returning = ['LastAdventure', 'Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
+  var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -862,7 +856,7 @@ function globalArrangeDashboardWidgets() {
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
     'at-dashboard-active': ['slot-trip-prep', 'slot-forecast', 'slot-insights', 'slot-gearpack'],
-    'at-dashboard-returning': ['slot-last-adventure', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
+    'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
@@ -883,12 +877,12 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-stats',
+      'slot-journal', 'slot-history', 'slot-stats',
       'slot-trip-prep', 'slot-pitch', 'slot-elevation', 'slot-gearpack',
       'slot-pack-weight', 'slot-insights'
     ],
     'at-dashboard-active': [
-      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-inspiration'
+      'slot-journal', 'slot-history', 'slot-inspiration'
     ],
     'at-dashboard-returning': [
       'slot-journal', 'slot-trip-prep', 'slot-pitch', 'slot-gearpack',
@@ -2661,7 +2655,6 @@ function globalUnmountDashboardView(canvasEl) {
 /// refresh(slotEl, data) hooks.
 /// function globalRefreshDashboardView(data)
 ///   - data.stats: { tripsCount, totalKm, level } — overrides localStorage
-///   - data.trip: most recent trip log (for LastAdventureWidget refresh)
 ///   - data.weather: weather data (pushed to the canvas via remount)
 ///
 /// R11: Debounced at 300ms to coalesce rapid successive calls (e.g.

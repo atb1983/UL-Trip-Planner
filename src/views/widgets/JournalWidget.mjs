@@ -504,6 +504,22 @@ function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
 
+  // User request: the Journal widget is the journal plugin's surface — with
+  // the plugin disabled it must not render (same gate the registry applies
+  // to the dashboard slot and the JournalFull companion applies).
+  try {
+    var _jOn = true;
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      _jOn = !!window.globalIsPluginEnabled('journal');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      _jOn = window.localStorage.getItem('plugin_journal') !== 'false';
+    }
+    if (!_jOn) {
+      slotEl.innerHTML = '';
+      return;
+    }
+  } catch (_) {}
+
   var dict = _getDict();
   var state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';

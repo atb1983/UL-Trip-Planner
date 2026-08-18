@@ -993,7 +993,13 @@
     if (st.keyInfo) {
       if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="Pro only">🔒</span>';
       else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="API key configured">🔑</span>';
-      else keyCell = '<span class="pref-plugin-table-key is-missing" title="API key missing — Demo Mode until configured">⚠️</span>';
+      // User request: the missing-key warning must be clickable — tapping
+      // the ⚠️ jumps straight to THAT plugin's API-key config (same
+      // api-keys sub-panel + focusKey the tile CTA and whole-tile nav use).
+      // The data-plugin-configure hook makes the delegated row/tile handler
+      // open the right panel; the row's data-plugin-card-click excludes
+      // [data-plugin-configure] so both don't fire.
+      else keyCell = '<span class="pref-plugin-table-key is-missing is-clickable" title="API key missing — click to configure" role="button" tabindex="0" data-plugin-configure="api-keys" data-plugin-configure-id="' + p.id + '">⚠️</span>';
     } else {
       keyCell = '<span class="pref-plugin-table-key is-none" aria-hidden="true">—</span>';
     }
@@ -4332,6 +4338,12 @@
         }
         .pref-plugin-table-key.is-verified { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
         .pref-plugin-table-key.is-missing { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+        /* The missing-key warning is a clickable jump to that plugin's
+           API-key config (user request) — give it the same affordance
+           the tile CTA has: pointer + hover ring + focus-visible. */
+        .pref-plugin-table-key.is-missing.is-clickable { cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+        .pref-plugin-table-key.is-missing.is-clickable:hover { border-color: rgba(245,158,11,0.6); box-shadow: 0 0 0 2px rgba(245,158,11,0.15); }
+        .pref-plugin-table-key.is-missing.is-clickable:focus-visible { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
         .pref-plugin-table-key.is-locked { background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.2); }
         .pref-plugin-table-key.is-none { color: var(--text-tertiary, #64748b); background: transparent; border: 1px dashed rgba(148,163,184,0.18); }
         .pref-plugin-table-switch {

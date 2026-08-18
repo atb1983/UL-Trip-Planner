@@ -6,11 +6,63 @@
  * pack weight breakdown with carry/worn/consumable split, UL target
  * comparison, and optimization tip.
  *
+ * User request (2026-08): skin redo — the old flat `at-insp-rows` list is
+ * replaced with the current Full-widget design language (gradient hero
+ * card, color-coded stat rows with dots, UL-target scale bar, token-based
+ * tip chip). All data-bind keys + mount/unmount API are unchanged, so the
+ * AT inspector template and atMountPackWeightFull keep working verbatim.
+ *
  * Mount: window.mountPackWeightSummaryFull(slotEl, props)
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
   'use strict';
+
+  var CSS = ''
+    + '.pwf{display:flex;flex-direction:column;gap:12px;padding:2px 0 16px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}'
+    // ── Hero card — total weight + UL-target status ──
+    + '.pwf-hero{position:relative;overflow:hidden;border:1px solid rgba(16,185,129,.25);border-radius:16px;background:radial-gradient(circle at 88% 0%,rgba(16,185,129,.18),transparent 46%),linear-gradient(145deg,rgba(6,95,70,.16),rgba(255,255,255,.025));padding:14px;box-shadow:0 10px 26px rgba(0,0,0,.16);}'
+    + '.pwf-hero.is-over{border-color:rgba(245,158,11,.3);background:radial-gradient(circle at 88% 0%,rgba(245,158,11,.18),transparent 46%),linear-gradient(145deg,rgba(120,53,15,.16),rgba(255,255,255,.025));}'
+    + '.pwf-hero-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}'
+    + '.pwf-hero-kicker{color:#6ee7b7;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;}'
+    + '.pwf-hero.is-over .pwf-hero-kicker{color:#fcd34d;}'
+    + '.pwf-hero-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.35;}'
+    + '.pwf-total{text-align:right;}'
+    + '.pwf-total-value{font:900 30px/.9 Outfit,Inter,sans-serif;color:#d1fae5;letter-spacing:-1px;font-variant-numeric:tabular-nums;}'
+    + '.pwf-hero.is-over .pwf-total-value{color:#fde68a;}'
+    + '.pwf-total-unit{margin-top:4px;color:#6ee7b7;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;}'
+    + '.pwf-hero.is-over .pwf-total-unit{color:#fcd34d;}'
+    // ── UL-target scale bar ──
+    + '.pwf-scale{height:8px;margin:12px 0 4px;border-radius:99px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.07);overflow:hidden;}'
+    + '.pwf-scale-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#34d399,#10b981 78%,#f59e0b 78%,#fbbf24);box-shadow:0 0 14px rgba(16,185,129,.3);}'
+    + '.pwf-scale-labels{display:flex;justify-content:space-between;font-size:7px;font-weight:800;letter-spacing:.3px;color:var(--text-tertiary,#64748b);}'
+    + '.pwf-scale-labels .ok{color:#34d399;}.pwf-scale-labels .warn{color:#fbbf24;}'
+    // ── Breakdown stat grid ──
+    + '.pwf-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}'
+    + '.pwf-stat{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:11px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.015));}'
+    + '.pwf-stat-dot{width:9px;height:9px;border-radius:99px;flex-shrink:0;}'
+    + '.pwf-stat-dot.carry{background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,.45);}'
+    + '.pwf-stat-dot.worn{background:var(--text-tertiary,#64748b);}'
+    + '.pwf-stat-dot.cons{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,.4);}'
+    + '.pwf-stat-dot.base{background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,.45);}'
+    + '.pwf-stat-copy{min-width:0;flex:1;}'
+    + '.pwf-stat-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:750;line-height:1.2;}'
+    + '.pwf-stat-sub{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;}'
+    + '.pwf-stat-value{font:850 14px/1 Outfit,Inter,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;white-space:nowrap;}'
+    + '.pwf-stat-value.base{color:var(--success,#10b981);font-size:15px;}'
+    + '.pwf-stat-value.over{color:var(--warning,#f59e0b);}'
+    + '.pwf-stat-value.under{color:var(--success,#10b981);}'
+    // ── UL target row ──
+    + '.pwf-target{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid rgba(255,255,255,.06);border-radius:11px;background:rgba(255,255,255,.02);}'
+    + '.pwf-target-label{display:flex;align-items:center;gap:7px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:750;}'
+    + '.pwf-target-value{font:850 13px Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums;}'
+    // ── Tip chip ──
+    + '.pwf-tip{display:none;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:11px;background:rgba(6,182,212,.07);border:1px solid rgba(6,182,212,.18);font-size:10px;line-height:1.45;color:var(--text-secondary,#94a3b8);}'
+    + '.pwf-tip.is-warn{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.22);color:#fde68a;}'
+    + '.pwf-tip-ico{font-size:13px;line-height:1.3;flex-shrink:0;}'
+    + '.pwf-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:11px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.45;}'
+    + '@media (max-width:390px){.pwf-grid{grid-template-columns:1fr;}.pwf-hero-head{align-items:flex-start;flex-direction:column;}.pwf-total{text-align:left;}}'
+    + '@media (prefers-reduced-motion:reduce){.pwf-scale-fill{transition:none!important}}';
 
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="packWeight" id="at-insp-pack-weight" role="region" aria-labelledby="at-insp-pack-weight-title">' +
@@ -19,19 +71,36 @@
         '<span class="at-insp-panel-title" id="at-insp-pack-weight-title">Pack Weight</span>' +
         '<span class="at-insp-panel-badge" data-bind="at-insp-pack-weight-badge">--</span>' +
       '</div>' +
-      '<div class="at-insp-pack-hero">' +
-        '<div class="at-insp-pack-total" data-bind="at-insp-pack-weight-total">--</div>' +
-        '<div class="at-insp-pack-sub" data-bind="at-insp-pack-weight-sub">Base weight</div>' +
-      '</div>' +
-      '<div class="at-insp-rows">' +
-        '<div class="at-insp-row"><span class="k">Carry</span><span class="v" data-bind="at-insp-pack-carry">--</span></div>' +
-        '<div class="at-insp-row"><span class="k">Worn</span><span class="v" data-bind="at-insp-pack-worn">--</span></div>' +
-        '<div class="at-insp-row"><span class="k">Consumables</span><span class="v" data-bind="at-insp-pack-cons">--</span></div>' +
-        '<div class="at-insp-row" style="border-top:1px solid rgba(255,255,255,0.08);margin-top:2px;padding-top:6px;"><span class="k">Base weight</span><span class="v" data-bind="at-insp-pack-base" style="color:var(--accent,#06b6d4);font-weight:850;">--</span></div>' +
-        '<div class="at-insp-row"><span class="k">UL target</span><span class="v" data-bind="at-insp-pack-target">5.0 kg</span></div>' +
-      '</div>' +
-      '<div class="at-insp-pack-tip" data-bind="at-insp-pack-tip" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.08);font-size:10px;line-height:1.5;display:none;">' +
-        '<span aria-hidden="true">💡</span> <span data-bind="at-insp-pack-tip-text"></span>' +
+      '<style>' + CSS + '</style>' +
+      '<div class="pwf">' +
+        '<div class="pwf-hero" data-bind="at-insp-pack-hero">' +
+          '<div class="pwf-hero-head">' +
+            '<div>' +
+              '<div class="pwf-hero-kicker" data-bind="at-insp-pack-weight-sub">Base weight</div>' +
+              '<div class="pwf-hero-context">UL target 5.0 kg</div>' +
+            '</div>' +
+            '<div class="pwf-total">' +
+              '<div class="pwf-total-value" data-bind="at-insp-pack-weight-total">--</div>' +
+              '<div class="pwf-total-unit" data-bind="at-insp-pack-total-unit">BASE</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pwf-scale"><div class="pwf-scale-fill" data-bind="at-insp-pack-scale" style="width:0%;"></div></div>' +
+          '<div class="pwf-scale-labels"><span>0</span><span class="ok">5 kg</span><span class="warn">6.5</span><span>8+ kg</span></div>' +
+        '</div>' +
+        '<div class="pwf-grid">' +
+          '<div class="pwf-stat"><span class="pwf-stat-dot carry" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Carry</span><span class="pwf-stat-sub">in the pack</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-carry">--</span></div>' +
+          '<div class="pwf-stat"><span class="pwf-stat-dot worn" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Worn</span><span class="pwf-stat-sub">on your body</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-worn">--</span></div>' +
+          '<div class="pwf-stat"><span class="pwf-stat-dot cons" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Consumables</span><span class="pwf-stat-sub">food · water · fuel</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-cons">--</span></div>' +
+          '<div class="pwf-stat"><span class="pwf-stat-dot base" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Base weight</span><span class="pwf-stat-sub">everything packed</span></span><span class="pwf-stat-value base" data-bind="at-insp-pack-base">--</span></div>' +
+        '</div>' +
+        '<div class="pwf-target">' +
+          '<span class="pwf-target-label"><span aria-hidden="true">🎯</span> UL target</span>' +
+          '<span class="pwf-target-value" data-bind="at-insp-pack-target">5.0 kg</span>' +
+        '</div>' +
+        '<div class="pwf-tip" data-bind="at-insp-pack-tip">' +
+          '<span class="pwf-tip-ico" aria-hidden="true">💡</span>' +
+          '<span data-bind="at-insp-pack-tip-text"></span>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -133,21 +202,42 @@
     var targetUl = 5000;
     var over = baseWt > targetUl;
     var delta = baseWt - targetUl;
+    var pct = Math.min(150, Math.round((baseWt / targetUl) * 100));
 
     setBind(slotEl, 'at-insp-pack-weight-total', _fmtKg(baseWt));
     setBind(slotEl, 'at-insp-pack-weight-badge', _fmtKg(baseWt));
     setBind(slotEl, 'at-insp-pack-weight-sub', over ? 'Over UL target' : 'Under UL target');
+    setBind(slotEl, 'at-insp-pack-total-unit', over ? 'OVER · ' + (delta > 0 ? '+' : '') + _fmtKg(Math.abs(delta)) : 'UNDER · ' + _fmtKg(Math.abs(delta)));
     setBind(slotEl, 'at-insp-pack-carry', _fmtKg(carryWt));
     setBind(slotEl, 'at-insp-pack-worn', _fmtKg(wornWt));
     setBind(slotEl, 'at-insp-pack-cons', _fmtKg(consWt));
     setBind(slotEl, 'at-insp-pack-base', _fmtKg(baseWt));
     setBind(slotEl, 'at-insp-pack-target', '5.0 kg');
 
+    // Scale fill: 100% = target; clamp the bar so a heavy pack still shows
+    // a readable fill (the red tail of the track communicates the overage).
+    var scaleEl = slotEl.querySelector('[data-bind="at-insp-pack-scale"]');
+    if (scaleEl) scaleEl.style.width = Math.min(100, pct) + '%';
+
+    // Hero card tone follows over/under.
+    var heroEl = slotEl.querySelector('[data-bind="at-insp-pack-hero"]');
+    if (heroEl) heroEl.classList.toggle('is-over', over);
+
     var tipEl = slotEl.querySelector('[data-bind="at-insp-pack-tip"]');
     var tipTextEl = slotEl.querySelector('[data-bind="at-insp-pack-tip-text"]');
-    if (over && carryWt > 0 && tipEl && tipTextEl) {
-      tipEl.style.display = 'block';
-      tipTextEl.textContent = 'Over UL target. Review your carry items — every gram counts on long approaches.';
+    if (tipEl && tipTextEl) {
+      if (over && carryWt > 0) {
+        tipEl.style.display = 'flex';
+        tipEl.classList.add('is-warn');
+        tipTextEl.textContent = 'Over UL target. Review your carry items — every gram counts on long approaches.';
+      } else if (over) {
+        tipEl.style.display = 'flex';
+        tipEl.classList.add('is-warn');
+        tipTextEl.textContent = 'Over UL target. Trim consumables or drop non-essentials to hit 5.0 kg.';
+      } else if (baseWt > 0) {
+        tipEl.style.display = 'flex';
+        tipTextEl.textContent = 'Under UL target — great pack discipline. Every gram you save is energy for the trail.';
+      }
     }
   }
 

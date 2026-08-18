@@ -653,6 +653,10 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   flex-shrink: 0;
 }
 .panel-view-chip {
+  /* margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
+     leak (AGENTS.md §5.2) — without it the Grid/Table chips are shoved
+     downward inside the toggle. Mirrors the .at-qa-btn fix. */
+  margin: 0;
   height: 32px;
   padding: 0 12px;
   border-radius: 6px;
@@ -1582,7 +1586,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .pp-flex-center { display: flex; align-items: center; }
 
 /* ── Shared trip-detail subpanel view ──────────────────────────────
-   Used by HistoryPanel + LastAdventureWidget via
+   Used by HistoryPanel via
    window._sharedPanel.openTripDetail(trip) / buildTripDetailHtml(trip).
    Rendered inside the generic insp-subpanel-body overlay. */
 .trip-detail-wrap { display: flex; flex-direction: column; gap: 16px; padding: 4px; font-family: 'Inter', sans-serif; color: var(--text-primary, #f8fafc); }

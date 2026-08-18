@@ -34,7 +34,7 @@
     // catalogue AND this list AND DW_ALL_SLOTS.
     var CANONICAL_IDS = [
       'slot-forecast', 'slot-saved-routes', 'slot-skyline',
-      'slot-last-adventure', 'slot-stats', 'slot-inspiration',
+      'slot-stats', 'slot-inspiration',
       'slot-tips', 'slot-history', 'slot-journal',
       'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight',
       'slot-elevation', 'slot-hydration', 'slot-insights',

@@ -253,13 +253,27 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
 }
 
 // ── Historical Trip Details tabs (user request) ────────────────────────
-// Trip Details (HistoryPanel / LastAdventureWidget) now mirrors the Active
+// Trip Details (HistoryPanel) now mirrors the Active
 // Trip: 📋 Briefing (facts, route/map, weather, links), 🎒 Gear Packed,
 // 📓 Journal (the per-day log). Only http(s) links render (AGENTS.md §3.6).
 
 function _jfSafeUrl(url) {
   var s = String(url || '').trim();
   return /^https?:\/\//i.test(s) ? s : '';
+}
+
+// Format a raw "lat, lon" coordinate string to a 2-decimal display label
+// ('' when not coordinates) — coords-only trips must never show raw
+// 4-decimal coordinates in Trip Details.
+function _jfCoordLabel(value) {
+  if (value == null || typeof value !== 'string') return '';
+  var s = String(value).trim();
+  var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (!m) return '';
+  var lat = parseFloat(m[1]);
+  var lon = parseFloat(m[2]);
+  if (isNaN(lat) || isNaN(lon)) return '';
+  return lat.toFixed(2) + ', ' + lon.toFixed(2);
 }
 
 function _jfFormatDateTime(val, withTime) {
@@ -291,7 +305,7 @@ function _jfTripScore(mp) {
     }
   } catch (_) {}
   // Self-contained fallback so the score chip renders even outside the
-  // Active Trip context (HistoryPanel / LastAdventureWidget, tests):
+  // Active Trip context (HistoryPanel, tests):
   // intensity heuristic + light penalties from the archived weather snapshot.
   try {
     mp = mp || {};
@@ -308,12 +322,16 @@ function _jfTripScore(mp) {
   return null;
 }
 
-function _jfTabBarHtml(activeTab) {
+function _jfTabBarHtml(activeTab, includeJournal) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' },
-    { id: 'gear', icon: '🎒', label: 'Gear Packed' },
-    { id: 'journal', icon: '📓', label: 'Journal' }
+    { id: 'gear', icon: '🎒', label: 'Gear Packed' }
   ];
+  // User request: with the Journal plugin disabled the Journal tab is
+  // omitted from Trip Details entirely.
+  if (includeJournal !== false) {
+    tabs.push({ id: 'journal', icon: '📓', label: 'Journal' });
+  }
   var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
@@ -328,6 +346,7 @@ function _jfTabBarHtml(activeTab) {
 function _jfBuildBriefingTab(trip, mp, dayData) {
   mp = mp || {};
   var origin = mp.origin || trip.origin || mp.cityInput || trip.locationName || trip.location || '';
+  origin = _jfCoordLabel(origin) || origin;
   var dest = mp.destination || mp.dest || '';
   var region = mp.region || trip.region || '';
   var activity = mp.activity || trip.activity || '';
@@ -567,7 +586,7 @@ var JF_PRINT_CSS = '@media print {' +
 
 function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var trip = props.trip || props.tripObj || null;
-  // Historical/past-trip details (HistoryPanel, LastAdventureWidget) are
+  // Historical/past-trip details (HistoryPanel) are
   // truly read-only: hide the Edit affordances — the trip is already
   // logged and its journal state is not the live trip's to mutate.
   var isHistorical = !!(props.trip || props.tripObj);
@@ -583,7 +602,11 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       dayData = merged;
     }
   }
-  var tripName = (trip && (trip.name || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
+  // Raw coordinate strings are not trip names — prefer the activity label
+  // ("Hike") when one exists, else show the formatted 2-decimal coords.
+  var tripNameRaw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || state.tripName || 'Sierra High Route';
+  var tripNameCoords = _jfCoordLabel(tripNameRaw);
+  var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
   var distNum = (trip && typeof trip.distance === 'number') ? trip.distance : ((trip && typeof trip.km === 'number') ? trip.km : _formatNumber(dayData.distance));
   var elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : _formatNumber(dayData.elevation));
@@ -609,9 +632,22 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
   }
   var scoreVal = isHistorical ? _jfTripScore(mp) : null;
+  // User request: with the Journal plugin disabled the Trip Details tab bar
+  // must NOT show a Journal tab — fall back to the Briefing tab if the
+  // session was on the journal tab, and never render the per-day journal
+  // sections below.
+  var _jrnOn = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      _jrnOn = !!window.globalIsPluginEnabled('journal');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      _jrnOn = window.localStorage.getItem('plugin_journal') !== 'false';
+    }
+  } catch (_) {}
   var activeTab = isHistorical ? (props.tab || _jfHistTab || 'briefing') : 'journal';
+  if (!_jrnOn && activeTab === 'journal') activeTab = 'briefing';
 
-  // Historical trips (HistoryPanel / LastAdventureWidget) carry their own
+  // Historical trips (HistoryPanel) carry their own
   // days/journal — prefer those over the live-trip journal state so the
   // pills reflect the trip being viewed, not the current active trip.
   var tripDayKeys = null;
@@ -701,7 +737,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // Historical Trip Details tabs: Briefing / Gear Packed / Journal. The
       // journal tab reuses the per-day sections below; briefing/gear tabs
       // render their own content instead.
-      (isHistorical ? _jfTabBarHtml(activeTab) : '') +
+      (isHistorical ? _jfTabBarHtml(activeTab, _jrnOn) : '') +
       (isHistorical && activeTab !== 'journal'
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData))
         : (dayPillsHtml +
@@ -865,11 +901,26 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           }
         } catch (_) {}
       };
+      // Deleting a history trip is destructive and permanent — ALWAYS show a
+      // confirmation (user request). Prefer the destructive-styled modal;
+      // fall back to the shared confirm dialog (same dialog family, supports
+      // the opts-object contract) so a missing helper can never make Delete
+      // fire instantly.
+      var _confirmMsg = 'Remove "' + (tripName || 'this trip') + '" from your trip history? This cannot be undone.';
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
         window.globalShowDeleteConfirmModal({
           title: 'Delete Trip',
-          message: 'Remove "' + (tripName || 'this trip') + '" from your trip history? This cannot be undone.',
+          message: _confirmMsg,
           confirmLabel: 'Delete',
+          onConfirm: doDelete
+        });
+      } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: 'Delete Trip',
+          message: _confirmMsg,
+          confirmLabel: 'Delete',
+          cancelLabel: 'Cancel',
+          type: 'danger',
           onConfirm: doDelete
         });
       } else {
@@ -903,6 +954,25 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 function mountJournalFull(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
+
+  // User request: the Trip Journal Companion (live editing surface) is the
+  // journal plugin's surface — with the plugin disabled it must not render
+  // (same gate the registry applies to the compact Journal widget slot).
+  // HISTORICAL Trip Details (props.trip — HistoryPanel / timeline widget)
+  // still renders archived trip data, but WITHOUT the Journal tab (handled
+  // in _mountJournalFullSummary).
+  var _jrnOn = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      _jrnOn = !!window.globalIsPluginEnabled('journal');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      _jrnOn = window.localStorage.getItem('plugin_journal') !== 'false';
+    }
+  } catch (_) {}
+  if (!_jrnOn && !(props.trip || props.tripObj)) {
+    slotEl.innerHTML = '';
+    return;
+  }
 
   var state = _readState();
   var activeDayKey = props.activeDay || state.activeDay || 'D0';
@@ -1143,7 +1213,7 @@ if (typeof window !== 'undefined') {
   }
 
   // Trip-details bridge: register the 'journal' panel with the right
-  // inspector so HistoryPanel / LastAdventureWidget / JournalWidget can
+  // inspector so HistoryPanel / JournalWidget can
   // mount this canonical widget as the trip-details view via
   // mountPanel('journal', { mode: 'summary', readOnly: true, trip }).
   // Mirrors the WidgetRegistry FullWidget bridge (_isBridge) so

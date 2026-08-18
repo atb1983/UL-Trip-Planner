@@ -508,9 +508,6 @@ function buildSandbox(opts) {
     mountQuickActionWidget: function (slotEl, _props) {
       widgetMountCalls.quickAction.push({ slot: slotEl, props: _props || {} });
     },
-    mountLastAdventureWidget: function (slotEl, _props) {
-      widgetMountCalls.lastAdventure.push({ slot: slotEl, props: _props || {} });
-    },
   };
 
   const canvas = buildMockCanvas();
@@ -975,8 +972,6 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
       'canvas contains the .dashboard-widget-grid container');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
-      'slot-last-adventure div present (LastAdventureWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,
       'slot-history div present (TripHistoryWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-gearpack"') !== -1,
@@ -1006,7 +1001,6 @@ async function runTests() {
       'slot-map': ['first-time', 'returning', 'active'],
       'slot-tips': ['first-time'],
       'slot-inspiration': ['first-time'],
-      'slot-last-adventure': ['returning'],
       'slot-history': ['returning'],
     };
 
@@ -1052,9 +1046,6 @@ async function runTests() {
       // 'returning' widgets mapped to returning profile.
       t.assert(returning.indexOf('Forecast') !== -1,
         'at-dashboard-returning includes Forecast (focus: returning)');
-      t.assert(returning.indexOf('LastAdventure') !== -1,
-        'at-dashboard-returning includes LastAdventure (focus: returning)');
-
       // 'active' widgets mapped to active profile.
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
@@ -1875,7 +1866,7 @@ async function runTests() {
       // 30a: Focus grid widget slots should exist
       // (slot-conditions was renamed to slot-forecast in the widget-grid
       // refactor; the forecast slot is the canonical weather slot now.)
-      var focusSlots = ['slot-forecast', 'slot-skyline', 'slot-last-adventure',
+      var focusSlots = ['slot-forecast', 'slot-skyline',
         'slot-stats', 'slot-inspiration'];
       for (var i = 0; i < focusSlots.length; i++) {
         var el = sb.canvas._innerHTML && sb.canvas.querySelector

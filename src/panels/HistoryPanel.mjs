@@ -119,9 +119,25 @@ function _historyPanelActivityEmoji(activity, idx) {
   return pool[Math.abs(idx || 0) % pool.length];
 }
 
+// Format a raw "lat, lon" coordinate string to a 2-decimal display label
+// ('' when not coordinates) — coords-only trips must never show raw
+// 4-decimal coords as the trip name or an empty location line.
+function _hpCoordLabel(value) {
+  if (value == null || typeof value !== 'string') return '';
+  var s = String(value).trim();
+  var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (!m) return '';
+  var lat = parseFloat(m[1]);
+  var lon = parseFloat(m[2]);
+  if (isNaN(lat) || isNaN(lon)) return '';
+  return lat.toFixed(2) + ', ' + lon.toFixed(2);
+}
+
 /** Extract a single trip row's display fields. */
 function _historyPanelTripFields(t, idx) {
   var name = t.name || t.title || t.locationName || 'Trip';
+  var nameCoords = _hpCoordLabel(name);
+  if (nameCoords) name = t.activity ? String(t.activity) : nameCoords;
   var ts = t.endTs || t.startTs || t.date || t.timestamp;
   if (typeof ts !== 'number') {
     ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
@@ -139,6 +155,7 @@ function _historyPanelTripFields(t, idx) {
     : (typeof t.hours === 'number' ? t.hours
       : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
   var loc = t.locationName || t.location || t.region || '';
+  if (!loc) loc = _hpCoordLabel(t.title || t.name || t.origin || (t.missionParams && t.missionParams.origin) || '');
   var crew = t.crew || t.companions || t.partners || '';
   if (typeof crew === 'number') crew = crew === 1 ? 'solo' : (crew + ' people');
   else if (Array.isArray(crew)) crew = crew.join(', ');

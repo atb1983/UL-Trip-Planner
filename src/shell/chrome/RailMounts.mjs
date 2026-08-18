@@ -268,7 +268,9 @@ const DEPLOYED_PINNED_BOTTOM = [
 // buildDashboardTabs(includeHidden) for a uniform menu contract; deployed
 // tabs are never hidden so both modes return the full list.
 function buildDeployedTabs() {
-  return [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM].map(function (t) {
+  // User request: mirror the stepper — tabs whose plugin is disabled are
+  // omitted (journal / gear-checklist), same as the stepper skips the step.
+  return [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM].map(function (t) {
     return Object.assign({}, t, { pinned: true, hidden: false, category: '' });
   });
 }
@@ -284,6 +286,38 @@ const DEPLOYED_TAB_TO_STEP = {
   'journal': 'trail',
   'summary': 'summary',
 };
+
+// User request: the Active Trip sidebar must match the mission stepper — if
+// a step is unavailable (its plugin disabled) the matching sidebar button is
+// hidden too, exactly like the stepper skips the step. Journal → journal
+// plugin; Gear Pack → gearManager plugin. Mirrors atHydrateStepper's
+// stepVisibleKeys gating in ActiveTripView.mjs (keep both in sync).
+function _deployedTabPluginId(tabId) {
+  if (tabId === 'journal') return 'journal';
+  if (tabId === 'gear-checklist') return 'gearManager';
+  return null;
+}
+function _deployedPluginEnabled(pluginId) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled(pluginId);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + pluginId) !== 'false';
+    }
+  } catch (_) {}
+  return true; // no plugin metadata → show the button (stepper shows the step too)
+}
+function _isDeployedTabVisible(tabId) {
+  var pluginId = _deployedTabPluginId(tabId);
+  return pluginId ? _deployedPluginEnabled(pluginId) : true;
+}
+// The deployed middle tab list, filtered by plugin availability. Used by
+// every render/wiring path so the rail never shows a button for a plugin
+// that's disabled (matches the stepper's hidden steps).
+function deployedTabsVisible() {
+  return DEPLOYED_TABS.filter(function (t) { return _isDeployedTabVisible(t.id); });
+}
 const DEPLOYED_STEP_TO_TAB = {};
 for (const _t in DEPLOYED_TAB_TO_STEP) {
   DEPLOYED_STEP_TO_TAB[DEPLOYED_TAB_TO_STEP[_t]] = _t;
@@ -515,7 +549,9 @@ function globalMountRail(container) {
   function tabsForMode(mode) {
     if (mode === 'dashboard') return buildDashboardTabs();
     if (mode === 'designing') return DESIGNING_TABS;
-    if (mode === 'deployed') return [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM];
+    // User request: deployed (Active Trip) sidebar mirrors the stepper —
+    // plugins disabled → their tabs are hidden (journal/gear-checklist).
+    if (mode === 'deployed') return [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM];
     return buildDashboardTabs(); // fallback
   }
 
@@ -694,8 +730,9 @@ function globalMountRail(container) {
           </li>`;
             }).join('')
           : '';
-        // Build scrollable middle (5 content tabs)
-        scrollHtml = DEPLOYED_TABS.map(function (tab) {
+        // Build scrollable middle (content tabs — plugin-gated so the
+        // sidebar matches the stepper's hidden steps, user request).
+        scrollHtml = deployedTabsVisible().map(function (tab) {
           var badgeCls = 'rail-badge';
           if (typeof _badgeClass === 'function') {
             badgeCls = _badgeClass(tab.id);
@@ -865,8 +902,9 @@ function globalMountRail(container) {
       }
     } else if (isDeployed) {
       // Deployed tabs: route to globalShowPanel for inspector panels.
-      // Iterate over ALL sections (merged tabList) so pinned items get wired too.
-      var _allDeployedTabs = [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM];
+      // Iterate over ALL sections (merged + plugin-gated list) so pinned
+      // items get wired too and hidden tabs never bind dead buttons.
+      var _allDeployedTabs = [...DEPLOYED_PINNED_TOP, ...deployedTabsVisible(), ...DEPLOYED_PINNED_BOTTOM];
       for (var _di = 0; _di < _allDeployedTabs.length; _di++) {
         var tab = _allDeployedTabs[_di];
         var btn = container.querySelector('.rail-tab[data-tab="' + tab.id + '"]');
@@ -917,8 +955,11 @@ function globalMountRail(container) {
         });
       }
 
-      // Keyboard nav for deployed middle tabs only (pinned items are navigation commands).
-      wireDeployedKeyboardNav(container, DEPLOYED_TABS);
+      // Keyboard nav for deployed middle tabs only (pinned items are
+      // navigation commands). Plugin-gated list — hidden tabs have no
+      // buttons in the DOM, so keep the roving index aligned with what
+      // actually rendered (matches the stepper's visible steps).
+      wireDeployedKeyboardNav(container, deployedTabsVisible());
 
       // Resolve the initial active tab.
       const initialTab = resolveActiveTab();

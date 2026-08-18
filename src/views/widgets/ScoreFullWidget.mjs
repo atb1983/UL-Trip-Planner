@@ -191,7 +191,7 @@
     // Demo / API-key strategy — parity with ScoreWidget: when the score
     // cannot be computed from live weather, the panel head badge reads
     // "Demo data" (gold, clickable → shared DemoDataDialog deep-linked to
-    // the OpenWeather API-key config) or "Limited data" when no live
+    // the OpenWeather API-key config) or "Demo data" when no live
     // source is reachable. Same badge + copy as the dashboard widget so
     // both surfaces always agree.
     var wData = fetchWeatherData(draft);
@@ -226,7 +226,7 @@
         }
       }
     } else if (demoReason === 'unavailable') {
-      setBind(slotEl, 'at-insp-score-badge', 'Limited data');
+      setBind(slotEl, 'at-insp-score-badge', 'Demo data');
       setBind(slotEl, 'at-insp-score-verdict', 'Score preview \u2014 live weather unavailable.');
       setBind(slotEl, 'at-insp-score-sub', 'Heuristic estimate based on trip intensity.');
     }

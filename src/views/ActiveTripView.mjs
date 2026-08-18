@@ -678,6 +678,49 @@ function atFormatLocation(value, fallback) {
   return s;
 }
 
+// Friendly place label for an ARCHIVED trip (used by atArchiveCompletedTrip
+// so history surfaces never store raw 4-decimal coordinates as the trip
+// name). Returns { label, isCoords }:
+//   - named origin (originName / cityInput / origin) → { label: name }
+//   - raw "lat, lon" string → { label: '38.98, -3.93', isCoords: true } — the
+//     home location's display name ONLY when the coords ARE the stored home
+//     coords (never a foreign place name), else the 2-decimal label.
+function _atPlaceLabel(mp) {
+  var candidates = [mp.originName, mp.cityInput, mp.origin];
+  for (var i = 0; i < candidates.length; i++) {
+    var s = (candidates[i] == null) ? '' : String(candidates[i]).trim();
+    if (!s) continue;
+    var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+    if (m) {
+      var lat = parseFloat(m[1]);
+      var lon = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        var homeName = _atHomeNameFor(lat, lon);
+        if (homeName) return { label: homeName, isCoords: false };
+        return { label: lat.toFixed(2) + ', ' + lon.toFixed(2), isCoords: true };
+      }
+    }
+    return { label: s, isCoords: false };
+  }
+  return { label: '', isCoords: false };
+}
+
+// The stored home location's display name, but ONLY when `lat`/`lon` match
+// the saved home coordinates (within ~1km). Prevents a random trip origin
+// from being labelled with the user's home town.
+function _atHomeNameFor(lat, lon) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    var raw = window.localStorage.getItem('user_location_coords');
+    var name = String(window.localStorage.getItem('user_location_name') || '').trim();
+    if (!raw || !name) return '';
+    var c = JSON.parse(raw);
+    if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
+        Math.abs(c.lat - lat) < 0.01 && Math.abs(c.lon - lon) < 0.01) return name;
+  } catch (_) {}
+  return '';
+}
+
 function atDeriveTemp(intensity) {
   if (intensity === 'low') return 21;
   if (intensity === 'high') return 10;
@@ -1788,7 +1831,10 @@ function atResolveActiveStep(step) {
     // there, not silently revert to Trail.
     if (cs.tripState === 'active' || cs.isLive) return tdTrailLaunched ? 'trail' : 'start';
     if (cs.weatherConfirmed && cs.packedComplete) return 'start';
-    if (cs.weatherConfirmed) return 'gear';
+    // Gear Manager plugin off → the gear step is skipped: weather-confirmed
+    // advances straight to the start step (mirrors the stepper's hidden
+    // gear chip + the journal-skip pattern).
+    if (cs.weatherConfirmed) return atIsPluginEnabled('gearManager') ? 'gear' : 'start';
     return 'weather';
   }
   return 'weather';
@@ -2335,6 +2381,11 @@ function atHydrateStepper(canvas) {
   // renders (display:none) and the Journal widget slot is already gated
   // by its pluginId in the registry.
   var journalOn = atIsPluginEnabled('journal');
+  // User request (same pattern): when the Gear Manager plugin is disabled
+  // the GEAR step is skipped — the roadmap never shows a Gear Pack chip,
+  // the confirm-gear CTA stays hidden, and the state machine advances from
+  // weather straight to start.
+  var gearOn = atIsPluginEnabled('gearManager');
 
   // UX audit Rec 3: every step chip is a clickable shortcut to its panel,
   // but they look like static progress badges — add explicit affordance
@@ -2389,28 +2440,30 @@ function atHydrateStepper(canvas) {
     // active treatment).
     { key: 'summary', afford: 'Trip summary (click to view)', confirmed: state === 'complete', state: state === 'complete' ? 'Completed \u2713' : 'Final', cls: state === 'complete' ? 'done' : 'locked' }
   ];
-  // User request: the step numbers are DYNAMIC — when the Journal step is
-  // hidden (journal plugin off) the roadmap reads 1…4 instead of 1…5, so
-  // the labels never show a gap (summary becomes 4, not 5).
-  var stepVisibleKeys = journalOn
-    ? ['weather', 'gear', 'start', 'trail', 'summary']
-    : ['weather', 'gear', 'start', 'summary'];
+  // User request: the step numbers are DYNAMIC — hidden steps (journal /
+  // gear plugin off) are skipped so the roadmap never shows a gap
+  // (summary renumbers to the visible count).
+  // Canonical order: weather → [gear] → start → [trail] → summary.
+  var stepVisibleKeys = ['weather', 'start', 'summary'];
+  if (gearOn) stepVisibleKeys.splice(stepVisibleKeys.indexOf('start'), 0, 'gear');
+  if (journalOn) stepVisibleKeys.splice(stepVisibleKeys.indexOf('start') + 1, 0, 'trail');
   var stepNames = { weather: 'Conditions', gear: 'Gear Pack', start: 'Start Trip', trail: 'Journal', summary: 'Summary' };
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
     if (rm) {
-      // User request: hidden journal step when the plugin is disabled —
-      // skip all step hydration for it (state line, classes, ✓ pop) so a
-      // disabled plugin leaves zero journal footprint in the roadmap.
-      if (s.key === 'trail' && !journalOn) {
+      // User request: hidden steps when their plugin is disabled — skip
+      // all step hydration for them (state line, classes, ✓ pop) so a
+      // disabled plugin leaves zero footprint in the roadmap (same for
+      // the journal trail step and the gear step).
+      if ((s.key === 'trail' && !journalOn) || (s.key === 'gear' && !gearOn)) {
         rm.style.display = 'none';
         continue;
       }
       // Dynamic numbering (user request): rewrite the pill label with its
       // position among the VISIBLE steps (e.g. 4. Summary with journal off).
       var slEl = rm.querySelector('.ha-sl');
-      if (slEl && typeof slEl.textContent !== 'undefined') {
+      if (slEl) {
         var visIdx = stepVisibleKeys.indexOf(s.key);
         if (visIdx !== -1) slEl.textContent = (visIdx + 1) + '. ' + (stepNames[s.key] || '');
       }
@@ -2621,10 +2674,13 @@ function atSyncStepChrome(step) {
     } else if (step === 'trail') {
       // Journal step: same routing principle — 'journal' is an AT side
       // panel (at-side-journal-panel), not a registered InspectorSlot
-      // panel, so globalShowPanel is the canonical path.
-      if (typeof window.globalShowPanel === 'function') {
+      // panel, so globalShowPanel is the canonical path. With the journal
+      // plugin off the stepper never shows this step (stepVisibleKeys),
+      // so this branch is unreachable — keep the guard anyway so a
+      // programmatic jump can't open a journal panel that doesn't exist.
+      if (atIsPluginEnabled('journal') && typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('journal');
-      } else if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.mountPanel === 'function') {
+      } else if (atIsPluginEnabled('journal') && typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.mountPanel === 'function') {
         try { window.globalRightInspector.mountPanel('journal'); } catch (_) {}
       }
     } else if (step === 'summary') {
@@ -2759,9 +2815,12 @@ function atDeployWarningReasons() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var gearDone = !!(cs && cs.packedComplete);
+  var gearOn = atIsPluginEnabled('gearManager');
   var reasons = [];
   if (!wxConfirmed) reasons.push('Weather forecast not confirmed');
-  if (!gearDone) reasons.push('Gear list not packed');
+  // Gear Manager off → no gear step exists, so 'Gear list not packed' is
+  // never an incomplete-step reason (mirrors the hidden gear chip).
+  if (gearOn && !gearDone) reasons.push('Gear list not packed');
   var totalWarn = 0;
   try {
     var advisories = atDeriveAdvisories(atReadTripDraft());
@@ -2789,9 +2848,12 @@ function atHydrateDeployBtn(canvas) {
   var gearDone = !!(cs && cs.packedComplete);
   // User request: with the Journal plugin disabled the trip has FOUR
   // roadmap steps (no journal) — step hints say "Step N of 4" and the
-  // live state goes straight to FINISH TRIP (never LOG MY TRIP).
+  // live state goes straight to FINISH TRIP (never LOG MY TRIP). Same
+  // for the Gear Manager plugin: disabled → the gear step is skipped and
+  // the count drops accordingly (weather + start + summary always count).
   var journalOn = atIsPluginEnabled('journal');
-  var stepTotal = journalOn ? 5 : 4;
+  var gearOn = atIsPluginEnabled('gearManager');
+  var stepTotal = 3 + (journalOn ? 1 : 0) + (gearOn ? 1 : 0);
   var incompleteSteps = atDeployWarningReasons();
   // Advisory count (high/med) — drives the weather CTA + footer warn button.
   var totalWarn = 0;
@@ -2885,7 +2947,10 @@ function atHydrateDeployBtn(canvas) {
   var currentStep = atResolveActiveStep();
   var ctaActive = state !== 'active' && state !== 'complete';
   var showWxCta = currentStep === 'weather' && !wxConfirmed && ctaActive;
-  var showGearCta = currentStep === 'gear' && !gearDone && ctaActive;
+  // Gear CTA is gated on the Gear Manager plugin: disabled → the gear
+  // step is skipped, so the confirm-gear CTA can never appear (mirrors
+  // the stepper's hidden gear chip).
+  var showGearCta = gearOn && currentStep === 'gear' && !gearDone && ctaActive;
   // User request: once the trip is LIVE the trail step (current step) shows
   // the LOG MY TRIP CTA instead of the deploy button — the CTA is what
   // moves the user to the Journal; deploy itself keeps them on the trail
@@ -3002,23 +3067,35 @@ function atHydrateDeployBtn(canvas) {
     } else {
       hintText = 'Step 1 of ' + stepTotal + ': Review alpine conditions & hazards before confirming weather.';
     }
-  } else if (!gearDone) {
+  } else if (gearOn && !gearDone) {
     hintText = 'Step 2 of ' + stepTotal + ': All 28 items packed. Confirm pack checklist.';
   } else {
-    hintText = 'Step 3 of ' + stepTotal + ': Weather & gear locked! Tap to deploy live GPS tracking.';
+    // Gear Manager off: the gear step is skipped — the start step is
+    // step 2 of the visible roadmap (weather → start), never step 3.
+    hintText = (gearOn ? 'Step 3 of ' : 'Step 2 of ') + stepTotal + ': Weather & gear locked! Tap to deploy live GPS tracking.';
   }
   atSetBind(canvas, 'at-footer-hint', hintText);
   atSetBind(canvas, 'at-footer-hint-ico', hintIco);
   // Review Warnings button visibility: only while unconfirmed weather
-  // advisories exist; hidden in every other step state.
+  // advisories exist; hidden in every other step state. Severity color
+  // (user request): RED pill when HIGH advisories exist, YELLOW when only
+  // MED — mirrors the confirm-weather CTA's warn-red/warn-amber classes.
   var showWarnBtn = !wxConfirmed && totalWarn > 0;
   if (warnBtn) {
     if (showWarnBtn) {
       if (warnBtn.style) warnBtn.style.display = '';
       if (typeof warnBtn.removeAttribute === 'function') warnBtn.removeAttribute('hidden');
+      if (warnBtn.classList && typeof warnBtn.classList.remove === 'function') {
+        warnBtn.classList.remove('warn-amber');
+        var wxWarnSev = atWeatherWarningCounts();
+        if (!(wxWarnSev.high > 0)) warnBtn.classList.add('warn-amber');
+      }
     } else {
       if (warnBtn.style) warnBtn.style.display = 'none';
       if (typeof warnBtn.setAttribute === 'function') warnBtn.setAttribute('hidden', '');
+      if (warnBtn.classList && typeof warnBtn.classList.remove === 'function') {
+        warnBtn.classList.remove('warn-amber');
+      }
     }
   }
 }
@@ -3719,7 +3796,9 @@ function atWireDebriefCard(canvas) {
       return function () {
         try {
           if (action === 'export') { if (typeof window.globalExportReport === 'function') window.globalExportReport(); }
-          else if (action === 'journal') { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal'); }
+          // User request: journal unavailable (plugin off) → debrief routes
+          // to the summary panel instead of a non-existent journal panel.
+          else if (action === 'journal') { if (typeof window.globalShowPanel === 'function') window.globalShowPanel(atIsPluginEnabled('journal') ? 'journal' : 'summary'); }
           else if (action === 'reopen') { if (typeof window.globalReopenMission === 'function') window.globalReopenMission(); }
         } catch (_) {}
       };
@@ -3775,9 +3854,29 @@ function atWireHydrationFocusCard(canvas) {
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-hydro') !== null) return;
   btn.setAttribute('data-wired-hydro', '');
   btn.addEventListener('click', function () {
+    // User request (bug fix): open the hydration FULL widget in the modal
+    // right panel via the canonical globalOpenWidgetFullPanel route — the
+    // old globalShowPanel('hydration') resolved nowhere ('hydration' is
+    // not a registered panel / AT side-panel), so the tap was a no-op.
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration');
-    } catch (_) {}
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        if (window.globalOpenWidgetFullPanel('Hydration')) return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountHydrationFull === 'function') {
+        var fullName = 'HydrationFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (slotEl2, props2) { window.mountHydrationFull(slotEl2, props2 || {}); },
+            unmount: function (slotEl2) { if (typeof window.unmountHydrationFull === 'function') window.unmountHydrationFull(slotEl2); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
   });
 }
 
@@ -4059,6 +4158,11 @@ function atWireScoreRing(canvas) {
 // key (td_at_ov_section_collapse), keep aria-expanded + title in sync.
 // Wired on every deployed-mode mount (fresh canvas nodes each time, so
 // the data-ov-collapse-wired guard is defensive against double calls).
+// User request: the FOCUS section always mounts EXPANDED — a previously
+// collapsed focus state is never re-applied on load (the widget grid is
+// the trip's primary surface; the persisted value only restores the
+// secondary section). In-session collapse still works and persists, so
+// the next mount simply starts fresh again.
 function atWireOverviewToggles(canvas) {
   if (!canvas || typeof window === 'undefined') return;
   var collapsed = { focus: false, secondary: false };
@@ -4068,8 +4172,9 @@ function atWireOverviewToggles(canvas) {
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          collapsed.focus = !!parsed.focus;
           collapsed.secondary = !!parsed.secondary;
+          // collapsed.focus deliberately NOT restored — the focus grid
+          // always mounts expanded (user request).
         }
       }
     }
@@ -4436,19 +4541,24 @@ function globalActiveTripOnModeChange(mode) {
   }
 
   // AT-30: Register panels and show the default panel based on trip state.
+  // User request: the sidebar mirrors the stepper — with the journal plugin
+  // disabled there IS no journal panel, so never default into it (complete
+  // trips land on summary, trail-launched live trips stay on the Active
+  // Trip panel). Same atIsPluginEnabled('journal') gate as the stepper.
+  var _jrnOn = atIsPluginEnabled('journal');
   var _defaultPanel = 'briefing';
   try {
     var _cs = tdTripConfirmState || atLoadConfirmState();
     var _tripState = _cs.tripState || atDeriveTripState();
     if (_tripState === 'complete') {
-      _defaultPanel = 'journal';
+      _defaultPanel = _jrnOn ? 'journal' : 'summary';
     } else if (_tripState === 'active') {
       // User request: resuming a live trip opens the dedicated Active Trip
       // panel (at-side-activetrip-panel) + highlights the 🚀 Active tab.
       // Once LOG MY TRIP was tapped (persisted tdTrailLaunched) the Journal
       // panel (at-side-journal-panel) is the default instead — reload must
       // not revert the user back to the Trail step.
-      _defaultPanel = tdTrailLaunched ? 'journal' : 'activetrip';
+      _defaultPanel = (tdTrailLaunched && _jrnOn) ? 'journal' : 'activetrip';
     } else {
       // pre-deploy: show the first uncompleted step
       if (!_cs.weatherConfirmed) {
@@ -5450,7 +5560,7 @@ function globalDeployMission() {
 // Archive the completed trip into BOTH history stores the UI reads:
 //  - `mission_history_logs` (legacy LocalJournalRepository / journalRepo —
 //    the Journal panel's canonical store)
-//  - `trip_dialed_pastLogs_cache` (shell history widgets: LastAdventure,
+//  - `trip_dialed_pastLogs_cache` (shell history widgets:
 //    TripHistory, HistoryPanel, rail badge)
 //
 // Accepted forms (both funnel to the SAME persistence so the shell finish
@@ -5480,15 +5590,24 @@ function atArchiveCompletedTrip(draftOrEntry, result) {
       if (!draft && !result) return;
       var now = Date.now();
       var missionParams = result || draft || {};
-      var originName = (missionParams.origin != null && missionParams.origin !== '')
-        ? String(missionParams.origin) : (missionParams.cityInput || missionParams.activity || 'Trip');
+      // Place label from the plan (named origin first, else 2-decimal
+      // formatted coords — never raw 4-decimal coordinates). The title
+      // prefers the ACTIVITY for coords-only trips ("Hike" reads as a trip
+      // name; the formatted coords live in locationName below), matching
+      // what Trip Details already shows.
+      var _place = _atPlaceLabel(missionParams);
+      var _placeLabel = _place.label;
+      var _title = _placeLabel;
+      if (_place.isCoords && missionParams.activity) _title = String(missionParams.activity);
+      if (!_title) _title = String(missionParams.activity || 'Trip');
       logEntry = {
         missionParams: missionParams,
         timestamp: now,
         completedAt: now,
         endTs: now,
         startTs: (missionParams.startDate ? new Date(missionParams.startDate).getTime() : now) || now,
-        title: String(originName),
+        title: _title,
+        locationName: _placeLabel,
         origin: missionParams.origin || missionParams.cityInput || '',
         activity: missionParams.activity || '',
         totalList: missionParams.totalList || [],
@@ -5603,9 +5722,10 @@ function globalFinishMission() {
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
-    // Switch to the debrief panel.
+    // Switch to the debrief panel — journal plugin off → summary panel
+    // (the rail has no journal button either, user request).
     if (typeof window.globalShowPanel === 'function') {
-      try { window.globalShowPanel('journal'); } catch (_) {}
+      try { window.globalShowPanel(atIsPluginEnabled('journal') ? 'journal' : 'summary'); } catch (_) {}
     }
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('\u2705 Trip complete', 'Great adventure! Your trip summary is ready below.'); } catch (_) {}

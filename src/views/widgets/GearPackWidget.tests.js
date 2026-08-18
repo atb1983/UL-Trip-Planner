@@ -4734,8 +4734,8 @@ async function runTests() {
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountGearPackWidget(slotA);
 
-    t.assert(slotA._innerHTML.indexOf('Limited data') !== -1,
-      'weather plugin disabled → Limited data badge rendered');
+    t.assert(slotA._innerHTML.indexOf('Demo data') !== -1,
+      'weather plugin disabled → Demo data badge rendered');
     t.assert(slotA._innerHTML.indexOf('Weather plugin disabled') !== -1,
       'weather briefing explains weather plugin is disabled');
     t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') !== -1,
@@ -4775,8 +4775,8 @@ async function runTests() {
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountGearPackWidget(slotB);
 
-    t.assert(slotB._innerHTML.indexOf('Limited data') !== -1,
-      'API key missing → Limited data badge rendered');
+    t.assert(slotB._innerHTML.indexOf('Demo data') !== -1,
+      'API key missing → Demo data badge rendered');
     t.assert(slotB._innerHTML.indexOf('Weather API key missing') !== -1,
       'weather briefing explains API key is missing');
     t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') !== -1,

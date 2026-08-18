@@ -735,14 +735,16 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // User request: the telemetry capsule spans BOTH hero rows (row-1 +
   // chips) in the .ha-top-grid 3-column layout, so it stays vertically
   // centered against the combined block rather than row 1 alone. The
-  // score + ⋯ menu cluster stays top-right via .ha-row1-end (col 3).
+  // score + ⋯ menu cluster (col 3) spans the SAME rows so the mission
+  // score ring centers vertically WITH the capsule (user request:
+  // at-ov-score must be vertically centered with ha-telemetry-capsule).
   tester.assert(/\.ha-top-grid \{[\s\S]*?grid-template-columns: 1fr auto auto;/.test(cssSrc)
     && /\.ha-telemetry-capsule \{[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc),
     'hero top is a 3-col grid where the telemetry capsule spans rows 1-2');
-  tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 3;/.test(cssSrc)
+  tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 3;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc)
     && /\.ha-row1 \{[\s\S]*?grid-column: 1;/.test(cssSrc)
     && /\.ha-row2 \{[\s\S]*?grid-column: 1;/.test(cssSrc),
-    'row 1 + chips stay in col 1 and the score/menu cluster sits in col 3');
+    'row 1 + chips stay in col 1; the score/menu cluster sits in col 3 spanning rows 1-2 (centered with the capsule)');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
@@ -1713,6 +1715,71 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   tester.assert(kbEnterFired, 'Space key on head triggers click (keyboard accessible)');
 });
 
+tester.group('Group 17-B — focus section always mounts EXPANDED (persisted collapse not restored)', function () {
+  // User request: if a widget is set as the focus section, it must always
+  // show expanded by default. A previously-collapsed focus state is never
+  // re-applied on load — the focus grid is the trip's primary surface.
+  // Secondary keeps its persisted restore (so collapsing the misc grid
+  // still survives reloads); the in-session focus toggle still works and
+  // persists, but the NEXT mount starts fresh/expanded again.
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  // Persist a collapsed focus state (as an earlier session left it).
+  sandboxWindow.localStorage.setItem('td_at_ov_section_collapse',
+    JSON.stringify({ focus: true, secondary: true }));
+
+  const sections = {};
+  const heads = {};
+  const slotStubs = { focus: [], secondary: [] };
+  const listeners = {};
+  ['focus', 'secondary'].forEach(function (key) {
+    const el = {
+      _klass: 'ov-section',
+      classList: {
+        contains: function (c) { return el._klass.split(/\s+/).indexOf(c) !== -1; },
+        add: function (c) { if (el._klass.indexOf(c) === -1) el._klass += ' ' + c; },
+        remove: function (c) { el._klass = el._klass.split(/\s+/).filter(function (x) { return x !== c; }).join(' '); },
+        toggle: function (c) { el.classList.contains(c) ? el.classList.remove(c) : el.classList.add(c); },
+      },
+      addEventListener: function () {},
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? slotStubs[key] : []; },
+    };
+    sections[key] = el;
+    const h = {
+      _aria: 'true',
+      dataset: {},
+      click: function () {},
+      addEventListener: function (t, f) { listeners[key + ':' + t] = f; },
+      setAttribute: function (n, v) { if (n === 'aria-expanded') h._aria = v; },
+      getAttribute: function (n) { return n === 'aria-expanded' ? h._aria : null; },
+    };
+    heads[key] = h;
+  });
+  const fakeCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-section') return sections.focus;
+      if (sel === '#ov-secondary-section') return sections.secondary;
+      if (sel === '#ov-focus-head') return heads.focus;
+      if (sel === '#ov-secondary-head') return heads.secondary;
+      return null;
+    },
+  };
+
+  sandbox.window.atWireOverviewToggles(fakeCanvas);
+  tester.assert(!sections.focus.classList.contains('collapsed'),
+    'focus mounts expanded even when the persisted state says collapsed');
+  tester.assertEq(heads.focus._aria, 'true', 'focus aria-expanded=true on mount (persisted false ignored)');
+  tester.assert(sections.secondary.classList.contains('collapsed'),
+    'secondary still restores its persisted collapsed state');
+  tester.assertEq(heads.secondary._aria, 'false', 'secondary aria-expanded=false (persisted restore kept)');
+
+  // In-session collapse still works + persists for the next mount.
+  listeners['focus:click']();
+  tester.assert(sections.focus.classList.contains('collapsed'), 'in-session focus collapse still works');
+  const persisted = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
+  tester.assert(persisted && persisted.focus === true, 'in-session focus collapse still persisted');
+});
+
 tester.group('Group 18 — canonical trip score stays bounded + ignores the old WPS global', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__tdWeatherService = { getWeatherData: function () { return { current: { temp: -5, wind: 60, rain: 90, uvi: 11 } }; } };
@@ -2674,6 +2741,267 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(/Expedition Complete/.test(h.hint || ''), 'completed → celebration hint (got "' + h.hint + '")');
   tester.assert(h.ico === '🏆', 'completed hint uses the 🏆 icon');
   tester.assert(h.warnBtn._hidden === true, 'completed → Review Warnings button hidden');
+});
+
+tester.group('Group 24-D8 — Review Warnings button severity color (red HIGH / yellow MED-only)', function () {
+  // User request: the Review Warnings button should be RED when HIGH
+  // advisories exist and YELLOW when only MED — mirrors the confirm-weather
+  // CTA's warn-red/warn-amber. The amber class lands on the button during
+  // atHydrateDeployBtn hydration; red is the default chrome (no class).
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  function runWarn(opts) {
+    opts = opts || {};
+    const classes = [];
+    const warnBtnEl = {
+      style: {}, _hidden: true, _classes: classes,
+      classList: {
+        add: function (c) { if (classes.indexOf(c) === -1) classes.push(c); },
+        remove: function (c) { const i = classes.indexOf(c); if (i !== -1) classes.splice(i, 1); },
+        contains: function (c) { return classes.indexOf(c) !== -1; },
+      },
+      setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; },
+      removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
+    };
+    const mkCta = function () { return { _attrs: {}, style: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } }; };
+    const btn = {
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {},
+      style: {},
+      querySelector: function (sel) {
+        if (sel === '.deploy-label') return { set textContent(v) {} };
+        if (sel === '.deploy-icon') return { set textContent(v) {} };
+        return null;
+      },
+    };
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+    sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: opts.intensity || 'low' }));
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return btn;
+        if (sel === '#at-footer-warn-btn') return warnBtnEl;
+        if (sel === '#at-confirm-weather-cta' || sel === '#at-confirm-gear-cta'
+          || sel === '#at-log-trip-cta' || sel === '#at-finish-trip-cta') return mkCta();
+        if (sel === '[data-bind="at-footer-hint"]') return { set textContent(v) {} };
+        if (sel === '[data-bind="at-footer-hint-ico"]') return { set textContent(v) {} };
+        return null;
+      },
+    };
+    sandbox.window.atHydrateDeployBtn(canvas);
+    return warnBtnEl;
+  }
+
+  // MED-only warning (intensity 'mod' → 1 med advisory): amber pill.
+  const medWarn = runWarn({ intensity: 'mod' });
+  tester.assert(medWarn._hidden === false, 'MED warning → button visible');
+  tester.assert(medWarn.classList.contains('warn-amber'),
+    'MED-only → warn-amber class applied (yellow pill)');
+
+  // No warnings: button hidden, no amber class.
+  const noWarn = runWarn({ intensity: 'low' });
+  tester.assert(noWarn._hidden === true, 'no warnings → button hidden');
+  tester.assert(!noWarn.classList.contains('warn-amber'),
+    'no warnings → no severity class');
+
+  // Static: the amber CSS variant exists in the view source.
+  const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.hf-hint \.hint-warn-btn\.warn-amber \{[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc),
+    'warn-amber CSS variant exists (yellow pill) in ActiveTripView.html');
+});
+
+tester.group('Group 24-D7 — journal plugin off: 4-step roadmap (no LOG MY TRIP, renumbered pills)', function () {
+  // User request: with the Journal plugin disabled the trip has FOUR steps
+  // — hints say "Step N of 4", the live state finishes directly (never
+  // "Log my trip in journal"), and the stepper pills renumber (summary
+  // becomes "4. Summary", no gap).
+  const win = makeDefaultSandboxWindow();
+  win.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+  const sandbox = runOrchestratorInSandbox(win);
+
+  // ── Deploy-row: CTA visibility + hint with the journal plugin off ──
+  const ctaDisplays = {};
+  function mkCta(id) {
+    return { style: {}, _attrs: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } };
+  }
+  const btn = {
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {}, style: {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) {} };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  function captureCta(el, id) {
+    const o = el; o.__display = '';
+    Object.defineProperty(o.style, 'display', {
+      set: function (v) { o.__display = v; ctaDisplays[id] = v; },
+      get: function () { return o.__display; },
+      configurable: true,
+    });
+    return o;
+  }
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return btn;
+      if (sel === '#at-footer-warn-btn') return { style: {}, setAttribute: function () {}, removeAttribute: function () {} };
+      if (sel === '#at-confirm-weather-cta') return captureCta(mkCta('wx'), 'wx');
+      if (sel === '#at-confirm-gear-cta') return captureCta(mkCta('gear'), 'gear');
+      if (sel === '#at-log-trip-cta') return captureCta(mkCta('log'), 'log');
+      if (sel === '#at-finish-trip-cta') return captureCta(mkCta('finish'), 'finish');
+      if (sel === '[data-bind="at-footer-hint"]') return { set textContent(v) { ctaDisplays.hint = v; } };
+      if (sel === '[data-bind="at-footer-hint-ico"]') return { set textContent(v) { ctaDisplays.ico = v; } };
+      return null;
+    },
+  };
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(ctaDisplays.finish === '' && ctaDisplays.log === 'none',
+    'journal off + live: FINISH TRIP CTA shows directly, LOG MY TRIP never appears');
+  tester.assert(/Step 4 of 4/.test(ctaDisplays.hint || ''),
+    'journal off + live: hint reads Step 4 of 4 (got "' + ctaDisplays.hint + '")');
+
+  // ── Stepper pills: renumber without the journal chip ──
+  const labels = {};
+  function makeStep(key) {
+    return {
+      style: {}, className: '', _attrs: {},
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function (sel) {
+        if (sel === '.ha-sl') return { set textContent(v) { labels[key] = v; } };
+        return null;
+      },
+    };
+  }
+  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), trail: makeStep('trail'), summary: makeStep('summary') };
+  const writes = {};
+  const stepCanvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return null;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-state-') === 0) return { set textContent(v) { writes[sel] = v; } };
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  sandbox.window.atHydrateStepper(stepCanvas);
+  tester.assertEq(labels.weather, '1. Conditions', 'journal off: weather pill numbered 1. Conditions (got "' + labels.weather + '")');
+  tester.assertEq(labels.gear, '2. Gear Pack', 'journal off: gear pill numbered 2. Gear Pack (got "' + labels.gear + '")');
+  tester.assertEq(labels.start, '3. Start Trip', 'journal off: start pill numbered 3. Start Trip (got "' + labels.start + '")');
+  tester.assertEq(labels.summary, '4. Summary', 'journal off: summary pill numbered 4. Summary, no gap (got "' + labels.summary + '")');
+  tester.assert(labels.trail === undefined, 'journal off: hidden journal pill receives no label');
+});
+
+tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gear chip, no confirm-gear CTA, renumbered pills)', function () {
+  // User request: same pattern as the journal — with the Gear Manager
+  // plugin disabled the GEAR step is skipped: the chip is hidden, the
+  // confirm-gear CTA never shows, the deploy warning never lists gear,
+  // and the roadmap renumbers (weather → start → [journal] → summary).
+  const win = makeDefaultSandboxWindow();
+  win.globalIsPluginEnabled = function (id) { return id !== 'gearManager'; };
+  const sandbox = runOrchestratorInSandbox(win);
+
+  // ── Deploy-row: weather confirmed → gear CTA must NOT appear; the hint
+  //    reads "Step 2 of N" (start) — never "Step 2: confirm gear pack". ──
+  const ctaDisplays = {};
+  function mkCta(id) {
+    return { style: {}, _attrs: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } };
+  }
+  const btn = {
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {}, style: {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) {} };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  function captureCta(el, id) {
+    const o = el; o.__display = '';
+    Object.defineProperty(o.style, 'display', {
+      set: function (v) { o.__display = v; ctaDisplays[id] = v; },
+      get: function () { return o.__display; },
+      configurable: true,
+    });
+    return o;
+  }
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return btn;
+      if (sel === '#at-footer-warn-btn') return { style: {}, setAttribute: function () {}, removeAttribute: function () {} };
+      if (sel === '#at-confirm-weather-cta') return captureCta(mkCta('wx'), 'wx');
+      if (sel === '#at-confirm-gear-cta') return captureCta(mkCta('gear'), 'gear');
+      if (sel === '#at-log-trip-cta') return captureCta(mkCta('log'), 'log');
+      if (sel === '#at-finish-trip-cta') return captureCta(mkCta('finish'), 'finish');
+      if (sel === '[data-bind="at-footer-hint"]') return { set textContent(v) { ctaDisplays.hint = v; } };
+      if (sel === '[data-bind="at-footer-hint-ico"]') return { set textContent(v) { ctaDisplays.ico = v; } };
+      return null;
+    },
+  };
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(ctaDisplays.gear === 'none',
+    'gear off + weather confirmed: confirm-gear CTA NEVER appears (got "' + ctaDisplays.gear + '")');
+  tester.assert(/Step 2 of 4/.test(ctaDisplays.hint || ''),
+    'gear off + journal on: weather confirmed → hint reads Step 2 of 4 (start, gear skipped; got "' + ctaDisplays.hint + '")');
+  tester.assert(ctaDisplays.hint.indexOf('packed') === -1,
+    'gear off: hint never asks to confirm the pack checklist');
+
+  // ── Stepper pills: gear chip hidden + renumbered (weather→start→journal→summary) ──
+  const labels = {};
+  const displays = {};
+  function makeStep(key) {
+    return {
+      style: {}, className: '', _attrs: {}, _display: '',
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function (sel) {
+        if (sel === '.ha-sl') return { set textContent(v) { labels[key] = v; } };
+        return null;
+      },
+    };
+  }
+  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), trail: makeStep('trail'), summary: makeStep('summary') };
+  // Track display:none on the gear step (the mock's style is a plain {}
+  // — the code writes style.display directly).
+  steps.gear.style = { set display(v) { displays.gear = v; }, get display() { return displays.gear; } };
+  const writes = {};
+  const stepCanvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return null;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-state-') === 0) return { set textContent(v) { writes[sel] = v; } };
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  sandbox.window.atHydrateStepper(stepCanvas);
+  tester.assert(displays.gear === 'none', 'gear off: gear chip is display:none (hidden from roadmap)');
+  tester.assertEq(labels.weather, '1. Conditions', 'gear off: weather pill numbered 1. Conditions (got "' + labels.weather + '")');
+  tester.assertEq(labels.start, '2. Start Trip', 'gear off: start pill numbered 2. Start Trip, no gap (got "' + labels.start + '")');
+  tester.assertEq(labels.trail, '3. Journal', 'gear off + journal on: journal pill numbered 3. Journal (got "' + labels.trail + '")');
+  tester.assertEq(labels.summary, '4. Summary', 'gear off: summary pill numbered 4. Summary (got "' + labels.summary + '")');
+  tester.assert(labels.gear === undefined, 'gear off: hidden gear pill receives no label');
+
+  // ── Deploy warning reasons never list gear when the plugin is off ──
+  const reasons = sandbox.window.atDeployWarningReasons();
+  tester.assert(reasons.indexOf('Gear list not packed') === -1,
+    'gear off: incomplete-step reasons never mention gear');
 });
 
 // ─── Group 24-D6: footer Review Warnings button → Insights + flash ─────
@@ -5245,6 +5573,83 @@ tester.group('Group 36c — atResolveTripSummaryDraft: live draft wins, archive 
   ls.removeItem('mission_history_logs');
   tester.assert(sb.window.atResolveTripSummaryDraft() === null,
     'no draft and no archive → null');
+});
+
+tester.group('Group 36d — coords-only trip archives with an activity title + formatted location (bug report)', function () {
+  // User report: a trip planned with raw coordinates (no resolved place
+  // name) archived "38.9840,-3.9298" as the TITLE and no locationName, so
+  // Trip History showed the raw coords as the name and an EMPTY location.
+  // The archive must store: title = activity label ("Hike"), locationName =
+  // formatted 2-decimal coords, origin = raw value preserved.
+  var fs = require('fs');
+  var vm = require('vm');
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: { origin: '38.9840,-3.9298', activity: 'Hike', startDate: '2026-08-01T08:00:00' },
+    journalRepo: { save: function () {} },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  var sb = runOrchestratorInSandbox(sbWindow);
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: '38.9840,-3.9298', activity: 'Hike', startDate: '2026-08-01T08:00:00', durationDays: 2 }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+
+  sb.window.globalFinishMission();
+
+  var legacyRaw = ls.getItem('mission_history_logs');
+  var legacyLogs = legacyRaw ? JSON.parse(legacyRaw) : [];
+  tester.assert(Array.isArray(legacyLogs) && legacyLogs.length === 1,
+    'coords trip archived to mission_history_logs');
+  var entry = legacyLogs[0];
+  tester.assert(entry && entry.title === 'Hike',
+    'coords-only trip: title is the activity label, not raw coords (got "' + (entry && entry.title) + '")');
+  tester.assert(entry && entry.locationName === '38.98, -3.93',
+    'coords-only trip: locationName is the formatted 2-decimal coords (got "' + (entry && entry.locationName) + '")');
+  tester.assert(entry && entry.origin === '38.9840,-3.9298',
+    'coords-only trip: raw origin preserved for lookups');
+  tester.assert(!legacyRaw || legacyRaw.indexOf('38.9840,-3.9298') === -1 || /locationName/.test(legacyRaw),
+    'raw coords only ever appear as the origin, never as the stored title');
+  var cacheRaw = ls.getItem('trip_dialed_pastLogs_cache');
+  var cache = cacheRaw ? JSON.parse(cacheRaw) : [];
+  tester.assert(cache.length === 1 && cache[0].title === 'Hike' && cache[0].locationName === '38.98, -3.93',
+    'shell history cache mirrors the same normalized title + locationName');
+
+  // Named origins still archive unchanged (regression guard).
+  lsStore = {};
+  var sb2Win = {
+    localStorage: ls, __lsStore: lsStore, __atListenerRegistered: false,
+    globalShellMode: null, globalRightInspector: null, i18nDict: null,
+    addEventListener: function () {}, setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    lastApiResult: { origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00' },
+    journalRepo: { save: function () {} }, globalUpdateTripUI: function () {},
+    globalShowPanel: function () {}, globalShowToast: function () {},
+  };
+  var sb2 = runOrchestratorInSandbox(sb2Win);
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00', durationDays: 2 }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+  sb2.window.globalFinishMission();
+  var namedRaw = ls.getItem('mission_history_logs');
+  var namedLogs = namedRaw ? JSON.parse(namedRaw) : [];
+  tester.assert(namedLogs[0] && namedLogs[0].title === 'Sierra' && namedLogs[0].locationName === 'Sierra',
+    'named origin keeps its name as title + locationName (got "' + (namedLogs[0] && namedLogs[0].title) + '")');
 });
 
 tester.group('Group 36b — atArchiveCompletedTrip accepts a pre-built legacy log entry (JournalView shared path)', function () {

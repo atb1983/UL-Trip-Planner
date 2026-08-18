@@ -202,11 +202,45 @@
     return formatStats(trip);
   }
 
+  // Format a raw "lat, lon" coordinate string to a 2-decimal display label
+  // ('' when not coordinates) — local mirror of _sharedPanel.tripDisplayName
+  // / tripLocationLabel for standalone use.
+  function _coordLabel(value) {
+    if (value == null || typeof value !== 'string') return '';
+    var s = String(value).trim();
+    var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+    if (!m) return '';
+    var lat = parseFloat(m[1]);
+    var lon = parseFloat(m[2]);
+    if (isNaN(lat) || isNaN(lon)) return '';
+    return lat.toFixed(2) + ', ' + lon.toFixed(2);
+  }
+
   function resolveName(trip) {
     if (typeof window !== 'undefined' && window._sharedPanel && typeof window._sharedPanel.tripDisplayName === 'function') {
       return window._sharedPanel.tripDisplayName(trip);
     }
-    return (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || 'Trip';
+    var raw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || '';
+    if (!raw) return 'Trip';
+    // A raw coordinate pair is not a trip name — prefer the activity label
+    // ("Hike"), else show the formatted 2-decimal coords.
+    var c = _coordLabel(raw);
+    if (c) return trip && trip.activity ? String(trip.activity) : c;
+    return raw;
+  }
+
+  // Canonical location line — mirrors _sharedPanel.tripLocationLabel so a
+  // coords-only trip (raw "lat,lon" stored as title/origin) shows the
+  // formatted coordinates instead of an EMPTY location (user bug report:
+  // "trip name is 38.9840,-3.9298 but the location is empty").
+  function resolveLocation(trip) {
+    if (typeof window !== 'undefined' && window._sharedPanel && typeof window._sharedPanel.tripLocationLabel === 'function') {
+      return window._sharedPanel.tripLocationLabel(trip);
+    }
+    var loc = trip && (trip.locationName || trip.location || trip.region) || '';
+    if (loc && String(loc).trim()) return String(loc).trim();
+    var src = trip && (trip.title || trip.name || trip.origin || (trip.missionParams && trip.missionParams.origin)) || '';
+    return _coordLabel(src);
   }
 
   function sortTrips(logs) {
@@ -272,7 +306,7 @@
     for (var i = 0; i < trips.length; i++) {
       var t = trips[i];
       var name = resolveName(t);
-      var location = t.locationName || t.location || t.region || '';
+      var location = resolveLocation(t);
       var when = formatWhen(t.completedAt || t.endTs || t.startTs || t.date || t.timestamp);
       var emoji = resolveEmoji(t.activity);
       var stats = resolveStats(t).join(' · ');
@@ -301,29 +335,54 @@
     html += POPULATED_FOOTER;
     slotEl.innerHTML = html;
 
-    // Clicking a trip opens its details in the shared trip-detail right
-    // panel (same source of truth as HistoryPanel / LastAdventureWidget),
-    // instead of just opening the whole trip-history panel.
+    // Clicking a trip opens the SAME Trip Details as the history full pane
+    // (user request): the journal summary subpanel (openSubPanel('journal')
+    // with mode:summary + the trip — identical to HistoryPanel /
+    // TripHistoryFullWidget). Falls back to mountPanel, then the legacy
+    // shared trip-detail panel when the inspector is unavailable.
     var itemEls = slotEl.querySelectorAll('.thw-item');
     for (var ci = 0; ci < itemEls.length; ci++) {
       (function (trip) {
         var el = itemEls[ci];
-        var label = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+        var label = resolveName(trip);
         el.setAttribute('aria-label', 'View details for ' + label);
         function openDetails(ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          try {
-            if (typeof window !== 'undefined' && window._sharedPanel &&
-                typeof window._sharedPanel.openTripDetail === 'function') {
-              window._sharedPanel.openTripDetail(trip);
-            }
-          } catch (_) { /* best-effort */ }
+          _openTripDetailSubpanel(trip);
         }
         el.addEventListener('click', openDetails);
         el.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(); }
         });
       })(trips[ci]);
+    }
+  }
+
+  // Canonical trip-details opener — identical resolution to HistoryPanel's
+  // _openTripDetailSubpanel so the timeline item and the full pane show the
+  // SAME Trip Details (journal summary view), never two different renderers.
+  function _openTripDetailSubpanel(tripObj) {
+    if (!tripObj || typeof window === 'undefined') return;
+    var insp = window.globalRightInspector;
+    if (insp && typeof insp.openSubPanel === 'function') {
+      try {
+        var opened = insp.openSubPanel('journal', {
+          title: 'Trip Details',
+          icon: '📓',
+          props: { mode: 'summary', readOnly: true, trip: tripObj }
+        });
+        if (opened) return;
+      } catch (_) {}
+    }
+    if (insp && typeof insp.mountPanel === 'function') {
+      try {
+        insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
+        return;
+      } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window._sharedPanel &&
+        typeof window._sharedPanel.openTripDetail === 'function') {
+      try { window._sharedPanel.openTripDetail(tripObj); } catch (_) {}
     }
   }
 

@@ -38,7 +38,7 @@
    the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
-      width: 100%; max-width: 600px; padding: 20px; color: #eee;
+      width: 100%; max-width: 100%; padding: 20px; color: #eee;
       box-shadow: 0 10px 40px rgba(0,0,0,0.8);
       box-sizing: border-box;
     }
@@ -674,13 +674,13 @@ input.location-input {
        Back button + "N of M" stack badge. Both are inline-flex by default
        but set to display:none in the rendered HTML; the shared-modal core
        flips them to inline-flex at mount time when the live stack has 2+
-       modals. Subtle chrome — same color tokens as .smc-btn so it reads
-       as part of the same control family. */
+       modals. Subtle chrome — identical metrics to .smc-btn (16px glyph,
+       32x32 hit target) so it reads as part of the same control family. */
     .smc-back-btn {
       background: transparent;
       border: none;
       color: rgba(255, 255, 255, 0.5);
-      font-size: 18px;
+      font-size: 16px;
       line-height: 1;
       cursor: pointer;
       width: 32px;
@@ -694,7 +694,7 @@ input.location-input {
       margin: 0;
       font-family: inherit;
       flex-shrink: 0;
-      font-weight: 700;
+      font-weight: 400;
     }
     .smc-back-btn:hover {
       background: rgba(255, 255, 255, 0.08);

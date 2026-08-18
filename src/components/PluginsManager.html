@@ -267,7 +267,6 @@
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
-    const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
     const sponsorslideshow = localStorage.getItem('plugin_sponsorslideshow') !== 'false';
     const statusBar = localStorage.getItem('plugin_statusBar') !== 'false';
 
@@ -504,22 +503,6 @@
     const statsCard = document.getElementById('mgmt-stats-card');
     if (statsCard) {
       statsCard.style.display = (lifetime && userIsPro) ? 'inline-flex' : 'none';
-    }
-
-    const featuredCard = document.getElementById('dashboard-featured-card');
-    if (featuredCard) {
-      if (!lastAdventure) {
-        featuredCard.style.display = 'none';
-        featuredCard.classList.add('hidden');
-        featuredCard.innerHTML = '';
-      } else {
-        // Re-enabling the plugin clears any prior dismiss so the card reappears.
-        try { localStorage.removeItem('lastAdventureDismissed'); } catch (e) {}
-        featuredCard.classList.remove('hidden');
-        if (typeof window.globalRefreshDashboardExtras === 'function') {
-          window.globalRefreshDashboardExtras();
-        }
-      }
     }
 
     const ssWidget = document.getElementById('sponsor-slideshow-widget');
