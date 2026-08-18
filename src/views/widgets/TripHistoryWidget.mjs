@@ -16,6 +16,10 @@
  * Empty state: renders a friendly "No trips logged yet" card with a
  * "🚀 Plan a Trip →" CTA that opens the Trip Designer.
  *
+ * Populated state: each trip row is a keyboard-accessible button that opens
+ * the shared trip-detail right panel (window._sharedPanel.openTripDetail)
+ * for that trip, instead of a generic "View all trips" footer.
+ *
  * Service wiring (defensive, VERIFIED data sources only):
  *   - Reads 'trip_dialed_pastLogs_cache' (completed trip logs)
  *
@@ -63,7 +67,7 @@
   })();
 
   var TRIP_ITEM_TEMPLATE =
-        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 6px;border-radius:8px;position:relative;align-items:center;transition:background 0.15s ease;">'+
+        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 6px;border-radius:8px;position:relative;align-items:center;transition:background 0.15s ease;cursor:pointer;" tabindex="0" role="button">'+
           '<div style="display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;">'+
             '<div class="thw-dot" style="width:10px;height:10px;border-radius:50%;background:var(--accent,#06b6d4);border:2px solid var(--bg,#0b0f19);box-shadow:0 0 8px rgba(6,182,212,0.4);flex-shrink:0;z-index:1;"></div>'+
           '</div>'+
@@ -79,12 +83,7 @@
           '</div>'+
         '</div>';
 
-  var POPULATED_FOOTER =
-      '</div>'+
-      '<div style="text-align:center;padding:8px 0 2px;font-size:11px;font-weight:750;color:var(--accent,#06b6d4);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
-        '<span data-i18n="dashboard.widget.tripHistory.viewAll">View full trip history →</span>'+
-      '</div>'+
-    '</div>';
+  var POPULATED_FOOTER = '</div>';
 
   // ─── Activity emoji map ──────────────────────────────────────────────
   var ACTIVITY_EMOJI = {
@@ -244,7 +243,7 @@
     var rendered = 0;
     for (var i = 0; i < trips.length; i++) {
       var t = trips[i];
-      var name = t.activity || t.name || 'Trip';
+      var name = t.name || t.title || t.activity || 'Trip';
       var location = t.locationName || '';
       var when = formatWhen(t.completedAt || t.endTs || t.startTs || t.date || t.timestamp);
       var emoji = resolveEmoji(t.activity);
@@ -274,6 +273,31 @@
 
     html += POPULATED_FOOTER;
     slotEl.innerHTML = html;
+
+    // Clicking a trip opens its details in the shared trip-detail right
+    // panel (same source of truth as HistoryPanel / LastAdventureWidget),
+    // instead of just opening the whole trip-history panel.
+    var itemEls = slotEl.querySelectorAll('.thw-item');
+    for (var ci = 0; ci < itemEls.length; ci++) {
+      (function (trip) {
+        var el = itemEls[ci];
+        var label = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+        el.setAttribute('aria-label', 'View details for ' + label);
+        function openDetails(ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          try {
+            if (typeof window !== 'undefined' && window._sharedPanel &&
+                typeof window._sharedPanel.openTripDetail === 'function') {
+              window._sharedPanel.openTripDetail(trip);
+            }
+          } catch (_) { /* best-effort */ }
+        }
+        el.addEventListener('click', openDetails);
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(); }
+        });
+      })(trips[ci]);
+    }
   }
 
   function _esc(s) {

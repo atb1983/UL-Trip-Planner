@@ -62,7 +62,6 @@
     + '.fc-demo-notice[hidden]{display:none!important}'
     + '.fc-demo-mark{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent);color:var(--warning,#f59e0b);font-size:14px;flex-shrink:0;}'
     + '.fc-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
-    + '.fc-demo-label{font-size:9px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:var(--warning,#f59e0b);}'
     + '.fc-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
     + '.fc-demo-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;min-height:44px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
     + '.fc-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
@@ -291,10 +290,13 @@
         '</div>';
     }
 
+    // The notice bar carries the explanation + action for the location /
+    // unavailable setup gaps only. The API-key demo state follows the shared
+    // demo pattern: the gold header badge IS the entry point (opens the demo
+    // dialog) — no inline banner, so the card never duplicates "Demo data".
     var demoNotice = '<div class="fc-demo-notice" data-bind="fc-demo-notice" role="status" hidden>' +
       '<span class="fc-demo-mark" aria-hidden="true">🎭</span>' +
-      '<div class="fc-demo-copy"><span class="fc-demo-label" data-bind="fc-demo-label">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>' +
-      '<span class="fc-demo-text" data-bind="fc-demo-text"></span></div>' +
+      '<div class="fc-demo-copy"><span class="fc-demo-text" data-bind="fc-demo-text"></span></div>' +
       '<button type="button" class="fc-demo-action" data-bind="fc-demo-action"></button>' +
     '</div>';
     var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>';
@@ -482,7 +484,7 @@
     if (!meta) return;
     meta.textContent = text;
     if (meta.classList) {
-      meta.classList.remove('fc-meta-live', 'fc-meta-demo', 'fc-meta-warning');
+      meta.classList.remove('fc-meta-live', 'fc-meta-demo', 'fc-meta-warning', 'warning');
       if (className) meta.classList.add(className);
     }
   }
@@ -500,13 +502,15 @@
   function _openForecastSetup(reason) {
     if (typeof window === 'undefined') return;
     var isLocation = reason === 'location';
-    var message = isLocation
-      ? _t('widget.forecast.demo.toast.location', 'This is demo forecast data. Set a home location to see your local forecast.')
-      : reason === 'api-key'
-        ? _t('widget.forecast.demo.toast.apiKey', 'This is demo forecast data. Add an OpenWeather API key to see live forecasts.')
+    // Toasts only for the non-API-key states — the API-key demo state opens
+    // the friendly demo dialog, which explains itself (no toast needed).
+    if (isLocation || reason === 'unavailable') {
+      var message = isLocation
+        ? _t('widget.forecast.demo.toast.location', 'This is demo forecast data. Set a home location to see your local forecast.')
         : _t('widget.forecast.demo.toast.unavailable', 'Live forecast data is unavailable right now. Showing sample data instead.');
-    if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast(message, 'warning'); } catch (_) {}
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast(message, 'warning'); } catch (_) {}
+      }
     }
     try {
       if (isLocation) {
@@ -518,7 +522,27 @@
         return;
       }
       if (reason === 'unavailable') return;
-      if (typeof window.globalOpenPreferencesModal === 'function') {
+      // API-key demo state → shared demo dialog (visual explainer). Its
+      // "Add API key" deep-links to the OpenWeather config right panel.
+      if (typeof window !== 'undefined' && window.DemoDataDialog && typeof window.DemoDataDialog.open === 'function') {
+        window.DemoDataDialog.open({
+          providerKey: 'openweather',
+          icon: '🌤️',
+          titleKey: 'widget.forecast.demo.dialog.title',
+          titleFallback: 'Demo forecast',
+          bodyKey: 'widget.forecast.demo.dialog.body',
+          bodyFallback: 'This forecast is a preview, not live data, because an OpenWeather API key isn\u2019t connected yet. Add your free key to see real conditions at your destination.',
+          actionKey: 'widget.forecast.demo.action.apiKey',
+          actionFallback: 'Add API key',
+          dismissKey: 'widget.demoData.dialog.dismiss',
+          dismissFallback: 'Got it'
+        });
+        return;
+      }
+      if (typeof window !== 'undefined' && window.DemoDataDialog &&
+          typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        window.DemoDataDialog.openApiKeyConfig('openweather');
+      } else if (typeof window.globalOpenPreferencesModal === 'function') {
         window.globalOpenPreferencesModal('apikeys');
       } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
@@ -531,7 +555,9 @@
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
     var handler = function (event) {
       var target = event && event.target;
-      var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger') : null;
+      // [role="button"] = the demo badge's own listener owns the tap (the
+      // slot handler must not double-fire when the badge is the target).
+      var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]') : null;
       if (interactive && !interactive.classList.contains('fc-demo-action')) return;
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
       _openForecastSetup(reason);
@@ -553,30 +579,64 @@
     slotEl.innerHTML = POPULATED_TEMPLATE;
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
-    _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'fc-meta-demo');
+    // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
+    // Insights/Score demo pattern; the old fc-meta-demo class was never
+    // defined, so the badge fell back to the default cyan accent).
+    _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'warning');
     var notice = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-demo-notice"]') : null;
     if (notice) {
-      notice.hidden = false;
-      var copy = reason === 'location'
-        ? _t('widget.forecast.demo.location', 'Set a home location to unlock your local forecast.')
-        : reason === 'api-key'
-          ? _t('widget.forecast.demo.apiKey', 'Add an OpenWeather API key to unlock live forecasts.')
+      if (reason === 'api-key') {
+        // Shared demo pattern: the gold badge IS the entry point (opens the
+        // friendly demo dialog + API-key deep link). No inline banner, so
+        // the card never shows a second "Demo data" notice.
+        notice.hidden = true;
+      } else {
+        notice.hidden = false;
+        var copy = reason === 'location'
+          ? _t('widget.forecast.demo.location', 'Set a home location to unlock your local forecast.')
           : _t('widget.forecast.demo.unavailable', 'Live forecast is unavailable right now. Sample data is shown.');
-      var action = reason === 'location'
-        ? _t('widget.forecast.demo.action.location', 'Set location')
-        : reason === 'api-key'
-          ? _t('widget.forecast.demo.action.apiKey', 'Add API key')
+        var action = reason === 'location'
+          ? _t('widget.forecast.demo.action.location', 'Set location')
           : _t('widget.forecast.demo.action.unavailable', 'Try again');
-      var textEl = slotEl.querySelector('[data-bind="fc-demo-text"]');
-      var actionEl = slotEl.querySelector('[data-bind="fc-demo-action"]');
-      if (textEl) textEl.textContent = copy;
-      if (actionEl) {
-        actionEl.textContent = action;
-        actionEl.setAttribute('aria-label', action);
+        var textEl = slotEl.querySelector('[data-bind="fc-demo-text"]');
+        var actionEl = slotEl.querySelector('[data-bind="fc-demo-action"]');
+        if (textEl) textEl.textContent = copy;
+        if (actionEl) {
+          actionEl.textContent = action;
+          actionEl.setAttribute('aria-label', action);
+        }
       }
     }
     _renderData(slotEl, _buildDemoWeather());
     _wireDemoInteraction(slotEl, reason);
+    // API-key demo state: the gold badge becomes the setup entry point
+    // (role=button + keyboard). The slot-level demo handler skips
+    // [role="button"] targets, so the badge's own listener is the single
+    // path that opens the dialog.
+    if (reason === 'api-key') {
+      var metaEl = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+      if (metaEl) {
+        if (metaEl.style) metaEl.style.cursor = 'pointer';
+        if (metaEl.setAttribute) {
+          metaEl.setAttribute('role', 'button');
+          metaEl.setAttribute('tabindex', '0');
+          metaEl.setAttribute('aria-label', 'Demo data — add API key');
+        }
+        if (typeof metaEl.addEventListener === 'function') {
+          function openForecastDemo(ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            _openForecastSetup('api-key');
+          }
+          metaEl.addEventListener('click', openForecastDemo);
+          metaEl.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              if (ev.preventDefault) ev.preventDefault();
+              openForecastDemo(ev);
+            }
+          });
+        }
+      }
+    }
   }
 
   function _renderLive(slotEl, weather) {
@@ -584,6 +644,19 @@
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.remove('fc-demo-widget');
     _setMeta(slotEl, _t('widget.forecast.status.live', 'Live data'), 'fc-meta-live');
+    // Reset any demo-state chrome left on the badge / notice (a demo → live
+    // transition reuses the same mounted DOM).
+    var meta = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+    if (meta) {
+      if (meta.style) meta.style.cursor = '';
+      if (meta.removeAttribute) {
+        meta.removeAttribute('role');
+        meta.removeAttribute('tabindex');
+        meta.removeAttribute('aria-label');
+      }
+    }
+    var notice = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-demo-notice"]') : null;
+    if (notice) notice.hidden = true;
     _renderData(slotEl, weather);
   }
 

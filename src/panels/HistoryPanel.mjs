@@ -121,7 +121,7 @@ function _historyPanelActivityEmoji(activity, idx) {
 
 /** Extract a single trip row's display fields. */
 function _historyPanelTripFields(t, idx) {
-  var name = t.name || t.locationName || 'Trip';
+  var name = t.name || t.title || t.locationName || 'Trip';
   var ts = t.endTs || t.startTs || t.date || t.timestamp;
   if (typeof ts !== 'number') {
     ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
@@ -189,8 +189,8 @@ function _historyPanelSortTrips(trips, col, dir) {
     if (col === 'date') {
       cmp = (tsVal(a.trip) - tsVal(b.trip)) * dirMul;
     } else if (col === 'name') {
-      cmp = String(a.trip.name || a.trip.locationName || 'Trip').toLowerCase()
-        .localeCompare(String(b.trip.name || b.trip.locationName || 'Trip').toLowerCase()) * dirMul;
+      cmp = String(a.trip.name || a.trip.title || a.trip.locationName || 'Trip').toLowerCase()
+        .localeCompare(String(b.trip.name || b.trip.title || b.trip.locationName || 'Trip').toLowerCase()) * dirMul;
     } else if (col === 'sub') {
       cmp = String(_historyPanelTripFields(a.trip).sub || '').toLowerCase()
         .localeCompare(String(_historyPanelTripFields(b.trip).sub || '').toLowerCase()) * dirMul;
@@ -295,7 +295,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var html = '<div class="sheet-condensed">';
 
   // Lifetime mini-stats grid
-  html += '<div class="mini-section hist-pad-0-20-12">'
+  html += '<div class="mini-section hist-pad-16-20-12">'
     + '<div class="hist-mini-h"><span>⚡</span> Lifetime Performance</div>'
     + '<div class="hist-mini-stats">'
     +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + stats.trips + '</div><div class="hist-stat-l">Trips</div></div>'

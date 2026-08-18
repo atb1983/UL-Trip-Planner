@@ -75,6 +75,15 @@
   }
 
   function _openApiKeys() {
+    // User request: "Add API key" lands the user directly on the relevant
+    // API-key configuration right panel (Preferences → API Keys → provider
+    // form). The shared DemoDataDialog module owns that deep-link; fall back
+    // to the legacy modal path when the module isn't loaded.
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      window.DemoDataDialog.openApiKeyConfig('openweather');
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
         window.globalOpenPreferencesModal('apikeys');

@@ -61,7 +61,7 @@
       setBind(slotEl, 'at-insp-last-adventure-badge', '--');
       return;
     }
-    var name = trip.activity || trip.name || trip.locationName || 'Past trip';
+    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Past trip';
     var location = trip.locationName || '';
     var ts = trip.completedAt || trip.endTs || trip.startTs || trip.date || trip.timestamp;
     var dateStr = '';

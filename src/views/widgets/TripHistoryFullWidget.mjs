@@ -173,7 +173,7 @@ function mountTripHistoryFull(slotEl, props) {
     var cardsHtml = '<div class="th-full-grid">';
     for (var j = 0; j < sorted.length; j++) {
       var t = sorted[j];
-      var tn = t.name || t.activity || t.locationName || 'Trip ' + (j + 1);
+      var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
       var loc = t.locationName || t.location || t.region || '';
       var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || '';
       var ts = t.completedAt || t.endTs || t.startTs || t.date;

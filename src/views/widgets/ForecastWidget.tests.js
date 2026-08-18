@@ -160,6 +160,7 @@ function buildSandbox(options) {
       mountPanel(id, props) { calls.push({ type: 'panel', id, props }); },
     },
     globalOpenPreferencesModal(section) { calls.push({ type: 'preferences', section }); },
+    DemoDataDialog: options.demoDataDialog || null,
     addEventListener() {},
     console,
   };
@@ -205,7 +206,9 @@ async function runTests() {
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.getAttribute('data-forecast-demo') === 'location', 'marks the missing-location demo state');
     t.assert(slot._innerHTML.includes('fc-demo-notice'), 'renders demo explanation');
-    t.assert(slot._innerHTML.includes('Demo data'), 'shows demo badge');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Demo data', 'shows the demo badge');
+    t.assert(slot.querySelector('[data-bind="fc-demo-notice"]').hidden === false, 'location notice is visible');
+    t.assert(slot.querySelector('[data-bind="fc-demo-text"]').textContent === 'Set a home location to unlock your local forecast.', 'location notice explains the next step');
     t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '22°', 'renders deterministic demo values');
     const target = { closest() { return null; } };
     slot.dispatchClick(target);
@@ -219,17 +222,25 @@ async function runTests() {
       calls,
       keyAvailable: false,
       storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+      demoDataDialog: {
+        open: function (opts) { calls.push({ type: 'demo-dialog', opts: opts }); },
+        openApiKeyConfig: function (key) { calls.push({ type: 'apikey-config', key: key }); },
+      },
     });
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.getAttribute('data-forecast-demo') === 'api-key', 'marks the missing-key demo state');
-    t.assert(slot.querySelector('[data-bind="fc-demo-text"]').textContent === 'Add an OpenWeather API key to unlock live forecasts.', 'explains the missing key');
-    const action = slot.querySelector('[data-bind="fc-demo-action"]');
-    t.assert(action.textContent === 'Add API key', 'renders an API-key setup action');
-    slot.dispatchClick(action);
-    t.assert(calls.some((call) => call.type === 'toast' && call.message.includes('OpenWeather')), 'tap explains the API-key requirement');
-    t.assert(calls.some((call) => call.type === 'preferences' && call.section === 'apikeys'), 'tap opens Preferences API keys');
+    const badge = slot.querySelector('[data-bind="fc-meta"]');
+    t.assert(badge.textContent === 'Demo data', 'badge reads Demo data when the weather key is missing');
+    t.assert(badge.getAttribute('role') === 'button', 'badge is the demo entry point (role=button)');
+    t.assert(badge.getAttribute('tabindex') === '0', 'badge is keyboard-reachable');
+    t.assert(slot.querySelector('[data-bind="fc-demo-notice"]').hidden === true,
+      'no inline demo banner for the API-key state');
+    slot.dispatchClick(badge);
+    t.assert(calls.some((call) => call.type === 'demo-dialog' && call.opts && call.opts.providerKey === 'openweather'),
+      'badge tap opens the shared demo dialog focused on OpenWeather');
+    t.assert(!calls.some((call) => call.type === 'preferences'), 'no legacy preferences modal (dialog owns the deep link)');
   });
 
   await tester.group('configured key keeps live rendering path', (t) => {
@@ -250,7 +261,7 @@ async function runTests() {
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
-    t.assert(slot._innerHTML.includes('Datos de demo'), 'Spanish demo label is rendered');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Datos de demo', 'Spanish demo label is rendered');
     t.assert(slot.querySelector('[data-bind="fc-demo-action"]').textContent === 'Definir ubicación', 'Spanish setup action is rendered');
   });
 

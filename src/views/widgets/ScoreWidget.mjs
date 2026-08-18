@@ -107,6 +107,15 @@
   }
 
   function _openApiKeys() {
+    // User request: "Add API key" lands the user directly on the relevant
+    // API-key configuration right panel (Preferences → API Keys → provider
+    // form). The shared DemoDataDialog module owns that deep-link; fall back
+    // to the legacy modal path when the module isn't loaded.
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      window.DemoDataDialog.openApiKeyConfig('openweather');
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
         window.globalOpenPreferencesModal('apikeys');
@@ -119,45 +128,35 @@
     } catch (_) {}
   }
 
-  // Friendly demo-data dialog, opened from the "Demo data" badge tap.
+  // Friendly demo-data dialog, opened from the "Demo data" badge tap. The
+  // visual dialog + API-key deep link live in the shared DemoDataDialog
+  // module (src/components/DemoDataDialog.mjs, loaded before this widget in
+  // index-shell.html) so every demo-aware widget shows the same surface.
+  // ScoreWidget stays thin: it only decides WHEN to show the demo state and
+  // passes the score-specific copy keys.
   function _openDemoDialog() {
-    try {
-      if (typeof window === 'undefined') return;
-      if (typeof window.globalShowSharedModal !== 'function') {
-        // No shared-modal runtime → jump straight to the API-key config.
-        _openApiKeys();
-        return;
-      }
-      var overlay = window.globalShowSharedModal({
-        id: 'smc-score-demo',
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      window.DemoDataDialog.open({
+        providerKey: 'openweather',
         icon: '🎯',
-        title: _t('widget.score.demo.dialog.title', 'Demo score'),
-        bodyHtml:
-          '<div style="display:flex;flex-direction:column;gap:12px;">' +
-            '<p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--text-secondary,#94a3b8);">' + _t('widget.score.demo.dialog.body', 'This Trip Score is a preview, not a live rating. It\u2019s estimated from your trip\u2019s intensity because a weather API key isn\u2019t connected yet. Add your free OpenWeather key to score real conditions at your destination.') + '</p>' +
-            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
-              '<button type="button" data-score-demo-action="apikeys" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.45);background:rgba(6,182,212,0.16);color:#22d3ee;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;">' + _t('widget.score.demo.action.apiKey', 'Add API key') + '</button>' +
-              '<button type="button" data-score-demo-action="dismiss" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">' + _t('widget.score.demo.dialog.dismiss', 'Got it') + '</button>' +
-            '</div>' +
-          '</div>'
+        accent: '#06b6d4',
+        accent2: '#0e7490',
+        accentSoft: 'rgba(6,182,212,0.14)',
+        accentBorder: 'rgba(6,182,212,0.4)',
+        titleKey: 'widget.score.demo.dialog.title',
+        titleFallback: 'Demo score',
+        bodyKey: 'widget.score.demo.dialog.body',
+        bodyFallback: 'This Trip Score is a preview, not a live rating. It\u2019s estimated from your trip\u2019s intensity because a weather API key isn\u2019t connected yet. Add your free OpenWeather key to score real conditions at your destination.',
+        actionKey: 'widget.score.demo.action.apiKey',
+        actionFallback: 'Add API key',
+        dismissKey: 'widget.score.demo.dialog.dismiss',
+        dismissFallback: 'Got it'
       });
-      if (!overlay || typeof overlay.querySelector !== 'function') return;
-      var apiBtn = overlay.querySelector('[data-score-demo-action="apikeys"]');
-      if (apiBtn && typeof apiBtn.addEventListener === 'function') {
-        apiBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          if (typeof window.globalCloseTopmostModal === 'function') window.globalCloseTopmostModal();
-          setTimeout(function () { _openApiKeys(); }, 60);
-        });
-      }
-      var gotItBtn = overlay.querySelector('[data-score-demo-action="dismiss"]');
-      if (gotItBtn && typeof gotItBtn.addEventListener === 'function') {
-        gotItBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          if (typeof window.globalCloseTopmostModal === 'function') window.globalCloseTopmostModal();
-        });
-      }
-    } catch (_) {}
+      return;
+    }
+    // Legacy fallback: no shared module → jump straight to the API-key config.
+    _openApiKeys();
   }
 
   function mountScoreWidget(slotEl, props) {
