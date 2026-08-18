@@ -2389,6 +2389,13 @@ function atHydrateStepper(canvas) {
     // active treatment).
     { key: 'summary', afford: 'Trip summary (click to view)', confirmed: state === 'complete', state: state === 'complete' ? 'Completed \u2713' : 'Final', cls: state === 'complete' ? 'done' : 'locked' }
   ];
+  // User request: the step numbers are DYNAMIC — when the Journal step is
+  // hidden (journal plugin off) the roadmap reads 1…4 instead of 1…5, so
+  // the labels never show a gap (summary becomes 4, not 5).
+  var stepVisibleKeys = journalOn
+    ? ['weather', 'gear', 'start', 'trail', 'summary']
+    : ['weather', 'gear', 'start', 'summary'];
+  var stepNames = { weather: 'Conditions', gear: 'Gear Pack', start: 'Start Trip', trail: 'Journal', summary: 'Summary' };
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
@@ -2399,6 +2406,13 @@ function atHydrateStepper(canvas) {
       if (s.key === 'trail' && !journalOn) {
         rm.style.display = 'none';
         continue;
+      }
+      // Dynamic numbering (user request): rewrite the pill label with its
+      // position among the VISIBLE steps (e.g. 4. Summary with journal off).
+      var slEl = rm.querySelector('.ha-sl');
+      if (slEl && typeof slEl.textContent !== 'undefined') {
+        var visIdx = stepVisibleKeys.indexOf(s.key);
+        if (visIdx !== -1) slEl.textContent = (visIdx + 1) + '. ' + (stepNames[s.key] || '');
       }
       if (s.afford) {
         if (rm.setAttribute) rm.setAttribute('title', s.afford);
@@ -2773,6 +2787,11 @@ function atHydrateDeployBtn(canvas) {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var gearDone = !!(cs && cs.packedComplete);
+  // User request: with the Journal plugin disabled the trip has FOUR
+  // roadmap steps (no journal) — step hints say "Step N of 4" and the
+  // live state goes straight to FINISH TRIP (never LOG MY TRIP).
+  var journalOn = atIsPluginEnabled('journal');
+  var stepTotal = journalOn ? 5 : 4;
   var incompleteSteps = atDeployWarningReasons();
   // Advisory count (high/med) — drives the weather CTA + footer warn button.
   var totalWarn = 0;
@@ -2873,8 +2892,10 @@ function atHydrateDeployBtn(canvas) {
   // step. Same replace-the-button pattern as the weather/gear confirm CTAs.
   // After LOG MY TRIP (tdTrailLaunched) the trail step is done: the log CTA
   // hides and the FINISH TRIP CTA takes its place under the Journal chip.
-  var showLogCta = state === 'active' && !tdTrailLaunched;
-  var showFinishCta = state === 'active' && tdTrailLaunched;
+  // User request: with the Journal plugin disabled there is no journal to
+  // log — the live state shows FINISH TRIP & VIEW SUMMARY directly.
+  var showLogCta = journalOn && state === 'active' && !tdTrailLaunched;
+  var showFinishCta = state === 'active' && (journalOn ? tdTrailLaunched : true);
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   var gearCta = canvas.querySelector('#at-confirm-gear-cta');
   var logCta = canvas.querySelector('#at-log-trip-cta');
@@ -2959,10 +2980,16 @@ function atHydrateDeployBtn(canvas) {
     hintIco = '🏆';
     hintText = 'Expedition Complete! Full report generated and saved to History.';
   } else if (state === 'active') {
-    if (tdTrailLaunched) {
-      hintText = 'Step 5 of 5: Trail logged. Tap to finalize expedition and generate mission debrief.';
+    if (journalOn) {
+      if (tdTrailLaunched) {
+        hintText = 'Step 5 of 5: Trail logged. Tap to finalize expedition and generate mission debrief.';
+      } else {
+        hintText = 'Step 4 of 5: On trail! Tap to log daily notes, photo moments, and trail conditions.';
+      }
     } else {
-      hintText = 'Step 4 of 5: On trail! Tap to log daily notes, photo moments, and trail conditions.';
+      // Journal plugin off: no journaling phase — the live trip's last
+      // step is the finish (summary) itself.
+      hintText = 'Step 4 of 4: On trail! Tap to finish the expedition and view the summary.';
     }
   } else if (!wxConfirmed) {
     if (totalWarn > 0) {
@@ -2973,12 +3000,12 @@ function atHydrateDeployBtn(canvas) {
       var wxWarnC = atWeatherWarningCounts();
       hintText = wxWarnC.high + ' HIGH \u00b7 ' + wxWarnC.med + ' MED advisories detected \u2014 review before confirming.';
     } else {
-      hintText = 'Step 1 of 5: Review alpine conditions & hazards before confirming weather.';
+      hintText = 'Step 1 of ' + stepTotal + ': Review alpine conditions & hazards before confirming weather.';
     }
   } else if (!gearDone) {
-    hintText = 'Step 2 of 5: All 28 items packed. Confirm pack checklist.';
+    hintText = 'Step 2 of ' + stepTotal + ': All 28 items packed. Confirm pack checklist.';
   } else {
-    hintText = 'Step 3 of 5: Weather & gear locked! Tap to deploy live GPS tracking.';
+    hintText = 'Step 3 of ' + stepTotal + ': Weather & gear locked! Tap to deploy live GPS tracking.';
   }
   atSetBind(canvas, 'at-footer-hint', hintText);
   atSetBind(canvas, 'at-footer-hint-ico', hintIco);
@@ -4363,9 +4390,12 @@ function globalActiveTripOnModeChange(mode) {
   try { atWireOverviewToggles(canvas); } catch (_) {}
   // Set inspector content so it's ready when user clicks to open, but
   // don't auto-open — user opens panels from sidebar or roadmap buttons.
+  // hideFullscreen (user request — TODO): the AT right panel IS the full
+  // widget set, so the sheet-head ⛶ Full screen toggle is redundant; the
+  // InspectorSlot hides it for this content (restored on next mountPanel).
   if (window.globalRightInspector) {
     try {
-      window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE);
+      window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE, { hideFullscreen: true });
     } catch (e) {}
   }
   // Mount Full widgets (journal + inspector panels)

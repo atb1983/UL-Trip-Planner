@@ -60,7 +60,8 @@ export class InspectorSlot {
    * @param {string | Node} htmlStringOrElement
    * @returns {boolean} — false if the container is missing
    */
-  setContent(htmlStringOrElement) {
+  setContent(htmlStringOrElement, opts) {
+    opts = opts || {};
     const c = this.container;
     if (!c) return false;
     const body = c.querySelector('.rail-sheet-body');
@@ -86,6 +87,18 @@ export class InspectorSlot {
           `InspectorSlot.setContent: expected string or Node, got ${typeof htmlStringOrElement}`
         );
       }
+    }
+    // Opt-in (user request — Active Trip right panel): hide the sheet-head
+    // ⛶ Full screen toggle when the content IS the full widget set (it
+    // already fills the sheet, so fullscreen is redundant — same rationale
+    // as the map panel's mountPanel exception). mountPanel's own per-panel
+    // rules (map / back-button) re-apply on the next panel mount, so a
+    // later dashboard open restores the toggle automatically.
+    if (opts.hideFullscreen) {
+      try {
+        const fullToggle = c.querySelector('[data-sheet-fullscreen]');
+        if (fullToggle) fullToggle.hidden = true;
+      } catch (_) { /* best-effort — chrome may be absent in tests */ }
     }
     return true;
   }

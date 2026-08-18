@@ -1216,6 +1216,42 @@
     return html;
   }
 
+  /**
+   * Canonical trip display name — identical resolution to buildTripDetailHtml
+   * so the trip timeline widget and the detail panel never disagree on title.
+   */
+  function tripDisplayName(trip) {
+    if (!trip || typeof trip !== 'object') return 'Trip';
+    return trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+  }
+
+  /**
+   * Canonical trip stat summary — the exact same values/labels as the
+   * buildTripDetailHtml stat cards (Distance / Elevation Gain / Duration /
+   * Base Weight). Shared so the timeline widget's inline item details match
+   * the full trip-detail panel 1:1. Returns an array of formatted strings.
+   */
+  function tripStatSummary(trip) {
+    if (!trip || typeof trip !== 'object') return [];
+    var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
+    var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
+    var hrs = _tripDetailNum(trip, ['durationHrs', 'hours']);
+    if (hrs === null) {
+      var days = _tripDetailNum(trip, ['durationDays']);
+      if (days !== null) hrs = days * 24;
+    }
+    var bw = _tripDetailNum(trip, ['baseWeight', 'packWeight']);
+    if (bw === null && trip.missionParams && typeof trip.missionParams === 'object') {
+      bw = _tripDetailNum(trip.missionParams, ['baseWeight', 'packWeight']);
+    }
+    var parts = [];
+    if (km !== null) parts.push(Math.round(km).toLocaleString() + ' km');
+    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + ' m');
+    if (hrs !== null) parts.push(Math.round(hrs) + ' hrs');
+    if (bw !== null) parts.push(bw.toFixed(1) + ' kg');
+    return parts;
+  }
+
   /** Build a short shareable text summary of the trip. */
   function _tripDetailShareText(trip) {
     var bits = [];
@@ -1333,6 +1369,8 @@
     // ── Shared trip-detail view (HistoryPanel + LastAdventureWidget) ──
     buildTripDetailHtml: buildTripDetailHtml,
     openTripDetail: openTripDetail,
+    tripDisplayName: tripDisplayName,
+    tripStatSummary: tripStatSummary,
   };
 })();
 </script>

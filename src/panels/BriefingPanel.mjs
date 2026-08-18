@@ -338,6 +338,10 @@ function _brBuildOverview(draft) {
   var mapOn = _isPluginEnabled('map');
   var weatherOn = _isPluginEnabled('weather');
   var celestialOn = _isPluginEnabled('celestial');
+  // User request (TODO): the Quick Risks section is the Trip Insights &
+  // Warnings surface — with that plugin disabled the section is hidden
+  // entirely (same gate the Insights widget uses).
+  var insightsOn = _isPluginEnabled('insights');
 
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
@@ -362,8 +366,12 @@ function _brBuildOverview(draft) {
       + '</div>'
     : '';
 
+  // User request (TODO): the Forecast action opens the FULL Forecast
+  // version in the modal right panel (globalOpenWidgetFullPanel resolves
+  // to the ForecastFull registry variant), falling back to the weather
+  // panel when the full-panel helper is absent.
   var startConditionsHtml = weatherOn
-    ? '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
+    ? '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Forecast\');else if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
       +   '<div class="br-card-head">'
       +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
       +     '<span class="br-card-action">Forecast →</span>'
@@ -426,23 +434,29 @@ function _brBuildOverview(draft) {
     // 4) Lunar & Celestial
     + lunarCardHtml
 
-    // 5) Quick Risks
-    + '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
-    +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
-    +     '<span class="br-card-action">View details →</span>'
-    +   '</div>'
-    +   '<div class="br-risks-list">'
-    +     (risks.length > 0
-        ? risks.map(function (r) {
-            return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
-              + '<span>' + r.icon + ' ' + r.label + '</span>'
-              + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
-              + '</div>';
-          }).join('')
-        : '<div class="br-risk-item" style="color:var(--text-secondary);background:rgba(255,255,255,0.02)"><span>ℹ️ No advisories for this trip</span></div>')
-    +   '</div>'
-    + '</div>'
+    // 5) Quick Risks — the Trip Insights & Warnings surface. Hidden when
+    // the insights plugin is disabled (user request). Its tap opens the
+    // FULL Insights & Warnings version in the modal right panel (same
+    // globalOpenWidgetFullPanel contract), falling back to the insights
+    // panel when the helper is absent.
+    + (insightsOn
+      ? '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Insights\');else if(window.globalShowPanel)window.globalShowPanel(\'insights\')">'
+        +   '<div class="br-card-head">'
+        +     '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
+        +     '<span class="br-card-action">View details →</span>'
+        +   '</div>'
+        +   '<div class="br-risks-list">'
+        +     (risks.length > 0
+          ? risks.map(function (r) {
+              return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
+                + '<span>' + r.icon + ' ' + r.label + '</span>'
+                + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
+                + '</div>';
+            }).join('')
+          : '<div class="br-risk-item" style="color:var(--text-secondary);background:rgba(255,255,255,0.02)"><span>ℹ️ No advisories for this trip</span></div>')
+        +   '</div>'
+        + '</div>'
+      : '')
 
     + confirmBtnHtml
 

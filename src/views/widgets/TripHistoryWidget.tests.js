@@ -93,11 +93,16 @@ function mkSlot() {
   const slot = mkSlot();
   const trips = [
     { name: 'Alpine Traverse', activity: 'hike', locationName: 'Alpine Traverse', distance: 12, elevation: 900, completedAt: Date.now() - 86400000 },
-    { name: 'Coastal Run', activity: 'run', locationName: 'Coastal Run', distance: 8, completedAt: Date.now() - 5 * 86400000 },
+    { name: 'Coastal Run', activity: 'run', locationName: 'Big Sur Coast', distance: 8, elevationGain: 300, durationHrs: 2, baseWeight: 3.4, completedAt: Date.now() - 5 * 86400000 },
   ];
   s.window.mountTripHistoryWidget(slot, { items: trips });
   assert.ok(slot.innerHTML.includes('Alpine Traverse'), 'renders trip name');
   assert.ok(slot.innerHTML.includes('Coastal Run'), 'renders second trip');
+  // location must appear separately (not override the trip name)
+  assert.ok(slot.innerHTML.includes('Big Sur Coast'), 'shows location separately from name');
+  // inline stats must match the trip-detail panel (distance, elevation, duration, base weight)
+  assert.ok(slot.innerHTML.includes('3.4 kg'), 'shows base weight like the detail panel');
+  assert.ok(slot.innerHTML.includes('2 hrs'), 'shows duration like the detail panel');
   assert.ok(!slot.innerHTML.includes('View full trip history'), 'footer button removed');
   assert.ok(!slot.innerHTML.includes('tripHistory.viewAll'), 'footer i18n hook removed');
 

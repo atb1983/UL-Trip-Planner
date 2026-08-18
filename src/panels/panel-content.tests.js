@@ -6565,6 +6565,44 @@ async function runTests() {
     }
   });
 
+  // ─── BriefingPanel: Forecast / Quick Risks open the full right-panel ──
+  // versions (TODO), and Quick Risks hides when the insights plugin is off.
+  await tester.group('BriefingPanel: Forecast + Quick Risks open full panels; insights gating', (t) => {
+    const makeWin = (lsState) => {
+      const store = Object.assign({}, lsState || {});
+      return {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        globalOpenWidgetFullPanel: function (name) {
+          this._fullCalls = this._fullCalls || []; this._fullCalls.push(name);
+        },
+        globalShowPanel: function (name) {
+          this._showCalls = this._showCalls || []; this._showCalls.push(name);
+        },
+        __tdDemoMode: false,
+      };
+    };
+    // Enabled: Quick Risks renders and both cards deep-link to the FULL
+    // widget versions in the modal right panel.
+    const win = loadPanel('BriefingPanel.mjs', makeWin({}), ['NotificationsConfigPanel.mjs']);
+    const html = win.BriefingPanel.getContent();
+    t.assert(html.indexOf('br-card--risks') !== -1,
+      'Quick Risks section renders when the insights plugin is enabled');
+    t.assert(html.indexOf("globalOpenWidgetFullPanel('Insights')") !== -1,
+      'Quick Risks tap opens the FULL Insights & Warnings version (modal right panel)');
+    t.assert(html.indexOf("globalOpenWidgetFullPanel('Forecast')") !== -1,
+      'Forecast action opens the FULL Forecast version (modal right panel)');
+    // Disabled (plugin_insights=false → _isPluginEnabled('insights') false):
+    // the Quick Risks section is omitted entirely.
+    const winOff = loadPanel('BriefingPanel.mjs', makeWin({ plugin_insights: 'false' }), ['NotificationsConfigPanel.mjs']);
+    const htmlOff = winOff.BriefingPanel.getContent();
+    t.assert(htmlOff.indexOf('br-card--risks') === -1,
+      'Quick Risks section hidden when the insights plugin is disabled');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

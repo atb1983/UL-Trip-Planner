@@ -1,3 +1,28 @@
-- import dialog (CSV or Pack wizard) can you do a reskin or redo a bit? . we need a X button at the top right corner instead of the cancel button.  we need a link to pack wizard but first we show a dialog (interactive) that takes us to packwizard and that you need to click on the export csv button or something. ) with some screenshots (use palce holders real picture files for now and I will replace them). 
+- [x] active trip's modal right panel. hide the full screen button
+      (InspectorSlot.setContent hideFullscreen opt-in; AT view passes it — the full
+      widget set already fills the sheet, so ⛶ is redundant; restored on next mountPanel)
 
-- we have teh recommendation detector or the delete already in your closet option , this is cool but show those before we show the import summary . we have there a confirm button. maybe there is the best place to show those optios . like APPLY recomnedations.  and or delete previous data.
+- [x] active trip -> trip score widget when tapping on it it doesn't show the right modal right panel
+      (ScoreWidget card tap → globalOpenWidgetFullPanel('Score') → ScoreFull in the right
+      inspector; the old .at-card click wiring never matched the template — dead code)
+
+- [x] Briefing -> the forecast button should show the modal right panel forecast's widget's full version
+      (BriefingPanel Start Conditions card → globalOpenWidgetFullPanel('Forecast'), fallback weather panel)
+
+- [x] Briefing -> quick risks button should show the modal right panel trip insight & warnings widget's full version
+      (BriefingPanel Quick Risks card → globalOpenWidgetFullPanel('Insights'), fallback insights panel)
+
+- [x] Briefing -> if Trip Insights & Warnings plugin is disabled do not show the quick risks section
+      (BriefingPanel hides the br-card--risks card when _isPluginEnabled('insights') is false)
+
+- [x] gear pack widget is not shown on the focus section.
+      (WidgetCatalogue GearPack meta no longer carries pluginId 'gearManager' — the mount
+      gate was clearing the slot; the gear step/right panel are always reachable, so the
+      focus-grid widget must mount for every user)
+
+- [x] hero score ring shows the same score as the trip score widget — one source of truth.
+      (canonical atComputeTripScore in ActiveTripView; hero ring, Score widget, full panel,
+      journal + summary all read it; dead WPS tier removed)
+
+- [x] hr-svg vertically centered with ha-telemetry-capsule
+      (ha-top-grid 3-column layout: capsule spans grid-row 1/3, align-items center)

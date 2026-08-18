@@ -46,6 +46,10 @@
     + '.fc-day-high{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.fc-day-low{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1}'
+    // User request: the card shows WHERE the forecast is for + when it was
+    // last refreshed (location · updated at), right under the day cards.
+    + '.fc-meta-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(255,255,255,0.07);font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.3;}'
+    + '.fc-meta-line b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{font-size:20px;line-height:1}'
@@ -55,6 +59,7 @@
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .fc-hero{display:none!important}'
     + '[data-widget-state="mini"] .fc-trend-wrap{display:none!important}'
+    + '[data-widget-state="mini"] .fc-meta-line{display:none!important}'
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
@@ -293,7 +298,13 @@
       '<div class="fc-demo-copy"><span class="fc-demo-text" data-bind="fc-demo-text"></span></div>' +
       '<button type="button" class="fc-demo-action" data-bind="fc-demo-action"></button>' +
     '</div>';
-    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>';
+    // Location + updated-at line (user request) — hydrated by _renderData
+    // with the home-location name and the refresh time.
+    var metaLine = '<div class="fc-meta-line" data-bind="fc-meta-line">' +
+      '<span>📍 <b data-bind="fc-meta-loc">--</b></span>' +
+      '<span>Updated <b data-bind="fc-meta-time">--</b></span>' +
+    '</div>';
+    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>' + metaLine;
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
@@ -313,6 +324,21 @@
     }
 
     var days = weather.days.slice(0, 5);
+
+    // Location + updated-at (user request): the forecast is for the home
+    // location, refreshed at render time.
+    var locName = '--';
+    try {
+      var locMeta = getHomeLocation();
+      if (locMeta && locMeta.name) locName = locMeta.name;
+    } catch (_) {}
+    try {
+      var now = new Date();
+      var updH = String(now.getHours()).padStart(2, '0');
+      var updM = String(now.getMinutes()).padStart(2, '0');
+      setText('fc-meta-loc', locName);
+      setText('fc-meta-time', updH + ':' + updM);
+    } catch (_) {}
 
     // Mini-preview
     if (days.length > 0) {

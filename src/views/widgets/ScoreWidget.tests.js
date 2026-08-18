@@ -52,12 +52,24 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ScoreWidget.mjs'), 'utf8')
 const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
+  const slotListeners = {};
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
     _nodesByFp: {},
+    _slotListeners: slotListeners,
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodesByFp = {}; },
+    addEventListener: function (type, fn) { (slotListeners[type] = slotListeners[type] || []).push(fn); },
+    removeEventListener: function (type, fn) {
+      if (!slotListeners[type]) return;
+      slotListeners[type] = slotListeners[type].filter(function (f) { return f !== fn; });
+    },
+    _dispatchClick: function (ev) {
+      ev = ev || { target: null };
+      if (!slotListeners.click) return;
+      slotListeners.click.slice().forEach(function (fn) { fn(ev); });
+    },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -70,6 +82,11 @@ function buildMockSlot() {
         const id = idMatch[1];
         if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
         return this._mkNode('#' + id);
+      }
+      const classMatch = /^\.([\w-]+)$/.exec(selector);
+      if (classMatch) {
+        if (this._innerHTML.indexOf('class="' + classMatch[1]) === -1 && this._innerHTML.indexOf(classMatch[1] + ' ') === -1) return null;
+        return this._mkNode('.' + classMatch[1]);
       }
       return null;
     },
@@ -119,6 +136,8 @@ function buildSandbox(opts) {
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
     globalCloseTopmostModal: opts.globalCloseTopmostModal,
+    globalOpenWidgetFullPanel: opts.globalOpenWidgetFullPanel || function() {},
+    globalShowPanel: opts.globalShowPanel || function() {},
   };
   const sb = {
     console: console,
@@ -280,6 +299,35 @@ async function runTests() {
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
       'live weather keeps the grade badge (not Demo data)');
+  });
+
+  await tester.group('card tap opens the full version in the right inspector', (t) => {
+    // User request (TODO): tapping the Score card must open the FULL Score
+    // version in the modal right panel — globalOpenWidgetFullPanel('Score')
+    // (ScoreFull registry variant), NOT the old dead .at-card query.
+    const calls = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      atComputeTripScore: function () { return { score: 77, deductions: [] }; },
+      globalOpenWidgetFullPanel: function (name) { calls.push(name); }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    // Card-background tap → full panel.
+    slot._dispatchClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1 && calls[0] === 'Score',
+      'card tap opens the full panel via globalOpenWidgetFullPanel("Score")');
+    // Interactive control tap → ignored (⋯ trigger / buttons own their tap).
+    slot._dispatchClick({ target: { closest: function () { return { tagName: 'BUTTON' }; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1,
+      'interactive control tap does NOT open the full panel');
+    // Unmount removes the handler.
+    sb.sandbox.window.unmountScoreWidget(slot);
+    slot._dispatchClick({ target: { closest: function () { return null; } }, stopPropagation: function () {} });
+    t.assert(calls.length === 1,
+      'unmount removes the tap handler');
   });
 
   await tester.group('unmount clears the slot', (t) => {
