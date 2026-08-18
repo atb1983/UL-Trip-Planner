@@ -1851,44 +1851,47 @@
   }
 
   // ── Demo / API-key badge (canonical demo strategy) ──────────────────
-  // When the weather plugin has no validated API key, the forecast pills +
-  // advisory are DEMO data, not the user's live conditions. Render the
-  // SAME canonical badge the other widgets use — PluginKeyAvailability's
-  // 🎭 DEMO `.plugin-demo-badge` (class + label read from the helper's own
-  // exposed constants, so there's one source of truth for the badge
-  // vocabulary) — pinned top-right of the widget header, routing to
-  // Preferences → API Keys on click. Guarded (PKA exists? computeStatus
-  // exists? demo === true?) so early boot / test contexts render nothing.
+  // When the weather plugin is disabled or has no validated API key,
+  // surface the Limited data badge.
   function _weatherDemoBadge() {
     var isDemo = false;
     var badgeClass = 'plugin-demo-badge';
-    var badgeLabel = 'DEMO';
-    var badgeIcon = '&#127917;'; // 🎭 — the canonical PluginKeyAvailability demo icon
+    var badgeLabel = 'Limited data';
+    var badgeIcon = '&#9888;&#65039;'; // ⚠️
     var badgeKey = '';
     var onClickAttr = '';
+    var weatherEnabled = _isPluginEnabled('weather');
+    var isApiKeyMissing = false;
+
     try {
       var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
       if (PKA && typeof PKA.computeStatus === 'function') {
         var st = PKA.computeStatus('weather');
-        isDemo = !!(st && st.demo === true);
-        badgeKey = (st && st.keyName) ? String(st.keyName) : '';
+        if (st && (st.available === false || st.demo === true)) {
+          isApiKeyMissing = true;
+          isDemo = true;
+          badgeKey = (st && st.keyName) ? String(st.keyName) : '';
+        }
       }
-      // Canonical vocabulary straight from the helper (falls back to the
-      // literals above only when the helper exposes no constants).
       if (PKA && PKA.DEMO_BADGE_CLASS) badgeClass = String(PKA.DEMO_BADGE_CLASS);
-      if (PKA && PKA.DEMO_BADGE_LABEL) badgeLabel = String(PKA.DEMO_BADGE_LABEL);
-    } catch (_) { /* helper or DTO unavailable — treat as not demo */ }
+    } catch (_) { /* helper or DTO unavailable */ }
+
+    if (!weatherEnabled) {
+      isDemo = true;
+    }
     if (!isDemo) return '';
 
     try {
-      // Clicking the badge opens the right inspector's API-keys sub-panel
-      // DIRECTLY, focused on the OpenWeather card (the key this badge says
-      // is missing) — the same flow as the topbar weather pill
-      // (globalOpenWeatherApiKeyConfig). Fall back to the shared
-      // PluginKeyAvailability handler when the shell chrome global isn't
-      // loaded yet (early boot / tests).
-      if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      if (!weatherEnabled) {
+        if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+          onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'plugins\');"';
+        } else if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalRightInspector.mountPanel(\'preferences\', { section: \'sec-plugins\' });"';
+        }
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
         onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
       } else {
         var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
         if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
@@ -1897,34 +1900,47 @@
       }
     } catch (_) {}
 
+    var title = !weatherEnabled
+      ? 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.'
+      : 'Weather API key required for live data — showing limited demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+
     return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
-      ' title="API key required for live data — showing demo data instead. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.">' +
+      ' title="' + title + '">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">' + badgeIcon + '</span> ' + badgeLabel +
       '</span>';
   }
 
-  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual) {
+  function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual, isPluginDisabled, isApiKeyMissing) {
     if (!ctx) return '';
-    // V3 parity — Scenario B (gear_pack_concept_v3.html): when no live or
-    // draft weather is available, surface an amber "weather unavailable"
-    // banner instead of a misleading nominal-conditions copy.
-    if (!hasWeather) {
-      var demoNkAttr = '';
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-          demoNkAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-        } else {
-          var PKA3 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-          if (PKA3 && typeof PKA3.getBadgeClickHandler === 'function') {
-            demoNkAttr = ' onclick="' + String(PKA3.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
-          }
-        }
-      } catch (_) {}
-      return '<div class="gp-wx-ctx gp-wx-ctx--nw"' + demoNkAttr + '>' +
+    // When no live or draft weather is available / plugin disabled / key missing:
+    if (!hasWeather || isPluginDisabled || isApiKeyMissing) {
+      if (isPluginDisabled || !_isPluginEnabled('weather')) {
+        return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
+          '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
+          '<div class="gp-wx-txt"><strong>Weather plugin disabled</strong> &middot; Enable the Weather &amp; Forecast plugin to get live conditions, temperature alerts, and automated gear recommendations. ' +
+          '<span class="gp-txt-missing">Packing is restricted to Manual mode.</span>' +
+          '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
+            '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="enable-weather-plugin">&#128268; Enable Weather Plugin &rarr;</button>' +
+          '</div></div>' +
+          '</div>';
+      }
+      if (isApiKeyMissing) {
+        return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
+          '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
+          '<div class="gp-wx-txt"><strong>Weather API key missing</strong> &middot; An OpenWeather API key is required to activate live forecast data and automated gear recommendations. ' +
+          '<span class="gp-txt-missing">Packing is restricted to Manual mode.</span>' +
+          '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
+            '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="add-weather-key">&#128273; Configure API Key &rarr;</button>' +
+          '</div></div>' +
+          '</div>';
+      }
+      return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
         '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
-        '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; The Detailed Forecast plugin is disabled or your API key is missing. ' +
-        '<span class="gp-txt-missing">No auto-flags or weather-driven pins are applied.</span></div>' +
-        '<span class="gp-wx-demo-link" aria-hidden="true">&#128273; ADD API KEY &rarr;</span>' +
+        '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; Forecast data is currently unavailable for this trip. ' +
+        '<span class="gp-txt-missing">Automated recommendations are paused; packing is in Manual mode.</span>' +
+        '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
+          '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="open-weather-settings">&#127752; Weather Settings &rarr;</button>' +
+        '</div></div>' +
         '</div>';
     }
     var tempLow = ctx.tempLow;

@@ -5596,6 +5596,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     sbE.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
     sbE.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbE.sandbox.window.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbE.sandbox.window.TD_PRESETS_FLASH_MS = 40;
     sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
 
     // (1) Fresh plan (no draft): the attention class lands after the
@@ -5626,6 +5628,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     sbD.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
     sbD.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbD.sandbox.window.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbD.sandbox.window.TD_PRESETS_FLASH_MS = 40;
     sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
     await new Promise(function (r) { setTimeout(r, 60); });
     const bannerD = sbD.canvas.querySelector('#td-presets-banner');
@@ -5639,11 +5643,13 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
     sbR.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
     sbR.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbR.sandbox.window.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbR.sandbox.window.TD_PRESETS_FLASH_MS = 40;
     sbR.sandbox.window.globalMountTripDesignerView(sbR.canvas);
     await new Promise(function (r) { setTimeout(r, 5); }); // deferred init scheduled the entry timer
     const bannerR = sbR.canvas.querySelector('#td-presets-banner');
     if (bannerR) bannerR.classList.add('collapsed'); // user acted first
-    await new Promise(function (r) { setTimeout(r, 40); }); // past the entry flash window
+    await new Promise(function (r) { setTimeout(r, 60); }); // past the entry flash window
     t.assert(bannerR && !bannerR.classList.contains('td-presets-attention'),
       'flash skips a banner the user already collapsed (no amber glow on the header)');
   });

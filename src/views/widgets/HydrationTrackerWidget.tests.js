@@ -217,6 +217,33 @@ async function runTests() {
       'reduced-motion disables water and fuel animations');
   });
 
+  await tester.group('weather conditions scale hydration and fuel targets', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Warm weather (30°C) -> envMult 1.3 -> water increases from 3.0 L to 3.9 L
+    const slotWarm = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotWarm, { draft: { intensity: 'mod', activity: 'Walk', crew: 'Solo', tempC: 30 } });
+    t.assert(slotWarm._innerHTML.includes('Heat advisory · 30°C'), 'renders heat advisory label for 30°C');
+    t.assert(/data-bind="ht-amt">3\.9</.test(slotWarm._innerHTML), 'water target scaled up for 30°C (3.9 L)');
+
+    // Extreme heat (35°C) -> envMult 1.5
+    const slotHot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotHot, { draft: { intensity: 'mod', activity: 'Walk', crew: 'Solo', tempC: 35 } });
+    t.assert(slotHot._innerHTML.includes('Heat warning · 35°C'), 'renders heat warning label for 35°C');
+    t.assert(/data-bind="ht-amt">4\.5</.test(slotHot._innerHTML), 'water target scaled up for 35°C (4.5 L)');
+
+    // Weather service mock integration
+    const sbWx = buildSandbox({});
+    sbWx.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 32 } }; }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbWx.sandbox);
+    const slotWx = buildMockSlot();
+    sbWx.sandbox.window.mountHydrationTrackerWidget(slotWx, { draft: { origin: 'Sierra Nevada', intensity: 'mod', activity: 'Walk', crew: 'Solo' } });
+    t.assert(slotWx._innerHTML.includes('Heat advisory · 32°C'), 'resolves temperature from weather service and shows heat advisory');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

@@ -111,6 +111,22 @@ function atSetTrailLaunched(v) {
   } catch (_) {}
 }
 
+function atIsPluginEnabled(id) {
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalIsPluginEnabled === 'function') {
+        return !!window.globalIsPluginEnabled(id);
+      }
+      if (window.localStorage) {
+        var val = window.localStorage.getItem('plugin_' + id);
+        if (val === 'false') return false;
+        if (val === 'true') return true;
+      }
+    }
+  } catch (_) {}
+  return true;
+}
+
 // ── AT-2: Hero banner (Option A — compact, ~132px) ──────────────────
 // Three compact rows: identity+weather+score (Row 1), info pills (Row 2),
 // flat roadmap chips icon+label+badge (Row 3). No card body, no CTA buttons.
@@ -889,8 +905,12 @@ function atHydrateOverview(canvas, draft) {
   // Score: live weather-driven (AT-4 followup: WPS integration).
   var score = atComputeWeatherScore(draft);
   atSetBind(canvas, 'at-ov-score-value', score);
+  var wxPluginOn = atIsPluginEnabled('weather');
   var scoreRing = canvas.querySelector('#at-ov-score');
   if (scoreRing) {
+    if (scoreRing.style) {
+      scoreRing.style.display = wxPluginOn ? '' : 'none';
+    }
     var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
       // Canonical ring: fill + number + stroke color from the score. No
@@ -908,6 +928,14 @@ function atHydrateOverview(canvas, draft) {
       scoreRing.style.setProperty('--color', ringColor);
       scoreRing.setAttribute('aria-label', 'Mission score ' + score + ' of 100');
     }
+  }
+  var wxEl = canvas.querySelector('#at-hero-weather');
+  if (wxEl && wxEl.style) {
+    wxEl.style.display = wxPluginOn ? '' : 'none';
+  }
+  var sepEl = canvas.querySelector('.ha-telemetry-sep');
+  if (sepEl && sepEl.style) {
+    sepEl.style.display = wxPluginOn ? '' : 'none';
   }
   // Weather snapshot — read from the draft + intensity.
   var intensity = draft.intensity || 'mod';
@@ -1591,6 +1619,10 @@ function globalArrangeActiveTripWidgets() {
       if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
       var slot = byId[id];
       if (!slot.style) continue;
+      if (id === 'slot-hydration-at' && !atIsPluginEnabled('weather')) {
+        slot.style.display = 'none';
+        continue;
+      }
       if (vis[id] === false) slot.style.display = 'none';
       else if (vis[id] === true) slot.style.display = '';
     }
@@ -4514,14 +4546,20 @@ function atHydrateHeroWeather(canvas, draft) {
     }
   }
 
-  var wxPluginOn = true;
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
-      wxPluginOn = window.globalIsPluginEnabled('weather');
-    } else if (typeof window !== 'undefined' && window.localStorage) {
-      if (window.localStorage.getItem('plugin_weather') === 'false') wxPluginOn = false;
-    }
-  } catch (_) {}
+  var wxPluginOn = atIsPluginEnabled('weather');
+
+  var wxEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-weather') : null;
+  if (wxEl && wxEl.style) {
+    wxEl.style.display = wxPluginOn ? '' : 'none';
+  }
+  var sepEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.ha-telemetry-sep') : null;
+  if (sepEl && sepEl.style) {
+    sepEl.style.display = wxPluginOn ? '' : 'none';
+  }
+  var scoreEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-ov-score') : null;
+  if (scoreEl && scoreEl.style) {
+    scoreEl.style.display = wxPluginOn ? '' : 'none';
+  }
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp') : null;
   if (wxTempEl && wxTempEl.style) {
@@ -5968,6 +6006,8 @@ if (typeof window !== 'undefined') {
   window.globalUnmountActiveTripView = globalUnmountActiveTripView;
   window.globalActiveTripOnModeChange = globalActiveTripOnModeChange;
   window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
+  window.atHydrateOverview = atHydrateOverview;
+  window.atHydrateHeroWeather = atHydrateHeroWeather;
   window.atInit = atInit;
   window.atFormatDate = atFormatDate;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
@@ -6035,5 +6075,6 @@ if (typeof window !== 'undefined') {
   // window.atHydrateInspectorPanels removed — hydration moved to *FullWidget mount functions.
   // AT-35: Toast + quick-add exposure
   window.globalQuickAddNote = globalQuickAddNote;
+  window.atIsPluginEnabled = atIsPluginEnabled;
   atInit();
 }

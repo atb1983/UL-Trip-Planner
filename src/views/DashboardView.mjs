@@ -468,7 +468,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearManager',
   'slot-pack-weight': 'gearManager',
-  'slot-hydration': 'hydration',
+  'slot-hydration': 'weather',
   'slot-score': 'weather',
   'slot-elevation': null,
 };
@@ -496,7 +496,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'GearCloset': 'gearManager',
   'PackWeightSummary': 'gearManager',
   'ElevationProfile': 'map',
-  'HydrationTracker': 'hydration',
+  'HydrationTracker': 'weather',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.

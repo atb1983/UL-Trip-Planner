@@ -46,9 +46,8 @@ if (celestialPro.length < 3) {
 // Dashboard widgets must also be represented in the gallery catalogue;
 // otherwise they can render on the dashboard but cannot be configured.
 const requiredGalleryWidgets = [
-  // Hydration & Nutrition widget is owned by the dedicated `hydration`
-  // plugin (2026-08 split from nutrition — see docs/widget-plugin-architecture.md).
-  { id: 'slot-hydration', pluginId: 'hydration', label: 'Hydration & Nutrition' },
+  // Hydration & Nutrition widget is owned by the `weather` plugin.
+  { id: 'slot-hydration', pluginId: 'weather', label: 'Hydration & Nutrition' },
   { id: 'slot-saved-routes', pluginId: 'map', label: 'Routes' },
   { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
 ];
@@ -66,7 +65,7 @@ for (const widget of requiredGalleryWidgets) {
 // plugin (no standalone savedRoutes plugin label).
 present(widgetCatalogue, "id: 'slot-saved-routes'", 'Saved Routes gallery entry');
 present(widgetCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'Saved Routes owned by Map plugin');
-present(widgetCatalogue, "'nutrition': 'Nutrition & Hydration'", 'Nutrition plugin label');
+present(widgetCatalogue, "'weather': 'Weather'", 'Weather plugin label');
 // The canonical ESM metadata registry must carry the same Map ownership,
 // Pro gate, and compact-gallery priority as the legacy gallery catalogue.
 present(registryCatalogue, "WR.registerMeta('ElevationProfile'", 'canonical Elevation metadata');
