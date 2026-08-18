@@ -1357,6 +1357,52 @@
     .wbar-f.water { background: #38bdf8; }
     .wbar-f.worn { background: #f59e0b; }
 
+    .companion-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .companion-card-h {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .optimizer-swap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .optimizer-swap-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+    }
+
+    .scale-dual-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+    }
+
     /* Confirm CTA */
     .btn-confirm-gear-main {
       width: 100%;
@@ -3034,47 +3080,74 @@
             </div>
           </div>
 
-          <!-- 🍱 Consumables Math & Nutrition Info Card -->
-          <div class="calc-slider-group">
-            <div style="font-size:11px; font-weight:800; color:var(--purple); display:flex; align-items:center; gap:6px;">
-              <span>🍱</span> Consumables &amp; Hydration Target
+          <!-- Card 2: 🍱 Consumables Math & Nutrition Info -->
+          <div class="companion-card">
+            <div class="companion-card-h">
+              <span style="display:flex; align-items:center; gap:6px; color:var(--purple);">
+                <span>🍱</span> Consumables &amp; Hydration
+              </span>
+              <span class="card-badge purple" style="font-size:8.5px;">ESTIMATED</span>
             </div>
-            <div class="slider-row">
+            <div class="slider-row" style="font-size:11px;">
               <span>Ration: <strong id="cal-display">3,000 kcal / 680g</strong>/day</span>
-              <span class="mono" style="color:var(--purple);">3 Days = 2.04 kg</span>
+              <span class="mono" style="color:var(--purple); font-weight:700;">3 Days = 2.04 kg</span>
             </div>
-            <div class="slider-row">
+            <div class="slider-row" style="font-size:11px;">
               <span>Fuel: <strong>2 Hot Meals/day</strong></span>
-              <span class="mono" style="color:var(--purple);">100g Canister</span>
+              <span class="mono" style="color:var(--purple); font-weight:700;">100g Canister</span>
             </div>
-            <div class="slider-row">
+            <div class="slider-row" style="font-size:11px;">
               <span>Water: <strong id="slider-water-lbl">1.5 Liters (1.5 kg)</strong></span>
               <input type="range" min="0.5" max="4.0" step="0.5" value="1.5" class="slider-input" id="water-slider" />
             </div>
           </div>
 
-          <!-- ⚙️ Gear Weight Optimizer Card -->
-          <div class="weight-optimizer-strip" id="weightOptimizerStrip" style="margin-bottom:0;">
-            <div class="opt-content">
-              <span style="font-size:14px;">✨</span>
-              <div>
-                <div style="font-size:11px; font-weight:800; color:var(--text-primary);">Weight Optimizer Available</div>
-                <div style="font-size:10px; color:var(--text-secondary);">Swapping 2 items saves <strong style="color:var(--success);">-210g</strong>.</div>
+          <!-- Card 3: ✨ Gear Weight Optimizer -->
+          <div class="companion-card" id="weightOptimizerCard">
+            <div class="companion-card-h">
+              <span style="display:flex; align-items:center; gap:6px; color:var(--success);">
+                <span>✨</span> Gear Weight Optimizer
+              </span>
+              <span class="card-badge green" style="font-size:8.5px;">-210g POTENTIAL</span>
+            </div>
+            <div class="optimizer-swap-list">
+              <div class="optimizer-swap-item">
+                <span>🌧️ Rain Shell &rarr; Windshirt</span>
+                <span class="mono" style="color:var(--success); font-weight:700;">-130g</span>
+              </div>
+              <div class="optimizer-swap-item">
+                <span>🍲 Ti Pot &rarr; DCF Mug</span>
+                <span class="mono" style="color:var(--success); font-weight:700;">-59g</span>
               </div>
             </div>
-            <button type="button" class="opt-action-btn" id="btn-review-swaps">Review Swaps (-210g)</button>
+            <button type="button" class="opt-action-btn" id="btn-review-swaps" style="width:100%; text-align:center; padding:6px; margin-top:2px;">
+              Review Swaps Matrix (-210g)
+            </button>
           </div>
 
-          <!-- ⚖️ Pre-Trail Luggage Scale Check Card -->
-          <div class="scale-check-box">
-            <div>
-              <div style="font-size:11px; font-weight:800; color:#fff;">⚖️ Pre-Trail Luggage Scale Check</div>
-              <div style="font-size:9.5px; color:var(--text-muted);">Real hanging scale pack weight</div>
+          <!-- Card 4: ⚖️ Pre-Trail Luggage Scale Check -->
+          <div class="companion-card">
+            <div class="companion-card-h">
+              <span style="display:flex; align-items:center; gap:6px; color:#fff;">
+                <span>⚖️</span> Luggage Scale Check
+              </span>
+              <span class="card-badge green" style="font-size:8.5px;">-50g Δ ✓</span>
             </div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <input type="text" class="scale-input" value="7.65" id="scale-input" />
-              <span style="font-size:11px; font-weight:700; color:var(--text-secondary);">kg</span>
-              <span class="card-badge green" style="font-size:9px;">-50g Δ ✓</span>
+            <div style="font-size:10px; color:var(--text-secondary); line-height:1.4;">
+              Cross-check digital calculated TPW against real hanging luggage scale.
+            </div>
+            <div class="scale-dual-grid">
+              <div>
+                <div style="font-size:9.5px; color:var(--text-muted); text-transform:uppercase;">Calculated TPW</div>
+                <div style="font-family:var(--font-mono); font-size:13px; font-weight:800; color:var(--text-primary); margin-top:2px;" id="scale-calc-tpw">7.70 kg</div>
+              </div>
+              <div>
+                <div style="font-size:9.5px; color:var(--text-muted); text-transform:uppercase;">Hanging Scale</div>
+                <div style="display:flex; align-items:center; gap:4px; margin-top:2px;">
+                  <input type="text" class="scale-input" value="7.65" id="scale-input" style="width:55px; padding:2px 4px; font-size:12px;" />
+                  <span style="font-size:10.5px; font-weight:700; color:var(--text-secondary);">kg</span>
+                </div>
+              </div>
             </div>
           </div>
         `;
