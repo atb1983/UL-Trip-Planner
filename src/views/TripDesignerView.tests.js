@@ -5601,10 +5601,19 @@ async function runTests() {
     sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
 
     // (1) Fresh plan (no draft): the attention class lands after the
-    //     expand-settle delay...
-    await new Promise(function (r) { setTimeout(r, 30); });
+    //     expand-settle delay. Poll rather than fixed-sleep: the flash
+    //     window is only 10→50ms and a loaded event loop can delay the
+    //     entry timer past a hardcoded wait (flaky under `npm test`).
     const bannerE = sbE.canvas.querySelector('#td-presets-banner');
-    t.assert(bannerE && bannerE.classList.contains('td-presets-attention'),
+    const flashSawAttention = await new Promise(function (resolve) {
+      const t0 = Date.now();
+      (function pollFlash() {
+        if (bannerE && bannerE.classList.contains('td-presets-attention')) return resolve(true);
+        if (Date.now() - t0 > 500) return resolve(false);
+        setTimeout(pollFlash, 5);
+      })();
+    });
+    t.assert(bannerE && flashSawAttention,
       'fresh plan flashes the Quick Presets banner on entry (attention class)');
     // ...and self-clears once the flash window elapses.
     await new Promise(function (r) { setTimeout(r, 60); });

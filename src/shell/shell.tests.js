@@ -1795,8 +1795,10 @@ async function runTests() {
 
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/ChromeMounts.mjs'), 'utf8');
     const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome/Topbar.html'), 'utf8');
-    t.assert(chromeSrc.includes("localStorage.getItem('plugin_geolocation') !== 'false'"),
-      'location badge visibility follows the geolocation plugin flag');
+    t.assert(chromeSrc.includes("_setTopbarLocationVisibility(locEl, true)"),
+      'location badge is always shown — it is the home-base entry point, independent of the geolocation plugin');
+    t.assert(!chromeSrc.includes("plugin_geolocation"),
+      'location badge visibility no longer depends on the geolocation plugin flag');
     t.assert(chromeSrc.includes("locationBadge.hidden = true")
       && chromeSrc.includes("locationBadge.setAttribute('aria-hidden', 'true')")
       && chromeSrc.includes("locationBadge.setAttribute('tabindex', '-1')"),
@@ -3146,6 +3148,45 @@ async function runTests() {
     t.assert(i.activePanelId === null, 'activePanelId cleared despite unmount error');
   });
 
+  await tester.group('InspectorSlot: set-location panel always mounts (home-base entry point)', (t) => {
+    // User request: the topbar location badge must open the right panel even
+    // when the IP Geolocation extension is disabled — the picker degrades
+    // gracefully (reverse-lookup off + Enable deep-link) instead of a dead-
+    // ended warning toast. Other plugin-owned panels keep the gate.
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const toasts = [];
+    const sb = buildSandbox({
+      document: buildMockDocument(containers),
+      window: {
+        globalGetPluginForPanel: function (panelId) {
+          if (panelId === 'set-location') return { id: 'geolocation', label: 'IP Geolocation' };
+          if (panelId === 'some-other') return { id: 'weather', label: 'Weather' };
+          return null;
+        },
+        globalIsPluginEnabled: function () { return false; },
+        globalShowToast: function (msg) { toasts.push(msg); },
+      },
+    });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+    const setLocPanel = { mount: function (el) { el._innerHTML = 'set-location-panel'; }, unmount: function () {} };
+    i.registerPanel('set-location', setLocPanel);
+    const r = i.mountPanel('set-location');
+    t.assert(r === true, 'set-location mounts even with its owning plugin disabled');
+    t.assert(containers['shell-inspector']._innerHTML === 'set-location-panel',
+      'set-location panel content rendered');
+    t.assert(toasts.length === 0, 'no unavailable-extension warning toast for set-location');
+
+    // The gate still applies to other plugin-owned panels.
+    const gatedPanel = { mount: function (el) { el._innerHTML = 'gated'; }, unmount: function () {} };
+    i.registerPanel('some-other', gatedPanel);
+    const gated = i.mountPanel('some-other');
+    t.assert(gated === false, 'a regular plugin-owned panel still fails closed when disabled');
+    t.assert(toasts.length === 1 && toasts[0].indexOf('extension is disabled') !== -1,
+      'disabled plugin-owned panel still shows the unavailable warning');
+  });
+
   // ─── 26b. InspectorSlot: openSubPanel / closeSubPanel (nested overlay) ──
   // openSubPanel mounts a registered panel as a stacked overlay OVER the
   // current inspector sheet (so a full panel + a right config panel coexist),
@@ -3276,6 +3317,15 @@ async function runTests() {
 
     // unknown panel returns null (no throw)
     t.assert(i.openSubPanel('does-not-exist') === null, 'openSubPanel returns null for unknown panelId');
+
+    // User request: the Theme config sub-panel head must read "Theme", not
+    // the prettified "Color tint" (matches the Preferences tile label).
+    i.registerPanel('color-tint', { mount: function (el) { el.innerHTML = ''; }, unmount: function () {} });
+    const themeOverlay = i.openSubPanel('color-tint', { icon: '🎨' });
+    t.assert(themeOverlay !== null, 'openSubPanel opens the color-tint panel');
+    t.assert(themeOverlay.innerHTML.indexOf('>Theme<') !== -1 && themeOverlay.innerHTML.indexOf('Color tint') === -1,
+      "color-tint sub-panel head reads 'Theme' (not 'Color tint')");
+    i.closeSubPanel();
 
     // missing container returns null
     const iOrphan = new InspectorSlot('nope');

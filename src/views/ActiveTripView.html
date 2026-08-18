@@ -4865,9 +4865,16 @@
     color: var(--text-secondary, #94a3b8);
     padding-left: 6px;
     margin: 0;
+    text-align: left;
+  }
+  /* User request: the trip-state capsule sits next to the canvas title.
+     The group takes the flexible slot; the badge follows the title text. */
+  .at-canvas-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     flex: 1;
     min-width: 0;
-    text-align: left;
   }
   /* ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
      Same muted treatment as the Trip Designer's td-qa-btn-back so the head
@@ -4944,12 +4951,34 @@
     opacity: 0.95;
   }
 
-  /* ── Row 1: Icon + Title + Weather + Chips + Score + Menu ─────── */
+  /* ── Top block: Row 1 + chips in a 3-column grid (user request) so the
+     telemetry capsule spans BOTH rows and stays vertically centered
+     against the combined row-1 + chips block instead of row 1 alone.
+     Col 1 = rows, col 2 = capsule (grid-row 1/3), col 3 = score + menu. */
+  .ha-top-grid {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
   .ha-row1 {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 8px;
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  /* Right-end cluster (score ring + ⋯ menu) — grid col 3, row 1, so it
+     stays top-aligned next to the capsule that now spans rows 1-2. */
+  .ha-row1-end {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    grid-column: 3;
+    grid-row: 1;
   }
   /* Mockup v2 icon box (.hh-icon-box): 46px cyan→emerald tile with glow. */
   .ha-icon {
@@ -4970,11 +4999,6 @@
     gap: 3px;
     min-width: 0;
   }
-  .ha-meta-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   /* Mockup v2 title (.hh-title): larger 20px display headline; the trip
      name hydrates mixed-case, so text-transform matches the mockup's
      all-caps "SIERRA HIGH ROUTE · 4-DAY EXPEDITION" look. */
@@ -4993,18 +5017,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Mockup v2 meta line ("Sierra Nevada · 54.2 km"): muted sub-note next
-     to the state capsule. Hidden until the draft provides an origin. */
-  .ha-meta-sub {
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ha-meta-sub[hidden] { display: none; }
   .ha-spacer { flex: 1; min-width: 6px; }
 
   /* Mockup v2 telemetry capsule (.telemetry-capsule): pill chrome for
@@ -5013,6 +5025,8 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    grid-column: 2;
+    grid-row: 1 / 3;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
@@ -5126,14 +5140,14 @@
      Sized down from the 88px designer default so it sits inside the hero
      row-1 next to the weather block; the score-driven stroke color is set
      inline by atHydrateOverview (HeroRing.sync). */
-  .ha-row1 .hr-ring {
+  .ha-row1-end .hr-ring {
     --hr-size: 62px;
     align-self: center;
   }
   /* User request: the mission score disc gets a crisp circular border so
      the score reads as a framed coin at hero size (scoped to the AT ring —
      the shared .hr-* rules in _hero-ring.css stay untouched). */
-  .ha-row1 .hr-ring .hr-num::before {
+  .ha-row1-end .hr-ring .hr-num::before {
     border: 1px solid rgba(255, 255, 255, 0.18);
   }
 
@@ -5142,8 +5156,10 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 10px;
     flex-wrap: wrap;
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
   }
   @media (max-width: 640px) {
     .ha-row2 {
@@ -5187,7 +5203,14 @@
   .ha-roadmap {
     display: flex;
     align-items: stretch;
-    gap: 8px;
+    /* The chips' former bottom margin moved here (the capsule now spans
+       the chips row in .ha-top-grid, so the 10px separates the chips from
+       the stepper deck below). */
+    margin-top: 10px;
+    /* Wider gap so the step pills breathe and the separator chevrons
+       (see .ha-step + .ha-step::before) sit in clear air instead of
+       crowding the pill edges (user request). */
+    gap: 16px;
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px;
@@ -5214,14 +5237,18 @@
     user-select: none;
   }
   .ha-step + .ha-step::before {
-    content: '→';
+    /* CSS-drawn chevron (rotated square with top/right border) instead of
+       the text glyph — crisp at any size, no font fallback, reads as a
+       forward step separator (user request). Centered in the 16px gap. */
+    content: '';
     position: absolute;
-    left: -7px;
+    left: -13px;
     top: 50%;
-    transform: translateY(-50%);
-    font-size: 11px;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.25);
+    width: 6px;
+    height: 6px;
+    border-top: 1.5px solid rgba(255, 255, 255, 0.38);
+    border-right: 1.5px solid rgba(255, 255, 255, 0.38);
+    transform: translateY(-50%) rotate(45deg);
     pointer-events: none;
     z-index: 1;
   }
@@ -5942,8 +5969,22 @@
     /* The rich weather block is wide — let row 1 wrap instead of
        overflowing on narrower canvases. */
     .ha-row1 { flex-wrap: wrap; }
+    /* Collapse the top grid back to a wrap row on narrower canvases: the
+       capsule + score + menu flow inline after the title (like the old
+       row-1 wrap), and the chips take their own full line below. */
+    .ha-top-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .ha-row1 { flex: 1 1 200px; min-width: 0; }
+    .ha-row2 { flex: 1 1 100%; }
     .ha-row2 { gap: 4px; }
-    .ha-roadmap { flex-wrap: wrap; gap: 4px; }
+    /* Wrapped rows: drop the between-pill chevrons (a separator at the
+       start of a wrapped row would dangle) and keep a small gap. */
+    .ha-roadmap { flex-wrap: wrap; gap: 8px; }
+    .ha-roadmap .ha-step + .ha-step::before { display: none; }
     .ha-step { min-width: 80px; flex: 1 1 auto; }
     /* Narrow footer: stack the hint above the CTA, let the morphing CTA
        take the full row width (mockup footer still reads hint-left/CTA on

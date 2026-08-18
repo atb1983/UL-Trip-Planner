@@ -165,16 +165,6 @@ function _hasGearClosetItems() {
 }
 
 /**
- * The topbar location badge is owned by the IP Geolocation plugin. Keep this
- * check separate from `plugin_locations`: that flag controls saved-location
- * surfaces, while this badge is the entry point for geolocation/home-base
- * services.
- */
-function _isGeolocationPluginEnabled() {
-  try { return localStorage.getItem('plugin_geolocation') !== 'false'; } catch (_) { return true; }
-}
-
-/**
  * The topbar notification badge belongs to the Notifications plugin. Keep
  * the state check at the shell boundary so every caller (mount, preference
  * toggle, and cross-tab update) applies the same visual + accessibility
@@ -1221,10 +1211,10 @@ function globalMountTopbar(container) {
     // "Set home base" call-to-action when no location is configured.
       const locEl = container.querySelector('#topbar-location');
       if (locEl) {
-        // Location badge is shown only while its owning geolocation plugin
-        // is enabled. The content is still refreshed while hidden so
-        // re-enabling the plugin reveals current data immediately.
-        _setTopbarLocationVisibility(locEl, _isGeolocationPluginEnabled());
+        // Location badge is always shown — it is the home-base entry point
+        // (opens the set-location panel) and is independent of the IP
+        // Geolocation plugin, which only powers auto-detection.
+        _setTopbarLocationVisibility(locEl, true);
         locEl.style.display = '';
         const span = locEl.querySelector('span:last-child');
         let loc = '';
@@ -2241,43 +2231,6 @@ function globalMountKeyboardShortcuts() {
   // Same-tab: poll every 2s (cache prevents unnecessary DOM writes).
   _refreshWeatherChipVisibility();
   setInterval(_refreshWeatherChipVisibility, 2000);
-})();
-
-// ── Location badge visibility (geolocation plugin toggle) ───────────────
-// Keep the topbar location entry point synchronized with the geolocation
-// plugin in both the current tab and other tabs. Same-tab changes are
-// observed by the lightweight cache/poll pattern used by weather above;
-// cross-tab changes use the native storage event.
-(function globalMountGeolocationPluginObserver() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  var _cachedGeolocationOn = null;
-  var _initializedGeolocation = false;
-
-  function _refreshLocationBadgeVisibility() {
-    try {
-      var geolocationOn = _isGeolocationPluginEnabled();
-      var locationBadge = document.getElementById('topbar-location');
-      if (!locationBadge) return;
-      if (!_initializedGeolocation) {
-        _cachedGeolocationOn = geolocationOn;
-        _initializedGeolocation = true;
-        _setTopbarLocationVisibility(locationBadge, geolocationOn);
-        return;
-      }
-      if (geolocationOn === _cachedGeolocationOn) return;
-      _cachedGeolocationOn = geolocationOn;
-      _setTopbarLocationVisibility(locationBadge, geolocationOn);
-    } catch (_) { /* best-effort */ }
-  }
-
-  try {
-    window.addEventListener('storage', function (e) {
-      if (e.key === 'plugin_geolocation') _refreshLocationBadgeVisibility();
-    });
-  } catch (_) { /* best-effort */ }
-
-  _refreshLocationBadgeVisibility();
-  setInterval(_refreshLocationBadgeVisibility, 2000);
 })();
 
 // ── Notification bell visibility (plugin toggle) ───────────────────────

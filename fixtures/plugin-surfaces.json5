@@ -92,12 +92,17 @@
       widget: [
         { slot: 'slot-support',   span: 1, tint: 'amber',  label: 'Support',         focus: [] },
         { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['active'] },
+        // User request: the Insights widget belongs to the base (system)
+        // plugin — always on, never gated behind the toggleable insights
+        // extension card.
+        { slot: 'slot-insights', span: 2, tint: 'cyan', label: 'Trip Insights', focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
         { panel: 'debrief',  atRef: 'AT-29', dataPanelName: 'debrief' },
         { panel: 'score',    atRef: 'AT-24', dataPanelName: 'score' },
         { panel: 'today',    atRef: 'AT-26', dataPanelName: 'today' },
+        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
       ],
       designer: [
         { slot: '.td-inspector', label: 'Trip Designer context summary' },
@@ -177,7 +182,8 @@
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
-        { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: [] },
+        // User request: Trip Score is an Active-Trip widget (slot-score-at),
+        // not a dashboard slot — no surface here.
         { slot: 'slot-hydration',  span: 1, tint: 'blue',   label: 'Hydration & Nutrition', focus: [] },
       ],
       active: [
@@ -517,12 +523,10 @@
       sidebar: [
         { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
       ],
-      widget: [
-        { slot: 'slot-insights', span: 2, tint: 'cyan', label: 'Trip Insights', focus: ['active'] },
-      ],
-      active: [
-        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
-      ],
+      // The widget + active surfaces moved to the system plugin (base,
+      // always on); this card keeps its rail tab + notifications.
+      widget: [],
+      active: [],
       designer: [],
       inspector: [],
       badge: [],

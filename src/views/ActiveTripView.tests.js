@@ -693,7 +693,7 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'every step color keeps a distinct active wash (brighter than the 12% base)');
   // Mission score — canonical circular HeroRing (user request): the SAME
   // SVG ring as the Trip Designer hero, sized down for the AT hero row-1.
-  tester.assert(/\.ha-row1 \.hr-ring \{[\s\S]*?--hr-size: 62px;/.test(cssSrc),
+  tester.assert(/\.ha-row1-end \.hr-ring \{[\s\S]*?--hr-size: 62px;/.test(cssSrc),
     'AT mission ring is the canonical .hr-ring sized to 62px for the hero row');
   // The canonical .hr-* rules (circle + number + uppercase label) live in
   // the shared _hero-ring.css partial, rebuilt into Styles.html.
@@ -728,13 +728,26 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // User request: the score disc carries a crisp circular border (scoped to
   // the AT ring — the shared _hero-ring.css rules are untouched).
   const cssSrc2 = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assert(/\.ha-row1 \.hr-ring \.hr-num::before \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, 0\.18\);/.test(cssSrc2),
+  tester.assert(/\.ha-row1-end \.hr-ring \.hr-num::before \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, 0\.18\);/.test(cssSrc2),
     'mission score disc has the circular border');
   tester.assert(/aria-label="Mission score /.test(mjsSrc),
     'score ring aria-label says Mission score');
+  // User request: the telemetry capsule spans BOTH hero rows (row-1 +
+  // chips) in the .ha-top-grid 3-column layout, so it stays vertically
+  // centered against the combined block rather than row 1 alone. The
+  // score + ⋯ menu cluster stays top-right via .ha-row1-end (col 3).
+  tester.assert(/\.ha-top-grid \{[\s\S]*?grid-template-columns: 1fr auto auto;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \{[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc),
+    'hero top is a 3-col grid where the telemetry capsule spans rows 1-2');
+  tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 3;/.test(cssSrc)
+    && /\.ha-row1 \{[\s\S]*?grid-column: 1;/.test(cssSrc)
+    && /\.ha-row2 \{[\s\S]*?grid-column: 1;/.test(cssSrc),
+    'row 1 + chips stay in col 1 and the score/menu cluster sits in col 3');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
+  tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-top-grid \{[\s\S]*?display: flex;/.test(cssSrc),
+    'hero top grid collapses to a wrap row at the ≤1080 breakpoint');
   // User request: clicking the mission-score ring scrolls to the Trip Score
   // widget and flashes it. The ring is promoted to a keyboard-accessible
   // button (role + tabindex + Enter/Space), and the flash targets the
@@ -1102,6 +1115,14 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   // returns to the Trip Designer with the deployed draft restored.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ← Trip Designer breadcrumb badge');
+  // User request: the trip-state capsule (Planning & Prep / Live on Trail)
+  // sits next to the canvas title — same canvas-head row, not the hero
+  // title stack — and the hero no longer carries the meta sub-note.
+  const titleIdx = ct.indexOf('at-canvas-title');
+  const badgeIdx = ct.indexOf('at-hero-state-badge');
+  tester.assert(titleIdx !== -1 && badgeIdx !== -1 && badgeIdx > titleIdx,
+    'state badge renders after the canvas title in the canvas head');
+  tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');
@@ -1296,6 +1317,22 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   sandbox.window.globalActiveTripOnModeChange('deployed');
   tester.assert(mountCalls.length > 0 || profileCalls.length > 0, 'WidgetRegistry mount invoked on deploy');
   tester.assert(profileCalls.some(function (n) { return n === 'at-pre-deploy'; }), 'pre-deploy profile mounted by default');
+  // User request: the conditions step (pre-deploy) must render the
+  // Hydration widget under Everything Else — the profile must include it
+  // or mountProfile clears the slot before the step layout can show it.
+  const preDeployProfiles = [];
+  const profileSandboxWindow = makeDefaultSandboxWindow();
+  profileSandboxWindow.WidgetRegistry = {
+    mountSlots: function () {},
+    mountProfile: function () {},
+    setProfile: function (name, list) { if (name === 'at-pre-deploy') preDeployProfiles.push(list.slice()); },
+  };
+  profileSandboxWindow.globalRightInspector = { isOpen: false, open: function () {}, close: function () {}, setContent: function () {} };
+  profileSandboxWindow.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  runOrchestratorInSandbox(profileSandboxWindow);
+  profileSandboxWindow.globalActiveTripOnModeChange('deployed');
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('Hydration') !== -1,
+    'at-pre-deploy profile includes Hydration (mounts on the conditions step)');
 });
 
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
@@ -3483,7 +3520,8 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
 
 // ─── Group 33-C: atApplyStepWidgetLayout (step-aware Focus/Everything-Else) ─
 // At the GEAR step (pre-deploy, weather confirmed, gear not packed) the
-// Focus grid shows ONLY GearPack; Insights/Score/Pitch are demoted under
+// Focus grid shows GearPack + Hydration (user request: water capacity is
+// important while packing); Insights/Score/Pitch are demoted under
 // "Everything Else". Every other step restores them to their canonical
 // Focus positions. Slot ELEMENTS are re-parented between the ov grids.
 
@@ -3566,14 +3604,17 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   }
 
   // GEAR STEP: weather confirmed, gear not packed → demote the three.
+  // User request: the Hydration widget joins GearPack in the gear-step
+  // Focus area (water capacity is important while packing).
   setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const gearFocusIds = focusGrid._children.map(function (s) { return s.id; });
   tester.assert(gearFocusIds.indexOf('slot-insights-at') === -1
     && gearFocusIds.indexOf('slot-score-at') === -1
     && gearFocusIds.indexOf('slot-pitch-at') === -1
-    && gearFocusIds.indexOf('slot-gearpack-at') !== -1,
-    'gear step: Insights/Score/Pitch leave Focus, GearPack stays');
+    && gearFocusIds.indexOf('slot-gearpack-at') !== -1
+    && gearFocusIds.indexOf('slot-hydration-at') !== -1,
+    'gear step: Insights/Score/Pitch leave Focus, GearPack + Hydration stay');
   tester.assert(secGrid._children.some(function (s) { return s.id === 'slot-insights-at'; })
     && secGrid._children.some(function (s) { return s.id === 'slot-score-at'; })
     && secGrid._children.some(function (s) { return s.id === 'slot-pitch-at'; }),
@@ -3728,18 +3769,27 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   var wf = focusIds();
   tester.assert(wf.indexOf('slot-weather-at') !== -1 && wf.indexOf('slot-insights-at') !== -1 && wf.indexOf('slot-score-at') !== -1,
     'weather step: Weather, Insights, Score in Focus');
+  // User request: the Trip Insights widget lives in the Focus section on
+  // the conditions step, while the Hydration widget sits under Everything
+  // Else (water capacity matters, but it is not the step's primary surface).
+  tester.assert(wf.indexOf('slot-insights-at') !== -1,
+    'conditions step: Trip Insights stays in Focus');
+  tester.assert(secIds().indexOf('slot-hydration-at') !== -1,
+    'conditions step: Hydration widget under Everything Else');
   tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1
     && wf.indexOf('slot-today-at') === -1,
     'weather step: gear/pitch/today demoted to Everything Else');
   tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
 
-  // GEAR step: only GearPack in Focus; weather-focused restored to secondary.
+  // GEAR step: GearPack + Hydration in Focus; weather-focused restored to
+  // secondary. (User request: hydration is important on the gear step.)
   clickStep('gear');
   tester.assert(shownPanels[shownPanels.length - 1] === 'gear-checklist',
     'gear click opens the Gear Pack right panel (weight + category + legend)');
   var gf = focusIds();
-  tester.assert(gf.indexOf('slot-gearpack-at') !== -1 && gf.length === 1,
-    'gear step: ONLY GearPack stays in Focus');
+  tester.assert(gf.indexOf('slot-gearpack-at') !== -1 && gf.indexOf('slot-hydration-at') !== -1
+    && gf.length === 2,
+    'gear step: GearPack + Hydration stay in Focus');
   tester.assert(secIds().indexOf('slot-weather-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1,
     'gear step: weather/insights demoted back to secondary');
 
@@ -3803,8 +3853,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(sandbox.tdStepFocusOverride === null || sandbox.window.tdStepFocusOverride === null,
     'globalConfirmWeather clears the session step override');
   var wf2 = focusIds();
-  tester.assert(wf2.indexOf('slot-gearpack-at') !== -1 && wf2.indexOf('slot-weather-at') === -1,
-    'after weather confirm: GearPack back in Focus, weather demoted (canonical gear step)');
+  tester.assert(wf2.indexOf('slot-gearpack-at') !== -1 && wf2.indexOf('slot-hydration-at') !== -1
+    && wf2.indexOf('slot-weather-at') === -1,
+    'after weather confirm: GearPack + Hydration back in Focus, weather demoted (canonical gear step)');
   // User request: confirming weather advances to the gear step, so the
   // step chrome must follow — gear-checklist right panel opened AND the
   // matching shell-rail tab selected (same as a chip click on the step).
@@ -4532,7 +4583,9 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
     'btn-step-action hover lifts like the mockup');
   // The LOG MY TRIP CTA is PURPLE (mockup purple state), and the FINISH
   // TRIP CTA is emerald — no stale under-step grid-column overrides remain.
-  tester.assert(!/grid-column: [0-9];/.test(cssSrc),
+  // (Scoped to the stepper/footer rules: the hero top now legitimately
+  // uses grid-column in .ha-top-grid / .ha-row1 / .ha-row1-end.)
+  tester.assert(!/\.(ha-step|ha-roadmap|hero-footer)[^{]*\{[^}]*grid-column/.test(cssSrc),
     'no under-step grid-column overrides remain (footer is flex, not a grid)');
   // User request: the Trail & Depart chip inherits the GREEN done treatment
   // (the old blue #3b82f6 override was removed).

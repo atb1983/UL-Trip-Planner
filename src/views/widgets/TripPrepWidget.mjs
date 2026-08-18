@@ -84,7 +84,7 @@
         '<div class="tp-bar"><i data-bind="tp-progress-fill"></i></div>' +
         '<div class="tp-pct-row">' +
           '<span class="num" data-bind="tp-progress-pct">—</span>' +
-          '<span class="base">Base: —</span>' +
+          '<span class="base" data-bind="tp-base">Base: —</span>' +
         '</div>' +
       '</div>' +
       '<div class="tp-grid">' +
@@ -153,11 +153,46 @@
     try {
       var raw = window.localStorage.getItem('td_gear_checklist');
       if (!raw) return { packed: 0, total: 0 };
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return { packed: 0, total: 0 };
-      var packed = arr.filter(function (i) { return i && i.packed; }).length;
-      return { packed: packed, total: arr.length };
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return { packed: 0, total: 0 };
+      var packed = 0;
+      if (Array.isArray(data)) {
+        // Legacy shapes: array of {packed: bool} rows (full list) or array
+        // of item-name strings (the packed list itself).
+        for (var i = 0; i < data.length; i++) {
+          var entry = data[i];
+          if (!entry) continue;
+          if (typeof entry === 'object') { if (entry.packed) packed++; }
+          else { packed++; }
+        }
+        return { packed: packed, total: data.length };
+      }
+      // Canonical shape: { name: true/false } map (ActiveTripView +
+      // GearPackCore write this form; a raw object is NOT an empty
+      // checklist — it is the live packed state).
+      var keys = Object.keys(data);
+      for (var k = 0; k < keys.length; k++) {
+        if (data[keys[k]]) packed++;
+      }
+      return { packed: packed, total: keys.length };
     } catch (_) { return { packed: 0, total: 0 }; }
+  }
+
+  function readHomeBaseName() {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    try {
+      var name = window.localStorage.getItem('user_location_name');
+      if (name && String(name).trim()) return String(name).trim();
+    } catch (_) { /* fall through to legacy */ }
+    try {
+      var raw = window.localStorage.getItem('td_home_location');
+      if (raw) {
+        var loc = JSON.parse(raw);
+        var n = (loc && (loc.city || loc.name)) || '';
+        if (String(n).trim()) return String(n).trim();
+      }
+    } catch (_) { /* best-effort */ }
+    return '';
   }
 
   function daysUntil(iso) {
@@ -178,6 +213,38 @@
     if (!slot || value == null) return;
     var els = slot.querySelectorAll('[data-bind="' + key + '"]');
     for (var i = 0; i < els.length; i++) els[i].textContent = String(value);
+  }
+
+  // Open the full Trip Prep panel (TripPrepFull) when the card is tapped.
+  // Slot-level listener mirrors ForecastWidget's demo wiring; interactive
+  // targets (buttons/links) never bubble to it. Idempotent per slot;
+  // unmount removes the stored handlers.
+  function _wireFullClick(slotEl) {
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    if (slotEl.__tpFullWired) return;
+    slotEl.__tpFullWired = true;
+    var openFull = function () {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { window.globalOpenWidgetFullPanel('TripPrep'); } catch (_) {}
+      }
+    };
+    var onClick = function (ev) {
+      var target = ev && ev.target;
+      var interactive = target && target.closest
+        ? target.closest('button, a, input, select, textarea, [role="button"]')
+        : null;
+      if (interactive) return;
+      openFull();
+    };
+    var onKey = function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      if (ev.preventDefault) ev.preventDefault();
+      openFull();
+    };
+    slotEl.__tpFullClick = onClick;
+    slotEl.__tpFullKey = onKey;
+    slotEl.addEventListener('click', onClick);
+    slotEl.addEventListener('keydown', onKey);
   }
 
   function mountTripPrepWidget(slotEl, props) {
@@ -204,6 +271,8 @@
 
     var isIdle = !draft;
 
+    _wireFullClick(slotEl);
+
     if (isIdle) {
       slotEl.innerHTML = applyI18n(IDLE_TEMPLATE, locale);
       setBind(slotEl, 'tp-departs', '—');
@@ -215,7 +284,7 @@
 
     slotEl.innerHTML = applyI18n(ACTIVE_TEMPLATE, locale);
 
-    // Packing progress (real).
+    // Packing progress (real) — canonical {name:true} + legacy array shapes.
     var gc = readGearChecklist();
     var pct = gc.total > 0 ? Math.round(gc.packed / gc.total * 100) : 0;
     var fillEl = slotEl.querySelector('[data-bind="tp-progress-fill"]');
@@ -226,6 +295,11 @@
     var tripName = draft ? (draft.destination ? (draft.origin ? draft.origin + ' → ' + draft.destination : draft.destination) : (draft.origin || draft.activity || 'Active Trip')) : 'Active Trip';
     setBind(slotEl, 'tp-day', 'Day 1');
     setBind(slotEl, 'tp-active-name', tripName);
+
+    // Base row — home base name (canonical user_location_name, legacy
+    // td_home_location fallback). Was a static "Base: —" placeholder.
+    var baseName = readHomeBaseName();
+    setBind(slotEl, 'tp-base', baseName ? ('Base: ' + baseName) : 'Base: —');
 
     // Departs countdown.
     var departs = '—';
@@ -260,7 +334,20 @@
   }
 
   function unmountTripPrepWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      if (slotEl.__tpFullWired) {
+        try {
+          if (typeof slotEl.removeEventListener === 'function') {
+            slotEl.removeEventListener('click', slotEl.__tpFullClick);
+            slotEl.removeEventListener('keydown', slotEl.__tpFullKey);
+          }
+        } catch (_) { /* best-effort */ }
+        slotEl.__tpFullWired = false;
+        slotEl.__tpFullClick = null;
+        slotEl.__tpFullKey = null;
+      }
+      slotEl.innerHTML = '';
+    }
   }
 
   if (typeof window !== 'undefined') {

@@ -151,7 +151,7 @@
         actionKey: 'widget.score.demo.action.apiKey',
         actionFallback: 'Add API key',
         dismissKey: 'widget.score.demo.dialog.dismiss',
-        dismissFallback: 'Got it'
+        dismissFallback: 'Maybe later'
       });
       return;
     }

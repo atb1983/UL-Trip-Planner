@@ -510,6 +510,61 @@ function _jfBuildGearTab(trip, mp) {
   return html;
 }
 
+// ── Trip-history delete + PDF export (user request) ────────────────────
+// Stable identity for a history entry across the two localStorage stores
+// (mission_history_logs + trip_dialed_pastLogs_cache) so Delete removes
+// the exact trip. Prefers the Mongo _id/id when present (also used for a
+// best-effort server-side deleteById), else falls back to title+timestamp.
+function _jfTripSignature(t) {
+  if (!t || typeof t !== 'object') return '';
+  var id = t._id || t.id;
+  if (id) return 'id:' + String(id);
+  var ts = t.completedAt || t.endTs || t.timestamp || t.startTs || t.date || '';
+  return 'trip:' + String(t.title || t.name || t.locationName || '') + ':' + String(ts);
+}
+
+function _jfDeleteHistoricalTrip(trip) {
+  if (!trip) return;
+  // Best-effort server-side delete (Mongo TripLogsRepository shim).
+  try {
+    if ((trip._id || trip.id) && typeof window !== 'undefined' && window.TripLogsRepository &&
+        typeof window.TripLogsRepository.deleteById === 'function') {
+      window.TripLogsRepository.deleteById(trip._id || trip.id);
+    }
+  } catch (_) { /* local removal still applies */ }
+  var sig = _jfTripSignature(trip);
+  if (!sig) return;
+  var keys = ['mission_history_logs', 'trip_dialed_pastLogs_cache'];
+  for (var k = 0; k < keys.length; k++) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      var raw = window.localStorage.getItem(keys[k]);
+      if (!raw) continue;
+      var list = JSON.parse(raw);
+      if (!Array.isArray(list)) continue;
+      var next = [];
+      for (var i = 0; i < list.length; i++) {
+        if (_jfTripSignature(list[i]) !== sig) next.push(list[i]);
+      }
+      window.localStorage.setItem(keys[k], JSON.stringify(next));
+    } catch (_) { /* best-effort per store */ }
+  }
+}
+
+// Print-isolated stylesheet for the trip-details summary (Export PDF).
+// Mirrors the GearOptimizerPanel @media print pattern: hide every other
+// element, make only the summary card visible, and force light surfaces
+// so the browser's Save-as-PDF output is legible.
+var JF_PRINT_CSS = '@media print {' +
+  'body *{visibility:hidden !important}' +
+  '.journal-full-widget,.journal-full-widget *{visibility:visible !important}' +
+  '.journal-full-widget{position:static !important;inset:auto !important;width:100% !important;max-width:none !important;margin:0 !important;border:none !important;box-shadow:none !important;border-radius:0 !important;background:#ffffff !important;color:#000000 !important;backdrop-filter:none !important}' +
+  '.journal-full-widget .drawer-chrome-head,.journal-full-widget .drawer-actions,.journal-full-widget .jf-actions,.journal-full-widget .jfs-day-pills,.journal-full-widget .drawer-btn{display:none !important}' +
+  '.journal-full-widget .drawer-section-card,.journal-full-widget .jfd-card{background:#ffffff !important;color:#000000 !important;border-color:#cccccc !important;box-shadow:none !important}' +
+  '.journal-full-widget .dsc-lbl{color:#555555 !important}' +
+  '.journal-full-widget .dsc-val,.journal-full-widget .jfd-card-title,.journal-full-widget .jfd-gear-name,.journal-full-widget h4,.journal-full-widget h3{color:#000000 !important}' +
+  '}@media print and (prefers-reduced-motion:reduce){.journal-full-widget *{transition:none !important}}';
+
 function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var trip = props.trip || props.tripObj || null;
   // Historical/past-trip details (HistoryPanel, LastAdventureWidget) are
@@ -611,7 +666,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     momentsHtml = '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No specific waypoints logged.</div>';
   }
 
-  var html = '<div class="jf-card journal-full-widget jf-summary-view">' +
+  var html = '<style>' + JF_PRINT_CSS + '</style>' +
+    '<div class="jf-card journal-full-widget jf-summary-view">' +
     '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
@@ -703,12 +759,18 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       (notes ? ('<!-- Section: Field Reflections --><div class="drawer-section-card reflections"><div class="dsc-head"><span class="dsc-title reflections">📝 Day Notes</span></div><div class="dsc-prose">"' + _esc(notes) + '"</div></div>') : '') +
 
+      '')
+      ) +
+
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
         (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
         '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="copy-summary">📋 Copy Summary</button>' +
-      '</div>')
-      ) +
+        (isHistorical
+          ? '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="export-pdf">🖨️ Export PDF</button>' +
+            '<button type="button" class="jf-btn jf-btn-danger" data-jfs-action="delete-trip">🗑️ Delete Trip</button>'
+          : '') +
+      '</div>' +
     '</div>' +
   '</div>';
 
@@ -773,6 +835,48 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
   if (copyBtn && copyBtn.addEventListener) copyBtn.addEventListener('click', handleCopy);
   if (copyHeaderBtn && copyHeaderBtn.addEventListener) copyHeaderBtn.addEventListener('click', handleCopy);
+
+  // Export PDF — print-isolated summary via the browser's Save-as-PDF.
+  var pdfBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="export-pdf"]') : null;
+  if (pdfBtn && pdfBtn.addEventListener) {
+    pdfBtn.addEventListener('click', function () { try { window.print(); } catch (_) {} });
+  }
+
+  // Delete trip — confirm, remove from every history store, close the
+  // details overlay and refresh the history panel beneath.
+  var delBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="delete-trip"]') : null;
+  if (delBtn && delBtn.addEventListener) {
+    delBtn.addEventListener('click', function () {
+      var doDelete = function () {
+        _jfDeleteHistoricalTrip(trip);
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🗑️ Trip deleted from history.', 'success');
+          }
+        } catch (_) {}
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            window.globalRightInspector.closeSubPanel();
+          }
+        } catch (_) {}
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.refreshActive === 'function') {
+            window.globalRightInspector.refreshActive();
+          }
+        } catch (_) {}
+      };
+      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+        window.globalShowDeleteConfirmModal({
+          title: 'Delete Trip',
+          message: 'Remove "' + (tripName || 'this trip') + '" from your trip history? This cannot be undone.',
+          confirmLabel: 'Delete',
+          onConfirm: doDelete
+        });
+      } else {
+        doDelete();
+      }
+    });
+  }
 
   var closeBtn = slotEl.querySelector ? slotEl.querySelector('[data-jfs-action="close"]') : null;
   if (closeBtn && closeBtn.addEventListener) {

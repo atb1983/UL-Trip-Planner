@@ -152,7 +152,11 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-insight-summary') !== -1, 'renders summary block');
   });
 
-  await tester.group('demo/API-key strategy: missing key marks card as Demo data', (t) => {
+  await tester.group('weather-independent: no demo badge when live weather is missing', (t) => {
+    // User request: insights belong to the base plugin and are independent
+    // of the weather — without live weather the card shows its real
+    // advisories (lunar/seasonal/gear) with NO "Demo data" / "Limited data"
+    // badge and NO API-key CTA wiring.
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test"}' },
       pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
@@ -160,10 +164,13 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['.w-meta'] === 'Demo data',
-      'card badge reads "Demo data" when the weather key is missing');
-    t.assert(/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
-      'CTA wiring opens the API-key preferences (source check)');
+    t.assert(slot._textByFingerprint['.w-meta'] !== 'Demo data' && slot._textByFingerprint['.w-meta'] !== 'Limited data',
+      'card badge is NOT demo/limited when the weather key is missing');
+    t.assert(slot._textByFingerprint['.w-meta'] === undefined || slot._textByFingerprint['.w-meta'] === '',
+      'badge is hidden (no live source → no badge)');
+    t.assert(!/DemoDataDialog\.open/.test(mjsSrc) && !/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
+      'no API-key CTA wiring remains in the widget (source check)');
+    t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'advisories still render without weather');
   });
 
   await tester.group('demo/API-key strategy: live data marks card as Live data', (t) => {

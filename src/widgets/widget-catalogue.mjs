@@ -35,8 +35,12 @@
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
       { id: 'slot-skyline', label: 'Skyline & Sun Curve', icon: '🌄', accent: '#06b6d4', category: 'celestial', type: 'grid', pluginId: 'sky', tier: 'pro', desc: 'Sunrise/sunset timeline and golden-hour windows for your location.' },
-      { id: 'slot-insights', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'insights', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
-      { id: 'slot-score', label: 'Trip Score', icon: '📊', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'weather', desc: 'Weather safety score with wind, rain, and temperature deductions.' },
+      // User request: insights belong to the BASE plugin (always on) —
+      // pluginId 'system', not the toggleable 'insights' extension card.
+      { id: 'slot-insights', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
+      // User request: Trip Score is an Active-Trip widget, not a dashboard
+      // one — no dashboard slot, so no gallery entry here (AT uses
+      // slot-score-at via the AT profile, not the dashboard catalogue).
       { id: 'slot-map', label: 'Map', icon: '🌍', accent: '#10b981', category: 'discovery', type: 'grid', pluginId: 'map', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'achievements', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },

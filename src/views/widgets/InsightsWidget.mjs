@@ -219,40 +219,6 @@
   // The advisory synthesis is only trustworthy with live weather. When the
   // provider key is missing, the card badge reads "Demo data" and tapping
   // it jumps straight to the API-key configuration (right panel).
-  function _demoReason(wData) {
-    try {
-      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
-          typeof window.PluginKeyAvailability.computeStatus === 'function') {
-        var st = window.PluginKeyAvailability.computeStatus('weather');
-        if (st && st.available === false) return 'api-key';
-      }
-    } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
-    return null;
-  }
-
-  function _openApiKeys() {
-    // User request: "Add API key" lands the user directly on the relevant
-    // API-key configuration right panel (Preferences → API Keys → provider
-    // form). The shared DemoDataDialog module owns that deep-link; fall back
-    // to the legacy modal path when the module isn't loaded.
-    if (typeof window !== 'undefined' && window.DemoDataDialog &&
-        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-      window.DemoDataDialog.openApiKeyConfig('openweather');
-      return;
-    }
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('apikeys');
-        return;
-      }
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
-      }
-    } catch (_) {}
-  }
-
   function mountInsightsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -266,39 +232,18 @@
     var hasLive = !!(wData && wData.current);
     var advisories = deriveAdvisories(draft, wData);
 
-    // Update meta badge to reflect data quality
+    // Meta badge — WEATHER-INDEPENDENT (user request): the insights card
+    // is useful without a weather key (lunar, seasonal, gear-logic advice
+    // all render from the draft), so a missing key NEVER frames the card
+    // as "Demo data" / "Limited data". Only a live-weather source earns
+    // the "Live data" badge; otherwise the badge is hidden.
     var metaEl = slotEl.querySelector('.w-meta');
     if (metaEl) {
       if (hasLive) {
         metaEl.textContent = 'Live data';
         metaEl.className = 'w-meta success';
-      } else if (_demoReason(wData) === 'api-key') {
-        // Keyboard-accessible setup CTA: role=button + tabindex + Enter/Space
-        // (repo a11y baseline — a clickable element must be operable by keyboard).
-        metaEl.textContent = 'Demo data';
-        metaEl.className = 'w-meta warning';
-        if (metaEl.style) metaEl.style.cursor = 'pointer';
-        if (metaEl.setAttribute) {
-          metaEl.setAttribute('role', 'button');
-          metaEl.setAttribute('tabindex', '0');
-          metaEl.setAttribute('aria-label', 'Demo data — add API key');
-        }
-        if (typeof metaEl.addEventListener === 'function') {
-          function openKeys(ev) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _openApiKeys();
-          }
-          metaEl.addEventListener('click', openKeys);
-          metaEl.addEventListener('keydown', function (ev) {
-            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-              if (ev.preventDefault) ev.preventDefault();
-              openKeys(ev);
-            }
-          });
-        }
       } else {
-        metaEl.textContent = 'Limited data';
-        metaEl.className = 'w-meta warning';
+        metaEl.style.display = 'none';
       }
     }
 

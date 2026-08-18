@@ -362,29 +362,16 @@ function _tintBuildHtml(activeSubTab) {
       + '</div>'
       + '</div>';
 
-    var sectionsHtml = BACKDROP_SECTIONS.map(function (sec) {
-      var innerHtml = '';
-      if (sec.isCustomOnly) {
-        innerHtml = bgColorPickerSection;
-      } else {
-        var itemsHtml = sec.items.map(function (b) {
-          var active = b.id === currentBackdrop;
-          var badgeHtml = b.badge ? '<span class="tint-pill-badge">' + b.badge + '</span>' : '';
-          return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
-            + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + ' ' + badgeHtml + '</span>'
-            + '<span class="tint-pill-desc">' + b.desc + '</span>'
-            + '</button>';
-        }).join('');
-        innerHtml = '<div class="tint-pills-row">' + itemsHtml + '</div>';
-      }
-
-      return '<div class="tint-backdrop-section" data-section-id="' + sec.id + '">'
-        + '<div class="tint-backdrop-section-header">'
-        + '<div class="tint-backdrop-section-title">' + sec.title + '</div>'
-        + '<div class="tint-backdrop-section-desc">' + sec.desc + '</div>'
-        + '</div>'
-        + innerHtml
-        + '</div>';
+    // Flat pill row of EVERY backdrop mode — mirrors the Render Mode tab
+    // (user request: simplify the Backdrop tab without losing features).
+    // The old grouped-section layout (BACKDROP_SECTIONS) is retired from
+    // rendering; BACKDROP_SECTIONS stays as the data catalogue.
+    var backdropPills = BACKDROP_MODES.map(function (b) {
+      var active = b.id === currentBackdrop;
+      return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
+        + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + '</span>'
+        + '<span class="tint-pill-desc">' + b.desc + '</span>'
+        + '</button>';
     }).join('');
 
     var initialBackdropPrev = (currentBackdrop === 'none')
@@ -398,8 +385,11 @@ function _tintBuildHtml(activeSubTab) {
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
-      + '<div class="tint-intro">Select ambient background atmosphere and dynamic sky effects grouped by type.</div>'
-      + sectionsHtml
+      + '<div class="tint-intro">Choose an ambient background atmosphere \u2014 or keep a solid custom canvas color.</div>'
+      + '<div class="tint-pills-row">' + backdropPills + '</div>'
+      // Custom canvas color picker — only relevant for the Custom Canvas
+      // (none) mode; the click handler toggles its visibility.
+      + bgColorPickerSection
       + backdropPreviewCard
       + '</div>';
   } else if (activeSubTab === 'render') {

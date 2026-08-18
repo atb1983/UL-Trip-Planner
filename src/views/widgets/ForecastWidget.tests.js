@@ -49,6 +49,7 @@ function makeNode(slot, selector) {
     _selector: selector,
     _text: '',
     _attributes: {},
+    _listeners: {},
     hidden: true,
     classList: {
       _classes: new Set(),
@@ -63,8 +64,20 @@ function makeNode(slot, selector) {
     get innerHTML() { return this._innerHTML || ''; },
     setAttribute(name, value) { this._attributes[name] = String(value); },
     getAttribute(name) { return this._attributes[name] || null; },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, handler) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(handler);
+    },
+    removeEventListener(type, handler) {
+      this._listeners[type] = (this._listeners[type] || []).filter((item) => item !== handler);
+    },
+    // Real-DOM shape for the demo badge: role=button targets resolve via
+    // closest() so the slot handler skips them (the badge's own listener
+    // owns the tap — the same contract the real widget relies on).
+    closest(selector) {
+      if (this._attributes.role === 'button' && selector.includes('[role="button"]')) return this;
+      return null;
+    },
   };
   return node;
 }
@@ -91,10 +104,19 @@ function buildMockSlot() {
       this._listeners[type] = (this._listeners[type] || []).filter((item) => item !== handler);
     },
     dispatchClick(target) {
-      (this._listeners.click || []).slice().forEach((handler) => handler({
+      const event = {
         target,
-        stopPropagation() {},
-      }));
+        _stopped: false,
+        stopPropagation() { this._stopped = true; },
+      };
+      // Bubble: the target's own listeners fire first (the demo badge's
+      // listener stops propagation, exactly like the real DOM contract);
+      // only if not stopped do the slot-level listeners run.
+      const own = (target && target._listeners && target._listeners.click) || [];
+      own.slice().forEach((handler) => { try { handler(event); } catch (_) {} });
+      if (!event._stopped) {
+        (this._listeners.click || []).slice().forEach((handler) => { try { handler(event); } catch (_) {} });
+      }
     },
     querySelector(selector) {
       if (selector === '.widget' && this._innerHTML.includes('class="widget')) {
@@ -159,6 +181,7 @@ function buildSandbox(options) {
     globalRightInspector: {
       mountPanel(id, props) { calls.push({ type: 'panel', id, props }); },
     },
+    globalOpenWidgetFullPanel(name) { calls.push({ type: 'full-panel', name }); },
     globalOpenPreferencesModal(section) { calls.push({ type: 'preferences', section }); },
     DemoDataDialog: options.demoDataDialog || null,
     addEventListener() {},
@@ -210,10 +233,19 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="fc-demo-notice"]').hidden === false, 'location notice is visible');
     t.assert(slot.querySelector('[data-bind="fc-demo-text"]').textContent === 'Set a home location to unlock your local forecast.', 'location notice explains the next step');
     t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '22°', 'renders deterministic demo values');
+    // Card background tap → the FULL panel (demo dialog stays badge-only).
     const target = { closest() { return null; } };
     slot.dispatchClick(target);
-    t.assert(calls.some((call) => call.type === 'toast' && call.level === 'warning'), 'tap explains missing location with a warning toast');
-    t.assert(calls.some((call) => call.type === 'panel' && call.id === 'set-location'), 'tap opens Set Location');
+    t.assert(calls.some((call) => call.type === 'full-panel' && call.name === 'Forecast'),
+      'card background tap opens the full Forecast panel');
+    t.assert(!calls.some((call) => call.type === 'panel' && call.id === 'set-location'),
+      'card background tap does not hijack to Set Location (full panel owns the state)');
+    // The notice action button keeps its explicit setup flow.
+    calls.length = 0;
+    const actionButton = { closest() { return { classList: { contains: (cls) => cls === 'fc-demo-action' } }; } };
+    slot.dispatchClick(actionButton);
+    t.assert(calls.some((call) => call.type === 'toast' && call.level === 'warning'), 'notice action explains missing location with a warning toast');
+    t.assert(calls.some((call) => call.type === 'panel' && call.id === 'set-location'), 'notice action button opens Set Location');
   });
 
   await tester.group('missing API key renders demo forecast and routes to API-key setup', (t) => {
@@ -241,6 +273,15 @@ async function runTests() {
     t.assert(calls.some((call) => call.type === 'demo-dialog' && call.opts && call.opts.providerKey === 'openweather'),
       'badge tap opens the shared demo dialog focused on OpenWeather');
     t.assert(!calls.some((call) => call.type === 'preferences'), 'no legacy preferences modal (dialog owns the deep link)');
+    // Card background tap → the FULL panel, never the demo dialog (the
+    // dialog is badge-only).
+    calls.length = 0;
+    const background = { closest() { return null; } };
+    slot.dispatchClick(background);
+    t.assert(calls.some((call) => call.type === 'full-panel' && call.name === 'Forecast'),
+      'card background tap opens the full Forecast panel');
+    t.assert(!calls.some((call) => call.type === 'demo-dialog'),
+      'card background tap does NOT open the demo dialog');
   });
 
   await tester.group('configured key keeps live rendering path', (t) => {
