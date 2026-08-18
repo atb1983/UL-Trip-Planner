@@ -1383,12 +1383,21 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '<div class="gp-summary-cats">' +
         catChips.join('') +
       '</div>' +
-
-      '<div class="gp-summary-actions gp-summary-actions--footer">' +
-        '<button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button>' +
-        '<span class="gp-summary-badge">✓ Packed</span>' +
-      '</div>' +
     '</div>';
+
+    // User request: the read-only summary is a compact card designed for a
+    // normal 1-column slot. The AT focus grid marks the gearpack slot
+    // span-2 (full-width) for the interactive checklist; drop it here so the
+    // summary sits in a single column wherever it lands (focus grid after
+    // confirming on the gear step, secondary grid on start/trail/summary).
+    // Remember it was removed so the interactive checklist can restore it.
+    try {
+      if (slotEl.classList && typeof slotEl.classList.remove === 'function' &&
+          slotEl.classList.contains('span-2')) {
+        slotEl.classList.remove('span-2');
+        if (typeof slotEl.setAttribute === 'function') slotEl.setAttribute('data-gp-slot-span2', '1');
+      }
+    } catch (_) {}
 
     slotEl.innerHTML = html;
 
@@ -1921,6 +1930,17 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
     '</div>';
 
     slotEl.innerHTML = html;
+    // Restore the AT slot's span-2 (full-width) class when the interactive
+    // checklist mounts after a read-only summary (the summary mount removed
+    // it so the compact card fits a normal 1-column slot).
+    try {
+      if (slotEl.classList && typeof slotEl.classList.add === 'function' &&
+          typeof slotEl.getAttribute === 'function' &&
+          slotEl.getAttribute('data-gp-slot-span2') === '1') {
+        slotEl.classList.add('span-2');
+        slotEl.removeAttribute('data-gp-slot-span2');
+      }
+    } catch (_) {}
     _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
 
     // Progress wrap relocation: when the AT view passes progressHost (the
@@ -3377,19 +3397,22 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.gp-wx-mode-btn { font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:99px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.06); color:var(--text-primary,#f8fafc); cursor:pointer; font-family:inherit; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; } ' +
       '.gp-wx-mode-btn:hover { background:rgba(255,255,255,0.12); border-color:rgba(6,182,212,0.45); } ' +
       '.gp-summary-actions { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-summary-actions--footer { padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); } ' +
-      '.gp-summary-edit-btn { font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; border:none; font-family:inherit; } ' +
+      '.gp-summary-edit-btn { font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; border:none; font-family:inherit; width:auto; margin:0; white-space:nowrap; } ' +
       '.gp-summary-edit-btn:hover { background:rgba(255,255,255,0.15); } ' +
-      '.gp-summary-badge { font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px; } ' +
-      '.gp-summary-card { padding:14px; display:flex; flex-direction:column; gap:12px; } ' +
-      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; } ' +
+      '.gp-summary-badge { font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px; white-space:nowrap; } ' +
+      '.gp-summary-card { padding:14px; display:flex; flex-direction:column; gap:10px; } ' +
+      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; } ' +
       '.gp-summary-head-brand { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-brand-ico { font-size:18px; } ' +
       '.gp-summary-title { font-size:14px; font-weight:800; color:#f8fafc; margin:0; } ' +
       '.gp-summary-subtitle { font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-summary-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; } ' +
+      // Compact 2x2 metrics: the read-only summary is designed for a normal
+      // 1-column slot (the AT focus grid marks the gearpack slot span-2 only
+      // while interactive — the summary mount removes it), so four-across
+      // tiles would be cramped. 2x2 keeps every metric readable at ~160px
+      // per tile, collapsing to a single column on phones.
+      '.gp-summary-metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } ' +
       '@media (max-width:480px) { .gp-summary-metrics { grid-template-columns:1fr; } } ' +
-      '@media (max-width:640px) { .gp-summary-metrics { grid-template-columns:repeat(2,1fr); } } ' +
       '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center; } ' +
       '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +
       '.gp-st-value { font-size:13px; font-weight:800; margin-top:2px; } ' +

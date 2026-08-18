@@ -1,22 +1,8 @@
-Live Trip Simulator if we et Forecast Temperature if we select, lets say 13º , we need to filter out hte temepratures that are not relevant
+-<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button> . make the button a bit bigger withootu chaging the widget´s header height. also add a nice effect if the user hovers over. 
 
-if I use the temperature slider the slider popover is dismissed automatically. maybe do it when we finish dragging ?
-remove the auto-optimize kit as we apply this automatically, aren´t we ?
+- <button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button> needs a X button as well
 
-🎒 Simulated Trip Pack Summary the print pdf dhows just an empty pdf when we save it
-Copy checklist doesn´t copy the whole list
-the lsit should be scrolalble
+- Preferences condesed version can you improve it ?
 
-item detial we show "✦ RECOMMENDED — suggested NOT IN CLOSET
-Recommendation"    the recommedantion need o be removed. as it is a duplcation of text .
+- preferences . remove the option of Trip & Search History . as this is always enabled.
 
-Swap Item , if selected an item, the emoji of the item is not shown "gp-cc-ico 
-
-swap item dialog -> gp-body remove the padding. there iis too much 
-
-geat optimizer, I think we cna´t have the swap feature there . I don´t think it makes sense
-
-move this <span class="gop-x" data-m-x="2" title="Remove this item from the closet" aria-label="Remove Sun Hoody from the closet">✕</span> to the right (all the way ) 
-
-
-gear pack we have the ... button with the manual, mrecommendded , ultralight.  we ned an adittional independent option (need a vertical separator that it is a toggle ,and call it auto pack. which select the elements as packed automatically from the gear pack list. (the user would just need to confirm it ) . and pdate the text Prefer auto-packing?  to Prefer see recommendations or focus on ultralight ? 

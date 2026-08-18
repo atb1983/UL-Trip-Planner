@@ -509,6 +509,91 @@ async function runTests() {
     t.assert(slotScore.innerHTML === '', 'skipped slot cleared');
   });
 
+  // ─── 12b. Plugin gate: disabled owning plugin never mounts ──
+  await tester.group('WidgetRegistry: widgets with a disabled owning plugin never mount (mountSlots + mountProfile)', function (t) {
+    // Regression (user request): the AT view showed the Forecast widget
+    // (demo fallback) even with the weather plugin disabled. The registry
+    // must skip + clear those slots everywhere.
+    var sb = buildSandbox({
+      globalIsPluginEnabled: function (pluginId) { return pluginId !== 'weather'; },
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var mounts = [];
+    wr.register('Forecast', { mount: function (slot) { mounts.push('Forecast'); } });
+    wr.register('GearPack', { mount: function (slot) { mounts.push('GearPack'); } });
+    wr.registerMeta('Forecast', { label: 'Weather Window', pluginId: 'weather' });
+    wr.registerMeta('GearPack', { label: 'Gear Pack', pluginId: 'gearManager' });
+    wr.setProfile('at-active', ['Forecast', 'GearPack']);
+
+    // mountSlots: disabled-plugin widget is skipped + cleared.
+    var slotFc = buildMockContainer('s1');
+    slotFc._dataWidget = 'Forecast';
+    slotFc.innerHTML = '<div class="fc-demo-widget">demo</div>'; // stale demo content
+    var slotGp = buildMockContainer('s2');
+    slotGp._dataWidget = 'GearPack';
+    var parent = buildMockParent([slotFc, slotGp]);
+
+    var res = wr.mountSlots(parent, { locale: 'en' });
+    t.assert(mounts.length === 1 && mounts[0] === 'GearPack',
+      'Forecast never mounts when the weather plugin is disabled');
+    t.assert(res.mounted.length === 1 && res.mounted[0] === 'GearPack', 'mounted reports GearPack only');
+    t.assert(res.skipped.length === 1 && res.skipped[0] === 'Forecast', 'skipped reports Forecast');
+    t.assert(slotFc.innerHTML === '', 'disabled-plugin slot cleared (no stale demo content)');
+
+    // mountProfile: same gate.
+    mounts.length = 0;
+    var parent2 = buildMockParent([
+      { _dataWidget: 'Forecast', innerHTML: '<div>old</div>', _innerHTML: '<div>old</div>', getAttribute: function (a) { return a === 'data-widget' ? 'Forecast' : null; }, setAttribute: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, _children: [], children: [] },
+      { _dataWidget: 'GearPack', innerHTML: '', _innerHTML: '', getAttribute: function (a) { return a === 'data-widget' ? 'GearPack' : null; }, setAttribute: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, _children: [], children: [] },
+    ]);
+    var res2 = wr.mountProfile(parent2, 'at-active');
+    t.assert(mounts.length === 1 && mounts[0] === 'GearPack', 'mountProfile: Forecast skipped, GearPack mounts');
+    t.assert(res2.skipped.indexOf('Forecast') !== -1, 'mountProfile: skipped reports Forecast');
+    t.assert(parent2._children[0].innerHTML === '', 'mountProfile: disabled-plugin slot cleared');
+  });
+
+  await tester.group('WidgetRegistry: plugin gate falls back to localStorage plugin_<id> marker', function (t) {
+    // No globalIsPluginEnabled in this sandbox → the registry reads the
+    // canonical localStorage marker, same as widget-persistence's
+    // _pluginEnabled fallback.
+    var store = { 'plugin_weather': 'false' };
+    var sb = buildSandbox({
+      localStorage: {
+        getItem: function (k) { return store[k] !== undefined ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      },
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var mounts = [];
+    wr.register('Forecast', { mount: function () { mounts.push('Forecast'); } });
+    wr.register('GearPack', { mount: function () { mounts.push('GearPack'); } });
+    wr.registerMeta('Forecast', { label: 'Weather Window', pluginId: 'weather' });
+    wr.registerMeta('GearPack', { label: 'Gear Pack', pluginId: 'gearManager' });
+
+    var slotFc = buildMockContainer('s1');
+    slotFc._dataWidget = 'Forecast';
+    var slotGp = buildMockContainer('s2');
+    slotGp._dataWidget = 'GearPack';
+    var parent = buildMockParent([slotFc, slotGp]);
+
+    var res = wr.mountSlots(parent);
+    t.assert(mounts.length === 1 && mounts[0] === 'GearPack',
+      'plugin_weather === "false" blocks Forecast via the storage fallback');
+    t.assert(res.skipped.indexOf('Forecast') !== -1, 'skipped reports Forecast');
+
+    // Clearing the marker re-enables the widget.
+    delete store['plugin_weather'];
+    mounts.length = 0;
+    slotFc.innerHTML = '';
+    wr.mountSlots(parent);
+    t.assert(mounts.indexOf('Forecast') !== -1, 'removing the marker re-enables Forecast');
+  });
+
   await tester.group('WidgetRegistry: mountProfile error isolation — a throwing widget never breaks the profile', function (t) {
     // Regression: the AT once logged
     //   [WidgetRegistry] mountProfile "at-pre-deploy" widget "GearPack" threw:

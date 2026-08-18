@@ -149,7 +149,7 @@ function _historyPanelTripFields(t, idx) {
   if (km !== null) statBits.push('📏 ' + _historyPanelFmtNum(km) + ' km');
   if (elev !== null) statBits.push('⛰️ ' + _historyPanelFmtNum(elev) + ' m');
   if (hrs !== null) statBits.push('⏱️ ' + _historyPanelFmtNum(hrs) + ' hrs');
-  var photo = t.photoUrl || t.coverPhoto || t.photo || '';
+  var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || t.heroPhoto || (Array.isArray(t.photos) && t.photos[0]) || '';
   return {
     name: name, day: day, month: month, year: year,
     sub: subBits.join(' · '),
@@ -281,37 +281,6 @@ function _openTripDetailSubpanel(tripObj) {
   console.warn('[HistoryPanel] Shared trip-detail view unavailable');
 }
 
-/** Export trips to downloadable CSV. */
-function _exportTripsCsv(trips) {
-  if (!Array.isArray(trips) || !trips.length) return;
-  try {
-    var headers = ['Date', 'Name', 'Location', 'Activity', 'Distance_km', 'Elevation_m', 'Duration_hrs', 'Notes'];
-    var rows = trips.map(function (t) {
-      var rf = _historyPanelTripFields(t);
-      var dateStr = rf.year ? (rf.year + '-' + rf.month + '-' + rf.day) : '';
-      return [
-        '"' + (dateStr || '').replace(/"/g, '""') + '"',
-        '"' + (rf.name || '').replace(/"/g, '""') + '"',
-        '"' + (t.locationName || t.location || '').replace(/"/g, '""') + '"',
-        '"' + (t.activity || '').replace(/"/g, '""') + '"',
-        rf.km !== null ? rf.km : '',
-        rf.elev !== null ? rf.elev : '',
-        rf.hrs !== null ? rf.hrs : '',
-        '"' + (t.notes || t.description || '').replace(/"/g, '""') + '"'
-      ].join(',');
-    });
-    var csvContent = 'data:text/csv;charset=utf-8,' + encodeURIComponent([headers.join(',')].concat(rows).join('\n'));
-    if (typeof document !== 'undefined' && document.createElement) {
-      var link = document.createElement('a');
-      link.setAttribute('href', csvContent);
-      link.setAttribute('download', 'trip-history-' + new Date().toISOString().slice(0, 10) + '.csv');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-  } catch (_) {}
-}
-
 /** Build the panel body HTML string. */
 function _historyPanelBuildBodyHtml(props, trips) {
   var allTrips = trips;
@@ -325,37 +294,64 @@ function _historyPanelBuildBodyHtml(props, trips) {
 
   var html = '<div class="sheet-condensed">';
 
-  // Lifetime mini-stats
-  html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-mini-stats">'
-    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + stats.trips + '</div><div class="hist-stat-l">Trips</div></div>'
-    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + stats.km + '</div><div class="hist-stat-l">Distance km</div></div>'
-    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">Elev km</div></div>'
-    + '</div></div>'
+  // Lifetime mini-stats grid
+  html += '<div class="mini-section hist-pad-0-20-12">'
+    + '<div class="hist-mini-h"><span>⚡</span> Lifetime Performance</div>'
+    + '<div class="hist-mini-stats">'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + stats.trips + '</div><div class="hist-stat-l">Trips</div></div>'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + stats.km + '</div><div class="hist-stat-l">Dist km</div></div>'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">Elev km</div></div>'
+    + '</div>'
+    + '</div>';
 
   // Empty state — no trips logged yet
-  + (!hasTrips ? '<div class="hist-empty">'
-    + '<div class="hist-empty-icon">🥾</div>'
-    + '<div class="hist-empty-title">' + S.t('panel.history.empty', 'No trips yet') + '</div>'
-    + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
-    + '</div>' : '');
+  if (!hasTrips) {
+    html += '<div class="hist-empty">'
+      + '<div class="hist-empty-icon">🧭</div>'
+      + '<div class="hist-empty-title">' + (S && S.t ? S.t('panel.history.empty', 'No trips yet') : 'No trips yet') + '</div>'
+      + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
+      + '</div>';
+  } else {
+    // Compact count hint + Mini recent trips preview
+    html += '<div class="mini-section hist-pad-0-20-12">'
+      + '<div class="hist-drawer-hint">'
+      +   '<span class="hist-drawer-hint-ico" aria-hidden="true">📜</span>'
+      +   '<span class="hist-drawer-hint-txt">' + trips.length + ' ' + (trips.length === 1 ? 'trip' : 'trips') + ' — open full pane for 3D adventure cards & filters.</span>'
+      + '</div>'
+      + '<div class="hist-mini-timeline">';
 
-  // Compact count hint
-  if (hasTrips) {
-    html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-drawer-hint">'
-      + '<span class="hist-drawer-hint-ico" aria-hidden="true">📚</span>'
-      + '<span class="hist-drawer-hint-txt">' + trips.length + ' ' + (trips.length === 1 ? 'trip' : 'trips') + ' logged — open full history for the complete log.</span>'
-      + '</div></div>';
+    var previewLimit = Math.min(trips.length, 3);
+    for (var mi = 0; mi < previewLimit; mi++) {
+      var mt = trips[mi];
+      var mrf = _historyPanelTripFields(mt, mi);
+      var mStat = mrf.km !== null ? (_historyPanelFmtNum(mrf.km) + ' km') : (mrf.elev !== null ? (_historyPanelFmtNum(mrf.elev) + ' m') : '');
+      var badgeContent = mrf.photo
+        ? '<div class="hist-mini-thumb" style="background-image:url(&quot;' + _escH(mrf.photo) + '&quot;);"></div>'
+        : mrf.emoji;
+      html += '<div class="hist-mini-card trip-item-clickable" data-idx="' + mi + '" data-trip-idx="' + mi + '" role="button" tabindex="0" aria-label="View details for ' + _escH(mrf.name) + '">'
+        + '<div class="hist-mini-badge" aria-hidden="true">' + badgeContent + '</div>'
+        + '<div class="hist-mini-info">'
+        +   '<div class="hist-mini-title">' + _escH(mrf.name) + '</div>'
+        +   '<div class="hist-mini-meta"><span>' + _escH(mrf.month + ' ' + mrf.day) + '</span>' + (mrf.sub ? ' · <span>' + _escH(mrf.sub) + '</span>' : '') + '</div>'
+        + '</div>'
+        + (mStat ? '<span class="hist-mini-stats-pill">' + _escH(mStat) + '</span>' : '')
+        + '</div>';
+    }
+
+    html += '</div></div>';
   }
 
-  html += '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>'
+  html += '<div class="hist-pad-0-20-12">'
+    + '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>'
+    + '</div>'
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
   if (!hasTrips) {
     html += '<div class="sheet-full-only hist-pad-16-20-24">'
       + '<div class="hist-full-empty">'
-      + '<div class="hist-full-empty-icon">🥾</div>'
-      + '<div class="hist-full-empty-title">No trips yet</div>'
+      + '<div class="hist-full-empty-icon">🧭</div>'
+      + '<div class="hist-full-empty-title">No adventures logged yet</div>'
       + '<div class="hist-full-empty-desc">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
       + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button>'
       + '</div>'
@@ -366,14 +362,11 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '<div class="hist-hero">'
     + '<div class="hist-hero-row">'
     +   '<div class="hist-hero-left">'
-    +     '<div class="hist-hero-icon">📚</div>'
+    +     '<div class="hist-hero-icon">📜</div>'
     +     '<div class="hist-hero-text">'
-    +       '<div class="hist-hero-title">' + S.t('panel.history.title', 'Trip History') + ' <span class="hist-hero-badge">' + trips.length + ' logged</span></div>'
-    +       '<div class="hist-hero-sub">Your adventure log — every step tracked</div>'
+    +       '<div class="hist-hero-title">' + (S && S.t ? S.t('panel.history.title', 'Trip History') : 'Trip History') + '</div>'
+    +       '<div class="hist-hero-sub">Your complete adventure log — every trail, peak & journey</div>'
     +     '</div>'
-    +   '</div>'
-    +   '<div class="hist-hero-actions">'
-    +     '<button type="button" class="hist-hero-btn" id="hist-export-csv" title="Export CSV"><span aria-hidden="true">📥</span> Export CSV</button>'
     +   '</div>'
     + '</div>'
     + '<div class="hist-hero-chips">'
@@ -436,20 +429,29 @@ function _historyPanelBuildBodyHtml(props, trips) {
   for (var j = 0; j < trips.length; j++) {
     var rf = _historyPanelTripFields(trips[j], j);
     var yrVal = rf.year || (trips[j].date ? new Date(trips[j].date).getFullYear() : '2026');
-    var coverStyle = rf.photo
+    var hasPhoto = !!rf.photo;
+    var coverStyle = hasPhoto
       ? ' style="background-image:url(&quot;' + _escH(rf.photo) + '&quot;);"'
       : '';
     var tiles = '';
     if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' km</span></div>';
     if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⛰️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' m</span></div>';
     if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' hrs</span></div>';
-    if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">✓</span><span class="hct-val">Completed</span></div>';
-    var cardHtml = '<div class="hist-card trip-item-clickable" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
-      +   '<div class="hist-card-cover"' + coverStyle + '>'
+    if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">🏔️</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
+    
+    var stageContent = '';
+    if (hasPhoto) {
+      stageContent = '<div class="hist-card-photo-badge" aria-hidden="true">' + rf.emoji + '</div>';
+    } else {
+      stageContent = '<div class="hist-card-glow" aria-hidden="true"></div>'
+        + '<div class="hist-card-pedestal" aria-hidden="true"></div>'
+        + '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>';
+    }
+
+    var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
+      +   '<div class="hist-card-cover' + (hasPhoto ? ' has-photo' : '') + '"' + coverStyle + '>'
       +     '<div class="hist-card-cover-shade"></div>'
-      +     '<div class="hist-card-glow" aria-hidden="true"></div>'
-      +     '<div class="hist-card-pedestal" aria-hidden="true"></div>'
-      +     '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>'
+      +     stageContent
       +     (yrVal ? '<span class="hist-card-cover-year">' + _escH(String(yrVal)) + '</span>' : '')
       +     '<div class="hist-card-date">'
       +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
@@ -462,7 +464,6 @@ function _historyPanelBuildBodyHtml(props, trips) {
       +   '</div>'
       +   '<div class="hist-card-tiles">' + tiles + '</div>'
       +   '<div class="hist-card-footer">'
-      +     '<span class="hist-card-status">Completed ✓</span>'
       +     '<span class="hist-card-cta">View details →</span>'
       +   '</div>'
       + '</div>';
@@ -568,15 +569,6 @@ function historyPanelMount(slotEl, props) {
         if (wrapper) wrapper.classList.add('fullscreen');
       });
     }
-  }
-
-  // Wire Export CSV
-  var exportCsvBtn = slotEl.querySelector('#hist-export-csv');
-  if (exportCsvBtn) {
-    exportCsvBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      _exportTripsCsv(allTrips);
-    });
   }
 
   // Wire search filter

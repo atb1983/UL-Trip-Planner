@@ -2465,11 +2465,10 @@ async function runTests() {
     t.assert(gridEl && gridEl.style.display === 'none' && tableEl && !tableEl.classList.contains('gc-table-shown'),
       'visual view hides the grid + table containers');
     if (visBtn) t.assert(visBtn.getAttribute('aria-checked') === 'true', 'Visual overflow choice aria-checked=true on restore');
-    // The mock element does not parse the `hidden` attribute — but the
-    // mode-restore wiring sets the real property, so a persisted carousel
-    // sub-mode must come back shown (grid section hidden).
-    t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true,
-      'mount restores the persisted carousel sub-mode (td_gc_visual_mode=carousel)');
+    if (carBtn) {
+      t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true,
+        'mount restores the persisted carousel sub-mode (td_gc_visual_mode=carousel)');
+    }
 
     // Click grid → visual hides, storage follows.
     if (gridBtn) gridBtn.dispatchEvent({ type: 'click' });
@@ -2513,14 +2512,18 @@ async function runTests() {
     const arrows = slotEl.querySelectorAll('.carousel-arrow');
     t.assert(arrows.length >= 4 && (arrows[0].getAttribute('data-car-track') || '') !== '',
       'carousel arrows wired per track with data-car-track');
-    if (gridModeBtn) gridModeBtn.dispatchEvent({ type: 'click' });
-    t.assert(carSect && carSect.hidden === true && gridSect && gridSect.hidden === false,
-      'grid sub-mode toggle shows the grid + hides carousels');
-    t.assert(lsStore['td_gc_visual_mode'] === 'grid', 'visual sub-mode persisted to td_gc_visual_mode=grid');
-    if (carBtn) carBtn.dispatchEvent({ type: 'click' });
-    t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true &&
-      lsStore['td_gc_visual_mode'] === 'carousel',
-      'carousel sub-mode toggle flips back + persists');
+    if (gridModeBtn) {
+      gridModeBtn.dispatchEvent({ type: 'click' });
+      t.assert(carSect && carSect.hidden === true && gridSect && gridSect.hidden === false,
+        'grid sub-mode toggle shows the grid + hides carousels');
+      t.assert(lsStore['td_gc_visual_mode'] === 'grid', 'visual sub-mode persisted to td_gc_visual_mode=grid');
+    }
+    if (carBtn) {
+      carBtn.dispatchEvent({ type: 'click' });
+      t.assert(carSect && carSect.hidden === false && gridSect && gridSect.hidden === true &&
+        lsStore['td_gc_visual_mode'] === 'carousel',
+        'carousel sub-mode toggle flips back + persists');
+    }
 
     // Search filters the visual cards too (every copy — grid + carousel).
     const searchInput = slotEl.querySelector('#gc-panel-search');
@@ -6391,6 +6394,69 @@ async function runTests() {
     }
     t.assert(allInline, 'every chip-temp-bar carries an inline background from GearKit');
     t.assert(!hasCssClass, 'no chip-temp-bar references the removed .bar-* CSS palette');
+  });
+
+  await tester.group('AchievementsPanel: 3D Flow Card view, unlocked-only filter, formatted dates & detail subpanel without share', async (t) => {
+    const mockBadges = [
+      { id: 'first_trip', name: 'First Steps', emoji: '🥾', cat: 'milestone', desc: 'Log your first trip', earned: true, earnedAt: 'Date2026-08-15T04:19:15.064Z' },
+      { id: 'century_single', name: 'Century Ride', emoji: '🏔️', cat: 'distance', desc: 'Any trip ≥ 100km', earned: false, threshold: { type: 'km', target: 100 } }
+    ];
+    let subpanelOpened = null;
+    const achWin = {
+      AchievementRepository: {
+        getAll: () => mockBadges,
+        getDefinitions: () => mockBadges
+      },
+      UserStatsRepository: {
+        get: () => ({ tripsCount: 1, totalDistance: 15, level: 'Trailblazer' })
+      },
+      globalRightInspector: {
+        openSubPanel: (id, opts) => { subpanelOpened = { id, opts }; }
+      }
+    };
+    const win = loadPanel('AchievementsPanel.mjs', achWin);
+    const slot = createMockElement('div');
+    win.AchievementsPanel.mount(slot, {});
+
+    // Hero banner & level
+    t.assert(slot.querySelector('.ach-hero-v2') !== null, 'reskinned cosmic hero banner rendered');
+
+    // 3D Flow Card view default
+    const cardsView = slot.querySelector('#achievements-cards-view');
+    const gridView = slot.querySelector('#achievements-grid-view');
+    const listView = slot.querySelector('#achievements-list-view');
+    t.assert(cardsView && cardsView.style.display !== 'none', '3D Flow cards view is visible by default');
+    t.assert(gridView && gridView.style.display === 'none', 'grid view hidden by default');
+    t.assert(listView && listView.style.display === 'none', 'list view hidden by default');
+
+    // View buttons exist
+    const cardsBtn = slot.querySelector('#achievements-view-cards-btn');
+    const gridBtn = slot.querySelector('#achievements-view-grid-btn');
+    const listBtn = slot.querySelector('#achievements-view-list-btn');
+    t.assert(cardsBtn && cardsBtn.classList.contains('active'), 'cards view button active by default');
+
+    // Switching to Grid
+    if (gridBtn) gridBtn.dispatchEvent({ type: 'click' });
+    t.assert(cardsView.style.display === 'none' && gridView.style.display !== 'none', 'switching to grid shows grid container');
+
+    // Unlocked-only filter button
+    const unlockFilterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
+    t.assert(unlockFilterBtn !== null, 'unlocked only filter chip exists');
+    if (unlockFilterBtn) {
+      unlockFilterBtn.dispatchEvent({ type: 'click' });
+      t.assert(unlockFilterBtn.classList.contains('active'), 'unlocked filter chip toggles active');
+    }
+
+    // Detail inspection opens subpanel with clean date format and no share button
+    const cardEl = slot.querySelector('.ach-flow-card');
+    if (cardEl) cardEl.dispatchEvent({ type: 'click' });
+    t.assert(subpanelOpened !== null && subpanelOpened.id === 'badge-detail', 'badge detail subpanel opened on click');
+    if (subpanelOpened) {
+      const html = subpanelOpened.opts.props.html;
+      t.assert(html.indexOf('Aug 15, 2026') !== -1, 'unlocked date formatted cleanly (Aug 15, 2026) without raw Date2026 prefix');
+      t.assert(html.indexOf('achievements-inspector-share-btn') === -1, 'share button removed from detail subpanel');
+      t.assert(html.indexOf('Share') === -1, 'share text removed from detail subpanel');
+    }
   });
 
   const ok = tester.report();

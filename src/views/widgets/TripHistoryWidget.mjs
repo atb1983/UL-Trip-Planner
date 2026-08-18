@@ -36,11 +36,11 @@
         '<span style="font-size:15px;" aria-hidden="true">🧭</span>'+
         '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
       '</div>'+
-      '<div style="text-align:center;padding:10px 4px 4px;">'+
-        '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🧭</div>'+
-        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips logged yet</div>'+
-        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your completed adventures will appear here as a timeline.</div>'+
-        '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary">🚀 Plan a Trip →</button>'+
+      '<div style="text-align:center;padding:12px 6px 6px;">'+
+        '<div style="font-size:32px;margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));">🧭</div>'+
+        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips yet</div>'+
+        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your adventures will appear here as a timeline.</div>'+
+        '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary" style="font-weight:800;font-size:11.5px;padding:8px 16px;">🚀 Plan a Trip →</button>'+
       '</div>',
       'trip-history-widget empty',
       { labelledBy: 'trip-history-widget-title' }
@@ -48,41 +48,41 @@
   })();
 
   var POPULATED_HEADER = (function () {
-    var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">0 trips</span>';
+    var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.14);border:1px solid rgba(6,182,212,0.3);font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">0 trips</span>';
     var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
-      h + '<div class="widget-mini-preview thw-mini-preview">'+
-        '<span data-bind="thw-mini-count" style="font-size:12px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">0</span>'+
-        '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);">trips</span>'+
-        '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);"></span>'+
+      h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:10px;">'+
+        '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">0</span>'+
+        '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.4px;">trips</span>'+
+        '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;"></span>'+
       '</div>'+
-      '<div class="thw-timeline">',
+      '<div class="thw-timeline" style="position:relative;display:flex;flex-direction:column;gap:4px;">',
       'trip-history-widget',
       { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;', onclick: "window.globalShowPanel && window.globalShowPanel('trip-history')" }
     );
   })();
 
   var TRIP_ITEM_TEMPLATE =
-        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 0 6px 0;position:relative;align-items:flex-start;">'+
+        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 6px;border-radius:8px;position:relative;align-items:center;transition:background 0.15s ease;">'+
           '<div style="display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;">'+
-            '<div class="thw-dot" style="width:10px;height:10px;border-radius:50%;background:var(--accent,#06b6d4);border:2px solid var(--bg,#0b0f19);flex-shrink:0;z-index:1;margin-top:4px;"></div>'+
+            '<div class="thw-dot" style="width:10px;height:10px;border-radius:50%;background:var(--accent,#06b6d4);border:2px solid var(--bg,#0b0f19);box-shadow:0 0 8px rgba(6,182,212,0.4);flex-shrink:0;z-index:1;"></div>'+
           '</div>'+
-          '<div style="flex:1;min-width:0;padding-bottom:2px;">'+
+          '<div style="flex:1;min-width:0;padding-bottom:1px;">'+
             '<div style="display:flex;align-items:center;gap:6px;">'+
-              '<span class="thw-emoji" style="font-size:13px;line-height:1;">EMOJI</span>'+
-              '<span class="thw-name" data-bind="thw-name" style="font-family:\'Outfit\',sans-serif;font-weight:700;font-size:12px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NAME</span>'+
+              '<span class="thw-emoji" style="font-size:14px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));">EMOJI</span>'+
+              '<span class="thw-name" data-bind="thw-name" style="font-family:\'Outfit\',sans-serif;font-weight:750;font-size:12.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NAME</span>'+
             '</div>'+
-            '<div style="display:flex;align-items:center;gap:8px;margin-top:1px;">'+
-              '<span class="thw-when" style="font-size:10px;color:var(--text-tertiary,#64748b);">__WHEN__</span>'+
-              '<span class="thw-stats" style="font-size:10px;color:var(--accent,#06b6d4);font-weight:600;">__STATS__</span>'+
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:2px;">'+
+              '<span class="thw-when" style="font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;">__WHEN__</span>'+
+              '<span class="thw-stats" style="font-size:10px;color:var(--accent,#06b6d4);font-weight:750;">__STATS__</span>'+
             '</div>'+
           '</div>'+
         '</div>';
 
   var POPULATED_FOOTER =
       '</div>'+
-      '<div style="text-align:center;padding:6px 0 4px;font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
-        '<span data-i18n="dashboard.widget.tripHistory.viewAll">View all trips →</span>'+
+      '<div style="text-align:center;padding:8px 0 2px;font-size:11px;font-weight:750;color:var(--accent,#06b6d4);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
+        '<span data-i18n="dashboard.widget.tripHistory.viewAll">View full trip history →</span>'+
       '</div>'+
     '</div>';
 
@@ -225,7 +225,7 @@
     html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' trips');
 
     // Add timeline connection line
-    html += '<div style="position:absolute;left:9px;top:6px;bottom:6px;width:1.5px;background:var(--border-mockup,rgba(255,255,255,0.08));z-index:0;" aria-hidden="true"></div>';
+    html += '<div style="position:absolute;left:10px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,rgba(6,182,212,0.4) 0%,rgba(255,255,255,0.06) 100%);z-index:0;" aria-hidden="true"></div>';
 
     // Mini-preview (collapsed state) — trips count + total distance
     var miniCountEl = slotEl.querySelector('[data-bind="thw-mini-count"]');
@@ -264,11 +264,11 @@
 
     // If there are more trips than shown, add a "+N more" indicator
     if (items.length > maxShow) {
-      html += '<div style="display:flex;gap:10px;padding:4px 0 2px;align-items:center;">' +
+      html += '<div style="display:flex;gap:10px;padding:4px 6px;align-items:center;">' +
         '<div style="width:20px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' +
           '<div style="width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#64748b);z-index:1;"></div>' +
         '</div>' +
-        '<div style="font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);">+' + (items.length - maxShow) + ' more trips</div>' +
+        '<div style="font-size:10.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-family:\'Outfit\',sans-serif;">+' + (items.length - maxShow) + ' more logged adventures</div>' +
       '</div>';
     }
 

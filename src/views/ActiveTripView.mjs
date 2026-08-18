@@ -155,6 +155,14 @@ var AT_OV_SCORE_MARKUP =
 
 var atHeroTimerInterval = null;
 
+// AT-8: completed-trip CTA morph — a few seconds after a trip completes the
+// celebratory "EXPEDITION COMPLETED ✓" flips to "RETURN TO DASHBOARD" (the
+// final action of a finished trip). The timer is only armed on a real DOM
+// canvas (ownerDocument), so the vm test harness drives the morph through
+// atMorphCompleteCta() instead of waiting on a real 4s timer.
+var atCompleteCtaTimer = null;
+var atCompleteCtaMorphed = false;
+
 function atClearHeroTimerInterval() {
   if (atHeroTimerInterval) {
     clearInterval(atHeroTimerInterval);
@@ -195,11 +203,12 @@ var AT_HERO_TEMPLATE = `
         </div>
       </div>
       <div class="ha-telemetry-sep" aria-hidden="true"></div>
-      <!-- Hero timer stack: countdown/countup + its context label ("Starts
-           in" / "Elapsed since deploy"). -->
+      <!-- Hero timer stack: context label ("Starts in" / "Elapsed since
+           deploy") BEFORE the countdown/countup value — matches the mockup
+           "Starts in 14h" reading order (user request). -->
       <span class="ha-timer-stack">
-        <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
+        <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
       </span>
     </div>
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
@@ -237,8 +246,8 @@ var AT_HERO_TEMPLATE = `
        separators were removed per user request so the steps read together).
        The state texts match the mockup (Pending / Locked / Ready to Pack /
        On Trail ✓ / Completed ✓ …) and are hydrated by atHydrateStepper.
-       The gear / start / trail pills keep their tiny count sublabels
-       (.ha-step-count: packed counts, elapsed time, score). -->
+       Every pill carries exactly ONE sub-line — the state text — the gear
+       pill merges its packed counts into it (user request). -->
   <div class="ha-roadmap" id="at-rm-stepper">
     <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
@@ -256,8 +265,10 @@ var AT_HERO_TEMPLATE = `
           <span class="ha-si">🎒</span>
           <span class="ha-sl">2. Gear Pack</span>
         </span>
+        <!-- Single label (user request): the packed/unpacked counts merge
+             into the state line — "Packed ✓ · 3 packed · 5 left" — so the
+             chip needs only the one state binding, no separate count. -->
         <span class="ha-ss" data-bind="rm-step-state-gear">Locked</span>
-        <span class="ha-step-count" data-bind="rm-step-gear-count" hidden></span>
       </span>
     </div>
     <div class="ha-step" id="rm-step-start" data-rm-step="start">
@@ -277,9 +288,6 @@ var AT_HERO_TEMPLATE = `
           <span class="ha-sl">4. Journal</span>
         </span>
         <span class="ha-ss" data-bind="rm-step-state-trail">On Trail</span>
-        <!-- Overall-score sublabel — filled by atHydrateStepper once the
-             step is done (trip complete); hidden otherwise. -->
-        <span class="ha-step-count" data-bind="rm-step-trail-count" hidden></span>
       </span>
     </div>
     <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
@@ -466,6 +474,24 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
   + '</div>';
 
 // 2-column grid: hero full-width above, card grid + side panel below.
+// User request: the Trip Map Preview card is In-App Map plugin-owned. Uses
+// the canonical globalIsPluginEnabled gate (tier + dependencies + the
+// plugin_map storage marker) with the same localStorage fallback as the
+// registry/designer gates. Also used by atRefreshTripMapPreview at
+// hydration time so runtime plugin toggles hide the card too.
+function atMapPluginEnabled() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled('map');
+    }
+    if (typeof window !== 'undefined' && window.localStorage &&
+        typeof window.localStorage.getItem === 'function') {
+      return window.localStorage.getItem('plugin_map') !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
 var AT_CANVAS_TEMPLATE =
   // Canvas head carries the breadcrumb navigation badges: ← Dashboard
   // returns to the dashboard, ← Trip Designer reopens the designer in edit
@@ -522,7 +548,10 @@ var AT_CANVAS_TEMPLATE =
       // which is always included in index-shell.html, so both hosts get
       // identical styling without a second copy. Renders BELOW the Briefing
       // panel (user request).
-      (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
+      // User request: gated on the In-App Map plugin — with the plugin off,
+      // the card never enters the DOM (atRefreshTripMapPreview re-checks at
+      // hydration time so a runtime toggle also hides it).
+      (atMapPluginEnabled() && typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
         ? window.TripMapPreviewCard.TEMPLATE : '') +
       // Gear Pack right panel — the Gear checklist's side surface (user
       // request): wraps the weight breakdown and category breakdown into ONE
@@ -533,11 +562,9 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
         '</div>' +
-        // Progress wrap host — the GearPackWidget relocates its progress
-        // bar + Pack Summary / Clear packed here (props.progressHost) so
-        // the Focus-grid card shows just the checklist and the panel owns
-        // the pack progress + actions.
-        '<div class="at-side-card" id="at-side-gear-progress" style="border-top:3px solid var(--success,#10b981);"></div>' +
+        // User request: the dedicated progress-wrap host card was removed —
+        // the GearPackWidget keeps its progress bar + Pack Summary / Clear
+        // packed INSIDE the widget card (the default, no progressHost prop).
         '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
@@ -2277,35 +2304,16 @@ function atHydrateStepper(canvas) {
       // — those keep the plain text line, only real ✓ confirmations pop.
       var cls = (s.cls ? ' ' + s.cls : '') + (confirmed ? ' rm-confirmed' : '');
       rm.className = 'ha-step' + cls;
-      atSetBind(canvas, 'rm-step-state-' + s.key, s.state);
-      // Confirmed gear step (user request): tiny packed/unpacked label under
-      // the chip label — e.g. "3 packed · 5 left". Only when confirmed; the
-      // count element starts hidden and stays hidden otherwise.
-      if (s.key === 'gear') {
+      // Confirmed gear step (user request): the packed/unpacked counts merge
+      // into the chip's ONE state line — e.g. "Packed (1.20kg) ✓ · 3 packed ·
+      // 5 left" — so the pill needs a single label, not a separate count
+      // sublabel. Unconfirmed keeps its plain Locked / Ready to Pack text.
+      if (s.key === 'gear' && gearDone) {
         var cnt = atGearPackCounts();
-        var countEl = rm.querySelector('.ha-step-count');
-        if (gearDone) {
-          if (countEl) {
-            countEl.textContent = cnt.packed + ' packed \u00b7 ' + cnt.unpacked + ' left';
-            if (countEl.hidden !== undefined) countEl.hidden = false;
-            else if (countEl.removeAttribute) countEl.removeAttribute('hidden');
-          }
-        } else if (countEl) {
-          if (countEl.hidden !== undefined) countEl.hidden = true;
-          else if (countEl.setAttribute) countEl.setAttribute('hidden', '');
-        }
-      }
-      // Completed journal step (user request): when the trip is complete the
-      // Journal chip's sublabel shows the overall trip score. Uses the same
-      // summary-draft resolution (archived entry for completed trips).
-      if (s.key === 'trail' && state === 'complete') {
-        var jCount = rm.querySelector('.ha-step-count');
-        var tripSc = atComputeWeatherScore(atResolveTripSummaryDraft());
-        if (jCount && typeof tripSc === 'number') {
-          jCount.textContent = 'Score ' + tripSc;
-          if (jCount.hidden !== undefined) jCount.hidden = false;
-          else if (jCount.removeAttribute) jCount.removeAttribute('hidden');
-        }
+        atSetBind(canvas, 'rm-step-state-gear',
+          s.state + ' \u00b7 ' + cnt.packed + ' packed \u00b7 ' + cnt.unpacked + ' left');
+      } else {
+        atSetBind(canvas, 'rm-step-state-' + s.key, s.state);
       }
       var chip = rm.querySelector('.ha-ss');
       if (!confirmed) {
@@ -2653,6 +2661,16 @@ function atHydrateDeployBtn(canvas) {
   // EXPEDITION COMPLETED ✓). Color class + label live on the same
   // .btn-step-action chrome; the others stay display:none.
   btn.classList.remove('pre-deploy', 'active', 'complete', 'locked', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
+  // Leaving the complete state (reset/discard/new trip) invalidates any
+  // pending RETURN TO DASHBOARD morph so a stale timer can't flip a fresh
+  // trip's CTA.
+  if (state !== 'complete') {
+    if (atCompleteCtaTimer) {
+      try { clearTimeout(atCompleteCtaTimer); } catch (_) {}
+      atCompleteCtaTimer = null;
+    }
+    atCompleteCtaMorphed = false;
+  }
   if (state === 'active') {
     btn.classList.add('active', 'emerald');
     if (label) label.textContent = 'FINISH TRIP';
@@ -2660,12 +2678,32 @@ function atHydrateDeployBtn(canvas) {
     btn.setAttribute('aria-label', 'Finish the trip');
   } else if (state === 'complete') {
     // Mockup v2 completed CTA: celebratory ✅ + emerald "EXPEDITION
-    // COMPLETED ✓" (the mockup's static ✅ check icon). Clicking still
+    // COMPLETED ✓" (the mockup's static ✅ check icon) — then, a few
+    // seconds later, the CTA morphs to "RETURN TO DASHBOARD" (user
+    // request) so the final action of a finished trip is explicit. Clicking
     // returns to the Dashboard (atWireDeployBtn), which the aria describes.
     btn.classList.add('complete', 'emerald');
-    if (label) label.textContent = 'EXPEDITION COMPLETED \u2713';
-    if (iconEl) iconEl.textContent = '\u2705';
-    btn.setAttribute('aria-label', 'Expedition complete — return to Dashboard');
+    if (atCompleteCtaMorphed) {
+      if (label) label.textContent = 'RETURN TO DASHBOARD';
+      if (iconEl) iconEl.textContent = '\uD83C\uDFE0';
+      btn.setAttribute('aria-label', 'Return to Dashboard');
+    } else {
+      if (label) label.textContent = 'EXPEDITION COMPLETED \u2713';
+      if (iconEl) iconEl.textContent = '\u2705';
+      btn.setAttribute('aria-label', 'Expedition complete — return to Dashboard');
+      // Arm the morph once — real DOM canvases only (the vm test stubs
+      // don't carry ownerDocument, so tests capture the sandbox timer to
+      // drive the morph). Re-hydrating before the timer fires keeps the
+      // celebratory label (morphed is still false).
+      if (!atCompleteCtaTimer && canvas && canvas.ownerDocument) {
+        var morphCanvas = canvas;
+        atCompleteCtaTimer = setTimeout(function () {
+          atCompleteCtaTimer = null;
+          atCompleteCtaMorphed = true;
+          try { atHydrateDeployBtn(morphCanvas); } catch (_) {}
+        }, 4000);
+      }
+    }
   } else {
     // pre-deploy: START TRIP (DEPART ON TRAIL) — amber like the mockup.
     btn.classList.add('pre-deploy', 'amber');
@@ -3186,10 +3224,7 @@ function atHydrateTimerCard(canvas, draft) {
       var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
       if (!isNaN(deployed.getTime())) {
         var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
-        var h = Math.floor(elapsed / 3600);
-        var m = Math.floor((elapsed % 3600) / 60);
-        var s = elapsed % 60;
-        timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        timerText = atFormatHeroTimer(elapsed);
         subText = 'Elapsed since deployment';
       }
     } catch (_) {}
@@ -3199,10 +3234,7 @@ function atHydrateTimerCard(canvas, draft) {
       var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
       if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
         var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-        var dh = Math.floor(dur / 3600);
-        var dm = Math.floor((dur % 3600) / 60);
-        var ds = dur % 60;
-        timerText = (dh < 10 ? '0' : '') + dh + ':' + (dm < 10 ? '0' : '') + dm + ':' + (ds < 10 ? '0' : '') + ds;
+        timerText = atFormatHeroTimer(dur);
         subText = 'Total trip duration';
       }
     } catch (_) {}
@@ -3211,10 +3243,7 @@ function atHydrateTimerCard(canvas, draft) {
       var startMs = new Date(draft.startDate).getTime();
       if (!isNaN(startMs)) {
         var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
-        var ch = Math.floor(diff / 3600);
-        var cm = Math.floor((diff % 3600) / 60);
-        var cs = diff % 60;
-        timerText = (ch < 10 ? '0' : '') + ch + ':' + (cm < 10 ? '0' : '') + cm + ':' + (cs < 10 ? '0' : '') + cs;
+        timerText = atFormatHeroTimer(diff);
         subText = 'Starts in';
       }
     } catch (_) {}
@@ -3619,6 +3648,23 @@ function atWireWeatherFocusCard(canvas) {
   });
 }
 
+// Format a seconds value for the hero timer: plain HH:MM:SS under 24h, and
+// a days/hours/minutes readout ("4d 8h 58m") once it crosses 24h — a
+// 104-hour countdown is unreadable as 104:58:15 (user request).
+function atFormatHeroTimer(secs) {
+  secs = Math.max(0, Math.floor(Number(secs) || 0));
+  var d = Math.floor(secs / 86400);
+  if (d > 0) {
+    var dh = Math.floor((secs % 86400) / 3600);
+    var dm = Math.floor((secs % 3600) / 60);
+    return d + 'd ' + dh + 'h ' + dm + 'm';
+  }
+  var h = Math.floor(secs / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var s = secs % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
 // Hydrate the hero timer + state badge.
 function atHydrateHeroTimer(canvas) {
   if (!canvas) return;
@@ -3638,11 +3684,11 @@ function atHydrateHeroTimer(canvas) {
       var deployed = new Date(isNaN(Number(_deployedRaw)) ? _deployedRaw : Number(_deployedRaw));
       if (!isNaN(deployed.getTime())) {
         var elapsed = Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
-        var h = Math.floor(elapsed / 3600);
-        var m = Math.floor((elapsed % 3600) / 60);
-        var s = elapsed % 60;
-        timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-        subText = 'Elapsed';
+        timerText = atFormatHeroTimer(elapsed);
+        // User request: once START TRIP is clicked the stack reads "Started"
+        // and the countup starts from 00:00:00 (mission_deployed_at is
+        // re-stamped at deploy time by globalDeployMission).
+        subText = 'Started';
       }
     } catch (_) {}
   } else if (state === 'complete' && _completedRaw) {
@@ -3651,10 +3697,7 @@ function atHydrateHeroTimer(canvas) {
       var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
       if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
         var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-        var dh = Math.floor(dur / 3600);
-        var dm = Math.floor((dur % 3600) / 60);
-        var ds = dur % 60;
-        timerText = (dh < 10 ? '0' : '') + dh + ':' + (dm < 10 ? '0' : '') + dm + ':' + (ds < 10 ? '0' : '') + ds;
+        timerText = atFormatHeroTimer(dur);
         subText = 'Total';
       }
     } catch (_) {}
@@ -3663,10 +3706,7 @@ function atHydrateHeroTimer(canvas) {
       var startMs = new Date(draft.startDate).getTime();
       if (!isNaN(startMs)) {
         var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
-        var ch = Math.floor(diff / 3600);
-        var cm = Math.floor((diff % 3600) / 60);
-        var cs = diff % 60;
-        timerText = (ch < 10 ? '0' : '') + ch + ':' + (cm < 10 ? '0' : '') + cm + ':' + (cs < 10 ? '0' : '') + cs;
+        timerText = atFormatHeroTimer(diff);
         subText = 'Starts in';
       }
     } catch (_) {}
@@ -4770,6 +4810,16 @@ function atInit() {
 // deployed-mode mount handler.
 function atRefreshTripMapPreview(canvas) {
   if (!canvas || typeof window === 'undefined') return;
+  // User request: with the In-App Map plugin disabled the Trip Map Preview
+  // card must not render. Guard both the template include (above) and here
+  // so a runtime plugin toggle while the trip is mounted also hides it.
+  if (!atMapPluginEnabled()) {
+    var mapCard = canvas.querySelector ? canvas.querySelector('#td-canvas-map-card') : null;
+    if (mapCard && mapCard.parentNode && typeof mapCard.parentNode.removeChild === 'function') {
+      try { mapCard.parentNode.removeChild(mapCard); } catch (_) {}
+    }
+    return;
+  }
   if (!window.TripMapPreviewCard) {
     // Load-order regression guard (index-shell.html must include the module
     // BEFORE this view): never break the mount, but surface the missing
@@ -5105,6 +5155,18 @@ function globalDeployMission() {
   var _doDeploy = function () {
     tdTripConfirmState.tripState = 'active';
     atSaveConfirmState();
+    // User request: the hero timer starts at 00:00:00 the moment START TRIP
+    // is clicked and counts up from there. atSyncMissionLockState stamps
+    // mission_deployed_at at CREATION (the shell mode flip), so the countup
+    // would otherwise include planning time — re-stamp NOW (epoch ms, the
+    // format atHydrateHeroTimer / atElapsedSinceDeploy / TimerWidget parse).
+    try {
+      var deployStamp = String(Date.now());
+      window.mission_deployed_at = deployStamp;
+      window.localStorage.setItem('mission_deployed_at', deployStamp);
+      window.isMissionLocked = true;
+      window.localStorage.setItem('is_mission_locked', 'true');
+    } catch (_) {}
     // Deploying leaves the pre-deploy steps behind — clear the session
     // stepper-click layout override so the active-state profile's full
     // Focus arrangement applies (a stale 'gear' override would otherwise
@@ -5401,9 +5463,10 @@ function globalUpdateTripUI(canvas) {
   try {
     var gpSlot = canvas.querySelector('#slot-gearpack-at');
     if (gpSlot && typeof window.mountGearPackWidget === 'function') {
-      // progressHost relocates the widget's progress bar + Pack Summary /
-      // Clear packed into the Gear Pack right panel (#at-side-gear-progress).
-      window.mountGearPackWidget(gpSlot, { showConfirm: true, progressHost: 'at-side-gear-progress' });
+      // No progressHost (user request): the progress bar + Pack Summary /
+      // Clear packed stay inside the widget card — the side panel only
+      // carries the weight + category breakdown cards.
+      window.mountGearPackWidget(gpSlot, { showConfirm: true });
     }
   } catch (_) {}
 
@@ -5938,6 +6001,8 @@ if (typeof window !== 'undefined') {
   // NEXT/confirm deploy button — hydrate + wire are exported so tests can
   // drive the state machine (REVIEW N WARNINGS → CONTINUE → START TRIP).
   window.atHydrateDeployBtn = atHydrateDeployBtn;
+  window.atHydrateHeroTimer = atHydrateHeroTimer;
+  window.atFormatHeroTimer = atFormatHeroTimer;
   window.atHydrateStepper = atHydrateStepper;
   window.atWireStepper = atWireStepper;
   window.atWireDeployBtn = atWireDeployBtn;

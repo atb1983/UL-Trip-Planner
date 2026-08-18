@@ -260,20 +260,47 @@
   // ── Slot discovery & dispatch ──────────────────────────────
 
   /**
+   * True when a widget's owning plugin is disabled for this user. Uses the
+   * same semantics as widget-persistence's _pluginEnabled: the canonical
+   * window.globalIsPluginEnabled() wins when present, otherwise the
+   * localStorage 'plugin_<id>' === 'false' marker. Widgets without metadata
+   * or without a pluginId are never gated (no meta = no owning plugin).
+   *
+   * @param {string} name
+   * @returns {boolean}
+   */
+  WidgetRegistry.prototype._pluginUnavailable = function (name) {
+    var meta = this._meta[name];
+    if (!meta || !meta.pluginId) return false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        return !window.globalIsPluginEnabled(meta.pluginId);
+      }
+      if (typeof window !== 'undefined' && window.localStorage &&
+          typeof window.localStorage.getItem === 'function') {
+        return window.localStorage.getItem('plugin_' + meta.pluginId) === 'false';
+      }
+    } catch (_) {}
+    return false;
+  };
+
+  /**
    * Mount all widget slots found within parentEl's subtree.
    * Uses data-widget attribute values to resolve mount functions.
+   * Widgets whose owning plugin is disabled are skipped (slot cleared).
    *
    * @param {HTMLElement} parentEl — container to scan for [data-widget]
    * @param {Object} [props] — shared props passed to every widget mount
-   * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[]}}
+   * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[], skipped: string[]}}
    */
   WidgetRegistry.prototype.mountSlots = function (parentEl, props) {
     var mounted = [];
     var missing = [];
     var errored = [];
+    var skipped = [];
 
     if (!parentEl || typeof parentEl.querySelectorAll !== 'function') {
-      return { mounted: mounted, missing: missing, errored: errored };
+      return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
     }
 
     props = props || {};
@@ -282,6 +309,20 @@
       var slot = slots[i];
       var name = slot.getAttribute('data-widget');
       if (!name) continue;
+
+      // Plugin gate (user request): a widget whose owning plugin is disabled
+      // must never mount — the AT view was showing the Forecast widget (its
+      // demo fallback) with the weather plugin off. Clear the slot so no
+      // stale content lingers, same as mountProfile's skip path.
+      if (this._pluginUnavailable(name)) {
+        var gUnmount = this._resolveUnmount(name);
+        if (typeof gUnmount === 'function') {
+          try { gUnmount(slot); } catch (_) {}
+        }
+        try { slot.innerHTML = ''; } catch (_) {}
+        skipped.push(name);
+        continue;
+      }
 
       var mountFn = this._resolveMount(name);
       if (typeof mountFn !== 'function') {
@@ -321,7 +362,7 @@
       }
     }
 
-    return { mounted: mounted, missing: missing, errored: errored };
+    return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
   };
 
   /**
@@ -582,6 +623,19 @@
         var skipUnmount = this._resolveUnmount(name);
         if (typeof skipUnmount === 'function') {
           try { skipUnmount(slot); } catch (_) {}
+        }
+        try { slot.innerHTML = ''; } catch (_) {}
+        skipped.push(name);
+        continue;
+      }
+
+      // Plugin gate (user request): never mount a widget whose owning plugin
+      // is disabled — the AT view was showing the Forecast widget (demo
+      // fallback) with the weather plugin off. Same cleanup as above.
+      if (this._pluginUnavailable(name)) {
+        var pUnmount = this._resolveUnmount(name);
+        if (typeof pUnmount === 'function') {
+          try { pUnmount(slot); } catch (_) {}
         }
         try { slot.innerHTML = ''; } catch (_) {}
         skipped.push(name);

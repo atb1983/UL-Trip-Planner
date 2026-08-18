@@ -1938,6 +1938,45 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   sandbox.window.globalDeployMission();
   tester.assert(modalShown, 'direct globalDeployMission call also shows the warning dialog');
 });
+// ─── Group 24-D7: deploy stamps mission_deployed_at so the hero timer ────
+// starts from 0 (user request). The creation-time stamp (mode flip via
+// atSyncMissionLockState) would otherwise make the countup include planning
+// time — globalDeployMission re-stamps NOW so the hero reads 00:00:00 and
+// counts up from the exact START TRIP moment.
+tester.group('Group 24-D7 — START TRIP re-stamps mission_deployed_at (hero timer starts from 0)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atClearActiveTripState();
+  // Pre-deploy with both steps confirmed → deploy runs WITHOUT the warning
+  // dialog (straight into _doDeploy).
+  const READY_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' };
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(READY_CS));
+  sandbox.window.tdTripConfirmState = READY_CS;
+  sandbox.window.globalUpdateTripUI = function () {};
+  sandbox.window.globalShowPanel = function () {};
+  sandbox.window.globalShowToast = function () {};
+  // Simulate a stale CREATION-time stamp (e.g. planning for a while) so the
+  // test proves deploy overwrites it with a fresh one.
+  const staleStamp = String(Date.now() - 86400000); // 24h ago
+  sandbox.window.localStorage.setItem('mission_deployed_at', staleStamp);
+  sandbox.window.isMissionLocked = true;
+
+  sandbox.window.globalDeployMission();
+
+  tester.assertEq(sandbox.tdTripConfirmState.tripState, 'active',
+    'deploy flips the trip state to active');
+  const freshStamp = sandbox.window.localStorage.getItem('mission_deployed_at');
+  tester.assert(freshStamp !== staleStamp && /^\d+$/.test(freshStamp || ''),
+    'deploy re-stamps mission_deployed_at with a fresh epoch ms timestamp (stale: ' + staleStamp + ', fresh: ' + freshStamp + ')');
+  // The hero timer countup then starts from ~0 (elapsed = now - freshStamp).
+  const secsSinceDeploy = Math.floor((Date.now() - Number(freshStamp)) / 1000);
+  tester.assert(secsSinceDeploy >= 0 && secsSinceDeploy < 10,
+    'the fresh stamp is essentially NOW — countup starts from ~0 (elapsed ' + secsSinceDeploy + 's)');
+  // isMissionLocked stays true (deploy path keeps the lock contract).
+  tester.assert(sandbox.window.isMissionLocked === true
+    && sandbox.window.localStorage.getItem('is_mission_locked') === 'true',
+    'deploy keeps isMissionLocked=true + persisted lock');
+});
 // ─── Group 24-E: CONFIRM FORECAST (no warnings) labels + confirms + advances ──
 // User request: the no-warnings step-1 CTA said "REVIEW FORECAST (STEP 1/2)"
 // and only opened the weather panel — it should say "CONFIRM FORECAST" and
@@ -2154,17 +2193,11 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
   // "On Trail ✓" (current step), Journal chip reads "Ready to Log".
   const stateWrites = {};
   const makeStep = function () {
-    // Each chip carries its hidden sublabel element (.ha-step-count) so the
-    // elapsed-time hydration is observable (mirrors the real template).
-    const countEl = {
-      textContent: '', hidden: true,
-      setAttribute: function () {}, removeAttribute: function () {},
-    };
     return {
-      className: '', _attrs: {}, _countEl: countEl,
+      className: '', _attrs: {},
       classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
-      querySelector: function (sel) { return sel === '.ha-step-count' ? countEl : null; },
+      querySelector: function () { return null; },
     };
   };
   const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
@@ -2217,14 +2250,10 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
   tester.assert(finishCta._style.display === '' && deployBtn._style.display === 'none',
     'after LOG MY TRIP the FINISH TRIP CTA shows and the deploy button stays hidden');
 
-  // The Trail & Depart chip no longer carries an elapsed-since-deploy
-  // sublabel (user request: the element was removed — the step-state line
-  // "On Trail ✓" is the only line under the label).
+  // Every chip carries exactly ONE sub-line — the state text — no count
+  // sublabels remain (user request: the .ha-step-count element was removed
+  // from all steps).
   sandbox.window.atHydrateStepper(stepperCanvas);
-  tester.assert(steps.start._countEl.hidden === true,
-    'after LOG MY TRIP the Trail chip keeps its count sublabel hidden (element removed)');
-  tester.assert(steps.trail._countEl.hidden === true,
-    'journal chip keeps its sublabel hidden (score only shows on a completed trip)');
 });
 
 // ─── Group 24-D5: Row-4 footer hint (mockup v2 .hf-hint) ───────────────
@@ -2399,17 +2428,11 @@ tester.group('Group 24-D4 — completed trip: summary done-green, start not lock
 
   const stateWrites = {};
   const makeStep = function () {
-    // Each chip carries its hidden sublabel element (.ha-step-count) so the
-    // score/elapsed hydration is observable.
-    const countEl = {
-      textContent: '', hidden: true,
-      setAttribute: function () {}, removeAttribute: function () {},
-    };
     return {
-      className: '', _attrs: {}, _countEl: countEl,
+      className: '', _attrs: {},
       classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
-      querySelector: function (sel) { return sel === '.ha-step-count' ? countEl : null; },
+      querySelector: function () { return null; },
     };
   };
   const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
@@ -2433,18 +2456,103 @@ tester.group('Group 24-D4 — completed trip: summary done-green, start not lock
     && steps.start.className.indexOf('done') !== -1
     && steps.start.className.indexOf('locked') === -1,
     'completed start chip: On Trail ✓ done — the Trail & Depart step is NEVER locked');
-  // User request: a completed Journal step shows the OVERALL SCORE as its
-  // sublabel ("Score 78" from the tier-3 heuristic in this sandbox).
-  tester.assert(steps.trail._countEl.hidden === false && /^Score \d+$/.test(steps.trail._countEl.textContent),
-    'completed journal chip shows the overall score sublabel (got "' + steps.trail._countEl.textContent + '")');
-  tester.assert(steps.summary._countEl.hidden === true,
-    'summary chip keeps its sublabel hidden');
   // User request: the Summary rail tab is marked DONE when the summary step
   // is done — the stepper's rail sync push carries summary:'done' (the shell
   // maps it to rail-done on the tab).
   tester.assert(railPush.length >= 1 && railPush[railPush.length - 1].summary === 'done'
     && railPush[railPush.length - 1].depart === 'done',
     'completed stepper pushes summary + depart as done to the rail (got ' + JSON.stringify(railPush[railPush.length - 1]) + ')');
+});
+
+// ─── Group 24-D4b: completed CTA morphs to RETURN TO DASHBOARD ───────────
+// User request: the completed trip's deploy button first shows the
+// celebratory "EXPEDITION COMPLETED ✓", then a few seconds later morphs to
+// "RETURN TO DASHBOARD" (the final action of a finished trip). The morph is
+// armed once on real-DOM canvases (ownerDocument) — the vm harness captures
+// the sandbox timer to drive it deterministically.
+tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOARD after a few seconds', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atClearActiveTripState();
+  const COMPLETE_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'complete' };
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(COMPLETE_CS));
+  sandbox.window.tdTripConfirmState = COMPLETE_CS;
+  sandbox.window.atDeriveTripState = function () { return 'complete'; };
+  sandbox.window.atLoadConfirmState = function () { return COMPLETE_CS; };
+
+  // Deploy-row stub with a REAL-DOM-like canvas (ownerDocument present) so
+  // the morph timer arms; capture the sandbox timer callback instead of
+  // letting the real 4s delay run.
+  let capturedTimer = null;
+  sandbox.setTimeout = function (fn) { capturedTimer = fn; return 1; };
+  const attrs = { label: '', icon: '', aria: '' };
+  const btn = {
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function (k, v) { if (k === 'aria-label') attrs.aria = String(v); },
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) { attrs.label = v; } };
+      if (sel === '.deploy-icon') return { set textContent(v) { attrs.icon = v; } };
+      return null;
+    },
+  };
+  const mkCta = function () { return { _attrs: {}, style: {}, setAttribute: function () {} }; };
+  const canvas = {
+    ownerDocument: {}, // real-DOM signal — arms the morph timer
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return btn;
+      if (sel === '#at-confirm-weather-cta' || sel === '#at-confirm-gear-cta'
+        || sel === '#at-log-trip-cta' || sel === '#at-finish-trip-cta') return mkCta();
+      return null;
+    },
+  };
+
+  // Initial hydrate: celebratory label, morph timer armed exactly once.
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
+    'completed CTA starts as EXPEDITION COMPLETED ✓ (got "' + attrs.label + '")');
+  tester.assert(attrs.icon === '\u2705' && /return to Dashboard/i.test(attrs.aria),
+    'completed CTA keeps the ✅ icon + return-to-Dashboard aria');
+  tester.assert(typeof capturedTimer === 'function', 'morph timer armed on the real-DOM canvas');
+  const fire = capturedTimer;
+  // Re-hydration before the timer fires must NOT arm a second timer and
+  // must keep the celebratory label.
+  capturedTimer = null;
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(capturedTimer === null, 're-hydration does not stack a second morph timer');
+  tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
+    're-hydration before the morph keeps the celebratory label');
+
+  // Fire the morph: label + icon + aria flip to the dashboard return.
+  fire();
+  tester.assert(attrs.label === 'RETURN TO DASHBOARD',
+    'after the morph the CTA reads RETURN TO DASHBOARD (got "' + attrs.label + '")');
+  tester.assert(attrs.icon === '\uD83C\uDFE0', 'morphed CTA swaps to the 🏠 icon');
+  tester.assert(attrs.aria === 'Return to Dashboard', 'morphed CTA aria reads Return to Dashboard');
+
+  // Re-hydration after the morph keeps RETURN TO DASHBOARD (no revert).
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(attrs.label === 'RETURN TO DASHBOARD',
+    're-hydration after the morph keeps RETURN TO DASHBOARD');
+
+  // Leaving the complete state (reset/discard) resets the morph so a fresh
+  // trip completes with the celebratory label again. The module reads its
+  // confirm state from localStorage (atLoadConfirmState), so seed the
+  // pre-deploy state there — same pattern as the other deploy-row groups.
+  sandbox.window.atClearActiveTripState();
+  const PRE_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' };
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(PRE_CS));
+  sandbox.window.tdTripConfirmState = PRE_CS;
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(attrs.label === 'START TRIP (DEPART ON TRAIL)',
+    'non-complete hydrate resets the CTA to START TRIP (got "' + attrs.label + '")');
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(COMPLETE_CS));
+  sandbox.window.tdTripConfirmState = COMPLETE_CS;
+  capturedTimer = null;
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
+    'a fresh complete re-arms the celebratory label (morph state reset, got "' + attrs.label + '")');
+  tester.assert(typeof capturedTimer === 'function', 'fresh complete re-arms the morph timer');
 });
 
 // ─── Group 24-D5: skipped prep steps — orange tint + Skipped badge ───────
@@ -2464,15 +2572,11 @@ tester.group('Group 24-D5 — skipped weather/gear steps read orange with a Skip
 
   const stateWrites = {};
   const makeStep = function () {
-    const countEl = {
-      textContent: '', hidden: true,
-      setAttribute: function () {}, removeAttribute: function () {},
-    };
     return {
-      className: '', _attrs: {}, _countEl: countEl,
+      className: '', _attrs: {},
       classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
-      querySelector: function (sel) { return sel === '.ha-step-count' ? countEl : null; },
+      querySelector: function () { return null; },
     };
   };
   const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
@@ -2981,32 +3085,14 @@ tester.group('Group 24-E3 — resumed active trip opens activetrip panel + highl
 
 // ─── Group 24-F: confirmed gear step shows the packed/unpacked count ──────
 // User request: when the gear step is confirmed (packedComplete), the chip
-// carries a tiny label under its label — "N packed · M left" — computed from
-// the live td_gear_checklist (name → boolean). Unconfirmed stays hidden.
-tester.group('Group 24-F — confirmed gear step renders the packed/unpacked count label', function () {
+// carries ONE state line that merges the packed/unpacked counts — e.g.
+// "Packed ✓ · 3 packed · 2 left" — computed from the live td_gear_checklist
+// (name → boolean). Unconfirmed keeps the plain Locked / Ready to Pack text.
+tester.group('Group 24-F — confirmed gear step merges the packed/unpacked count into its state line', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
 
-  // Gear step mock with a real-ish .ha-step-count element (hidden + text).
-  const gearStep = {
-    className: '',
-    _attrs: {},
-    _countText: '',
-    _countHidden: true,
-    classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
-    setAttribute: function (k, v) { this._attrs[k] = String(v); },
-    querySelector: function (sel) {
-      if (sel === '.ha-step-count') {
-        const el = {
-          set textContent(v) { gearStep._countText = String(v); },
-          get hidden() { return gearStep._countHidden; },
-          set hidden(v) { gearStep._countHidden = !!v; },
-        };
-        return el;
-      }
-      return null;
-    },
-  };
+  const stateWrites = {};
   const makeStepMock = function () {
     return {
       className: '',
@@ -3017,38 +3103,41 @@ tester.group('Group 24-F — confirmed gear step renders the packed/unpacked cou
       querySelector: function () { return null; },
     };
   };
+  const gearStep = makeStepMock();
   const steps = { weather: makeStepMock(), gear: gearStep, start: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
   const canvas = {
     querySelector: function (sel) {
       if (sel === '.ha-step.active') return null;
       const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
       if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+        return { set textContent(v) { stateWrites[sel] = String(v); } };
+      }
       if (sel.indexOf('[data-bind="rm-step-badge-') === 0) return { set textContent(v) {} };
       return null;
     },
     querySelectorAll: function () { return []; },
   };
+  const gearState = function () { return stateWrites['[data-bind="rm-step-state-gear"]'] || ''; };
 
   // Confirmed + 3 packed / 2 left in the live checklist.
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ A: true, B: true, C: true, D: false, E: false }));
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(gearStep._countText === '3 packed \u00b7 2 left',
-    'confirmed gear step label shows "3 packed · 2 left" (got "' + gearStep._countText + '")');
-  tester.assert(gearStep._countHidden === false,
-    'confirmed gear step label is visible');
+  tester.assert(gearState() === 'Packed ✓ · 3 packed · 2 left',
+    'confirmed gear step state merges the count: "Packed ✓ · 3 packed · 2 left" (got "' + gearState() + '")');
 
-  // Unconfirmed → label hidden. Reset the module's cached confirm state
-  // first (atDeriveTripState caches it on the first hydrate) so the new
-  // localStorage value is picked up.
+  // Unconfirmed → plain Locked text, no count suffix. Reset the module's
+  // cached confirm state first (atDeriveTripState caches it on the first
+  // hydrate) so the new localStorage value is picked up.
   sandbox.window.atClearActiveTripState();
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
-  gearStep._countText = 'stale';
+  delete stateWrites['[data-bind="rm-step-state-gear"]'];
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(gearStep._countHidden === true,
-    'unconfirmed gear step keeps the count label hidden');
+  tester.assert(gearState() === 'Locked',
+    'unconfirmed gear step keeps the plain Locked state (got "' + gearState() + '")');
 
   // Legacy array-shaped checklist also counts packed vs unpacked.
   sandbox.window.atClearActiveTripState();
@@ -3056,8 +3145,8 @@ tester.group('Group 24-F — confirmed gear step renders the packed/unpacked cou
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify(['Tent', 'Stove', '']));
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(gearStep._countText === '2 packed \u00b7 1 left',
-    'legacy array checklist counts truthy entries as packed (got "' + gearStep._countText + '")');
+  tester.assert(gearState() === 'Packed ✓ · 2 packed · 1 left',
+    'legacy array checklist counts truthy entries as packed (got "' + gearState() + '")');
 
   // No checklist + no snapshot → 0/0, still visible on a confirmed step.
   sandbox.window.atClearActiveTripState();
@@ -3065,8 +3154,8 @@ tester.group('Group 24-F — confirmed gear step renders the packed/unpacked cou
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(gearStep._countText === '0 packed \u00b7 0 left',
-    'no checklist data falls back to 0/0 label (got "' + gearStep._countText + '")');
+  tester.assert(gearState() === 'Packed ✓ · 0 packed · 0 left',
+    'no checklist data falls back to the 0/0 merged label (got "' + gearState() + '")');
 });
 
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
@@ -3735,11 +3824,11 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   sandbox.window.globalFinishPacking();
   tester.assert(gpMounts.length === 1 && gpMounts[0].showConfirm === true,
     'gear confirm re-mounts the GearPack slot with AT props (summary mode derives in-widget)');
-  // User request: the widget's progress wrap (progress bar + Pack Summary /
-  // Clear packed) belongs to the Gear Pack right panel — the AT mount
-  // passes progressHost so the widget relocates it into the panel.
-  tester.assert(gpMounts.length >= 1 && gpMounts[0].progressHost === 'at-side-gear-progress',
-    'GearPack AT mount passes progressHost (progress wrap → right panel)');
+  // User request: the dedicated side-panel progress host was removed — the
+  // AT mount passes NO progressHost so the widget's progress wrap (progress
+  // bar + Pack Summary / Clear packed) stays inside the widget card.
+  tester.assert(gpMounts.length >= 1 && gpMounts[0].progressHost === undefined,
+    'GearPack AT mount passes no progressHost (progress wrap stays in the card)');
 });
 
 // ─── Group 33-C2b: trail (start) step routes to the dedicated AT side panel ─
@@ -4034,12 +4123,11 @@ tester.group('Group 33-C4 — advisories surface on the weather step state line'
 
   const stateWrites = {};
   const makeStep = function () {
-    const countEl = { textContent: '', hidden: true, setAttribute: function () {}, removeAttribute: function () {} };
     return {
-      className: '', _attrs: {}, _countEl: countEl,
+      className: '', _attrs: {},
       classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
-      querySelector: function (sel) { return sel === '.ha-step-count' ? countEl : null; },
+      querySelector: function () { return null; },
     };
   };
   const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
@@ -4106,13 +4194,15 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   tester.assertContains(ct, 'at-side-panel at-side-gear', 'gear panel carries the .at-side-gear token class');
   tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack', 'gear panel has a 🎒 Gear Pack head');
   const gp = ct.indexOf('at-side-gear-panel');
-  const pIdx = ct.indexOf('id="at-side-gear-progress"');
   const wIdx = ct.indexOf('id="at-side-gear-weight"');
   const cIdx = ct.indexOf('id="at-side-gear-category"');
   tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && wIdx < cIdx,
     'weight/category are wrapped inside the gear panel in order');
-  tester.assert(pIdx > gp && pIdx < wIdx,
-    'progress host card sits in the gear panel between the head and the weight card');
+  // User request: the dedicated progress-host card was removed — the panel
+  // now carries only the weight + category breakdown cards (the pack
+  // progress stays in the widget card).
+  tester.assert(ct.indexOf('id="at-side-gear-progress"') === -1,
+    'progress host card removed from the gear panel');
   tester.assert(ct.indexOf('at-side-gear-legend') === -1 && ct.indexOf('gp-legend-dot') === -1,
     'gear legend removed from the panel');
 
@@ -5071,6 +5161,22 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   tester.assert(tpl.indexOf('id="at-hero-timer-sub"') !== -1
     && tpl.indexOf('data-bind="at-hero-timer-sub"') !== -1,
     'hero template contains the timer context sublabel element');
+  // User request: the context label ("Starts in") is rendered BEFORE the
+  // countdown value — the stack's sub element precedes the timer element,
+  // matching the mockup "Starts in 14h" reading order.
+  const subIdx = tpl.indexOf('at-hero-timer-sub');
+  const timerIdx = tpl.indexOf('id="at-hero-timer"');
+  tester.assert(subIdx !== -1 && timerIdx !== -1 && subIdx < timerIdx,
+    'hero template renders the context label BEFORE the counter (user request)');
+
+  // User request: the timer value shows days/hours/minutes once it crosses
+  // 24h ("4d 8h 58m") instead of an unreadable 104:58:15.
+  tester.assert(sb.window.atFormatHeroTimer(377895) === '4d 8h 58m',
+    'atFormatHeroTimer shows days over 24h (104h58m15s → 4d 8h 58m, got "' + sb.window.atFormatHeroTimer(377895) + '")');
+  tester.assert(sb.window.atFormatHeroTimer(5400) === '01:30:00',
+    'atFormatHeroTimer keeps HH:MM:SS under 24h (got "' + sb.window.atFormatHeroTimer(5400) + '")');
+  tester.assert(sb.window.atFormatHeroTimer(86400) === '1d 0h 0m',
+    'atFormatHeroTimer switches at exactly 24h (got "' + sb.window.atFormatHeroTimer(86400) + '")');
 
   // Hydration: active trip with a deploy timestamp → elapsed context.
   const binds = {};
@@ -5092,8 +5198,10 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   sb.atHydrateHeroTimer(canvas);
   tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds['at-hero-timer'] || ''),
     'active trip timer shows a countup (got "' + binds['at-hero-timer'] + '")');
-  tester.assert(String(binds['at-hero-timer-sub'] || '').toLowerCase().indexOf('elapsed') !== -1,
-    'active trip timer sublabel reads elapsed context (got "' + binds['at-hero-timer-sub'] + '")');
+  // User request: after START TRIP the hero stack reads "Started" (not
+  // "Elapsed") and the countup starts from the deploy timestamp.
+  tester.assert(String(binds['at-hero-timer-sub'] || '').toLowerCase().indexOf('started') !== -1,
+    'active trip timer sublabel reads Started (got "' + binds['at-hero-timer-sub'] + '")');
 
   // Same reload-fallback fix for the day-dots timer card (atHydrateTimerCard
   // also read only window.mission_deployed_at → '--:--:--' after reload).
@@ -5111,6 +5219,28 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     'timer card shows a countup after reload (got "' + binds2['ov-timer'] + '")');
   tester.assert(String(binds2['ov-timer-sub'] || '').toLowerCase().indexOf('elapsed') !== -1,
     'timer card sublabel reads elapsed context (got "' + binds2['ov-timer-sub'] + '")');
+
+  // Pre-deploy countdown >24h: the hero timer uses the days format too.
+  const binds3 = {};
+  const preCanvas = {
+    querySelector: function (sel) {
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds3[m[1]] = v; } };
+      if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+      return null;
+    },
+  };
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() + 377895000).toISOString(), intensity: 'low' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sb.atHydrateHeroTimer(preCanvas);
+  tester.assert(/^\d+d \d+h \d+m$/.test(binds3['at-hero-timer'] || ''),
+    'pre-deploy countdown >24h shows the days format (got "' + binds3['at-hero-timer'] + '")');
+  tester.assert(String(binds3['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
+    'pre-deploy countdown sublabel reads Starts in (got "' + binds3['at-hero-timer-sub'] + '")');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →

@@ -55,8 +55,9 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _nodesByFp: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._nodesByFp = {}; },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -78,18 +79,21 @@ function buildMockSlot() {
     },
     _mkNode(fp) {
       const self = this;
+      if (self._nodesByFp[fp]) return self._nodesByFp[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        _listeners: {},
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: { setProperty: function() {} },
-        addEventListener: function() {},
+        addEventListener: function(type, fn) { this._listeners[type] = fn; },
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
         setAttribute() {},
       };
+      self._nodesByFp[fp] = node;
       return node;
     },
   };
@@ -110,6 +114,9 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    globalShowSharedModal: opts.globalShowSharedModal,
+    globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
+    globalCloseTopmostModal: opts.globalCloseTopmostModal,
   };
   const sb = {
     console: console,
@@ -173,10 +180,15 @@ async function runTests() {
     t.assert(bd.indexOf('</span><span class="sv">-') === -1, 'no run-on label/value pairs');
   });
 
-  await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {
+  await tester.group('demo/API-key strategy: Demo data badge tap opens friendly dialog', (t) => {
+    const modalCalls = [];
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
-      pluginKeyAvailability: { computeStatus: function () { return { available: false }; } }
+      pluginKeyAvailability: { computeStatus: function () { return { available: false }; } },
+      globalShowSharedModal: function (opts) {
+        modalCalls.push(opts);
+        return { querySelector: function () { return { addEventListener: function () {} }; } };
+      }
     });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
@@ -185,6 +197,18 @@ async function runTests() {
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
       'badge reads Demo data when the weather key is missing');
+    const badgeNode = slot._nodesByFp['#ov-scorecard-badge'];
+    t.assert(badgeNode && badgeNode.style && badgeNode.style.display !== 'none',
+      'Demo data badge stays visible (no auto-hide)');
+    t.assert(badgeNode && typeof badgeNode._listeners.click === 'function',
+      'badge is clickable');
+    t.assert(badgeNode && typeof badgeNode._listeners.keydown === 'function',
+      'badge is keyboard-operable (Enter/Space)');
+    t.assert(modalCalls.length === 0, 'dialog does NOT auto-open on mount');
+    badgeNode._listeners.click({ stopPropagation: function () {} });
+    t.assert(modalCalls.length === 1, 'tapping the badge opens the friendly dialog');
+    t.assert(modalCalls.length && modalCalls[0].id === 'smc-score-demo',
+      'dialog uses the stable smc-score-demo id');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') !== -1,
       'advice steers the user to add an API key');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',

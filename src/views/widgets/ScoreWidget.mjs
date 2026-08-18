@@ -83,7 +83,17 @@
   // ── Demo / API-key strategy (mirrors InsightsWidget) ───────────────
   // The score is only trustworthy with live weather. When the provider key
   // is missing, the header badge reads "Demo data" and doubles as the
-  // API-key setup CTA; without any live data it reads "Limited data".
+  // entry point: tapping it opens a friendly dialog explaining why the
+  // score is a preview and deep-links straight to the API-key
+  // configuration (Preferences → API Keys). Without any live data it
+  // reads "Limited data".
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      try { return window.globalT(key) || fallback || key; } catch (_) {}
+    }
+    return fallback || key;
+  }
+
   function _demoReason(wData) {
     try {
       if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
@@ -105,6 +115,47 @@
       if (typeof window !== 'undefined' && window.globalRightInspector &&
           typeof window.globalRightInspector.mountPanel === 'function') {
         window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  // Friendly demo-data dialog, opened from the "Demo data" badge tap.
+  function _openDemoDialog() {
+    try {
+      if (typeof window === 'undefined') return;
+      if (typeof window.globalShowSharedModal !== 'function') {
+        // No shared-modal runtime → jump straight to the API-key config.
+        _openApiKeys();
+        return;
+      }
+      var overlay = window.globalShowSharedModal({
+        id: 'smc-score-demo',
+        icon: '🎯',
+        title: _t('widget.score.demo.dialog.title', 'Demo score'),
+        bodyHtml:
+          '<div style="display:flex;flex-direction:column;gap:12px;">' +
+            '<p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--text-secondary,#94a3b8);">' + _t('widget.score.demo.dialog.body', 'This Trip Score is a preview, not a live rating. It\u2019s estimated from your trip\u2019s intensity because a weather API key isn\u2019t connected yet. Add your free OpenWeather key to score real conditions at your destination.') + '</p>' +
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+              '<button type="button" data-score-demo-action="apikeys" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.45);background:rgba(6,182,212,0.16);color:#22d3ee;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;">' + _t('widget.score.demo.action.apiKey', 'Add API key') + '</button>' +
+              '<button type="button" data-score-demo-action="dismiss" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">' + _t('widget.score.demo.dialog.dismiss', 'Got it') + '</button>' +
+            '</div>' +
+          '</div>'
+      });
+      if (!overlay || typeof overlay.querySelector !== 'function') return;
+      var apiBtn = overlay.querySelector('[data-score-demo-action="apikeys"]');
+      if (apiBtn && typeof apiBtn.addEventListener === 'function') {
+        apiBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof window.globalCloseTopmostModal === 'function') window.globalCloseTopmostModal();
+          setTimeout(function () { _openApiKeys(); }, 60);
+        });
+      }
+      var gotItBtn = overlay.querySelector('[data-score-demo-action="dismiss"]');
+      if (gotItBtn && typeof gotItBtn.addEventListener === 'function') {
+        gotItBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof window.globalCloseTopmostModal === 'function') window.globalCloseTopmostModal();
+        });
       }
     } catch (_) {}
   }
@@ -251,9 +302,10 @@
     setBind(slotEl, 'ov-score-window', intensityLabels[draft.intensity] || '--');
 
     // Demo / API-key strategy (mirrors InsightsWidget): when the score
-    // cannot be computed from live weather (provider key missing →
-    // "Demo data" CTA; otherwise → "Limited data"), label the badge
-    // honestly and make it the API-key setup entry point.
+    // cannot be computed from live weather, the badge reads "Demo data"
+    // and doubles as the entry point — tapping it opens a friendly
+    // explainer dialog deep-linked to the API-key configuration;
+    // otherwise → "Limited data".
     var demoReason = !hasRealWeather ? _demoReason(wData) : null;
     var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
     if (badgeEl && badgeEl.style) {
@@ -269,11 +321,11 @@
       }
     }
     if (demoReason === 'api-key') {
-      // Keyboard-accessible setup CTA: role=button + tabindex + Enter/Space
+      // Keyboard-accessible badge: role=button + tabindex + Enter/Space
       // (repo a11y baseline — a clickable element must be operable by keyboard).
       setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
-      setBind(slotEl, 'ov-scorecard-advice', 'Demo score — add an OpenWeather API key for live conditions.');
-      setBind(slotEl, 'ov-scorecard-sub', 'Score preview based on trip intensity.');
+      setBind(slotEl, 'ov-scorecard-advice', _t('widget.score.demo.advice', 'Demo score — add an OpenWeather API key for live conditions.'));
+      setBind(slotEl, 'ov-scorecard-sub', _t('widget.score.demo.sub', 'Score preview based on trip intensity.'));
       if (badgeEl) {
         if (badgeEl.style) badgeEl.style.cursor = 'pointer';
         if (badgeEl.setAttribute) {
@@ -282,15 +334,15 @@
           badgeEl.setAttribute('aria-label', 'Demo data — add API key');
         }
         if (typeof badgeEl.addEventListener === 'function') {
-          function openKeys(ev) {
+          function openDemo(ev) {
             if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _openApiKeys();
+            _openDemoDialog();
           }
-          badgeEl.addEventListener('click', openKeys);
+          badgeEl.addEventListener('click', openDemo);
           badgeEl.addEventListener('keydown', function (ev) {
             if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
               if (ev.preventDefault) ev.preventDefault();
-              openKeys(ev);
+              openDemo(ev);
             }
           });
         }

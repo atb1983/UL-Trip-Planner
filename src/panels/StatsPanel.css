@@ -310,10 +310,113 @@
 .stats-trip-stat-label { font-size: 9px; color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
 .stats-trip-stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); }
 
+/* ── Achievements Hero Banner V2 ───────────────────────────────── */
+.ach-hero-v2 {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.95) 50%, rgba(99, 102, 241, 0.14) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-top: 2px solid rgba(251, 191, 36, 0.85);
+  border-radius: 18px;
+  box-shadow: 0 16px 44px -8px rgba(0, 0, 0, 0.5), 0 0 28px rgba(245, 158, 11, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.ach-filter-unlocked-btn.active,
+.ach-filter-unlocked-btn[aria-pressed="true"] {
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: var(--success, #10b981) !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+}
+
+/* ── Achievements 3D Flow Cards View ────────────────────────────── */
+.ach-cards-container {
+  display: block;
+  width: 100%;
+}
+
+.ach-flow-track-section {
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.35) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  border-radius: 16px;
+  padding: 14px 16px 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.ach-flow-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.ach-flow-track-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.ach-flow-track-sub {
+  font-size: 10px;
+  color: var(--warning, #f59e0b);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.ach-flow-track-wrap {
+  padding: 6px 0 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ach-flow-track {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ach-carousel-card {
+  flex: 0 0 290px;
+  min-width: 290px;
+}
+
+.ach-flow-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.ach-flow-card {
+  cursor: pointer;
+  background: linear-gradient(160deg, rgba(22, 34, 56, 0.85) 0%, rgba(13, 20, 34, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.ach-flow-card.earned {
+  border-top: 2px solid var(--warning, #f59e0b);
+}
+
+.ach-flow-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: var(--flow-card-accent, var(--accent, #06b6d4));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 24px var(--flow-card-glow, rgba(245, 158, 11, 0.25));
+}
+
 /* ── Inspector subpanel detail (replaces inline stats-side) ────── */
 .sp-detail-wrap { padding: 4px 0; }
 .sp-detail-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .sp-detail-ico { font-size: 36px; flex-shrink: 0; width: 56px; height: 56px; display: grid; place-items: center; background: rgba(255,255,255,0.04); border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); }
+.sp-detail-ico.earned { background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(6, 182, 212, 0.15)); border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 0 20px rgba(245, 158, 11, 0.3); }
 .sp-detail-name { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .sp-detail-status { font-size: 11px; font-weight: 600; margin-top: 4px; }
 .sp-detail-status-earned { color: var(--success, #10b981); }
@@ -1128,6 +1231,13 @@
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
   transition: all 0.15s ease;
+  /* Neutralize the legacy unscoped `_forms.css` leak (`button { margin-top: 25px;
+     padding: 20px; width: 100%; font-size: 20px }` in Styles.html) — every other
+     panel resets it; the dialog buttons must too or they get pushed 25px down,
+     over-padded, and stretched full-width (AGENTS.md §5.2 pattern). */
+  margin: 0;
+  padding: 0;
+  width: auto;
 }
 .td-ach-btn-primary:hover {
   transform: translateY(-1px);
@@ -1144,6 +1254,9 @@
   font-size: 12px;
   cursor: pointer;
   transition: all 0.15s ease;
+  /* Same legacy `_forms.css` button leak neutralization as the primary button. */
+  margin: 0;
+  width: auto;
 }
 .td-ach-btn-ghost:hover {
   color: #fff;
