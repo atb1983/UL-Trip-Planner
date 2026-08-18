@@ -848,6 +848,29 @@
   };
 
   function _layer(item) {
+    if (!item) return LAYERS.accessory;
+    var sub = String(item.subcategory || item.subCategory || item.sub_category || item.layer || '').toLowerCase().trim();
+    if (sub.indexOf('active') >= 0 || sub.indexOf('baselayer') >= 0 || sub.indexOf('base layer') >= 0 || sub.indexOf('hiking clothing') >= 0) return LAYERS.active;
+    if (sub.indexOf('insulation') >= 0 || sub.indexOf('warmth') >= 0 || sub.indexOf('midlayer') >= 0 || sub.indexOf('mid layer') >= 0 || sub.indexOf('fleece') >= 0 || sub.indexOf('puffy') >= 0) return LAYERS.insulation;
+    if (sub.indexOf('shell') >= 0 || sub.indexOf('rain') >= 0 || sub.indexOf('weather protection') >= 0 || sub.indexOf('outerwear') >= 0 || sub.indexOf('wind') >= 0) return LAYERS.shell;
+    if (sub.indexOf('bottom') >= 0 || sub.indexOf('pant') >= 0 || sub.indexOf('short') >= 0 || sub.indexOf('tights') >= 0) return LAYERS.bottom;
+    if (sub.indexOf('sock') >= 0) return LAYERS.socks;
+    if (sub.indexOf('shoe') >= 0 || sub.indexOf('footwear') >= 0 || sub.indexOf('boot') >= 0 || sub.indexOf('trail') >= 0) return LAYERS.shoes;
+    if (sub.indexOf('glove') >= 0 || sub.indexOf('mitten') >= 0) return LAYERS.gloves;
+    if (sub.indexOf('tent') >= 0 || sub.indexOf('shelter') >= 0 || sub.indexOf('tarp') >= 0 || sub.indexOf('bivy') >= 0) return LAYERS.tent;
+    if (sub.indexOf('pad') >= 0 || sub.indexOf('mat') >= 0) return LAYERS.pad;
+    if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
+    if (sub.indexOf('stove') >= 0 || sub.indexOf('cook') >= 0) return LAYERS.stove;
+    if (sub.indexOf('water') >= 0 || sub.indexOf('hydration') >= 0 || sub.indexOf('filter') >= 0 || sub.indexOf('bottle') >= 0) return LAYERS.filter;
+    if (sub.indexOf('food') >= 0 || sub.indexOf('nutrition') >= 0 || sub.indexOf('snack') >= 0) return LAYERS.food;
+    if (sub.indexOf('navigation') >= 0 || sub.indexOf('nav') >= 0 || sub.indexOf('map') >= 0 || sub.indexOf('compass') >= 0 || sub.indexOf('gps') >= 0) return LAYERS.nav;
+    if (sub.indexOf('first aid') >= 0 || sub.indexOf('medical') >= 0 || sub.indexOf('med') >= 0) return LAYERS.first;
+    if (sub.indexOf('lighting') >= 0 || sub.indexOf('light') >= 0 || sub.indexOf('headlamp') >= 0 || sub.indexOf('torch') >= 0) return LAYERS.light;
+    if (sub.indexOf('repair') >= 0 || sub.indexOf('tool') >= 0 || sub.indexOf('knife') >= 0) return LAYERS.repair;
+    if (sub.indexOf('sun') >= 0) return LAYERS.sun;
+    if (sub.indexOf('dog') >= 0 || sub.indexOf('pet') >= 0 || sub.indexOf('companion') >= 0) return LAYERS.dog;
+    if (sub.indexOf('carry') >= 0 || sub.indexOf('pack') >= 0 || sub.indexOf('backpack') >= 0) return LAYERS.carry;
+
     var name = ((item && (item.name || item.item)) || '').toLowerCase();
     if (name.indexOf('pad') >= 0 || name.indexOf('xlite') >= 0 || name.indexOf('neoair') >= 0) return LAYERS.pad;
     if (name.indexOf('quilt') >= 0 || name.indexOf('sleeping bag') >= 0 || name.indexOf('aegismax') >= 0) return LAYERS.bag;

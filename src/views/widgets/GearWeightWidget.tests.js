@@ -201,7 +201,7 @@ async function runTests() {
     t.assert(html.indexOf('Pack All') !== -1 && html.indexOf('Unpack All') !== -1,
       'renders Pack All / Unpack All buttons');
     // Confirm CTA: fully packed → locked dialed state.
-    t.assert(html.indexOf('Confirm All Gear (100% Dialed)') !== -1, 'full pack → Confirm All Gear CTA');
+    t.assert(html.indexOf('Confirm gear packed (3/3)') !== -1, 'full pack → Confirm gear packed CTA');
     t.assert(html.indexOf('gw-confirm-btn dialed') !== -1, 'full pack → dialed (emerald) CTA state');
     t.assert(html.indexOf('gw-confirm-btn warning') === -1, 'full pack → NOT the warning state');
   });
@@ -220,9 +220,9 @@ async function runTests() {
     sb.sandbox.window.mountGearWeightWidget(slot);
     const html = slot._innerHTML;
     t.assert(html.indexOf('PACK EMPTY') !== -1, 'empty pack → head badge reads PACK EMPTY');
-    t.assert(html.indexOf('Pack is empty') !== -1, 'empty pack → hero note says Pack is empty');
+    t.assert(html.indexOf('gw-note-warn') === -1, 'empty pack → no gw-note-warn rendered');
     t.assert(html.indexOf('0 of 1 Packed (0%)') !== -1, 'empty pack → progress 0 of 1 Packed (0%)');
-    t.assert(html.indexOf('0 Items Packed') !== -1, 'empty pack → Confirm CTA says 0 Items Packed');
+    t.assert(html.indexOf('Confirm gear packed (0/1)') !== -1, 'empty pack → Confirm CTA says Confirm gear packed (0/1)');
     t.assert(html.indexOf('gw-confirm-btn warning') !== -1,
       'empty pack → Confirm CTA flips to the amber warning state');
     t.assert(html.indexOf('gw-tip-warn') !== -1, 'empty pack → the tip carries the warn treatment');
@@ -286,8 +286,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('Pack is empty') !== -1,
-      'nothing packed (even with a closet) → still warns');
+    t.assert(slot2._innerHTML.indexOf('PACK EMPTY') !== -1,
+      'nothing packed (even with a closet) → still warns PACK EMPTY');
   });
 
   await tester.group('ghost-only pack computes weight and is not flagged empty (no lastApiResult)', (t) => {
@@ -462,7 +462,7 @@ async function runTests() {
     //    old over→under check fired Dialed! on an empty pack).
     storage['td_gear_checklist'] = JSON.stringify({});
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Pack is empty') !== -1,
+    t.assert(slot._innerHTML.indexOf('PACK EMPTY') !== -1,
       'cleared pack renders the empty state');
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'empty pack after over does NOT celebrate the hero');

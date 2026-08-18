@@ -885,18 +885,11 @@ async function runTests() {
       'after switching, the manual-only shortcut is gone');
   });
 
-  await tester.group('progressHost: progress wrap relocates to the AT Gear Pack right panel', (t) => {
-    // User request: gp-progress-wrap (progress bar + Pack Summary + Clear
-    // packed) should be part of the AT 🎒 Gear Pack right panel, not the
-    // Focus-grid card. props.progressHost relocates it; the buttons keep
-    // working through a delegated listener attached ONCE to the host (the
-    // panel persists across re-mounts while the card is recreated).
-    let hostClickCount = 0;
+  await tester.group('progressHost: progress wrap removed from card and host', (t) => {
     const hostEl = {
       innerHTML: '',
       _listeners: {},
-      addEventListener(type, fn) { this._listeners[type] = fn; hostClickCount++; },
-      fire(type, ev) { if (this._listeners[type]) this._listeners[type](ev || { target: null }); },
+      addEventListener(type, fn) { this._listeners[type] = fn; },
     };
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true },
@@ -906,42 +899,20 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { progressHost: hostEl });
 
-    // (Note: the card's hidden gp-summary-overlay markup carries
-    // data-gp-summary-close / data-gp-summary-overlay, so scope the
-    // absence check to the wrap root + the buttons that live in it.)
     t.assert(slot._innerHTML.indexOf('gp-progress-wrap') === -1
-        && slot._innerHTML.indexOf('data-gp-clear-all') === -1,
-      'progress wrap is NOT rendered in the card body when progressHost is set');
-    t.assert(hostEl.innerHTML.indexOf('gp-progress-wrap') !== -1
-        && hostEl.innerHTML.indexOf('data-gp-summary="1"') !== -1
-        && hostEl.innerHTML.indexOf('data-gp-clear-all') !== -1
-        && hostEl.innerHTML.indexOf('gp-progress-count') !== -1,
-      'progress wrap renders in the host (progress bar + Pack Summary + Clear packed + count)');
+        && slot._innerHTML.indexOf('gp-progress-actions') === -1,
+      'progress wrap is NOT rendered in the card body');
+    t.assert(hostEl.innerHTML.indexOf('gp-progress-wrap') === -1
+        && hostEl.innerHTML.indexOf('gp-progress-actions') === -1,
+      'progress wrap is NOT rendered in the host');
 
-    // Clear packed via the HOST listener (the buttons live outside the card).
-    hostEl.fire('click', {
-      target: { closest: function (sel) { return sel === '[data-gp-clear-all]' ? { getAttribute: function () { return '1'; } } : null; } },
-    });
-    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}') && Object.keys(JSON.parse(sb.storage['td_gear_checklist'])).length === 0,
-      'Clear packed works from the relocated progress wrap');
-
-    // Re-mount (every pack toggle re-mounts) → the host listener is NOT
-    // re-attached (one delegated listener per host, no stacking).
-    const before = hostClickCount;
-    sb.sandbox.window.mountGearPackWidget(slot, { progressHost: hostEl });
-    t.assert(hostClickCount === before,
-      're-mount does not stack a second delegated listener on the host');
-    t.assert(hostEl.innerHTML.indexOf('gp-progress-wrap') !== -1,
-      're-mount re-renders the progress wrap into the host');
-
-    // No progressHost → progress stays in the card (default for every other
-    // surface: dashboard grid, inspector, summary).
     const sb2 = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('gp-progress-wrap') !== -1 && slot2._innerHTML.indexOf('data-gp-summary="1"') !== -1,
-      'without progressHost the progress wrap stays in the card body');
+    t.assert(slot2._innerHTML.indexOf('gp-progress-wrap') === -1
+        && slot2._innerHTML.indexOf('gp-progress-actions') === -1,
+      'without progressHost the progress wrap is not in the card body');
   });
 
   await tester.group('Quick-add with emoji-suffixed category renders after add (filter regression)', (t) => {
@@ -1199,8 +1170,8 @@ async function runTests() {
     slot._els['.gp-summary-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('data-gp-summary="1"') !== -1 && html.indexOf('Pack Summary') !== -1,
-      'the progress row ships the 🎒 Pack Summary button');
+    t.assert(html.indexOf('gp-progress-wrap') === -1,
+      'the progress row is removed');
     t.assert(overlay.hasAttribute('hidden'), 'summary modal renders hidden by default');
     // The summary CONTENT is static markup built at render time (packed
     // items + metrics), so assert it lives in the rendered HTML.
@@ -1214,10 +1185,8 @@ async function runTests() {
       'modal ships the in-bag / worn / consumed / total metric ribbon');
     t.assert(html.indexOf('consumable') !== -1,
       'consumable items carry their role badge');
-    // Open via the 🎒 button, close via ✕.
+    // Close via ✕.
     const card = slot._card;
-    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-summary]' ? {} : null) } });
-    t.assert(overlay.hidden === false, 'clicking Pack Summary opens the modal');
     card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-summary-close]' ? {} : null) } });
     t.assert(overlay.hidden === true, 'the ✕ close button hides the modal');
   });
@@ -2365,7 +2334,7 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
 
     // 1. Toolbar actions render
-    t.assert(slot._innerHTML.indexOf('data-gp-clear-all') !== -1, 'renders Clear packed button');
+    t.assert(slot._innerHTML.indexOf('data-gp-clear-all') === -1, 'Clear packed button removed from widget');
     t.assert(slot._innerHTML.indexOf('data-gp-auto-balance') === -1, 'Auto-balance button removed (strategy menu only)');
 
     // 2. Quick add search bar renders

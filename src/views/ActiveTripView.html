@@ -5187,7 +5187,7 @@
   .ha-roadmap {
     display: flex;
     align-items: stretch;
-    gap: 4px;
+    gap: 8px;
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px;
@@ -5212,6 +5212,18 @@
     min-width: 0;
     transition: all 0.18s ease;
     user-select: none;
+  }
+  .ha-step + .ha-step::before {
+    content: '→';
+    position: absolute;
+    left: -7px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+    z-index: 1;
   }
   .ha-step:hover {
     background: rgba(255,255,255,0.05);

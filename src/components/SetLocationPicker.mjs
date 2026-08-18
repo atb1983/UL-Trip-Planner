@@ -207,12 +207,16 @@
     _loadHistory().forEach(function (h) {
       push(groups.recent, { name: h.name, lat: h.lat, lon: h.lon }, 'recent');
     });
-    _readPlacesByKey('td_favourite_places').forEach(function (p) {
-      push(groups.favs, { name: p.name, lat: p.lat, lon: p.lon }, 'fav');
-    });
-    _readPlacesByKey('td_discovery_places').forEach(function (p) {
-      push(groups.discovery, { name: p.name, lat: p.lat, lon: p.lon }, 'disc');
-    });
+    if (_isPluginEnabled('locations')) {
+      _readPlacesByKey('td_favourite_places').forEach(function (p) {
+        push(groups.favs, { name: p.name, lat: p.lat, lon: p.lon }, 'fav');
+      });
+    }
+    if (_isPluginEnabled('discovery')) {
+      _readPlacesByKey('td_discovery_places').forEach(function (p) {
+        push(groups.discovery, { name: p.name, lat: p.lat, lon: p.lon }, 'disc');
+      });
+    }
     return groups;
   }
 
@@ -822,7 +826,7 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('✅', 'Verified', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
+      updateValidationRow('', '', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(name, lat, lon);
@@ -1373,7 +1377,7 @@
       var homeLabel = state.name || 'Home';
       var initCoords = _isCoordLikeName(homeLabel) ? ''
         : (state.lat != null ? state.lat.toFixed(4) : '?') + ', ' + (state.lon != null ? state.lon.toFixed(4) : '?');
-      updateValidationRow('✅', 'Verified', 'success', initCoords);
+      updateValidationRow('', '', 'success', initCoords);
       if (applyBtn) applyBtn.disabled = false;
       updateMapPreview(homeLabel, state.lat, state.lon);
     }

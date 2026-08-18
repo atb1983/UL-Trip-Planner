@@ -1790,25 +1790,6 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
     body += '</div>';
     body += '</div>';
 
-    // Progress wrap (progress bar + Pack Summary + Clear packed). Rendered
-    // into the widget card by default; when the AT view passes
-    // props.progressHost (the 🎒 Gear Pack right panel), the wrap is placed
-    // in that host instead so the Focus-grid card shows just the checklist.
-    // Progress bar + count stay on the first line; the action buttons (Pack
-    // Summary / Pack vs. Closet / Clear packed) move to their OWN second row
-    // below the bar (user request) so the progress strip doesn't crowd.
-    var progressHtml = '<div class="gp-progress-wrap">' +
-      '<div class="gp-progress-track"><div class="gp-progress-fill" style="width:' + pct + '%;"></div></div>' +
-      '<span class="gp-progress-count">' + packedCount + '<span class="gp-progress-sep">/</span><span class="gp-progress-total">' + totalItems + '</span></span>' +
-      '</div>' +
-      '<div class="gp-progress-actions">' +
-        '<button type="button" class="gp-action-btn gp-btn-summary" data-gp-summary="1" title="Quick summary of the packed items" aria-label="Pack summary">\uD83C\uDF92 Pack Summary</button>' +
-        '<button type="button" class="gp-action-btn gp-btn-drift" data-gp-review-drift="1" title="Review pack vs. closet — weight changes, now-in-closet items, lighter alternatives in one place" aria-label="Review pack vs. closet">\uD83D\uDD0E Pack vs. Closet</button>' +
-        '<button type="button" class="gp-action-btn gp-btn-clear" data-gp-clear-all="1" title="Uncheck all items">\u2715 Clear packed</button>' +
-      '</div>';
-    var progressHost = _resolveProgressHost(props);
-    if (!progressHost) body += progressHtml;
-
     // Quick Add Search
     body += _buildQuickAddBar();
 
@@ -1818,10 +1799,6 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
     if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
-      // User request: confirming with NOTHING packed still works (it is
-      // just a confirm), but the button carries an orange warning tint, a
-      // ⚠️ icon, and a tooltip so the user knows why. Confirming clears the
-      // warning (the wrap re-renders as .gp-confirm-done).
       var gearEmpty = packedCount === 0;
       body += '<div class="gp-confirm-wrap' + (gearEmpty ? ' warn-empty' : '') + '">' +
         '<button type="button" class="gp-confirm-btn" data-gp-confirm="1"' +
@@ -1848,7 +1825,7 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
           // other plugin widgets carry; routes to Preferences → API Keys).
           _weatherDemoBadge() +
           '<div class="gp-strategy-wrap strategy-wrap">' +
-            '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy">&#8943;</button>' +
+            '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy"><span class="s-ico">✨</span> Strategy</button>' +
             '<div class="strategy-menu gp-strategy-menu" hidden data-gp-strategy-menu="1">' +
               '<button type="button" class="strategy-item' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual">' +
                 '<span class="s-ico">&#128076;&#65039;</span>' +
@@ -1942,15 +1919,6 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       }
     } catch (_) {}
     _updateMobileBar(packedCount, totalItems, carryWt, slotEl);
-
-    // Progress wrap relocation: when the AT view passes progressHost (the
-    // 🎒 Gear Pack right panel), render the wrap into that host instead of
-    // the card body. The host persists across re-mounts, so the wrap is
-    // re-rendered on every mount (each pack toggle re-mounts the widget).
-    var progressHost = _resolveProgressHost(props);
-    if (progressHost) {
-      if (typeof progressHost.innerHTML !== 'undefined') progressHost.innerHTML = progressHtml;
-    }
 
     // ── Wire event handlers ────────────────────────────────────────────
     var card = slotEl.querySelector('.at-card');
@@ -2985,10 +2953,7 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       _gpDetailDocWired = true;
       document.addEventListener('mouseout', _gpDetailDocMouseout);
     }
-    // The relocated progress wrap's buttons (Pack Summary / Clear packed)
-    // live OUTSIDE the card, so route their clicks through the same
-    // delegated handler on the host. Attach ONCE per host — the AT panel
-    // persists across re-mounts while the card is recreated each mount.
+    var progressHost = _resolveProgressHost(props);
     if (progressHost && !progressHost.__gpClickWired && progressHost.addEventListener) {
       progressHost.__gpClickWired = true;
       progressHost.addEventListener('click', handleCardClick);
@@ -3439,12 +3404,12 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.gp-hl-rain { color:#93c5fd; font-weight:700; } ' +
       // Forecast pills render directly (the collapsible 'Forecast Window'
       // header was removed — user request).
-      '.gp-fc-strip { display:flex; gap:6px; margin-bottom:14px; } ' +
-      '.gp-fc-pill { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 5px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:10px; transition:all 0.2s ease; } ' +
+      '.gp-fc-strip { display:flex; gap:6px; margin-bottom:8px; } ' +
+      '.gp-fc-pill { flex:1; display:flex; flex-direction:row; justify-content:center; align-items:center; gap:5px; padding:4px 6px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.07); border-radius:8px; transition:all 0.2s ease; } ' +
       '.gp-fc-pill:hover { border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.06); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.3); } ' +
-      '.gp-fc-ico { font-size:17px; line-height:1.15; filter:drop-shadow(0 1px 3px rgba(0,0,0,0.4)); } ' +
-      '.gp-fc-l { font-size:9.5px; font-weight:850; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-primary,#f8fafc); } ' +
-      '.gp-fc-v { font-family:var(--font-display,Outfit,monospace); font-weight:750; font-size:9.5px; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gp-fc-ico { font-size:13px; line-height:1; } ' +
+      '.gp-fc-l { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-fc-v { font-family:var(--font-display,Outfit,monospace); font-weight:800; font-size:10px; color:var(--text-primary,#f8fafc); margin-left:2px; } ' +
       '.gp-progress-wrap { display:flex; align-items:center; gap:12px; margin-bottom:8px; } ' +
       '.gp-progress-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; } ' +
       '.gp-progress-track { flex:1; height:10px; background:rgba(0,0,0,0.35); border-radius:99px; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.08); box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); } ' +

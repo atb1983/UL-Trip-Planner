@@ -355,7 +355,20 @@
       setBind(slotEl, 'ov-scorecard-sub', 'Heuristic estimate based on trip intensity.');
     }
 
-
+    try {
+      var card = slotEl.querySelector('.at-card');
+      if (card && typeof card.addEventListener === 'function') {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', function (e) {
+          if (e.target && e.target.closest && (e.target.closest('.wam-trigger') || e.target.closest('.wam-close-btn') || e.target.closest('.wam-menu') || e.target.closest('[role="button"]') || e.target.closest('button'))) {
+            return;
+          }
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel('score'); } catch (_) {}
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   function unmountScoreWidget(slotEl) {

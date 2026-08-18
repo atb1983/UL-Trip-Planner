@@ -275,28 +275,23 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       : '';
     var noteHtml;
     if (emptyPack) {
-      noteHtml = '<span class="gw-note-warn">&#9888;&#65039; Pack is empty — mark items as packed.</span>';
+      noteHtml = '';
     } else if (over) {
       noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over 4.5kg UL Target</span>';
     } else {
       noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under 4.5kg UL Target</span>';
     }
 
-    // Confirm CTA state (mockup btn-confirm-gear): 0 packed → warning "Pack
-    // Items"; partial → 📦 "Confirm Selection (N/M)"; full → 🔒 "Confirm All
-    // Gear (100% Dialed)"; already-confirmed → locked Gear Confirmed state
-    // (same contract the pack's confirm bar uses via td_active_trip_confirm_state).
+    // Confirm CTA state
     var confirmState = _readConfirmState();
     var packedComplete = !!(confirmState && confirmState.packedComplete);
     var ctaIco, ctaLbl, ctaCls;
     if (packedComplete && packedCount > 0) {
       ctaIco = '&#128274;'; ctaLbl = 'Gear Confirmed &#10003;'; ctaCls = ' dialed';
     } else if (packedCount === 0) {
-      ctaIco = '&#9888;&#65039;'; ctaLbl = '0 Items Packed &#8212; Pack Items'; ctaCls = ' warning';
-    } else if (packedCount < totalCount) {
-      ctaIco = '&#128230;'; ctaLbl = 'Confirm Selection (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
+      ctaIco = '&#9888;&#65039;'; ctaLbl = 'Confirm gear packed (0/' + totalCount + ')'; ctaCls = ' warning';
     } else {
-      ctaIco = '&#128274;'; ctaLbl = 'Confirm All Gear (100% Dialed)'; ctaCls = ' dialed';
+      ctaIco = '&#10003;'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
     }
 
     var html = '<div class="gw-card">' +
@@ -326,29 +321,30 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
         '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> Consumables Food/Water</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
       '</div>' +
 
-      // Packing progress card + Pack All / Unpack All (mockup pack-progress-card).
+      // Unified Packing Progress & Confirm Card
       '<div class="gw-progress-card">' +
         '<div class="gw-pp-top">' +
           '<span class="gw-pp-status">&#127890; ' + packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)</span>' +
-          '<span class="gw-pp-actions">' +
-            '<button type="button" class="gw-pack-btn" data-gw-pack-all>&#9989; Pack All</button>' +
-            '<button type="button" class="gw-pack-btn" data-gw-unpack-all>&#128260; Unpack All</button>' +
-          '</span>' +
         '</div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
-      '</div>' +
-
-      // Main CTA: Confirm Gear Selection (mockup btn-confirm-gear).
-      '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
-        '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
-        '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
-      '</button>';
+        '<div class="gw-pp-actions">' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1" title="View pack summary">🎒 Summary</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-pack-all>&#9989; Pack All</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-unpack-all>&#128260; Unpack All</button>' +
+        '</div>' +
+        '<div class="gw-confirm-wrap">' +
+          '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
+            '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
+            '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
+          '</button>' +
+          '<div class="gw-confirm-subtext">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
+        '</div>' +
+      '</div>';
 
     // Dynamic optimization tip: re-evaluates specific pack composition
     var tipHtml = '';
     if (emptyPack) {
-      // Amber warning — matches the Gear Pack confirm CTA's warn-empty state.
-      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span><strong style="color:#f59e0b;">Pack is empty.</strong> Mark items as packed to evaluate base weight against the 4.5 kg UL target.</span></div>';
+      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the 4.5 kg target.</span></div>';
     } else if (carryWt === 0) {
       tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the 4.5 kg UL target.</span></div>';
     } else if (over) {
@@ -386,6 +382,19 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
     // _persistConfirm / globalFinishPacking) and re-renders the whole side
     // stack (weight + category + the pack canvas) so all surfaces agree.
     try {
+      var summaryBtn = slotEl.querySelector('[data-gw-summary]');
+      if (summaryBtn && summaryBtn.addEventListener) {
+        summaryBtn.addEventListener('click', function () {
+          if (typeof window.globalOpenPackSummaryModal === 'function') {
+            window.globalOpenPackSummaryModal();
+          } else if (typeof window.globalShowPackSummary === 'function') {
+            window.globalShowPackSummary();
+          } else {
+            var ev = new CustomEvent('td:pack-summary');
+            window.dispatchEvent(ev);
+          }
+        });
+      }
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
         packAllBtn.addEventListener('click', function () {
@@ -467,11 +476,11 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       // sweep, glow dots, and a shimmering stacked scale — every surface is
       // reactive to hover (rows slide + glow, badges lift, pin flares).
       // prefers-reduced-motion disables the motion at the end of the block.
-      '.gw-card { background:radial-gradient(130% 100% at 88% -12%,rgba(6,182,212,0.18),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.12),transparent 55%),linear-gradient(175deg,rgba(17,24,39,0.96) 0%,rgba(11,17,32,0.98) 100%); border:1px solid rgba(255,255,255,0.12); border-radius:18px; padding:16px 18px; box-shadow:0 20px 48px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.05); border-top:3px solid var(--accent,#06b6d4); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
-      '.gw-card::before { content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(103,232,249,0.6),transparent); pointer-events:none; } ' +
+      '.gw-card { background:radial-gradient(130% 100% at 88% -12%,rgba(6,182,212,0.18),transparent 55%),radial-gradient(120% 100% at -8% 112%,rgba(16,185,129,0.12),transparent 55%),linear-gradient(175deg,rgba(23,32,54,0.95) 0%,rgba(18,26,46,0.92) 100%); border:1px solid rgba(255,255,255,0.12); border-radius:18px; padding:16px 18px; box-shadow:0 20px 48px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.05); position:relative; overflow:hidden; transition:transform 0.25s ease,box-shadow 0.25s ease,border-color 0.25s ease; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
       '.gw-card::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,0.06) 50%,transparent 68%); transform:translateX(-110%); transition:transform 0.9s ease; } ' +
       '.gw-card:hover { transform:translateY(-2px); border-color:rgba(6,182,212,0.45); box-shadow:0 26px 60px rgba(0,0,0,0.7),0 0 32px rgba(6,182,212,0.2); } ' +
       '.gw-card:hover::after { transform:translateX(110%); } ' +
+      '.gw-confirm-subtext { text-align:center; font-size:10px; color:var(--text-tertiary,#94a3b8); margin-top:6px; font-weight:600; } ' +
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(6,182,212,0.65)); } ' +
@@ -512,25 +521,20 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-wbar-fill.worn { background:linear-gradient(90deg,#a855f7,#9333ea); } ' +
       '.gw-wbar-fill.consumable { background:linear-gradient(90deg,#f59e0b,#d97706); } ' +
       '.gw-wbar:hover .gw-wbar-fill { filter:brightness(1.25); } ' +
-      // Pack progress card + Pack All / Unpack All (mockup pack-progress-card).
-      '.gw-progress-card { margin-top:12px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:11px 12px; display:flex; flex-direction:column; gap:8px; transition:border-color 0.2s ease; } ' +
-      '.gw-progress-card:hover { border-color:rgba(255,255,255,0.16); } ' +
+      // Pack progress card + Actions + Confirm CTA (unified card).
+      '.gw-progress-card { margin-top:14px; background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.2s ease,box-shadow 0.2s ease; box-shadow:0 6px 20px rgba(0,0,0,0.3); } ' +
+      '.gw-progress-card:hover { border-color:rgba(6,182,212,0.3); box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 16px rgba(6,182,212,0.1); } ' +
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
-      '.gw-pp-status { font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; } ' +
-      '.gw-pp-actions { display:flex; align-items:center; gap:6px; } ' +
-      // Pack All / Unpack All — width:auto + margin:0 neutralize the legacy
-      // unscoped `button { width:100%; margin-top:25px; padding:20px }` leak
-      // (Styles.html _forms.css, AGENTS.md §5.2) that pushed these inline
-      // buttons down and stretched them; flex:0 0 auto keeps them compact
-      // in the .gw-pp-actions row.
-      '.gw-pack-btn { width:auto; margin:0; flex:0 0 auto; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:9.5px; font-weight:750; padding:3px 8px; border-radius:6px; cursor:pointer; transition:all 0.15s ease; } ' +
-      '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); } ' +
+      '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Outfit,sans-serif); } ' +
+      '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } ' +
+      '.gw-pack-btn { width:100%; margin:0; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:750; padding:6px 4px; border-radius:8px; cursor:pointer; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-align:center; } ' +
+      '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); transform:translateY(-1px); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
-      '.gw-pp-track { height:8px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +
+      '.gw-pp-track { height:7px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +
       '.gw-pp-fill { height:100%; border-radius:6px; background:linear-gradient(90deg,#06b6d4,#10b981); box-shadow:0 0 10px rgba(16,185,129,0.35); transition:width 0.4s ease; } ' +
       '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
-      // Main CTA: Confirm Gear Selection (mockup btn-confirm-gear).
-      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; padding:13px; border:none; border-radius:12px; font-family:var(--font-display,Outfit,sans-serif); font-size:13.5px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
+      '.gw-confirm-wrap { margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:6px; } ' +
+      '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Outfit,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
       '.gw-confirm-btn.dialed { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 18px rgba(16,185,129,0.4); } ' +
       '.gw-confirm-btn.dialed:hover { background:linear-gradient(135deg,#34d399,#10b981); transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,185,129,0.5); } ' +
       '.gw-confirm-btn.warning { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 18px rgba(245,158,11,0.4); } ' +

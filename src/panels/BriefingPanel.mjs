@@ -335,6 +335,72 @@ function _brBuildOverview(draft) {
       + '</div>';
   }
 
+  var mapOn = _isPluginEnabled('map');
+  var weatherOn = _isPluginEnabled('weather');
+  var celestialOn = _isPluginEnabled('celestial');
+
+  var routeMapAction = mapOn
+    ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
+    : '';
+
+  var sunCardHtml = celestialOn
+    ? '<div class="br-card br-card--sun">'
+      +   '<div class="br-card-head">'
+      +     '<span class="br-card-title"><span class="br-chip">☀️</span> Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
+      +   '</div>'
+      +   '<div class="br-sun-grid">'
+      +     '<div class="br-sun-box sunrise">'
+      +       '<div class="br-sun-label">🌅 Sunrise</div>'
+      +       '<div class="br-sun-value amber">' + sunrise + '</div>'
+      +     '</div>'
+      +     '<div class="br-sun-box sunset">'
+      +       '<div class="br-sun-label">🌇 Sunset</div>'
+      +       '<div class="br-sun-value purple">' + sunset + '</div>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="br-sun-daylight">☀️ ' + daylight + ' of daylight</div>'
+      + '</div>'
+    : '';
+
+  var startConditionsHtml = weatherOn
+    ? '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
+      +   '<div class="br-card-head">'
+      +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
+      +     '<span class="br-card-action">Forecast →</span>'
+      +   '</div>'
+      +   '<div class="br-cond-grid">'
+      +     '<div class="br-cond-box hot">'
+      +       '<div class="br-cond-label">Max</div>'
+      +       '<div class="br-cond-value hot">' + maxTemp + '</div>'
+      +     '</div>'
+      +     '<div class="br-cond-box cool">'
+      +       '<div class="br-cond-label">Min</div>'
+      +       '<div class="br-cond-value cool">' + minTemp + '</div>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="br-cond-desc">' + condition + ' · feels like ' + feelsLike + ' · wind ' + windSpd + '</div>'
+      + '</div>'
+    : '';
+
+  var lunarCardHtml = celestialOn
+    ? '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
+      +   '<div class="br-card-head">'
+      +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span>'
+      +     '<span class="br-card-action">View details →</span>'
+      +   '</div>'
+      +   '<div class="br-lunar-row">'
+      +     '<div class="br-moon-icon" style="background:linear-gradient(135deg,var(--br-moon1, #f5f3ce) 0%,var(--br-moon2, #c9c5a0) 50%,var(--br-moon3, #1a1a1a) 50%)"></div>'
+      +     '<div class="br-lunar-info">'
+      +       '<div class="br-lunar-name">' + moonName + '</div>'
+      +       '<div class="br-lunar-illum">' + moonIllum + ' illumination</div>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="br-lunar-tip">'
+      +     '<strong>Best night:</strong> Check lunar calendar for optimal stargazing conditions.'
+      +   '</div>'
+      + '</div>'
+    : '';
+
   return ''
     + '<div id="briefing-overview">'
 
@@ -342,7 +408,7 @@ function _brBuildOverview(draft) {
     + '<div class="br-card br-card--route">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🌍</span> Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
-    +     '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
+    +     routeMapAction
     +   '</div>'
     +   '<div class="br-route-mini">'
     +     '<div class="br-route-from"><span class="br-route-dot start">🅰️</span>' + routeFrom + '</div>'
@@ -352,59 +418,13 @@ function _brBuildOverview(draft) {
     + '</div>'
 
     // 2) Sun
-    + '<div class="br-card br-card--sun">'
-    +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">☀️</span> Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
-    +   '</div>'
-    +   '<div class="br-sun-grid">'
-    +     '<div class="br-sun-box sunrise">'
-    +       '<div class="br-sun-label">🌅 Sunrise</div>'
-    +       '<div class="br-sun-value amber">' + sunrise + '</div>'
-    +     '</div>'
-    +     '<div class="br-sun-box sunset">'
-    +       '<div class="br-sun-label">🌇 Sunset</div>'
-    +       '<div class="br-sun-value purple">' + sunset + '</div>'
-    +     '</div>'
-    +   '</div>'
-    +   '<div class="br-sun-daylight">☀️ ' + daylight + ' of daylight</div>'
-    + '</div>'
+    + sunCardHtml
 
     // 3) Start Conditions
-    + '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
-    +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
-    +     '<span class="br-card-action">Forecast →</span>'
-    +   '</div>'
-    +   '<div class="br-cond-grid">'
-    +     '<div class="br-cond-box hot">'
-    +       '<div class="br-cond-label">Max</div>'
-    +       '<div class="br-cond-value hot">' + maxTemp + '</div>'
-    +     '</div>'
-    +     '<div class="br-cond-box cool">'
-    +       '<div class="br-cond-label">Min</div>'
-    +       '<div class="br-cond-value cool">' + minTemp + '</div>'
-    +     '</div>'
-    +   '</div>'
-    +   '<div class="br-cond-desc">' + condition + ' · feels like ' + feelsLike + ' · wind ' + windSpd + '</div>'
-    + '</div>'
+    + startConditionsHtml
 
     // 4) Lunar & Celestial
-    + '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
-    +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span>'
-    +     '<span class="br-card-action">View details →</span>'
-    +   '</div>'
-    +   '<div class="br-lunar-row">'
-    +     '<div class="br-moon-icon" style="background:linear-gradient(135deg,var(--br-moon1, #f5f3ce) 0%,var(--br-moon2, #c9c5a0) 50%,var(--br-moon3, #1a1a1a) 50%)"></div>'
-    +     '<div class="br-lunar-info">'
-    +       '<div class="br-lunar-name">' + moonName + '</div>'
-    +       '<div class="br-lunar-illum">' + moonIllum + ' illumination</div>'
-    +     '</div>'
-    +   '</div>'
-    +   '<div class="br-lunar-tip">'
-    +     '<strong>Best night:</strong> Check lunar calendar for optimal stargazing conditions.'
-    +   '</div>'
-    + '</div>'
+    + lunarCardHtml
 
     // 5) Quick Risks
     + '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
