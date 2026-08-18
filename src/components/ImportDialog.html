@@ -59,6 +59,156 @@
 @media (prefers-reduced-motion: reduce) {
   #onboarding-clear-first-wrap { transition-duration: 0.01ms !important; }
 }
+
+/* ── Close (X) button — top-right corner of the card ─────────────── */
+#onboarding-import-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.04);
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+#onboarding-import-x:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fff; }
+#onboarding-import-x:focus-visible { outline: 2px solid var(--critical, #ef4444); outline-offset: 2px; }
+
+/* ── PackWizard link button (initial view) ──────────────────────── */
+.ob-pw-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  background: rgba(255,255,255,0.03);
+  border: 1px dashed rgba(52,152,219,0.4);
+  color: #9fd0ee;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 12.5px;
+  transition: all 0.2s ease;
+}
+.ob-pw-btn:hover { background: rgba(52,152,219,0.1); border-color: rgba(52,152,219,0.7); color: #fff; }
+.ob-pw-btn:focus-visible { outline: 2px solid var(--accent, #3498db); outline-offset: 2px; }
+
+/* ── Pre-summary confirm step (Apply recommendations vs Delete) ───── */
+#onboarding-confirm-view { display: none; }
+.ob-confirm-head { text-align: center; margin-bottom: 18px; }
+.ob-confirm-head h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; color: #fff; }
+.ob-confirm-head p { margin: 0; font-size: 12.5px; color: #a2b6d5; line-height: 1.6; }
+.ob-confirm-cat {
+  display: inline-block;
+  margin: 10px auto 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(52,152,219,0.14);
+  border: 1px solid rgba(52,152,219,0.4);
+  color: #9fd0ee;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ob-confirm-options { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.ob-confirm-opt {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.02);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  color: #e8eef8;
+}
+.ob-confirm-opt:hover { border-color: rgba(52,152,219,0.5); background: rgba(52,152,219,0.06); }
+.ob-confirm-opt.is-selected {
+  border-color: rgba(52,152,219,0.7);
+  background: rgba(52,152,219,0.12);
+  box-shadow: 0 0 0 1px rgba(52,152,219,0.25), 0 8px 22px rgba(52,152,219,0.14);
+}
+.ob-confirm-opt.is-danger.is-selected {
+  border-color: rgba(239,68,68,0.7);
+  background: rgba(239,68,68,0.12);
+  box-shadow: 0 0 0 1px rgba(239,68,68,0.25), 0 8px 22px rgba(239,68,68,0.14);
+}
+.ob-confirm-radio {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.25); flex-shrink: 0; margin-top: 2px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s ease;
+}
+.ob-confirm-opt.is-selected .ob-confirm-radio { border-color: var(--accent, #3498db); }
+.ob-confirm-opt.is-selected .ob-confirm-radio::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #3498db);
+}
+.ob-confirm-opt.is-danger.is-selected .ob-confirm-radio { border-color: var(--critical, #ef4444); }
+.ob-confirm-opt.is-danger.is-selected .ob-confirm-radio::after { background: var(--critical, #ef4444); }
+.ob-confirm-opt .ob-co-title { font-weight: 700; font-size: 13.5px; color: #fff; }
+.ob-confirm-opt .ob-co-desc { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 3px; line-height: 1.5; }
+.ob-confirm-opt .ob-co-badge {
+  position: absolute; top: 12px; right: 14px; font-size: 9.5px; font-weight: 900;
+  letter-spacing: 0.6px; text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
+}
+.ob-co-badge-rec { color: #2ecc71; background: rgba(46,204,113,0.15); border: 1px solid rgba(46,204,113,0.45); }
+.ob-co-badge-warn { color: #ef4444; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.45); }
+
+/* ── PackWizard guided overlay ──────────────────────────────────── */
+#pw-guide-overlay {
+  position: fixed; inset: 0; z-index: 21000;
+  background: rgba(6,8,20,0.88);
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif; box-sizing: border-box;
+  padding: 20px;
+}
+.pw-guide-card {
+  position: relative;
+  background: radial-gradient(circle at top left, #1e2445 0%, #0d0f1e 100%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 22px; padding: 32px 30px; max-width: 560px; width: 92vw;
+  box-shadow: 0 30px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05);
+  max-height: 90vh; overflow-y: auto;
+}
+#pw-guide-x {
+  position: absolute; top: 16px; right: 16px; width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  color: #cbd5e1; font-size: 16px; cursor: pointer; transition: all 0.15s ease;
+}
+#pw-guide-x:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fff; }
+.pw-guide-card h3 { margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #fff; }
+.pw-guide-card .pw-guide-sub { margin: 0 0 16px; font-size: 13px; color: #a2b6d5; line-height: 1.6; }
+.pw-guide-steps { margin: 0 0 18px; padding-left: 20px; color: #dbe4f3; font-size: 12.5px; line-height: 1.7; }
+.pw-guide-steps li { margin-bottom: 4px; }
+.pw-guide-shots { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.pw-guide-shots img {
+  width: 100%; height: auto; border-radius: 12px; display: block;
+  border: 1px solid rgba(255,255,255,0.08); background: #0c1120;
+}
+.pw-guide-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.pw-guide-actions button {
+  flex: 1; min-width: 160px; padding: 13px; border-radius: 12px; font-weight: 700;
+  font-size: 13px; cursor: pointer; transition: all 0.2s ease; border: 1px solid transparent;
+}
+#pw-open-btn { background: linear-gradient(135deg, rgba(52,152,219,0.3), rgba(46,204,113,0.22)); border-color: rgba(52,152,219,0.5); color: #fff; }
+#pw-open-btn:hover { transform: translateY(-1px); background: linear-gradient(135deg, rgba(52,152,219,0.42), rgba(46,204,113,0.32)); }
+#pw-done-btn { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.1); color: #cbd5e1; }
+#pw-done-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
 </style>
 <script>
 /**
@@ -72,6 +222,7 @@
   let currentCategory = '';
   let currentFile = null;
   let currentDbRows = [];
+  let chosenImportMode = 'apply'; // 'apply' (merge + skip dups) or 'delete' (replace)
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
@@ -88,6 +239,8 @@
     const overlayHTML = `
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(6,8,20,0.85); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
         <div id="onboarding-import-card" style="background:radial-gradient(circle at top left, #1e2445 0%, #0d0f1e 100%); border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:36px 32px; max-width:460px; width:90vw; position:relative; box-shadow:0 30px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05); animation: onboardingSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); max-height: 90vh; overflow-y: auto;">
+
+          <button id="onboarding-import-x" type="button" aria-label="Close import dialog" onclick="window.globalCloseOnboardingImportDialog()">✕</button>
 
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:24px;">
@@ -124,8 +277,50 @@
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
+              <button id="onboarding-pw-btn" type="button" class="ob-pw-btn" onclick="window.globalOpenPackWizardGuide()">🌐 Import from PackWizard</button>
               <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%); border:1px solid rgba(52, 152, 219, 0.4); color:#fff; padding:14px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.35) 0%, rgba(46, 204, 113, 0.3) 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%)'; this.style.transform='none';">
                 💡 Load Default recommended Data
+              </button>
+            </div>
+          </div>
+
+          <!-- Pre-summary confirm step: show the recommendation detector +
+               "delete previous data" choice BEFORE the verification summary.
+               The chosen option drives the hidden #onboarding-clear-first
+               checkbox (replace-mode) consumed by the import step below. -->
+          <div id="onboarding-confirm-view">
+            <div class="ob-confirm-head">
+              <h3>🤔 How should we import this?</h3>
+              <p>We detected your gear file. Choose how to combine it with your existing closet.</p>
+              <div class="ob-confirm-cat" id="onboarding-confirm-cat">Master Gear</div>
+            </div>
+
+            <div class="ob-confirm-options">
+              <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="radio" aria-checked="true" tabindex="0" onclick="window.globalSelectImportMode('apply')">
+                <span class="ob-confirm-radio" aria-hidden="true"></span>
+                <span>
+                  <span class="ob-co-title">✨ Apply recommendations</span>
+                  <span class="ob-co-desc">Merge into your closet and skip items already in it (smart duplicate detection). Keeps your existing gear.</span>
+                </span>
+                <span class="ob-co-badge ob-co-badge-rec">Recommended</span>
+              </div>
+
+              <div class="ob-confirm-opt is-danger" id="ob-opt-delete" role="radio" aria-checked="false" tabindex="0" onclick="window.globalSelectImportMode('delete')">
+                <span class="ob-confirm-radio" aria-hidden="true"></span>
+                <span>
+                  <span class="ob-co-title">🗑️ Delete previous data</span>
+                  <span class="ob-co-desc">Replace your closet with this file. Your existing gear items are removed and overwritten.</span>
+                </span>
+                <span class="ob-co-badge ob-co-badge-warn">Replaces</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px;">
+              <button type="button" onclick="window.globalBackToConfirmInitial()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
+                &larr; Back
+              </button>
+              <button type="button" onclick="window.globalProceedToPreview()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow:0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
+                ✓ Confirm &amp; continue
               </button>
             </div>
           </div>
@@ -193,11 +388,6 @@
             </button>
           </div>
 
-          <!-- Secondary Close/Cancel Button sitting nicely at the bottom of the card -->
-          <button id="onboarding-import-close-btn" type="button" onclick="window.globalCloseOnboardingImportDialog()" style="margin-top:20px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); color:#aaa; padding:13px; border-radius:12px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#fff'; this.style.borderColor='rgba(255,255,255,0.1)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.color='#aaa'; this.style.borderColor='rgba(255,255,255,0.06)';">
-            <span>Cancel</span>
-          </button>
-
         </div>
       </div>
 
@@ -215,12 +405,35 @@
     document.body.insertAdjacentHTML('beforeend', overlayHTML);
     setupDragAndDropHandlers();
 
+    // Confirm-step radio options: keyboard activation (Enter/Space) + arrow nav.
+    const optApply = document.getElementById('ob-opt-apply');
+    const optDelete = document.getElementById('ob-opt-delete');
+    function wireOpt(el, mode) {
+      if (!el) return;
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          window.globalSelectImportMode(mode);
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (optDelete) optDelete.focus();
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (optApply) optApply.focus();
+        }
+      });
+    }
+    wireOpt(optApply, 'apply');
+    wireOpt(optDelete, 'delete');
+
     // Replace-mode checkbox — only the Gear Closet import gets it; the
     // checked state pre-fills from activeOptions.clearFirst (the Gear Closet
     // overflow-menu checkbox) when that path opened the dialog.
     const clearFirstWrap = document.getElementById('onboarding-clear-first-wrap');
     const clearFirstCb = document.getElementById('onboarding-clear-first');
-    if (clearFirstWrap) clearFirstWrap.style.display = (expectedType === 'gear') ? 'block' : 'none';
+    // The confirm step (not this checkbox) is now the UI for replace vs merge;
+    // keep the legacy checkbox hidden and let the confirm choice drive it.
+    if (clearFirstWrap) clearFirstWrap.style.display = 'none';
     if (clearFirstCb) {
       clearFirstCb.checked = !!(activeOptions && activeOptions.clearFirst);
       // The checkbox stays visible on the CSV preview view — re-run the
@@ -233,10 +446,10 @@
       });
     }
 
-    // TASK3: Esc-to-close + autofocus on Cancel so Enter dismisses (#task3 — onboarding-import-card UX).
+    // Esc-to-close + autofocus the X button so Enter/Esc dismiss (#task3 — onboarding-import-card UX).
     const overlay = document.getElementById('onboarding-import-overlay');
     if (overlay) {
-      const closeBtn = overlay.querySelector('#onboarding-import-close-btn');
+      const closeBtn = overlay.querySelector('#onboarding-import-x');
       if (closeBtn) setTimeout(() => closeBtn.focus({ preventScroll: true }), 50);
       overlay.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' || ev.keyCode === 27) {
@@ -255,11 +468,8 @@
   };
 
   window.globalBackToUpload = function() {
-    document.getElementById('onboarding-import-initial-view').style.display = 'block';
+    document.getElementById('onboarding-import-confirm-view').style.display = 'block';
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
-    // Restore the Cancel Import button when returning to the upload view.
-    const cancelBtn = document.getElementById('onboarding-import-close-btn');
-    if (cancelBtn) cancelBtn.style.display = '';
   };
 
   /** Live read of the replace-mode checkbox. Falls back to the option the
@@ -351,24 +561,11 @@
         }
         currentCategory = category;
 
-        // Show preview view
-        document.getElementById('onboarding-import-initial-view').style.display = 'none';
-        document.getElementById('onboarding-import-preview-view').style.display = 'block';
-        document.getElementById('onboarding-preview-desc').innerText = `Verifying ${file.name} for category "${category}"`;
-
-        // Fetch existing DB entries to verify duplicates
-        document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
-        document.getElementById('onboarding-preview-list').innerHTML = '';
-
-        window.API.rpc('getCategoryValuesServer', category)
-          .then((dbRows) => {
-            currentDbRows = dbRows || [];
-            verifyAndRenderPreview(currentDbRows);
-          })
-          .catch((err) => {
-            console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
-            verifyAndRenderPreview([]);
-          });
+        // Show the pre-summary confirm step (recommendation detector /
+        // "delete previous data" choice) BEFORE the verification summary, so
+        // the user picks merge-vs-replace up front. The Confirm button then
+        // runs the duplicate check + renders the preview.
+        showConfirmStep(category, file.name);
 
       } catch (err) {
         if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to read file: ' + err.message, 'error');
@@ -518,6 +715,92 @@
     document.getElementById('onboarding-preview-list').innerHTML = listItemsHTML.join('');
   }
 
+  // ── Pre-summary confirm step helpers ──────────────────────────────
+  function syncConfirmSelection() {
+    const apply = document.getElementById('ob-opt-apply');
+    const del = document.getElementById('ob-opt-delete');
+    const isApply = chosenImportMode === 'apply';
+    if (apply) { apply.classList.toggle('is-selected', isApply); apply.setAttribute('aria-checked', isApply ? 'true' : 'false'); }
+    if (del) { del.classList.toggle('is-selected', !isApply); del.setAttribute('aria-checked', !isApply ? 'true' : 'false'); }
+  }
+
+  function showConfirmStep(category) {
+    // Reset to the recommended default on a fresh upload unless the user
+    // already picked a mode earlier this session (preserved on Back).
+    if (!chosenImportMode) chosenImportMode = 'apply';
+    const catEl = document.getElementById('onboarding-confirm-cat');
+    if (catEl) catEl.innerText = category || 'Gear';
+    document.getElementById('onboarding-import-initial-view').style.display = 'none';
+    document.getElementById('onboarding-import-preview-view').style.display = 'none';
+    document.getElementById('onboarding-confirm-view').style.display = 'block';
+    syncConfirmSelection();
+  }
+
+  window.globalSelectImportMode = function(mode) {
+    chosenImportMode = (mode === 'delete') ? 'delete' : 'apply';
+    syncConfirmSelection();
+  };
+
+  window.globalBackToConfirmInitial = function() {
+    document.getElementById('onboarding-confirm-view').style.display = 'none';
+    document.getElementById('onboarding-import-initial-view').style.display = 'block';
+  };
+
+  window.globalProceedToPreview = function() {
+    // Map the confirm choice onto the legacy replace-mode checkbox so the
+    // downstream import + duplicate logic behaves identically.
+    const clearFirstCb = document.getElementById('onboarding-clear-first');
+    if (clearFirstCb) clearFirstCb.checked = (chosenImportMode === 'delete');
+    const fileName = currentFile ? currentFile.name : 'file';
+    document.getElementById('onboarding-confirm-view').style.display = 'none';
+    document.getElementById('onboarding-import-preview-view').style.display = 'block';
+    document.getElementById('onboarding-preview-desc').innerText = `Verifying ${fileName} for category "${currentCategory}"`;
+    document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
+    document.getElementById('onboarding-preview-list').innerHTML = '';
+    window.API.rpc('getCategoryValuesServer', currentCategory)
+      .then((dbRows) => { currentDbRows = dbRows || []; verifyAndRenderPreview(currentDbRows); })
+      .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); verifyAndRenderPreview([]); });
+  };
+
+  // ── PackWizard guided overlay ────────────────────────────────────
+  window.globalOpenPackWizardGuide = function() {
+    window.globalClosePackWizardGuide();
+    const guideHTML = `
+      <div id="pw-guide-overlay" role="dialog" aria-modal="true" aria-label="Import from PackWizard">
+        <div class="pw-guide-card">
+          <button id="pw-guide-x" type="button" aria-label="Close guide" onclick="window.globalClosePackWizardGuide()">✕</button>
+          <h3>🌐 Import from PackWizard</h3>
+          <p class="pw-guide-sub">Follow these steps to export your gear as a CSV from PackWizard, then drop it into this importer.</p>
+          <ol class="pw-guide-steps">
+            <li>Open your gear list on PackWizard.</li>
+            <li>Click <strong>Export</strong> or <strong>Download CSV</strong>.</li>
+            <li>Return here and drop the downloaded CSV into the importer.</li>
+          </ol>
+          <div class="pw-guide-shots">
+            <img src="/assets/import-guide/pw-step1.svg" alt="Step 1: Open your PackWizard list" loading="lazy" />
+            <img src="/assets/import-guide/pw-step2.svg" alt="Step 2: Click Export / Download CSV" loading="lazy" />
+            <img src="/assets/import-guide/pw-step3.svg" alt="Step 3: Drop the CSV back here" loading="lazy" />
+          </div>
+          <div class="pw-guide-actions">
+            <button id="pw-open-btn" type="button" onclick="window.open('https://packwizard.com','_blank','noopener');">🌐 Open PackWizard</button>
+            <button id="pw-done-btn" type="button" onclick="window.globalClosePackWizardGuide(); var z=document.getElementById('onboarding-drag-zone'); if(z) z.scrollIntoView({block:'center'});">✅ I exported my CSV — let's import</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.insertAdjacentHTML('beforeend', guideHTML);
+    const overlay = document.getElementById('pw-guide-overlay');
+    if (overlay) {
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) window.globalClosePackWizardGuide(); });
+      overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.keyCode === 27) window.globalClosePackWizardGuide(); });
+      setTimeout(() => { const x = overlay.querySelector('#pw-guide-x'); if (x) x.focus({ preventScroll: true }); }, 50);
+    }
+  };
+
+  window.globalClosePackWizardGuide = function() {
+    const existing = document.getElementById('pw-guide-overlay');
+    if (existing) existing.remove();
+  };
+
   window.globalStartProcessImport = async function() {
     const progressContainer = document.getElementById('onboarding-progress-container');
     const progressStatus = document.getElementById('onboarding-progress-status');
@@ -635,10 +918,8 @@
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';
         document.getElementById('onboarding-import-results-view').style.display = 'block';
-        // Hide the redundant Cancel Import button once the import has succeeded — the green Done button
-        // already routes through globalCloseOnboardingImportDialog via globalFinishImportFlow.
-        const cancelBtn = document.getElementById('onboarding-import-close-btn');
-        if (cancelBtn) cancelBtn.style.display = 'none';
+        // The green Done button routes through globalCloseOnboardingImportDialog
+        // via globalFinishImportFlow; the X button already closes the dialog.
         const replaceMode = clearFirst;
         document.getElementById('onboarding-results-text').innerHTML = replaceMode
           ? `Successfully replaced the category with <b>${window._successCount}</b> entries from the file.`

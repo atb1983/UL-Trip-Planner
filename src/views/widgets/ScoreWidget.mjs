@@ -168,73 +168,91 @@
     var draft = props.draft || readTripDraft() || {};
 
     // ── Compute score (must be BEFORE setBind calls below) ────
-    // Tier 1: live weather data → compute deductions
-    // Tier 2: atComputeWeatherScore fallback (same as ScoreFullWidget)
-    // Tier 3: empty state (no draft / no data at all)
+    // CANONICAL: one shared algorithm (window.atComputeTripScore, owned by
+    // ActiveTripView) — the exact same number the hero ring and the full
+    // panel show (user request: at-ov-score must match this widget).
+    // Falls back to the self-contained live-weather math below only when
+    // the canonical isn't available (older bundle / sandbox).
     var deductions = [];
     var totalDed = 0;
     var hasRealWeather = false;
     var score = null;
+    var wData = null;
 
-    // Tier 1: try live weather data
     try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
-        var origin = draft.origin || '';
-        var wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
-        if (wData && wData.current) {
-          hasRealWeather = true;
-          var c = wData.current;
-          var wind = typeof c.wind === 'number' ? c.wind : 0;
-          var rain = typeof c.rain === 'number' ? c.rain : 0;
-          var temp = typeof c.temp === 'number' ? c.temp : 0;
-          var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
-          var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
-          if (wind >= 30) {
-            var windPen = Math.round((wind - 25) * 1.2);
-            deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
-            totalDed += windPen;
-          }
-          if (rain >= 20) {
-            var rainPen = Math.round(rain / 5);
-            deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
-            totalDed += rainPen;
-          }
-          if (feel <= 0 || temp >= 35) {
-            var tempPen = feel <= 0 ? 10 : 8;
-            deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
-            totalDed += tempPen;
-          }
-          if (uvi >= 8) {
-            var uvPen = 5;
-            deductions.push({ icon: '☀️', label: 'UV exposure', val: uvPen, pct: 50 });
-            totalDed += uvPen;
-          }
+      if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+        var info = window.atComputeTripScore(draft);
+        if (info && typeof info.score === 'number' && !isNaN(info.score)) {
+          score = info.score;
+          deductions = info.deductions || [];
+          totalDed = 100 - score;
+          hasRealWeather = !!info.hasLiveWeather;
         }
       }
     } catch (_) {}
 
-    // Intensity adjustment
-    var intensity = draft.intensity || 'mod';
-    if (intensity === 'high') totalDed += 10;
-    else if (intensity === 'low') totalDed -= 5;
-
-    if (hasRealWeather || deductions.length > 0) {
-      score = Math.max(0, Math.min(100, 100 - totalDed));
-    }
-
-    // Tier 2: fallback to atComputeWeatherScore (mirrors ScoreFullWidget)
+    // Fallback: live weather data → compute deductions (same algorithm).
     if (score == null) {
-      if (typeof window !== 'undefined' && window.atComputeWeatherScore &&
-          draft && (draft.origin || draft.destination)) {
-        try {
-          var fallbackSc = window.atComputeWeatherScore(draft);
-          if (typeof fallbackSc === 'number') score = fallbackSc;
-        } catch (_) {}
+      try {
+        if (typeof window !== 'undefined' && window.__tdWeatherService &&
+            typeof window.__tdWeatherService.getWeatherData === 'function') {
+          var origin = draft.origin || '';
+          wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
+          if (wData && wData.current) {
+            hasRealWeather = true;
+            var c = wData.current;
+            var wind = typeof c.wind === 'number' ? c.wind : 0;
+            var rain = typeof c.rain === 'number' ? c.rain : 0;
+            var temp = typeof c.temp === 'number' ? c.temp : 0;
+            var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
+            var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
+            if (wind >= 30) {
+              var windPen = Math.round((wind - 25) * 1.2);
+              deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
+              totalDed += windPen;
+            }
+            if (rain >= 20) {
+              var rainPen = Math.round(rain / 5);
+              deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
+              totalDed += rainPen;
+            }
+            if (feel <= 0 || temp >= 35) {
+              var tempPen = feel <= 0 ? 10 : 8;
+              deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
+              totalDed += tempPen;
+            }
+            if (uvi >= 8) {
+              var uvPen = 5;
+              deductions.push({ icon: '☀️', label: 'UV exposure', val: uvPen, pct: 50 });
+              totalDed += uvPen;
+            }
+          }
+        }
+      } catch (_) {}
+
+      // Intensity adjustment
+      var intensity = draft.intensity || 'mod';
+      if (intensity === 'high') totalDed += 10;
+      else if (intensity === 'low') totalDed -= 5;
+
+      if (hasRealWeather || deductions.length > 0) {
+        score = Math.max(0, Math.min(100, 100 - totalDed));
+      }
+
+      // Fallback to atComputeWeatherScore (same algorithm; mirrors
+      // ScoreFullWidget) — used when there is no live weather at all.
+      if (score == null) {
+        if (typeof window !== 'undefined' && window.atComputeWeatherScore &&
+            draft && (draft.origin || draft.destination)) {
+          try {
+            var fallbackSc = window.atComputeWeatherScore(draft);
+            if (typeof fallbackSc === 'number') score = fallbackSc;
+          } catch (_) {}
+        }
       }
     }
 
-    // Tier 3: no data at all — show empty state
+    // Empty state: no data at all
     if (score == null) {
       setBind(slotEl, 'ov-scorecard-num', '--');
       setBind(slotEl, 'ov-scorecard-badge', 'No data');

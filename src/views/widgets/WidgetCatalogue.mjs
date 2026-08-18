@@ -104,7 +104,14 @@
     label: 'Gear Pack', icon: '🎒', accent: '#06b6d4',
     category: 'gear', type: 'grid',
     desc: 'Weather-driven gear recommendations with REQUIRED/AUTO badges.',
-    pluginId: 'gearManager'
+    // NO pluginId: the Gear Pack must mount in the AT focus grid on the
+    // gear step for every user. The gear step + right panel are always
+    // reachable (deployed rail), so gating the focus widget on the
+    // pro-tier gearManager plugin left the focus grid empty for basic
+    // users while the side panel showed the same content (user request:
+    // the gear pack belongs on the gear step). The gearManager plugin
+    // still gates its dedicated surfaces (Gear Closet / Optimizer / rail
+    // buttons) via the plugin catalogue.
   });
 
   WR.registerMeta('GearWeight', {

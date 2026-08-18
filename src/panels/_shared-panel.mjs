@@ -1105,22 +1105,31 @@
       bw = _tripDetailNum(trip.missionParams, ['baseWeight', 'packWeight']);
     }
     var notes = (typeof trip.notes === 'string' && trip.notes.trim()) ? trip.notes.trim() : '';
+    var photo = trip.photoUrl || trip.coverPhoto || trip.photo || trip.image || trip.heroPhoto || (Array.isArray(trip.photos) && trip.photos[0]) || '';
+    if (typeof photo !== 'string') photo = '';
 
     var html = '<div class="trip-detail-wrap">';
+    if (photo) {
+      html += '<div class="trip-detail-cover">'
+        + '<div class="trip-detail-cover-shade"></div>'
+        + '<span class="trip-detail-cover-emoji" aria-hidden="true">' + _tripDetailActivityEmoji(trip) + '</span>'
+        + '</div>';
+    }
     html += '<div class="trip-detail-hero">'
       + '<div class="trip-detail-ico">' + _tripDetailActivityEmoji(trip) + '</div>'
       + '<div class="trip-detail-info">'
       +   '<div class="trip-detail-trip-name">' + _esc(name) + '</div>'
       +   '<div class="trip-detail-trip-meta">' + _esc(dateLabel)
       +     (location ? ' · ' + _esc(location) : '') + '</div>'
+      +   (activity ? '<span class="trip-detail-activity-pill">' + _tripDetailActivityEmoji(trip) + ' ' + _esc(activity) + '</span>' : '')
       + '</div>'
       + '</div>';
 
     var cards = [];
-    if (km !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v">' + Math.round(km).toLocaleString() + ' km</div><div class="trip-detail-stat-l">Distance</div></div>');
-    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + Math.round(elev).toLocaleString() + ' m</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
-    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
-    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
+    if (km !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">📏</span><div class="trip-detail-stat-v">' + Math.round(km).toLocaleString() + ' km</div><div class="trip-detail-stat-l">Distance</div></div>');
+    if (elev !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⛰️</span><div class="trip-detail-stat-v trip-detail-stat-v--accent">' + Math.round(elev).toLocaleString() + ' m</div><div class="trip-detail-stat-l">Elevation Gain</div></div>');
+    if (hrs !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">⏱️</span><div class="trip-detail-stat-v trip-detail-stat-v--warn">' + Math.round(hrs) + ' hrs</div><div class="trip-detail-stat-l">Duration</div></div>');
+    if (bw !== null) cards.push('<div class="trip-detail-stat-card"><span class="trip-detail-stat-ico" aria-hidden="true">🎒</span><div class="trip-detail-stat-v trip-detail-stat-v--success">' + bw.toFixed(1) + ' kg</div><div class="trip-detail-stat-l">Base Weight</div></div>');
     if (cards.length) {
       html += '<div class="trip-detail-stats">' + cards.join('') + '</div>';
     }

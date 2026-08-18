@@ -3943,11 +3943,13 @@ async function runTests() {
       'seeded oldest: Newest unchecked, Oldest checked (no double-selection after re-render)');
   });
 
-  // User request: the Grid/Table toolbar toggle was removed — the view
-  // switch lives in the ⋯ overflow menu now. The popover must also paint
-  // ABOVE the grid cards, so the toolbar must not be an overflow scroll
-  // container (overflow-x:auto clips the absolutely-positioned popover).
-  await tester.group('HistoryPanel: view switch moved into the ⋯ menu, popover paints above cards', (t) => {
+  // User request: the Grid/Table view switch is a visible, prominent toggle
+  // in the toolbar (matching the trip_history_v2_mockup spec) — it is NO
+  // longer buried inside the ⋯ overflow menu. The ⋯ menu now carries only
+  // Sort + Group. The popover must also paint ABOVE the grid cards, so the
+  // toolbar must not be an overflow scroll container (overflow-x:auto clips
+  // the absolutely-positioned popover).
+  await tester.group('HistoryPanel: Grid/Table toggle is visible in the toolbar; ⋯ holds Sort + Group', (t) => {
     const trips = [
       { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
       { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
@@ -3960,14 +3962,16 @@ async function runTests() {
     win.HistoryPanel.mount(slotEl);
     const html = slotEl.innerHTML;
 
-    t.assert(html.indexOf('panel-view-toggle') === -1,
-      'the Grid/Table toolbar toggle is gone (view switch moved into the ⋯ menu)');
-    t.assert(html.indexOf('id="hist-view-grid"') !== -1 && html.indexOf('id="hist-view-table"') !== -1,
-      'the ⋯ popover carries Grid/Table view options');
-    t.assert(html.indexOf('hist-overflow-popover') !== -1, 'the ⋯ popover renders');
-    t.assert(html.indexOf('>View<') !== -1 && html.indexOf('>Group<') !== -1
-      && html.indexOf('>View<') < html.indexOf('>Group<'),
-      'the View section renders right after Sort (Grid/Table are not buried below Group)');
+    t.assert(html.indexOf('panel-view-toggle') !== -1,
+      'the Grid/Table toggle is visible in the toolbar (matching the mockup spec)');
+    t.assert(html.indexOf('hist-view-toggle-slot') !== -1,
+      'the toolbar toggle is wrapped in its own slot');
+    t.assert(html.indexOf('id="hist-view-grid"') === -1 && html.indexOf('id="hist-view-table"') === -1,
+      'the Grid/Table view options are NOT in the ⋯ popover anymore');
+    t.assert(html.indexOf('hist-overflow-popover') !== -1, 'the ⋯ popover still renders');
+    t.assert(html.indexOf('>Sort<') !== -1 && html.indexOf('>Group<') !== -1
+      && html.indexOf('>View<') === -1,
+      'the ⋯ popover carries Sort + Group only (no View section)');
     t.assert(html.indexOf('panel-overflow-toggle-track') !== -1
       && html.indexOf('panel-overflow-toggle-knob') !== -1
       && html.indexOf('panel-overflow-toggle-label') === -1
@@ -3990,11 +3994,27 @@ async function runTests() {
     t.assert(/\.hist-toolbar \.panel-overflow-btn \{[^}]*height: ?40px[^}]*align-items: ?center/.test(cssSrc),
       '⋯ button is 40px and centers its glyph');
 
-    // Functional: the menu wiring applies the selected view (grid hidden,
-    // table shown) via the persisted td_hist_view key.
+    // Functional: the persisted td_hist_view (here 'table') is honored at
+    // build time — the grid container is hidden and the table container shown,
+    // and the toolbar toggle reflects the active view.
+    const winT = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: { getItem: (k) => (k === 'td_hist_view' ? 'table' : null), setItem: () => {}, removeItem: () => {} },
+    });
+    const slotT = winT.document.createElement('div');
+    winT.document.body.appendChild(slotT);
+    winT.HistoryPanel.mount(slotT);
+    const htmlT = slotT.innerHTML;
+    t.assert(htmlT.indexOf('id="hist-view-grid-container" style="display:none;"') !== -1,
+      'persisted table view hides the grid container');
+    t.assert(htmlT.indexOf('id="hist-view-table-container" style="display:;"') !== -1,
+      'persisted table view shows the table container');
+    t.assert(htmlT.indexOf('panel-view-chip active" data-view="table"') !== -1,
+      'the toolbar toggle marks Table as active when td_hist_view=table');
+
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HistoryPanel.mjs'), 'utf8');
-    t.assert(/applyView\(viewMode\)/.test(panelSrc) && /td_hist_view/.test(panelSrc),
-      'the menu wires view buttons and applies the persisted view');
+    t.assert(/wireViewToggle/.test(panelSrc) && /td_hist_view/.test(panelSrc),
+      'the toolbar toggle is wired and persists the selected view');
   });
 
   // User request: "Group by year" needs headers. When td_hist_group is
