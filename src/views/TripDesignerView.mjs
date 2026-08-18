@@ -151,14 +151,7 @@ var PRESETS_BANNER_TEMPLATE = `
     </section>
     `;
 
-// Preset-first starting-point gate — shown above the form sections until
-// the user picks a starting point (Surprise Me / a suggested trip / Custom).
-// tdSetStartingPoint() toggles gate.hidden + the sections' hidden attribute.
-// Set the Quick Presets banner collapsed/expanded programmatically. Toggles
-// the .collapsed class + aria-expanded and persists the state so the next
-// mount can restore it. Used after a starting-point pick (the banner steps
-// aside to give the form room) and on Reset (back to the starting-point
-// gate with the choices visible again).
+
 /** Show which quick preset was picked in the collapsed banner header — the
  *  replacement for the confirmation toast (which floated over the sticky
  *  CREATE TRIP bar). The label glows + pulses for ~2s after each pick.
@@ -260,11 +253,16 @@ function tdFlashPresetsBanner(canvasEl, opts) {
   // Orphan-timer safety (mirrors the reveal-flash pattern): never mutate a
   // node that has already been collected from the DOM mid-flash.
   if (banner._tdPresetsFlashTimer) clearTimeout(banner._tdPresetsFlashTimer);
+  var flashMs = (typeof window !== 'undefined' && typeof window.TD_PRESETS_FLASH_MS === 'number')
+    ? window.TD_PRESETS_FLASH_MS
+    : (typeof globalThis !== 'undefined' && typeof globalThis.TD_PRESETS_FLASH_MS === 'number'
+        ? globalThis.TD_PRESETS_FLASH_MS
+        : (typeof TD_PRESETS_FLASH_MS !== 'undefined' ? TD_PRESETS_FLASH_MS : 3600));
   banner._tdPresetsFlashTimer = setTimeout(function () {
     if (banner.isConnected !== false && banner.classList) {
       banner.classList.remove('td-presets-attention');
     }
-  }, TD_PRESETS_FLASH_MS);
+  }, flashMs);
 }
 
 // Collapse/expand the presets banner chip row. Updates the chevron,
@@ -1080,6 +1078,10 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   if (canvasMapCard) canvasMapCard.style.display = mapOn ? '' : 'none';
   var inspMapCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
   if (inspMapCard) inspMapCard.style.display = mapOn ? '' : 'none';
+  // Conditions Preview card is weather-owned: show only when weather plugin is enabled.
+  var weatherOn = tdIsPluginEnabled('weather');
+  var canvasEnvCard = canvasEl.querySelector('#td-canvas-env');
+  if (canvasEnvCard) canvasEnvCard.style.display = weatherOn ? '' : 'none';
   // Hidden Who section keeps the canonical 'solo' default only when no
   // crew is selected yet; a live toggle-off preserves the user's crew so
   // re-enabling restores it (crew simply isn't counted while off).
@@ -1305,6 +1307,10 @@ function tdMountCrewSeed() {
     return (members && members.length) ? _tdMemberId(members[0]) : '';
   } catch (_) { return ''; }
 }
+
+var TD_FORM_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+var tdStartingPointChosen = false;
+var tdAttentionEnabled = false;
 
 function tdHasFormContent(state) {
   if (!state) return false;
@@ -3030,7 +3036,11 @@ function globalMountTripDesignerView(canvasEl, props) {
       // starting-point gate — pulse it once the expand transition settles
       // so the user's eye lands on the choices. No scroll (fresh mounts at
       // the top; the Reset path keeps its scroll-to-top via the default).
-      var flashDelay = (typeof TD_PRESETS_ENTRY_FLASH_DELAY_MS !== 'undefined' ? TD_PRESETS_ENTRY_FLASH_DELAY_MS : 450);
+      var flashDelay = (typeof window !== 'undefined' && typeof window.TD_PRESETS_ENTRY_FLASH_DELAY_MS === 'number')
+        ? window.TD_PRESETS_ENTRY_FLASH_DELAY_MS
+        : (typeof globalThis !== 'undefined' && typeof globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS === 'number'
+            ? globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS
+            : (typeof TD_PRESETS_ENTRY_FLASH_DELAY_MS !== 'undefined' ? TD_PRESETS_ENTRY_FLASH_DELAY_MS : 450));
       canvasEl._tdEntryFlashTimer = setTimeout(function () {
         canvasEl._tdEntryFlashTimer = null;
         tdFlashPresetsBanner(canvasEl, { scroll: false });

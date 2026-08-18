@@ -187,10 +187,6 @@ var AT_HERO_TEMPLATE = `
     </div>
     <div class="ha-spacer"></div>
     <div class="ha-telemetry-capsule">
-      <!-- Mockup v2 offline chip: shows "OFFLINE READY" while the trip is
-           LIVE (state === 'active'), hidden otherwise. Toggled by
-           atHydrateHeroTimer from the trip state. -->
-      <span class="offline-chip" id="at-hero-offline-chip" hidden aria-hidden="true">📶 OFFLINE READY</span>
       <!-- Rich weather block (mockup .trip-weather port): condition icon +
            hi/lo temps + summary line + warning chips. Hydrated by
            atHydrateHeroWeather; click opens the weather briefing. -->
@@ -252,7 +248,7 @@ var AT_HERO_TEMPLATE = `
     <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
       <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
       <span class="ha-step-col">
-        <span class="ha-sl">1. Weather</span>
+        <span class="ha-sl">1. Conditions</span>
         <!-- Step-state line is the SINGLE advisory surface (user request:
              no duplicate ⚠️ chip — the line reads ⚠️ N Hazards while
              planning and Reviewed ⚠️ ✓ once confirmed). -->
@@ -336,9 +332,9 @@ var AT_HERO_TEMPLATE = `
         <span class="deploy-icon" aria-hidden="true">🚀</span>
         <span class="deploy-label">START TRIP (DEPART ON TRAIL)</span>
       </button>
-      <button type="button" class="btn-step-action cyan confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm weather briefing">
+      <button type="button" class="btn-step-action cyan confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing">
         <span class="cta-ico" aria-hidden="true">✅</span>
-        <span class="cta-label">CONFIRM WEATHER BRIEFING</span>
+        <span class="cta-label">CONFIRM CONDITIONS BRIEFING</span>
       </button>
       <button type="button" class="btn-step-action emerald confirm-cta confirm-gear" id="at-confirm-gear-cta" style="display:none;" title="Confirm gear packing" aria-label="Confirm gear packing">
         <span class="cta-ico" aria-hidden="true">🎒</span>
@@ -3713,6 +3709,20 @@ function atHydrateHeroTimer(canvas) {
   }
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
+  var timerSubEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-timer-sub') : null;
+  var timerValEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-timer') : null;
+  if (timerSubEl && timerSubEl.style) {
+    if (state === 'active') {
+      timerSubEl.style.color = '#38bdf8'; // blue / sky
+      if (timerValEl && timerValEl.style) timerValEl.style.color = '#e0f2fe';
+    } else if (state === 'pre-deploy') {
+      timerSubEl.style.color = '#fb923c'; // orange
+      if (timerValEl && timerValEl.style) timerValEl.style.color = '#ffedd5';
+    } else {
+      timerSubEl.style.color = '';
+      if (timerValEl && timerValEl.style) timerValEl.style.color = '';
+    }
+  }
   var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
   if (badge) {
     // Mockup v2 capsule wording: pre-deploy reads "Planning & Prep" (and
@@ -3730,23 +3740,6 @@ function atHydrateHeroTimer(canvas) {
     }
     badge.textContent = badgeText;
     badge.className = 'ha-state-badge ' + state;
-  }
-  // Mockup v2 offline chip: visible only while the trip is LIVE — the
-  // hero telemetry capsule shows "📶 OFFLINE READY" during the active
-  // expedition, mirroring the v2 mockup's renderView toggle.
-  var offlineChip = canvas.querySelector('#at-hero-offline-chip');
-  if (offlineChip && offlineChip.style) {
-    if (state === 'active') {
-      offlineChip.style.display = 'inline-flex';
-      if (typeof offlineChip.removeAttribute === 'function') offlineChip.removeAttribute('hidden');
-      if (offlineChip.hidden !== undefined) offlineChip.hidden = false;
-      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('aria-hidden', 'false');
-    } else {
-      offlineChip.style.display = 'none';
-      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('hidden', '');
-      if (offlineChip.hidden !== undefined) offlineChip.hidden = true;
-      if (typeof offlineChip.setAttribute === 'function') offlineChip.setAttribute('aria-hidden', 'true');
-    }
   }
 }
 
@@ -4521,10 +4514,24 @@ function atHydrateHeroWeather(canvas, draft) {
     }
   }
 
+  var wxPluginOn = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      wxPluginOn = window.globalIsPluginEnabled('weather');
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      if (window.localStorage.getItem('plugin_weather') === 'false') wxPluginOn = false;
+    }
+  } catch (_) {}
+
+  var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp') : null;
+  if (wxTempEl && wxTempEl.style) {
+    wxTempEl.style.display = wxPluginOn ? '' : 'none';
+  }
+
   atSetBind(canvas, 'at-header-wx-icon', icon);
   atSetBind(canvas, 'at-header-wx-temp', temp);
   atSetBind(canvas, 'at-header-wx-lo', lo);
-  atSetBind(canvas, 'at-header-wx-desc', desc);
+  atSetBind(canvas, 'at-header-wx-desc', wxPluginOn ? desc : 'Conditions overview');
   // Roadmap weather step: mirror the live-condition icon (same source as
   // the header) so the stepper chip shows the real condition when
   // available, not the static template emoji.
@@ -5599,15 +5606,13 @@ var AT_RAIL_MOUNT_FNS = {
 function atMountGearSideWidgets() {
   try {
     var gwSlot = document.getElementById('at-side-weight-content');
-    if (gwSlot && typeof window.mountGearWeightWidget === 'function' &&
-        (!gwSlot.children || gwSlot.children.length === 0)) {
+    if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
       window.mountGearWeightWidget(gwSlot);
     }
   } catch (_) {}
   try {
     var gcSlot = document.getElementById('at-side-category-content');
-    if (gcSlot && typeof window.mountGearCategoryWidget === 'function' &&
-        (!gcSlot.children || gcSlot.children.length === 0)) {
+    if (gcSlot && typeof window.mountGearCategoryWidget === 'function') {
       window.mountGearCategoryWidget(gcSlot);
     }
   } catch (_) {}
@@ -5837,7 +5842,13 @@ function atRoutePanelToSideInspector(panelName) {
   return true;
 }
 
-function globalShowPanel(panelName) {
+function globalShowPanel(panelName, options) {
+  if (panelName === 'preferences') {
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      try { window.globalRightInspector.mountPanel('preferences', options); return; } catch (_) {}
+    }
+  }
   // AT side-panel names that are not themselves rail tabs map to their
   // canonical rail tab id (the 🚀 Active tab). This keeps the sidebar
   // highlight + td_rail_active persistence in sync with the panel that

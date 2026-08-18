@@ -1627,7 +1627,9 @@ function _renderTopbarUserPill(userPillEl, identity) {
     // Achievements plugin — display user level badge pill next to name
     var isAchPlugin = (typeof window.globalIsPluginActive === 'function')
       ? window.globalIsPluginActive('achievements')
-      : true;
+      : (typeof window.globalIsPluginEnabled === 'function')
+        ? window.globalIsPluginEnabled('achievements')
+        : (typeof localStorage !== 'undefined' && localStorage.getItem('plugin_achievements') !== 'false');
     var existingLevelPill = userPillEl.querySelector('.topbar-user-level-pill');
     if (isAchPlugin) {
       var userStats = (typeof window.UserStatsRepository !== 'undefined' && typeof window.UserStatsRepository.get === 'function')
@@ -1657,47 +1659,50 @@ function _renderTopbarUserPill(userPillEl, identity) {
 function globalMountFooter(container) {
   if (!container) return;
 
+  var _isMac = (typeof navigator === 'undefined') || !(/(Win|Linux|X11)/i.test(navigator.platform || ''));
+  var _mod = _isMac ? '⌘' : 'Ctrl+';
+
   function shortcutsHtml(mode) {
     if (mode === 'designing') {
       return `
         <span class="footer-shortcuts" id="footer-shortcuts">
-          <span class="footer-shortcut" style="margin-right:auto;">⌘S Save preset</span>
+          <span class="footer-shortcut" style="margin-right:auto;">${_mod}S Save preset</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘1 Where</span>
+          <span class="footer-shortcut">${_mod}1 Where</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘2 What</span>
+          <span class="footer-shortcut">${_mod}2 What</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘3 When</span>
+          <span class="footer-shortcut">${_mod}3 When</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘4 Conditions</span>
+          <span class="footer-shortcut">${_mod}4 Conditions</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘↩ Deploy</span>
+          <span class="footer-shortcut">${_mod}↩ Deploy</span>
         </span>
       `;
     }
     if (mode === 'deployed') {
       return `
         <span class="footer-shortcuts" id="footer-shortcuts">
-          <span class="footer-shortcut">⌘G Gear</span>
+          <span class="footer-shortcut">${_mod}G Gear</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘J Journal</span>
+          <span class="footer-shortcut">${_mod}J Journal</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘B Briefing</span>
+          <span class="footer-shortcut">${_mod}B Briefing</span>
           <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-          <span class="footer-shortcut">⌘D Deploy</span>
+          <span class="footer-shortcut">${_mod}D Deploy</span>
         </span>
       `;
     }
     // dashboard (default)
     return `
       <span class="footer-shortcuts" id="footer-shortcuts">
-        <span class="footer-shortcut">⌘N New Trip</span>
+        <span class="footer-shortcut">${_mod}N New Trip</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">⌘D Trip Designer</span>
+        <span class="footer-shortcut">${_mod}D Trip Designer</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">⌘F Favourites</span>
+        <span class="footer-shortcut">${_mod}F Favourites</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
-        <span class="footer-shortcut">⌘, Preferences</span>
+        <span class="footer-shortcut">${_mod}, Preferences</span>
       </span>
     `;
   }
@@ -2102,25 +2107,77 @@ function globalMountKeyboardShortcuts() {
   if (typeof document === 'undefined') return;
   document.addEventListener('keydown', function (ev) {
     if (!ev || (!ev.metaKey && !ev.ctrlKey)) return;
-    if (!window.globalShellMode || window.globalShellMode.currentMode !== 'designing') return;
-    const key = (ev.key || '').toLowerCase();
+    var target = ev.target;
+    // Don't intercept when user is typing in an input, textarea, or contenteditable
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return;
+    }
+    var currentMode = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
+    var key = (ev.key || '').toLowerCase();
     try {
-      if (key === 's') {
-        ev.preventDefault();
-        const btn = document.getElementById('td-btn-preset');
-        if (btn) btn.click();
-      } else if (key === 'enter') {
-        ev.preventDefault();
-        const createBtn = document.getElementById('td-btn-create');
-        if (createBtn && createBtn.getAttribute('aria-disabled') !== 'true') createBtn.click();
-      } else if (key === '1' || key === '2' || key === '3' || key === '4') {
-        ev.preventDefault();
-        const map = { '1': 'td-sec-where', '2': 'td-sec-what', '3': 'td-sec-when', '4': 'td-sec-cond' };
-        const sec = document.getElementById(map[key]);
-        if (sec) {
-          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          const heading = sec.querySelector('.title');
-          if (heading && typeof heading.focus === 'function') heading.focus();
+      if (currentMode === 'designing') {
+        if (key === 's') {
+          ev.preventDefault();
+          var btn = document.getElementById('td-btn-preset');
+          if (btn) btn.click();
+        } else if (key === 'enter') {
+          ev.preventDefault();
+          var createBtn = document.getElementById('td-btn-create');
+          if (createBtn && createBtn.getAttribute('aria-disabled') !== 'true') createBtn.click();
+        } else if (key === '1' || key === '2' || key === '3' || key === '4') {
+          ev.preventDefault();
+          var map = { '1': 'td-sec-where', '2': 'td-sec-what', '3': 'td-sec-when', '4': 'td-sec-cond' };
+          var sec = document.getElementById(map[key]);
+          if (sec) {
+            sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            var heading = sec.querySelector('.title');
+            if (heading && typeof heading.focus === 'function') heading.focus();
+          }
+        }
+      } else if (currentMode === 'deployed') {
+        if (key === 'g') {
+          ev.preventDefault();
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('gear-closet');
+          }
+        } else if (key === 'j') {
+          ev.preventDefault();
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('journal');
+          }
+        } else if (key === 'b') {
+          ev.preventDefault();
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('briefing');
+          }
+        } else if (key === 'd') {
+          ev.preventDefault();
+          var depBtn = document.getElementById('at-btn-deploy') || document.getElementById('td-btn-create');
+          if (depBtn) depBtn.click();
+        }
+      } else {
+        // Dashboard mode
+        if (key === 'n' || key === 'd') {
+          ev.preventDefault();
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            window.globalShellMode.set('designing');
+          } else if (typeof window.globalChangeStep === 'function') {
+            window.globalChangeStep('tripDesigner');
+          }
+        } else if (key === 'f') {
+          ev.preventDefault();
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('favourites');
+          } else if (typeof window.globalOpenFavouritesPanelInline === 'function') {
+            window.globalOpenFavouritesPanelInline();
+          }
+        } else if (key === ',') {
+          ev.preventDefault();
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal();
+          } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('preferences');
+          }
         }
       }
     } catch (err) { console.warn('[ChromeMounts] shortcut handler threw:', err); }

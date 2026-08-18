@@ -92,7 +92,6 @@
       widget: [
         { slot: 'slot-support',   span: 1, tint: 'amber',  label: 'Support',         focus: [] },
         { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['active'] },
-        { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: [] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -177,6 +176,7 @@
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
+        { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: [] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },

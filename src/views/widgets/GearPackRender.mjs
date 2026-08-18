@@ -538,19 +538,34 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       // and filters the results to that category; clicking it (or its ✕)
       // clears back to the unfiltered search. Filled by _renderQaPill.
       '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
-      // Panel shortcuts (user request): one icon opens the full Gear Closet
-      // panel, the other the full Gear Optimizer matrix. They reuse the same
-      // data-gp-action seams as the strategy menu rows, so the delegated
-      // card handler (and the direct sideBtns wiring at mount) opens the
-      // panels without any new plumbing.
-      // 📦 = the app's canonical gear-closet icon (InspectorSlot ICONS map:
-      // 'gear-closet': '📦', same as the rail + sheet titles) — not the bell.
-      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet">&#128230;</button>' +
-      '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix">&#9881;&#65039;</button>' +
+      // Panel shortcuts: gated on plugin availability
+      _getGearShortcutsHtml() +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet \u2014 pack it as new below, or add it to the closet first.</div>' +
       '</div>' +
     '</div>';
+  }
+
+  function _getGearShortcutsHtml() {
+    var closetOn = true;
+    var optimizerOn = true;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        closetOn = window.globalIsPluginEnabled('gear-closet') || window.globalIsPluginEnabled('gear');
+        optimizerOn = window.globalIsPluginEnabled('gear-optimizer') || window.globalIsPluginEnabled('optimizer');
+      } else if (typeof window !== 'undefined' && window.localStorage) {
+        if (window.localStorage.getItem('plugin_gear-closet') === 'false' || window.localStorage.getItem('plugin_gear') === 'false') closetOn = false;
+        if (window.localStorage.getItem('plugin_gear-optimizer') === 'false' || window.localStorage.getItem('plugin_optimizer') === 'false') optimizerOn = false;
+      }
+    } catch (_) {}
+    var html = '';
+    if (closetOn) {
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet">&#128230;</button>';
+    }
+    if (optimizerOn) {
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix">&#9881;&#65039;</button>';
+    }
+    return html;
   }
 
   // ── V3 parity: swap drawer + mobile summary state ─────────────────────

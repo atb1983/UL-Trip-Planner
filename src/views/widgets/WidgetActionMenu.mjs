@@ -25,6 +25,7 @@
   'use strict';
 
   var MENU_TRIGGER_CLASS = 'wam-trigger';
+  var MENU_CLOSE_CLASS = 'wam-close-btn';
   var MENU_CLASS = 'wam-menu';
   var MENU_OPEN_CLASS = 'wam-open';
   var DATA_WIRED = 'data-wam-wired';
@@ -116,17 +117,21 @@
   // .wam-trigger sits inside .w-h at the natural flex end (right).
   // .wam-menu is the dropdown, positioned absolute below the trigger.
   var WAM_CSS = ''
-    + '.wam-trigger{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:0;width:24px;height:24px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:none;border-radius:4px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:16px;line-height:1;transition:background 0.15s ease,color 0.15s ease;outline:none;z-index:1}'
-    + '.wam-trigger:hover{background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}'
+    + '.wam-trigger{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:0;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:16px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
+    + '.wam-trigger:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.12);color:var(--text-primary,#f8fafc);transform:scale(1.08);box-shadow:0 2px 8px rgba(0,0,0,0.25)}'
     + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4)}'
+    + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4)}'
     + '.wam-dots{display:inline-flex;align-items:center;justify-content:center;line-height:0}'
+    + '.wam-close-btn{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:30px;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:12px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
+    + '.wam-close-btn:hover{background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);color:var(--critical,#ef4444);transform:scale(1.08);box-shadow:0 2px 8px rgba(239,68,68,0.2)}'
+    + '.wam-close-btn:focus-visible{outline:2px solid var(--critical,#ef4444);outline-offset:2px}'
     // When the trigger is embedded in the widget header (.w-h), drop the
     // absolute card-corner anchoring and let the flex row place it at the
     // top-right of the header. Meta-badges keep their own auto margin and
     // the trigger follows with a small gap.
     + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
     + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
+    + '.widget .w-h .wam-close-btn{position:static;top:auto;right:auto;margin-left:4px;align-self:center}'
     + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
     + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
@@ -144,8 +149,11 @@
 
   function buildTriggerHTML(locale) {
     var label = locale === 'es' ? 'Opciones de widget' : 'Widget options';
+    var closeLabel = locale === 'es' ? 'Ocultar widget' : 'Hide widget';
     return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + label + '">' +
-      '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
+      '<span aria-hidden="true" class="wam-dots">⋯</span></button>' +
+      '<button type="button" class="wam-close-btn" aria-label="' + closeLabel + '" title="' + closeLabel + '">' +
+      '<span aria-hidden="true">✕</span></button>';
   }
 
   // ── Action handlers ───────────────────────────────────────
@@ -559,6 +567,16 @@
     }
 
     // ── Event listeners (stored on the slot for cleanup) ────
+    // Close button click: hide widget
+    var closeBtnEl = slotEl.querySelector('.' + MENU_CLOSE_CLASS);
+    var onCloseClick = function (e) {
+      e.stopPropagation();
+      handleHide(slotEl, widgetName, slotId, triggerEl, menuEl);
+    };
+    if (closeBtnEl) {
+      closeBtnEl.addEventListener('click', onCloseClick);
+    }
+
     // Trigger click: open/close menu
     var onTriggerClick = function (e) {
       e.stopPropagation();
@@ -637,9 +655,11 @@
         slotEl.__wamObserver = null;
       }
       if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
+      if (closeBtnEl && closeBtnEl.parentNode) closeBtnEl.parentNode.removeChild(closeBtnEl);
       if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
       if (doc) doc.removeEventListener('click', onOutsideClick, true);
       if (doc) doc.removeEventListener('keydown', onKeydown);
+      if (closeBtnEl) closeBtnEl.removeEventListener('click', onCloseClick);
       if (triggerEl) triggerEl.removeEventListener('click', onTriggerClick);
       if (menuEl) menuEl.removeEventListener('click', onMenuClick);
       // Restore the slot's prior inline position (see attach).

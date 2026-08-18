@@ -469,6 +469,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-gear-closet': 'gearManager',
   'slot-pack-weight': 'gearManager',
   'slot-hydration': 'hydration',
+  'slot-score': 'weather',
   'slot-elevation': null,
 };
 
@@ -476,6 +477,7 @@ var WIDGET_PLUGIN_MAP = {
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
   'Forecast': 'weather',
+  'Score': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
@@ -859,7 +861,7 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
-    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast', 'slot-insights', 'slot-score', 'slot-gearpack'],
+    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast', 'slot-insights', 'slot-gearpack'],
     'at-dashboard-returning': ['slot-last-adventure', 'slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
 
