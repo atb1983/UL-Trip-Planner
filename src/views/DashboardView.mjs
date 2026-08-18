@@ -411,7 +411,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-elevation" data-widget="ElevationProfile" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
       <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
-      <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
@@ -438,7 +437,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history', 'slot-journal',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-support', 'slot-sponsor',
@@ -469,7 +468,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-gear-closet': 'gearManager',
   'slot-pack-weight': 'gearManager',
   'slot-hydration': 'weather',
-  'slot-score': 'weather',
   'slot-elevation': null,
 };
 
@@ -477,7 +475,6 @@ var WIDGET_PLUGIN_MAP = {
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
   'Forecast': 'weather',
-  'Score': 'weather',
   'SavedRoutes': 'map',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
@@ -518,7 +515,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'GearCloset': 'slot-gear-closet',
   'GearPack': 'slot-gearpack',
   'Insights': 'slot-insights',
-  'Score': 'slot-score',
   'MissionTips': 'slot-mission-tips',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
@@ -601,6 +597,9 @@ function _resolveDynamicWidgetSurfaces() {
 // re-mount so a collapsed section stays collapsed across SPA view swaps.
 var DW_COLLAPSE_KEY = 'td_dw_section_collapse';
 var _dwCollapsed = {};
+// Once-only guard for the plugin-toggle grid refresh (module init wires
+// the bus + storage listeners exactly once — the bus accumulates).
+var _dashPluginRefreshWired = false;
 (function _loadDwCollapse() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -633,7 +632,8 @@ function _registerDashboardProfiles() {
   var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
 
   // Scenario 1b: Trip Active in Progress
-  var profile_active = ['TripPrep', 'Forecast', 'Insights', 'Score', 'GearPack'];
+  // User request: Trip Score is an Active-Trip widget, not a dashboard one.
+  var profile_active = ['TripPrep', 'Forecast', 'Insights', 'GearPack'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
   var profile_returning = ['LastAdventure', 'Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
@@ -885,14 +885,14 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-welcome': [
       'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-stats',
       'slot-trip-prep', 'slot-pitch', 'slot-elevation', 'slot-gearpack',
-      'slot-pack-weight', 'slot-score', 'slot-insights'
+      'slot-pack-weight', 'slot-insights'
     ],
     'at-dashboard-active': [
-      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-inspiration', 'slot-score'
+      'slot-journal', 'slot-last-adventure', 'slot-history', 'slot-inspiration'
     ],
     'at-dashboard-returning': [
       'slot-journal', 'slot-trip-prep', 'slot-pitch', 'slot-gearpack',
-      'slot-pack-weight', 'slot-score', 'slot-insights'
+      'slot-pack-weight', 'slot-insights'
     ]
   };
 
@@ -2749,6 +2749,35 @@ if (typeof window !== 'undefined') {
   // mountProfile() immediately. When WIDGET_FOCUS_MAP is unavailable
   // (edge envs like tests), returning/active profiles are empty arrays.
   _registerDashboardProfiles();
+
+  // ── Plugin toggles re-apply the dashboard grid ───────────────────
+  // WidgetRegistry gates every widget mount by its owning plugin, so
+  // enabling/disabling an extension in Preferences must refresh the grid
+  // immediately (widgets appear/disappear). Two seams: the same-tab
+  // canonical `plugin:toggled` bus event (emitted by PreferencesPanel)
+  // and the cross-tab `plugin_*` storage event. globalArrangeDashboardWidgets
+  // no-ops when the dashboard grids aren't mounted, so this is safe while
+  // Trip Designer / Active Trip own the canvas. Wired exactly once at
+  // module init (the bus accumulates listeners — never re-register).
+  if (!_dashPluginRefreshWired) {
+    _dashPluginRefreshWired = true;
+    var _dashReapplyPluginLayout = function () {
+      try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
+      try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
+    };
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.on === 'function') {
+      try { window.globalAppEventBus.on('plugin:toggled', _dashReapplyPluginLayout); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      try {
+        window.addEventListener('storage', function (e) {
+          var k = (e && e.key) || '';
+          if (k.indexOf('plugin_') === 0) _dashReapplyPluginLayout();
+        });
+      } catch (_) {}
+    }
+  }
 
   // Register as the canvas mount. Single-slot pattern: only one view owns
   // the canvas per active shell session. P3.1 (TripDesignerView) and

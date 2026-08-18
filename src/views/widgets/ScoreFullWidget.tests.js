@@ -118,7 +118,9 @@ async function runTests() {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
-      atComputeWeatherScore: function() { return 85; }
+      atComputeWeatherScore: function() { return 85; },
+      // Live weather → no demo state; the badge shows the real score.
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -128,7 +130,23 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
   });
 
-  await tester.group('demo/API-key strategy: missing weather key inserts Add API key banner', (t) => {
+  await tester.group('demo/unavailable: no live source flips badge to Limited data (parity with widget)', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Limited data',
+      'badge reads Limited data without a live source');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-verdict"'] || '').indexOf('Score preview') !== -1,
+      'verdict shows the preview copy');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score still populated');
+  });
+
+  await tester.group('demo/API-key strategy: missing weather key flips badge to Demo data (parity with widget)', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -138,15 +156,19 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    const banner = slot._textByFingerprint['#at-insp-score-subs|banner'] || '';
-    t.assert(banner.indexOf('data-wf-demo-action="apikeys"') !== -1,
-      'Add API key CTA banner inserted when weather key missing');
-    t.assert(banner.indexOf('Add API key') !== -1, 'CTA label rendered');
+    const badge = slot._textByFingerprint['data-bind="at-insp-score-badge"'];
+    t.assert(badge === 'Demo data', 'badge reads Demo data when weather key missing');
+    t.assert((slot._textByFingerprint['data-bind="at-insp-score-verdict"'] || '').indexOf('Demo score') !== -1,
+      'verdict shows the same demo advice copy as the widget');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Score preview based on trip intensity.',
+      'sub shows the same demo copy as the widget');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85',
-      'score still populated behind the honest banner');
+      'score still populated behind the demo badge');
+    t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),
+      'no Add API key banner — the badge is the entry point');
   });
 
-  await tester.group('demo/API-key strategy: no banner when live weather exists', (t) => {
+  await tester.group('demo/API-key strategy: no demo badge when live weather exists', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -156,6 +178,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === '85/100',
+      'no demo badge override when live weather is available');
     t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),
       'no demo banner when live weather is available');
   });

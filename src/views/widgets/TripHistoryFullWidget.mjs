@@ -43,7 +43,34 @@ var TH_FULL_CSS = ''
   + '.th-3d-tile{display:flex;align-items:center;justify-content:center;gap:5px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);border-radius:8px;padding:6px 4px;font-size:11px;font-weight:800;color:#f8fafc}'
   + '.th-3d-footer{display:flex;align-items:center;justify-content:flex-end;padding:10px 16px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;background:rgba(0,0,0,0.25);margin-top:auto}'
   + '.th-3d-cta{color:var(--accent,#06b6d4);font-weight:800}'
-  + '.at-insp-trip-history-empty{text-align:center;padding:48px 16px;color:#94a3b8;font-size:13.5px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.14);border-radius:14px}';
+  + '.at-insp-trip-history-empty{text-align:center;padding:48px 16px;color:#94a3b8;font-size:13.5px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.14);border-radius:14px}'
+  // ── v2 mockup parity: hero subtitle, search, Grid/Table toggle, year filters ──
+  + '.th-full-hero-sub{font-size:12.5px;color:var(--text-secondary,#94a3b8);margin-top:3px;font-weight:500}'
+  + '.th-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:nowrap;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08)}'
+  + '.th-search-wrap{position:relative;flex:1;min-width:160px}'
+  + '.th-search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-tertiary,#64748b);pointer-events:none}'
+  + '.th-search-input{height:40px;width:100%;padding:0 36px 0 38px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:13px;font-family:inherit;transition:border-color 0.2s ease,background 0.2s ease,box-shadow 0.2s ease}'
+  + '.th-search-input:focus{outline:none;border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.06);box-shadow:0 0 18px rgba(6,182,212,0.25)}'
+  + '.th-view-toggles{display:flex;align-items:center;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:3px;gap:3px}'
+  + '.th-view-toggle-btn{padding:7px 14px;border-radius:7px;border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-size:11.5px;font-weight:750;cursor:pointer;transition:all 0.15s}'
+  + '.th-view-toggle-btn.active{background:rgba(6,182,212,0.22);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.25)}'
+  + '.th-filters{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}'
+  + '.th-filter-btn{height:34px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all 0.15s ease}'
+  + '.th-filter-btn.active{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);color:#fff}'
+  + '.th-table-wrap{width:100%;overflow-x:auto}'
+  + '.th-table{width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid rgba(255,255,255,0.12);border-radius:12px;overflow:hidden;background:rgba(255,255,255,0.02)}'
+  + '.th-table thead{border-bottom:1px solid rgba(255,255,255,0.18);color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;background:rgba(255,255,255,0.05)}'
+  + '.th-table th,.th-table td{padding:12px 14px;vertical-align:middle;text-align:left}'
+  + '.th-table tbody tr{border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer;transition:background 0.15s}'
+  + '.th-table tbody tr:hover{background:rgba(6,182,212,0.07)}'
+  + '.th-table tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--accent,#06b6d4)}'
+  + '.th-td-date{font-weight:800;color:var(--accent,#06b6d4);white-space:nowrap}'
+  + '.th-td-name{font-weight:800;color:#fff;font-family:Outfit,sans-serif}'
+  + '.th-td-sub{color:var(--text-secondary,#94a3b8);font-size:11.5px}'
+  + '.th-td-stats{color:var(--text-secondary,#94a3b8);font-size:11.5px;white-space:nowrap}'
+  + '.th-td-action{text-align:right}'
+  + '.th-inspect-btn{height:28px;padding:0 12px;border-radius:8px;font-size:10.5px;font-weight:800;border:1px solid rgba(6,182,212,0.35);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer}'
+  + '@media (prefers-reduced-motion:reduce){.th-3d-card,.th-3d-card:hover{transform:none!important;transition:none!important}}';
 
 var TEMPLATE =
   '<style>' + TH_FULL_CSS + '</style>' +
@@ -52,7 +79,10 @@ var TEMPLATE =
       '<div class="th-full-hero-top">' +
         '<div class="th-full-hero-title-wrap">' +
           '<span class="th-full-hero-ico" aria-hidden="true">📜</span>' +
-          '<span class="th-full-hero-title" id="at-insp-trip-history-title">Trip History</span>' +
+          '<div>' +
+            '<span class="th-full-hero-title" id="at-insp-trip-history-title">Trip History</span>' +
+            '<div class="th-full-hero-sub">Your complete adventure log — every trail, peak &amp; journey</div>' +
+          '</div>' +
         '</div>' +
         '<span class="th-full-badge" data-bind="at-insp-trip-history-badge">-- trips</span>' +
       '</div>' +
@@ -63,6 +93,18 @@ var TEMPLATE =
         '<div class="th-chip"><span class="th-chip-val th-chip-val--success" data-bind="th-total-hrs">0</span>Hours</div>' +
       '</div>' +
     '</div>' +
+    // v2 mockup parity: search + Grid/Table toggle + year filter chips.
+    '<div class="th-toolbar">' +
+      '<div class="th-search-wrap">' +
+        '<span class="th-search-icon" aria-hidden="true">🔍</span>' +
+        '<input type="search" class="th-search-input" id="th-search-input" placeholder="Search past trips by name or location…" aria-label="Search past trips by name or location" />' +
+      '</div>' +
+      '<div class="th-view-toggles" role="group" aria-label="History view">' +
+        '<button type="button" class="th-view-toggle-btn active" data-th-view="grid" aria-pressed="true">▦ Grid</button>' +
+        '<button type="button" class="th-view-toggle-btn" data-th-view="table" aria-pressed="false">☰ Table</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="th-filters" id="th-filters" role="group" aria-label="Filter by year"></div>' +
     '<div class="at-insp-trip-history-list" id="at-insp-trip-history-list"></div>' +
   '</div>';
 
@@ -128,11 +170,173 @@ function _openDetail(t) {
   }
 }
 
+// ── v2 mockup parity helpers ────────────────────────────────────────────
+function _tripSortKey(t) {
+  return (t && (t.completedAt || t.endTs || t.startTs || t.date || 0)) || 0;
+}
+
+function _tripYear(t) {
+  var ts = _tripSortKey(t);
+  if (!ts) return null;
+  try {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return null;
+    return d.getFullYear();
+  } catch (_) { return null; }
+}
+
+function _tripMatchesQuery(t, q) {
+  if (!q) return true;
+  var hay = String((t && (t.name || t.title || t.activity || t.locationName || t.location || t.region)) || '').toLowerCase();
+  return hay.indexOf(q) !== -1;
+}
+
+function _yearChipsHtml(logs, currentYear) {
+  var counts = {};
+  for (var i = 0; i < logs.length; i++) {
+    var y = _tripYear(logs[i]);
+    if (y == null) continue;
+    counts[y] = (counts[y] || 0) + 1;
+  }
+  var years = Object.keys(counts).map(Number).sort(function (a, b) { return b - a; });
+  var html = '<button type="button" class="th-filter-btn' + (currentYear == null ? ' active' : '') + '" data-th-year="all">All Time (' + logs.length + ')</button>';
+  for (var j = 0; j < years.length; j++) {
+    var y = years[j];
+    html += '<button type="button" class="th-filter-btn' + (currentYear === y ? ' active' : '') + '" data-th-year="' + y + '">' + y + ' (' + counts[y] + ')</button>';
+  }
+  return html;
+}
+
+function _gridCardsHtml(logs) {
+  var html = '<div class="th-full-grid">';
+  for (var j = 0; j < logs.length; j++) {
+    var t = logs[j];
+    var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
+    var loc = t.locationName || t.location || t.region || '';
+    var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || '';
+    var ts = t.completedAt || t.endTs || t.startTs || t.date;
+    var td = '';
+    if (ts) {
+      try {
+        var d = new Date(ts);
+        if (!isNaN(d.getTime())) td = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      } catch (_) {}
+    }
+    var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
+    var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
+    var emoji = _activityEmoji(t.activity, j);
+    var stageBg = photo ? ' style="background-image:url(&quot;' + _esc(photo) + '&quot;);"' : '';
+
+    var tiles = '';
+    if (tKm !== null) tiles += '<div class="th-3d-tile"><span>📏</span><span>' + Math.round(tKm) + ' km</span></div>';
+    if (tElev !== null) tiles += '<div class="th-3d-tile"><span>⛰️</span><span>' + Math.round(tElev) + ' m</span></div>';
+    if (!tiles) tiles = '<div class="th-3d-tile"><span>🏔️</span><span>' + _esc(tn) + '</span></div>';
+
+    html +=
+      '<div class="th-3d-card" data-th-idx="' + j + '" role="button" tabindex="0" aria-label="View details for ' + _esc(tn) + '">' +
+        '<div class="th-3d-stage"' + stageBg + '>' +
+          '<div class="th-3d-stage-shade" aria-hidden="true"></div>' +
+          (!photo ? '<div class="th-3d-glow" aria-hidden="true"></div><div class="th-3d-pedestal" aria-hidden="true"></div><span class="th-3d-emoji" aria-hidden="true">' + emoji + '</span>' : '') +
+          (td ? '<span class="th-3d-date">' + _esc(td) + '</span>' : '') +
+        '</div>' +
+        '<div class="th-3d-body">' +
+          '<h4 class="th-3d-name">' + _esc(tn) + '</h4>' +
+          (loc ? '<span class="th-3d-meta">📍 ' + _esc(loc) + '</span>' : '') +
+        '</div>' +
+        '<div class="th-3d-tiles">' + tiles + '</div>' +
+        '<div class="th-3d-footer">' +
+          '<span class="th-3d-cta">View details →</span>' +
+        '</div>' +
+      '</div>';
+  }
+  return html + '</div>';
+}
+
+function _tableRowsHtml(logs) {
+  var html = '<div class="th-table-wrap"><table class="th-table"><thead><tr>' +
+    '<th scope="col">Date</th><th scope="col">Trip Name</th><th scope="col">Location</th><th scope="col">Stats</th><th scope="col" style="text-align:right">Action</th>' +
+    '</tr></thead><tbody>';
+  for (var j = 0; j < logs.length; j++) {
+    var t = logs[j];
+    var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
+    var loc = t.locationName || t.location || t.region || '';
+    var ts = t.completedAt || t.endTs || t.startTs || t.date;
+    var dateStr = '';
+    if (ts) {
+      try {
+        var d = new Date(ts);
+        if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch (_) {}
+    }
+    var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
+    var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
+    var tHrs = (typeof t.durationHrs === 'number') ? t.durationHrs : (typeof t.hours === 'number' ? t.hours : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
+    var stats = '';
+    if (tKm !== null) stats += '📏 ' + Math.round(tKm) + ' km';
+    if (tElev !== null) stats += (stats ? ' · ' : '') + '⛰️ ' + Math.round(tElev) + ' m';
+    if (tHrs !== null) stats += (stats ? ' · ' : '') + '⏱️ ' + Math.round(tHrs) + ' hrs';
+    html += '<tr data-th-idx="' + j + '" tabindex="0" role="button" aria-label="View details for ' + _esc(tn) + '">' +
+      '<td class="th-td-date">' + _esc(dateStr || '—') + '</td>' +
+      '<td class="th-td-name">' + _esc(tn) + '</td>' +
+      '<td class="th-td-sub">' + (loc ? '📍 ' + _esc(loc) : '—') + '</td>' +
+      '<td class="th-td-stats">' + (stats || '—') + '</td>' +
+      '<td class="th-td-action"><button type="button" class="th-inspect-btn">Inspect</button></td>' +
+      '</tr>';
+  }
+  return html + '</tbody></table></div>';
+}
+
+// Re-render just the list region honoring the current search / year / view
+// state. `logs` is the FULL trip list; `data-th-idx` indexes into it so
+// filtered results still open the right trip's details.
+function _renderTripHistoryList(listEl, logs, state) {
+  if (!listEl) return;
+  var q = String(state.query || '').trim().toLowerCase();
+  var filtered = [];
+  for (var i = 0; i < logs.length; i++) {
+    var t = logs[i];
+    if (!_tripMatchesQuery(t, q)) continue;
+    if (state.year != null && _tripYear(t) !== state.year) continue;
+    filtered.push(t);
+  }
+  filtered.sort(function (a, b) { return _tripSortKey(b) - _tripSortKey(a); });
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="at-insp-trip-history-empty">No trips match your search or filters.</div>';
+    return;
+  }
+
+  var html = state.view === 'table' ? _tableRowsHtml(filtered) : _gridCardsHtml(filtered);
+  listEl.innerHTML = html;
+
+  // Row/card click (or Enter on a focused row) → trip details.
+  function openFromTarget(target) {
+    var node = target && target.closest ? target.closest('[data-th-idx]') : null;
+    if (!node) return;
+    var idx = parseInt(node.getAttribute('data-th-idx'), 10);
+    if (!isNaN(idx) && filtered[idx]) _openDetail(filtered[idx]);
+  }
+  listEl.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.th-inspect-btn')) {
+      openFromTarget(e.target);
+      return;
+    }
+    openFromTarget(e.target);
+  });
+  listEl.addEventListener('keydown', function (e) {
+    if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+    if (e.target && e.target.closest && e.target.closest('button')) return;
+    if (e.preventDefault) e.preventDefault();
+    openFromTarget(e.target);
+  });
+}
+
 function mountTripHistoryFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   slotEl.innerHTML = TEMPLATE;
-  var logs = props.logs || getTripLogs();
+  var logs = (props.logs && props.logs.slice()) || getTripLogs();
+  var state = { query: '', view: 'grid', year: null };
 
   if (!logs || !logs.length) {
     setBind(slotEl, 'at-insp-trip-history-badge', '0 trips');
@@ -163,66 +367,49 @@ function mountTripHistoryFull(slotEl, props) {
   setBind(slotEl, 'th-total-hrs', String(Math.round(totalHrs)));
 
   var listEl = slotEl.querySelector('#at-insp-trip-history-list');
-  if (listEl) {
-    var sorted = logs.slice().sort(function (a, b) {
-      var ta = (b && (b.completedAt || b.endTs || b.startTs || b.date || 0)) || 0;
-      var tb = (a && (a.completedAt || a.endTs || a.startTs || a.date || 0)) || 0;
-      return ta - tb;
-    });
-
-    var cardsHtml = '<div class="th-full-grid">';
-    for (var j = 0; j < sorted.length; j++) {
-      var t = sorted[j];
-      var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
-      var loc = t.locationName || t.location || t.region || '';
-      var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || '';
-      var ts = t.completedAt || t.endTs || t.startTs || t.date;
-      var td = '';
-      if (ts) {
-        try {
-          var d = new Date(ts);
-          if (!isNaN(d.getTime())) td = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        } catch (_) {}
-      }
-      var tKm = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : (typeof t.distance === 'number' ? t.distance : null));
-      var tElev = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : null);
-      var emoji = _activityEmoji(t.activity, j);
-      var stageBg = photo ? ' style="background-image:url(&quot;' + _esc(photo) + '&quot;);"' : '';
-
-      var tiles = '';
-      if (tKm !== null) tiles += '<div class="th-3d-tile"><span>📏</span><span>' + Math.round(tKm) + ' km</span></div>';
-      if (tElev !== null) tiles += '<div class="th-3d-tile"><span>⛰️</span><span>' + Math.round(tElev) + ' m</span></div>';
-      if (!tiles) tiles = '<div class="th-3d-tile"><span>🏔️</span><span>' + _esc(tn) + '</span></div>';
-
-      cardsHtml +=
-        '<div class="th-3d-card" data-th-idx="' + j + '" role="button" tabindex="0" aria-label="View details for ' + _esc(tn) + '">' +
-          '<div class="th-3d-stage"' + stageBg + '>' +
-            '<div class="th-3d-stage-shade" aria-hidden="true"></div>' +
-            (!photo ? '<div class="th-3d-glow" aria-hidden="true"></div><div class="th-3d-pedestal" aria-hidden="true"></div><span class="th-3d-emoji" aria-hidden="true">' + emoji + '</span>' : '') +
-            (td ? '<span class="th-3d-date">' + _esc(td) + '</span>' : '') +
-          '</div>' +
-          '<div class="th-3d-body">' +
-            '<h4 class="th-3d-name">' + _esc(tn) + '</h4>' +
-            (loc ? '<span class="th-3d-meta">📍 ' + _esc(loc) + '</span>' : '') +
-          '</div>' +
-          '<div class="th-3d-tiles">' + tiles + '</div>' +
-          '<div class="th-3d-footer">' +
-            '<span class="th-3d-cta">View details →</span>' +
-          '</div>' +
-        '</div>';
-    }
-    cardsHtml += '</div>';
-    listEl.innerHTML = cardsHtml;
-
-    listEl.addEventListener('click', function (e) {
-      var card = e.target.closest('.th-3d-card');
-      if (!card) return;
-      var idx = parseInt(card.getAttribute('data-th-idx'), 10);
-      if (!isNaN(idx) && sorted[idx]) {
-        _openDetail(sorted[idx]);
-      }
+  var filtersEl = slotEl.querySelector('#th-filters');
+  if (filtersEl) {
+    filtersEl.innerHTML = _yearChipsHtml(logs, null);
+    filtersEl.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.th-filter-btn') : null;
+      if (!btn) return;
+      var y = btn.getAttribute('data-th-year');
+      state.year = (y === 'all' || y == null) ? null : Number(y);
+      filtersEl.innerHTML = _yearChipsHtml(logs, state.year);
+      _renderTripHistoryList(listEl, logs, state);
     });
   }
+
+  var searchEl = slotEl.querySelector('#th-search-input');
+  if (searchEl && searchEl.addEventListener) {
+    searchEl.addEventListener('input', function (e) {
+      state.query = (e && e.target && e.target.value) || '';
+      _renderTripHistoryList(listEl, logs, state);
+    });
+  }
+
+  var toggleEls = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-th-view]') : [];
+  for (var tv = 0; tv < toggleEls.length; tv++) {
+    (function (btn) {
+      if (btn && btn.addEventListener) {
+        btn.addEventListener('click', function () {
+          var v = btn.getAttribute('data-th-view') || 'grid';
+          state.view = v;
+          for (var t2 = 0; t2 < toggleEls.length; t2++) {
+            var b = toggleEls[t2];
+            var on = b.getAttribute('data-th-view') === v;
+            if (b.classList) {
+              b.classList[on ? 'add' : 'remove']('active');
+            }
+            if (b.setAttribute) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+          _renderTripHistoryList(listEl, logs, state);
+        });
+      }
+    })(toggleEls[tv]);
+  }
+
+  _renderTripHistoryList(listEl, logs, state);
 }
 
 function unmountTripHistoryFull(slotEl) {

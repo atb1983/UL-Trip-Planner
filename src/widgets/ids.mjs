@@ -38,7 +38,7 @@
       'slot-tips', 'slot-history', 'slot-journal',
       'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight',
       'slot-elevation', 'slot-hydration', 'slot-insights',
-      'slot-score', 'slot-mission-tips', 'slot-trip-prep',
+      'slot-mission-tips', 'slot-trip-prep',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
       'slot-near-events', 'slot-pitch',
     ];

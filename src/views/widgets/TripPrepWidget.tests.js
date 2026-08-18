@@ -53,8 +53,9 @@ function buildMockSlot() {
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    _classesByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._classesByFingerprint = {}; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
@@ -91,6 +92,7 @@ function buildMockSlot() {
     _mkNode(fp) {
       const self = this;
       const style = {};
+      self._classesByFingerprint[fp] = self._classesByFingerprint[fp] || new Set();
       const node = {
         _text: self._textByFingerprint[fp] || '',
         _fingerprint: fp,
@@ -100,6 +102,11 @@ function buildMockSlot() {
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
+        },
+        classList: {
+          add: function (name) { self._classesByFingerprint[fp].add(name); },
+          remove: function (name) { self._classesByFingerprint[fp].delete(name); },
+          contains: function (name) { return self._classesByFingerprint[fp].has(name); },
         },
         style: style,
         querySelector() { return null; },
@@ -118,9 +125,12 @@ function buildSandbox(opts) {
   const localStorageMock = (opts.overrides && opts.overrides.localStorage) || {
     getItem() { return null; }, setItem() {}, removeItem() {},
   };
+  const openedFullPanels = [];
   const win = {
     localStorage: localStorageMock,
     i18nDict: i18n,
+    globalOpenWidgetFullPanel: function (name) { openedFullPanels.push(name); return true; },
+    _openedFullPanels: openedFullPanels,
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
     addEventListener() {},
@@ -223,6 +233,56 @@ async function runTests() {
     var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
     t.assert(gearcheck && gearcheck.textContent === '2 items need attention',
       'gear check shows 2 items need attention');
+  });
+
+  await tester.group('canonical object-shaped checklist {name:true} drives packing progress', (t) => {
+    const i18n = minimalI18nDict();
+    // ActiveTripView / GearPackCore write the canonical OBJECT shape
+    // ({name: true/false}); the widget previously only read legacy arrays
+    // and silently showed "0 packed" / "All set".
+    const lsMock = {
+      getItem: function (key) {
+        if (key === 'td_gear_checklist') return JSON.stringify({
+          Tent: true, 'Puffy Jacket': true, Stove: true, Quilt: false, 'Water Filter': false,
+        });
+        if (key === 'user_location_name') return 'Yosemite';
+        return null;
+      },
+      setItem: function () {}, removeItem: function () {},
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    var futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
+    sb.sandbox.window.mountTripPrepWidget(slot, {
+      draft: { origin: 'Yosemite Valley', destination: 'Half Dome', activity: 'Hiking', startDate: futureDate, durationDays: 4 },
+    });
+    var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
+    t.assert(progressPct && progressPct.textContent === '3/5 packed (60%)',
+      'canonical object checklist: packing progress shows 3/5 packed (60%)');
+    var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
+    t.assert(gearcheck && gearcheck.textContent === '2 items need attention',
+      'canonical object checklist: gear check shows 2 items need attention');
+    var base = slot.querySelector('[data-bind="tp-base"]');
+    t.assert(base && base.textContent === 'Base: Yosemite',
+      'base row populated with home base name from user_location_name');
+    var gearCell = slot.querySelector('#tp-gearcell');
+    t.assert(gearCell && gearCell.classList.contains('tp-attention'),
+      'gear cell switches to attention tint when items are unpacked');
+  });
+
+  await tester.group('clicking the Active Trip card opens the Trip Prep full panel', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Test', destination: 'Peak' } });
+    t.assert(Array.isArray(slot._clickHandlers.click) && slot._clickHandlers.click.length > 0,
+      'mount wires a click handler on the card');
+    var before = sb.sandbox.window._openedFullPanels || [];
+    slot._clickHandlers.click[0]({ target: { closest: function () { return null; } } });
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('TripPrep') !== -1,
+      'clicking the card opens TripPrep full panel via globalOpenWidgetFullPanel');
   });
 
   await tester.group('mount without draft shows idle state without action buttons', (t) => {

@@ -399,11 +399,18 @@ export class InspectorSlot {
     // as the rail and widget gallery. Resolve ownership from the canonical
     // catalog surface map; Saved Routes remains independently persisted,
     // while Map is enforced through its declared dependency.
+    //
+    // set-location is the home-base ENTRY POINT and always opens: its picker
+    // degrades gracefully when the IP Geolocation / Weather extensions are
+    // disabled (reverse-lookup off + an Enable deep-link), so blocking the
+    // panel would leave the topbar location badge dead-ended (user request:
+    // clicking the badge must show the right panel, not a warning toast).
+    var ALWAYS_MOUNTABLE_PANELS = { 'set-location': true };
     if (typeof window !== 'undefined' &&
         typeof window.globalGetPluginForPanel === 'function' &&
         typeof window.globalIsPluginEnabled === 'function') {
       const owner = window.globalGetPluginForPanel(panelId);
-      if (owner && !window.globalIsPluginEnabled(owner.id)) {
+      if (owner && !ALWAYS_MOUNTABLE_PANELS[panelId] && !window.globalIsPluginEnabled(owner.id)) {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(owner.label + ' is currently unavailable because its extension is disabled.', 'warning');
         }
@@ -483,7 +490,17 @@ export class InspectorSlot {
         // already say "Routes"; the sheet head must match, not echo the
         // legacy "Saved routes" wording.
         'saved-routes': 'Routes',
+        // User request: the score full panel (opened via the dashboard
+        // widget's expand) must read "Trip Score", not the raw registry
+        // name "ScoreFull" (the panel head already says Trip Score).
+        'ScoreFull': 'Trip Score',
+        // Trip Prep full panel (opened via the Active Trip dashboard
+        // widget's expand) — matches the panel head title.
+        'TripPrepFull': 'Trip Preparation',
       };
+      // Prettify: keep the raw registry names from leaking. Splits
+      // camelCase so FullWidget bridges read "Weather Full" / "Insights
+      // Full" instead of "WeatherFull"/"InsightsFull".
 
       if (iconEl) iconEl.textContent = ICONS[panelId]
         || (function () {
@@ -505,7 +522,7 @@ export class InspectorSlot {
       const fullToggle = c.querySelector('[data-sheet-fullscreen]');
       if (fullToggle) fullToggle.hidden = (panelId === 'map');
       if (textEl) textEl.textContent = TITLES[panelId]
-        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
+        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
       // Hide fullscreen toggle when the back button is visible (user is in
@@ -752,8 +769,12 @@ export class InspectorSlot {
     const existing = c.querySelector('[data-subpanel="' + panelId + '"]');
     if (existing) return existing;
 
+    // Canonical display names for sub-panel heads whose panelId prettifies
+    // to a legacy/internal name. User request: the Theme config sub-panel
+    // must read "Theme", not "Color tint" (matches the Preferences tile).
+    const SUBPANEL_TITLES = { 'color-tint': 'Theme' };
     const title = opts.title != null ? String(opts.title)
-      : panelId.replace(/-config$/, '').replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+      : (SUBPANEL_TITLES[panelId] || panelId.replace(/-config$/, '').replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); }));
     const icon = opts.icon != null ? String(opts.icon) : '⚙️';
     // Optional header actions rendered in the head row between the title and
     // the ✕ close button (e.g. the gear detail's ⋯ overflow menu). Passed as

@@ -68,19 +68,13 @@
     + '.fc-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
     + '@media (max-width:360px){.fc-demo-notice{align-items:flex-start;flex-wrap:wrap}.fc-demo-copy{flex-basis:calc(100% - 34px)}.fc-demo-action{margin-left:34px}}'
-    // ── Compact header (Forecast first pilot) ────────────────────────
-    // The shared .w-h chrome reserves ~28px for the WAM trigger + 6px
-    // padding + 10px margin ≈ 45px before content. Scoped override for
-    // this widget: tighter card padding, slim header row, smaller trigger.
+    // ── Card padding (Forecast first pilot) ──────────────────────────
+    // Only the CARD padding is tightened here; the header (.w-h) uses the
+    // shared widget chrome sizing so its height matches every other widget
+    // (user request: forecast header was visibly smaller than siblings).
     + '[data-widget="Forecast"] .widget{padding:12px 14px}'
-    + '[data-widget="Forecast"] .widget .w-h{padding-bottom:3px;border-bottom-color:rgba(255,255,255,0.08);margin-bottom:6px}'
-    + '[data-widget="Forecast"] .widget .w-h .w-emoji{font-size:13px}'
-    + '[data-widget="Forecast"] .widget .w-h .w-title{font-size:10px;letter-spacing:0.8px}'
-    // UA vertical-margin reset promoted to shared WAM_CSS
-    + '[data-widget="Forecast"] .widget .w-h .wam-trigger{width:22px;height:22px;border-radius:5px}'
     // Keep the collapsed mini state flush (overrides the compact padding).
     + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
-    + '[data-widget="Forecast"] .widget[data-widget-state="mini"] .w-h{padding-bottom:0;margin-bottom:0;border-bottom:none}'
     + '@media (prefers-reduced-motion:reduce){.fc-day-card{transition:none!important}.fc-hero,.fc-trend-svg{animation:none!important}}';
 
   function _esc(s) {
@@ -550,23 +544,56 @@
     } catch (_) {}
   }
 
+  // Card tap → the FULL Forecast panel in the right inspector (same
+  // target as the live widget). The demo dialog is badge-only now: a
+  // card tap must never open it. `globalOpenWidgetFullPanel('Forecast')`
+  // resolves to the ForecastFull registry variant; the fallback mounts
+  // the full widget directly as a right-panel adapter.
+  function _openForecastFullPanel() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { window.globalOpenWidgetFullPanel('Forecast'); return; } catch (_) { /* fall through */ }
+    }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountForecastFull === 'function') {
+        var fullName = 'ForecastFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (slotEl2, props) { window.mountForecastFull(slotEl2, props || {}); },
+            unmount: function (slotEl2) { if (typeof window.unmountForecastFull === 'function') window.unmountForecastFull(slotEl2); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   function _wireDemoInteraction(slotEl, reason) {
     _clearDemoInteraction(slotEl);
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
     var handler = function (event) {
       var target = event && event.target;
-      // [role="button"] = the demo badge's own listener owns the tap (the
-      // slot handler must not double-fire when the badge is the target).
+      // The demo badge ([role=button]) owns its tap (demo dialog), and the
+      // notice action button owns its explicit setup flow. Only card-
+      // background taps reach the full panel here.
       var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]') : null;
       if (interactive && !interactive.classList.contains('fc-demo-action')) return;
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
-      _openForecastSetup(reason);
-      if (reason === 'unavailable') {
-        mountForecastWidget(slotEl, {
-          homeLocation: getHomeLocation(),
-          forceRefresh: true
-        });
+      if (interactive && interactive.classList.contains('fc-demo-action')) {
+        // Notice action: Set location / Try again keeps its explicit flow.
+        _openForecastSetup(reason);
+        if (reason === 'unavailable') {
+          mountForecastWidget(slotEl, {
+            homeLocation: getHomeLocation(),
+            forceRefresh: true
+          });
+        }
+        return;
       }
+      // Card tap → full version in the right panel (demo dialog is badge-only).
+      _openForecastFullPanel();
     };
     slotEl.__forecastDemoClick = handler;
     slotEl.setAttribute('data-forecast-demo', reason);
@@ -787,4 +814,4 @@
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

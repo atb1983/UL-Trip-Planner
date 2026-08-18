@@ -162,6 +162,22 @@ function createMockElement(tagName) {
     scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
   };
 
+  // isConnected — walks the parentElement chain up to the sandbox
+  // document.body (real DOM semantics). Panel handlers gate re-renders on
+  // slotEl.isConnected (e.g. HistoryPanel's ⋯ Group-by toggle remounts
+  // only when the slot is live), so the mock must report connectedness
+  // truthfully or those code paths silently no-op in tests.
+  Object.defineProperty(el, 'isConnected', {
+    get() {
+      let curr = el;
+      while (curr) {
+        if (curr.tagName === 'BODY') return true;
+        curr = curr.parentElement;
+      }
+      return false;
+    }
+  });
+
   Object.defineProperty(el, 'textContent', {
     get() { return this._textContent || this._innerHTML; },
     set(val) { this._textContent = String(val); this._innerHTML = String(val); }
@@ -4030,6 +4046,76 @@ async function runTests() {
       'headers span the full grid width and stay hidden in the flat grid');
     t.assert(/\.hist-grouping-on \.hist-group-head \{[^}]*display: flex/.test(cssSrc),
       'headers become visible only when grouping is on');
+  });
+
+  // User request: "the group by option works but I can't disable using the
+  // ⋯ overflow option". The ⋯ Group-by toggle must be a REAL switch: click
+  // turns grouping OFF (hist-grouping-on class gone + td_hist_group='none')
+  // and click again turns it back ON — both directions persist and survive
+  // the remount the toggle handler triggers.
+  await tester.group('HistoryPanel: ⋯ Group-by toggle disables AND re-enables grouping (persisted both ways)', (t) => {
+    const trips = [
+      { name: 'North Peak', locationName: 'Banff', km: 12.5, elevationGain: 620, durationHrs: 5.5, date: '2026-07-20' },
+      { name: 'South Loop', locationName: 'Yosemite', km: 8, date: '2026-03-10' },
+      { name: 'East Ridge', locationName: 'Alps', distanceKm: 22, elevation: 1400, durationDays: 2, date: '2025-09-01' },
+    ];
+    const writes = {};
+    const win = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: {
+        getItem: (k) => (k in writes ? writes[k] : null),
+        setItem: (k, v) => { writes[k] = String(v); },
+        removeItem: (k) => { delete writes[k]; },
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.HistoryPanel.mount(slotEl);
+
+    const btn = (id) => slotEl.querySelector('#' + id);
+    const checked = (id) => btn(id).getAttribute('aria-checked') === 'true';
+    const click = (id) => btn(id).dispatchEvent({ type: 'click', target: btn(id), stopPropagation: function () {} });
+    const groupingOn = () => {
+      const grid = slotEl.querySelector('#hist-view-grid-container');
+      return grid && grid.classList.contains('hist-grouping-on');
+    };
+
+    // Default: grouping ON, toggle checked.
+    t.assert(groupingOn(), 'default render has grouping on (hist-grouping-on class)');
+    t.assert(checked('hist-group-toggle'), 'default: Group-by toggle checked');
+
+    // Disable via the ⋯ overflow toggle.
+    click('hist-group-toggle');
+    t.assert(writes['td_hist_group'] === 'none', 'disable persists td_hist_group=none');
+    t.assert(!groupingOn(), 'after disable: hist-grouping-on class removed');
+    t.assert(!checked('hist-group-toggle'), 'after disable: toggle unchecked');
+
+    // Re-enable: fresh mount reads the persisted value and shows grouping again.
+    const writes2 = { td_hist_group: 'none' };
+    const win2 = loadPanel('HistoryPanel.mjs', {
+      TripLogsRepository: { getAll: () => trips },
+      localStorage: {
+        getItem: (k) => (k in writes2 ? writes2[k] : null),
+        setItem: (k, v) => { writes2[k] = String(v); },
+        removeItem: (k) => { delete writes2[k]; },
+      },
+    });
+    const slot2 = win2.document.createElement('div');
+    win2.document.body.appendChild(slot2);
+    win2.HistoryPanel.mount(slot2);
+    const grid2 = slot2.querySelector('#hist-view-grid-container');
+    t.assert(grid2 && !grid2.classList.contains('hist-grouping-on'),
+      'persisted none: fresh mount renders grouping OFF');
+    const toggle2 = slot2.querySelector('#hist-group-toggle');
+    t.assert(toggle2.getAttribute('aria-checked') === 'false',
+      'persisted none: fresh mount renders toggle unchecked');
+    const click2 = (id) => slot2.querySelector('#' + id).dispatchEvent({ type: 'click', target: slot2.querySelector('#' + id), stopPropagation: function () {} });
+    click2('hist-group-toggle');
+    const grid2b = slot2.querySelector('#hist-view-grid-container');
+    t.assert(grid2b && grid2b.classList.contains('hist-grouping-on'),
+      'clicking unchecked toggle re-enables grouping (hist-grouping-on back)');
+    t.assert(slot2.querySelector('#hist-group-toggle').getAttribute('aria-checked') === 'true',
+      're-enabled: toggle checked again');
   });
 
   // User request: clicking a trip must NOT close the history panel — the

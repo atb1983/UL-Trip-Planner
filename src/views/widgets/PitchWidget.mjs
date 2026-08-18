@@ -283,6 +283,29 @@
     } catch (_) {}
   }
 
+  // Shared demo dialog — the "Demo data" badge opens the SAME visual
+  // explainer + API-key deep link as every other demo badge (universality
+  // request). Uses the generic widget.demoData.* copy.
+  function _openDemoDialog() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      window.DemoDataDialog.open({
+        providerKey: 'openweather',
+        icon: '🏕️',
+        accent: '#f59e0b',
+        accent2: '#d97706',
+        accentSoft: 'rgba(245,158,11,0.16)',
+        accentBorder: 'rgba(245,158,11,0.4)',
+        titleKey: 'widget.demoData.dialog.title',
+        titleFallback: 'Demo data',
+        bodyKey: 'widget.demoData.dialog.body',
+        bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.'
+      });
+      return;
+    }
+    _openApiKeys();
+  }
+
   function mountPitchWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -393,7 +416,7 @@
       if (ctaEl && typeof ctaEl.addEventListener === 'function') {
         function openKeys(ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openApiKeys();
+          _openDemoDialog();
         }
         ctaEl.addEventListener('click', openKeys);
         ctaEl.addEventListener('keydown', function (ev) {

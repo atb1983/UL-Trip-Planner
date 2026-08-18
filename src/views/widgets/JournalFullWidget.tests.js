@@ -66,20 +66,23 @@ function buildSandbox(opts) {
     createElement: function() { return { textContent: '', setAttribute: function() {} }; },
     head: { appendChild: function() {} },
   };
+  const store = opts.localStorage || {};
   const win = {
     console: console,
     localStorage: {
-      getItem() { return null; },
-      setItem() {},
-      removeItem() {}
+      getItem: function (k) { return (k in store) ? store[k] : null; },
+      setItem: function (k, v) { store[k] = String(v); },
+      removeItem: function (k) { delete store[k]; }
     },
     WidgetRegistry: { register() {} },
   };
   if (opts.inspector) win.globalRightInspector = opts.inspector;
+  if (opts.globals) Object.assign(win, opts.globals);
   const sb = {
     console: console,
     document: doc,
     window: win,
+    localStorage: win.localStorage,
   };
   const ctx = vm.createContext(sb);
   return ctx;
@@ -208,6 +211,62 @@ async function runTests() {
     t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
       && liveSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
       'live summary keeps the Edit affordances');
+  });
+
+  await tester.group('trip details: Export PDF + Delete Trip actions (history right panel)', (t) => {
+    const trip = { name: 'Old Ridge', km: 9, elevationGain: 300, timestamp: 1700000000000, title: 'Old Ridge' };
+    const history = JSON.stringify([trip]);
+    const printed = { n: 0 };
+    let confirmOpts = null;
+    let subClosed = 0;
+    let refreshed = 0;
+    const sb = buildSandbox({
+      localStorage: {
+        mission_history_logs: history,
+        trip_dialed_pastLogs_cache: history,
+      },
+      globals: {
+        print: function () { printed.n++; },
+        globalShowDeleteConfirmModal: function (opts) { confirmOpts = opts; },
+        globalShowToast: function () {},
+      },
+      inspector: {
+        closeSubPanel: function () { subClosed++; },
+        refreshActive: function () { refreshed++; },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    // Historical trip details → Export PDF + Delete Trip buttons; the live
+    // summary (no trip) must NOT offer them.
+    const pastSlot = buildMockSlot();
+    sb.window.mountJournalFull(pastSlot, { mode: 'summary', readOnly: true, trip: trip });
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="export-pdf"') !== -1,
+      'historical trip details render an Export PDF action');
+    t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="delete-trip"') !== -1,
+      'historical trip details render a Delete Trip action');
+    t.assert(pastSlot._innerHTML.indexOf('@media print') !== -1 && pastSlot._innerHTML.indexOf('JF_PRINT_CSS') === -1,
+      'summary embeds the print-isolation stylesheet for PDF export');
+    const liveSlot = buildMockSlot();
+    sb.window.mountJournalFull(liveSlot, { mode: 'summary' });
+    t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="delete-trip"') === -1,
+      'live summary does NOT render Delete Trip (only archived trips)');
+
+    // Export PDF → window.print().
+    pastSlot._listeners['[data-jfs-action="export-pdf"]:click']();
+    t.assert(printed.n === 1, 'Export PDF triggers window.print()');
+
+    // Delete Trip → confirm dialog captures, then removal + refresh.
+    pastSlot._listeners['[data-jfs-action="delete-trip"]:click']();
+    t.assert(confirmOpts && confirmOpts.confirmLabel === 'Delete' && typeof confirmOpts.onConfirm === 'function',
+      'Delete Trip opens the destructive confirm dialog');
+    confirmOpts.onConfirm();
+    t.assert(JSON.parse(sb.localStorage.getItem('mission_history_logs')).length === 0,
+      'confirm removes the trip from mission_history_logs');
+    t.assert(JSON.parse(sb.localStorage.getItem('trip_dialed_pastLogs_cache')).length === 0,
+      'confirm removes the trip from trip_dialed_pastLogs_cache');
+    t.assert(subClosed === 1 && refreshed === 1,
+      'confirm closes the details overlay and refreshes the history panel');
   });
 
   await tester.group('summary close: in a sub-panel closes the overlay, not the whole inspector', (t) => {

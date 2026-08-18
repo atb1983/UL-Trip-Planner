@@ -3268,18 +3268,26 @@
       });
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
-      }
-      const footer = topDoc.querySelector('.edit-modal-card .emc-footer');
-      if (footer) {
-        const existing = topDoc.getElementById('emc-save-err');
-        if (existing) existing.remove();
-        const errEl = topDoc.createElement('div');
-        errEl.id = 'emc-save-err';
-        errEl.style.cssText = 'flex: 1; font-size: 12px; color: var(--critical, #ef4444); align-self: center; line-height: 1.3;';
-        errEl.setAttribute('role', 'alert');
-        errEl.textContent = '⚠️ ' + msg;
-        footer.insertBefore(errEl, footer.firstChild);
-      }
+      }        const footer = topDoc.querySelector('.edit-modal-card .emc-footer');
+        if (footer) {
+          const existing = topDoc.getElementById('emc-save-err');
+          if (existing) existing.remove();
+          const errEl = topDoc.createElement('div');
+          errEl.id = 'emc-save-err';
+          errEl.style.cssText = 'flex: 1; font-size: 12px; color: var(--critical, #ef4444); align-self: center; line-height: 1.3;';
+          errEl.setAttribute('role', 'alert');
+          errEl.textContent = '⚠️ ' + msg;
+          // NotFoundError hardening: only insert before a reference node
+          // that is still a child of footer (a re-render between query and
+          // insert would otherwise throw "Child to insert before is not a
+          // child of this node"); otherwise append.
+          const firstChild = footer.firstChild;
+          if (firstChild && firstChild.parentNode === footer) {
+            footer.insertBefore(errEl, firstChild);
+          } else {
+            footer.appendChild(errEl);
+          }
+        }
     };
 
     _gearLog('info', 'save flow entered — RPC method: ' + rpcMethod + ' (window.API: ' + (window.API ? 'present' : 'MISSING') + ')', {

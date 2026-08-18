@@ -1058,8 +1058,10 @@ async function runTests() {
       // 'active' widgets mapped to active profile.
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
-      t.assert(active.indexOf('Score') !== -1,
-        'at-dashboard-active includes Score (focus: active)');
+      // User request: Trip Score is an Active-Trip widget — it must NOT be
+      // in the dashboard active profile.
+      t.assert(active.indexOf('Score') === -1,
+        'at-dashboard-active excludes Score (dashboard user request)');
       t.assert(active.indexOf('GearPack') !== -1,
         'at-dashboard-active includes GearPack (focus: active)');
     } else {

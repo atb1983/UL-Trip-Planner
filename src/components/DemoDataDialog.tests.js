@@ -121,6 +121,12 @@ async function runTests() {
     t.assert(captured && captured.bodyHtml.indexOf('dmd-cta-row') !== -1, 'CTA row rendered');
     t.assert(captured && captured.bodyHtml.indexOf('Add API key') !== -1, 'Add API key button labelled');
     t.assert(captured && captured.bodyHtml.indexOf('dmd-chip') !== -1, 'default benefit chips present');
+    t.assert(captured && captured.bodyHtml.indexOf('data-dmd-action="dismiss"') !== -1
+      && captured.bodyHtml.indexOf('data-dmd-action="dismiss"') < captured.bodyHtml.indexOf('data-dmd-action="apikeys"'),
+      'CTA order: dismiss first, Add API key last (right)');
+    t.assert(captured && captured.icon === undefined, 'modal header gets NO icon (hero icon only — no duplication)');
+    t.assert(captured && captured.bodyHtml.indexOf('data-dmd-action="apikeys">Add API key') !== -1,
+      'Add API key button carries no key emoji (icon dedupe)');
   });
 
   await tester.group('open() honours caller overrides', (t) => {
@@ -140,7 +146,8 @@ async function runTests() {
       actionFallback: 'Configure key',
       dismissFallback: 'Later',
     });
-    t.assert(captured && captured.icon === '🚀', 'custom icon passed to the modal');
+    t.assert(captured && captured.icon === undefined, 'modal header gets no icon (hero carries it)');
+    t.assert(captured && captured.bodyHtml.indexOf('🚀') !== -1, 'custom icon rendered inside the hero panel');
     t.assert(captured && captured.title === 'Sky demo', 'custom title used');
     t.assert(captured && captured.bodyHtml.indexOf('Custom body copy.') !== -1, 'custom body used');
     t.assert(captured && captured.bodyHtml.indexOf('Configure key') !== -1, 'custom action label used');
@@ -175,7 +182,7 @@ async function runTests() {
     });
   });
 
-  await tester.group('Got it dismisses without opening the config', (t) => {
+  await tester.group('Maybe later dismisses without opening the config', (t) => {
     let closed = 0;
     const calls = [];
     const gotItBtn = { listeners: {} };
@@ -192,8 +199,8 @@ async function runTests() {
     gotItBtn.listeners.click({ stopPropagation: function () {} });
     return new Promise((resolve) => {
       setTimeout(() => {
-        t.assert(closed === 1, 'Got it closes the dialog');
-        t.assert(calls.length === 0, 'Got it does NOT open the key config');
+        t.assert(closed === 1, 'Maybe later closes the dialog');
+        t.assert(calls.length === 0, 'Maybe later does NOT open the key config');
         resolve();
       }, 100);
     });

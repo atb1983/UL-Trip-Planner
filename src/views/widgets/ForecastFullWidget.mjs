@@ -21,9 +21,13 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
+import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
+
   'use strict';
 
   // ─── Self-contained widget CSS — design tokens only ───────────
+  // Demo fallback chrome (bottom) mirrors the compact widget's gold
+  // warning notice.
   var FCF_CSS = ''
     + '.fcf-panel{display:flex;flex-direction:column;gap:12px;padding:2px 0 0;}'
     + '.fcf-hero{display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(59,130,246,0.06));border:1px solid rgba(6,182,212,0.22);}'
@@ -72,6 +76,13 @@
     + '.fcf-h-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;}'
     + '.fcf-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
     + '.fcf-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px;}'
+    + '.fcf-demo-notice{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:8px 10px;border:1px solid rgba(241,196,15,0.35);border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(241,196,15,0.12),rgba(245,158,11,0.04));color:var(--text-secondary,#94a3b8);}'
+    + '.fcf-demo-mark{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent);color:var(--warning,#f59e0b);font-size:14px;flex-shrink:0;}'
+    + '.fcf-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
+    + '.fcf-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
+    + '.fcf-demo-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;min-height:44px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
+    + '.fcf-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
+    + '.fcf-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
     + '@media (prefers-reduced-motion:reduce){.fcf-cell,.fcf-day-head{transition:none!important}.fcf-day-chevron{transition:none!important}}';
 
   function _esc(s) {
@@ -294,17 +305,55 @@
   }
 
   // ── Render into the slot ──────────────────────────────────────
-  function _render(slotEl, wx, homeLocation) {
+  // Demo fallback entry point (user request: the compact widget's card tap
+  // opens THIS panel, so the no-key state must render demo data instead of
+  // an eternal "Loading forecast…" shell). Mirrors the compact demo chrome:
+  // gold badge + warning notice with an Add API key deep-link.
+  function _openFullApiKeySetup() {
+    if (typeof window === 'undefined') return;
+    try {
+      if (window.DemoDataDialog && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        window.DemoDataDialog.openApiKeyConfig('openweather');
+      } else if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _renderDemo(slotEl, homeLocation) {
     if (!slotEl) return;
+    var demoWx;
+    try { demoWx = _buildDemoWeather(); } catch (_) {}
+    if (!demoWx || !demoWx.days || !demoWx.days.length) {
+      slotEl.innerHTML = '';
+      return;
+    }
+    _render(slotEl, demoWx, homeLocation, { demo: true });
+  }
+
+  function _render(slotEl, wx, homeLocation, opts) {
+    if (!slotEl) return;
+    opts = opts || {};
 
     var locName = (homeLocation && homeLocation.name) || '';
-    var metaHtml = '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
+    var metaHtml = opts.demo
+      // Gold "Demo data" badge (matches the compact widget's demo state).
+      ? '<span class="w-meta warning">' + _esc('Demo data') + '</span>'
+      : '<span class="w-meta" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName || 'Forecast') + '</span>';
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
       metaHtml: metaHtml,
       i18nKey: 'widget.title.forecastFull'
     });
 
-    var body = '' +
+    var body = (opts.demo
+      ? '<div class="fcf-demo-notice" role="status">' +
+          '<span class="fcf-demo-mark" aria-hidden="true">🎭</span>' +
+          '<div class="fcf-demo-copy"><span class="fcf-demo-text">' + _esc('Add an OpenWeather API key to unlock live forecasts.') + '</span></div>' +
+          '<button type="button" class="fcf-demo-action" data-fcf-demo-action="1">' + _esc('Add API key') + '</button>' +
+        '</div>'
+      : '') +
       _buildHero(wx) +
       '<div class="fcf-metrics">' + _buildMetrics(wx) + '</div>';
 
@@ -337,6 +386,14 @@
         });
       })(rows[ri]);
     }
+
+    // Demo state: wire the Add API key deep-link.
+    if (opts.demo) {
+      var demoBtn = slotEl.querySelector('[data-fcf-demo-action]');
+      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+        demoBtn.addEventListener('click', function () { _openFullApiKeySetup(); });
+      }
+    }
   }
 
   // ── Mount ─────────────────────────────────────────────────────
@@ -366,9 +423,14 @@
       return;
     }
 
-    // Use props.weather immediately if provided.
+    // Use props.weather immediately if provided. Demo-tagged payloads
+    // (the compact widget's fallback shape) render through the demo chrome.
     if (props.weather) {
-      _render(slotEl, props.weather, homeLocation);
+      if (props.weather.demo === true) {
+        _renderDemo(slotEl, homeLocation);
+      } else {
+        _render(slotEl, props.weather, homeLocation);
+      }
       return;
     }
 
@@ -388,9 +450,13 @@
         ).then(function (data) {
           if (data && data.days && data.days.length > 0) {
             _render(slotEl, data, homeLocation);
+          } else {
+            // No API key / provider unavailable → demo data with a gold
+            // badge + Add API key CTA (never an eternal loading shell).
+            _renderDemo(slotEl, homeLocation);
           }
         }).catch(function () {
-          // Keep the loading shell — silent failure
+          _renderDemo(slotEl, homeLocation);
         });
       }
     } catch (_) {}

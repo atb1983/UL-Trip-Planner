@@ -82,6 +82,12 @@ const path = require('path');
     });
     return {
       querySelectorAll(selector) {
+        // Plain `[data-i18n]` (textContent walker) — no attr hook.
+        if (selector === '[data-i18n]') {
+          return builtElements.filter((el) =>
+            Object.prototype.hasOwnProperty.call(el.attributes, 'data-i18n')
+          );
+        }
         // Match `[data-i18n-<attr>]` exactly — the walker's selector shape.
         const m = selector.match(/^\[data-i18n-([a-z-]+)\]$/);
         if (!m) return [];
@@ -201,6 +207,32 @@ const path = require('path');
       ok(el2.getAttribute('title') === 'BAR-es', 'multi-test el2 title resolves');
       ok(el3.getAttribute('alt') === 'en-only',
         'multi-test el3 alt stays at hardcoded English when key absent');
+    }
+
+    {
+      // {var} placeholder interpolation: dict values with {name} are
+      // substituted from el.dataset (Preferences' language tile uses
+      // data-name — see PreferencesPanel.html). The result lands in
+      // textContent; an unknown var keeps its literal braces.
+      const el = new StubElement('span', { 'data-i18n': 'pref.lang', 'data-name': 'Español' });
+      el.dataset = { name: 'Español' };
+      const doc = makeDoc([el]);
+      bridge.applyI18nBridge(doc, {
+        en: { 'pref.lang': 'Currently: {name}. Changes apply immediately.' },
+        es: { 'pref.lang': 'Actualmente: {name}. Los cambios se aplican inmediatamente.' }
+      }, 'es');
+      ok(el.textContent === 'Actualmente: Español. Los cambios se aplican inmediatamente.',
+        '{name} interpolates from data-name into the localized textContent');
+
+      const elMissing = new StubElement('span', { 'data-i18n': 'pref.lang2', 'data-name': 'X' });
+      elMissing.dataset = { name: 'X' };
+      const doc2 = makeDoc([elMissing]);
+      bridge.applyI18nBridge(doc2, {
+        en: { 'pref.lang2': 'Value {unknown} here.' },
+        es: { 'pref.lang2': 'Valor {unknown} aquí.' }
+      }, 'es');
+      ok(elMissing.textContent === 'Valor {unknown} aquí.',
+        'unknown placeholder keeps its literal braces (typo stays visible)');
     }
 
     {

@@ -1340,7 +1340,10 @@
           ${renderPrefTile({
       icon: '🌐',
       title: '<span data-i18n="preferences.language">Language</span>',
-      desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>.</span>',
+      // data-name feeds the {name} placeholder in the i18n dict value —
+      // the walker interpolates it (see applyI18nBridge). Without it the
+      // literal '{name}' would render.
+      desc: '<span data-i18n="preferences.language.desc" data-name="' + String(localeLabel).replace(/"/g, '&quot;') + '">Switch the interface language. Currently: <b>' + localeLabel + '</b>.</span>',
       chevron: true,
       wrapAttrs: 'data-open-inspector="language" role="button" tabindex="0"'
     })}
@@ -2625,14 +2628,23 @@
           if (localeTile) {
             var desc = localeTile.querySelector('.pref-tile-desc');
             if (desc) {
-              var label = next === 'es' ? 'Español' : 'English';
-              desc.innerHTML = 'Switch the interface language. Currently: <b>' + label + '</b>. Changes apply immediately across every page.';
+              // Update data-name so the {name} placeholder in the dict value
+              // interpolates the NEW locale label on the re-walk below
+              // (replacing innerHTML with hardcoded English would break the
+              // Spanish path).
+              desc.setAttribute('data-name', next === 'es' ? 'Español' : 'English');
             }
             var icon = localeTile.querySelector('.pref-tile-icon');
             if (icon) {
               icon.textContent = next === 'es' ? '🇪🇸' : '🇬🇧';
             }
           }
+        }
+        // Re-walk once more so the language tile's desc picks up the new
+        // data-name + locale (the earlier reapply ran before data-name was
+        // updated, so it would have interpolated the stale label).
+        if (typeof window.globalReapplyI18n === 'function') {
+          window.globalReapplyI18n();
         }
       });
     });

@@ -76,7 +76,9 @@
       '.dmd-hero-copy strong{display:block;font-family:var(--font-display,"Sora",sans-serif);font-size:15px;font-weight:800;letter-spacing:-0.01em;color:var(--text-primary,#f8fafc);margin-bottom:5px;}' +
       '.dmd-hero-copy p{margin:0;font-size:12px;line-height:1.6;color:var(--text-secondary,#cbd5e1);}' +
       '.dmd-benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}' +
-      '.dmd-chip{display:flex;align-items:center;gap:6px;padding:8px;border-radius:9px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);font-size:10px;font-weight:700;color:var(--text-secondary,#cbd5e1);min-width:0;line-height:1.3;}' +
+      /* Plain benefit labels — NO border/background/radius so they read as
+         informational chips, not clickable buttons (user request). */
+      '.dmd-chip{display:flex;align-items:center;gap:6px;padding:4px 2px;font-size:10.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);min-width:0;line-height:1.35;}' +
       '.dmd-chip-ic{font-size:13px;flex:0 0 auto;}' +
       '.dmd-cta-row{display:flex;gap:8px;}' +
       '.dmd-btn{flex:1;min-height:44px;padding:10px 14px;border-radius:10px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:filter 0.15s ease,transform 0.15s ease,background 0.15s ease;}' +
@@ -144,7 +146,7 @@
     var body = _dmdT(opts.bodyKey || 'widget.demoData.dialog.body',
       opts.bodyFallback || 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock real conditions at your destination.');
     var actionLabel = _dmdT(opts.actionKey || 'widget.demoData.dialog.action.apiKey', opts.actionFallback || 'Add API key');
-    var dismissLabel = _dmdT(opts.dismissKey || 'widget.demoData.dialog.dismiss', opts.dismissFallback || 'Got it');
+    var dismissLabel = _dmdT(opts.dismissKey || 'widget.demoData.dialog.dismiss', opts.dismissFallback || 'Maybe later');
     var note = _dmdT(opts.noteKey || 'widget.demoData.dialog.note', opts.noteFallback || 'Keys are stored encrypted and never shown in plaintext.');
 
     var chips = (opts.chips && opts.chips.length) ? opts.chips : [
@@ -170,15 +172,19 @@
         '</div>' +
         '<div class="dmd-benefits">' + chipsHtml + '</div>' +
         '<div class="dmd-cta-row">' +
-          '<button type="button" class="dmd-btn dmd-btn-primary" data-dmd-action="apikeys">🔑 ' + _dmdEsc(actionLabel) + '</button>' +
+          // Dismiss first, primary action LAST (lands on the right — user
+          // request). No key emoji on the action: the hero + benefit chips
+          // already carry the icons (duplication cleanup).
           '<button type="button" class="dmd-btn dmd-btn-ghost" data-dmd-action="dismiss">' + _dmdEsc(dismissLabel) + '</button>' +
+          '<button type="button" class="dmd-btn dmd-btn-primary" data-dmd-action="apikeys">' + _dmdEsc(actionLabel) + '</button>' +
         '</div>' +
         '<p class="dmd-note"><span aria-hidden="true">🔒</span> ' + _dmdEsc(note) + '</p>' +
       '</div>';
 
+    // No `icon` in the modal opts: the shared-modal header would duplicate
+    // the hero icon (user request).
     var overlay = window.globalShowSharedModal({
       id: 'smc-demo-data',
-      icon: icon,
       title: title,
       bodyHtml: bodyHtml
     });

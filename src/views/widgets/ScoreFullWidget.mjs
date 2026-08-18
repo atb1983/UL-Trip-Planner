@@ -96,18 +96,31 @@
     } catch (_) {}
   }
 
-  function _demoBannerHtml(reason) {
-    if (!reason) return '';
-    var msg = reason === 'api-key'
-      ? _t('widget.score.demo.apiKey', 'Add an OpenWeather API key to unlock live scoring.')
-      : _t('widget.score.demo.unavailable', 'Live weather is unavailable right now. Sample score is shown.');
-    var action = reason === 'api-key'
-      ? _t('widget.score.demo.action.apiKey', 'Add API key')
-      : '';
-    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
-      '<span>🎭 ' + msg + '</span>' +
-      (action ? '<button type="button" data-wf-demo-action="apikeys" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
-    '</div>';
+  // Friendly demo-data dialog — parity with ScoreWidget: the "Demo data"
+  // badge opens the SHARED DemoDataDialog (visual explainer + Add API key
+  // deep-link to the OpenWeather config), never a local copy.
+  function _openDemoDialog() {
+    if (typeof window === 'undefined') return;
+    if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+      window.DemoDataDialog.open({
+        providerKey: 'openweather',
+        icon: '🎯',
+        accent: '#06b6d4',
+        accent2: '#0e7490',
+        accentSoft: 'rgba(6,182,212,0.14)',
+        accentBorder: 'rgba(6,182,212,0.4)',
+        titleKey: 'widget.score.demo.dialog.title',
+        titleFallback: 'Demo score',
+        bodyKey: 'widget.score.demo.dialog.body',
+        bodyFallback: 'This Trip Score is a preview, not a live rating. It\u2019s estimated from your trip\u2019s intensity because a weather API key isn\u2019t connected yet. Add your free OpenWeather key to score real conditions at your destination.',
+        actionKey: 'widget.score.demo.action.apiKey',
+        actionFallback: 'Add API key',
+        dismissKey: 'widget.score.demo.dialog.dismiss',
+        dismissFallback: 'Maybe later'
+      });
+      return;
+    }
+    _openApiKeys();
   }
 
   function mountScoreFull(slotEl, props) {
@@ -175,24 +188,47 @@
       try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
     }
 
-    // Demo / API-key strategy (mirrors InsightsFullWidget): when the score
-    // cannot be computed from live weather, insert the honest demo banner
-    // (with an Add API key CTA when the provider key is missing) above the
-    // breakdown rows.
+    // Demo / API-key strategy — parity with ScoreWidget: when the score
+    // cannot be computed from live weather, the panel head badge reads
+    // "Demo data" (gold, clickable → shared DemoDataDialog deep-linked to
+    // the OpenWeather API-key config) or "Limited data" when no live
+    // source is reachable. Same badge + copy as the dashboard widget so
+    // both surfaces always agree.
     var wData = fetchWeatherData(draft);
     var demoReason = _demoReason(wData);
-    if (demoReason) {
-      var demoHost = slotEl.querySelector('#at-insp-score-subs');
-      if (demoHost && demoHost.parentNode && typeof demoHost.insertAdjacentHTML === 'function') {
-        try { demoHost.insertAdjacentHTML('beforebegin', _demoBannerHtml(demoReason)); } catch (_) {}
+    if (demoReason === 'api-key') {
+      setBind(slotEl, 'at-insp-score-badge', 'Demo data');
+      setBind(slotEl, 'at-insp-score-verdict', _t('widget.score.demo.advice', 'Demo score \u2014 add an OpenWeather API key for live conditions.'));
+      setBind(slotEl, 'at-insp-score-sub', _t('widget.score.demo.sub', 'Score preview based on trip intensity.'));
+      var dbadge = slotEl.querySelector('[data-bind="at-insp-score-badge"]');
+      if (dbadge && dbadge.style) {
+        dbadge.style.background = 'rgba(245,158,11,0.15)';
+        dbadge.style.color = '#fbbf24';
+        dbadge.style.border = '1px solid rgba(245,158,11,0.45)';
+        dbadge.style.cursor = 'pointer';
+        if (dbadge.setAttribute) {
+          dbadge.setAttribute('role', 'button');
+          dbadge.setAttribute('tabindex', '0');
+          dbadge.setAttribute('aria-label', 'Demo data \u2014 add API key');
+        }
+        if (typeof dbadge.addEventListener === 'function') {
+          function openDemo(ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            _openDemoDialog();
+          }
+          dbadge.addEventListener('click', openDemo);
+          dbadge.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              if (ev.preventDefault) ev.preventDefault();
+              openDemo(ev);
+            }
+          });
+        }
       }
-      var demoBtn = slotEl.querySelector('[data-wf-demo-action]');
-      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
-        demoBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openApiKeys();
-        });
-      }
+    } else if (demoReason === 'unavailable') {
+      setBind(slotEl, 'at-insp-score-badge', 'Limited data');
+      setBind(slotEl, 'at-insp-score-verdict', 'Score preview \u2014 live weather unavailable.');
+      setBind(slotEl, 'at-insp-score-sub', 'Heuristic estimate based on trip intensity.');
     }
   }
 

@@ -140,7 +140,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   4. `slot-celestial-at` — **Celestial Outlook** 
   5. `slot-mission-tips-at` — **Trail Tips**
   6. `slot-pitch-at` — **Pitch Guide**
-  7. `slot-hydration-at` — **Hydration Tracker**
+  7. `slot-hydration-at` — **Hydration Tracker** (User request: shown on the conditions step under Everything Else; also joins Focus on the gear step)
   8. `slot-elevation-at` — **Elevation Profile**
   11. `slot-advice-at` — **Travel Advice**
   . `slot-map-at` — **Map Widget**
@@ -156,11 +156,11 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
 * **Deploy Button**: Col 5 (`grid-column: 5`). Displays `⚠️ START TRIP` until packing is complete.
 * **🎯 Focus Section (`#ov-focus-grid`) — In Priority Order** *(Expanded)*:
   1. `slot-gearpack-at` — **Gear Pack Widget** (Priority 1: Weather-matched clothing layers, MUST/AUTO tags, packed checkmarks & weight calculation)
+  2. `slot-hydration-at` — **Hydration Tracker** (User request: water capacity is important while packing)
 * **📂 Everything Else Section (`#ov-secondary-grid`) — In Priority Order** *(Collapsed / Mini mode)*:
   1. `slot-weather-at` — **Weather Forecast** (Priority 1: Weather reference for clothing layers)
   2. `slot-insights-at` — **Trip Insights & Warnings** (Priority 2: Gear-related tactical alerts)
   3. `slot-score-at` — **Trip Score** (Priority 3: Readiness score impact as gear is packed)
-  4. `slot-hydration-at` — **Hydration Tracker** (Priority 4: Water capacity check)
   5. `slot-pitch-at` — **Pitch Guide** (Shelter requirements)
   6. `slot-elevation-at` — **Elevation Profile** (Climbing gear needs)
   7. `slot-mission-tips-at` — **Trail Tips**

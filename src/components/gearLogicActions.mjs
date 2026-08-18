@@ -576,7 +576,15 @@ export function globalSoftCloneRuleRow(sourceKey, targetKey) {
   var clone = sourceRow.cloneNode(true);
   clone.setAttribute('data-key', targetKey);
   clone.id = 'logic-row-' + targetKey;
-  sourceRow.parentNode.insertBefore(clone, sourceRow.nextSibling);
+  // NotFoundError hardening: the reference (nextSibling) must still be a
+  // child of the parent — a re-render between query and insert would
+  // otherwise throw "Child to insert before is not a child of this node".
+  var next = sourceRow.nextSibling;
+  if (next && next.parentNode === sourceRow.parentNode) {
+    sourceRow.parentNode.insertBefore(clone, next);
+  } else {
+    sourceRow.parentNode.appendChild(clone);
+  }
 
   if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
 }

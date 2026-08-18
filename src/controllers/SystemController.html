@@ -114,7 +114,8 @@
     // (now-deprecated) `#error-overlay` rules.
     const bodyHtml = `
       <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
+        <h3 id="error-msg" style="margin-top:0; color:var(--warning,#fbbf24); font-size:15px;">⚠️ ${escapeHtml(errMsg)}</h3>
+        <p style="margin:6px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-secondary,#94a3b8);">Something went wrong on our end. Reload the app to get back on track, or report the issue and we&rsquo;ll take a look.</p>
 
         /* Developer-only technical detail block. Toggled by the
              visibility style below (defaults to visible so
@@ -131,20 +132,20 @@
 
         <!-- Developer action row. -->
         <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
-          <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
-          <button onclick="if(typeof globalHardReset === 'function') globalHardReset()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RELOAD</button>
-          <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
-          <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+          <button type="button" class="ul-cta ul-cta--ghost" onclick="globalCopyErrorContext()">📋 Copy Error</button>
+          <button type="button" class="ul-cta ul-cta--warning" onclick="if(typeof globalHardReset === 'function') globalHardReset()">🧹 Clear Cache &amp; Reload</button>
+          <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">Reload App</button>
+          <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorContext())">🐛 Report Bug</button>
         </div>
 
         <!-- Non-developer action row. -->
         <!-- Non-dev toggle: hides technical details by default, reveals on click. -->
         <div id="error-toggle-details" style="${isDev ? 'display:none;' : 'margin-top:14px;'}">
-          <button onclick="var d=document.getElementById('error-dev-details');var t=document.getElementById('error-toggle-details');if(d)d.style.display='block';if(t)t.style.display='none';" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:#94a3b8; cursor:pointer; padding:8px 16px; font-size:12px; font-family:inherit; width:100%; margin:0;">🔍 Show Technical Details</button>
+          <button type="button" class="ul-cta ul-cta--ghost" style="width:100%;" onclick="var d=document.getElementById('error-dev-details');var t=document.getElementById('error-toggle-details');if(d)d.style.display='block';if(t)t.style.display='none';">🔍 Show Technical Details</button>
         </div>
         <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
-          <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
-          <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
+          <button type="button" class="ul-cta ul-cta--primary" onclick="globalShowReportBugDialog(globalCollectErrorMessage())">🐛 Report Bug</button>
+          <button type="button" class="ul-cta ul-cta--ghost" onclick="location.reload()">🔄 Reload App</button>
         </div>
       </div>`;
 
@@ -160,8 +161,8 @@
 
     globalShowSharedModal({
       id: 'smc-server-error',
-      icon: '🚨',
-      title: 'SERVER ERROR',
+      icon: '🛠️',
+      title: 'Something went wrong',
       // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
       // flag). The server error dialog is fully unclosable — the X
       // close button is hidden, the backdrop click is locked, AND

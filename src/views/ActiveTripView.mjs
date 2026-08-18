@@ -188,21 +188,22 @@ function atClearHeroTimerInterval() {
 
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
-  <!-- Row 1: Icon + Title stack + State badge + Telemetry capsule + Score ring + Menu -->
+  <!-- Top block: Row 1 + the chips row share a 3-column grid (col 1 = rows,
+       col 2 = telemetry capsule spanning BOTH rows, col 3 = score + menu),
+       so the capsule stays vertically centered against the combined
+       row-1 + chips block instead of row 1 alone (user request). -->
+  <div class="ha-top-grid">
+  <!-- Row 1: Icon + Title stack + State badge -->
   <div class="ha-row1">
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
     <div class="ha-title-stack">
-      <div class="ha-meta-line">
-        <span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>
-        <!-- Mockup v2 meta line ("Sierra Nevada · 54.2 km"): origin ·
-             distance sub-note next to the state capsule. Hydrated by
-             atHydrateHeaderFromDraft; hidden until a draft provides it. -->
-        <span class="ha-meta-sub" id="at-hero-meta" data-bind="at-hero-meta" hidden></span>
-      </div>
       <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
     </div>
     <div class="ha-spacer"></div>
-    <div class="ha-telemetry-capsule">
+  </div>
+  <!-- Telemetry capsule (grid col 2 — spans rows 1+2 so it centers against
+       the combined block). Clicking the weather opens the briefing. -->
+  <div class="ha-telemetry-capsule">
       <!-- Rich weather block (mockup .trip-weather port): condition icon +
            hi/lo temps + summary line + warning chips. Hydrated by
            atHydrateHeroWeather; click opens the weather briefing. -->
@@ -222,7 +223,10 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
         <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
       </span>
-    </div>
+  </div>
+  <!-- Mission score + ⋯ menu (grid col 3, row 1 — stays top-right next to
+       the capsule, which now spans the combined block). -->
+  <div class="ha-row1-end">
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
          Designer hero — shared SVG + dashoffset). Score-driven color is
          applied inline by atHydrateOverview. -->
@@ -253,6 +257,7 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
   </div>
+  </div><!-- /.ha-top-grid -->
   <!-- Row 3: Mockup v2 5-stage stepper deck — two-line pills (icon + label
        over a step-state sub-line .ha-ss) in one continuous row (the ▶
        separators were removed per user request so the steps read together).
@@ -516,7 +521,13 @@ var AT_CANVAS_TEMPLATE =
   '<div class="at-canvas-head">' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
-    '<h2 class="at-canvas-title">Active Trip</h2>' +
+    // User request: the trip-state capsule (Planning & Prep / Live on
+    // Trail / Completed Expedition) lives next to the canvas title, not in
+    // the hero title stack. Hydrated by atHydrateHeroState — same bind.
+    '<div class="at-canvas-title-group">' +
+      '<h2 class="at-canvas-title">Active Trip</h2>' +
+      '<span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>' +
+    '</div>' +
   '</div>' +
   AT_HERO_TEMPLATE +
   // Filter bar (dashboard parity): the ⚙️ Customize button moved out of the
@@ -1673,7 +1684,9 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
 var AT_STEP_FOCUS_SLOTS = {
   'weather': ['slot-weather-at', 'slot-insights-at', 'slot-score-at'],
-  'gear': ['slot-gearpack-at'],
+  // User request: on the gear step, the Hydration widget joins GearPack in
+  // the Focus area — water capacity is important while packing.
+  'gear': ['slot-gearpack-at', 'slot-hydration-at'],
   'start': ['slot-activetrip-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
   'trail': ['slot-journal-at'],
   'summary': ['slot-debrief-at', 'slot-score-at', 'slot-today-at']
@@ -1686,7 +1699,7 @@ var AT_STEP_SECONDARY_SLOTS = {
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at'
   ],
   'gear': [
-    'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-hydration-at',
+    'slot-weather-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at'
   ],
@@ -4120,8 +4133,15 @@ function globalActiveTripOnModeChange(mode) {
     // B7 PR-N: define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
-      wr.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast']);
-      wr.setProfile('at-active', ['ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'Hydration', 'Pitch', 'Journal', 'Forecast']);
+      // User request: the Hydration widget belongs on the conditions step
+      // too (it joins GearPack in Focus on the gear step; on the weather
+      // step it sits under Everything Else). It was missing from this
+      // profile, so mountProfile cleared its slot and it never rendered.
+      wr.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'Hydration']);
+      // User request: the Insights widget belongs to the base plugin and
+      // must be shown during an ACTIVE trip too (previously missing from
+      // the at-active profile).
+      wr.setProfile('at-active', ['ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'Hydration', 'Pitch', 'Journal', 'Forecast', 'Insights']);
       wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score', 'Journal', 'Forecast']);
     }
     // Mount only widgets for the current trip state profile. Falls back to
@@ -4354,23 +4374,6 @@ function atHydrateHeaderFromDraft(canvas) {
     if (titleEl) titleEl.textContent = heroTitle || 'Trip Active';
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
-  }
-  // Mockup v2 hero meta line ("Sierra Nevada · 54.2 km"): origin ·
-  // distance sub-note next to the state capsule. Shown only when the
-  // draft provides an origin; hidden otherwise (no placeholder dashes).
-  var metaEl = canvas.querySelector('[data-bind="at-hero-meta"]');
-  if (metaEl) {
-    var metaOrigin = atFormatLocation(draft && (draft.originName || draft.origin), '');
-    var metaDist = (draft && typeof draft.distance === 'number' && draft.distance > 0)
-      ? String(draft.distance) + ' km' : '';
-    var metaText = metaOrigin ? (metaDist ? metaOrigin + ' \u00B7 ' + metaDist : metaOrigin) : '';
-    if (metaText) {
-      metaEl.textContent = metaText;
-      if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute('hidden');
-      if (metaEl.hidden !== undefined) metaEl.hidden = false;
-    } else if (metaEl.setAttribute) {
-      metaEl.setAttribute('hidden', '');
-    }
   }
   // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
   // crew · start · duration, hydrated via the shared TripSummaryChips
@@ -4836,6 +4839,62 @@ function atInit() {
   if (!window.globalShellMode || typeof window.globalShellMode.onChange !== 'function') return;
   window.globalShellMode.onChange(globalActiveTripOnModeChange);
   window.__atListenerRegistered = true;
+
+  // Plugin toggles change which AT widgets mount (WidgetRegistry gates
+  // every mount by its owning plugin) and which step sections render.
+  // Re-apply the deployed canvas immediately — same-tab via the canonical
+  // `plugin:toggled` bus event (emitted by PreferencesPanel), cross-tab
+  // via `plugin_*` storage events. No-op unless the Active Trip canvas is
+  // actually mounted (deployed mode with the AT grids present). Mirrors
+  // the mount block: step layout → profile re-mount (plugin gate) → WAM
+  // re-inject (mountProfile wipes the ⋯ buttons) → trip UI + canvas tools.
+  var _atReapplyPluginLayout = function () {
+    try {
+      if (typeof document === 'undefined') return;
+      var canvas = document.getElementById('shell-canvas');
+      if (!canvas) return;
+      if (typeof window.globalShellMode !== 'undefined' &&
+          typeof window.globalShellMode.check === 'function' &&
+          window.globalShellMode.check() !== 'deployed') return;
+      if (!canvas.querySelector('#ov-focus-grid')) return; // not the AT canvas
+      var wr = window.WidgetRegistry;
+      if (!wr || typeof wr.mountProfile !== 'function') return;
+      try { atApplyStepWidgetLayout(canvas); } catch (_) {}
+      try {
+        wr.mountProfile(canvas, 'at-' + atDeriveTripState(), { showConfirm: true, compact: true });
+      } catch (_) {
+        try { wr.mountSlots(canvas, { showConfirm: true, compact: true }); } catch (_2) {}
+      }
+      if (typeof window !== 'undefined' && window.widgetActionMenu &&
+          typeof window.widgetActionMenu.attach === 'function') {
+        var atSlots = canvas.querySelectorAll('[data-widget]');
+        for (var ai = 0; ai < atSlots.length; ai++) {
+          var asEl = atSlots[ai];
+          var asName = asEl.getAttribute('data-widget');
+          if (!asName || !asEl.id) continue;
+          try {
+            asEl.removeAttribute('data-wam-wired');
+            window.widgetActionMenu.attach(asEl, asName, null, asEl.id);
+          } catch (_3) {}
+        }
+      }
+      try { globalUpdateTripUI(canvas); } catch (_) {}
+      try { atUpdateCanvasTools(); } catch (_) {}
+      try { atRefreshTripMapPreview(canvas); } catch (_) {}
+    } catch (_) { /* best-effort — never break a plugin toggle */ }
+  };
+  if (window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+    try { window.globalAppEventBus.on('plugin:toggled', _atReapplyPluginLayout); } catch (_) {}
+  }
+  if (typeof window.addEventListener === 'function') {
+    try {
+      window.addEventListener('storage', function (e) {
+        var k = (e && e.key) || '';
+        if (k.indexOf('plugin_') === 0) _atReapplyPluginLayout();
+      });
+    } catch (_) {}
+  }
+
   try {
     if (typeof window.globalShellMode.check === 'function') {
       const resolved = window.globalShellMode.check();
