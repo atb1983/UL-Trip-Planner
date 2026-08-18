@@ -447,7 +447,9 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
     try {
       var gpSlot = document.getElementById('slot-gearpack-at');
       if (gpSlot && window.mountGearPackWidget) {
-        window.mountGearPackWidget(gpSlot, { showConfirm: true, progressHost: 'at-side-gear-progress' });
+        // No progressHost (user request): the pack progress stays in the
+        // widget card; the AT side panel only hosts weight + category.
+        window.mountGearPackWidget(gpSlot, { showConfirm: true });
       }
     } catch (_) {}
   }
@@ -516,7 +518,12 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
       '.gw-pp-status { font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; } ' +
       '.gw-pp-actions { display:flex; align-items:center; gap:6px; } ' +
-      '.gw-pack-btn { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:9.5px; font-weight:750; padding:3px 8px; border-radius:6px; cursor:pointer; transition:all 0.15s ease; } ' +
+      // Pack All / Unpack All — width:auto + margin:0 neutralize the legacy
+      // unscoped `button { width:100%; margin-top:25px; padding:20px }` leak
+      // (Styles.html _forms.css, AGENTS.md §5.2) that pushed these inline
+      // buttons down and stretched them; flex:0 0 auto keeps them compact
+      // in the .gw-pp-actions row.
+      '.gw-pack-btn { width:auto; margin:0; flex:0 0 auto; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary,#94a3b8); font-size:9.5px; font-weight:750; padding:3px 8px; border-radius:6px; cursor:pointer; transition:all 0.15s ease; } ' +
       '.gw-pack-btn:hover { background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.22); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
       '.gw-pp-track { height:8px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden; } ' +

@@ -4232,6 +4232,49 @@ async function runTests() {
       'renders Packed status badge');
   });
 
+  await tester.group('summary mode: compact 1-column reskin — no footer, slot drops span-2, checklist restores it', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // Slot with classList + attribute API (the AT focus grid slot carries
+    // span-2 while the pack is interactive).
+    const slot = buildMockSlot();
+    slot._classes = ['span-2'];
+    slot._attrs = {};
+    slot.classList = {
+      contains: (c) => slot._classes.indexOf(c) !== -1,
+      remove: (c) => { slot._classes = slot._classes.filter((x) => x !== c); },
+      add: (c) => { if (slot._classes.indexOf(c) === -1) slot._classes.push(c); },
+    };
+    slot.getAttribute = (n) => (n === 'data-gp-slot-span2' ? (slot._attrs['data-gp-slot-span2'] || null) : null);
+    slot.setAttribute = (n, v) => { slot._attrs[n] = String(v); };
+    slot.removeAttribute = (n) => { delete slot._attrs[n]; };
+
+    sb.sandbox.window.mountGearPackWidget(slot, { mode: 'summary' });
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'summary still renders the card');
+    t.assert(slot._innerHTML.indexOf('gp-summary-actions--footer') === -1,
+      'redundant footer actions removed (Edit Pack + badge live in the head)');
+    t.assert(slot._innerHTML.indexOf('Total Pack') !== -1 && slot._innerHTML.indexOf('Consumables') !== -1,
+      'all four metric tiles still render');
+    t.assert(slot._classes.indexOf('span-2') === -1,
+      'summary mount drops span-2 so the card fits a normal 1-column slot');
+    t.assert(slot._attrs['data-gp-slot-span2'] === '1',
+      'removal is remembered so the checklist can restore it');
+
+    // Edit Pack → interactive checklist (the real escape switches mode to
+    // 'checklist') restores the full-width slot class.
+    sb.sandbox.window.mountGearPackWidget(slot, { mode: 'checklist', forceEdit: true });
+    t.assert(slot._classes.indexOf('span-2') !== -1,
+      'interactive checklist restores span-2 on the slot');
+    t.assert(!slot._attrs['data-gp-slot-span2'],
+      'restore clears the remembered flag');
+  });
+
   await tester.group('Best-for recommendations mirror the Gear Optimizer (shared GearKit)', async (t) => {
     // A 20°C hiking trip maps onto the optimizer's gt18 × hiking row. The
     // T-Shirt rated gt18/hiking must get the RECOMMENDED badge (the SAME pick

@@ -5422,9 +5422,8 @@
   /* Two-line pill anatomy (mockup v2 .step-pill): the icon sits beside a
      text column — label (.ha-sl) over the step-state sub-line (.ha-ss).
      Weather + Summary use .ha-step-col; the gear/start/journal pills use
-     .ha-step-stack (same column) so their tiny count sublabels
-     (.ha-step-count: packed counts, elapsed time, score) can stack under
-     the state line. */
+     .ha-step-stack (same column) for the same two-line anatomy — every
+     pill carries exactly ONE sub-line, the state text. */
   .ha-step-col,
   .ha-step-stack {
     display: flex;
@@ -5441,17 +5440,6 @@
     gap: 4px;
     min-width: 0;
     max-width: 100%;
-  }
-  .ha-step-count {
-    display: inline-block;
-    font-size: 7.5px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-    color: var(--success, #10b981);
-    background: color-mix(in srgb, var(--success, #10b981) 14%, transparent);
-    padding: 1px 5px;
-    border-radius: 4px;
   }
   .ha-sl {
     font-family: 'Sora', sans-serif;
@@ -5789,11 +5777,10 @@
        gap handles spacing); keep the accent top-borders from the template. */
     margin-top: 0;
   }
-  /* The relocated progress wrap (progress bar + Pack Summary + Clear
-     packed) sits in its own #at-side-gear-progress card; neutralize the
-     in-card bottom margin so it fills the panel card cleanly. */
-  #at-side-gear-progress .gp-progress-wrap { margin: 0; }
-  /* The two wrapped cards each pick up a faint wash in their own accent hue
+  /* User request: the dedicated progress-wrap host card was removed — the
+     pack progress stays in the widget card, so no relocated-wrap margin
+     rule is needed here. The two wrapped cards each pick up a faint wash
+     in their own accent hue
      (cyan = weight, amber = category) so the panel has color where the eyes
      scan, while the shared .at-side-card glass stays intact. */
   #at-side-gear-weight {

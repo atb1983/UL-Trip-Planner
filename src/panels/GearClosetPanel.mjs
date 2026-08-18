@@ -536,16 +536,16 @@
         + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
         + '<div class="ov-section"><div class="ov-section-label">View</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
-        + '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ List</button>'
-        + '<button class="ov-chk gc-ov-view-visual" role="menuitemradio" aria-checked="false">◫ Visual</button>'
+        + '<button class="ov-chk gc-ov-view-card gc-ov-view-visual" role="menuitemradio" aria-checked="true">🎴 Card</button>'
+        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="false">▦ Grid</button>'
+        + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="false">☰ List</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
         + '<div class="ov-row">'
-        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
+        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="false">🔤 Name</button>'
         + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
-        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
+        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">📂 Category</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section">'
@@ -619,8 +619,8 @@
         + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
         + '</div>';
 
-      // Grid cards
-      html += '<div id="gc-view-grid" class="gc-grid">';
+      // Grid cards (hidden by default when Card view is active)
+      html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
       for (var g = 0; g < items.length; g++) {
         var git = items[g];
         var giw = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
@@ -686,19 +686,9 @@
       }
       html += '</tbody></table></div>';
 
-      // Visual view (photo-first browse — user request). Hidden by default;
-      // the ⋯ overflow's ◫ Visual choice drives visibility. Contains a
-      // grid (scan everything) and per-category carousels (swipe through one
-      // category). Same data-* contract as .gc-card/.gc-table-row so search,
-      // sort, category chips, and detail-open all work unchanged.
-      html += '<div id="gc-view-visual" class="gc-visual" hidden>'
-        + '<div class="vis-toolbar">'
-        + '<div class="vis-toolbar-title">◫ Visual</div>'
-        + '<div class="vis-mode-toggle" role="group" aria-label="Visual layout">'
-        + '<button type="button" class="active" id="gc-visual-mode-grid">▦ Grid</button>'
-        + '<button type="button" id="gc-visual-mode-carousel">⇆ Carousel</button>'
-        + '</div>'
-        + '</div>'
+      // Card view (formerly Visual view; photo-first browse — default view).
+      // Contains a grid (scan everything) and per-category carousels.
+      html += '<div id="gc-view-visual" class="gc-visual">'
         + '<div id="gc-visual-grid-sect">'
         + '<div class="vis-grid">';
       for (var vg = 0; vg < items.length; vg++) {
@@ -825,9 +815,9 @@
         var fullWrap = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
         if (fullWrap && fullWrap.classList.contains('fullscreen')) { e.preventDefault(); _triggerAddItem(); }
       }
+      if (!inInput && (e.key === 'c' || e.key === 'v')) { var cb = slotEl.querySelector('.gc-ov-view-card, .gc-ov-view-visual'); if (cb) cb.click(); }
       if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
-      if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
-      if (!inInput && e.key === 'v') { var vb = slotEl.querySelector('.gc-ov-view-visual'); if (vb) vb.click(); }
+      if (!inInput && (e.key === 'l' || e.key === 't')) { var tb = slotEl.querySelector('.gc-ov-view-table, .gc-ov-view-list'); if (tb) tb.click(); }
     });
   }
 
@@ -843,7 +833,7 @@
       if (Array.isArray(items) && items.length > 0) {
         window.cachedGearItems = items;
         try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
-        if (slotEl.isConnected) { slotEl.innerHTML = _buildHtml(); bindEvents(slotEl); }
+        if (slotEl.isConnected) { slotEl.innerHTML = _buildHtml(); _bindEvents(slotEl); }
         _notifyGearChanged();
       }
     };
@@ -856,18 +846,10 @@
 
     if (!slotEl._gearFetched) {
       slotEl._gearFetched = true;
-      // One authoritative fetch, not two racing sources: the per-user server
-      // library (getGearLibraryFull) wins; GearDataImporter is only a
-      // fallback when the server call fails, so a stale client cache can
-      // never clobber a fresh server response (and no double re-render).
       if (window.API && typeof window.API.rpc === 'function') {
         window.API.rpc('getGearLibraryFull')
           .then(updateWithItems)
           .catch(function (err) {
-            // Server library fetch failed (auth/session, offline, or a server
-            // error) — fall back to the local importer cache and say so
-            // loudly so "saved item never appears" is diagnosable from the
-            // console (console.warn is the accepted operational channel).
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
             fetchFromImporter();
           });
@@ -878,11 +860,11 @@
     }
 
     _bindDocumentListeners();
-    bindEvents(slotEl);
+    _bindEvents(slotEl);
   }
 
   /* ── Event binding ─────────────────────────────────────────────── */
-  function bindEvents(slotEl) {
+  function _bindEvents(slotEl) {
     // Open full button (condensed) — canonical bottom CTA
     var openFullBtn = slotEl.querySelector('#gc-open-full');
     if (openFullBtn) {
@@ -901,12 +883,17 @@
         if (!ovBtn || !ovPopover) return;
         ovBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          ovPopover.hidden = !ovPopover.hidden;
+          var isHidden = !ovPopover.hidden;
+          ovPopover.hidden = isHidden;
+          ovBtn.setAttribute('aria-expanded', String(!isHidden));
         });
         // Outside-click close is handled by the module-level document listener.
         var actions = ovPopover.querySelectorAll('[role^="menuitem"]');
         for (var a = 0; a < actions.length; a++) {
-          actions[a].addEventListener('click', function () { ovPopover.hidden = true; });
+          actions[a].addEventListener('click', function () {
+            ovPopover.hidden = true;
+            ovBtn.setAttribute('aria-expanded', 'false');
+          });
         }
       })(ovWraps[o]);
     }
@@ -917,18 +904,10 @@
       for (var e = 0; e < els.length; e++) els[e].addEventListener('click', fn);
     }
 
-    // Load Data — ONE entry point for CSV import AND pre-populated defaults
-    // (the dialog offers both). Pass onComplete so the panel re-fetches after
-    // either path finishes; the old separate Import CSV / Load Defaults
-    // buttons (and their one-shot defaults handler) are gone.
     _onAll('.gc-ov-import', function () {
-      // The "Remove existing data first" checkbox applies to both CSV and
-      // defaults: pass it through so ImportDialog replaces instead of merges.
       var clearFirst = slotEl.querySelector('.gc-ov-clear');
       var importOpts = {
         expectedType: 'gear',
-        // Same panel-refresh contract the add-item path uses — one shared
-        // helper so add/import refresh behavior stays in lockstep.
         onComplete: _refreshAfterAdd
       };
       if (clearFirst && clearFirst.checked) importOpts.clearFirst = true;
@@ -937,7 +916,6 @@
       else if (typeof window.globalClickSelectFile === 'function') window.globalClickSelectFile();
     });
 
-    // Export
     _onAll('.gc-ov-export', function () {
       if (typeof window.globalExportGearLibraryToCsv === 'function') window.globalExportGearLibraryToCsv();
     });
@@ -945,53 +923,44 @@
     // Refresh
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
-    // ── View toggle (Grid / List / Visual) ─────────────────────
-    // The ⋯ popover's Grid/Table/Visual choices are the single surface that
-    // drives the view state. setViewMode() updates the popover aria state +
-    // the grid/table/visual containers, and the persisted key stays the
-    // single source of truth (td_gc_view). (The visible hero segmented
-    // control was removed.)
+    // ── View toggle (Card / Grid / List) ─────────────────────
+    var cardViewBtn = slotEl.querySelector('.gc-ov-view-card') || slotEl.querySelector('.gc-ov-view-visual');
     var gridViewBtn = slotEl.querySelector('.gc-ov-view-grid');
-    var tableViewBtn = slotEl.querySelector('.gc-ov-view-table');
-    var visualViewBtn = slotEl.querySelector('.gc-ov-view-visual');
+    var tableViewBtn = slotEl.querySelector('.gc-ov-view-table') || slotEl.querySelector('.gc-ov-view-list');
+    var visualEl = slotEl.querySelector('#gc-view-visual');
     var gridEl = slotEl.querySelector('#gc-view-grid');
     var tableEl = slotEl.querySelector('#gc-view-table');
-    var visualEl = slotEl.querySelector('#gc-view-visual');
-    if ((gridViewBtn || tableViewBtn || visualViewBtn) && gridEl && tableEl && visualEl) {
+    if ((cardViewBtn || gridViewBtn || tableViewBtn) && gridEl && tableEl && visualEl) {
       function setViewMode(mode) {
-        var isGrid = mode === 'grid';
-        var isTable = mode === 'table';
-        var isVisual = mode === 'visual';
+        var isVisual = (mode === 'card' || mode === 'visual');
+        var isGrid = (mode === 'grid');
+        var isTable = (mode === 'table' || mode === 'list');
+        visualEl.hidden = !isVisual;
         gridEl.style.display = isGrid ? 'grid' : 'none';
-        // Table visibility goes through the gc-table-shown class (the base
-        // CSS owns display:none + the card background, so inline display
-        // toggles can't strip the card treatment).
         if (isTable) tableEl.classList.add('gc-table-shown');
         else tableEl.classList.remove('gc-table-shown');
-        visualEl.hidden = !isVisual;
+        if (cardViewBtn) cardViewBtn.setAttribute('aria-checked', isVisual ? 'true' : 'false');
         if (gridViewBtn) gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
         if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isTable ? 'true' : 'false');
-        if (visualViewBtn) visualViewBtn.setAttribute('aria-checked', isVisual ? 'true' : 'false');
         try { window.localStorage.setItem('td_gc_view', mode); } catch (_) { }
       }
+      if (cardViewBtn) cardViewBtn.addEventListener('click', function () { setViewMode('visual'); });
       if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setViewMode('grid'); });
       if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setViewMode('table'); });
-      if (visualViewBtn) visualViewBtn.addEventListener('click', function () { setViewMode('visual'); });
       try {
         var savedView = window.localStorage.getItem('td_gc_view');
-        if (savedView === 'table') setViewMode('table');
-        else if (savedView === 'visual') setViewMode('visual');
+        if (savedView === 'table' || savedView === 'list') setViewMode('table');
+        else if (savedView === 'grid') setViewMode('grid');
+        else setViewMode('visual');
       } catch (_) { }
     }
 
     // ── Sort ────────────────────────────────────────────────────
     var allSort = slotEl.querySelectorAll('.gc-sort-name, .gc-sort-weight, .gc-sort-cat');
     function applySort(key) {
-      // Update aria states
       for (var s = 0; s < allSort.length; s++) {
         allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
       }
-      // Sort grid
       if (gridEl) {
         var cards = Array.prototype.slice.call(gridEl.children);
         cards.sort(function (a, b) {
@@ -1002,7 +971,6 @@
         });
         cards.forEach(function (c) { gridEl.appendChild(c); });
       }
-      // Sort table
       if (tableEl) {
         var tbody = tableEl.querySelector('tbody');
         if (tbody) {
@@ -1016,8 +984,6 @@
           rows.forEach(function (r) { tbody.appendChild(r); });
         }
       }
-      // Sort visual grid (the per-category carousel tracks keep their
-      // category grouping — sorting a carousel row would be confusing).
       if (visualEl) {
         var visGridEl = slotEl.querySelector('#gc-view-visual .vis-grid');
         if (visGridEl) {
@@ -1036,7 +1002,7 @@
     _onAll('.gc-sort-weight', function () { applySort('weight'); });
     _onAll('.gc-sort-cat', function () { applySort('cat'); });
 
-    // ── Group-by toggle ─────────────────────────────────────────
+    // ── Group-by toggle (default ON) ─────────────────────────────
     var groupByBtn = slotEl.querySelector('.gc-ov-groupby');
     if (groupByBtn && gridEl) {
       groupByBtn.addEventListener('click', function () {
