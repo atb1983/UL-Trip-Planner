@@ -194,10 +194,31 @@
     pluginId: 'hydration', tier: 'pro', galleryFeatured: true
   });
 
+  WR.registerMeta('WaterRadar', {
+    label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4',
+    category: 'activity', type: 'grid',
+    desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.',
+    pluginId: 'hydration', tier: 'pro'
+  });
+
   WR.registerMeta('Forecast', {
     label: 'Weather Window', icon: '🌤️', accent: '#3b82f6',
     category: 'cond', type: 'grid',
     desc: 'Multi-day forecast with temperature trends and precipitation outlook.',
+    pluginId: 'weather'
+  });
+
+  WR.registerMeta('WeatherTimeline', {
+    label: '24h Trekking Timeline', icon: '📊', accent: '#38bdf8',
+    category: 'cond', type: 'grid',
+    desc: 'Hourly 24h temperature wave, rain & wind gust timeline with depart & camp window pins.',
+    pluginId: 'weather'
+  });
+
+  WR.registerMeta('AlpineConditions', {
+    label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#06b6d4',
+    category: 'cond', type: 'grid',
+    desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.',
     pluginId: 'weather'
   });
 
@@ -206,6 +227,13 @@
     category: 'activity', type: 'grid',
     desc: 'Quick overview of your saved routes with route count and recent activity.',
     pluginId: 'map', tier: 'pro', galleryFeatured: true
+  });
+
+  WR.registerMeta('WaypointCheckIn', {
+    label: 'Waypoint Check-In', icon: '📍', accent: '#10b981',
+    category: 'activity', type: 'grid',
+    desc: 'Interactive trail waypoint check-in timeline with live pace delta vs planned ETA.',
+    pluginId: 'map', tier: 'pro'
   });
 
   // ── Active Trip workspace widgets ──────────────────────────────────

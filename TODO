@@ -142,3 +142,7 @@
       mini collapse hid EVERY child → empty box; the summary card now ships a
       gearpack-mini row with packed/total + pack weight — src/views/widgets/GearPackWidget.mjs)
 
+- [x] AT hero wx-main shows the demo/API-key badge when the weather key is missing
+      (same plugin-demo-badge strategy as Gear Pack / Forecast — PKA.computeStatus
+      detection + click deep-links to the API-key config — src/views/ActiveTripView.mjs)
+

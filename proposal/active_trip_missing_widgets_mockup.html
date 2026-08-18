@@ -248,48 +248,290 @@
     .step-section { display: none; flex-direction: column; gap: 16px; }
     .step-section.active { display: flex; }
 
-    /* ─── ALPINE LAPSE RATE & CONDITIONS CARD ─── */
+    /* ─── ALPINE LAPSE RATE & CONDITIONS CARD (VISUALLY STUNNING) ─── */
+    .alpine-hero-container {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .alpine-mountain-track-wrap {
+      position: relative;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(5, 10, 24, 0.95) 100%);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .alpine-view-toggle-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid var(--border-accent);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 750;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .alpine-view-toggle-btn:hover {
+      background: rgba(6, 182, 212, 0.25);
+      color: #fff;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .alpine-view-toggle-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--success);
+      color: var(--success);
+      box-shadow: 0 0 10px var(--success-glow);
+    }
+
+    .alpine-mountain-track-wrap::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #06b6d4, #38bdf8, #f59e0b, #ef4444);
+    }
+
+    .alpine-chart-stage {
+      position: relative;
+      width: 100%;
+      height: 110px;
+      margin-top: 6px;
+    }
+
+    .alpine-svg-diagram {
+      width: 100%;
+      height: 100%;
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+
+    .alpine-freeze-line-wrap {
+      position: absolute;
+      top: 48px;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .alpine-freeze-line-wrap::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      border-top: 1.5px dashed rgba(56, 189, 248, 0.6);
+    }
+
+    .alpine-freeze-tag {
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #38bdf8;
+      background: rgba(5, 10, 24, 0.85);
+      padding: 1px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    .alpine-point-pin {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: left 0.15s ease, top 0.15s ease;
+    }
+
+    .alpine-pin-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(0,0,0,0.8);
+    }
+    .alpine-pin-dot.base { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .alpine-pin-dot.mid { background: #06b6d4; box-shadow: 0 0 8px #06b6d4; }
+    .alpine-pin-dot.summit { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+
+    .alpine-pin-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-primary);
+    }
+
+    .alpine-altitude-slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      margin-top: 8px;
+    }
+
+    .alpine-quick-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .alpine-chip-btn {
+      font-size: 10.5px;
+      font-weight: 750;
+      font-family: var(--font-mono);
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .alpine-chip-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .alpine-chip-btn.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
     .alpine-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      margin-top: 10px;
     }
 
     .alpine-box {
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(15, 23, 42, 0.6);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
+      border-radius: var(--radius-lg);
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 8px;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(12px);
+      transition: all 0.2s ease;
+    }
+
+    .alpine-box.base-station {
+      border-color: rgba(6, 182, 212, 0.3);
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.07) 0%, rgba(15, 23, 42, 0.7) 100%);
+    }
+
+    .alpine-box.summit-station {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(15, 23, 42, 0.7) 100%);
+    }
+
+    .alpine-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .alpine-box .k {
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--text-secondary);
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .alpine-box .v {
       font-family: var(--font-display);
-      font-size: 24px;
+      font-size: 32px;
       font-weight: 900;
       color: var(--text-primary);
-      line-height: 1.1;
-      margin-top: 2px;
+      line-height: 1.05;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
     }
 
-    .alpine-box .sub {
-      font-size: 11px;
+    .alpine-telemetry-pill-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .micro-pill {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .micro-pill .p-lbl {
+      font-size: 8.5px;
+      font-weight: 700;
       color: var(--text-muted);
-      margin-top: 2px;
+      text-transform: uppercase;
+    }
+
+    .micro-pill .p-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 750;
+      color: var(--text-primary);
+    }
+
+    .chill-capsule {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      color: #7dd3fc;
     }
 
     /* ══════════════════════════════════════════════════════════════
@@ -459,6 +701,30 @@
       position: relative;
     }
 
+    /* Un-stretched Circular Extreme Dots Overlay */
+    .curve-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+      transition: left 0.3s ease, top 0.3s ease;
+    }
+
+    .curve-dot.cold {
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+    }
+
+    .curve-dot.hot {
+      background: #f59e0b;
+      box-shadow: 0 0 10px #f59e0b;
+    }
+
     /* Hourly Dual-Track Bars */
     .hourly-track-grid {
       display: grid;
@@ -529,12 +795,319 @@
       margin-top: 8px;
     }
 
-    /* ─── STEP 2: GEAR CONSUMABLES & WATER ─── */
+    /* ══════════════════════════════════════════════════════════════
+       STEP 2: FULL GEAR PACK WIDGET & UL METRICS INTEGRATION
+       ══════════════════════════════════════════════════════════════ */
+    .gp-top-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .gear-pack-mode-toggle {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .gp-mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 750;
+      font-family: var(--font-sans);
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .gp-mode-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+    }
+
+    .gp-mode-btn.active {
+      background: rgba(6, 182, 212, 0.2);
+      border: 1px solid var(--border-accent);
+      color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .dead-weight-telemetry-hud {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .utilization-tag-segment {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .util-tag-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 9px;
+      font-weight: 750;
+      font-family: var(--font-mono);
+      padding: 3px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .util-tag-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .util-tag-btn.used.active {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .util-tag-btn.dead.active {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .util-tag-btn.safety.active {
+      background: rgba(168, 85, 247, 0.2);
+      color: var(--purple);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+
+    .strategy-segment {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .strat-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .strat-btn.active {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid var(--success);
+      color: var(--success);
+      box-shadow: 0 0 10px var(--success-glow);
+    }
+
+    .gp-wx-banner {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .gp-wx-h {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .gp-wx-triggers {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .weight-optimizer-strip {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .opt-content {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .opt-action-btn {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid var(--success);
+      color: var(--success);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .opt-action-btn:hover {
+      background: var(--success);
+      color: #000;
+    }
+
+    .gp-quick-add-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .gp-qa-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .gp-qa-icon {
+      position: absolute;
+      left: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .gp-qa-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 32px 8px 30px;
+      color: #fff;
+      font-size: 11.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gp-qa-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .gp-qa-clear {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .gp-qa-pill {
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: var(--accent);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 750;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .gp-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    .gp-category-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cat-tab {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 750;
+      padding: 4px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .cat-tab:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .cat-tab.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tab-count {
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      opacity: 0.75;
+    }
+
     .weight-metric-pill-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .weight-pill {
@@ -543,10 +1116,28 @@
       border-radius: var(--radius-md);
       padding: 8px 10px;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 2px;
     }
 
-    .weight-pill .lbl { font-size: 9.5px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; }
-    .weight-pill .val { font-family: var(--font-display); font-size: 16px; font-weight: 900; color: var(--text-primary); margin-top: 2px; }
+    .weight-pill .lbl {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .weight-pill .val {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
 
     .calc-slider-group {
       display: flex;
@@ -556,6 +1147,7 @@
       padding: 12px;
       border-radius: var(--radius-md);
       border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
     }
 
     .slider-row {
@@ -579,7 +1171,7 @@
       background: rgba(16, 185, 129, 0.06);
       border: 1px solid rgba(16, 185, 129, 0.25);
       border-radius: var(--radius-md);
-      margin-top: 10px;
+      margin-bottom: 14px;
     }
 
     .scale-input {
@@ -593,6 +1185,199 @@
       font-size: 12px;
       text-align: right;
     }
+
+    /* Gear Checklist Category Groups */
+    .gp-cat-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gp-cat-block {
+      background: rgba(11, 17, 32, 0.6);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .gp-cat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      font-size: 12px;
+      font-weight: 800;
+      font-family: var(--font-display);
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      font-size: 11.5px;
+      transition: background 0.15s;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: rgba(255, 255, 255, 0.03); }
+
+    .item-left-side {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .item-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-medium);
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .item-check.checked {
+      background: var(--success);
+      border-color: var(--success);
+      color: #000;
+      font-weight: 900;
+      font-size: 11px;
+    }
+
+    .badge-must {
+      font-size: 8.5px;
+      font-weight: 850;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #f87171;
+    }
+
+    .badge-auto {
+      font-size: 8.5px;
+      font-weight: 850;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(6, 182, 212, 0.2);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: #38bdf8;
+    }
+
+    .item-weight-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 3px 6px;
+      border-radius: 4px;
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       RIGHT INSPECTOR: GEAR COMPANION STACK
+       ══════════════════════════════════════════════════════════════ */
+    .bpw-hero-card {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+    }
+
+    .bpw-flag {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid var(--success);
+      color: var(--success);
+    }
+
+    .pack-progress-wrap {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-top: 10px;
+    }
+
+    .pp-bar {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .pp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--success));
+      border-radius: 4px;
+    }
+
+    /* Weight Sub-bars */
+    .wbar-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .wbar-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+
+    .wbar-track {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .wbar-f { height: 100%; border-radius: 3px; }
+    .wbar-f.base { background: var(--accent); }
+    .wbar-f.food { background: var(--purple); }
+    .wbar-f.water { background: #38bdf8; }
+    .wbar-f.worn { background: #f59e0b; }
+
+    /* Confirm CTA */
+    .btn-confirm-gear-main {
+      width: 100%;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: none;
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      box-shadow: 0 4px 16px var(--success-glow);
+      transition: transform 0.15s;
+    }
+    .btn-confirm-gear-main:hover { transform: translateY(-1px); }
 
     /* ─── STEP 3: WATER WAYPOINT RADAR & CHECK-IN ─── */
     .water-actions-bar {
@@ -682,11 +1467,6 @@
     .checkin-btn:hover {
       box-shadow: 0 0 14px var(--accent-glow);
       transform: scale(1.02);
-    }
-
-    .checkin-btn.checked {
-      background: var(--success);
-      color: #fff;
     }
 
     /* ─── STEP 4: DEAD WEIGHT TAGGER WITH CATEGORIES ─── */
@@ -870,23 +1650,173 @@
              ═══════════════════════════════════════════════════════════ -->
         <div class="step-section active" id="canvas-step-1">
           
-          <!-- Alpine Lapse Rate Card -->
+          <!-- Alpine Lapse Rate Card (Visually Stunning Mountain Elevation Engine) -->
           <div class="widget-card highlight">
             <div class="card-head">
-              <span class="card-title"><span>⛰️</span> Alpine Conditions &amp; Summit Lapse Rate</span>
-              <span class="card-badge cyan">PR-AT.1 NEW</span>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="card-title"><span>⛰️</span> Alpine Conditions &amp; Summit Lapse Rate</span>
+                <span class="card-badge cyan">PR-AT.1 LAPSE ENGINE</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" class="alpine-view-toggle-btn" id="btn-toggle-alpine-view" title="Toggle between Compact Telemetry and Mountain Profile View">
+                  <span>🏔️</span> Show Mountain Profile
+                </button>
+                <span class="mono" style="font-size:10.5px; color:var(--text-secondary); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:4px; border:1px solid var(--border-subtle);">
+                  ELR: -6.5°C / 1,000m
+                </span>
+                <span class="card-badge critical" id="freeze-alert-badge">❄️ FREEZE: 2,850M</span>
+              </div>
             </div>
-            <div class="alpine-grid" style="margin-top:0;">
-              <div class="alpine-box">
-                <div class="k">Trailhead Base (1,420m)</div>
-                <div class="v" style="color:#38bdf8;" id="base-temp-display">16.0°C</div>
-                <div class="sub">Wind: 14 km/h · Valley Station</div>
+
+            <div class="alpine-hero-container">
+              
+              <!-- 1. COMPACT DUAL TELEMETRY CARDS VIEW (DEFAULT) -->
+              <div class="alpine-grid" id="alpine-view-telemetry">
+                
+                <!-- Base Station Card -->
+                <div class="alpine-box base-station">
+                  <div class="alpine-box-head">
+                    <span class="k"><span>🌲</span> Trailhead Base (<span id="base-elev-lbl">1,420m</span>)</span>
+                    <span class="card-badge green" style="font-size:9px;">VALLEY SENSOR</span>
+                  </div>
+                  <div class="v" style="color:#38bdf8;" id="base-temp-display">
+                    16.0°C
+                  </div>
+                  
+                  <div class="alpine-telemetry-pill-grid">
+                    <div class="micro-pill">
+                      <span class="p-lbl">Valley Wind</span>
+                      <span class="p-val" id="base-wind-val">14 km/h NW</span>
+                    </div>
+                    <div class="micro-pill">
+                      <span class="p-lbl">Air Pressure</span>
+                      <span class="p-val" id="base-press-val">858 hPa</span>
+                    </div>
+                    <div class="micro-pill">
+                      <span class="p-lbl">Effective O₂</span>
+                      <span class="p-val" style="color:var(--success);" id="base-o2-val">86% O₂</span>
+                    </div>
+                  </div>
+
+                  <div class="sub" style="margin-top:2px;">
+                    🟢 Mild Trekking Climate · Station: Crystal Lake Trailhead
+                  </div>
+                </div>
+
+                <!-- Summit / Target Altitude Card -->
+                <div class="alpine-box summit-station">
+                  <div class="alpine-box-head">
+                    <span class="k" style="color:var(--warning);"><span>⛰️</span> Target Altitude (<span id="summit-elev-lbl">3,240m</span>)</span>
+                    <span class="card-badge critical" id="summit-delta-badge">-11.8°C Δ</span>
+                  </div>
+                  
+                  <div class="v" style="color:#fcd34d;" id="summit-temp-display">
+                    4.2°C
+                  </div>
+
+                  <!-- Wind Chill Hero Capsule -->
+                  <div class="chill-capsule">
+                    <span>❄️ Apparent Wind Chill:</span>
+                    <strong style="font-family:var(--font-mono); font-size:13px; color:#fff;" id="chill-display">-1.5°C</strong>
+                  </div>
+
+                  <div class="alpine-telemetry-pill-grid">
+                    <div class="micro-pill">
+                      <span class="p-lbl">Ridge Gusts</span>
+                      <span class="p-val" style="color:var(--warning);" id="summit-wind-val">42 km/h</span>
+                    </div>
+                    <div class="micro-pill">
+                      <span class="p-lbl">Air Pressure</span>
+                      <span class="p-val" id="summit-press-val">682 hPa</span>
+                    </div>
+                    <div class="micro-pill">
+                      <span class="p-lbl">Effective O₂</span>
+                      <span class="p-val" style="color:var(--warning);" id="summit-o2-val">70% O₂</span>
+                    </div>
+                  </div>
+
+                  <div class="sub" style="margin-top:2px; color:#fca5a5;" id="alpine-advisory-text">
+                    ⚠️ Frost Hazard &amp; Ridge Katabatic Wind above 2,850m
+                  </div>
+                </div>
+
               </div>
-              <div class="alpine-box" style="border-color:rgba(6,182,212,0.4); background:rgba(6,182,212,0.06);">
-                <div class="k" style="color:var(--accent);">High Pass / Summit (3,240m)</div>
-                <div class="v" style="color:#fcd34d;" id="summit-temp-display">4.2°C <span style="font-size:12px; color:var(--critical); font-weight:700;">(-11.8°C Δ)</span></div>
-                <div class="sub">Wind Chill: <strong id="chill-display">-1.5°C</strong> · Gusts: 42 km/h</div>
+
+              <!-- 2. EXPANDED MOUNTAIN ELEVATION PROFILE & ISOTHERM VIEW (TOGGLEABLE) -->
+              <div class="alpine-mountain-track-wrap" id="alpine-view-profile" style="display:none; flex-direction:column;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <span style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--accent);">
+                    🏔️ Mountain Elevation Profile &amp; Isotherm Boundary
+                  </span>
+                  <span class="mono" style="font-size:11px; font-weight:700; color:var(--warning);" id="elev-gain-display">
+                    +1,820m Elevation Gain (Δ -11.8°C)
+                  </span>
+                </div>
+
+                <div class="alpine-chart-stage">
+                  <!-- Background Stretched SVG for Area & Ridge Stroke Only -->
+                  <svg viewBox="0 0 600 110" class="alpine-svg-diagram" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="mountainGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="rgba(6, 182, 212, 0.35)" />
+                        <stop offset="40%" stop-color="rgba(15, 23, 42, 0.6)" />
+                        <stop offset="100%" stop-color="rgba(7, 11, 20, 0.95)" />
+                      </linearGradient>
+                      <linearGradient id="ridgeStroke" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#10b981" />
+                        <stop offset="45%" stop-color="#06b6d4" />
+                        <stop offset="75%" stop-color="#f59e0b" />
+                        <stop offset="100%" stop-color="#ef4444" />
+                      </linearGradient>
+                    </defs>
+
+                    <!-- Mountain Profile Area & Stroke -->
+                    <path d="M 0,95 Q 120,90 220,70 T 420,38 T 600,15 L 600,110 L 0,110 Z" fill="url(#mountainGrad)" />
+                    <path d="M 0,95 Q 120,90 220,70 T 420,38 T 600,15" fill="none" stroke="url(#ridgeStroke)" stroke-width="3" stroke-linecap="round" />
+                  </svg>
+
+                  <!-- Un-stretched 0°C Freezing Line Overlay -->
+                  <div class="alpine-freeze-line-wrap">
+                    <span class="alpine-freeze-tag">❄️ 0°C Freezing Line (2,850m)</span>
+                  </div>
+
+                  <!-- Un-stretched Trailhead Base Marker -->
+                  <div class="alpine-point-pin" style="left: 6%; top: 88%;">
+                    <div class="alpine-pin-dot base"></div>
+                    <span class="alpine-pin-lbl" style="color:#6ee7b7;">Trailhead (1,420m)</span>
+                  </div>
+
+                  <!-- Un-stretched Mid-Camp Marker -->
+                  <div class="alpine-point-pin" style="left: 45%; top: 58%;">
+                    <div class="alpine-pin-dot mid"></div>
+                    <span class="alpine-pin-lbl" style="color:#7dd3fc;">Mid-Camp (2,250m)</span>
+                  </div>
+
+                  <!-- Un-stretched Interactive Summit Marker -->
+                  <div class="alpine-point-pin" id="summit-pin-wrap" style="left: 92%; top: 16%;">
+                    <div class="alpine-pin-dot summit" id="summit-pin-dot"></div>
+                    <span class="alpine-pin-lbl" id="summit-pin-lbl" style="color:#fca5a5;">High Pass (3,240m)</span>
+                  </div>
+                </div>
+
+                <!-- Interactive Altitude Scrubber & Quick Chips -->
+                <div class="alpine-altitude-slider-row">
+                  <div class="alpine-quick-chips">
+                    <span style="font-size:10px; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Quick Target:</span>
+                    <button type="button" class="alpine-chip-btn" data-elev="1420">Valley 1,420m</button>
+                    <button type="button" class="alpine-chip-btn" data-elev="2250">Mid-Camp 2,250m</button>
+                    <button type="button" class="alpine-chip-btn active" data-elev="3240">High Pass 3,240m</button>
+                    <button type="button" class="alpine-chip-btn" data-elev="4421">Whitney 4,421m</button>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px; flex:1; max-width:280px;">
+                    <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">Elev:</span>
+                    <input type="range" min="1420" max="4421" step="20" value="3240" class="slider-input" id="alpine-elev-slider" />
+                    <span class="mono" style="font-size:11px; font-weight:800; color:var(--accent); min-width:55px;" id="slider-elev-val">3,240m</span>
+                  </div>
+                </div>
+
               </div>
+
             </div>
           </div>
 
@@ -957,6 +1887,10 @@
               <div class="timeline-pin depart" id="pin-depart">🚀 06:30 Depart</div>
               <div class="timeline-pin camp" id="pin-camp">⛺ 18:15 Camp</div>
 
+              <!-- Un-stretched Coldest & Hottest HTML Callout Dots -->
+              <div class="curve-dot cold" id="dot-cold" style="left: 23%; top: 75px;" title="Coldest Dawn Dip"></div>
+              <div class="curve-dot hot" id="dot-hot" style="left: 58%; top: 18px;" title="Hottest Peak"></div>
+
               <!-- SVG Smooth Gradient Temperature Wave -->
               <svg viewBox="0 0 600 90" class="svg-temp-curve" preserveAspectRatio="none">
                 <defs>
@@ -968,16 +1902,10 @@
                 </defs>
                 <path id="svg-temp-area" d="M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80 L 600,90 L 0,90 Z" fill="url(#tempWaveGrad)" />
                 <path id="svg-temp-line" d="M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
-                
-                <!-- Coldest & Hottest Peak Callout Dots -->
-                <circle id="dot-cold" cx="137" cy="83" r="4.5" fill="#38bdf8" stroke="#fff" stroke-width="1.5" />
-                <circle id="dot-hot" cx="350" cy="18" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5" />
               </svg>
 
-              <!-- 24h Hourly Columns (Weather Icon, Rain Bar, Gust Indicator, Hour Label) -->
-              <div class="hourly-track-grid" id="hourly-grid">
-                <!-- Hydrated by JS for 24 hours -->
-              </div>
+              <!-- 24h Hourly Columns -->
+              <div class="hourly-track-grid" id="hourly-grid"></div>
 
               <!-- Scrubbing Hover Telemetry HUD -->
               <div class="scrub-hud" id="scrub-hud">
@@ -995,62 +1923,343 @@
         </div>
 
         <!-- ═══════════════════════════════════════════════════════════
-             STEP 2: GEAR PACK (CONSUMABLES & WATER CARRY SPLIT)
+             STEP 2: GEAR PACK (INTEGRATED CHECKLIST & UL METRICS HUD)
              ═══════════════════════════════════════════════════════════ -->
         <div class="step-section" id="canvas-step-2">
           
           <div class="widget-card highlight">
-            <div class="card-head">
-              <span class="card-title"><span>🎒</span> Ultralight Pack Metrics HUD</span>
-              <span class="card-badge cyan">PR-AT.2 NEW</span>
-            </div>
             
-            <div class="weight-metric-pill-row">
-              <div class="weight-pill">
-                <div class="lbl">Dry BPW</div>
-                <div class="val" style="color:var(--accent);">4.35 kg</div>
+            <!-- Top Gear Head with Mode Toggle & Strategy -->
+            <div class="gp-top-meta">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span style="font-size:22px;">🎒</span>
+                <div>
+                  <div style="font-size:15px; font-weight:850; color:#fff;" id="gp-main-title">Gear Pack Checklist</div>
+                  <div style="font-size:11px; color:var(--text-secondary);">Alpine Trek Profile · High Sierra Route (3 Days)</div>
+                </div>
               </div>
-              <div class="weight-pill">
-                <div class="lbl">Food &amp; Fuel</div>
-                <div class="val" style="color:var(--purple);">1.85 kg</div>
-              </div>
-              <div class="weight-pill">
-                <div class="lbl">Water Carry</div>
-                <div class="val" style="color:#38bdf8;" id="water-val-display">1.50 kg</div>
-              </div>
-              <div class="weight-pill" style="border-color:var(--success); background:rgba(16,185,129,0.08);">
-                <div class="lbl" style="color:var(--success);">Starting TPW</div>
-                <div class="val" style="color:var(--success);" id="tpw-val-display">7.70 kg</div>
+
+              <!-- Mode Toggle: Packing vs Utilization Tagger vs Shakedown Report -->
+              <div class="gear-pack-mode-toggle">
+                <button type="button" class="gp-mode-btn active" id="btn-mode-pack"><span>📋</span> Packing</button>
+                <button type="button" class="gp-mode-btn" id="btn-mode-util"><span>🪓</span> Utilization Tagger</button>
+                <button type="button" class="gp-mode-btn" id="btn-mode-shakedown"><span>📊</span> Shakedown Debrief</button>
               </div>
             </div>
 
-            <!-- Consumables Calculator -->
-            <div class="calc-slider-group">
-              <div class="slider-row">
-                <span>🍱 Daily Food Ration: <strong id="cal-display">3,000 kcal / 680g</strong>/day</span>
-                <span class="mono" style="color:var(--purple);">3 Days = 2.04 kg</span>
+            <!-- 1. PACKING MODE HUD & CALCULATORS -->
+            <div id="gp-packing-section">
+              
+              <!-- Collapsible Weather Briefing Banner -->
+              <div class="gp-wx-banner" id="gp-wx-banner">
+                <div class="gp-wx-h" id="gp-wx-toggle">
+                  <span>🌤️ Weather Briefing &amp; Rules (High Sierra · 3 Days)</span>
+                  <span id="gp-wx-fold-arrow" style="font-size:9px;">▲</span>
+                </div>
+                <div class="gp-wx-triggers" id="gp-wx-details">
+                  <span>🌡️ <strong>Night Low:</strong> -1.8°C (Triggers MUST Insulation)</span> ·
+                  <span>💨 <strong>Peak Gusts:</strong> 48 km/h (Triggers Wind Shell)</span> ·
+                  <span>🌧️ <strong>Precipitation:</strong> 0% (Clear Skies)</span> ·
+                  <span class="card-badge green" style="font-size:8.5px;">RULES ACTIVE</span>
+                </div>
               </div>
-              <div class="slider-row">
-                <span>🔥 Fuel Burn Rate: <strong>2 Hot Meals/day</strong></span>
-                <span class="mono" style="color:var(--purple);">100g Isopro Canister</span>
+
+              <!-- Strategy & Auto-Pack Mode Row -->
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:11px; font-weight:750; color:var(--text-secondary);">Strategy:</span>
+                  <div class="strategy-segment">
+                    <button type="button" class="strat-btn">Manual</button>
+                    <button type="button" class="strat-btn">Recommended</button>
+                    <button type="button" class="strat-btn active">⚡ Auto-Pack Ultralight</button>
+                  </div>
+                </div>
+                <button type="button" class="opt-action-btn" id="btn-auto-pack-now" style="font-size:10.5px; padding:5px 10px;">
+                  ⚡ Auto-Pack Mandatory Gear
+                </button>
               </div>
-              <div class="slider-row">
-                <span>💧 Initial Water Carry: <strong id="slider-water-lbl">1.5 Liters (1.5 kg)</strong></span>
-                <input type="range" min="0.5" max="4.0" step="0.5" value="1.5" class="slider-input" id="water-slider" />
+
+              <!-- Quick-Add Search Bar with Closet Autocomplete -->
+              <div class="gp-quick-add-bar">
+                <div class="gp-qa-wrap">
+                  <span class="gp-qa-icon">🔍</span>
+                  <input type="text" class="gp-qa-input" id="gp-qa-input" placeholder="Search gear closet, or type to pack new item directly..." autocomplete="off" />
+                  <button type="button" class="gp-qa-clear" id="gp-qa-clear" style="display:none;">✕</button>
+                </div>
+                <button type="button" class="gp-qa-pill" id="gp-qa-pill" style="display:none;"><span>⛺ Shelter</span> ✕</button>
+              </div>
+
+              <!-- Category Filter Tabs -->
+              <div class="gp-filter-bar">
+                <div class="gp-category-tabs" id="gp-cat-tabs">
+                  <button type="button" class="cat-tab active" data-cat="all">All Categories <span class="tab-count">9</span></button>
+                  <button type="button" class="cat-tab" data-cat="shelter">⛺ Shelter <span class="tab-count">2</span></button>
+                  <button type="button" class="cat-tab" data-cat="clothing">👕 Clothing <span class="tab-count">3</span></button>
+                  <button type="button" class="cat-tab" data-cat="kitchen">🍳 Kitchen <span class="tab-count">2</span></button>
+                  <button type="button" class="cat-tab" data-cat="safety">🛡️ Safety <span class="tab-count">2</span></button>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- 2. UTILIZATION & DEAD-WEIGHT TAGGER HUD (ACTIVE IN UTILIZATION MODE) -->
+            <div id="gp-utilization-section" style="display:none;">
+              <div class="dead-weight-telemetry-hud">
+                <div class="weight-pill">
+                  <div class="lbl">Dry BPW</div>
+                  <div class="val" style="color:var(--accent);">4.35 kg</div>
+                </div>
+                <div class="weight-pill" style="border-color:rgba(239,68,68,0.3); background:rgba(239,68,68,0.06);">
+                  <div class="lbl" style="color:#f87171;">Dead Weight</div>
+                  <div class="val" style="color:#f87171;" id="hud-dead-wt">185 g (4.3%)</div>
+                </div>
+                <div class="weight-pill" style="border-color:rgba(168,85,247,0.3); background:rgba(168,85,247,0.06);">
+                  <div class="lbl" style="color:var(--purple);">Safety Gear</div>
+                  <div class="val" style="color:var(--purple);">240 g (Exempt)</div>
+                </div>
+                <div class="weight-pill" style="border-color:var(--success); background:rgba(16,185,129,0.08);">
+                  <div class="lbl" style="color:var(--success);">Next Trip BPW</div>
+                  <div class="val" style="color:var(--success);" id="hud-next-bpw">4.16 kg</div>
+                </div>
               </div>
             </div>
 
-            <!-- Luggage Scale Check -->
-            <div class="scale-check-box">
-              <div>
-                <div style="font-size:11.5px; font-weight:700;">⚖️ Pre-Trail Luggage Scale Check</div>
-                <div style="font-size:10px; color:var(--text-muted);">Enter real hanging scale pack weight to verify delta</div>
+            <!-- 3. POST-TRIP ULTRALIGHT SHAKEDOWN REPORT (ACTIVE IN SHAKEDOWN MODE) -->
+            <div id="gp-shakedown-section" style="display:none;">
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px;">
+                <div class="weight-pill" style="border-color:rgba(239,68,68,0.35); background:rgba(239,68,68,0.07); padding:12px;">
+                  <div class="lbl" style="color:#f87171;">Unused Dead Weight</div>
+                  <div class="val" style="color:#f87171;" id="shakedown-hero-dead">185 g</div>
+                  <div style="font-size:9.5px; color:var(--text-muted); margin-top:2px;">4.3% of Dry BPW</div>
+                </div>
+                <div class="weight-pill" style="border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.07); padding:12px;">
+                  <div class="lbl" style="color:var(--success);">Potential Next BPW</div>
+                  <div class="val" style="color:var(--success);" id="shakedown-hero-bpw">4.16 kg</div>
+                  <div style="font-size:9.5px; color:var(--success); margin-top:2px;">-185g Weight Savings</div>
+                </div>
+                <div class="weight-pill" style="border-color:rgba(6,182,212,0.35); background:rgba(6,182,212,0.07); padding:12px;">
+                  <div class="lbl" style="color:var(--accent);">Trail Moving Ratio</div>
+                  <div class="val" style="color:var(--accent);">82% Moving</div>
+                  <div style="font-size:9.5px; color:var(--text-muted); margin-top:2px;">14.2h Moving · 3.1h Rest</div>
+                </div>
               </div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <input type="text" class="scale-input" value="7.65" id="scale-input" />
-                <span style="font-size:11px; font-weight:700; color:var(--text-secondary);">kg</span>
-                <span class="card-badge green" style="font-size:9px;">-50g Δ ✓</span>
+
+              <!-- Top Gear Optimization Recommendations -->
+              <div style="background:rgba(11,17,32,0.65); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:12px; margin-bottom:14px;">
+                <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                  <span>💡</span> Top Gear Optimization Recommendations
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px; font-size:11px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.03); padding:6px 10px; border-radius:4px;">
+                    <span><strong>Montbell Versalite Shell:</strong> 0mm rain recorded · Consider Emergency Poncho</span>
+                    <span class="mono" style="color:var(--success); font-weight:700;">Save -140g</span>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.03); padding:6px 10px; border-radius:4px;">
+                    <span><strong>100g Isopro Fuel:</strong> 42g remaining · Sizing optimal for 3-day route</span>
+                    <span class="mono" style="color:var(--accent); font-weight:700;">Optimal ✓</span>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.03); padding:6px 10px; border-radius:4px;">
+                    <span><strong>Garmin inReach + Med Kit:</strong> 240g carried safely · Zero penalty</span>
+                    <span class="mono" style="color:var(--purple); font-weight:700;">Safety Reserve</span>
+                  </div>
+                </div>
               </div>
+
+              <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:14px;">
+                <button type="button" id="btn-export-shakedown-pack" style="background:linear-gradient(135deg,#06b6d4,#10b981); color:#000; border:none; padding:8px 14px; font-size:11px; font-weight:800; border-radius:6px; cursor:pointer;">
+                  📋 Export Markdown Shakedown (Reddit / LighterPack)
+                </button>
+              </div>
+            </div>
+
+            <!-- Categorized Gear Checklist Items -->
+            <div class="gp-cat-accordion">
+              
+              <!-- Shelter & Sleep -->
+              <div class="gp-cat-block">
+                <div class="gp-cat-header">
+                  <span>⛺ Shelter &amp; Sleep System (2 Items)</span>
+                  <span class="mono" style="color:var(--text-secondary);">849 g</span>
+                </div>
+                <div class="item-row" data-weight="495" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Durston X-Mid Pro 1 Tent <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">DCF Trekking Pole Tent</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag">495 g</span>
+                  </div>
+                </div>
+                <div class="item-row" data-weight="354" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Therm-a-Rest NeoAir NXT <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">R-4.5 Insulated Sleeping Pad</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag">354 g</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Clothing & Layers -->
+              <div class="gp-cat-block">
+                <div class="gp-cat-header">
+                  <span>👕 Clothing &amp; Thermal Layers (3 Items)</span>
+                  <span class="mono" style="color:var(--text-secondary);">685 g</span>
+                </div>
+                <div class="item-row" data-weight="240" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Enlightened Equipment Torrid Puffy <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Apex 2.0oz Ultralight Insulation (-2°C rated)</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag">240 g</span>
+                  </div>
+                </div>
+                <div class="item-row" data-weight="185" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Montbell Versalite Rain Jacket <span class="badge-auto">AUTO</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Gore-Tex Windstopper Rain Shell</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead active">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag" style="color:#f87171;">185 g (Dead Wt)</span>
+                  </div>
+                </div>
+                <div class="item-row" data-weight="260" data-type="worn">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Outdoor Research Echo Sun Hoody</div>
+                      <div style="font-size:10px; color:var(--text-muted);">Worn Layer · UPF 15</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag" style="color:var(--purple);">260 g (Worn)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Kitchen & Hydration -->
+              <div class="gp-cat-block">
+                <div class="gp-cat-header">
+                  <span>🍳 Kitchen &amp; Water Filtration (2 Items)</span>
+                  <span class="mono" style="color:var(--text-secondary);">198 g</span>
+                </div>
+                <div class="item-row" data-weight="104" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">BRS-3000T Stove + Toaks 550ml Pot</div>
+                      <div style="font-size:10px; color:var(--text-muted);">Titanium Cook System</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag">104 g</span>
+                  </div>
+                </div>
+                <div class="item-row" data-weight="94" data-type="gear">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Sawyer Squeeze + Cnoc 2L Bag <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Hollow Fiber Water Filter System</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used active">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag">94 g</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Safety, First Aid & Electronics (Exempt from Dead Weight Penalty) -->
+              <div class="gp-cat-block">
+                <div class="gp-cat-header">
+                  <span>🛡️ Safety, First Aid &amp; Navigation (2 Items)</span>
+                  <span class="mono" style="color:var(--purple);">240 g</span>
+                </div>
+                <div class="item-row" data-weight="100" data-type="safety">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Garmin inReach Mini 2 <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Satellite SOS Communicator · Essential Safety</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety active">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag" style="color:var(--purple);">100 g (Safety)</span>
+                  </div>
+                </div>
+                <div class="item-row" data-weight="140" data-type="safety">
+                  <div class="item-left-side">
+                    <div class="item-check checked">✓</div>
+                    <div>
+                      <div style="font-weight:700;">Ultralight First Aid &amp; Splint Kit <span class="badge-must">MUST</span></div>
+                      <div style="font-size:10px; color:var(--text-muted);">Emergency Medical Kit · Unused is Ideal</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="utilization-tag-segment" style="display:none;">
+                      <button type="button" class="util-tag-btn used">✓ Used</button>
+                      <button type="button" class="util-tag-btn dead">⚠️ Dead</button>
+                      <button type="button" class="util-tag-btn safety active">🛡️ Safety</button>
+                    </div>
+                    <span class="item-weight-tag" style="color:var(--purple);">140 g (Safety)</span>
+                  </div>
+                </div>
+              </div>
+
             </div>
 
           </div>
@@ -1339,8 +2548,7 @@
           </div>
           
           <div id="inspector-content" style="font-size:11px; color:var(--text-secondary); line-height:1.5;">
-            <!-- Hydrated by JS -->
-            <p>Reviewing alpine lapse rate, dawn frost point (-1.8°C), and ridge storm gust window before locking weather clearance.</p>
+            <!-- Dynamically populated per step -->
           </div>
         </div>
 
@@ -1400,8 +2608,10 @@
         windChill: '-1.5°C',
         svgLine: 'M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80',
         svgArea: 'M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80 L 600,90 L 0,90 Z',
-        dotCold: { cx: 137, cy: 83 },
-        dotHot: { cx: 350, cy: 18 },
+        dotColdPct: 23,
+        dotColdTop: 75,
+        dotHotPct: 58,
+        dotHotTop: 18,
         hours: [
           { h: '00', icon: '🌙', temp: 1, rain: 0, gust: 12 },
           { h: '02', icon: '🌙', temp: 0, rain: 0, gust: 14 },
@@ -1440,8 +2650,10 @@
         windChill: '-3.0°C',
         svgLine: 'M 0,65 Q 80,72 150,55 T 300,28 T 450,55 T 600,72',
         svgArea: 'M 0,65 Q 80,72 150,55 T 300,28 T 450,55 T 600,72 L 600,90 L 0,90 Z',
-        dotCold: { cx: 125, cy: 70 },
-        dotHot: { cx: 337, cy: 28 },
+        dotColdPct: 21,
+        dotColdTop: 65,
+        dotHotPct: 56,
+        dotHotTop: 28,
         hours: [
           { h: '00', icon: '🌙', temp: 3, rain: 0, gust: 10 },
           { h: '02', icon: '🌙', temp: 2, rain: 0, gust: 12 },
@@ -1480,8 +2692,10 @@
         windChill: '-5.2°C',
         svgLine: 'M 0,82 Q 75,88 150,78 T 300,38 T 450,65 T 600,84',
         svgArea: 'M 0,82 Q 75,88 150,78 T 300,38 T 450,65 T 600,84 L 600,90 L 0,90 Z',
-        dotCold: { cx: 144, cy: 88 },
-        dotHot: { cx: 325, cy: 38 },
+        dotColdPct: 24,
+        dotColdTop: 82,
+        dotHotPct: 54,
+        dotHotTop: 38,
         hours: [
           { h: '00', icon: '🌙', temp: -1, rain: 0, gust: 18 },
           { h: '02', icon: '🌙', temp: -2, rain: 0, gust: 20 },
@@ -1511,22 +2725,112 @@
 
     let activeWeatherDay = 1;
 
+    // ══════════════════════════════════════════════════════════
+    // INTERACTIVE ALPINE LAPSE RATE PHYSICS ENGINE
+    // ══════════════════════════════════════════════════════════
+    let currentAlpineElev = 3240;
+
+    function updateAlpineLapse(targetElev) {
+      currentAlpineElev = targetElev;
+      const d = multiDayWeather[activeWeatherDay] || multiDayWeather[1];
+      const baseElev = 1420;
+      const baseT = parseFloat(d.baseTemp) || 16.0;
+      
+      const deltaElev = targetElev - baseElev;
+      const lapseDelta = -6.5 * (deltaElev / 1000);
+      const targetT = baseT + lapseDelta;
+      
+      // Wind gust calculation scaled with altitude exposure
+      const baseWind = 14;
+      const summitGust = Math.round(baseWind + 12 + (deltaElev / 70));
+      
+      // Standard Wind Chill formula
+      const vPow = Math.pow(Math.max(5, summitGust), 0.16);
+      const chill = 13.12 + (0.6215 * targetT) - (11.37 * vPow) + (0.3965 * targetT * vPow);
+
+      // Barometric pressure & Effective O2 percentage
+      const pRatio = Math.pow(Math.max(0.1, 1 - (2.25577e-5 * targetElev)), 5.25588);
+      const pressureHpa = Math.round(1013.25 * pRatio);
+      const o2Pct = Math.round(pRatio * 100);
+
+      // Update DOM elements
+      const summitElevLbl = document.getElementById('summit-elev-lbl');
+      if (summitElevLbl) summitElevLbl.textContent = `${targetElev.toLocaleString()}m`;
+      
+      const sliderVal = document.getElementById('slider-elev-val');
+      if (sliderVal) sliderVal.textContent = `${targetElev.toLocaleString()}m`;
+      
+      const gainDisp = document.getElementById('elev-gain-display');
+      if (gainDisp) gainDisp.textContent = `+${deltaElev.toLocaleString()}m Gain (Δ ${lapseDelta.toFixed(1)}°C)`;
+      
+      const summitTempDisp = document.getElementById('summit-temp-display');
+      if (summitTempDisp) summitTempDisp.innerHTML = `${targetT.toFixed(1)}°C`;
+      
+      const deltaBadge = document.getElementById('summit-delta-badge');
+      if (deltaBadge) deltaBadge.textContent = `${lapseDelta.toFixed(1)}°C Δ`;
+      
+      const chillDisp = document.getElementById('chill-display');
+      if (chillDisp) chillDisp.textContent = `${chill.toFixed(1)}°C`;
+      
+      const summitWind = document.getElementById('summit-wind-val');
+      if (summitWind) summitWind.textContent = `${summitGust} km/h`;
+      
+      const summitPress = document.getElementById('summit-press-val');
+      if (summitPress) summitPress.textContent = `${pressureHpa} hPa`;
+      
+      const summitO2 = document.getElementById('summit-o2-val');
+      if (summitO2) summitO2.textContent = `${o2Pct}% O₂`;
+
+      // Advisory text
+      const advText = document.getElementById('alpine-advisory-text');
+      if (advText) {
+        if (targetT <= 0 || chill <= -2) {
+          advText.innerHTML = `⚠️ Severe Frost Hazard & Katabatic Ridge Winds (${chill.toFixed(1)}°C Wind Chill)`;
+          advText.style.color = '#fca5a5';
+        } else if (targetT < 6) {
+          advText.innerHTML = `⚠️ Cool Alpine Zone · Thermal Shell & Windstopper Recommended`;
+          advText.style.color = '#fde68a';
+        } else {
+          advText.innerHTML = `🟢 Favorable Alpine Climate at target elevation`;
+          advText.style.color = '#a7f3d0';
+        }
+      }
+
+      // Update Un-stretched HTML Summit Pin position
+      const summitPin = document.getElementById('summit-pin-wrap');
+      const summitPinLbl = document.getElementById('summit-pin-lbl');
+      const pct = Math.max(0, Math.min(1, (targetElev - 1420) / (4421 - 1420)));
+      const leftPct = 6 + (pct * 86);
+      const topPx = 88 - (pct * 72);
+      if (summitPin) {
+        summitPin.style.left = `${leftPct.toFixed(1)}%`;
+        summitPin.style.top = `${topPx.toFixed(1)}px`;
+      }
+      if (summitPinLbl) {
+        summitPinLbl.textContent = `Target (${targetElev.toLocaleString()}m)`;
+      }
+
+      // Update Slider value
+      const slider = document.getElementById('alpine-elev-slider');
+      if (slider && parseInt(slider.value, 10) !== targetElev) {
+        slider.value = targetElev;
+      }
+    }
+
     function renderWeatherDay(dayNum) {
       const d = multiDayWeather[dayNum];
       if (!d) return;
 
-      // Update Top HUD
       document.getElementById('hud-depart-time').textContent = d.departTime;
       document.getElementById('hud-camp-time').textContent = d.campTime;
       document.getElementById('hud-cold-val').innerHTML = `${d.coldest.temp} <span style="font-size:10px; font-weight:600; color:var(--text-muted);">(${d.coldest.time})</span>`;
       document.getElementById('hud-hot-val').innerHTML = `${d.hottest.temp} <span style="font-size:10px; font-weight:600; color:var(--text-muted);">(${d.hottest.time})</span>`;
       
-      // Update Alpine Box
       document.getElementById('base-temp-display').textContent = d.baseTemp;
-      document.getElementById('summit-temp-display').innerHTML = `${d.summitTemp}`;
-      document.getElementById('chill-display').textContent = d.windChill;
+      
+      // Recalculate alpine physics for current altitude target
+      updateAlpineLapse(currentAlpineElev);
 
-      // Update Pins & Band
       const trekBand = document.getElementById('trek-band');
       const pinDepart = document.getElementById('pin-depart');
       const pinCamp = document.getElementById('pin-camp');
@@ -1538,18 +2842,21 @@
       pinCamp.style.left = `${d.campPct}%`;
       pinCamp.textContent = `⛺ ${d.campTime.split(' ')[0]} Camp`;
 
-      // Update SVG Area & Line
       document.getElementById('svg-temp-area').setAttribute('d', d.svgArea);
       document.getElementById('svg-temp-line').setAttribute('d', d.svgLine);
       
+      // Update Un-stretched HTML Callout Dots
       const dotCold = document.getElementById('dot-cold');
       const dotHot = document.getElementById('dot-hot');
-      dotCold.setAttribute('cx', d.dotCold.cx);
-      dotCold.setAttribute('cy', d.dotCold.cy);
-      dotHot.setAttribute('cx', d.dotHot.cx);
-      dotHot.setAttribute('cy', d.dotHot.cy);
+      if (dotCold && d.dotColdPct) {
+        dotCold.style.left = `${d.dotColdPct}%`;
+        dotCold.style.top = `${d.dotColdTop}px`;
+      }
+      if (dotHot && d.dotHotPct) {
+        dotHot.style.left = `${d.dotHotPct}%`;
+        dotHot.style.top = `${d.dotHotTop}px`;
+      }
 
-      // Render Hourly Track Columns
       const grid = document.getElementById('hourly-grid');
       grid.innerHTML = '';
 
@@ -1567,7 +2874,6 @@
           <span class="hour-label">${item.h}h</span>
         `;
 
-        // Hover telemetry
         col.addEventListener('mouseenter', () => {
           document.getElementById('sh-time').textContent = `${item.h}:00 (${item.temp}°C)`;
           document.getElementById('sh-temp').textContent = `${item.temp}°C`;
@@ -1579,7 +2885,7 @@
           if (hr >= 6 && hr <= 18) {
             statusBadge.textContent = 'ON TRAIL';
             statusBadge.className = 'card-badge cyan';
-          } else if (hr > 18 || hr < 6) {
+          } else {
             statusBadge.textContent = 'AT CAMP';
             statusBadge.className = 'card-badge purple';
           }
@@ -1589,7 +2895,6 @@
       });
     }
 
-    // Initialize Day 1 weather
     renderWeatherDay(1);
 
     // Multi-Day switcher buttons
@@ -1603,8 +2908,52 @@
       });
     });
 
+    // Altitude Slider Event Listener
+    const alpineElevSlider = document.getElementById('alpine-elev-slider');
+    if (alpineElevSlider) {
+      alpineElevSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        alpineChipBtns.forEach(b => b.classList.toggle('active', parseInt(b.getAttribute('data-elev'), 10) === val));
+        updateAlpineLapse(val);
+      });
+    }
+
+    // Altitude Quick Chips Event Listener
+    const alpineChipBtns = document.querySelectorAll('.alpine-chip-btn');
+    alpineChipBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        alpineChipBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const elev = parseInt(btn.getAttribute('data-elev'), 10);
+        updateAlpineLapse(elev);
+      });
+    });
+
+    // Alpine View Toggle (Telemetry Cards vs Mountain Profile)
+    const btnToggleAlpineView = document.getElementById('btn-toggle-alpine-view');
+    const alpineViewTelemetry = document.getElementById('alpine-view-telemetry');
+    const alpineViewProfile = document.getElementById('alpine-view-profile');
+    let isAlpineProfileView = false;
+
+    if (btnToggleAlpineView) {
+      btnToggleAlpineView.addEventListener('click', () => {
+        isAlpineProfileView = !isAlpineProfileView;
+        if (isAlpineProfileView) {
+          alpineViewTelemetry.style.display = 'none';
+          alpineViewProfile.style.display = 'flex';
+          btnToggleAlpineView.innerHTML = '<span>📊</span> Show Telemetry Cards';
+          btnToggleAlpineView.classList.add('active');
+        } else {
+          alpineViewProfile.style.display = 'none';
+          alpineViewTelemetry.style.display = 'grid';
+          btnToggleAlpineView.innerHTML = '<span>🏔️</span> Show Mountain Profile';
+          btnToggleAlpineView.classList.remove('active');
+        }
+      });
+    }
+
     // ══════════════════════════════════════════════════════════
-    // STEP SWITCHER LOGIC
+    // STEP SWITCHER & DYNAMIC RIGHT INSPECTOR COMPANION
     // ══════════════════════════════════════════════════════════
     const stepBtns = document.querySelectorAll('.step-btn');
     const sections = {
@@ -1619,13 +2968,155 @@
     const inspectorBadge = document.getElementById('inspector-badge');
     const inspectorContent = document.getElementById('inspector-content');
 
-    const companionDetails = {
-      1: { title: 'Conditions Companion', badge: 'STEP 1/5', text: 'Live station telemetry synced. Multi-day forecast loaded. Coldest dawn dip (-1.8°C) and midday peak (21.4°C) verified with 06:30 departure and 18:15 camp windows.' },
-      2: { title: 'Gear Pack Companion', badge: 'STEP 2/5', text: 'Dry base weight locked at 4.35kg. Consumables calculated for 3 trail days. Initial water carry set to 1.5L based on distance to Mile 4.2 Crystal Spring.' },
-      3: { title: 'Trailhead Radar Companion', badge: 'STEP 3/5', text: 'Trail timer active. 3 reliable water waypoints identified on route. Waypoint check-in tracking live pace.' },
-      4: { title: 'Field Journal Companion', badge: 'STEP 4/5', text: 'Gear utilization tagger active. 560g of dead weight tagged across clothing and tools. Garmin inReach marked as Safety Insurance.' },
-      5: { title: 'Post-Trip Shakedown Companion', badge: 'STEP 5/5', text: 'Total Expedition Completed in 2d 18h. Shakedown analysis recommends dropping 560g of unused gear to reach 3.79kg BPW.' }
-    };
+    function renderInspectorForStep(step) {
+      if (step === '1') {
+        inspectorTitle.innerHTML = '<span>🌤️</span> Conditions Companion';
+        inspectorBadge.textContent = 'STEP 1/5';
+        inspectorBadge.className = 'card-badge cyan';
+        inspectorContent.innerHTML = `
+          <p style="color:var(--text-secondary); line-height:1.5;">
+            Live weather station synced with environmental lapse rate (-6.5°C/1000m). 
+          </p>
+          <div style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.3); border-radius:var(--radius-md); border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <span>Coldest Dip (Dawn):</span>
+              <strong style="color:#38bdf8;">-1.8°C @ 05:30</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <span>Peak Heat / UV:</span>
+              <strong style="color:var(--warning);">21.4°C @ 14:00</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <span>Recommended Start:</span>
+              <strong style="color:var(--success);">06:30 AM</strong>
+            </div>
+          </div>
+        `;
+      } else if (step === '2') {
+        inspectorTitle.innerHTML = '<span>🎒</span> Gear Pack Companion';
+        inspectorBadge.textContent = 'STEP 2/5';
+        inspectorBadge.className = 'card-badge green';
+        inspectorContent.innerHTML = `
+          <!-- Base Pack Weight Hero -->
+          <div class="bpw-hero-card">
+            <span class="bpw-flag">DIALED ✓ &lt; 4.5kg UL</span>
+            <div style="font-size:10px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">Base Pack Weight (BPW)</div>
+            <div style="font-family:var(--font-display); font-size:28px; font-weight:900; color:#fff; line-height:1.1; margin-top:2px;">
+              4.35 <span style="font-size:14px; font-weight:700; color:var(--accent);">kg</span>
+            </div>
+            <div style="font-size:10.5px; color:var(--success); font-weight:700; margin-top:3px;">
+              ✓ Within Ultralight Sub-5kg Target
+            </div>
+          </div>
+
+          <!-- Pack Progress -->
+          <div class="pack-progress-wrap">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">
+              <span style="font-weight:700;">Pack Checklist Progress</span>
+              <span class="mono" style="color:var(--success); font-weight:800;">7 / 7 Packed (100%)</span>
+            </div>
+            <div class="pp-bar"><div class="pp-fill"></div></div>
+          </div>
+
+          <!-- Weight Breakdown Bars -->
+          <div class="wbar-stack">
+            <div>
+              <div class="wbar-line"><span>Base Pack (Dry)</span><span class="mono" style="color:var(--accent); font-weight:700;">4.35 kg (56%)</span></div>
+              <div class="wbar-track"><div class="wbar-f base" style="width:56%;"></div></div>
+            </div>
+            <div>
+              <div class="wbar-line"><span>Consumables (Food/Fuel)</span><span class="mono" style="color:var(--purple); font-weight:700;">1.85 kg (24%)</span></div>
+              <div class="wbar-track"><div class="wbar-f food" style="width:24%;"></div></div>
+            </div>
+            <div>
+              <div class="wbar-line"><span>Water Carry (1.5L)</span><span class="mono" style="color:#38bdf8; font-weight:700;" id="insp-water-display">1.50 kg (20%)</span></div>
+              <div class="wbar-track"><div class="wbar-f water" style="width:20%;"></div></div>
+            </div>
+          </div>
+
+          <!-- 🍱 Consumables Math & Nutrition Info Card -->
+          <div class="calc-slider-group">
+            <div style="font-size:11px; font-weight:800; color:var(--purple); display:flex; align-items:center; gap:6px;">
+              <span>🍱</span> Consumables &amp; Hydration Target
+            </div>
+            <div class="slider-row">
+              <span>Ration: <strong id="cal-display">3,000 kcal / 680g</strong>/day</span>
+              <span class="mono" style="color:var(--purple);">3 Days = 2.04 kg</span>
+            </div>
+            <div class="slider-row">
+              <span>Fuel: <strong>2 Hot Meals/day</strong></span>
+              <span class="mono" style="color:var(--purple);">100g Canister</span>
+            </div>
+            <div class="slider-row">
+              <span>Water: <strong id="slider-water-lbl">1.5 Liters (1.5 kg)</strong></span>
+              <input type="range" min="0.5" max="4.0" step="0.5" value="1.5" class="slider-input" id="water-slider" />
+            </div>
+          </div>
+
+          <!-- ⚙️ Gear Weight Optimizer Card -->
+          <div class="weight-optimizer-strip" id="weightOptimizerStrip" style="margin-bottom:0;">
+            <div class="opt-content">
+              <span style="font-size:14px;">✨</span>
+              <div>
+                <div style="font-size:11px; font-weight:800; color:var(--text-primary);">Weight Optimizer Available</div>
+                <div style="font-size:10px; color:var(--text-secondary);">Swapping 2 items saves <strong style="color:var(--success);">-210g</strong>.</div>
+              </div>
+            </div>
+            <button type="button" class="opt-action-btn" id="btn-review-swaps">Review Swaps (-210g)</button>
+          </div>
+
+          <!-- ⚖️ Pre-Trail Luggage Scale Check Card -->
+          <div class="scale-check-box">
+            <div>
+              <div style="font-size:11px; font-weight:800; color:#fff;">⚖️ Pre-Trail Luggage Scale Check</div>
+              <div style="font-size:9.5px; color:var(--text-muted);">Real hanging scale pack weight</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <input type="text" class="scale-input" value="7.65" id="scale-input" />
+              <span style="font-size:11px; font-weight:700; color:var(--text-secondary);">kg</span>
+              <span class="card-badge green" style="font-size:9px;">-50g Δ ✓</span>
+            </div>
+          </div>
+        `;
+      } else if (step === '3') {
+        inspectorTitle.innerHTML = '<span>🧭</span> Launch Radar Companion';
+        inspectorBadge.textContent = 'STEP 3/5';
+        inspectorBadge.className = 'card-badge cyan';
+        inspectorContent.innerHTML = `
+          <p style="color:var(--text-secondary); line-height:1.5;">
+            3 reliable water sources verified on route. Active waypoint timer armed.
+          </p>
+          <div style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.3); border-radius:var(--radius-md); border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <span>Next Water:</span>
+              <strong style="color:var(--accent);">Mile 4.2 (4.2 km)</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <span>Target Pace:</span>
+              <strong>4.8 km/h</strong>
+            </div>
+          </div>
+        `;
+      } else if (step === '4') {
+        inspectorTitle.innerHTML = '<span>📓</span> Field Journal Companion';
+        inspectorBadge.textContent = 'STEP 4/5';
+        inspectorBadge.className = 'card-badge purple';
+        inspectorContent.innerHTML = `
+          <p style="color:var(--text-secondary); line-height:1.5;">
+            Dead weight tagger active. 560g flagged as unused. Notes pinned to Mile 4.2 Crystal Spring.
+          </p>
+        `;
+      } else if (step === '5') {
+        inspectorTitle.innerHTML = '<span>📊</span> Shakedown Companion';
+        inspectorBadge.textContent = 'STEP 5/5';
+        inspectorBadge.className = 'card-badge green';
+        inspectorContent.innerHTML = `
+          <p style="color:var(--text-secondary); line-height:1.5;">
+            Post-trip gear shakedown analysis generated. Ready for Reddit / LighterPack export.
+          </p>
+        `;
+      }
+    }
 
     stepBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1637,11 +3128,11 @@
           sections[s].classList.toggle('active', s === step);
         });
 
-        inspectorTitle.innerHTML = '<span>📋</span> ' + companionDetails[step].title;
-        inspectorBadge.textContent = companionDetails[step].badge;
-        inspectorContent.innerHTML = '<p>' + companionDetails[step].text + '</p>';
+        renderInspectorForStep(step);
       });
     });
+
+    renderInspectorForStep('1');
 
     // AMOLED toggle logic
     const amoledToggle = document.getElementById('amoled-toggle');
@@ -1663,6 +3154,11 @@
         sliderWaterLbl.textContent = val.toFixed(1) + ' Liters (' + val.toFixed(2) + ' kg)';
         const tpw = 4.35 + 1.85 + val;
         tpwValDisplay.textContent = tpw.toFixed(2) + ' kg';
+        
+        const inspWater = document.getElementById('insp-water-display');
+        if (inspWater) inspWater.textContent = val.toFixed(2) + ' kg';
+        const inspBtn = document.getElementById('btn-insp-confirm-gear');
+        if (inspBtn) inspBtn.textContent = `✅ CONFIRM GEAR PACK (${tpw.toFixed(2)} KG)`;
       });
     }
 
@@ -1723,6 +3219,182 @@
       checkinLog.innerHTML = '<span style="font-style:italic;">No waypoints checked in yet today.</span>';
       checkinBadge.textContent = 'NEXT TARGET';
       checkinBadge.className = 'card-badge cyan';
+    });
+
+    // ─── STEP 2: GEAR PACK MODE SWITCHER & UTILIZATION TAGGING & SHAKEDOWN ───
+    const btnModePack = document.getElementById('btn-mode-pack');
+    const btnModeUtil = document.getElementById('btn-mode-util');
+    const btnModeShakedown = document.getElementById('btn-mode-shakedown');
+    const gpPackingSection = document.getElementById('gp-packing-section');
+    const gpUtilSection = document.getElementById('gp-utilization-section');
+    const gpShakedownSection = document.getElementById('gp-shakedown-section');
+    const gpMainTitle = document.getElementById('gp-main-title');
+    const itemChecks = document.querySelectorAll('.item-check');
+    const utilTagSegments = document.querySelectorAll('.utilization-tag-segment');
+
+    function setGearPackMode(mode) {
+      if (btnModePack) btnModePack.classList.toggle('active', mode === 'pack');
+      if (btnModeUtil) btnModeUtil.classList.toggle('active', mode === 'util');
+      if (btnModeShakedown) btnModeShakedown.classList.toggle('active', mode === 'shakedown');
+
+      if (gpPackingSection) gpPackingSection.style.display = mode === 'pack' ? 'block' : 'none';
+      if (gpUtilSection) gpUtilSection.style.display = mode === 'util' ? 'block' : 'none';
+      if (gpShakedownSection) gpShakedownSection.style.display = mode === 'shakedown' ? 'block' : 'none';
+
+      if (mode === 'pack') {
+        if (gpMainTitle) gpMainTitle.textContent = 'Gear Pack Checklist';
+        itemChecks.forEach(el => el.style.display = 'flex');
+        utilTagSegments.forEach(el => el.style.display = 'none');
+      } else if (mode === 'util') {
+        if (gpMainTitle) gpMainTitle.textContent = 'Gear Utilization & Dead-Weight Tagger';
+        itemChecks.forEach(el => el.style.display = 'none');
+        utilTagSegments.forEach(el => el.style.display = 'flex');
+      } else if (mode === 'shakedown') {
+        if (gpMainTitle) gpMainTitle.textContent = 'Post-Trip Ultralight Shakedown Report';
+        itemChecks.forEach(el => el.style.display = 'none');
+        utilTagSegments.forEach(el => el.style.display = 'flex');
+      }
+    }
+
+    if (btnModePack && btnModeUtil && btnModeShakedown) {
+      btnModePack.addEventListener('click', () => setGearPackMode('pack'));
+      btnModeUtil.addEventListener('click', () => setGearPackMode('util'));
+      btnModeShakedown.addEventListener('click', () => setGearPackMode('shakedown'));
+    }
+
+    // Weather Briefing Fold Toggle
+    const gpWxToggle = document.getElementById('gp-wx-toggle');
+    const gpWxDetails = document.getElementById('gp-wx-details');
+    const gpWxFoldArrow = document.getElementById('gp-wx-fold-arrow');
+    let isGpWxCollapsed = false;
+
+    if (gpWxToggle && gpWxDetails && gpWxFoldArrow) {
+      gpWxToggle.addEventListener('click', () => {
+        isGpWxCollapsed = !isGpWxCollapsed;
+        gpWxDetails.style.display = isGpWxCollapsed ? 'none' : 'flex';
+        gpWxFoldArrow.textContent = isGpWxCollapsed ? '▼' : '▲';
+      });
+    }
+
+    // Auto-Pack Button
+    const btnAutoPackNow = document.getElementById('btn-auto-pack-now');
+    if (btnAutoPackNow) {
+      btnAutoPackNow.addEventListener('click', () => {
+        btnAutoPackNow.innerHTML = '✓ All Mandatory Gear Auto-Packed';
+        btnAutoPackNow.style.background = 'var(--success)';
+        btnAutoPackNow.style.color = '#000';
+        document.querySelectorAll('.gp-cat-accordion .item-check').forEach(chk => chk.classList.add('checked'));
+      });
+    }
+
+    // Weight Optimizer Review Swaps
+    const btnReviewSwaps = document.getElementById('btn-review-swaps');
+    if (btnReviewSwaps) {
+      btnReviewSwaps.addEventListener('click', () => {
+        alert('Weight Optimizer Matrix:\n\n1. Replace Rain Shell (185g) with Ultralight Windshirt (55g) -> Saves 130g\n2. Replace Titanium Cook Pot (104g) with 550ml DCF Mug (45g) -> Saves 59g\n\nTotal Savings: -210g without compromising thermal safety.');
+      });
+    }
+
+    // Quick-Add Input & Filter
+    const gpQaInput = document.getElementById('gp-qa-input');
+    const gpQaClear = document.getElementById('gp-qa-clear');
+    const gpQaPill = document.getElementById('gp-qa-pill');
+
+    if (gpQaInput) {
+      gpQaInput.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        if (gpQaClear) gpQaClear.style.display = query ? 'inline-block' : 'none';
+
+        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => {
+          const text = row.textContent.toLowerCase();
+          row.style.display = (query === '' || text.includes(query)) ? 'flex' : 'none';
+        });
+      });
+    }
+
+    if (gpQaClear && gpQaInput) {
+      gpQaClear.addEventListener('click', () => {
+        gpQaInput.value = '';
+        gpQaClear.style.display = 'none';
+        document.querySelectorAll('.gp-cat-accordion .item-row').forEach(row => row.style.display = 'flex');
+      });
+    }
+
+    // Category Filter Tabs
+    const catTabs = document.querySelectorAll('#gp-cat-tabs .cat-tab');
+    catTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        catTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const cat = tab.getAttribute('data-cat');
+
+        document.querySelectorAll('.gp-cat-accordion .gp-cat-block').forEach(block => {
+          if (cat === 'all') {
+            block.style.display = 'block';
+          } else {
+            const hText = block.querySelector('.gp-cat-header').textContent.toLowerCase();
+            block.style.display = hText.includes(cat) ? 'block' : 'none';
+          }
+        });
+      });
+    });
+
+    const gpItemRows = document.querySelectorAll('.gp-cat-accordion .item-row');
+    const hudDeadWt = document.getElementById('hud-dead-wt');
+    const hudNextBpw = document.getElementById('hud-next-bpw');
+
+    function recalcGpDeadWeight() {
+      let deadG = 0;
+      let safetyG = 0;
+      gpItemRows.forEach(row => {
+        const wt = parseInt(row.getAttribute('data-weight'), 10) || 0;
+        const type = row.getAttribute('data-type');
+        if (type === 'worn') return; // Worn gear excluded from dry BPW
+
+        const deadBtn = row.querySelector('.util-tag-btn.dead');
+        const safetyBtn = row.querySelector('.util-tag-btn.safety');
+
+        if (deadBtn && deadBtn.classList.contains('active')) {
+          deadG += wt;
+        } else if (safetyBtn && safetyBtn.classList.contains('active')) {
+          safetyG += wt;
+        }
+      });
+
+      const bpwGrams = 4350;
+      const pct = ((deadG / bpwGrams) * 100).toFixed(1);
+      const nextKg = ((bpwGrams - deadG) / 1000).toFixed(2);
+
+      if (hudDeadWt) hudDeadWt.textContent = `${deadG} g (${pct}%)`;
+      if (hudNextBpw) hudNextBpw.textContent = `${nextKg} kg`;
+
+      // Also update Step 5 summary if present
+      const shakedownDead = document.getElementById('shakedown-dead-wt');
+      const shakedownBpw = document.getElementById('shakedown-next-bpw');
+      if (shakedownDead) shakedownDead.textContent = `${deadG} g`;
+      if (shakedownBpw) shakedownBpw.textContent = `${nextKg} kg`;
+    }
+
+    gpItemRows.forEach(row => {
+      const tagBtns = row.querySelectorAll('.util-tag-btn');
+      tagBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tagBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          const wtTag = row.querySelector('.item-weight-tag');
+          const wt = row.getAttribute('data-weight');
+          if (btn.classList.contains('dead')) {
+            if (wtTag) { wtTag.textContent = `${wt} g (Dead Wt)`; wtTag.style.color = '#f87171'; }
+          } else if (btn.classList.contains('safety')) {
+            if (wtTag) { wtTag.textContent = `${wt} g (Safety)`; wtTag.style.color = 'var(--purple)'; }
+          } else {
+            if (wtTag) { wtTag.textContent = `${wt} g`; wtTag.style.color = 'var(--text-primary)'; }
+          }
+
+          recalcGpDeadWeight();
+        });
+      });
     });
 
     // ─── STEP 3: WATER WAYPOINT MODAL & FETCH ───

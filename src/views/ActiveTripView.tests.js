@@ -779,6 +779,86 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'score widget flash respects prefers-reduced-motion');
 });
 
+// ─── Group 4-D: hero wx-main demo / API-key badge strategy ────────────
+// User request: when the weather plugin is enabled but its OpenWeather key
+// is missing, the telemetry capsule's wx-main must show the canonical
+// plugin-demo-badge (same strategy as the Gear Pack / Forecast cards) —
+// clickable straight into the API-key configuration.
+tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the weather key is missing', function () {
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/id="at-hero-wx-demo"/.test(mjsSrc),
+    'hero template carries the wx-demo badge container');
+  tester.assert(/function atWeatherDemoBadge/.test(mjsSrc)
+    && /PluginKeyAvailability/.test(mjsSrc) && /computeStatus\('weather'\)/.test(mjsSrc)
+    && /globalOpenWeatherApiKeyConfig/.test(mjsSrc)
+    && /DemoDataDialog\.openApiKeyConfig\(\\'openweather\\'\)/.test(mjsSrc),
+    'atWeatherDemoBadge detects the missing key via the canonical PKA seam and deep-links to the API-key config');
+  tester.assert(/\.ha-wx \.wx-demo \{[\s\S]*?margin-top: 4px;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'wx-demo badge row gets its own top spacing');
+
+  function buildCanvas() {
+    const writesByBinding = {};
+    const bySel = {};
+    function stub(sel) {
+      if (!bySel[sel]) {
+        bySel[sel] = {
+          _sel: sel,
+          set textContent(v) { writesByBinding[sel] = v; },
+          get textContent() { return writesByBinding[sel] || ''; },
+          innerHTML: '', value: '', disabled: false,
+          style: { display: '' },
+          classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+          addEventListener: function () {},
+          querySelectorAll: function () { return []; },
+        };
+      }
+      return bySel[sel];
+    }
+    const canvas = {
+      querySelector: stub,
+      querySelectorAll: function () { return []; },
+    };
+    return { canvas: canvas, bySel: bySel };
+  }
+
+  // 1) Key missing (plugin ON) → gold Demo data badge + key-config deep-link.
+  const w1 = makeDefaultSandboxWindow();
+  w1.PluginKeyAvailability = {
+    computeStatus: function () { return { available: false, demo: true, keyName: 'openweather' }; },
+  };
+  w1.globalOpenWeatherApiKeyConfig = function () {};
+  const s1 = runOrchestratorInSandbox(w1);
+  const c1 = buildCanvas();
+  s1.window.atHydrateHeroWeather(c1.canvas, { origin: 'Sierra', intensity: 'mod' });
+  const demoHtml1 = c1.bySel['#at-hero-wx-demo'] ? c1.bySel['#at-hero-wx-demo'].innerHTML : '';
+  tester.assert(demoHtml1.indexOf('plugin-demo-badge') !== -1 && demoHtml1.indexOf('Demo data') !== -1,
+    'key missing → wx-main shows the canonical Demo data badge (got "' + demoHtml1 + '")');
+  tester.assert(demoHtml1.indexOf('globalOpenWeatherApiKeyConfig') !== -1,
+    'badge click deep-links to the API-key configuration');
+  tester.assert(demoHtml1.indexOf('role="status"') !== -1 && /title=/.test(demoHtml1),
+    'badge is announced as status and carries an explanatory tooltip');
+
+  // 2) Key configured → no badge.
+  const w2 = makeDefaultSandboxWindow();
+  w2.PluginKeyAvailability = {
+    computeStatus: function () { return { available: true, demo: false, keyName: 'openweather' }; },
+  };
+  const s2 = runOrchestratorInSandbox(w2);
+  const c2 = buildCanvas();
+  s2.window.atHydrateHeroWeather(c2.canvas, { origin: 'Sierra', intensity: 'mod' });
+  tester.assertEq(c2.bySel['#at-hero-wx-demo'] ? c2.bySel['#at-hero-wx-demo'].innerHTML : '', '',
+    'key configured → no demo badge');
+
+  // 3) Plugin OFF → the whole weather block hides; badge stays empty too.
+  const w3 = makeDefaultSandboxWindow();
+  w3.localStorage.setItem('plugin_weather', 'false');
+  const s3 = runOrchestratorInSandbox(w3);
+  const c3 = buildCanvas();
+  s3.window.atHydrateHeroWeather(c3.canvas, { origin: 'Sierra', intensity: 'mod' });
+  tester.assertEq(c3.bySel['#at-hero-wx-demo'] ? c3.bySel['#at-hero-wx-demo'].innerHTML : '', '',
+    'plugin off → no demo badge (block is hidden entirely)');
+});
+
 // ─── Group 4-B: hero stat badges hydrated from draft (distance/duration) ────
 
 tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat badges', function () {
