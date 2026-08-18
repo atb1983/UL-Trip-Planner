@@ -114,6 +114,7 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    DemoDataDialog: opts.demoDataDialog,
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
     globalCloseTopmostModal: opts.globalCloseTopmostModal,
@@ -180,14 +181,14 @@ async function runTests() {
     t.assert(bd.indexOf('</span><span class="sv">-') === -1, 'no run-on label/value pairs');
   });
 
-  await tester.group('demo/API-key strategy: Demo data badge tap opens friendly dialog', (t) => {
+  await tester.group('demo/API-key strategy: Demo data badge tap opens the shared demo dialog', (t) => {
     const modalCalls = [];
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
       pluginKeyAvailability: { computeStatus: function () { return { available: false }; } },
-      globalShowSharedModal: function (opts) {
-        modalCalls.push(opts);
-        return { querySelector: function () { return { addEventListener: function () {} }; } };
+      demoDataDialog: {
+        open: function (opts) { modalCalls.push(opts); },
+        openApiKeyConfig: function () {}
       }
     });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
@@ -207,8 +208,12 @@ async function runTests() {
     t.assert(modalCalls.length === 0, 'dialog does NOT auto-open on mount');
     badgeNode._listeners.click({ stopPropagation: function () {} });
     t.assert(modalCalls.length === 1, 'tapping the badge opens the friendly dialog');
-    t.assert(modalCalls.length && modalCalls[0].id === 'smc-score-demo',
-      'dialog uses the stable smc-score-demo id');
+    t.assert(modalCalls.length && modalCalls[0].providerKey === 'openweather',
+      'dialog deep-links to the OpenWeather key config');
+    t.assert(modalCalls.length && modalCalls[0].titleKey === 'widget.score.demo.dialog.title',
+      'dialog reuses the score-specific copy keys');
+    t.assert(modalCalls.length && modalCalls[0].icon === '🎯',
+      'dialog keeps the score icon');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') !== -1,
       'advice steers the user to add an API key');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',

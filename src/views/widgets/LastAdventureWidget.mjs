@@ -181,7 +181,7 @@
 
     slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
 
-    var name = trip.activity || trip.name || trip.locationName || 'Past trip';
+    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Past trip';
     var location = trip.locationName || '';
     var when = formatWhen(trip.completedAt || trip.endTs || trip.startTs || trip.date || trip.timestamp);
     var km = (typeof trip.distance === 'number') ? trip.distance : (typeof trip.km === 'number' ? trip.km : (typeof trip.distanceKm === 'number' ? trip.distanceKm : null));

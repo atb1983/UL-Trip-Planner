@@ -1,0 +1,138 @@
+/**
+ * TripHistoryWidget.tests.js — trip timeline widget behavior.
+ *
+ * Covers:
+ *  - populated render lists trips and wires each .thw-item to the shared
+ *    trip-detail right panel (window._sharedPanel.openTripDetail)
+ *  - the "View all trips →" footer button is gone (per TODO: clicking a
+ *    trip should open its details directly)
+ *  - keyboard activation (Enter / Space) on a trip row
+ */
+'use strict';
+const assert = require('assert');
+const vm = require('vm');
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+function loadModule(window, code) {
+  const sandbox = { window, console, setTimeout, clearTimeout };
+  vm.createContext(sandbox);
+  vm.runInContext(stripEsm(code), sandbox, { filename: 'TripHistoryWidget.mjs' });
+  return sandbox;
+}
+
+function buildSandbox() {
+  const opened = [];
+  const sandboxWindow = {
+    BaseWidget: {
+      header: () => '<div class="w-head"></div>',
+      container: (body, cls, opts) => {
+        const attrs = (opts && opts.onclick) ? ' onclick="' + opts.onclick + '"' : '';
+        return '<div class="widget ' + (cls || '') + '"' + attrs + '>' + body + '</div>';
+      },
+    },
+    _sharedPanel: {
+      openTripDetail: (trip) => { opened.push(trip); return { querySelector: () => null }; },
+    },
+    localStorage: {
+      _data: {},
+      getItem(k) { return this._data[k] || null; },
+      setItem(k, v) { this._data[k] = String(v); },
+    },
+    navigator: { language: 'en' },
+    i18nDict: {},
+    addEventListener() {},
+    opened,
+  };
+  return sandboxWindow;
+}
+
+const MODULE = require('fs').readFileSync(require('path').join(__dirname, 'TripHistoryWidget.mjs'), 'utf8');
+
+function mkSlot() {
+  const el = {
+    innerHTML: '',
+    _listeners: {},
+    _itemEls: [],
+    _itemsScanned: false,
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    querySelectorAll(sel) {
+      if (sel === '.thw-item') {
+        if (!this._itemsScanned) {
+          this._itemsScanned = true;
+          const re = /class="thw-item"/g;
+          let m;
+          while ((m = re.exec(this.innerHTML)) !== null) {
+            this._itemEls.push({
+              _idx: this._itemEls.length,
+              setAttribute() {},
+              addEventListener(type, fn) {
+                if (type === 'click') this._click = fn;
+                if (type === 'keydown') this._keydown = fn;
+              },
+            });
+          }
+        }
+        return this._itemEls;
+      }
+      return [];
+    },
+    querySelector() { return null; },
+  };
+  return el;
+}
+
+// ─── populated render: items wired + footer removed ───────────────────
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  const trips = [
+    { name: 'Alpine Traverse', activity: 'hike', locationName: 'Alpine Traverse', distance: 12, elevation: 900, completedAt: Date.now() - 86400000 },
+    { name: 'Coastal Run', activity: 'run', locationName: 'Coastal Run', distance: 8, completedAt: Date.now() - 5 * 86400000 },
+  ];
+  s.window.mountTripHistoryWidget(slot, { items: trips });
+  assert.ok(slot.innerHTML.includes('Alpine Traverse'), 'renders trip name');
+  assert.ok(slot.innerHTML.includes('Coastal Run'), 'renders second trip');
+  assert.ok(!slot.innerHTML.includes('View full trip history'), 'footer button removed');
+  assert.ok(!slot.innerHTML.includes('tripHistory.viewAll'), 'footer i18n hook removed');
+
+  // per-item click opens the shared trip-detail panel with the right trip
+  const items = slot.querySelectorAll('.thw-item');
+  assert.strictEqual(items.length, 2, 'two clickable rows');
+  items[1]._click({ stopPropagation() {} });
+  assert.strictEqual(w.opened.length, 1, 'click opens trip detail');
+  assert.strictEqual(w.opened[0].name, 'Coastal Run', 'opens the clicked trip');
+
+  // keyboard activation
+  const ev = { key: 'Enter', preventDefault() {} };
+  items[0]._keydown(ev);
+  assert.strictEqual(w.opened.length, 2, 'Enter activates row');
+  assert.strictEqual(w.opened[1].name, 'Alpine Traverse', 'keyboard opens the focused trip');
+}
+
+// ─── empty state unchanged ────────────────────────────────────────────
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, { items: [] });
+  assert.ok(slot.innerHTML.includes('trip-history-empty-cta'), 'empty state keeps CTA');
+}
+
+// ─── more-than-4 indicator remains ────────────────────────────────────
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  const trips = [];
+  for (let i = 0; i < 6; i++) trips.push({ name: 'Trip ' + i, activity: 'hike', distance: 3, completedAt: Date.now() - i * 86400000 });
+  s.window.mountTripHistoryWidget(slot, { items: trips });
+  assert.ok(slot.innerHTML.includes('+2 more'), 'overflow indicator stays');
+}
+
+console.log('TripHistoryWidget.tests.js — 6 passed, 0 failed');

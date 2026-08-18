@@ -1516,6 +1516,11 @@
         window.HeroRing; MUST load BEFORE the views that interpolate
         HeroRing.html() at module-eval time. */
    <?!= include('src/components/HeroRing.mjs'); ?>
+   /* Shared demo-data dialog (DemoDataDialog.mjs) — the visual "Demo data"
+        explainer + API-key deep link used by ScoreWidget and the other
+        demo-aware widgets. Exposes window.DemoDataDialog; MUST load before
+        any widget that routes its "Add API key" action through it. */
+   <?!= include('src/components/DemoDataDialog.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

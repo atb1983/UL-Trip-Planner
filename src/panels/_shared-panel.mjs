@@ -1084,7 +1084,10 @@
   /** Build the shared trip-detail HTML. Returns '' when trip is missing. */
   function buildTripDetailHtml(trip) {
     if (!trip || typeof trip !== 'object') return '';
-    var name = trip.name || trip.activity || trip.locationName || 'Trip';
+    // Real trip name first: archived entries carry it as `title` (set from
+    // the origin / journal tripName in atArchiveCompletedTrip), while the
+    // Activity row below still shows the activity separately.
+    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
     var dateLabel = _tripDetailDateLabel(trip);
     var location = trip.locationName || trip.location || trip.region || '';
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
@@ -1207,7 +1210,7 @@
   /** Build a short shareable text summary of the trip. */
   function _tripDetailShareText(trip) {
     var bits = [];
-    var name = trip.name || trip.activity || trip.locationName || 'Trip';
+    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
     bits.push(name);
     var dateLabel = _tripDetailDateLabel(trip);
     if (dateLabel) bits.push(dateLabel);
@@ -1226,7 +1229,7 @@
     var text = _tripDetailShareText(trip);
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        navigator.share({ title: (trip.name || 'Trip'), text: text }).catch(function () {});
+        navigator.share({ title: (trip.name || trip.title || 'Trip'), text: text }).catch(function () {});
         return;
       } catch (_) { /* fall through to copy */ }
     }
@@ -1258,7 +1261,7 @@
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
     var overlay = inspector.openSubPanel('trip-detail', {
-      title: trip.name || trip.activity || trip.locationName || 'Trip',
+      title: trip.name || trip.title || trip.activity || trip.locationName || 'Trip',
       icon: '📚',
       props: { html: html, trip: trip }
     });
