@@ -699,6 +699,82 @@
     color: var(--text-secondary, #94a3b8);
   }
 
+  /* AT-20: Trip Preparation full inspector widget */
+  .at-insp-trip-prep-progress {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .at-insp-trip-prep-bar {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--shell-chroma, #06b6d4), var(--accent, #22d3ee));
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+
+  .at-insp-trip-prep-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .at-insp-trip-prep-task {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .at-insp-trip-prep-task.done {
+    background: rgba(34, 197, 94, 0.08);
+    border-color: rgba(34, 197, 94, 0.18);
+  }
+
+  .at-insp-trip-prep-task .tp-check {
+    flex-shrink: 0;
+    width: 18px;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .at-insp-trip-prep-task .tp-icon {
+    flex-shrink: 0;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .at-insp-trip-prep-task .tp-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .at-insp-trip-prep-task .tp-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .at-insp-trip-prep-task.done .tp-title {
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .at-insp-trip-prep-task .tp-detail {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 2px;
+  }
+
   /* AT-20: Hydration inspector detail */
   .at-insp-hydro-hero {
     margin-bottom: 12px;
@@ -4867,14 +4943,25 @@
     margin: 0;
     text-align: left;
   }
-  /* User request: the trip-state capsule sits next to the canvas title.
-     The group takes the flexible slot; the badge follows the title text. */
+  /* User request: the trip-state capsule sits in the canvas head, pushed
+     all the way to the RIGHT edge. The title group keeps the flexible
+     slot (title left-aligned) and the badge is the head's last flex
+     child with margin-left: auto — far right, vertically centered. */
   .at-canvas-title-group {
     display: flex;
     align-items: center;
     gap: 8px;
     flex: 1;
     min-width: 0;
+  }
+  .at-canvas-head > .ha-state-badge {
+    margin-left: auto;
+    /* User request: the badge's right edge lines up with the hero's right
+       edge below — the hero is inset margin-right: 18px while the canvas
+       head only carries 4px of right padding, so 14px of margin closes
+       the gap (18 − 4). */
+    margin-right: 14px;
+    flex-shrink: 0;
   }
   /* ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
      Same muted treatment as the Trip Designer's td-qa-btn-back so the head

@@ -522,23 +522,27 @@ async function runTests() {
 
     var mounts = [];
     wr.register('Forecast', { mount: function (slot) { mounts.push('Forecast'); } });
-    wr.register('GearPack', { mount: function (slot) { mounts.push('GearPack'); } });
+    // GearCloset (NOT GearPack): the canonical catalogue still gates the
+    // closet on the gearManager plugin — GearPack itself carries no
+    // pluginId (it must mount in the AT focus grid on the gear step for
+    // every user).
+    wr.register('GearCloset', { mount: function (slot) { mounts.push('GearCloset'); } });
     wr.registerMeta('Forecast', { label: 'Weather Window', pluginId: 'weather' });
-    wr.registerMeta('GearPack', { label: 'Gear Pack', pluginId: 'gearManager' });
-    wr.setProfile('at-active', ['Forecast', 'GearPack']);
+    wr.registerMeta('GearCloset', { label: 'Gear Closet', pluginId: 'gearManager' });
+    wr.setProfile('at-active', ['Forecast', 'GearCloset']);
 
     // mountSlots: disabled-plugin widget is skipped + cleared.
     var slotFc = buildMockContainer('s1');
     slotFc._dataWidget = 'Forecast';
     slotFc.innerHTML = '<div class="fc-demo-widget">demo</div>'; // stale demo content
     var slotGp = buildMockContainer('s2');
-    slotGp._dataWidget = 'GearPack';
+    slotGp._dataWidget = 'GearCloset';
     var parent = buildMockParent([slotFc, slotGp]);
 
     var res = wr.mountSlots(parent, { locale: 'en' });
-    t.assert(mounts.length === 1 && mounts[0] === 'GearPack',
+    t.assert(mounts.length === 1 && mounts[0] === 'GearCloset',
       'Forecast never mounts when the weather plugin is disabled');
-    t.assert(res.mounted.length === 1 && res.mounted[0] === 'GearPack', 'mounted reports GearPack only');
+    t.assert(res.mounted.length === 1 && res.mounted[0] === 'GearCloset', 'mounted reports GearCloset only');
     t.assert(res.skipped.length === 1 && res.skipped[0] === 'Forecast', 'skipped reports Forecast');
     t.assert(slotFc.innerHTML === '', 'disabled-plugin slot cleared (no stale demo content)');
 
@@ -546,10 +550,10 @@ async function runTests() {
     mounts.length = 0;
     var parent2 = buildMockParent([
       { _dataWidget: 'Forecast', innerHTML: '<div>old</div>', _innerHTML: '<div>old</div>', getAttribute: function (a) { return a === 'data-widget' ? 'Forecast' : null; }, setAttribute: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, _children: [], children: [] },
-      { _dataWidget: 'GearPack', innerHTML: '', _innerHTML: '', getAttribute: function (a) { return a === 'data-widget' ? 'GearPack' : null; }, setAttribute: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, _children: [], children: [] },
+      { _dataWidget: 'GearCloset', innerHTML: '', _innerHTML: '', getAttribute: function (a) { return a === 'data-widget' ? 'GearCloset' : null; }, setAttribute: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, _children: [], children: [] },
     ]);
     var res2 = wr.mountProfile(parent2, 'at-active');
-    t.assert(mounts.length === 1 && mounts[0] === 'GearPack', 'mountProfile: Forecast skipped, GearPack mounts');
+    t.assert(mounts.length === 1 && mounts[0] === 'GearCloset', 'mountProfile: Forecast skipped, GearCloset mounts');
     t.assert(res2.skipped.indexOf('Forecast') !== -1, 'mountProfile: skipped reports Forecast');
     t.assert(parent2._children[0].innerHTML === '', 'mountProfile: disabled-plugin slot cleared');
   });
@@ -571,18 +575,20 @@ async function runTests() {
 
     var mounts = [];
     wr.register('Forecast', { mount: function () { mounts.push('Forecast'); } });
-    wr.register('GearPack', { mount: function () { mounts.push('GearPack'); } });
+    // GearCloset (NOT GearPack) — see the gate test above; GearPack's
+    // canonical meta has no pluginId, the closet stays gate-able.
+    wr.register('GearCloset', { mount: function () { mounts.push('GearCloset'); } });
     wr.registerMeta('Forecast', { label: 'Weather Window', pluginId: 'weather' });
-    wr.registerMeta('GearPack', { label: 'Gear Pack', pluginId: 'gearManager' });
+    wr.registerMeta('GearCloset', { label: 'Gear Closet', pluginId: 'gearManager' });
 
     var slotFc = buildMockContainer('s1');
     slotFc._dataWidget = 'Forecast';
     var slotGp = buildMockContainer('s2');
-    slotGp._dataWidget = 'GearPack';
+    slotGp._dataWidget = 'GearCloset';
     var parent = buildMockParent([slotFc, slotGp]);
 
     var res = wr.mountSlots(parent);
-    t.assert(mounts.length === 1 && mounts[0] === 'GearPack',
+    t.assert(mounts.length === 1 && mounts[0] === 'GearCloset',
       'plugin_weather === "false" blocks Forecast via the storage fallback');
     t.assert(res.skipped.indexOf('Forecast') !== -1, 'skipped reports Forecast');
 

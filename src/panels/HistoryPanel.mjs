@@ -376,14 +376,20 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--success">' + stats.hours + '</span> hrs</span>'
     + '</div>'
     + '</div>'
-    + '\n'
-    // Single-Row Controls Toolbar (Search + Overflow menu + View toggle)
+    + '\n';
+    // Single-Row Controls Toolbar (Search + visible Grid/Table toggle + Sort/Group overflow)
+    var viewMode = 'grid';
+    try { viewMode = _tdsGet('td_hist_view', 'grid'); } catch (_) {}
+    var viewToggleHtml = (S && typeof S.buildViewToggle === 'function')
+      ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode)
+      : '';
     html += '<div class="hist-toolbar">'
     +   '<div class="hist-search-wrap">'
     +     '<span class="hist-search-icon">🔍</span>'
     +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
     +   '</div>'
-    +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+    +   (viewToggleHtml ? '<div class="hist-view-toggle-slot">' + viewToggleHtml + '</div>' : '')
+    +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
                 '<div class="panel-overflow-row">' +
@@ -393,12 +399,6 @@ function _historyPanelBuildBodyHtml(props, trips) {
                 '<div class="panel-overflow-row">' +
                   '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>' +
                   '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
-                '</div>' +
-              '</div>' +
-              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>' +
-                '<div class="panel-overflow-row">' +
-                  '<button class="panel-overflow-chk" id="hist-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>' +
-                  '<button class="panel-overflow-chk" id="hist-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>' +
                 '</div>' +
               '</div>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
@@ -424,7 +424,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   // 3D Grid View Container
   var groupByOn = false;
   try { groupByOn = _tdsGet('td_hist_group', 'year') === 'year'; } catch (_) {}
-  html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container">';
+   html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container" style="display:' + (viewMode === 'grid' ? '' : 'none') + ';">';
   var byYear = {};
   for (var j = 0; j < trips.length; j++) {
     var rf = _historyPanelTripFields(trips[j], j);
@@ -492,7 +492,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       + label + ' ' + _historyPanelSortIndicator(col, tSort.col, tSort.dir)
       + '</button></th>';
   }
-  html += '<div id="hist-view-table-container" class="hist-table-wrap" style="display:none;">'
+   html += '<div id="hist-view-table-container" style="display:' + (viewMode === 'table' ? '' : 'none') + ';" class="hist-table-wrap">'
     + '<table class="hist-table">'
     + '<thead>'
     + '<tr>'
@@ -588,6 +588,16 @@ function historyPanelMount(slotEl, props) {
   // Wire overflow menu (⋯)
   _wireOverflowMenu(slotEl);
 
+  // Wire visible Grid/Table view toggle (matches mockup toolbar control)
+  if (S && typeof S.wireViewToggle === 'function') {
+    S.wireViewToggle(slotEl, function (view) {
+      try { _tdsSet('td_hist_view', view); } catch (_) {}
+      if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
+        historyPanelMount(slotEl, {});
+      }
+    });
+  }
+
   // Wire sortable table headers
   _wireTableSort(slotEl);
 
@@ -665,11 +675,9 @@ function _wireOverflowMenu(slotEl) {
 
   var sortOrder = 'newest';
   var groupBy = 'year';
-  var viewMode = 'grid';
   try {
     sortOrder = _tdsGet('td_hist_sort', 'newest');
     groupBy = _tdsGet('td_hist_group', 'year');
-    viewMode = _tdsGet('td_hist_view', 'grid');
   } catch (_) {}
 
   btn.addEventListener('click', function (e) {
@@ -736,40 +744,6 @@ function _wireOverflowMenu(slotEl) {
       }
     });
   }
-
-  var viewBtns = [];
-  var viewCands = slotEl.querySelectorAll('[id^="hist-view-"]');
-  for (var vc = 0; vc < viewCands.length; vc++) {
-    var vcId = viewCands[vc].getAttribute ? (viewCands[vc].getAttribute('id') || viewCands[vc].id) : viewCands[vc].id;
-    if (vcId === 'hist-view-grid' || vcId === 'hist-view-table') viewBtns.push(viewCands[vc]);
-  }
-  var applyView = function (view) {
-    var grid = slotEl.querySelector('#hist-view-grid-container');
-    var table = slotEl.querySelector('#hist-view-table-container');
-    if (grid) grid.style.display = view === 'grid' ? '' : 'none';
-    if (table) table.style.display = view === 'table' ? '' : 'none';
-    for (var v = 0; v < viewBtns.length; v++) {
-      var vbId = viewBtns[v].getAttribute ? (viewBtns[v].getAttribute('id') || viewBtns[v].id) : viewBtns[v].id;
-      var isActive = vbId === 'hist-view-' + view;
-      viewBtns[v].setAttribute('aria-checked', isActive ? 'true' : 'false');
-      if (isActive) viewBtns[v].classList.add('active');
-      else viewBtns[v].classList.remove('active');
-    }
-  };
-  for (var vi = 0; vi < viewBtns.length; vi++) {
-    (function (vb) {
-      vb.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var vbId = vb.getAttribute ? (vb.getAttribute('id') || vb.id) : vb.id;
-        var view = String(vbId || '').replace('hist-view-', '');
-        _tdsSet('td_hist_view', view);
-        applyView(view);
-        popover.setAttribute('hidden', '');
-        btn.setAttribute('aria-expanded', 'false');
-      });
-    })(viewBtns[vi]);
-  }
-  applyView(viewMode);
 }
 
 function historyPanelUnmount() { /* no-op */ }

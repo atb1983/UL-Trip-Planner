@@ -1116,12 +1116,15 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ← Trip Designer breadcrumb badge');
   // User request: the trip-state capsule (Planning & Prep / Live on Trail)
-  // sits next to the canvas title — same canvas-head row, not the hero
-  // title stack — and the hero no longer carries the meta sub-note.
+  // lives in the canvas head — not the hero title stack — pushed all the
+  // way to the RIGHT: the title group closes before the badge, making the
+  // badge the head's LAST flex child (so the CSS margin-left: auto shoves
+  // it to the right edge). The hero no longer carries the meta sub-note.
   const titleIdx = ct.indexOf('at-canvas-title');
   const badgeIdx = ct.indexOf('at-hero-state-badge');
-  tester.assert(titleIdx !== -1 && badgeIdx !== -1 && badgeIdx > titleIdx,
-    'state badge renders after the canvas title in the canvas head');
+  const groupCloseIdx = ct.indexOf('</div>', titleIdx);
+  tester.assert(titleIdx !== -1 && badgeIdx !== -1 && badgeIdx > groupCloseIdx,
+    'state badge sits AFTER the title group, as the last canvas-head child (far right)');
   tester.assert(!ct.includes('at-hero-meta'), 'hero meta sub-note removed');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
@@ -1335,6 +1338,146 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
     'at-pre-deploy profile includes Hydration (mounts on the conditions step)');
 });
 
+tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
+  // The layout tests (chip click) prove atApplyStepWidgetLayout re-parents
+  // slot-gearpack-at into #ov-focus-grid — but they mock WidgetRegistry, so
+  // the MOUNT side is never exercised. This group runs the REAL registry
+  // (load + stripEsm like the other modules) with a faithful GearPack mount
+  // stub (the real GearPackWidget.mjs attaches window.mountGearPackWidget,
+  // which _resolveMount uses as its convention fallback) and asserts the
+  // full user flow: gear step → slot in Focus → widget content mounted.
+  const fs = require('fs');
+  const vm = require('vm');
+
+  // ── Plugin-gate regression (user request) ───────────────────────────
+  // The gear pack used to be skipped in the AT focus grid when the
+  // pro-tier gearManager plugin was off for the session (basic tier or
+  // plugin_gearManager=false): the registry's _pluginUnavailable gate
+  // cleared the slot before mount. But the gear step + right panel are
+  // ALWAYS reachable (the deployed rail renders them for every user), so
+  // the user landed on the gear step with an empty focus section while
+  // the side panel showed the same pack. The fix: GearPack's registry
+  // meta carries NO pluginId, so the gate never hides it. Assert the
+  // real registry mounts the canonical (no-pluginId) meta even with
+  // globalIsPluginEnabled returning false for gearManager, and that a
+  // widget WITH a pluginId (e.g. GearCloset) is still gated as before.
+  const sbGate = makeDefaultSandboxWindow();
+  sbGate.globalIsPluginEnabled = function (id) { return id !== 'gearManager'; };
+  sbGate.localStorage.setItem('plugin_gearManager', 'false');
+  const sbGateRun = runOrchestratorInSandbox(sbGate);
+  const regSrcGate = fs.readFileSync(__dirname + '/widgets/WidgetRegistry.mjs', 'utf8');
+  vm.runInContext(regSrcGate.replace(/^\s*export\s+/gm, ''), sbGateRun);
+  // Canonical meta: GearPack carries NO pluginId → the gate must not skip it.
+  sbGateRun.window.WidgetRegistry.registerMeta('GearPack', { label: 'Gear Pack' });
+  sbGateRun.window.WidgetRegistry.registerMeta('GearCloset', { label: 'Gear Closet', pluginId: 'gearManager' });
+  sbGateRun.window.WidgetRegistry.setProfile('at-pre-deploy', ['GearPack', 'GearCloset']);
+  const gateMk = mkEl('div', 'slot-gearpack-at');
+  gateMk._attrs['data-widget'] = 'GearPack';
+  const gateMk2 = mkEl('div', 'slot-gear-closet');
+  gateMk2._attrs['data-widget'] = 'GearCloset';
+  const gateCanvas = { querySelectorAll: function (sel) { return sel === '[data-widget]' ? [gateMk, gateMk2] : []; }, querySelector: function () { return null; } };
+  const gateMounts = [];
+  sbGateRun.window.mountGearPackWidget = function (slot) { gateMounts.push(slot); };
+  sbGateRun.window.mountGearClosetWidget = function () { gateMounts.push('closet'); };
+  const gateRes = sbGateRun.window.WidgetRegistry.mountProfile(gateCanvas, 'at-pre-deploy', { showConfirm: true });
+  tester.assert(gateMounts.length === 1 && gateMounts[0] === gateMk,
+    'GearPack still mounts with gearManager gated off (focus grid is never empty on the gear step)');
+  tester.assert(gateRes.skipped.indexOf('GearPack') === -1 && gateRes.skipped.indexOf('GearCloset') !== -1,
+    'GearPack is not skipped by the plugin gate (no pluginId); GearCloset stays gated (has pluginId)');
+
+  function mkEl(tag, id) {
+    const el = {
+      _id: id, _children: [], parentNode: null, style: {}, _inner: '', _attrs: { 'data-widget': null },
+      get id() { return this._id; },
+      getAttribute: function (n) { return this._attrs[n] != null ? this._attrs[n] : null; },
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      set innerHTML(v) { this._inner = String(v); },
+      get innerHTML() { return this._inner; },
+      appendChild: function (c) {
+        if (c.parentNode) {
+          const i = c.parentNode._children.indexOf(c);
+          if (i !== -1) c.parentNode._children.splice(i, 1);
+        }
+        c.parentNode = this;
+        this._children.push(c);
+        return c;
+      },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      addEventListener: function () {},
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    };
+    return el;
+  }
+  const focusGrid = mkEl('div', 'ov-focus-grid');
+  const secGrid = mkEl('div', 'ov-secondary-grid');
+  const slotById = {};
+  const SLOT_WIDGET_NAMES = {
+    'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'Hydration',
+    'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
+    'slot-score-at': 'Score', 'slot-today-at': 'Today', 'slot-pitch-at': 'Pitch',
+    'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
+    'slot-debrief-at': 'Debrief', 'slot-elevation-at': 'ElevationProfile',
+  };
+  Object.keys(SLOT_WIDGET_NAMES).forEach(function (id) {
+    const s = mkEl('div', id);
+    s._attrs['data-widget'] = SLOT_WIDGET_NAMES[id];
+    slotById[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    _children: [focusGrid, secGrid],
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      if (sel.indexOf('#') === 0 && slotById[sel.slice(1)]) return slotById[sel.slice(1)];
+      return null;
+    },
+    querySelectorAll: function (sel) {
+      if (sel === '[data-widget]') {
+        const out = [];
+        for (const k in slotById) out.push(slotById[k]);
+        return out;
+      }
+      return [];
+    },
+  };
+
+  const sbWindow = makeDefaultSandboxWindow();
+  const gearMountCalls = [];
+  sbWindow.mountGearPackWidget = function (slot, props) {
+    gearMountCalls.push({ id: slot && slot.id, props: props });
+    slot.innerHTML = '<div class="gear-pack-rendered"></div>';
+  };
+  const sb = runOrchestratorInSandbox(sbWindow);
+  // Load the REAL WidgetRegistry into the sandbox (strips ESM export like
+  // the other modules) — it sets window.WidgetRegistry itself.
+  const regSrc = fs.readFileSync(__dirname + '/widgets/WidgetRegistry.mjs', 'utf8');
+  vm.runInContext(regSrc.replace(/^\s*export\s+/gm, ''), sb);
+  tester.assert(typeof sb.window.WidgetRegistry === 'object' && typeof sb.window.WidgetRegistry.mountProfile === 'function',
+    'real WidgetRegistry loaded with mountProfile');
+
+  // Gear step: weather confirmed, gear NOT packed → canonical gear layout.
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'mod', crew: 'solo', durationDays: 2 }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  // Mirror the mount block: layout first, then the profile mount.
+  sb.window.atApplyStepWidgetLayout(canvas);
+  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
+    'gear step: GearPack slot sits in the Focus grid before mount');
+  sb.window.WidgetRegistry.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'Hydration']);
+  sb.window.WidgetRegistry.mountProfile(canvas, 'at-pre-deploy', { showConfirm: true, compact: true });
+  tester.assert(gearMountCalls.length === 1 && gearMountCalls[0].id === 'slot-gearpack-at'
+    && gearMountCalls[0].props.showConfirm === true,
+    'registry dispatches GearPack mount into slot-gearpack-at with AT props');
+  tester.assert(slotById['slot-gearpack-at'].innerHTML.indexOf('gear-pack-rendered') !== -1,
+    'GearPack content mounted inside the slot (focus grid shows the widget)');
+  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
+    'GearPack slot stays in the Focus grid after mounting');
+});
+
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const modeCalls = [];
@@ -1407,22 +1550,29 @@ tester.group('Group 16 — atComputeWeatherScore tier-3 heuristic fallback', fun
   tester.assert(s >= 0 && s <= 100, 'score always in 0..100');
 });
 
-tester.group('Group 17 — atComputeWeatherScore tier-2 live-service penalties', function () {
+tester.group('Group 17 — canonical trip score: live-service penalties (widget algorithm)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__tdWeatherService = {
     getWeatherData: function () { return { current: { temp: 25, wind: 40, rain: 30, uvi: 9 } }; },
   };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  // atComputeWeatherScore is the number seam over the canonical
+  // atComputeTripScore — same value the hero ring + Trip Score widget show.
   const s = sandbox.window.atComputeWeatherScore({ intensity: 'high', forecastSource: 'live' });
-  // 100 − wind(40−25)×1.2=18 → 82; − rain(30/5=6) → 76; feel 21 <25 (no heat
-  // penalty at high); − uvi(9≥8 → 10) → 66.
-  tester.assertEq(s, 66, 'severe live conditions score 66');
+  // Widget algorithm: wind (40−25)×1.2=18 → rain 30/5=6 → temp: feel 25,
+  // temp 25<35 (no heat penalty) → uvi 5 → intensity high +10 → 100−39=61.
+  tester.assertEq(s, 61, 'severe live conditions score 61 (widget algorithm)');
+  const info = sandbox.window.atComputeTripScore({ intensity: 'high', forecastSource: 'live' });
+  tester.assert(info && info.score === 61 && info.hasLiveWeather === true
+    && info.deductions.length === 3, 'canonical returns score + live deductions (wind/rain/uv; got ' + JSON.stringify(info && info.score) + ')');
   const calmWin = makeDefaultSandboxWindow();
   calmWin.__tdWeatherService = {
     getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
   };
   const calmSandbox = runOrchestratorInSandbox(calmWin);
-  tester.assertEq(calmSandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 100, 'calm live conditions score 100');
+  const calm = calmSandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assertEq(calm.score, 100, 'calm live conditions score 100');
+  tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
 tester.group('Group 17-B — overview sections use the canonical hide/show toggle', function () {
@@ -1563,18 +1713,20 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   tester.assert(kbEnterFired, 'Space key on head triggers click (keyboard accessible)');
 });
 
-tester.group('Group 18 — atComputeWeatherScore stays bounded + tier-1 WPS seam', function () {
+tester.group('Group 18 — canonical trip score stays bounded + ignores the old WPS global', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__tdWeatherService = { getWeatherData: function () { return { current: { temp: -5, wind: 60, rain: 90, uvi: 11 } }; } };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   const s = sandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' });
   tester.assert(s >= 0 && s <= 100, 'extreme weather still clamped to 0..100 (got ' + s + ')');
-  // Tier-1 WPS seam when available.
+  // The old WPS window seam is gone: the canonical consults ONLY the
+  // widget's algorithm, so a stray WeatherProcessingService global can
+  // never make the hero ring disagree with the Trip Score widget.
   const wpsWin = makeDefaultSandboxWindow();
   wpsWin.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; } };
   wpsWin.WeatherProcessingService = { calculateScore: function () { return { score: 88 }; } };
   const wpsSandbox = runOrchestratorInSandbox(wpsWin);
-  tester.assertEq(wpsSandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 88, 'WPS score used when service present');
+  tester.assertEq(wpsSandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 100, 'WPS global ignored — score follows the widget algorithm (100 for calm)');
 });
 
 // ─── Run + report ───────────────────────────────────────────────────────────
@@ -1905,6 +2057,53 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
   tester.assert(/Start the trip/.test(r3.btn._attrs['title'] || ''),
     'ready tooltip says Start the trip');
 });
+// ─── Group 24-C: atDeployWarningReasons — shared warning list ──────────
+// User request: the START TRIP confirm dialog must carry the reason of the
+// warning. The reasons come from ONE helper shared with the deploy button
+// tooltip, so the dialog and the ⚠️ tooltip can never drift apart.
+tester.group('Group 24-C — atDeployWarningReasons is the single warning source for START TRIP', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atDeployWarningReasons === 'function', 'atDeployWarningReasons exposed on window');
+
+  function run(confirmState, intensity) {
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
+    sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity || 'high', crew: 'solo', durationDays: 2 }));
+    sandbox.window.tdTripConfirmState = confirmState;
+    return sandbox.window.atDeployWarningReasons();
+  }
+
+  // Both unconfirmed + a high advisory (intensity high → internal heuristic)
+  // → weather + gear + the advisory count = 3 reasons.
+  var r0 = run({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  tester.assertEq(r0.length, 3, 'both unconfirmed + advisory → 3 warning reasons');
+  tester.assert(r0[0] === 'Weather forecast not confirmed' && r0[1] === 'Gear list not packed'
+    && /1 weather warning acknowledged/.test(r0[2]),
+    'reasons ordered weather → gear → advisory count (tooltip order)');
+
+  // Weather confirmed → no weather reason and no advisory count.
+  var r1 = run({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+  tester.assertEq(r1.length, 1, 'weather confirmed → only gear remains');
+  tester.assert(r1[0] === 'Gear list not packed', 'gear reason kept when only gear is outstanding');
+
+  // Gear confirmed → weather reason + advisory count stay.
+  var r2 = run({ weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
+  tester.assertEq(r2.length, 2, 'gear confirmed → weather + advisory count remain');
+
+  // Both confirmed → no warnings at all.
+  var r3 = run({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+  tester.assertEq(r3.length, 0, 'both confirmed → no warning reasons');
+
+  // Parity: the deploy button tooltip is built from the same helper.
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/var incompleteSteps = atDeployWarningReasons\(\);/.test(atSrc),
+    'atHydrateDeployBtn consumes atDeployWarningReasons (single source)');
+  tester.assert(/var _incomplete = atDeployWarningReasons\(\);/.test(atSrc),
+    'globalDeployMission dialog consumes atDeployWarningReasons (single source)');
+});
+
 // ─── Group 24-D: incomplete-step START TRIP tap shows confirm modal ──
 // User request: tapping the deploy button with incomplete steps must present
 // a confirmation modal listing the missing steps; confirming deploys.
@@ -1956,6 +2155,17 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   // weatherConfirmed + packedComplete AND persists them before deploying.
   tester.assert(/mark both as confirmed/i.test(modalOpts.message || ''),
     'warning message explains both steps get confirmed on start');
+  // User request: the dialog lists the REASONS of the warnings — the same
+  // list the deploy button's ⚠️ tooltip carries (shared atDeployWarningReasons)
+  // PLUS the actual advisory title behind the weather warning.
+  tester.assert(modalOpts && modalOpts.items && modalOpts.items.length >= 4,
+    'warning dialog lists all warning reasons (weather, gear, count, advisory title)');
+  const warnItemNames = (modalOpts.items || []).map(function (i) { return i.name; }).join('|');
+  tester.assert(/Weather forecast not confirmed/.test(warnItemNames) && /Gear list not packed/.test(warnItemNames)
+    && /1 weather warning acknowledged/.test(warnItemNames),
+    'dialog lists the deploy-warning reasons (tooltip parity)');
+  tester.assert(/High winds likely at summit/.test(warnItemNames),
+    'dialog lists the actual advisory title (the reason of the warning)');
   tester.assertEq(modalOpts.confirmLabel, 'Confirm & Start', 'accept button reads Confirm & Start');
   tester.assert(sandbox.tdTripConfirmState.weatherConfirmed === true
     && sandbox.tdTripConfirmState.packedComplete === true,
@@ -2291,6 +2501,65 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
   // sublabels remain (user request: the .ha-step-count element was removed
   // from all steps).
   sandbox.window.atHydrateStepper(stepperCanvas);
+});
+
+tester.group('Group 24-C — journal plugin disabled hides the Journal (trail) step', function () {
+  // User request: when the Trip Journal plugin is disabled the roadmap's
+  // Journal step must NOT render — atHydrateStepper hides the trail chip
+  // (display:none) and skips ALL its state/class/✓ hydration, leaving zero
+  // journal footprint in the stepper.
+  function makeStep() {
+    return {
+      style: {}, className: '', _attrs: {},
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function () { return null; },
+    };
+  }
+  function makeCanvas(steps, stateWrites) {
+    return {
+      querySelector: function (sel) {
+        if (sel === '.ha-step.active') return null;
+        const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+        if (m && steps[m[1]]) return steps[m[1]];
+        if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+          return { set textContent(v) { stateWrites[sel] = v; } };
+        }
+        return null;
+      },
+      querySelectorAll: function () { return []; },
+    };
+  }
+
+  // Journal plugin DISABLED → the trail chip is hidden and never hydrated.
+  const winOff = makeDefaultSandboxWindow();
+  winOff.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+  const sbOff = runOrchestratorInSandbox(winOff);
+  const stepsOff = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
+  const writesOff = {};
+  sbOff.window.atHydrateStepper(makeCanvas(stepsOff, writesOff));
+  tester.assertEq(stepsOff.trail.style.display, 'none',
+    'journal plugin off: Journal step chip is hidden (display:none, got "' + stepsOff.trail.style.display + '")');
+  tester.assert(writesOff['[data-bind="rm-step-state-trail"]'] === undefined,
+    'journal plugin off: no state hydration for the hidden Journal step');
+  tester.assert(stepsOff.trail.className === '',
+    'journal plugin off: no class treatment applied to the hidden Journal step');
+  // The other steps still hydrate normally.
+  tester.assert(writesOff['[data-bind="rm-step-state-weather"]'] !== undefined
+    && writesOff['[data-bind="rm-step-state-summary"]'] !== undefined,
+    'journal plugin off: weather + summary steps still hydrate');
+
+  // Journal plugin ENABLED → the trail chip renders + hydrates as before.
+  const winOn = makeDefaultSandboxWindow();
+  winOn.globalIsPluginEnabled = function () { return true; };
+  const sbOn = runOrchestratorInSandbox(winOn);
+  const stepsOn = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
+  const writesOn = {};
+  sbOn.window.atHydrateStepper(makeCanvas(stepsOn, writesOn));
+  tester.assert(stepsOn.trail.style.display !== 'none',
+    'journal plugin on: Journal step chip stays visible');
+  tester.assert(writesOn['[data-bind="rm-step-state-trail"]'] !== undefined,
+    'journal plugin on: Journal step state still hydrated');
 });
 
 // ─── Group 24-D5: Row-4 footer hint (mockup v2 .hf-hint) ───────────────
@@ -4612,6 +4881,14 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   // User request: the "Active Trip" canvas title is left-aligned.
   tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
     '.at-canvas-title is left-aligned');
+  // User request: the state badge sits all the way to the right of the
+  // canvas head — a direct child selector with margin-left: auto.
+  tester.assert(/\.at-canvas-head > \.ha-state-badge \{[^}]*margin-left: auto;/.test(cssSrc),
+    'canvas-head state badge is pushed to the far right (margin-left: auto)');
+  // User request: the badge's right edge matches the hero's right edge —
+  // 14px of right margin (hero is inset 18px, the head only 4px).
+  tester.assert(/\.at-canvas-head > \.ha-state-badge \{[^}]*margin-right: 14px;/.test(cssSrc),
+    'canvas-head state badge right margin (14px) aligns it with the hero right edge');
   // The ⋯ more-menu popover is FIXED-position (JS sets viewport coords;
   // absolute anchoring + viewport inline styles rendered it offset, and the
   // hero's overflow:hidden would clip an absolutely-positioned menu).
@@ -4720,6 +4997,116 @@ tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the sh
   // Confirm → canonical teardown runs.
   confirmOpts.onConfirm();
   tester.assert(discarded === 1, 'confirming discards the trip (globalDiscardActiveTrip)');
+});
+
+tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', function () {
+  var fs = require('fs');
+  var vm = require('vm');
+  var src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  // Source: the phantom globalOpenShareCard target is GONE, replaced by a
+  // real atShareActiveTrip implementation, and the PDF call passes the
+  // click event + the active trip draft (the old bare call crashed on
+  // event.target inside globalDownloadJournalOnlyPdf).
+  tester.assert(!/globalOpenShareCard/.test(src), 'phantom globalOpenShareCard reference removed');
+  tester.assert(/function atShareActiveTrip\s*\(/.test(src)
+    && /navigator\.share\s*\(/.test(src)
+    && /navigator\.clipboard/.test(src),
+    'atShareActiveTrip uses the Web Share API with a clipboard fallback');
+  tester.assert(/globalDownloadTripSummary\(ev, atReadTripDraft\(\)\)/.test(src),
+    'Export PDF passes the click event + the active trip draft');
+
+  // Runtime: click Share → navigator.share receives the trip summary;
+  // click Export PDF → globalDownloadTripSummary receives (event, draft).
+  var shared = null;
+  var copied = null;
+  var toasts = [];
+  var pdfArgs = null;
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    globalShowToast: function (msg) { toasts.push(msg); },
+    globalDownloadTripSummary: function (ev, planData) { pdfArgs = { ev: ev, planData: planData }; },
+    globalDownloadJournalOnlyPdf: function () {},
+  };
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', intensity: 'mod', durationDays: 4, distance: 54.2, startDate: '2026-08-14T06:00' }));
+
+  var itemHandlers = {};
+  var itemStubs = {};
+  ['share', 'export-pdf', 'discard'].forEach(function (a) {
+    itemStubs[a] = {
+      getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
+      addEventListener: function (t, fn) { itemHandlers[a] = fn; },
+    };
+  });
+  var btn = {
+    _aria: 'false',
+    getAttribute: function (n) { return n === 'data-wired-more' ? null : (n === 'aria-expanded' ? btn._aria : null); },
+    setAttribute: function (n, v) { if (n === 'data-wired-more') btn._wired = true; if (n === 'aria-expanded') btn._aria = v; },
+    addEventListener: function () {},
+    getBoundingClientRect: function () { return { top: 0, right: 100, bottom: 30, left: 70, width: 30, height: 30 }; },
+    contains: function () { return false; },
+  };
+  var menu = {
+    _show: false,
+    style: {},
+    classList: {
+      contains: function (c) { return c === 'show' && menu._show; },
+      toggle: function (c) { if (c === 'show') menu._show = !menu._show; },
+      remove: function (c) { if (c === 'show') menu._show = false; },
+    },
+    addEventListener: function () {},
+    contains: function () { return false; },
+    querySelectorAll: function (sel) {
+      if (sel === '.at-trip-more-item[data-at-action]') {
+        return ['share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+      }
+      return [];
+    },
+  };
+  var canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-trip-more-btn') return btn;
+      if (sel === '#at-trip-more-menu') return menu;
+      return null;
+    },
+  };
+  var sb = runOrchestratorInSandbox(sbWindow);
+  // navigator is resolved from the sandbox context at click time — stub it
+  // AFTER the orchestrator loads (mirrors the browser global).
+  sb.navigator = {
+    share: function (opts) { shared = opts; },
+    clipboard: { writeText: function (txt) { copied = txt; } },
+  };
+  sb.window.atWireHeaderMore(canvas);
+
+  // Share → Web Share API with the trip summary text; menu closes.
+  itemHandlers.share.call(itemStubs.share, { stopPropagation: function () {} });
+  tester.assert(shared !== null, 'share invokes navigator.share');
+  tester.assert(shared && shared.title === 'Sierra', 'share title is the trip name');
+  tester.assert(shared && /Trip: Sierra — Hike — 4 days/.test(shared.text),
+    'share text carries the trip summary (name · activity · duration)');
+  tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after share');
+
+  // Export PDF → the shared trip-summary PDF helper gets (event, draft).
+  var clickEv = { stopPropagation: function () {}, target: itemStubs['export-pdf'] };
+  itemHandlers['export-pdf'].call(itemStubs['export-pdf'], clickEv);
+  tester.assert(pdfArgs !== null, 'export invokes globalDownloadTripSummary');
+  tester.assert(pdfArgs && pdfArgs.ev === clickEv, 'PDF call passes the click event (button lookup works)');
+  tester.assert(pdfArgs && pdfArgs.planData && pdfArgs.planData.origin === 'Sierra',
+    'PDF call passes the active trip draft as plan data');
+  tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after export');
 });
 
 tester.group('Group 36 — globalFinishMission archives to history, marks completed, and is NOT resumable', function () {

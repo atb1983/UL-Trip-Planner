@@ -114,6 +114,7 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    atComputeTripScore: opts.atComputeTripScore,
     DemoDataDialog: opts.demoDataDialog,
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
@@ -148,6 +149,41 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('class="widget"') !== -1, 'renders widget container');
     t.assert(slot._innerHTML.indexOf('Trip Score') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-score-dial') !== -1, 'renders score dial');
+  });
+
+  await tester.group('mount uses the canonical atComputeTripScore (same number as the hero ring)', (t) => {
+    // User request: at-ov-score must match this widget. Both surfaces read
+    // the single canonical algorithm (window.atComputeTripScore), so when
+    // it is present the widget must use its score + deduction rows verbatim
+    // instead of recomputing locally.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' },
+      atComputeTripScore: function () {
+        return {
+          score: 77,
+          hasLiveWeather: true,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 18, pct: 100 },
+            { icon: '🌧️', label: 'Rain impact', val: 5, pct: 25 },
+          ],
+        };
+      },
+      // A divergent legacy number seam must NOT win when the canonical exists.
+      atComputeWeatherScore: function () { return 42; },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', intensity: 'high' } });
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '77',
+      'score comes from the canonical atComputeTripScore (got ' + slot._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-23',
+      'deduction total agrees with the canonical score (100-77=23)');
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Wind impact') !== -1 && bd.indexOf('Rain impact') !== -1,
+      'breakdown renders the canonical deduction rows');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
+      'live canonical score is not branded as demo data');
   });
 
   await tester.group('mount computes score from draft', (t) => {

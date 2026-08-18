@@ -522,12 +522,14 @@ var AT_CANVAS_TEMPLATE =
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer">← Trip Designer</button>' +
     // User request: the trip-state capsule (Planning & Prep / Live on
-    // Trail / Completed Expedition) lives next to the canvas title, not in
-    // the hero title stack. Hydrated by atHydrateHeroState — same bind.
+    // Trail / Completed Expedition) lives in the canvas head, not the hero
+    // title stack — pushed all the way to the RIGHT edge (the title group
+    // takes the flexible slot, the badge is the head's last flex child).
+    // Hydrated by atHydrateHeroState — same bind.
     '<div class="at-canvas-title-group">' +
       '<h2 class="at-canvas-title">Active Trip</h2>' +
-      '<span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>' +
     '</div>' +
+    '<span class="ha-state-badge" data-bind="at-hero-state-badge">Planning</span>' +
   '</div>' +
   AT_HERO_TEMPLATE +
   // Filter bar (dashboard parity): the ⚙️ Customize button moved out of the
@@ -682,79 +684,87 @@ function atDeriveTemp(intensity) {
   return 15; // mod or unset
 }
 
-// ── Live weather score (3-tier: WPS → live data → heuristic) ──────────
-// Tier 1: WeatherProcessingService.calculateScore() (if on window).
-// Tier 2: Live weather from __tdWeatherService with WPS-style penalties.
-// Tier 3: Intensity-based heuristic fallback.
-// NOTE: Tier 1 is exercised in production when WPS is loaded; the
-// ActiveTripView test sandbox does not load WPS, so Tier 1 is tested
-// via WeatherProcessingService.tests.js integration.
-function atComputeWeatherScore(draft) {
+// ── Trip score — ONE canonical algorithm for every surface ──────────────
+// Shared by the hero score ring, the Trip Score widget (ScoreWidget), its
+// full panel (ScoreFullWidget), the journal, and the summary — so every
+// surface shows the SAME number (user request: "at-ov-score should match
+// the trip score's widget's score").
+// The algorithm is the Trip Score widget's original one:
+//   Tier 1: live weather from __tdWeatherService (forced 'live' — never
+//           the mock provider, matching the widget) → wind/rain/temp/UV
+//           deductions + intensity adjustment → 100 − total deductions.
+//   Tier 2: intensity-based heuristic fallback (no live data).
+// The old WPS tier is gone: window.WeatherProcessingService was never
+// assigned anywhere, and a second algorithm is exactly what let the hero
+// ring and the widget drift apart.
+function atComputeTripScore(draft) {
   if (!draft) draft = {};
   var origin = draft.origin || '';
   var intensity = draft.intensity || 'mod';
   var fcSource = draft.forecastSource || 'live';
 
-  // Fetch live weather ONCE — reused by Tier 1 and Tier 2.
+  // Fetch live weather ONCE — same payload + mode the widget uses.
   var wData = null;
   try {
     if (typeof window !== 'undefined' && window.__tdWeatherService &&
         typeof window.__tdWeatherService.getWeatherData === 'function') {
-      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
     }
   } catch (_) {}
   var hasLive = !!(wData && wData.current);
 
-  // Tier 1: WPS.calculateScore() — live score from full weather pipeline.
-  if (hasLive && window.WeatherProcessingService &&
-      typeof window.WeatherProcessingService.calculateScore === 'function') {
-    try {
-      var slot = {
-        temp: wData.current.temp != null ? wData.current.temp : 15,
-        feel: wData.current.feel != null ? wData.current.feel : ((wData.current.temp != null ? wData.current.temp : 15) - 4),
-        wind: wData.current.wind != null ? wData.current.wind : 0,
-        rain: wData.current.rain != null ? wData.current.rain : 0,
-        uvi: wData.current.uvi != null ? wData.current.uvi : 0
-      };
-      var result = window.WeatherProcessingService.calculateScore({
-        isHighIntensity: intensity === 'high',
-        isNight: false,
-        nightMinutes: 0,
-        isLowVisibility: false,
-        sleepMode: draft.sleepMode || 'tent',
-        duration: draft.durationDays || 1,
-        weatherObj: { recentRain: (wData.current.rain != null ? wData.current.rain : 0) > 30 },
-        check: slot,
-        filteredSlots: [slot]
-      });
-      if (result && typeof result.score === 'number') return Math.round(result.score);
-    } catch (_) { /* WPS call failed — fall through */ }
-  }
-
-  // Tier 2: Live weather data with WPS-style penalty logic.
+  var deductions = [];
+  var totalDed = 0;
   if (hasLive) {
-    try {
-      var wind = typeof wData.current.wind === 'number' ? wData.current.wind : 0;
-      var rain = typeof wData.current.rain === 'number' ? wData.current.rain : 0;
-      var temp = typeof wData.current.temp === 'number' ? wData.current.temp : 15;
-      var feel = typeof wData.current.feel === 'number' ? wData.current.feel : (temp - 4);
-      var uvi = typeof wData.current.uvi === 'number' ? wData.current.uvi : 0;
-      var score = 100;
-      if (wind >= 30) score -= Math.round((wind - 25) * 1.2);
-      if (rain >= 20) score -= Math.round(rain / 5);
-      if (feel <= 0 || temp >= 35) score -= 25;
-      else if (intensity === 'high' ? feel >= 25 : feel >= 30) score -= 15;
-      else if (feel < 5) score -= 8;
-      if (uvi >= 8) score -= 10;
-      return Math.max(0, Math.min(100, Math.round(score)));
-    } catch (_) { /* Score calculation failed — fall through */ }
+    var c = wData.current;
+    var wind = typeof c.wind === 'number' ? c.wind : 0;
+    var rain = typeof c.rain === 'number' ? c.rain : 0;
+    var temp = typeof c.temp === 'number' ? c.temp : 0;
+    var feel = typeof c.feel === 'number' ? c.feel : temp;
+    var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
+    if (wind >= 30) {
+      var windPen = Math.round((wind - 25) * 1.2);
+      deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
+      totalDed += windPen;
+    }
+    if (rain >= 20) {
+      var rainPen = Math.round(rain / 5);
+      deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
+      totalDed += rainPen;
+    }
+    if (feel <= 0 || temp >= 35) {
+      var tempPen = feel <= 0 ? 10 : 8;
+      deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
+      totalDed += tempPen;
+    }
+    if (uvi >= 8) {
+      deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
+      totalDed += 5;
+    }
+  }
+  // Intensity adjustment (part of the widget's original math): high +10, low −5.
+  if (intensity === 'high') totalDed += 10;
+  else if (intensity === 'low') totalDed -= 5;
+
+  if (hasLive || deductions.length > 0) {
+    return {
+      score: Math.max(0, Math.min(100, 100 - totalDed)),
+      deductions: deductions,
+      hasLiveWeather: hasLive
+    };
   }
 
-  // Tier 3: Intensity-based heuristic fallback.
+  // Tier 2: Intensity-based heuristic fallback.
   var score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
   if (fcSource === 'mock') score = Math.max(40, score - 12);
   else if (fcSource === 'live') score = Math.min(95, score + 5);
-  return score;
+  return { score: score, deductions: [], hasLiveWeather: false };
+}
+
+// Backward-compatible number seam: the full panel, journal, summary, and
+// debrief card all read just the number — same value as the canonical.
+function atComputeWeatherScore(draft) {
+  return atComputeTripScore(draft).score;
 }
 
 // ── AT-3: Trip state derivation ────────────────────────────────────────
@@ -913,8 +923,9 @@ function atHydrateOverview(canvas, draft) {
   var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
   var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
   atSetBind(canvas, 'at-ov-icon', ovIcon);
-  // Score: live weather-driven (AT-4 followup: WPS integration).
-  var score = atComputeWeatherScore(draft);
+  // Score: canonical trip score — SAME algorithm as the Trip Score widget
+  // (user request: the hero ring must match the widget).
+  var score = atComputeTripScore(draft).score;
   atSetBind(canvas, 'at-ov-score-value', score);
   var wxPluginOn = atIsPluginEnabled('weather');
   var scoreRing = canvas.querySelector('#at-ov-score');
@@ -2158,6 +2169,42 @@ function atUpdateCanvasTools() {
 }
 
 // ── Header more-menu wiring ──────────────────────────────────────────
+// Share the ACTIVE trip via the Web Share API with a clipboard fallback
+// (same pattern as the panels' _tripDetailShare). The old share target
+// was never defined anywhere, so the ⋯ Share item silently did nothing —
+// this is the real implementation (user request: fix Share).
+function atShareActiveTrip() {
+  var draft = atReadTripDraft() || {};
+  var bits = [];
+  var name = (draft.originName || atFormatLocation(draft.origin, '')) || 'Active Trip';
+  bits.push(name);
+  var activity = draft.activity || '';
+  if (activity) bits.push(activity.charAt(0).toUpperCase() + activity.slice(1));
+  var days = draft.durationDays;
+  if (typeof days === 'number' && days > 0) bits.push(days + (days === 1 ? ' day' : ' days'));
+  var dist = draft.distance;
+  if (typeof dist === 'number' && dist > 0) bits.push(Math.round(dist).toLocaleString() + ' km');
+  var text = 'Trip: ' + bits.join(' — ');
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      navigator.share({ title: name, text: text }).catch(function () {});
+      return;
+    } catch (_) { /* fall through to clipboard */ }
+  }
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      navigator.clipboard.writeText(text).catch(function () {});
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('Trip summary copied to clipboard'); } catch (_) {}
+      }
+      return;
+    } catch (_) { /* no clipboard */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    try { window.globalShowToast('Sharing not supported on this device'); } catch (_) {}
+  }
+}
+
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
 var _atMoreDocHandler = null;
 function atWireHeaderMore(canvas) {
@@ -2200,12 +2247,19 @@ function atWireHeaderMore(canvas) {
       var action = this.getAttribute('data-at-action');
       if (action === 'share') {
         try {
-          if (typeof window.globalOpenShareCard === 'function') window.globalOpenShareCard();
+          atShareActiveTrip();
         } catch (_) {}
       } else if (action === 'export-pdf') {
         try {
-          if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
-            window.globalDownloadJournalOnlyPdf();
+          // Pass the click event + the active trip draft so the shared PDF
+          // utilities can find their button and have data to export (user
+          // request: Export PDF did nothing — the old bare call crashed on
+          // event.target). The server RPCs are Phase-32 stubs for now, so
+          // the flow lands on the graceful "use the Print dialog" toast.
+          if (typeof window.globalDownloadTripSummary === 'function') {
+            window.globalDownloadTripSummary(ev, atReadTripDraft());
+          } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+            window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
           } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
             window.Global_PDF_Service.exportPdf();
           }
@@ -2276,6 +2330,11 @@ function atHydrateStepper(canvas) {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = cs && cs.weatherConfirmed;
   var gearDone = cs && cs.packedComplete;
+  // User request: when the Trip Journal plugin is disabled, the Journal
+  // (trail) step is hidden from the roadmap entirely — the chip never
+  // renders (display:none) and the Journal widget slot is already gated
+  // by its pluginId in the registry.
+  var journalOn = atIsPluginEnabled('journal');
 
   // UX audit Rec 3: every step chip is a clickable shortcut to its panel,
   // but they look like static progress badges — add explicit affordance
@@ -2334,6 +2393,13 @@ function atHydrateStepper(canvas) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
     if (rm) {
+      // User request: hidden journal step when the plugin is disabled —
+      // skip all step hydration for it (state line, classes, ✓ pop) so a
+      // disabled plugin leaves zero journal footprint in the roadmap.
+      if (s.key === 'trail' && !journalOn) {
+        rm.style.display = 'none';
+        continue;
+      }
       if (s.afford) {
         if (rm.setAttribute) rm.setAttribute('title', s.afford);
         if (rm.setAttribute) rm.setAttribute('aria-label', s.afford);
@@ -2666,6 +2732,37 @@ function atWireStepper(canvas) {
 // In pre-deploy the button always says START TRIP; if steps are incomplete
 // it shows a warning icon and the click handler presents a confirmation
 // modal listing the missing steps.
+// Deploy warning reasons — ONE source of truth for the START TRIP
+// warnings. Used by BOTH the deploy button's ⚠️ tooltip/aria AND the
+// confirm dialog globalDeployMission shows (user request: the dialog must
+// carry the reason of the warning). Pre-flight checks: weather
+// unconfirmed / gear unconfirmed / weather advisories that still need
+// acknowledging. Confirming the weather briefing acknowledges its
+// advisories — the advisory count only counts while the briefing itself
+// is still unconfirmed; once confirmed, the deploy button stops warning
+// about weather advisories.
+function atDeployWarningReasons() {
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  var gearDone = !!(cs && cs.packedComplete);
+  var reasons = [];
+  if (!wxConfirmed) reasons.push('Weather forecast not confirmed');
+  if (!gearDone) reasons.push('Gear list not packed');
+  var totalWarn = 0;
+  try {
+    var advisories = atDeriveAdvisories(atReadTripDraft());
+    if (advisories && advisories.length) {
+      for (var j = 0; j < advisories.length; j++) {
+        if (advisories[j].severity === 'high' || advisories[j].severity === 'med') totalWarn++;
+      }
+    }
+  } catch (_) {}
+  if (!wxConfirmed && totalWarn > 0) {
+    reasons.push(totalWarn + ' weather warning' + (totalWarn > 1 ? 's' : '') + ' acknowledged');
+  }
+  return reasons;
+}
+
 function atHydrateDeployBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -2674,27 +2771,19 @@ function atHydrateDeployBtn(canvas) {
   var iconEl = btn.querySelector('.deploy-icon');
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var wxConfirmed = cs && cs.weatherConfirmed;
-  var gearDone = cs && cs.packedComplete;
+  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  var gearDone = !!(cs && cs.packedComplete);
+  var incompleteSteps = atDeployWarningReasons();
+  // Advisory count (high/med) — drives the weather CTA + footer warn button.
   var totalWarn = 0;
   try {
-    var draft = atReadTripDraft();
-    var advisories = atDeriveAdvisories(draft);
+    var advisories = atDeriveAdvisories(atReadTripDraft());
     if (advisories && advisories.length) {
       for (var j = 0; j < advisories.length; j++) {
         if (advisories[j].severity === 'high' || advisories[j].severity === 'med') totalWarn++;
       }
     }
   } catch (_) {}
-
-  var incompleteSteps = [];
-  if (!wxConfirmed) incompleteSteps.push('Weather forecast not confirmed');
-  if (!gearDone) incompleteSteps.push('Gear list not packed');
-  // User request: confirming the weather briefing acknowledges its
-  // advisories — the warning count only counts as an incomplete step while
-  // the briefing itself is still unconfirmed. Once the user confirms the
-  // weather, the deploy button stops warning about weather advisories.
-  if (!wxConfirmed && totalWarn > 0) incompleteSteps.push(totalWarn + ' weather warning' + (totalWarn > 1 ? 's' : '') + ' acknowledged');
 
   // Mockup v2 CTA state machine: the ONE visible button morphs per state
   // (cyan CONFIRM WEATHER BRIEFING → emerald CONFIRM GEAR PACK → amber
@@ -5293,13 +5382,26 @@ function globalDeployMission() {
   };
   if (!tdTripConfirmState.weatherConfirmed || !tdTripConfirmState.packedComplete) {
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      var _incomplete = [];
-      if (!tdTripConfirmState.weatherConfirmed) _incomplete.push('Weather forecast not confirmed');
-      if (!tdTripConfirmState.packedComplete) _incomplete.push('Gear list not packed');
+      // User request: the dialog lists the REASONS of the warnings — the
+      // same list the deploy button's ⚠️ tooltip shows (via the shared
+      // atDeployWarningReasons), PLUS the actual advisory titles so the
+      // user sees WHAT is being warned about, not just the count.
+      var _incomplete = atDeployWarningReasons();
+      var _items = _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; });
+      try {
+        var _advs = atDeriveAdvisories(atReadTripDraft());
+        if (_advs && _advs.length) {
+          for (var ai = 0; ai < _advs.length; ai++) {
+            if (_advs[ai].severity === 'high' || _advs[ai].severity === 'med') {
+              _items.push({ name: _advs[ai].title, emoji: _advs[ai].icon || '⚠️' });
+            }
+          }
+        }
+      } catch (_) {}
       window.globalShowDeleteConfirmModal({
         title: 'Start trip with incomplete steps?',
         message: 'Weather briefing and gear packing are not confirmed yet. Starting the trip will mark both as confirmed.',
-        items: _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; }).slice(0, 5),
+        items: _items.slice(0, 5),
         confirmLabel: 'Confirm & Start',
         onConfirm: function () {
           // Accepting auto-confirms BOTH prep steps, then starts.
@@ -6121,6 +6223,8 @@ if (typeof window !== 'undefined') {
   // Closet-drift toasts — exposed for tests + the AT mount hook.
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
+  window.atComputeTripScore = atComputeTripScore;
+  window.atDeployWarningReasons = atDeployWarningReasons;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;
   window.tdParseFeel = tdParseFeel;
