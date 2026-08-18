@@ -47,6 +47,10 @@
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
       { id: 'slot-saved-routes', label: 'Routes', icon: '🗺️', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your routes with route count and recent activity.' },
       { id: 'slot-pitch', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'pitch', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
+      { id: 'slot-waypoint', label: 'Waypoint Check-In', icon: '📍', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'map', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
+      { id: 'slot-water-radar', label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
+      { id: 'slot-weather-timeline', label: '24h Trekking Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly 24h temperature wave, rain & wind gust timeline with depart & camp window pins.' },
+      { id: 'slot-alpine-conditions', label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.' },
     ];
 
     window.__WIDGETS_CATALOGUE = WIDGETS;

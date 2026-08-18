@@ -1791,30 +1791,36 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     }
     // Build HTML
     var body = '';
-    // Weather banner (V3 parity — mockup .unified-weather): the advisory,
-    // the yellow demo/API-key notice, and the collapsible forecast fold into
-    // ONE banner so the weather surface reads as a single unit instead of
-    // three stacked boxes. No-weather Scenario B keeps the standalone amber
-    // banner (gp-wx-banner--nw carries the amber chrome).
+
+    // ── Strategy Selector Segment (Top-Level) ───────────────────────────
+    body += '<div class="gp-strategy-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        '<span style="font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8);">Strategy:</span>' +
+        '<div class="strategy-segment gp-strategy-segment">' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: unchecks all items for custom selection & shows trail weather triggers">📋 Manual</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>✨ Recommended</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>⚡ Auto-Pack Ultralight</button>' +
+        '</div>' +
+      '</div>' +
+      (currentStrategy !== 'manual' && hasWeather ? '<button type="button" class="opt-action-btn gp-auto-pack-btn" data-gp-action="auto-pack-all" style="font-size:10.5px; padding:5px 10px;">⚡ Auto-Pack Active Rules</button>' : '') +
+    '</div>';
+
+    // Weather banner: morphs between "Active Weather Rules & Dynamic Gear Logic" and "Trail Weather Triggers"
+    var wxTitle = currentStrategy === 'manual' ? 'Trail Weather Triggers' : 'Active Weather Rules & Dynamic Gear Logic';
+    var wxIcon = currentStrategy === 'manual' ? '🌤️' : (hasWeather ? '⚡' : '⚠️');
+    var wxBadge = currentStrategy === 'manual'
+      ? '<span class="card-badge cyan" style="font-size:8.5px; margin-left:8px; padding:1px 6px; border-radius:3px; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.3); color:#38bdf8; font-weight:750;">MANUAL ADVISORY</span>'
+      : '<span class="card-badge green" style="font-size:8.5px; margin-left:8px; padding:1px 6px; border-radius:3px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; font-weight:750;">' + ((mustCount + autoCount) || 3) + ' RULES APPLIED</span>';
+
     body += '<div class="gp-wx-banner' + (hasWeather ? '' : ' gp-wx-banner--nw') + (_gpWxBannerCollapsed ? ' gp-wx-collapsed' : '') + '">';
-    // Canonical collapsible head (mirrors .ov-section-head): label + flex
-    // rule + chevron pinned to the RIGHT. Click / Enter / Space toggles the
-    // banner body (advisory + demo notice + forecast fold) below.
     body += '<div class="gp-wx-head" data-gp-wx-toggle="1" role="button" tabindex="0" aria-controls="gp-wx-body" aria-expanded="' + (_gpWxBannerCollapsed ? 'false' : 'true') + '">' +
-      '<span class="lbl"><span class="ic" aria-hidden="true">' + (hasWeather ? '🌤️' : '⚠️') + '</span>Weather Briefing</span>' +
+      '<span class="lbl"><span class="ic" aria-hidden="true">' + wxIcon + '</span>' + wxTitle + wxBadge + '</span>' +
       '<span class="rule" aria-hidden="true"></span>' +
       '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
       '</div>';
     body += '<div class="gp-wx-body" id="gp-wx-body">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
-    // Trigger strip (user request): the CONDITIONS that drove the gear
-    // recommendations — cold / very cold / hot, UV, windy, rainy, plus trip
-    // structure (overnight / quick trip) — instead of a raw max/min/wind/
-    // precip forecast. Always rendered (trip triggers need no weather); the
-    // strip returns '' when nothing applies (the amber unavailable banner
-    // covers that case).
     body += _triggerStrip(wxCtx, draft, hasWeather);
-
     body += '</div>';
     body += '</div>';
 
@@ -3595,13 +3601,31 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-group { margin-bottom:10px; border-radius:14px; border:1px solid rgba(255,255,255,0.07); background:rgba(15,23,42,0.45); box-shadow:0 6px 20px rgba(0,0,0,0.25); transition:border-color 0.2s ease,box-shadow 0.2s ease; } ' +
       '.gp-group:hover { border-color:rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.35); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
+      '.gp-strategy-segment { display:inline-flex; align-items:center; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:2px; gap:2px; } ' +
+      '.strat-btn { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:700; font-family:inherit; padding:4px 9px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:5px; transition:all 0.15s ease; } ' +
+      '.strat-btn:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
+      '.strat-btn.active { background:rgba(6,182,212,0.18); color:#38bdf8; border:1px solid rgba(6,182,212,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
+      '.strat-btn.disabled { opacity:0.4; cursor:not-allowed; pointer-events:none; } ' +
       '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:rgba(255,255,255,0.025); border-bottom:1px solid rgba(255,255,255,0.05); border-radius:14px 14px 0 0; cursor:pointer; user-select:none; } ' +
-      '.gp-group[data-gp-cat="Clothing"] .gp-group-h { background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(6,182,212,0.02)); border-left: 3.5px solid rgba(6,182,212,0.7); } ' +
-      '.gp-group[data-gp-cat="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.12), rgba(167,139,250,0.02)); border-left: 3.5px solid rgba(167,139,250,0.7); } ' +
-      '.gp-group[data-gp-cat="Cook"] .gp-group-h, .gp-group[data-gp-cat="Nutrition"] .gp-group-h { background: linear-gradient(135deg, rgba(244,114,182,0.12), rgba(244,114,182,0.02)); border-left: 3.5px solid rgba(244,114,182,0.7); } ' +
-      '.gp-group[data-gp-cat="Companion"] .gp-group-h { background: linear-gradient(135deg, rgba(52,211,153,0.12), rgba(52,211,153,0.02)); border-left: 3.5px solid rgba(52,211,153,0.7); } ' +
-      '.gp-group[data-gp-cat="Essentials"] .gp-group-h { background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.02)); border-left: 3.5px solid rgba(245,158,11,0.7); } ' +
-      '.gp-group[data-gp-cat="Other"] .gp-group-h { background: linear-gradient(135deg, rgba(148,163,184,0.12), rgba(148,163,184,0.02)); border-left: 3.5px solid rgba(148,163,184,0.7); } ' +
+      '.gp-group[data-gp-cat*="Shelter"] .gp-group-h { background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(96,165,250,0.02)); border-left: 3.5px solid rgba(96,165,250,0.8); } ' +
+      '.gp-group[data-gp-cat*="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.14), rgba(167,139,250,0.02)); border-left: 3.5px solid rgba(167,139,250,0.8); } ' +
+      '.gp-group[data-gp-cat*="Clothing"] .gp-group-h { background: linear-gradient(135deg, rgba(6,182,212,0.14), rgba(6,182,212,0.02)); border-left: 3.5px solid rgba(6,182,212,0.8); } ' +
+      '.gp-group[data-gp-cat*="Cook"] .gp-group-h, .gp-group[data-gp-cat*="Nutrition"] .gp-group-h, .gp-group[data-gp-cat*="Kitchen"] .gp-group-h { background: linear-gradient(135deg, rgba(244,114,182,0.14), rgba(244,114,182,0.02)); border-left: 3.5px solid rgba(244,114,182,0.8); } ' +
+      '.gp-group[data-gp-cat*="Companion"] .gp-group-h { background: linear-gradient(135deg, rgba(52,211,153,0.14), rgba(52,211,153,0.02)); border-left: 3.5px solid rgba(52,211,153,0.8); } ' +
+      '.gp-group[data-gp-cat*="Essential"] .gp-group-h, .gp-group[data-gp-cat*="Safety"] .gp-group-h { background: linear-gradient(135deg, rgba(245,158,11,0.14), rgba(245,158,11,0.02)); border-left: 3.5px solid rgba(245,158,11,0.8); } ' +
+      '.gp-group[data-gp-cat*="Other"] .gp-group-h { background: linear-gradient(135deg, rgba(148,163,184,0.14), rgba(148,163,184,0.02)); border-left: 3.5px solid rgba(148,163,184,0.8); } ' +
+      '.gp-group[data-gp-cat*="Shelter"] .gp-item { background: rgba(96,165,250,0.02); } ' +
+      '.gp-group[data-gp-cat*="Shelter"] .gp-item:hover { background: rgba(96,165,250,0.06); } ' +
+      '.gp-group[data-gp-cat*="Sleep"] .gp-item { background: rgba(167,139,250,0.02); } ' +
+      '.gp-group[data-gp-cat*="Sleep"] .gp-item:hover { background: rgba(167,139,250,0.06); } ' +
+      '.gp-group[data-gp-cat*="Clothing"] .gp-item { background: rgba(6,182,212,0.02); } ' +
+      '.gp-group[data-gp-cat*="Clothing"] .gp-item:hover { background: rgba(6,182,212,0.06); } ' +
+      '.gp-group[data-gp-cat*="Cook"] .gp-item, .gp-group[data-gp-cat*="Kitchen"] .gp-item, .gp-group[data-gp-cat*="Nutrition"] .gp-item { background: rgba(244,114,182,0.02); } ' +
+      '.gp-group[data-gp-cat*="Cook"] .gp-item:hover, .gp-group[data-gp-cat*="Kitchen"] .gp-item:hover, .gp-group[data-gp-cat*="Nutrition"] .gp-item:hover { background: rgba(244,114,182,0.06); } ' +
+      '.gp-group[data-gp-cat*="Companion"] .gp-item { background: rgba(52,211,153,0.02); } ' +
+      '.gp-group[data-gp-cat*="Companion"] .gp-item:hover { background: rgba(52,211,153,0.06); } ' +
+      '.gp-group[data-gp-cat*="Essential"] .gp-item, .gp-group[data-gp-cat*="Safety"] .gp-item { background: rgba(245,158,11,0.02); } ' +
+      '.gp-group[data-gp-cat*="Essential"] .gp-item:hover, .gp-group[data-gp-cat*="Safety"] .gp-item:hover { background: rgba(245,158,11,0.06); } ' +
       '.gp-group-h:hover { background:rgba(255,255,255,0.04); } ' +
       '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:14px; } ' +
       '.gp-glabel { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +

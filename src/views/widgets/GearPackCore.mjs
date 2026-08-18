@@ -1966,26 +1966,39 @@
     }
 
     // Manual mode recommends nothing (optimizer parity), so the advisory is
-    // weather guidance only — how to dress for the trip's conditions — plus
-    // a shortcut to the auto modes in case the user changes their mind.
+    // weather guidance only — how to dress for the trip's conditions with clean observational triggers.
     if (isManual) {
-      var manualTxt;
-      if (tempLow != null && tempLow < 0) {
-        manualTxt = 'It will be <strong class="gp-hl-cold">' + ctx.nightTemp + '</strong>°C overnight — pack warm layers, gloves and a beanie for the cold.';
-      } else if (tempHigh != null && tempHigh > 25) {
-        manualTxt = 'It will be <strong class="gp-hl-warm">' + ctx.dayTemp + '</strong>°C — pack light layers and sun protection for the heat.';
-      } else if (ctx.rain != null && ctx.rain > 30) {
-        manualTxt = 'Rain chance <strong class="gp-hl-rain">' + ctx.precip + '</strong>% — pack rain &amp; shell protection for wet weather.';
-      } else {
-        manualTxt = 'Conditions nominal — pack your usual kit for this trip&#8217;s weather.';
-      }
-      return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
-        '<span class="gp-wx-ico">' + wxIcon + '</span>' +
-        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + manualTxt +
-        '<div class="gp-wx-manual-cta">Prefer see recommendations or focus on ultralight? ' +
-          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
-          '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
-        '</div></div></div>';
+      var nightVal = ctx.nightTemp != null ? ctx.nightTemp : (tempLow != null ? tempLow : '--');
+      var dayVal = ctx.dayTemp != null ? ctx.dayTemp : (tempHigh != null ? tempHigh : '--');
+      var windVal = ctx.wind != null ? ctx.wind : '0';
+      var rainVal = ctx.precip != null ? ctx.precip : (ctx.rain != null ? ctx.rain : '0');
+
+      return '<div class="gp-wx-ctx gp-wx-ctx--manual" style="display:flex; flex-direction:column; gap:8px; width:100%;">' +
+        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers:' +
+          '<div class="gp-wx-manual-cta">Prefer see recommendations or focus on ultralight? ' +
+            '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="recommended">&#10024; Recommended</button>' +
+            '<button type="button" class="gp-wx-mode-btn" data-gp-advisory-strategy="ultralight">&#129693; Ultralight</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gp-wx-manual-triggers" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:6px; width:100%;">' +
+          '<div class="wx-rule-chip">' +
+            '<div class="wx-rule-top"><span>❄️ Dawn Low (' + nightVal + '°C)</span><span class="card-badge ' + (Number(nightVal) <= 0 ? 'amber' : 'green') + '" style="font-size:8px;">' + (Number(nightVal) <= 0 ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(nightVal) <= 0 ? '⚠️ Sub-zero night dip · Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
+          '</div>' +
+          '<div class="wx-rule-chip">' +
+            '<div class="wx-rule-top"><span>☀️ Day Peak (' + dayVal + '°C)</span><span class="card-badge ' + (Number(dayVal) >= 25 ? 'amber' : 'cyan') + '" style="font-size:8px;">' + (Number(dayVal) >= 25 ? 'HEAT' : 'MILD') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(dayVal) >= 22 ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature') + '</span></div>' +
+          '</div>' +
+          '<div class="wx-rule-chip">' +
+            '<div class="wx-rule-top"><span>💨 Gusts (' + windVal + ' km/h)</span><span class="card-badge ' + (Number(windVal) >= 35 ? 'amber' : 'green') + '" style="font-size:8px;">' + (Number(windVal) >= 35 ? 'GUSTY' : 'CALM') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(windVal) >= 35 ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
+          '</div>' +
+          '<div class="wx-rule-chip">' +
+            '<div class="wx-rule-top"><span>🌧️ Precip (' + rainVal + '%)</span><span class="card-badge ' + (Number(rainVal) >= 30 ? 'critical' : 'green') + '" style="font-size:8px;">' + (Number(rainVal) >= 30 ? 'RAIN' : 'DRY') + '</span></div>' +
+            '<div class="wx-rule-action"><span>' + (Number(rainVal) >= 30 ? 'Waterproof rain jacket mandatory' : '72h clear radar · Rain shell optional') + '</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
     }
 
     var notOwned = 0, inCloset = 0;
