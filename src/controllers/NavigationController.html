@@ -240,11 +240,9 @@
     var dbWorkspace = document.getElementById('dashboard-workspace');
     if (dbWorkspace) dbWorkspace.classList.add('hidden');
 
-    // Hide the dashboard overview grid + featured sponsors.
+    // Hide the dashboard overview grid.
     var dbGrid = document.getElementById('dashboard-content-grid');
-    var featured = document.getElementById('dashboard-featured-card');
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (featured) featured.classList.add('hidden');
 
     // Show only the dashboard setup-step; hide the wizard/inline steps.
     document.querySelectorAll('.setup-step').forEach(function (step) {
@@ -408,7 +406,6 @@
 
     // Toggle dashboard overview content grid vs setup steps vs inline views
     const dbGrid = document.getElementById('dashboard-content-grid');
-    const featured = document.getElementById('dashboard-featured-card');
     const sideNavOverview = document.getElementById('db-sidebar-nav-overview');
     const sideNavSetup = document.getElementById('db-sidebar-nav-setup');
     const sideNavTrip = document.getElementById('db-sidebar-nav-trip');
@@ -446,7 +443,6 @@
 
     if (stepNumber === 0) {
       if (dbGrid) dbGrid.classList.remove('hidden');
-      if (featured) featured.classList.remove('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -467,7 +463,6 @@
       }
     } else if (stepNumber === 'welcome') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       // Show the overview sidebar during welcome so users can see the tier
       // badges on each nav item, but keep it disabled/grayed out.
       if (sideNavOverview) {
@@ -489,7 +484,6 @@
       }
     } else if (stepNumber === 'preferences') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -511,7 +505,6 @@
       }
     } else if (stepNumber === 'gear-closet') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -529,7 +522,6 @@
       }
     } else if (stepNumber === 'saved-routes') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -547,7 +539,6 @@
       }
     } else if (stepNumber === 'crew-editor') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -565,7 +556,6 @@
       }
     } else if (stepNumber === 'map') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -583,7 +573,6 @@
       }
     } else if (stepNumber === 'trip-logs') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -601,7 +590,6 @@
       }
     } else if (stepNumber === 'gear-optimizer') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -619,7 +607,6 @@
       }
     } else if (stepNumber === 'astro-events') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -637,7 +624,6 @@
       }
     } else if (stepNumber === 'lunar-phase') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -655,7 +641,6 @@
       }
     } else if (stepNumber === 'user-profile') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -674,7 +659,7 @@
     } else if (stepNumber === 'current-location') {
       // Phase 152 PR-N — Current Location inner-panel step.
       // Mirrors the step-map / step-preferences / step-user-profile pattern:
-      // hide dashboard grid + featured sponsors, show overview sidebar so
+      // hide dashboard grid, show overview sidebar so
       // the user has breadcrumb navigation context, highlight
       // sidebar-current-location as .active (for the cyan accent + scroll
       // restore), populate the header title/sub so the user sees what
@@ -682,7 +667,6 @@
       // (Phase 139 PR-N) so a mid-content open doesn't strand the user
       // mid-card. Cross-references ARCHITECTURE.md §11.1 Phase 152 row.
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -701,11 +685,10 @@
     } else if (stepNumber === 'favourites') {
       // Phase 157 PR-N — Favourites V2 inner-panel step. Mirrors the
       // current-location / astro-events / lunar-phase pattern: hide the
-      // dashboard grid + featured sponsors, show the overview sidebar for
+      // dashboard grid, show the overview sidebar for
       // breadcrumb context, highlight sidebar-favourites as .active, and
       // populate the header title/sub.
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -723,7 +706,6 @@
       }
     } else if (stepNumber === 'widgets') {
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavOverview) {
         sideNavOverview.classList.remove('hidden');
         sideNavOverview.style.display = 'flex';
@@ -742,7 +724,6 @@
     } else {
       const numStep = parseInt(stepNumber);
       if (dbGrid) dbGrid.classList.add('hidden');
-      if (featured) featured.classList.add('hidden');
       if (sideNavSetup) {
         sideNavSetup.classList.remove('hidden');
         sideNavSetup.style.display = 'flex';

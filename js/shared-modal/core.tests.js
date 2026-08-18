@@ -317,3 +317,48 @@ test('globalRenderSharedModal with opts.mountNode is accepted (mount-time opt �
   }, 'mountNode is mount-time opt — pure fn must not throw on it');
   assert.match(html, /class="shared-modal-overlay panel"/, 'panel class still emitted');
 });
+
+// ─── Shared-modal chrome contract (back button + error/report-bug dialogs) ─
+//
+// Source-level pins (same pattern as the fullscreen-cache pin above) for
+// the canonical header chrome + the error/report-bug dialog styling:
+//   • .smc-back-btn must carry the SAME metrics as .smc-btn (16px glyph,
+//     32x32 hit target, weight 400) so the stacked-modal "← back" affordance
+//     reads as part of the same control family, not a bigger bold outlier.
+//   • The error + report-bug dialog wrappers must fill the modal card's
+//     available width (max-width:100%) instead of capping at 600px/560px.
+//   • The report-bug action buttons must use the canonical .ul-cta family
+//     (ghost/primary) like the error dialog's own buttons — no raw
+//     inline-styled buttons with hardcoded #444/#3498db.
+
+test('smc-back-btn keeps canonical .smc-btn metrics (16px glyph, 32x32, weight 400)', () => {
+  const css = readFileSync(new URL('../../src/styles/styles/_overrides.css', import.meta.url), 'utf8');
+  const block = css.match(/\.smc-back-btn \{[^}]*\}/);
+  assert.ok(block, '.smc-back-btn rule must exist in _overrides.css');
+  assert.match(block[0], /font-size:\s*16px/, 'back-btn glyph must be 16px (matches .smc-btn), got: ' + block[0]);
+  assert.match(block[0], /font-weight:\s*400/, 'back-btn weight must be 400 (not bold 700), got: ' + block[0]);
+  assert.match(block[0], /width:\s*32px;\s*height:\s*32px/, 'back-btn hit target must stay 32x32, got: ' + block[0]);
+});
+
+test('error + report-bug dialog wrappers fill the modal width (max-width:100%)', () => {
+  const gc = readFileSync(new URL('../../src/utils/GlobalCore.html', import.meta.url), 'utf8');
+  const sc = readFileSync(new URL('../../src/controllers/SystemController.html', import.meta.url), 'utf8');
+  for (const [name, src] of [['GlobalCore', gc], ['SystemController', sc]]) {
+    assert.match(src, /id="smc-error-box"[^>]*max-width:100%/, name + ': #smc-error-box must fill the modal (max-width:100%), not cap at 600px');
+    const rb = src.match(/<div class="error-box" style="max-width:100%;[^>]*>\s*<p[^>]*>[\s\S]*?Describe what happened/);
+    assert.ok(rb, name + ': report-bug dialog wrapper must also fill the modal width (max-width:100%)');
+  }
+});
+
+test('report-bug action buttons use the canonical .ul-cta family (no raw inline-styled buttons)', () => {
+  const gc = readFileSync(new URL('../../src/utils/GlobalCore.html', import.meta.url), 'utf8');
+  const sc = readFileSync(new URL('../../src/controllers/SystemController.html', import.meta.url), 'utf8');
+  for (const [name, src] of [['GlobalCore', gc], ['SystemController', sc]]) {
+    assert.match(src, /class="ul-cta ul-cta--ghost"[^>]*onclick="globalCloseSharedModal\('smc-report-bug'\)"/,
+      name + ': CANCEL must be .ul-cta--ghost (canonical), no raw background:#444 button');
+    assert.match(src, /id="report-bug-submit-btn"[^>]*class="ul-cta ul-cta--primary"/,
+      name + ': SUBMIT must be .ul-cta--primary (canonical), no raw background:#3498db button');
+    assert.equal(src.includes('background:#444'), false, name + ': no hardcoded #444 button background left in report-bug dialog');
+    assert.equal(src.includes('background:#3498db'), false, name + ': no hardcoded #3498db button background left in report-bug dialog');
+  }
+});

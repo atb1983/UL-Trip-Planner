@@ -287,7 +287,7 @@
     // Meta badge — WEATHER-INDEPENDENT (user request): the insights card
     // is useful without a weather key (lunar, seasonal, gear-logic advice
     // all render from the draft), so a missing key NEVER frames the card
-    // as "Demo data" / "Limited data". Only a live-weather source earns
+    // as "Demo data". Only a live-weather source earns
     // the "Live data" badge; otherwise the badge is hidden.
     var metaEl = slotEl.querySelector('.w-meta');
     if (metaEl) {

@@ -193,18 +193,21 @@ async function runTests() {
       'demo score still rendered behind the honest badge');
   });
 
-  await tester.group('demo/API-key strategy: no live data without key status → Limited data', (t) => {
+  await tester.group('demo/API-key strategy: no live data without key status → Demo data (non-CTA)', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Limited data') !== -1,
-      'badge reads Limited data when no live weather is available');
-    t.assert(slot._innerHTML.indexOf('Demo data') === -1,
-      'no Demo data CTA label without the key-missing state');
+    // User request: 'Limited data' reads as demo data — the unavailable
+    // state now shares the same 'Demo data' badge copy as the key-missing
+    // state (the states still differ by CTA behavior, not label).
+    t.assert(slot._innerHTML.indexOf('Demo data') !== -1,
+      'badge reads Demo data when no live weather is available');
+    t.assert(slot._innerHTML.indexOf('Limited data') === -1,
+      'no stale Limited data label remains');
     t.assert(slot._innerHTML.indexOf('role="button"') === -1,
-      'Limited badge is not a CTA (no key-missing state)');
+      'unavailable badge is not a CTA (no key-missing state)');
     t.assert(slot._innerHTML.indexOf('Preview') !== -1,
       'score ring label reads Preview instead of a synthetic quality grade');
   });
@@ -217,8 +220,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Demo data') === -1 &&
-             slot._innerHTML.indexOf('Limited data') === -1,
+    t.assert(slot._innerHTML.indexOf('Demo data') === -1,
       'live weather keeps the grade badge (not demo labels)');
     t.assert(slot._innerHTML.indexOf('Excellent') !== -1,
       'calm live conditions render the Excellent grade');

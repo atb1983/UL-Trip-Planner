@@ -81,6 +81,42 @@ assert.strictEqual(S.buildTripDetailHtml(null), '', 'missing trip → empty stri
 assert.strictEqual(S.buildTripDetailHtml(undefined), '', 'undefined trip → empty string');
 assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip → empty string');
 
+// ─── coords-only trip (bug report): name + location normalization ─────
+// A trip archived with raw coordinates as its title and NO locationName
+// must render the activity as the name and the formatted 2-decimal coords
+// as the location — never the raw "38.9840,-3.9298" string, never an
+// empty location line.
+{
+  const coordsTrip = {
+    title: '38.9840,-3.9298',
+    origin: '38.9840,-3.9298',
+    activity: 'hike',
+    km: 12,
+  };
+  assert.strictEqual(S.tripDisplayName(coordsTrip), 'hike',
+    'coords-only trip: display name prefers the activity label');
+  assert.strictEqual(S.tripLocationLabel(coordsTrip), '38.98, -3.93',
+    'coords-only trip: location falls back to formatted 2-decimal coords');
+  const html = S.buildTripDetailHtml(coordsTrip);
+  assert.ok(html.includes('hike'), 'Trip Details name renders the activity label');
+  assert.ok(html.includes('38.98, -3.93'), 'Trip Details shows the formatted coords as the location');
+  assert.ok(!html.includes('38.9840,-3.9298'), 'Trip Details never leaks raw 4-decimal coords');
+
+  const noActivity = { title: '38.9840,-3.9298', km: 4 };
+  assert.strictEqual(S.tripDisplayName(noActivity), '38.98, -3.93',
+    'no activity: display name is the formatted coords');
+  assert.strictEqual(S.tripLocationLabel(noActivity), '38.98, -3.93',
+    'no activity: location is the formatted coords');
+
+  // Named trips are untouched.
+  assert.strictEqual(S.tripDisplayName({ name: 'Alpine Traverse', locationName: 'Alps' }), 'Alpine Traverse',
+    'named trip name unchanged');
+  assert.strictEqual(S.tripLocationLabel({ name: 'Alpine Traverse', locationName: 'Alps' }), 'Alps',
+    'named trip location unchanged');
+  assert.strictEqual(S.tripLocationLabel({ title: 'Somewhere' }), '',
+    'non-coords, no-location trip stays empty (no fabricated location)');
+}
+
 // ─── openTripDetail: routes through globalRightInspector.openSubPanel ──
 {
   const captured = {};

@@ -27,6 +27,7 @@ function loadModule(window, code) {
 
 function buildSandbox() {
   const opened = [];
+  const subpanels = [];
   const sandboxWindow = {
     BaseWidget: {
       header: () => '<div class="w-head"></div>',
@@ -34,6 +35,9 @@ function buildSandbox() {
         const attrs = (opts && opts.onclick) ? ' onclick="' + opts.onclick + '"' : '';
         return '<div class="widget ' + (cls || '') + '"' + attrs + '>' + body + '</div>';
       },
+    },
+    globalRightInspector: {
+      openSubPanel: (panelId, opts) => { subpanels.push({ panelId, opts }); return true; },
     },
     _sharedPanel: {
       openTripDetail: (trip) => { opened.push(trip); return { querySelector: () => null }; },
@@ -47,6 +51,7 @@ function buildSandbox() {
     i18nDict: {},
     addEventListener() {},
     opened,
+    subpanels,
   };
   return sandboxWindow;
 }
@@ -106,18 +111,41 @@ function mkSlot() {
   assert.ok(!slot.innerHTML.includes('View full trip history'), 'footer button removed');
   assert.ok(!slot.innerHTML.includes('tripHistory.viewAll'), 'footer i18n hook removed');
 
-  // per-item click opens the shared trip-detail panel with the right trip
+  // per-item click opens the SAME Trip Details as the history full pane
+  // (user request): the journal summary subpanel (openSubPanel('journal',
+  // { title: 'Trip Details', props: { mode: 'summary', readOnly: true, trip } }))
+  // — identical to HistoryPanel / TripHistoryFullWidget, NOT the legacy
+  // _sharedPanel.openTripDetail renderer.
   const items = slot.querySelectorAll('.thw-item');
   assert.strictEqual(items.length, 2, 'two clickable rows');
   items[1]._click({ stopPropagation() {} });
-  assert.strictEqual(w.opened.length, 1, 'click opens trip detail');
-  assert.strictEqual(w.opened[0].name, 'Coastal Run', 'opens the clicked trip');
+  assert.strictEqual(w.subpanels.length, 1, 'click opens the trip-details subpanel');
+  assert.strictEqual(w.subpanels[0].panelId, 'journal', 'subpanel targets the journal summary view');
+  assert.strictEqual(w.subpanels[0].opts.title, 'Trip Details', 'subpanel titled Trip Details');
+  assert.strictEqual(w.subpanels[0].opts.props.mode, 'summary', 'summary mode');
+  assert.strictEqual(w.subpanels[0].opts.props.trip.name, 'Coastal Run', 'opens the clicked trip');
+  assert.strictEqual(w.opened.length, 0, 'legacy shared trip-detail fallback NOT used when the inspector exists');
 
   // keyboard activation
   const ev = { key: 'Enter', preventDefault() {} };
   items[0]._keydown(ev);
-  assert.strictEqual(w.opened.length, 2, 'Enter activates row');
-  assert.strictEqual(w.opened[1].name, 'Alpine Traverse', 'keyboard opens the focused trip');
+  assert.strictEqual(w.subpanels.length, 2, 'Enter activates row');
+  assert.strictEqual(w.subpanels[1].opts.props.trip.name, 'Alpine Traverse', 'keyboard opens the focused trip');
+}
+
+// ─── fallback: no inspector → legacy shared trip-detail panel ─────────
+{
+  const w = buildSandbox();
+  delete w.globalRightInspector;
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{ name: 'Solo Ridge', activity: 'hike', distance: 12, completedAt: Date.now() }],
+  });
+  const items = slot.querySelectorAll('.thw-item');
+  items[0]._click({ stopPropagation() {} });
+  assert.strictEqual(w.opened.length, 1, 'no inspector → falls back to the shared trip-detail panel');
+  assert.strictEqual(w.opened[0].name, 'Solo Ridge', 'fallback opens the clicked trip');
 }
 
 // ─── empty state unchanged ────────────────────────────────────────────
@@ -140,4 +168,45 @@ function mkSlot() {
   assert.ok(slot.innerHTML.includes('+2 more'), 'overflow indicator stays');
 }
 
-console.log('TripHistoryWidget.tests.js — 6 passed, 0 failed');
+// ─── coords-only trip: activity name + formatted location (bug report) ─
+// User report: a trip whose origin was raw coordinates stored the raw
+// "38.9840,-3.9298" as the title and NO locationName, so the timeline
+// showed the raw coords as the name and an EMPTY location. The display
+// must normalize: activity label as the name, formatted 2-decimal coords
+// as the location line.
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{
+      title: '38.9840,-3.9298',
+      origin: '38.9840,-3.9298',
+      activity: 'hike',
+      distance: 12,
+      completedAt: Date.now() - 86400000,
+    }],
+  });
+  assert.ok(slot.innerHTML.includes('>hike<') || slot.innerHTML.includes('hike'),
+    'coords-only trip renders the activity as the trip name');
+  assert.ok(slot.innerHTML.includes('38.98, -3.93'),
+    'coords-only trip renders the formatted coordinates as the location (got: ' + slot.innerHTML + ')');
+  assert.ok(!slot.innerHTML.includes('38.9840,-3.9298'),
+    'raw 4-decimal coords never leak into the timeline row');
+}
+
+// ─── coords-only trip WITHOUT activity: formatted coords as name ──────
+{
+  const w = buildSandbox();
+  const s = loadModule(w, MODULE);
+  const slot = mkSlot();
+  s.window.mountTripHistoryWidget(slot, {
+    items: [{ title: '38.9840,-3.9298', distance: 5, completedAt: Date.now() - 86400000 }],
+  });
+  assert.ok(slot.innerHTML.includes('38.98, -3.93'),
+    'no activity: formatted 2-decimal coords shown as the name');
+  assert.ok(!slot.innerHTML.includes('38.9840,-3.9298'),
+    'no activity: raw 4-decimal coords still hidden');
+}
+
+console.log('TripHistoryWidget.tests.js — 8 passed, 0 failed');

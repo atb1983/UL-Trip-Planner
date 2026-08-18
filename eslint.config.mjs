@@ -48,7 +48,7 @@ const projectGlobals = {
 
 // Lint rule (§10.5 namespace-convention enforcement): every localStorage
 // read/write/remove goes through `Storage.{get,set,remove}` or one of the
-// `Storage.{agm,glm,emc,lastAdventure,mission,importState,flags,gear}`
+// `Storage.{agm,glm,emc,mission,importState,flags,gear}`
 // namespace shorthands. Bare `localStorage.foo(...)` calls are forbidden
 // outside the Storage abstraction layer itself + a small allowlist of
 // legacy shims. The rule is `error` severity so any caller-side bypass

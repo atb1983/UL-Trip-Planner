@@ -119,13 +119,36 @@
     if (card && card.style) card.style.borderLeft = '4px solid var(--accent-blue, #3b82f6)';
 
     // ── Wire: Open hydration plan button ────────────────────────────
+    // User request (bug fix): the expand action must open the hydration
+    // FULL widget in the modal right panel — the canonical
+    // globalOpenWidgetFullPanel('Hydration') route (WidgetRegistry
+    // HydrationFull variant). The old globalShowPanel('hydration') call
+    // resolved NOWHERE ('hydration' is not a registered panel or AT
+    // side-panel), so tapping did nothing. Falls back to a direct
+    // InspectorSlot mount of HydrationFull.
     var expandBtn = slotEl.querySelector('#ov-hydration-expand');
     if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-hydro') === null) {
       expandBtn.setAttribute('data-wired-hydro', '');
       expandBtn.addEventListener('click', function () {
         try {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration');
-        } catch (_) {}
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            if (window.globalOpenWidgetFullPanel('Hydration')) return;
+          }
+        } catch (_) { /* fall through */ }
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+              typeof window.mountHydrationFull === 'function') {
+            var fullName = 'HydrationFull';
+            if (typeof window.globalRightInspector.getPanel !== 'function' ||
+                !window.globalRightInspector.getPanel(fullName)) {
+              window.globalRightInspector.registerPanel(fullName, {
+                mount: function (slotEl2, props2) { window.mountHydrationFull(slotEl2, props2 || {}); },
+                unmount: function (slotEl2) { if (typeof window.unmountHydrationFull === 'function') window.unmountHydrationFull(slotEl2); }
+              });
+            }
+            window.globalRightInspector.mountPanel(fullName);
+          }
+        } catch (_) { /* best-effort */ }
       });
     }
   }

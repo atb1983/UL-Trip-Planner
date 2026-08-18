@@ -33,7 +33,6 @@ const ROOT = process.cwd();
 const SOURCE_FILES = [
   'src/components/AllGearManager.html',
   'src/components/GearEditDialog.html',
-  'src/components/LastAdventure.html',
   'src/components/logicTuner/logicTuner.html',
   'src/components/PreferencesPanel.html',
   'src/components/GearLogicManagerComponent.mjs',
@@ -51,7 +50,6 @@ const SOURCE_FILES = [
 //   - Storage.agm.foo(v)   for Component_AllGearManager keys
 //   - Storage.glm.foo(v)   for Component_LogicTuner / GLM keys
 //   - Storage.emc.foo()    for hint dismissal
-//   - Storage.lastAdventure.foo()  for Last Adventure plugin
 //   - Storage.mission.foo()        for lastApiResult
 //   - Storage.importState.foo()    for sampleDataImported
 //   - Storage.get(keyName)         / Storage.set(keyName, v) as fallback
@@ -96,10 +94,6 @@ const MIGRATIONS = {
   // emc hints
   'emc-hint-dismissed':    [['localStorage\\.setItem\\([\'"]emc-hint-dismissed[\'"]\\s*,\\s*([^)]+)\\)', 'Storage.emc.dismissHint()'],
                             ['localStorage\\.getItem\\([\'"]emc-hint-dismissed[\'"]\\)\\s*===\\s*[\'"](?:1|true)[\'"]', 'Storage.emc.wasHintDismissed()']],
-
-  // Last Adventure plugin
-  'lastAdventureDismissed':[['localStorage\\.setItem\\([\'"]lastAdventureDismissed[\'"]\\s*,\\s*([^)]+)\\)', 'Storage.lastAdventure.dismiss()'],
-                            ['localStorage\\.getItem\\([\'"]lastAdventureDismissed[\'"]\\)\\s*===\\s*[\'"](?:1|true)[\'"]', 'Storage.lastAdventure.isDismissed()']],
 
   // glm — 22 filter keys + 7 settings
 

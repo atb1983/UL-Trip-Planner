@@ -297,6 +297,26 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°', 'live temperature is rendered');
   });
 
+  await tester.group('location + updated-at meta line renders and hydrates', (t) => {
+    // User request: the card shows WHERE the forecast is for + when it was
+    // refreshed (location · updated at) under the day cards.
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        user_location_name: 'Sierra Nevada',
+      },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(slot._innerHTML.includes('fc-meta-line'), 'template carries the fc-meta-line footer');
+    t.assert(slot.querySelector('[data-bind="fc-meta-loc"]').textContent === 'Sierra Nevada',
+      'meta line shows the location name (got "' + slot.querySelector('[data-bind="fc-meta-loc"]').textContent + '")');
+    t.assert(/^\d{2}:\d{2}$/.test(slot.querySelector('[data-bind="fc-meta-time"]').textContent || ''),
+      'meta line shows an updated-at HH:MM time');
+  });
+
   await tester.group('Spanish demo copy is localized', (t) => {
     const context = buildSandbox({ locale: 'es' });
     vm.runInContext(stripEsm(source), context.sandbox);

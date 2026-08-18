@@ -1416,14 +1416,14 @@
      TripLogsRepository is unavailable (test sandbox, pre-auth). */
   <?!= include('src/repositories/UserStatsRepository.mjs'); ?>
   <?!= include('src/repositories/AchievementRepository.mjs'); ?>
-  /* P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
+  /* P2.1 closeout: DashboardView orchestrator + 2 widget .mjs files. All
        use the window-attached pattern (no ESM import/export) so they're
        safe inside this classic <script> block. Order matters: the widget
        .mjs files register window.mountXxxWidget on load; DashboardView.mjs
        then registers itself with globalShellRegistry and calls each
        widget's mount() into a stable slot id (#slot-quick-action,
-       #slot-conditions, #slot-last-adventure). Per-widget test surface:
-       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */
+       #slot-conditions). Per-widget test surface:
+       src/views/widgets/{QuickAction,Conditions}Widget.tests.js. */
   /* P2.1 closeout: WidgetRegistry must load BEFORE DashboardView.mjs
         so the profile registration at module init finds window.WidgetRegistry.
         BaseWidget + WidgetActionMenu follow before individual widgets. */
@@ -1439,7 +1439,6 @@
     import '/js/widgets/ForecastFullWidget.mjs';
     import '/js/widgets/SavedRoutesWidget.mjs';
     import '/js/widgets/SkylineWidget.mjs';
-    import '/js/widgets/LastAdventureWidget.mjs';
     <?!= include('src/components/inspirationWidget.js'); ?>
     import '/js/widgets/InspirationWidget.mjs';
     import '/js/widgets/LifetimeStatsWidget.mjs';

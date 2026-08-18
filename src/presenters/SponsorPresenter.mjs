@@ -8,8 +8,8 @@
  * in the future."
  *
  * Surfaces a sponsor-ready catalog of gear items ranked by fit to the
- * user's profile, then renders them as a vertical-list aside between
- * #dashboard-inspiration-container and #dashboard-featured-card.
+ * user's profile, then renders them as a vertical-list aside near the
+ * #dashboard-inspiration-container.
  * Sponsor pills are honored ONLY when (a) the user is Pro tier OR
  * (b) APP_FLAGS.allowSponsorship is true globally — both gates are
  * intentional so the product can pivot to sponsor-supported operations

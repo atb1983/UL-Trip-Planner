@@ -3993,6 +3993,22 @@ async function runTests() {
       'search input is 40px with margin:0 (no legacy margin-top push)');
     t.assert(/\.hist-toolbar \.panel-overflow-btn \{[^}]*height: ?40px[^}]*align-items: ?center/.test(cssSrc),
       '⋯ button is 40px and centers its glyph');
+    // The Grid/Table toggle chips must neutralize the legacy _forms.css
+    // `button { margin-top: 25px }` leak (AGENTS.md §5.2) — margin:0 keeps
+    // them vertically centered inside the toggle (mirrors .at-qa-btn). The
+    // canonical fix lives in the SHARED .panel-view-chip primitive
+    // (src/styles/styles/_panel-primitives.css, regenerated into
+    // Styles.html) — not per-panel hacks, which would drift (audit:uikit
+    // CHECK 5).
+    const primitivesCss = fs.readFileSync(
+      path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+    t.assert(/\.panel-view-chip \{[^}]*margin: ?0/.test(primitivesCss),
+      'shared .panel-view-chip primitive carries margin:0 (no legacy margin-top push)');
+    const stylesHtml = fs.readFileSync(path.join(__dirname, '..', 'styles', 'Styles.html'), 'utf8');
+    t.assert(/\.panel-view-chip \{[^}]*margin: ?0/.test(stylesHtml),
+      'Styles.html regenerated output carries the margin:0 fix');
+    t.assert(!/\.hist-view-toggle-slot \.panel-view-chip \{[^}]*margin: ?0/.test(cssSrc),
+      'HistoryPanel.css no longer re-declares the chip margin fix (shared primitive owns it)');
 
     // Functional: the persisted td_hist_view (here 'table') is honored at
     // build time — the grid container is hidden and the table container shown,

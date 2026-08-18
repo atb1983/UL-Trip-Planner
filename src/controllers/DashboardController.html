@@ -121,8 +121,7 @@ window.startDashboardCountdown = startDashboardCountdown;
  *   2. Wait for any in-view <img> elements to finish decoding (so the
  *      user never sees a brief flash of broken/empty image slots during
  *      the cross-fade). This catches the dashboard's mission photo,
- *      inspiration card, last-adventure photo, and recommended-gear
- *      product imagery.
+ *      inspiration card, and recommended-gear product imagery.
  *   3. If a `readyCheck` callback was passed, AND it returns falsy,
  *      poll via requestAnimationFrame (rAF) until it returns truthy.
  *      The rAF loop is intentionally not a Promise — keeping the
@@ -1438,8 +1437,7 @@ function globalRefreshDashboardExtras() {
 
   const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
   const statsLabel = document.getElementById('mgmt-stats-label');
-  const featuredContainer = document.getElementById('dashboard-featured-card');
-  if (!statsLabel || !featuredContainer || !mgmtGrid) return;
+  if (!statsLabel || !mgmtGrid) return;
 
   // Phase 106 PR-N: kick the new dashboard sponsor slideshow (replaces the
   // Phase 66 recommended-gear aside). src/components/SponsorSlideshow.html
@@ -1548,49 +1546,7 @@ function globalRefreshDashboardExtras() {
       historyBadge.innerText = s.totalMissions;
       historyBadge.style.display = s.totalMissions > 0 ? 'block' : 'none';
   }
-
-  // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
-  //    enabled). The dismiss state (X button) is respected for IDLE users,
-  //    but is OVERRIDDEN when the user has an active trip — in that case
-  //    the card surfaces as a reminder of past achievements even if it
-  //    was previously dismissed. Phase 13.8 fix: previously the card was
-  //    hidden the moment the user started a new trip because the dismiss
-  //    flag stayed set, which read as "shown for a few seconds then
-  //    hide" right after boot. Now an active trip wins over the dismiss
-  //    flag; the X button still works for idle dashboards.
-  const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
-  // Phase 6a §10.5 — defensive read (optional chaining + `??` default).
-  // The old form `Storage.lastAdventure.isDismissed()` would throw a
-  // TypeError if the Storage module hadn't loaded yet (script-order
-  // race) or if a legacy shim had replaced `window.Storage` with a
-  // simpler object that lacks the namespace shorthands. Treating a
-  // missing namespace as "not dismissed" (the safe default for
-  // UX purposes) keeps `globalRefreshDashboardExtras` non-breaking
-  // and matches the existing `|| 'g'` fallback pattern at the
-  // src/components/AllGearManager.html call sites. See Storage.mjs for
-  // the canonical pattern.
-  const isLastAdventureDismissed = Storage?.lastAdventure?.isDismissed?.() ?? false;
-  // Reuse the `hasActiveTrip` already declared at the top of this
-  // function (line ~975) — redeclaring it as a const in the same
-  // function scope throws a SyntaxError at build time. The `!` in
-  // `!hasActiveTrip` already coerces the value to a boolean, so the
-  // `!!` from the Phase 13.8 draft is not needed.
-  const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip;
-  if (logs.length === 0 || !isLastAdventureEnabled || isHiddenByDismiss) {
-    featuredContainer.style.display = 'none';
-    featuredContainer.classList.add('hidden');
-    return;
-  }
-
-  featuredContainer.style.display = 'flex';
-  featuredContainer.classList.remove('hidden');
-  featuredContainer.style.marginBottom = "20px";
-
-  if (logs.length > 0 && typeof window.globalRenderLastAdventure === 'function') {
-    window.globalRenderLastAdventure(featuredContainer, logs[0]);
-  }
 }
-// globalDismissLastAdventure moved to src/components/LastAdventure.html (Phase 40 PR-N).
 
 // globalOpenLifetimeStatsModal is defined in src/components/LifetimeStats.html via
 // computeLifetimeStats — extracted to its own component (Phase 51 PR-N).

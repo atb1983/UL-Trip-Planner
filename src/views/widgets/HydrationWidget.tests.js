@@ -120,6 +120,15 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountHydrationWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountHydrationWidget\s*=/.test(mjsSrc), 'unmount attached');
+    // User request (bug fix): the Open hydration plan button must open the
+    // FULL hydration widget in the modal right panel via the canonical
+    // globalOpenWidgetFullPanel('Hydration') route — the old
+    // globalShowPanel('hydration') resolved NOWHERE (not a registered
+    // panel / AT side-panel), so the tap was a silent no-op.
+    t.assert(mjsSrc.indexOf("globalOpenWidgetFullPanel('Hydration')") !== -1,
+      'expand button uses the canonical globalOpenWidgetFullPanel(\'Hydration\') route');
+    t.assert(!/globalShowPanel\('hydration'\);/.test(mjsSrc),
+      'the dead globalShowPanel(\'hydration\') route is gone from the code');
   });
 
   await tester.group('mount renders hydration card markup', (t) => {

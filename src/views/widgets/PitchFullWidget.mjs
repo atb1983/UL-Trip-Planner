@@ -206,7 +206,10 @@
       : '';
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
       '<span>🎭 ' + msg + '</span>' +
-      (action ? '<button type="button" data-wf-demo-action="apikeys" style="padding:2px 8px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+      // margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
+      // leak (AGENTS.md §5.2) so the Add API key CTA stays centered in the
+      // demo banner row — mirrors the shared .panel-view-chip fix.
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="margin:0;padding:2px 8px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
     '</div>';
   }
 

@@ -1,28 +1,76 @@
-- [x] active trip's modal right panel. hide the full screen button
-      (InspectorSlot.setContent hideFullscreen opt-in; AT view passes it — the full
-      widget set already fills the sheet, so ⛶ is redundant; restored on next mountPanel)
+- [x] "Limited data" badges now read "Demo data" everywhere (Score/ScoreFull/
+      InsightsFull/GearPack/Pitch — both demo states share one label, user request)
+- [x] demo banner Add API key button no longer pushed down by the legacy _forms.css
+      margin leak — margin:0 added to the inline style (WeatherFull/InsightsFull/PitchFull)
+- [x] trip designer: start point that IS the user's own home coords now reads "My Location"
+      (tdOriginLabel — pill, summary rows, trip preview, deploy toast; never raw coords or
+      a reverse-geocoded foreign town for the user's own location)
+- [x] active trip: the Focus section always mounts EXPANDED — a previously collapsed focus
+      state is never restored on load (secondary keeps persistence; in-session collapse works)
+- [x] active trip: Review Warnings button is RED with HIGH advisories, YELLOW when only MED
+      (warn-amber variant mirrors the confirm-weather CTA's warn-red/warn-amber)
+- [x] active trip, tapping Review Warnings scrolls to the Trip Insights widget + expands it
+      if collapsed + flashes it for a few seconds (already landed — Group 24-D6)
+- [x] widgets full version mounted on the modal right panel hides the ⛶ full screen button
+      (already landed — setContent hideFullscreen opt-in for the AT right panel)
 
-- [x] active trip -> trip score widget when tapping on it it doesn't show the right modal right panel
-      (ScoreWidget card tap → globalOpenWidgetFullPanel('Score') → ScoreFull in the right
-      inspector; the old .at-card click wiring never matched the template — dead code)
+- [x] Last Adventure plugin + widget removed — folded into base Trip History
+      (plugin removed from plugin-surfaces.json5 + regenerated catalog; LastAdventureWidget/
+      FullWidget/tests + src/components/LastAdventure.html deleted; dashboard slot, maps,
+      profiles, scenarios, i18n, featured-card logic in DashboardController/PluginsManager/
+      NavigationController all removed; test groups + baselines updated)
+- [x] preferences: the API-key-missing warning ⚠️ is now clickable — the Extensions TABLE row's
+      ⚠️ cell carries data-plugin-configure="api-keys" + plugin id, so tapping it opens THAT
+      plugin's API-key config (same focusKey path as the tile CTA; row click excludes it so
+      plugin-detail doesn't also fire). Tile grid + Full-widget Add API key buttons already worked.
+- [x] Trip Journal promoted to the PRO tier (fixtures plugin-surfaces.json5 tier 'pro' + regenerated
+      catalog + widget-catalogue tier:'pro' + WidgetRegistry meta tier:'pro' — Basic users see the
+      locked/badge treatment in the gallery and the plugin toggle is pro-gated everywhere)
+- [x] active trip SIDEBAR buttons mirror the stepper's plugin gating — journal off → no Journal
+      rail button, gearManager off → no Gear Pack button (RailMounts deployedTabsVisible() used by
+      every render/wiring path incl. buildDeployedTabs context menu + keyboard nav; AT default-panel
+      routing + debrief/trail/open-journal calls fall back to summary/activetrip when journal is off)
+- [x] Pack Weight Summary Full widget re-skimmed (user request: "ugly") — gradient hero card with
+      over/under tone + scale bar, color-coded carry/worn/consumables stat grid, UL-target row,
+      token-based tip chip; ALL data-bind keys + mount API unchanged (AT inspector template + tests
+      intact); new PackWeightSummaryFullWidget.tests.js (32 assertions)
 
-- [x] Briefing -> the forecast button should show the modal right panel forecast's widget's full version
-      (BriefingPanel Start Conditions card → globalOpenWidgetFullPanel('Forecast'), fallback weather panel)
+- [x] trip history: coords-only trips no longer show raw "38.9840,-3.9298" as the name with an EMPTY location
+      (archive stores title = activity label + locationName = formatted 2-decimal coords; display
+      normalizes everywhere — TripHistory timeline, TripHistoryFull grid/table, Trip Details pane
+      (_sharedPanel + JournalFull summary), HistoryPanel rows)
+- [x] deleting a history trip ALWAYS asks for confirmation — the Trip Details Delete Trip now falls
+      back to globalShowConfirmDialogV2 (instead of deleting instantly) when the destructive modal
+      helper is unavailable; legacy JournalView delete already confirmed
+- [x] Grid/Table view-toggle chips (History/Stats/Discovery) no longer pushed downwards by the legacy
+      _forms.css `button { margin-top: 25px }` leak — the margin:0 fix now lives ONCE in the shared
+      .panel-view-chip primitive (src/styles/styles/_panel-primitives.css → Styles.html), not as
+      per-panel hacks (audit:uikit CHECK 5)
 
-- [x] Briefing -> quick risks button should show the modal right panel trip insight & warnings widget's full version
-      (BriefingPanel Quick Risks card → globalOpenWidgetFullPanel('Insights'), fallback insights panel)
+- [x] active trip stepper skips the GEAR step when the Gear Manager plugin is disabled
+      (mirror of the journal skip — hidden chip, no confirm-gear CTA, renumbered pills,
+      no "Gear list not packed" deploy warning, weather → start directly)
+- [x] hydration widget now opens its FULL version in the modal right panel — the old
+      globalShowPanel('hydration') resolved nowhere; both call sites (HydrationWidget
+      expand button + ActiveTripView atWireHydrationFocusCard) now use the canonical
+      globalOpenWidgetFullPanel('Hydration') → HydrationFull registry variant
+- [x] at-ov-score (mission score ring) is vertically centered with ha-telemetry-capsule —
+      .ha-row1-end now spans grid rows 1/3 like the capsule (was pinned to row 1)
+- [x] full widget right panels show their owning plugin at the bottom — InspectorSlot
+      appends a .sheet-plugin-credit footer (e.g. "Weather plugin" on ForecastFull),
+      resolved from WidgetRegistry meta pluginId (Full name → base name → label)
 
-- [x] Briefing -> if Trip Insights & Warnings plugin is disabled do not show the quick risks section
-      (BriefingPanel hides the br-card--risks card when _isPluginEnabled('insights') is false)
+- [x] gear pack widget does now belong to the base plugin and  it should beshown at the active trip
 
-- [x] gear pack widget is not shown on the focus section.
-      (WidgetCatalogue GearPack meta no longer carries pluginId 'gearManager' — the mount
-      gate was clearing the slot; the gear step/right panel are always reachable, so the
-      focus-grid widget must mount for every user)
+- [x] error dialog (#smc-error-box) fills the modal width — max-width:100% instead of the
+      600px cap that left dead space next to the 760px shared-modal card (both mirrors:
+      GlobalCore.html + SystemController.html)
+- [x] report-bug dialog is canonical — Cancel/Submit now use .ul-cta--ghost/.ul-cta--primary
+      (were raw inline-styled buttons with hardcoded #444/#3498db), the duplicated
+      "🐛 REPORT A BUG" h3 is gone (modal header already shows icon+title), and the textarea
+      uses token border colors instead of #444/#3498db
+- [x] shared-modal back button (smc-back-btn) matches the canonical .smc-btn family —
+      16px glyph, weight 400, 32x32 target (was 18px bold, the odd one out in the header)
 
-- [x] hero score ring shows the same score as the trip score widget — one source of truth.
-      (canonical atComputeTripScore in ActiveTripView; hero ring, Score widget, full panel,
-      journal + summary all read it; dead WPS tier removed)
 
-- [x] hr-svg vertically centered with ha-telemetry-capsule
-      (ha-top-grid 3-column layout: capsule spans grid-row 1/3, align-items center)
+

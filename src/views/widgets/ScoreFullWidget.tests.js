@@ -130,7 +130,7 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
   });
 
-  await tester.group('demo/unavailable: no live source flips badge to Limited data (parity with widget)', (t) => {
+  await tester.group('demo/unavailable: no live source flips badge to Demo data (parity with widget)', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -139,8 +139,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Limited data',
-      'badge reads Limited data without a live source');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Demo data',
+      'badge reads Demo data without a live source');
     t.assert((slot._textByFingerprint['data-bind="at-insp-score-verdict"'] || '').indexOf('Score preview') !== -1,
       'verdict shows the preview copy');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score still populated');

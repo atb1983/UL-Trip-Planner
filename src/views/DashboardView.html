@@ -15,7 +15,7 @@
   Markup lives in src/views/DashboardView.mjs as DASHBOARD_TEMPLATE (a JS
   string const) so tests can mock trivially without depending on DOM
   <template> cloning + jsdom. Each widget owns its own template inside its
-  .mjs file (QuickAction, Conditions, LastAdventure, Inspiration,
+  .mjs file (QuickAction, Conditions, Inspiration,
   LifetimeStats, RecentActivity) and its own CSS lives here so the styles
   cascade from the same <style> block as the hero.
 
@@ -25,7 +25,7 @@
   rgba(R,G,B,var(--alpha-*)) so font/contrast stays in sync with the
   rest of the chrome. Inline rgba literals avoided per AGENTS.md §1.
 
-  Tests: src/views/DashboardView.tests.js          src/views/widgets/{QuickActionWidget,LastAdventureWidget}.tests.js
+  Tests: src/views/DashboardView.tests.js          src/views/widgets/{QuickActionWidget,ConditionsWidget}.tests.js
 -->
 
 <style>
@@ -1466,18 +1466,11 @@
     // ── Quick Action widget (P2.1 closeout) ─────────────────────────
     // ── Conditions widget (P2.1 closeout) ──────────────────────────
 
-    'dashboard.widget.lastAdventure.title': { en: 'Last Adventure', es: 'Última Aventura' },
-    'dashboard.widget.lastAdventure.empty': { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
-    'dashboard.widget.lastAdventure.emptyDesc': { en: 'Plan your first trip and start exploring the outdoors.', es: 'Planifica tu primer viaje y empieza a explorar la naturaleza.' },
-    'dashboard.widget.lastAdventure.emptyCta': { en: '🚀 Plan Trip →', es: '🚀 Planear Viaje →' },
     /* ── Trip History widget ── */
     'dashboard.widget.tripHistory.title': { en: 'Trip Timeline', es: 'Línea de Tiempo' },
     'dashboard.widget.tripHistory.empty': { en: 'No trips logged yet', es: 'Aún no hay viajes' },
     'dashboard.widget.tripHistory.emptyDesc': { en: 'Your completed adventures will appear here as a timeline.', es: 'Tus aventuras completadas aparecerán aquí.' },
     'dashboard.widget.tripHistory.viewAll': { en: 'View all trips →', es: 'Ver todos los viajes →' },
-    'dashboard.widget.lastAdventure.km': { en: 'km', es: 'km' },
-    'dashboard.widget.lastAdventure.elev': { en: '↑', es: '↑' },
-    'dashboard.widget.lastAdventure.weight': { en: 'base', es: 'base' },
 
     /* ── Lunar Phase widget ── */
     'dashboard.widget.lunar.title': { en: 'Lunar Phase', es: 'Fase Lunar' },

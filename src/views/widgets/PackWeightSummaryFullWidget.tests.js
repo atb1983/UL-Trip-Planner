@@ -1,0 +1,240 @@
+/**
+ * PackWeightSummaryFullWidget.tests.js — inspector Pack Weight panel tests.
+ *
+ * Coverage:
+ *   1. Source check (window mounts + registry registration).
+ *   2. Mount renders the re-skimmed panel markup (user request: skin redo —
+ *      hero card, stat grid, scale bar, target row, tip chip).
+ *   3. Weight math: carry/worn/consumable split + base total + UL target.
+ *   4. Over-target: hero shows "Over UL target" + warning tip + scale fill.
+ *   5. Under-target: hero shows "Under UL target" + positive tip.
+ *   6. Empty pack: no crash, scale at 0.
+ *   7. Unmount clears slot.
+ *
+ * Run:    node src/views/widgets/PackWeightSummaryFullWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryFullWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _textByFingerprint: {},
+    _styleByFingerprint: {},
+    _classByFingerprint: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._styleByFingerprint = {}; this._classByFingerprint = {}; },
+    querySelector(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
+      const idMatch = /^#([\w-]+)$/.exec(selector);
+      if (idMatch) {
+        const id = idMatch[1];
+        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
+        return this._mkNode('#' + id);
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      const single = this.querySelector(selector);
+      return single ? [single] : [];
+    },
+    _mkNode(fp) {
+      const self = this;
+      // Per-fingerprint state shared across querySelector calls — the mount
+      // mutates a node's style/classList, then the test re-queries and must
+      // see the same mutations (like a real DOM element would).
+      if (!self._styleByFingerprint[fp]) self._styleByFingerprint[fp] = {};
+      if (!self._classByFingerprint[fp]) self._classByFingerprint[fp] = new Set();
+      const style = self._styleByFingerprint[fp];
+      const cls = self._classByFingerprint[fp];
+      return {
+        _text: self._textByFingerprint[fp] || '',
+        set textContent(v) { self._textByFingerprint[fp] = String(v); },
+        get textContent() { return self._textByFingerprint[fp] || ''; },
+        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
+        get innerHTML() { return self._textByFingerprint[fp] || ''; },
+        get style() { return style; },
+        addEventListener: function() {},
+        classList: {
+          add: (n) => cls.add(n),
+          remove: (n) => cls.delete(n),
+          contains: (n) => cls.has(n),
+          toggle: (n, force) => { if (force === undefined) force = !cls.has(n); force ? cls.add(n) : cls.delete(n); },
+        },
+        insertAdjacentHTML: function(position, html) {
+          self._textByFingerprint[fp + '|banner'] = (self._textByFingerprint[fp + '|banner'] || '') + html;
+        },
+        parentNode: {},
+      };
+    },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const store = Object.assign({ td_gear_checklist: '{}' }, opts.localStorage || {});
+  const win = {
+    console: console,
+    localStorage: {
+      getItem: (k) => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null,
+      setItem: (k, v) => { store[k] = String(v); },
+    },
+  };
+  if (opts.totalList) win.lastApiResult = { totalList: opts.totalList };
+  const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
+  vm.createContext(sb);
+  return { sandbox: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('PackWeightSummaryFullWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/window\.mountPackWeightSummaryFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountPackWeightSummaryFull\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('PackWeightSummaryFull'/.test(mjsSrc), 'WidgetRegistry.register called');
+  });
+
+  await tester.group('mount renders the re-skimmed panel markup (user request: skin redo)', (t) => {
+    const sb = buildSandbox({ totalList: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    // New skin: gradient hero card + stat grid + scale bar + target row.
+    t.assert(slot._innerHTML.indexOf('pwf-hero') !== -1, 'renders the hero card (pwf-hero)');
+    t.assert(slot._innerHTML.indexOf('pwf-grid') !== -1, 'renders the breakdown stat grid (pwf-grid)');
+    t.assert(slot._innerHTML.indexOf('pwf-scale') !== -1, 'renders the UL-target scale bar (pwf-scale)');
+    t.assert(slot._innerHTML.indexOf('pwf-target') !== -1, 'renders the UL target row (pwf-target)');
+    t.assert(slot._innerHTML.indexOf('pwf-tip') !== -1, 'renders the tip chip (pwf-tip)');
+    // All legacy data-bind keys preserved (AT inspector template relies on them).
+    for (const key of ['at-insp-pack-weight-total', 'at-insp-pack-weight-badge', 'at-insp-pack-weight-sub',
+      'at-insp-pack-carry', 'at-insp-pack-worn', 'at-insp-pack-cons', 'at-insp-pack-base', 'at-insp-pack-target']) {
+      t.assert(slot._innerHTML.indexOf('data-bind="' + key + '"') !== -1,
+        'preserves data-bind key ' + key);
+    }
+  });
+
+  await tester.group('weight math: carry/worn/consumable split + UL target', (t) => {
+    const totalList = [
+      { name: 'Tent', weight: 1500, weightType: 'carry' },
+      { name: 'Shoes', weight: 800, markedAsWeightType: '1' },   // worn
+      { name: 'Food', weight: 1200, isConsumable: true },        // consumable
+      { name: 'Unpacked', weight: 999, weightType: 'carry' },    // not in checklist → skipped
+    ];
+    const sb = buildSandbox({ totalList, localStorage: { td_gear_checklist: '{"Tent":true,"Shoes":true,"Food":true}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent === '1.5 kg',
+      'carry = 1.5 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-carry"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent === '0.8 kg',
+      'worn = 0.8 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-worn"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-cons"]').textContent === '1.2 kg',
+      'consumables = 1.2 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-cons"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-base"]').textContent === '3.5 kg',
+      'base = 3.5 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-base"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent === '3.5 kg',
+      'hero total = 3.5 kg');
+  });
+
+  await tester.group('over-target: hero warns + tip + scale fill', (t) => {
+    const totalList = [
+      { name: 'Tent', weight: 4000, weightType: 'carry' },
+      { name: 'Stove', weight: 1500, weightType: 'carry' },
+    ];
+    const sb = buildSandbox({ totalList, localStorage: { td_gear_checklist: '{"Tent":true,"Stove":true}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-sub"]').textContent === 'Over UL target',
+      'sub reads Over UL target (got "' + slot.querySelector('[data-bind="at-insp-pack-weight-sub"]').textContent + '")');
+    const hero = slot.querySelector('[data-bind="at-insp-pack-hero"]');
+    t.assert(hero.classList.contains('is-over'), 'hero card carries the is-over tone');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-tip"]').style.display === 'flex',
+      'warning tip is visible when over target');
+    const scale = slot.querySelector('[data-bind="at-insp-pack-scale"]');
+    t.assert(scale.style.width === '100%', 'scale fill clamps at 100% (got "' + scale.style.width + '")');
+  });
+
+  await tester.group('under-target: hero ok + positive tip', (t) => {
+    const totalList = [
+      { name: 'Tent', weight: 2000, weightType: 'carry' },
+    ];
+    const sb = buildSandbox({ totalList, localStorage: { td_gear_checklist: '{"Tent":true}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-sub"]').textContent === 'Under UL target',
+      'sub reads Under UL target (got "' + slot.querySelector('[data-bind="at-insp-pack-weight-sub"]').textContent + '")');
+    const hero = slot.querySelector('[data-bind="at-insp-pack-hero"]');
+    t.assert(!hero.classList.contains('is-over'), 'hero card does NOT carry is-over when under target');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-tip"]').style.display === 'flex',
+      'positive tip is visible when under target');
+  });
+
+  await tester.group('empty pack: no crash, scale at 0', (t) => {
+    const sb = buildSandbox({ totalList: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent === '0.0 kg',
+      'empty pack total = 0.0 kg (got "' + slot.querySelector('[data-bind="at-insp-pack-weight-total"]').textContent + '")');
+    t.assert(slot.querySelector('[data-bind="at-insp-pack-scale"]').style.width === '0%',
+      'empty pack scale stays at 0%');
+  });
+
+  await tester.group('unmount clears the slot', (t) => {
+    const sb = buildSandbox({ totalList: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryFull(slot);
+    sb.sandbox.window.unmountPackWeightSummaryFull(slot);
+    t.assert(slot._innerHTML === '', 'unmount empties the slot');
+  });
+
+  return tester.report();
+}
+
+// ── Entry point ─────────────────────────────────────────────────────────
+runTests()
+  .then(ok => process.exit(ok ? 0 : 1))
+  .catch(err => { console.error('Test runner crashed:', err); process.exit(2); });

@@ -316,11 +316,12 @@
     var scoreLabel = _scoreLabel(score);
 
     // Demo / API-key strategy: the score shown is only real when live
-    // weather backed it. When the provider key is missing (→ "Demo data"
-    // CTA) or no live data came back (→ "Limited data"), flip the badges
-    // to honest amber labels; the header badge becomes the setup entry point.
-    // Explicit `=== false` so a host-injected pitchData set that predates the
-    // hasWeather flag is never mislabeled as demo data.
+    // weather backed it. When the provider key is missing or no live data
+    // came back, flip the badge to an honest amber "Demo data" label
+    // (user request: 'Limited data' reads as demo data — both demo states
+    // now share the same copy); the header badge becomes the setup entry
+    // point. Explicit `=== false` so a host-injected pitchData set that
+    // predates the hasWeather flag is never mislabeled as demo data.
     var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
     var badgeTxt = scoreLabel;
     var badgeBg = scoreColor + '20';
@@ -328,7 +329,7 @@
     var badgeBorder = scoreColor + '40';
     var badgeCtaAttrs = '';
     if (demoReason) {
-      badgeTxt = demoReason === 'api-key' ? 'Demo data' : 'Limited data';
+      badgeTxt = 'Demo data';
       badgeBg = 'rgba(245,158,11,0.15)';
       badgeColor = '#fbbf24';
       badgeBorder = 'rgba(245,158,11,0.45)';
@@ -337,7 +338,7 @@
       }
     }
 
-    // Build header with live score badge (Demo/Limited data when the
+    // Build header with live score badge (Demo data when the
     // weather API isn't available — mirrors Insights/Score widgets).
     var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
     var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {

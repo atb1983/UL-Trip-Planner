@@ -16,13 +16,14 @@
 
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'lastAdventure', desc: 'Summary card of your most recent completed trip.' },
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'discovery', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
       { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
       { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🌍', accent: '#6366f1', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Pre-trip checklist, packing summary, and route overview.' },
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
-      { id: 'slot-journal', label: 'Trip Journal', icon: '📓', accent: '#06b6d4', category: 'trips', type: 'grid', pluginId: 'journal', desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.' },
+      // Trip Journal is Pro-tier (user request 2026-08) — matches
+      // fixtures/plugin-surfaces.json5 (journal: tier 'pro').
+      { id: 'slot-journal', label: 'Trip Journal', icon: '📓', accent: '#06b6d4', category: 'trips', type: 'grid', pluginId: 'journal', tier: 'pro', desc: 'Your personal trip journal with day-by-day notes, moods, and highlights.' },
       { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'celestial', type: 'grid', pluginId: 'lunar', tier: 'pro', desc: 'Current moon phase, illumination, and next phase transition.' },
       { id: 'slot-elevation', label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Elevation gain/loss preview for your most recent saved route.' },
       { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', galleryFeatured: true, desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
@@ -97,7 +98,6 @@
       'hydration': '💧',
       'lifetime': '📊',
       'achievements': '🏆',
-      'lastAdventure': '🏔️',
       'history': '📜',
       'network': '📡',
       'notifications': '🔔',

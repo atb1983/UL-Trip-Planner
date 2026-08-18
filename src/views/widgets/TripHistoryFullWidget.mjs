@@ -207,12 +207,40 @@ function _yearChipsHtml(logs, currentYear) {
   return html;
 }
 
+// Format a raw "lat, lon" coordinate string to a 2-decimal display label
+// ('' when not coordinates) — coords-only trips must never show raw
+// 4-decimal coords as the trip name or an empty location line.
+function _coordLabel(value) {
+  if (value == null || typeof value !== 'string') return '';
+  var s = String(value).trim();
+  var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (!m) return '';
+  var lat = parseFloat(m[1]);
+  var lon = parseFloat(m[2]);
+  if (isNaN(lat) || isNaN(lon)) return '';
+  return lat.toFixed(2) + ', ' + lon.toFixed(2);
+}
+
+function _tripDisplayName(t) {
+  var raw = (t && (t.name || t.title || t.activity || t.locationName)) || '';
+  var c = _coordLabel(raw);
+  if (c) return (t && t.activity) ? String(t.activity) : c;
+  return raw;
+}
+
+function _tripLocation(t) {
+  var loc = (t && (t.locationName || t.location || t.region)) || '';
+  if (loc && String(loc).trim()) return String(loc).trim();
+  var src = (t && (t.title || t.name || t.origin || (t.missionParams && t.missionParams.origin))) || '';
+  return _coordLabel(src);
+}
+
 function _gridCardsHtml(logs) {
   var html = '<div class="th-full-grid">';
   for (var j = 0; j < logs.length; j++) {
     var t = logs[j];
-    var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
-    var loc = t.locationName || t.location || t.region || '';
+    var tn = _tripDisplayName(t) || 'Trip ' + (j + 1);
+    var loc = _tripLocation(t);
     var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || '';
     var ts = t.completedAt || t.endTs || t.startTs || t.date;
     var td = '';
@@ -258,8 +286,8 @@ function _tableRowsHtml(logs) {
     '</tr></thead><tbody>';
   for (var j = 0; j < logs.length; j++) {
     var t = logs[j];
-    var tn = t.name || t.title || t.activity || t.locationName || 'Trip ' + (j + 1);
-    var loc = t.locationName || t.location || t.region || '';
+    var tn = _tripDisplayName(t) || 'Trip ' + (j + 1);
+    var loc = _tripLocation(t);
     var ts = t.completedAt || t.endTs || t.startTs || t.date;
     var dateStr = '';
     if (ts) {

@@ -98,6 +98,84 @@ async function runTests() {
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
+  await tester.group('journal plugin disabled → companion renders nothing', (t) => {
+    // User request: the Trip Journal Companion (live editing surface) is the
+    // journal plugin's surface — with the plugin disabled it must not render
+    // (globalIsPluginEnabled('journal') false or plugin_journal=false).
+    const sbOff = buildSandbox({
+      localStorage: { plugin_journal: 'false' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOff);
+    const slot = buildMockSlot();
+    sbOff.window.mountJournalFull(slot);
+    t.assert(slot._innerHTML === '', 'plugin off (storage): companion renders empty');
+
+    const sbOffFn = buildSandbox({
+      globals: { globalIsPluginEnabled: function (id) { return id !== 'journal'; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOffFn);
+    const slot2 = buildMockSlot();
+    sbOffFn.window.mountJournalFull(slot2);
+    t.assert(slot2._innerHTML === '', 'plugin off (globalIsPluginEnabled): companion renders empty');
+  });
+
+  await tester.group('journal plugin disabled → historical Trip Details render WITHOUT the Journal tab', (t) => {
+    // User request: Trip Details must not show a Journal tab when the
+    // journal plugin is disabled — the archived trip still shows its
+    // Briefing / Gear Packed tabs, but the per-day journal surface is gone.
+    const trip = {
+      name: 'Sierra Traverse',
+      activity: 'hike',
+      locationName: 'Sierra Nevada',
+      days: { D1: { distance: 12, notes: 'Great day' } },
+    };
+    const sbOff = buildSandbox({
+      globals: { globalIsPluginEnabled: function (id) { return id !== 'journal'; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOff);
+    const slot = buildMockSlot();
+    sbOff.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip });
+    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1,
+      'plugin off: historical Trip Details still render');
+    t.assert(slot._innerHTML.indexOf('jfd-tabs') !== -1
+      && slot._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1
+      && slot._innerHTML.indexOf('data-jfd-tab="gear"') !== -1,
+      'plugin off: Briefing + Gear Packed tabs render');
+    t.assert(slot._innerHTML.indexOf('data-jfd-tab="journal"') === -1,
+      'plugin off: NO Journal tab in Trip Details');
+    // NOTE: assert on the pill BUTTON markup (data-jfs-day), not the
+    // jfs-day-pills class — that class name also appears inside the
+    // injected print stylesheet (JF_PRINT_CSS), which made the old
+    // assertion a false positive.
+    t.assert(slot._innerHTML.indexOf('data-jfs-day') === -1,
+      'plugin off: no per-day journal pills render');
+
+    // Plugin ON: the Journal tab is present again.
+    const sbOn = buildSandbox({
+      globals: { globalIsPluginEnabled: function () { return true; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOn);
+    const slotOn = buildMockSlot();
+    sbOn.window.mountJournalFull(slotOn, { mode: 'summary', readOnly: true, trip });
+    t.assert(slotOn._innerHTML.indexOf('data-jfd-tab="journal"') !== -1,
+      'plugin on: Journal tab present in Trip Details');
+
+    // Fallback path: globalIsPluginEnabled NOT loaded yet (early mount / race)
+    // — the plugin_journal storage flag must still hide the Journal tab.
+    const sbStore = buildSandbox({
+      localStorage: { plugin_journal: 'false' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbStore);
+    const slotStore = buildMockSlot();
+    sbStore.window.mountJournalFull(slotStore, { mode: 'summary', readOnly: true, trip });
+    t.assert(slotStore._innerHTML.indexOf('jf-summary-view') !== -1
+      && slotStore._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1,
+      'plugin off (storage fallback): Trip Details still render with Briefing');
+    t.assert(slotStore._innerHTML.indexOf('data-jfd-tab="journal"') === -1
+      && slotStore._innerHTML.indexOf('data-jfs-day') === -1,
+      'plugin off (storage fallback): NO Journal tab, no per-day journal pills');
+  });
+
   await tester.group('mount renders companion inspector with readiness bar, jump tags, stats, and focus CTA', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);
@@ -267,6 +345,45 @@ async function runTests() {
       'confirm removes the trip from trip_dialed_pastLogs_cache');
     t.assert(subClosed === 1 && refreshed === 1,
       'confirm closes the details overlay and refreshes the history panel');
+  });
+
+  await tester.group('delete history trip ALWAYS confirms — even without the destructive modal helper (user request)', (t) => {
+    // Deleting a history trip is destructive and permanent; a missing
+    // globalShowDeleteConfirmModal must NOT let Delete fire instantly — the
+    // shared confirm dialog (globalShowConfirmDialogV2) takes over, and the
+    // trip is only removed after the user confirms.
+    const trip = { name: 'Old Ridge', km: 9, elevationGain: 300, timestamp: 1700000000000, title: 'Old Ridge' };
+    const history = JSON.stringify([trip]);
+    let v2Opts = null;
+    const sb = buildSandbox({
+      localStorage: {
+        mission_history_logs: history,
+        trip_dialed_pastLogs_cache: history,
+      },
+      globals: {
+        // NOTE: no globalShowDeleteConfirmModal on purpose.
+        globalShowConfirmDialogV2: function (opts) { v2Opts = opts; },
+        globalShowToast: function () {},
+      },
+      inspector: {
+        closeSubPanel: function () {},
+        refreshActive: function () {},
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: trip });
+    slot._listeners['[data-jfs-action="delete-trip"]:click']();
+    t.assert(v2Opts && v2Opts.title === 'Delete Trip' && typeof v2Opts.onConfirm === 'function',
+      'delete opens the shared confirm dialog when the destructive modal is unavailable');
+    t.assert(JSON.parse(sb.localStorage.getItem('mission_history_logs')).length === 1,
+      'cancelling (never confirming) keeps the trip in history');
+    v2Opts.onConfirm();
+    t.assert(JSON.parse(sb.localStorage.getItem('mission_history_logs')).length === 0,
+      'confirm removes the trip from mission_history_logs');
+    t.assert(JSON.parse(sb.localStorage.getItem('trip_dialed_pastLogs_cache')).length === 0,
+      'confirm removes the trip from trip_dialed_pastLogs_cache');
   });
 
   await tester.group('summary close: in a sub-panel closes the overlay, not the whole inspector', (t) => {

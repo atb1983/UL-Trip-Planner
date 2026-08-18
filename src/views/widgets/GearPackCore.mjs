@@ -1852,11 +1852,11 @@
 
   // ── Demo / API-key badge (canonical demo strategy) ──────────────────
   // When the weather plugin is disabled or has no validated API key,
-  // surface the Limited data badge.
+  // surface the Demo data badge.
   function _weatherDemoBadge() {
     var isDemo = false;
     var badgeClass = 'plugin-demo-badge';
-    var badgeLabel = 'Limited data';
+    var badgeLabel = 'Demo data';
     var badgeIcon = '&#9888;&#65039;'; // ⚠️
     var badgeKey = '';
     var onClickAttr = '';
@@ -1902,7 +1902,7 @@
 
     var title = !weatherEnabled
       ? 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.'
-      : 'Weather API key required for live data — showing limited demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+      : 'Weather API key required for live data — showing demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
 
     return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
       ' title="' + title + '">' +

@@ -1023,7 +1023,7 @@
 
   // ═══════════════════════════════════════════════════════════════════
   // Shared trip-detail view (single source of truth)
-  // Used by HistoryPanel and the LastAdventureWidget (and any future
+  // Used by HistoryPanel (and any future
   // consumer) so every trip card opens the SAME right-panel detail.
   // Renders only the fields present on the trip object — no dummy data.
   // ═══════════════════════════════════════════════════════════════════
@@ -1086,10 +1086,12 @@
     if (!trip || typeof trip !== 'object') return '';
     // Real trip name first: archived entries carry it as `title` (set from
     // the origin / journal tripName in atArchiveCompletedTrip), while the
-    // Activity row below still shows the activity separately.
-    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+    // Activity row below still shows the activity separately. tripDisplayName
+    // normalizes coords-only trips (activity label + formatted coords) so a
+    // raw "38.9840,-3.9298" never leaks through as the trip name.
+    var name = tripDisplayName(trip);
     var dateLabel = _tripDetailDateLabel(trip);
-    var location = trip.locationName || trip.location || trip.region || '';
+    var location = tripLocationLabel(trip);
     var activity = (typeof trip.activity === 'string' && trip.activity) ? trip.activity : '';
     var crew = _tripDetailCrew(trip);
 
@@ -1216,13 +1218,50 @@
     return html;
   }
 
+  // Format a raw "lat, lon" coordinate string to a 2-decimal display label
+  // ('' when the string is not coordinates). Mirrors atFormatLocation /
+  // _formatCoords so history surfaces never show raw 4-decimal coords.
+  function _tripCoordLabel(value) {
+    if (value == null || typeof value !== 'string') return '';
+    var s = String(value).trim();
+    var m = s.match(/^(-?\d{1,2}\.?\d*)\s*[,;]\s*(-?\d{1,3}\.?\d*)\s*$/);
+    if (!m) return '';
+    var lat = parseFloat(m[1]);
+    var lon = parseFloat(m[2]);
+    if (isNaN(lat) || isNaN(lon)) return '';
+    return lat.toFixed(2) + ', ' + lon.toFixed(2);
+  }
+
   /**
    * Canonical trip display name — identical resolution to buildTripDetailHtml
    * so the trip timeline widget and the detail panel never disagree on title.
+   * A raw coordinate pair is not a trip name: prefer the activity label
+   * ("Hike") when one exists, else show the formatted coordinates.
    */
   function tripDisplayName(trip) {
     if (!trip || typeof trip !== 'object') return 'Trip';
-    return trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+    var raw = trip.name || trip.title || trip.activity || trip.locationName || '';
+    if (!raw) return 'Trip';
+    var coordLabel = _tripCoordLabel(raw);
+    if (coordLabel) {
+      if (trip.activity) return String(trip.activity);
+      return coordLabel;
+    }
+    return String(raw);
+  }
+
+  /**
+   * Canonical trip LOCATION label — the named location when available, else
+   * the formatted coordinates (so a coords-only trip never shows an empty
+   * location line), else ''.
+   */
+  function tripLocationLabel(trip) {
+    if (!trip || typeof trip !== 'object') return '';
+    var loc = trip.locationName || trip.location || trip.region || '';
+    if (loc && String(loc).trim()) return String(loc).trim();
+    var src = trip.title || trip.name || trip.origin ||
+      (trip.missionParams && trip.missionParams.origin) || '';
+    return _tripCoordLabel(src);
   }
 
   /**
@@ -1255,11 +1294,11 @@
   /** Build a short shareable text summary of the trip. */
   function _tripDetailShareText(trip) {
     var bits = [];
-    var name = trip.name || trip.title || trip.activity || trip.locationName || 'Trip';
+    var name = tripDisplayName(trip);
     bits.push(name);
     var dateLabel = _tripDetailDateLabel(trip);
     if (dateLabel) bits.push(dateLabel);
-    var location = trip.locationName || trip.location || trip.region || '';
+    var location = tripLocationLabel(trip);
     if (location) bits.push(location);
     var km = _tripDetailNum(trip, ['km', 'distance', 'distanceKm']);
     var elev = _tripDetailNum(trip, ['elevationGain', 'elevation']);
@@ -1306,7 +1345,7 @@
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
     var overlay = inspector.openSubPanel('trip-detail', {
-      title: trip.name || trip.title || trip.activity || trip.locationName || 'Trip',
+      title: tripDisplayName(trip),
       icon: '📚',
       props: { html: html, trip: trip }
     });
@@ -1366,10 +1405,11 @@
     t: t,
     applyI18n: applyI18n,
 
-    // ── Shared trip-detail view (HistoryPanel + LastAdventureWidget) ──
+    // ── Shared trip-detail view (HistoryPanel) ──
     buildTripDetailHtml: buildTripDetailHtml,
     openTripDetail: openTripDetail,
     tripDisplayName: tripDisplayName,
+    tripLocationLabel: tripLocationLabel,
     tripStatSummary: tripStatSummary,
   };
 })();
