@@ -5396,6 +5396,97 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   tester.assert(det.indexOf('https://example.com/photo.jpg') !== -1, 'trip details shows the archived trip photo');
 });
 
+// ─── Weather plugin gating: hide at-ov-score and at-hero-weather when weather plugin disabled ──
+tester.group('Weather plugin disabled: at-ov-score and at-hero-weather hidden', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('plugin_weather', 'false');
+
+  const scoreRing = { style: { display: '', setProperty: function () {} }, setAttribute: function () {} };
+  const heroWeather = { style: { display: '' } };
+  const sep = { style: { display: '' } };
+  const wxTemp = { style: { display: '' } };
+  const writes = {};
+
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-ov-score') return scoreRing;
+      if (sel === '#at-hero-weather') return heroWeather;
+      if (sel === '.ha-telemetry-sep') return sep;
+      if (sel === '.wx-temp') return wxTemp;
+      return null;
+    },
+    querySelectorAll: function (sel) {
+      if (sel.startsWith('[data-bind=')) {
+        const bindName = sel.replace('[data-bind="', '').replace('"]', '');
+        return [{
+          set textContent(v) { writes[bindName] = v; },
+          get textContent() { return writes[bindName]; },
+          setAttribute: function () {},
+        }];
+      }
+      return [];
+    },
+  };
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when weather plugin disabled in atHydrateOverview');
+  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateOverview');
+  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateOverview');
+
+  scoreRing.style.display = '';
+  heroWeather.style.display = '';
+  sep.style.display = '';
+  sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Yosemite', intensity: 'mod' });
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when weather plugin disabled in atHydrateHeroWeather');
+  tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateHeroWeather');
+  tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateHeroWeather');
+});
+
+tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null, style: {},
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const hydSlot = mkSlot('slot-hydration-at', 'Hydration');
+  focusGrid.appendChild(hydSlot);
+
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('plugin_weather', 'false');
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assertEq(hydSlot.style.display, 'none', 'slot-hydration-at hidden when plugin_weather is false');
+});
+
 const out = tester.report();
 process.stdout.write(out);
 const c = tester.counts();

@@ -28,7 +28,7 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _layer, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip } from '/js/widgets/GearPackRender.mjs';
 
   'use strict';
 
@@ -38,6 +38,7 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
   // user's collapse choice; same namespace pattern as the other td_gear_* keys.
   var _gpWxBannerCollapsed = false;
   var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
+  var _activeCategoryFilter = 'all';
   var _closetSyncPrompted = {}; // one-time-per-item-per-session guard
   // Detail-popover hover state (user: hovering .gp-info shows the SAME
   // popover as the ⋯ button — Gear Optimizer cell-hover parity). Hover-open
@@ -1577,11 +1578,25 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
 
     var draft = _readDraft();
     var wxCtx = _getWeather(draft);
+    var weatherPluginEnabled = _isPluginEnabled('weather');
+    var isApiKeyMissing = false;
+    try {
+      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA && typeof PKA.computeStatus === 'function') {
+        var wst = PKA.computeStatus('weather');
+        if (wst && (wst.available === false || wst.demo === true)) {
+          isApiKeyMissing = true;
+        }
+      }
+    } catch (_) {}
+    var hasWeather = weatherPluginEnabled && !isApiKeyMissing;
+
     // Pack strategy — mirrors the Gear Optimizer's Optimization Mode exactly
     // (manual / recommended / ultralight), because the pack IS the optimizer
     // filtered by weather, duration and activity: same vocabulary, same
     // results. Legacy 'balanced' (the pre-alignment default) maps to
     // 'recommended' — its auto-pack behavior is the closest semantic.
+    // When weather or API key is not available, only manual mode is allowed.
     // Resolved EARLY (before missing detection) so manual mode can suppress
     // the suggestion/not-in-closet rows the way the optimizer does.
     var currentStrategy = 'recommended';
@@ -1589,6 +1604,9 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'recommended';
       currentStrategy = rawStrat === 'balanced' ? 'recommended' : rawStrat;
     } catch (_) {}
+    if (!hasWeather) {
+      currentStrategy = 'manual';
+    }
     var allItems = _getGearItems();
     // Apply inline weight-picker overrides (name → grams) before any render
     // or weight math, so the overridden weight flows through rows, the
@@ -1757,11 +1775,6 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       if ((wornState[itw._name] === true) || itwType === 'worn') continue;
       carryWt += Number(itw.weight || 0);
     }
-    // Weather is "available" when the live service answered OR any trip draft
-    // exists (the draft carries intensity-default temps even before a full
-    // forecast); only a truly draft-less/live-less mount is Scenario B.
-    var hasWeather = wxCtx.hasLive === true || !!draft;
-
     // Build HTML
     var body = '';
     // Weather banner (V3 parity — mockup .unified-weather): the advisory,
@@ -1778,7 +1791,8 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '<span class="rule" aria-hidden="true"></span>' +
       '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
       '</div>';
-    body += '<div class="gp-wx-body" id="gp-wx-body">';      body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual');
+    body += '<div class="gp-wx-body" id="gp-wx-body">';
+    body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
     // Trigger strip (user request): the CONDITIONS that drove the gear
     // recommendations — cold / very cold / hot, UV, windy, rainy, plus trip
     // structure (overnight / quick trip) — instead of a raw max/min/wind/
@@ -1793,8 +1807,14 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
     // Quick Add Search
     body += _buildQuickAddBar();
 
+    // Weight Optimizer Callout (Top Positioned, Visible in RECOMMENDED & ULTRALIGHT modes)
+    body += _buildWeightOptimizerStrip(allItems, packed, currentStrategy);
+
+    // Filter Tabs
+    body += _buildFilterBar(categorized, allItems, _activeCategoryFilter);
+
     // Gear items
-    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual');
+    body += _buildItems(categorized, packed, wxCtx, missingItems, draft, currentStrategy === 'manual', _activeCategoryFilter);
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
@@ -1811,18 +1831,52 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
     }
 
+    // Activity badge and subtitle profile chips (Mockup V2 Parity)
+    var actKey = _tripActivityKey(draft);
+    var actBadge = '';
+    if (actKey && actKey !== 'any') {
+      var actLabel = actKey.charAt(0).toUpperCase() + actKey.slice(1);
+      actBadge = ' <span class="activity-badge alpine">&#129495; ' + _esc(actLabel) + '</span>';
+    }
+    if (draft && (draft.nights > 0 || draft.durationDays > 1)) {
+      actBadge += ' <span class="activity-badge sub-activity">&#9978; ' + _esc(_nightsTxt(draft)) + '</span>';
+    }
+
+    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
+    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
+    var tempProfileText = '&#127777;&#65039; Profile: 10°C–14°C Alpine Low';
+    if (tempLow != null && tempHigh != null) {
+      var bandDesc = tempLow <= 0 ? 'Freezing Cold' : tempLow <= 5 ? 'Alpine Low' : tempLow <= 12 ? 'Shoulder Season' : 'Mild Summer';
+      tempProfileText = '&#127777;&#65039; Profile: ' + tempLow + '°C–' + tempHigh + '°C ' + bandDesc;
+    } else if (tempHigh != null) {
+      tempProfileText = '&#127777;&#65039; Profile: ' + tempHigh + '°C ' + (tempHigh >= 20 ? 'Mild Summer' : 'Moderate');
+    } else if (!hasWeather) {
+      tempProfileText = '&#127777;&#65039; Profile: Manual (No Weather)';
+    }
+
+    var isWindAlert = wxCtx && (parseFloat(wxCtx.wind) >= 20 || (draft && Number(draft.windMax) >= 20));
+    var isRainAlert = wxCtx && (parseFloat(wxCtx.rain) >= 20 || parseFloat(wxCtx.precip) >= 20 || (draft && Number(draft.precipChance) >= 20));
+    var isOvernight = draft && (draft.nights > 0 || draft.durationDays > 1 || _isOvernightTrip(draft, allItems));
+
+    var profileChipsHtml = '<div class="gp-subtitle" id="profileChipsContainer">' +
+      '<span class="profile-chip active-temp" id="chipProfileRange">' + tempProfileText + '</span>' +
+      '<span class="profile-chip active-wind" id="chipProfileWind"' + (isWindAlert ? '' : ' style="display: none;"') + '>&#128168; Wind Alert (+Windbreaker)</span>' +
+      '<span class="profile-chip active-rain" id="chipProfileRain"' + (isRainAlert ? '' : ' style="display: none;"') + '>&#127783; Rain Trigger (+2.5L Shell)</span>' +
+      (isOvernight ? '<span class="profile-chip" id="chipProfileBivy">&#9978; Overnight Bivouac' + (tempLow != null ? ' (' + tempLow + '°C Safe)' : '') + '</span>' : '') +
+      '</div>';
+
     // Card wrapper (gp-card = widget-scoped hook so injected position:relative
     // never overrides the shell's .at-card for other consumers). currentStrategy
     // was resolved early (above) so manual mode gates missing-detection.
     var html = '<div class="at-card widget gp-card">' +
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
-          '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
+          '<h3 class="gp-main-title">&#127754; Gear Pack' + actBadge + '</h3>' +
+          profileChipsHtml +
         '</div>' +
         '<div class="gp-main-actions">' +
-          // Canonical 🎭 DEMO badge — top-right of the widget, next to the
-          // strategy menu, when the weather key is missing (same badge the
-          // other plugin widgets carry; routes to Preferences → API Keys).
+          // Canonical Limited data / DEMO badge — top-right of the widget, next to the
+          // strategy menu, when the weather key is missing or weather is disabled.
           _weatherDemoBadge() +
           '<div class="gp-strategy-wrap strategy-wrap">' +
             '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy"><span class="s-ico">✨</span> Strategy</button>' +
@@ -1832,14 +1886,14 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
                 '<div class="s-txt"><strong>Manual</strong><span class="s-desc">Your closet only &middot; no auto-adjustments</span></div>' +
                 '<span class="s-check">&#10003;</span>' +
               '</button>' +
-              '<button type="button" class="strategy-item' + (currentStrategy === 'recommended' ? ' active' : '') + '" data-gp-strategy="recommended">' +
+              '<button type="button" class="strategy-item' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>' +
                 '<span class="s-ico">&#10024;</span>' +
-                '<div class="s-txt"><strong>Recommended</strong><span class="s-desc">Adds suggestions + reuse</span></div>' +
+                '<div class="s-txt"><strong>Recommended</strong><span class="s-desc">Adds suggestions + reuse' + (hasWeather ? '' : ' (Requires Weather)') + '</span></div>' +
                 '<span class="s-check">&#10003;</span>' +
               '</button>' +
-              '<button type="button" class="strategy-item' + (currentStrategy === 'ultralight' ? ' active' : '') + '" data-gp-strategy="ultralight">' +
+              '<button type="button" class="strategy-item' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>' +
                 '<span class="s-ico">&#129693;</span>' +
-                '<div class="s-txt"><strong>Ultralight</strong><span class="s-desc">One lightest pick per layer</span></div>' +
+                '<div class="s-txt"><strong>Ultralight</strong><span class="s-desc">One lightest pick per layer' + (hasWeather ? '' : ' (Requires Weather)') + '</span></div>' +
                 '<span class="s-check">&#10003;</span>' +
               '</button>' +
               '<div class="strategy-sep" style="height:1px; background:rgba(255,255,255,0.12); margin:6px 0;"></div>' +
@@ -2049,6 +2103,27 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
         }
         return;
       }
+      // Category filter tabs
+      var catTab = e.target.closest('[data-gp-filter-cat]');
+      if (catTab) {
+        var targetCat = catTab.getAttribute('data-gp-filter-cat') || 'all';
+        _activeCategoryFilter = targetCat;
+        var allTabs = slotEl.querySelectorAll ? slotEl.querySelectorAll('.cat-tab') : [];
+        for (var ti = 0; ti < allTabs.length; ti++) {
+          if (allTabs[ti].getAttribute('data-gp-filter-cat') === targetCat) allTabs[ti].classList.add('active');
+          else allTabs[ti].classList.remove('active');
+        }
+        var allGroups = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-group') : [];
+        for (var gi = 0; gi < allGroups.length; gi++) {
+          var grpCat = allGroups[gi].getAttribute('data-gp-cat') || '';
+          if (targetCat === 'all' || grpCat === targetCat || _catKey(grpCat) === _catKey(targetCat)) {
+            allGroups[gi].style.display = '';
+          } else {
+            allGroups[gi].style.display = 'none';
+          }
+        }
+        return;
+      }
 
       // Clear all packed button
       if (e.target.closest('[data-gp-clear-all]')) {
@@ -2082,6 +2157,10 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       var stratItem = e.target.closest('[data-gp-strategy]');
       if (stratItem) {
         var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
+        if (!hasWeather && stratKey !== 'manual') {
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
         try { window.localStorage.setItem('td_gear_pack_strategy', stratKey); } catch (_) {}
         var sMenu2 = slotEl.querySelector('[data-gp-strategy-menu]');
         if (sMenu2) sMenu2.hidden = true;
@@ -2114,9 +2193,67 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       // results are identical to choosing Recommended/Ultralight there).
       var advStratBtn = e.target.closest('[data-gp-advisory-strategy]');
       if (advStratBtn) {
+        if (!hasWeather) {
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
         var advKey = advStratBtn.getAttribute('data-gp-advisory-strategy') || 'recommended';
         try { window.localStorage.setItem('td_gear_pack_strategy', advKey); } catch (_) {}
         _applyPackStrategy(slotEl, props, advKey, allItems, filtered, missingItems, wxCtx);
+        return;
+      }
+
+      // Weather shortcut actions: Enable Weather Plugin / Add API Key / Weather Settings
+      var enableWxBtn = e.target.closest('[data-gp-action="enable-weather-plugin"]');
+      if (enableWxBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        try {
+          if (typeof window !== 'undefined') {
+            if (window.localStorage) window.localStorage.setItem('plugin_weather', 'true');
+            if (window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+              window.globalAppEventBus.emit('plugin:toggled', { pluginId: 'weather', pluginIds: ['weather'] });
+            }
+            if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('plugins');
+            } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('preferences', { section: 'sec-plugins' });
+            }
+          }
+        } catch (_) {}
+        mountGearPackWidget(slotEl, props);
+        return;
+      }
+
+      var addWxKeyBtn = e.target.closest('[data-gp-action="add-weather-key"]');
+      if (addWxKeyBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        try {
+          if (typeof window !== 'undefined') {
+            if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+              window.globalOpenWeatherApiKeyConfig();
+            } else if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('apikeys');
+            }
+          }
+        } catch (_) {}
+        return;
+      }
+
+      var wxSettingsBtn = e.target.closest('[data-gp-action="open-weather-settings"]');
+      if (wxSettingsBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        try {
+          if (typeof window !== 'undefined') {
+            if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('weather');
+            } else if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+              window.globalOpenWeatherApiKeyConfig();
+            }
+          }
+        } catch (_) {}
         return;
       }
 
@@ -3165,8 +3302,29 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       // plain .gp-main-header (0,1,0) and add a divider + bottom padding that
       // pushes the row's visual center off. Scoped under .widget .w-h so this
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
-      '.gp-main-left { display:flex; align-items:center; gap:8px; min-width:0; } ' +
-      '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; } ' +
+      '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; } ' +
+      '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
+      '.gp-subtitle { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:3px; display:flex; flex-wrap:wrap; align-items:center; gap:5px; } ' +
+      '.profile-chip { font-size:10px; font-weight:700; font-family:JetBrains Mono,monospace; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-secondary,#94a3b8); transition:all 0.2s ease; } ' +
+      '.profile-chip.active-temp { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.35); color:#38bdf8; } ' +
+      '.profile-chip.active-wind { background:rgba(168,85,247,0.12); border-color:rgba(168,85,247,0.35); color:#c084fc; } ' +
+      '.profile-chip.active-rain { background:rgba(14,165,233,0.14); border-color:rgba(14,165,233,0.35); color:#7dd3fc; } ' +
+      '.activity-badge { font-size:10px; font-weight:800; font-family:Plus Jakarta Sans,sans-serif; padding:2px 8px; border-radius:20px; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.4px; } ' +
+      '.activity-badge.alpine { background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.4); } ' +
+      '.activity-badge.sub-activity { background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); } ' +
+      '.weight-optimizer-strip { background:linear-gradient(135deg, rgba(168,85,247,0.12), rgba(6,182,212,0.08)); border:1px solid rgba(168,85,247,0.35); border-radius:12px; padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:14px; box-shadow:0 4px 15px rgba(0,0,0,0.3); margin-bottom:12px; } ' +
+      '.opt-content { display:flex; align-items:center; gap:10px; min-width:0; } ' +
+      '.opt-icon { font-size:20px; flex-shrink:0; } ' +
+      '.opt-title { font-size:12px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px; } ' +
+      '.opt-desc { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; line-height:1.4; } ' +
+      '.opt-action-btn { background:rgba(168,85,247,0.25); border:1px solid rgba(168,85,247,0.5); color:#e9d5ff; font-size:11px; font-weight:800; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; flex-shrink:0; font-family:inherit; } ' +
+      '.opt-action-btn:hover { background:var(--purple,#a855f7); color:#fff; box-shadow:0 0 12px rgba(168,85,247,0.4); } ' +
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; overflow-x:auto; } ' +
+      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:3px; overflow-x:auto; } ' +
+      '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
+      '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
+      '.cat-tab .tab-count { font-size:9.5px; font-family:JetBrains Mono,monospace; opacity:0.8; background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:4px; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also
       // sets margin-left:auto — neutralize it in this header scope, or the
@@ -3251,12 +3409,15 @@ import { _buildDriftReviewHtml, _buildItems, _buildPackSummaryHtml, _buildQuickA
       '.strategy-item { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
       '.strategy-item:hover { background:rgba(255,255,255,0.06); } ' +
       '.strategy-item.active { background:rgba(16,185,129,0.08); } ' +
+      '.strategy-item.disabled, .strategy-item[disabled] { opacity:0.4 !important; cursor:not-allowed !important; } ' +
       '.strategy-item .s-ico { font-size:14px; flex-shrink:0; } ' +
       '.strategy-item .s-txt { flex:1; min-width:0; } ' +
       '.strategy-item .s-txt strong { display:block; font-size:11px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
       '.strategy-item .s-desc { font-size:9.5px; color:var(--text-tertiary,#64748b); line-height:1.4; } ' +
       '.strategy-item .s-check { font-size:12px; font-weight:900; color:var(--success,#34d399); opacity:0; flex-shrink:0; } ' +
       '.strategy-item.active .s-check { opacity:1; } ' +
+      '.gp-wx-enable-btn { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:var(--accent,#06b6d4); background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); border-radius:6px; padding:3px 8px; cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +

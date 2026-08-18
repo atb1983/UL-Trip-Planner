@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getWeightOverrides, _getWornState, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
+import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _detailPopover, _esc, _fmtWt, _getOwnedClosetItems, _getWeightOverrides, _getWornState, _isCategoryAllowed, _itemTempKeys, _layer, _mustReason, _rowSub, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _wtType, gearPackCheckClosetDrift } from '/js/widgets/GearPackCore.mjs';
 
   // Layer class → icon for the item-details subcategory badge (the LAYERS
   // entries in GearPackCore carry cls/label/color but no icon; this map
@@ -143,7 +143,90 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       '<span class="dh-temp-lbl">&#127777;&#65039; ' + lbl + '</span>';
   }
 
-  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual) {
+  function _buildWeightOptimizerStrip(allItems, packed, currentStrategy) {
+    if (currentStrategy === 'manual') return '';
+    var swapCount = 0;
+    var savingG = 0;
+    try {
+      var drift = typeof gearPackCheckClosetDrift === 'function' ? gearPackCheckClosetDrift() : null;
+      if (drift && drift.fit && drift.fit.length > 0) {
+        swapCount = drift.fit.length;
+        for (var fi = 0; fi < drift.fit.length; fi++) {
+          var diff = Number(drift.fit[fi].packedWt || 0) - Number(drift.fit[fi].altWt || 0);
+          if (diff > 0) savingG += diff;
+        }
+      }
+      if (swapCount === 0 || savingG === 0) {
+        var ownedItems = typeof _getOwnedClosetItems === 'function' ? _getOwnedClosetItems() : [];
+        var byCat = {};
+        for (var oi = 0; oi < ownedItems.length; oi++) {
+          var oit = ownedItems[oi];
+          if (!oit || !oit.category || !oit.weight) continue;
+          var ck = _catKey(oit.category);
+          if (!byCat[ck]) byCat[ck] = [];
+          byCat[ck].push(oit);
+        }
+        for (var ai = 0; ai < (allItems || []).length; ai++) {
+          var ait = allItems[ai];
+          if (!ait || !ait.name || !ait.weight) continue;
+          var ack = _catKey(ait.category || '');
+          var candidates = byCat[ack] || [];
+          var curWt = Number(ait.weight);
+          var bestLighter = null;
+          for (var ci = 0; ci < candidates.length; ci++) {
+            var cand = candidates[ci];
+            if (cand.name === ait.name) continue;
+            var cwt = Number(cand.weight);
+            if (cwt > 0 && cwt < curWt) {
+              if (!bestLighter || cwt < Number(bestLighter.weight)) {
+                bestLighter = cand;
+              }
+            }
+          }
+          if (bestLighter) {
+            swapCount++;
+            savingG += (curWt - Number(bestLighter.weight));
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (swapCount <= 0 || savingG <= 0) return '';
+
+    return '<div class="weight-optimizer-strip" id="weightOptimizerStrip" data-gp-weight-optimizer="1">' +
+      '<div class="opt-content">' +
+        '<span class="opt-icon">&#10024;</span>' +
+        '<div>' +
+          '<div class="opt-title">Weight Optimizer Available</div>' +
+          '<div class="opt-desc">Swapping ' + swapCount + ' ' + (swapCount === 1 ? 'item' : 'items') + ' with closet alternatives will save <strong style="color: var(--emerald, #10b981); font-weight:800;">-' + savingG + 'g</strong> without compromising thermal safety.</div>' +
+        '</div>' +
+      '</div>' +
+      '<button type="button" class="opt-action-btn" data-gp-action="review-optimizer-swaps" data-gp-review-drift="1">Review Swaps (-' + savingG + 'g)</button>' +
+    '</div>';
+  }
+
+  function _buildFilterBar(categorized, allItems, activeFilter) {
+    activeFilter = activeFilter || 'all';
+    var catNames = Object.keys(categorized || {}).sort(function (a, b) {
+      var order = (function () { var m = {}; var tx = _tax(); var ord = tx && tx.ORDER ? tx.ORDER : []; for (var oi = 0; oi < ord.length; oi++) m[ord[oi]] = oi; return m; })();
+      var ak = _catKey(a);
+      var bk = _catKey(b);
+      return (order[ak] != null ? order[ak] : 99) - (order[bk] != null ? order[bk] : 99);
+    });
+    var totalCount = allItems ? allItems.length : 0;
+    var tabsHtml = '<button type="button" class="cat-tab' + (activeFilter === 'all' ? ' active' : '') + '" data-gp-filter-cat="all">All Categories <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
+    for (var i = 0; i < catNames.length; i++) {
+      var cn = catNames[i];
+      var count = (categorized[cn] || []).length;
+      var icon = _catIcon(cn);
+      var label = _catLabel(cn);
+      var isActive = activeFilter === cn || activeFilter === _catKey(cn);
+      tabsHtml += '<button type="button" class="cat-tab' + (isActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(cn) + '">' + icon + ' ' + _esc(label) + ' <span class="tab-count">' + count + '</span></button>';
+    }
+    return '<div class="gp-filter-bar"><div class="gp-category-tabs" data-gp-cat-tabs="1">' + tabsHtml + '</div></div>';
+  }
+
+  function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter) {
     var wornState = _getWornState();
     var html = '';
     var catNames = Object.keys(categorized).sort(function (a, b) {
@@ -158,6 +241,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       if (!_isCategoryAllowed(cn, draft)) continue;
       var items = categorized[cn] || [];
       var catMissing = (missingItems || []).filter(function(m) { return _catOfItem(m) === cn; });
+      var isCatVisible = !activeFilter || activeFilter === 'all' || activeFilter === cn || _catKey(activeFilter) === _catKey(cn);
       // ALWAYS render every main category header — even a category with zero
       // items shows its header so the user can see the full category set
       // (user request: "always show all the main categories, no rules to
@@ -195,7 +279,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
       var subBuckets = {};
       var flatRows = '';
-      html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
+      html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '')) + '</span></span>' +
           '<div class="gp-gright">' +
@@ -572,4 +656,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
   // ✚ focuses the quick-add search prefilled with the category instead.
 
-export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar };
+export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildFilterBar };

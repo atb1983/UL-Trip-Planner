@@ -25,7 +25,6 @@
   'use strict';
 
   var MENU_TRIGGER_CLASS = 'wam-trigger';
-  var MENU_CLOSE_CLASS = 'wam-close-btn';
   var MENU_CLASS = 'wam-menu';
   var MENU_OPEN_CLASS = 'wam-open';
   var DATA_WIRED = 'data-wam-wired';
@@ -51,6 +50,60 @@
         window.localStorage.setItem(STATE_KEY, JSON.stringify(state));
       }
     } catch (_) {}
+  }
+
+  function isWidgetCollapsed(slotEl, widgetName) {
+    if (!slotEl) return false;
+    // 1. Direct slot attribute
+    var slotState = slotEl.getAttribute ? slotEl.getAttribute('data-widget-state') : null;
+    if (slotState === 'mini') return true;
+    if (slotState === 'expanded') return false;
+
+    // 2. Class on slot
+    if (slotEl.classList && (slotEl.classList.contains('widget-mini') || slotEl.classList.contains('is-collapsed') || slotEl.classList.contains('collapsed') || slotEl.classList.contains('mini'))) {
+      return true;
+    }
+
+    // 3. Widget wrapper inside slot
+    var widgetEl = slotEl.querySelector ? slotEl.querySelector('.widget, [class*="widget"]') : null;
+    if (widgetEl) {
+      var wState = widgetEl.getAttribute ? widgetEl.getAttribute('data-widget-state') : null;
+      if (wState === 'mini') return true;
+      if (wState === 'expanded') return false;
+      if (widgetEl.classList && (widgetEl.classList.contains('widget-mini') || widgetEl.classList.contains('is-collapsed') || widgetEl.classList.contains('collapsed') || widgetEl.classList.contains('mini'))) {
+        return true;
+      }
+      if (widgetEl.querySelector && widgetEl.querySelector('[data-widget-state-hidden]')) {
+        return true;
+      }
+    }
+
+    // 4. WidgetRegistry check if available
+    if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.getWidgetState === 'function') {
+      var regState = window.WidgetRegistry.getWidgetState(slotEl);
+      if (regState === 'mini') return true;
+      if (regState === 'expanded') return false;
+    }
+
+    // 5. Persisted state in localStorage
+    if (widgetName) {
+      var state = readState();
+      if (state && state[widgetName] === 'mini') return true;
+      if (state && state[widgetName] === 'expanded') return false;
+    }
+
+    return false;
+  }
+
+  function syncToggleLabel(slotEl, menuEl, widgetName) {
+    if (!menuEl) return;
+    var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
+    if (!lbl) return;
+    var locale = detectLocale();
+    var isMini = isWidgetCollapsed(slotEl, widgetName);
+    lbl.textContent = isMini
+      ? (locale === 'es' ? 'Expandir' : 'Expand')
+      : (locale === 'es' ? 'Contraer' : 'Collapse');
   }
 
   // ── Menu HTML ─────────────────────────────────────────────
@@ -84,7 +137,7 @@
       '</div>';
   }
 
-  // ── Menu HTML (Spanish locale) ────────────────────────────
+  // ── Menu HTML (Spanish locale) ────────────────────
 
   function buildMenuHTML_es(widgetName, pluginId) {
     var settingsItem = pluginId
@@ -122,16 +175,12 @@
     + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4)}'
     + '.wam-dots{display:inline-flex;align-items:center;justify-content:center;line-height:0}'
-    + '.wam-close-btn{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:30px;width:26px;height:26px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:12px;line-height:1;transition:all 0.18s cubic-bezier(0.4,0,0.2,1);outline:none;z-index:1}'
-    + '.wam-close-btn:hover{background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);color:var(--critical,#ef4444);transform:scale(1.08);box-shadow:0 2px 8px rgba(239,68,68,0.2)}'
-    + '.wam-close-btn:focus-visible{outline:2px solid var(--critical,#ef4444);outline-offset:2px}'
     // When the trigger is embedded in the widget header (.w-h), drop the
     // absolute card-corner anchoring and let the flex row place it at the
     // top-right of the header. Meta-badges keep their own auto margin and
     // the trigger follows with a small gap.
     + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
     + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
-    + '.widget .w-h .wam-close-btn{position:static;top:auto;right:auto;margin-left:4px;align-self:center}'
     + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
     + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
@@ -149,11 +198,8 @@
 
   function buildTriggerHTML(locale) {
     var label = locale === 'es' ? 'Opciones de widget' : 'Widget options';
-    var closeLabel = locale === 'es' ? 'Ocultar widget' : 'Hide widget';
     return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + label + '">' +
-      '<span aria-hidden="true" class="wam-dots">⋯</span></button>' +
-      '<button type="button" class="wam-close-btn" aria-label="' + closeLabel + '" title="' + closeLabel + '">' +
-      '<span aria-hidden="true">✕</span></button>';
+      '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
   }
 
   // ── Action handlers ───────────────────────────────────────
@@ -162,8 +208,8 @@
 
   function handleToggle(slotEl, widgetName, menuEl, triggerEl) {
     // Read current state from the slot
-    var currentState = slotEl.getAttribute('data-widget-state') || 'expanded';
-    var newState = currentState === 'expanded' ? 'mini' : 'expanded';
+    var isCurrentlyMini = isWidgetCollapsed(slotEl, widgetName);
+    var newState = isCurrentlyMini ? 'expanded' : 'mini';
 
     // Persist to localStorage
     var state = readState();
@@ -177,17 +223,14 @@
     } else {
       // Direct fallback
       slotEl.setAttribute('data-widget-state', newState);
+      if (slotEl.classList) {
+        if (newState === 'mini') slotEl.classList.add('widget-mini');
+        else slotEl.classList.remove('widget-mini');
+      }
     }
 
     // Update toggle label (locale-aware)
-    var label = menuEl.querySelector('[data-wam-lbl="toggle"]');
-    if (label) {
-      if (_attachedLocale === 'es') {
-        label.textContent = newState === 'expanded' ? 'Contraer' : 'Expandir';
-      } else {
-        label.textContent = newState === 'expanded' ? 'Collapse' : 'Expand';
-      }
-    }
+    syncToggleLabel(slotEl, menuEl, widgetName);
 
     closeMenu(triggerEl, menuEl);
   }
@@ -394,6 +437,13 @@
       menuEl.__wamOpenSlot = slotEl;
     }
 
+    // Sync toggle label to the widget's real live state every time the menu
+    // opens — catches dashboard default-mini and any external state changes.
+    if (slotEl) {
+      var widgetName = slotEl.getAttribute('data-widget');
+      try { syncToggleLabel(slotEl, menuEl, widgetName); } catch (_) {}
+    }
+
     // Focus first menu item
     var first = menuEl.querySelector('[role="menuitem"]:not([disabled])');
     if (first) try { first.focus(); } catch (_) {}
@@ -506,9 +556,7 @@
     // mirror + child-hiding logic. Let setWidgetState own the attribute.
     try {
       var state = readState();
-      var needsMini = false;
       if (state[widgetName] === 'mini') {
-        needsMini = true;
         // Notify WidgetRegistry (sets slot attr + wrapper mirror + hides children)
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
@@ -519,20 +567,11 @@
           if (slotEl.classList) slotEl.classList.add('widget-mini');
         }
       }
-      // The card may already be collapsed WITHOUT a td_widget_state entry:
-      // the dashboard's product default renders "Everything else" widgets
-      // mini, and its deferred re-apply sets data-widget-state="mini" on
-      // the slot directly. The menu action must read the LIVE state so a
-      // collapsed card offers "Expand" (not "Collapse") on reload.
-      var liveState = slotEl.getAttribute('data-widget-state') || '';
-      if (!needsMini && liveState === 'mini') needsMini = true;
-      // Update toggle label to match the actual state (locale-aware).
-      var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
-      if (lbl) {
-        lbl.textContent = needsMini
-          ? (locale === 'es' ? 'Expandir' : 'Expand')
-          : (locale === 'es' ? 'Contraer' : 'Collapse');
-      }
+      // Sync the toggle label to match the actual live state (locale-aware).
+      // isWidgetCollapsed reads the DOM attr, classes, registry, and persisted
+      // state — so it correctly labels even dashboard default-mini slots that
+      // were set by the deferred re-apply AFTER attach() ran.
+      syncToggleLabel(slotEl, menuEl, widgetName);
     } catch (_) {}
 
     // Mark as wired
@@ -567,16 +606,6 @@
     }
 
     // ── Event listeners (stored on the slot for cleanup) ────
-    // Close button click: hide widget
-    var closeBtnEl = slotEl.querySelector('.' + MENU_CLOSE_CLASS);
-    var onCloseClick = function (e) {
-      e.stopPropagation();
-      handleHide(slotEl, widgetName, slotId, triggerEl, menuEl);
-    };
-    if (closeBtnEl) {
-      closeBtnEl.addEventListener('click', onCloseClick);
-    }
-
     // Trigger click: open/close menu
     var onTriggerClick = function (e) {
       e.stopPropagation();
@@ -655,11 +684,9 @@
         slotEl.__wamObserver = null;
       }
       if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
-      if (closeBtnEl && closeBtnEl.parentNode) closeBtnEl.parentNode.removeChild(closeBtnEl);
       if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
       if (doc) doc.removeEventListener('click', onOutsideClick, true);
       if (doc) doc.removeEventListener('keydown', onKeydown);
-      if (closeBtnEl) closeBtnEl.removeEventListener('click', onCloseClick);
       if (triggerEl) triggerEl.removeEventListener('click', onTriggerClick);
       if (menuEl) menuEl.removeEventListener('click', onMenuClick);
       // Restore the slot's prior inline position (see attach).

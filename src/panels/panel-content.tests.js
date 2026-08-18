@@ -1770,13 +1770,13 @@ async function runTests() {
       {
         id: 'slot-hydration', icon: '💧', label: 'Hydration & Nutrition',
         category: 'activity', type: 'grid', desc: 'Water and fuel targets.',
-        pluginId: 'nutrition', tier: 'pro', accent: 'var(--accent-blue)'
+        pluginId: 'weather', tier: 'pro', accent: 'var(--accent-blue)'
       },
     ];
     const win = loadPanel('WidgetPanel.mjs', {
       __WIDGETS_CATALOGUE: nutritionCatalogue,
       __WIDGET_CAT_LABELS: { activity: 'Activity' },
-      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      __WIDGET_PLUGIN_LABELS: { weather: 'Weather' },
       __wg: {
         loadVis: () => ({ 'slot-hydration': false }),
         pluginEnabled: () => false,
@@ -1787,14 +1787,14 @@ async function runTests() {
     });
     const html = win.WidgetPanel.getContent({});
     t.assert(html.indexOf('Hydration &amp; Nutrition') === -1,
-      'Nutrition-disabled Hydration is hidden from the condensed gallery');
+      'Weather-disabled Hydration is hidden from the condensed gallery');
     t.assert(html.indexOf('0 active · 0 total widgets') !== -1,
       'disabled-plugin widgets are excluded from the condensed totals');
 
     const earlyBootWin = loadPanel('WidgetPanel.mjs', {
       __WIDGETS_CATALOGUE: nutritionCatalogue,
       __WIDGET_CAT_LABELS: { activity: 'Activity' },
-      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      __WIDGET_PLUGIN_LABELS: { weather: 'Weather' },
       __wg: {
         loadVis: () => ({ 'slot-hydration': false }),
         pluginEnabled: () => true,
@@ -1812,15 +1812,15 @@ async function runTests() {
     const noWgWin = loadPanel('WidgetPanel.mjs', {
       __WIDGETS_CATALOGUE: nutritionCatalogue,
       __WIDGET_CAT_LABELS: { activity: 'Activity' },
-      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      __WIDGET_PLUGIN_LABELS: { weather: 'Weather' },
       localStorage: {
-        getItem: (key) => (key === 'plugin_nutrition' ? 'false' : null),
+        getItem: (key) => (key === 'plugin_weather' ? 'false' : null),
         setItem: () => {}, removeItem: () => {},
       },
     });
     const noWgHtml = noWgWin.WidgetPanel.getContent({});
     t.assert(noWgHtml.indexOf('Hydration &amp; Nutrition') === -1,
-      'localStorage plugin_nutrition=false hides Hydration before __wg loads');
+      'localStorage plugin_weather=false hides Hydration before __wg loads');
 
     // Map-owned Elevation must remain discoverable in the compact preview
     // even when it is enabled but appears later in the catalogue than the

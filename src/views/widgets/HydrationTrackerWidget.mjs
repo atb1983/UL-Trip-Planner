@@ -82,38 +82,100 @@
     return null;
   }
 
+  function _resolveWeatherTemp(draft) {
+    if (!draft) draft = {};
+    if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
+    if (typeof draft.temperature === 'number' && !isNaN(draft.temperature)) return draft.temperature;
+    if (typeof draft.temperature === 'string') {
+      var tempMap = { cool: 12, mild: 22, warm: 30, hot: 35 };
+      var lower = draft.temperature.toLowerCase();
+      if (typeof tempMap[lower] === 'number') return tempMap[lower];
+      var num = parseFloat(draft.temperature);
+      if (!isNaN(num)) return num;
+    }
+    try {
+      if (typeof window !== 'undefined' && window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var origin = draft.origin || '';
+        var fcSource = draft.forecastSource || 'live';
+        var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+        if (wData && wData.current && typeof wData.current.temp === 'number') {
+          return wData.current.temp;
+        }
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.weather) {
+        var lw = window.lastApiResult.weather;
+        if (typeof lw.temp === 'number') return lw.temp;
+        if (typeof lw.temperature === 'number') return lw.temperature;
+      }
+    } catch (_) {}
+    return 20;
+  }
+
+  function _getEnvMultiplier(tempC) {
+    if (tempC >= 35) return 1.5;
+    if (tempC >= 28) return 1.3;
+    if (tempC > 25) return 1.1;
+    if (tempC < 5) return 0.9;
+    return 1.0;
+  }
+
   function getHydrationData(draft) {
     draft = draft || {};
     var intensity = draft.intensity || 'mod';
     var activity = draft.activity || 'Hiking';
     var crew = draft.crew || 'Solo';
+    var tempC = _resolveWeatherTemp(draft);
+    var envMult = _getEnvMultiplier(tempC);
+
     var baseWater;
     if (intensity === 'low') baseWater = 2.5;
     else if (intensity === 'high') baseWater = 5.5;
     else baseWater = 3.5;
     if (activity === 'Hiking' || activity === 'hike') baseWater += 0.5;
     if (crew === 'Solo' || crew === 'solo') baseWater *= 0.85;
-    var water = Math.round(baseWater * 10) / 10;
+
+    var water = Math.round(baseWater * envMult * 10) / 10;
     var rate = (water / 12).toFixed(2);
-    var lytes = intensity === 'high' ? 10 : (intensity === 'mod' ? 7 : 4);
+    var baseLytes = intensity === 'high' ? 10 : (intensity === 'mod' ? 7 : 4);
+    var lytes = envMult >= 1.3 ? baseLytes + 3 : (envMult >= 1.1 ? baseLytes + 1 : baseLytes);
     var sources = 'Streams, lakes';
-    var label = intensity === 'high' ? 'High exertion' : (intensity === 'low' ? 'Mild activity' : 'Moderate activity');
-    return { water: water, rate: rate, lytes: lytes, sources: sources, label: label };
+
+    var hasExplicitWeather = (typeof draft.tempC === 'number') || (typeof draft.temperature !== 'undefined') ||
+      (typeof window !== 'undefined' && !!(window.__tdWeatherService || window.lastApiResult));
+    var label;
+    if (hasExplicitWeather && tempC >= 35) {
+      label = '🔥 Heat warning · ' + Math.round(tempC) + '°C';
+    } else if (hasExplicitWeather && tempC >= 28) {
+      label = '☀️ Heat advisory · ' + Math.round(tempC) + '°C';
+    } else if (hasExplicitWeather && tempC > 25) {
+      label = '🌤️ Warm weather · ' + Math.round(tempC) + '°C';
+    } else if (hasExplicitWeather && tempC <= 5) {
+      label = '❄️ Cold weather · ' + Math.round(tempC) + '°C';
+    } else {
+      label = intensity === 'high' ? 'High exertion' : (intensity === 'low' ? 'Mild activity' : 'Moderate activity');
+    }
+    return { water: water, rate: rate, lytes: lytes, sources: sources, label: label, tempC: tempC, envMult: envMult };
   }
 
   // Nutrition heuristic — mirrors the hydration model so the widget can
   // present water + fuel side by side from the same trip draft.
-  function getNutritionData(draft) {
+  function getNutritionData(draft, hData) {
     draft = draft || {};
     var intensity = draft.intensity || 'mod';
     var activity = draft.activity || 'Hiking';
     var crew = draft.crew || 'Solo';
+    var tempC = (hData && typeof hData.tempC === 'number') ? hData.tempC : _resolveWeatherTemp(draft);
     var baseCals;
     if (intensity === 'low') baseCals = 2200;
     else if (intensity === 'high') baseCals = 3600;
     else baseCals = 2800;
     if (activity === 'Hiking' || activity === 'hike') baseCals += 400;
     if (crew === 'Solo' || crew === 'solo') baseCals = Math.round(baseCals * 0.9);
+    if (tempC < 5) baseCals = Math.round(baseCals * 1.1);
+    else if (tempC >= 32) baseCals = Math.round(baseCals * 1.05);
+
     // Round to the nearest 50 kcal for a stable display value.
     var cals = Math.round(baseCals / 50) * 50;
     // ~4000 kcal/kg of packed food (nutrition-config consumables.kcalPerKg).
@@ -129,7 +191,7 @@
 
     var draft = props.draft || readTripDraft() || {};
     var hData = getHydrationData(draft);
-    var nData = getNutritionData(draft);
+    var nData = getNutritionData(draft, hData);
     var waterPct = Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
     var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 

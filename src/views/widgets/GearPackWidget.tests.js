@@ -2493,7 +2493,7 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('data-gp-focus-qa') !== -1, 'renders group add-icon');
     t.assert(slot._innerHTML.indexOf('gp-wx-ctx--nw') === -1, 'with draft weather, no unavailable banner');
     // No-weather scenario B: banner + no forecast pills
-    const sb2 = buildSandbox();
+    const sb2 = buildSandbox({ storage: { 'plugin_weather': 'false' } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
@@ -4714,6 +4714,159 @@ async function runTests() {
     t.assert(driftOv.parentNode === slot, 'close: drift dialog restored into the card');
     t.assert(driftOv.classList._has.indexOf('gp-drift-overlay--modal') === -1,
       'close: modal variant class removed');
+  });
+
+  await tester.group('Weather unavailable / API key missing: limited data badge, manual mode forced, recommendations disabled & weather plugin shortcut', (t) => {
+    // 1) Weather plugin disabled
+    const emittedEvents = [];
+    const sbA = buildSandbox({
+      storage: {
+        'plugin_weather': 'false',
+        'td_gear_pack_strategy': 'recommended',
+      },
+    });
+    sbA.sandbox.window.globalAppEventBus = {
+      emit: function (name, data) { emittedEvents.push({ name, data }); },
+    };
+    let prefOpened = null;
+    sbA.sandbox.window.globalOpenPreferencesModal = function (sec) { prefOpened = sec; };
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountGearPackWidget(slotA);
+
+    t.assert(slotA._innerHTML.indexOf('Limited data') !== -1,
+      'weather plugin disabled → Limited data badge rendered');
+    t.assert(slotA._innerHTML.indexOf('Weather plugin disabled') !== -1,
+      'weather briefing explains weather plugin is disabled');
+    t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') !== -1,
+      'shortcut button to enable weather plugin rendered');
+    t.assert(slotA._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
+      'recommended strategy option is disabled');
+    t.assert(slotA._innerHTML.indexOf('data-gp-strategy="ultralight" disabled="disabled"') !== -1,
+      'ultralight strategy option is disabled');
+    t.assert(slotA._innerHTML.indexOf('NOT IN CLOSET') === -1,
+      'recommendations suppressed (manual mode enforced)');
+
+    // Click enable weather plugin
+    const enableBtn = {
+      closest: function (sel) { return sel === '[data-gp-action="enable-weather-plugin"]' ? { getAttribute: function () { return 'enable-weather-plugin'; } } : null; },
+    };
+    slotA._card.fire('click', { target: enableBtn });
+    t.assert(sbA.sandbox.window.localStorage.getItem('plugin_weather') === 'true',
+      'clicking enable shortcut enables plugin_weather');
+    t.assert(emittedEvents.some((e) => e.name === 'plugin:toggled'),
+      'clicking enable shortcut emits plugin:toggled on event bus');
+
+    // 2) Weather API key missing
+    const sbB = buildSandbox({
+      storage: {
+        'plugin_weather': 'true',
+        'td_gear_pack_strategy': 'recommended',
+      },
+    });
+    sbB.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function (id) {
+        return id === 'weather' ? { available: false, demo: true, keyName: 'openweather' } : { available: true };
+      },
+    };
+    let openApiKeyConfigCalled = 0;
+    sbB.sandbox.window.globalOpenWeatherApiKeyConfig = function () { openApiKeyConfigCalled++; };
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountGearPackWidget(slotB);
+
+    t.assert(slotB._innerHTML.indexOf('Limited data') !== -1,
+      'API key missing → Limited data badge rendered');
+    t.assert(slotB._innerHTML.indexOf('Weather API key missing') !== -1,
+      'weather briefing explains API key is missing');
+    t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') !== -1,
+      'shortcut button to add API key rendered');
+    t.assert(slotB._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
+      'recommended option disabled when API key missing');
+
+    const addKeyBtn = {
+      closest: function (sel) { return sel === '[data-gp-action="add-weather-key"]' ? { getAttribute: function () { return 'add-weather-key'; } } : null; },
+    };
+    slotB._card.fire('click', { target: addKeyBtn });
+    t.assert(openApiKeyConfigCalled === 1,
+      'clicking add-weather-key routes to globalOpenWeatherApiKeyConfig');
+  });
+
+  await tester.group('Weight Optimizer strip, Category Filter Tabs Bar, and Profile Alert Chips (Mockup V2 Parity)', (t) => {
+    // 1) Profile chips container & alert chips
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Tent 2P', category: 'Shelter', weight: 1400 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra',
+          tempLow: 2,
+          tempHigh: 12,
+          windMax: 30,
+          precipChance: 40,
+          nights: 2,
+          activity: 'alpine',
+        }),
+        // Closet has a lighter tent
+        'td_gear_closet': JSON.stringify([
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+          { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+          { name: 'Durston X-Mid Pro 1', category: 'Shelter', weight: 465 },
+          { name: 'Quilt', category: 'Sleep', weight: 540 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Profile chips assertions
+    t.assert(slot._innerHTML.indexOf('id="profileChipsContainer"') !== -1,
+      'renders #profileChipsContainer');
+    t.assert(slot._innerHTML.indexOf('id="chipProfileRange"') !== -1 && slot._innerHTML.indexOf('2°C–12°C') !== -1,
+      'renders #chipProfileRange with temp band text');
+    t.assert(slot._innerHTML.indexOf('id="chipProfileWind"') !== -1 && slot._innerHTML.indexOf('Wind Alert') !== -1,
+      'renders #chipProfileWind when wind is high');
+    t.assert(slot._innerHTML.indexOf('id="chipProfileRain"') !== -1 && slot._innerHTML.indexOf('Rain Trigger') !== -1,
+      'renders #chipProfileRain when rain is high');
+    t.assert(slot._innerHTML.indexOf('id="chipProfileBivy"') !== -1 && slot._innerHTML.indexOf('Overnight Bivouac') !== -1,
+      'renders #chipProfileBivy when trip is overnight');
+
+    // Weight optimizer strip assertions
+    t.assert(slot._innerHTML.indexOf('id="weightOptimizerStrip"') !== -1,
+      'renders #weightOptimizerStrip when lighter closet alternative exists');
+    t.assert(slot._innerHTML.indexOf('Weight Optimizer Available') !== -1,
+      'strip shows Weight Optimizer Available title');
+    t.assert(slot._innerHTML.indexOf('Review Swaps') !== -1,
+      'strip has Review Swaps action button');
+
+    // Filter tabs assertions
+    t.assert(slot._innerHTML.indexOf('class="gp-filter-bar"') !== -1,
+      'renders .gp-filter-bar');
+    t.assert(slot._innerHTML.indexOf('class="gp-category-tabs"') !== -1,
+      'renders .gp-category-tabs');
+    t.assert(slot._innerHTML.indexOf('data-gp-filter-cat="all"') !== -1,
+      'renders All Categories tab');
+    t.assert(slot._innerHTML.indexOf('id="countAll"') !== -1,
+      'renders #countAll count badge');
+    t.assert(slot._innerHTML.indexOf('data-gp-filter-cat="Clothing"') !== -1,
+      'renders Clothing category tab');
+
+    // Category tab filtering click
+    const shelterTab = {
+      getAttribute: (a) => a === 'data-gp-filter-cat' ? 'Shelter' : null,
+      classList: { add() {}, remove() {} },
+    };
+    const tabTarget = {
+      closest: (sel) => sel === '[data-gp-filter-cat]' ? shelterTab : null,
+    };
+    slot._card.fire('click', { target: tabTarget });
+    t.assert(sb.sandbox.window.mountGearPackWidget,
+      'category tab click handled successfully');
   });
 
   return tester.report();

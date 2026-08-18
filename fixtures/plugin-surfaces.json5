@@ -173,13 +173,16 @@
     surfaces: {
       sidebar: [
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
+        { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
         { slot: 'slot-score',      span: 1, tint: 'green',  label: 'Trip Score',        focus: [] },
+        { slot: 'slot-hydration',  span: 1, tint: 'blue',   label: 'Hydration & Nutrition', focus: [] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
+        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
       ],
       designer: [],
       inspector: [],
@@ -192,6 +195,8 @@
       { type: 'freezeWatch',     label: 'Freeze warnings',        icon: '🥶',  desc: 'Overnight low below freezing during your trip.',               tier: 'pro',   defaultOn: true, dedupMs: 43200000 },
       { type: 'precipitation',   label: 'Rain/snow likelihood',   icon: '🌧️', desc: 'Precipitation probability > 70% during active mission hours.', tier: 'basic', defaultOn: true, dedupMs: 21600000 },
       { type: 'lightningRisk',   label: 'Lightning risk',         icon: '⚡',  desc: 'Thunderstorm probability > 40% near exposed terrain.',         tier: 'pro',   defaultOn: false, dedupMs: 21600000 },
+      { type: 'hydrationShort',  label: 'Water shortage risk',    icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'electrolyteRisk', label: 'Electrolyte depletion',  icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
     ],
   },
 
@@ -628,64 +633,6 @@
     },
   },
 
-  {
-    id: 'nutrition',
-    tier: 'pro',
-    category: 'Planning Utilities',
-    label: 'Nutrition & Hydration',
-    icon: '🍎',
-    desc: 'Monitor energy requirements, calorie logic, and water targets.',
-    isCard: true,
-    location: 'plugin',
-    // Nutrition owns calorie/electrolyte logic + notifications. The
-    // Hydration Tracker widget + Hydration surfaces moved to the dedicated
-    // `hydration` plugin (2026-08): one plugin per product surface so
-    // disabling a plugin reliably hides its own widgets/panels.
-    surfaces: {
-      sidebar: [],
-      widget: [],
-      active: [],
-      designer: [],
-      inspector: [],
-      badge: [],
-    },
-    // Nutrition notifications — health and safety.
-    notifications: [
-      { type: 'calorieDeficit',  label: 'Calorie deficit risk',  icon: '🍫', desc: 'Packed calories <80% of estimated burn for trip duration.',          tier: 'basic', defaultOn: true, dedupMs: 43200000 },
-      { type: 'hydrationShort',  label: 'Water shortage risk',   icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
-      { type: 'electrolyteRisk', label: 'Electrolyte depletion', icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
-    ],
-  },
-
-  {
-    // Dedicated Hydration Tracker plugin (2026-08): owns the dashboard
-    // Hydration & Nutrition widget slot, the deployed Hydration sidebar tab,
-    // and the active-trip Hydration panel. Split from `nutrition` so each
-    // plugin's surfaces are gated by one toggle.
-    id: 'hydration',
-    tier: 'pro',
-    category: 'Planning Utilities',
-    label: 'Hydration Tracker',
-    icon: '💧',
-    desc: 'Daily water targets, hydration planning, and outing scenario estimates.',
-    isCard: true,
-    location: 'plugin',
-    surfaces: {
-      sidebar: [
-        { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
-      ],
-      widget: [
-        { slot: 'slot-hydration', span: 1, tint: 'blue', label: 'Hydration Tracker', focus: [] },
-      ],
-      active: [
-        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
-      ],
-      designer: [],
-      inspector: [],
-      badge: [],
-    },
-    notifications: [],
-  },
 
   // ══════════════════════════════════════════════════════════════════════
   // 📊 STATS & HISTORY
