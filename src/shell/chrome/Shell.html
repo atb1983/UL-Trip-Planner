@@ -412,6 +412,15 @@
     display: none;
   }
 
+  /* The ⛶ Full screen toggle is hidden for map panels + Full widget
+     variants (InspectorSlot.mountPanel sets .hidden). The button carries
+     an explicit display:inline-flex above, which would override the UA
+     [hidden] rule — this rule makes the hidden attribute actually hide
+     it (same pattern as .rail-sheet-back[hidden]). */
+  .rail-sheet-full[hidden] {
+    display: none;
+  }
+
   .rail-sheet-full {
     gap: 6px;
     padding: 0 12px;
@@ -445,8 +454,12 @@
   /* Full-widget plugin attribution (user request): a quiet footer under
      the sheet body saying which plugin owns the mounted Full widget
      (InspectorSlot._applyPluginAttribution — e.g. "Weather plugin" on
-     the Forecast full panel). Always at the bottom, never in the way. */
-  .rail-sheet-body .sheet-plugin-credit {
+     the Forecast full panel). Always at the bottom, never in the way.
+     NOTE: the credit is a SIBLING of .rail-sheet-body (appended to the
+     sheet panel), NOT a child — async Full widgets replace the body's
+     innerHTML when their RPC resolves, which would wipe a child credit.
+     The descendant selector below matches it wherever it lives. */
+  .rail-sheet-panel .sheet-plugin-credit {
     margin: 8px 12px 14px;
     padding: 6px 10px;
     border-radius: 8px;

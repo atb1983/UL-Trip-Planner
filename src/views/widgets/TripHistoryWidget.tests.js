@@ -209,4 +209,18 @@ function mkSlot() {
     'no activity: raw 4-decimal coords still hidden');
 }
 
-console.log('TripHistoryWidget.tests.js — 8 passed, 0 failed');
+// ─── populated header fallback matches the gallery label (user request) ─
+// The widget gallery lists the widget as "Trip History"; the populated
+// header used to fall back to "Trip Timeline" when the i18n dict is
+// absent. Both states must fall back to "Trip History" so every surface
+// (gallery, empty state, populated timeline) reads identically.
+{
+  const popHeader = /header\('📜', 'Trip History', meta/.test(MODULE);
+  const emptyHeader = /header\('📜', 'Trip History', '0 trips'/.test(MODULE);
+  assert.ok(popHeader && emptyHeader,
+    'populated + empty headers both fall back to "Trip History" (populated: ' + popHeader + ', empty: ' + emptyHeader + ')');
+  assert.ok(!/header\('📜', 'Trip Timeline'/.test(MODULE),
+    "populated header no longer falls back to 'Trip Timeline'");
+}
+
+console.log('TripHistoryWidget.tests.js — 9 passed, 0 failed');

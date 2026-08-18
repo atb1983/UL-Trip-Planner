@@ -37,7 +37,7 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-grade-freezing{color:#7dd3fc}.fcf-grade-cold{color:#60a5fa}.fcf-grade-mild{color:#2dd4bf}.fcf-grade-warm{color:#fbbf24}.fcf-grade-hot{color:#f87171}'
     + '.fcf-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;text-transform:capitalize;}'
     + '.fcf-hero-sub{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;margin-top:2px;}'
-    + '.fcf-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;}'
+    + '.fcf-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px;}'
     + '.fcf-meta-left{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;}'
     + '.fcf-meta-left b{color:var(--text-primary,#f8fafc);font-weight:700;}'
     + '.fcf-meta-right{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
@@ -50,7 +50,7 @@ import { _buildDemoWeather } from '/js/widgets/ForecastWidget.mjs';
     + '.fcf-cell-ico{font-size:18px;line-height:1;}'
     + '.fcf-cell-k{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;}'
     + '.fcf-cell-v{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fcf-trend-wrap{padding:10px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
+    + '.fcf-trend-wrap{padding:14px 10px 10px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));}'
     + '.fcf-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
     // User request: breathing room above the "5-Day Outlook" title.
     + '.fcf-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;padding-top:10px;}'

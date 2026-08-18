@@ -50,6 +50,10 @@
 - [x] active trip stepper skips the GEAR step when the Gear Manager plugin is disabled
       (mirror of the journal skip — hidden chip, no confirm-gear CTA, renumbered pills,
       no "Gear list not packed" deploy warning, weather → start directly)
+- [x] opening the active trip with conditions done + Gear Manager off lands on the NEXT
+      step (depart/plan), never the gear-checklist panel — the mount default-panel routing
+      now gates gear-checklist on atIsPluginEnabled('gearManager') like the stepper /
+      atResolveActiveStep / CTA / hint (steps are dynamic, plugin-dependent)
 - [x] hydration widget now opens its FULL version in the modal right panel — the old
       globalShowPanel('hydration') resolved nowhere; both call sites (HydrationWidget
       expand button + ActiveTripView atWireHydrationFocusCard) now use the canonical
@@ -71,6 +75,70 @@
       uses token border colors instead of #444/#3498db
 - [x] shared-modal back button (smc-back-btn) matches the canonical .smc-btn family —
       16px glyph, weight 400, 32x32 target (was 18px bold, the odd one out in the header)
+- [x] widget gallery preview dialog: blue-violet gradient + widget-accent top edge (was flat
+      near-black), X close button in the header top-right (canonical 32x32 red-hover chrome,
+      keeps #wg-pv-btn-close id + widget.gallery.close i18n), footer "Close" button removed
+- [x] full forecast widget location · updated-at row (fcf-meta-row) gets vertical padding
+      (6px 2px — was padding:0 2px, text sat flush against hero + metrics)
+- [x] widget FULL panels (ForecastFull / ScoreFull / … via globalOpenWidgetFullPanel) no
+      longer show the ⛶ rail-sheet-full button — InspectorSlot.mountPanel hides it for
+      Full variants (same rule as the map panel; back-visible rule now only ADDS hiding,
+      never re-shows), and .rail-sheet-full[hidden]{display:none} CSS makes the hidden
+      attribute actually stick (the button's display:inline-flex was overriding UA [hidden])
+- [x] sheet-plugin-credit (owning-plugin footer) survives async Full widgets — it was
+      appended INSIDE .rail-sheet-body, but ForecastFull/InsightsFull etc. REPLACE the
+      body's innerHTML when their RPC resolves, wiping the credit (user report: Forecast
+      full had no credit). It's now a SIBLING of the body (appended to the sheet panel),
+      and the CSS selector moved to .rail-sheet-panel .sheet-plugin-credit
 
+- [x] leaflet default marker icons 404 (distmarker-shadow.png) — pin Icon.Default.imagePath
+      (Leaflet 1.9.4 _detectIconPath CSS-href fallback strips 'leaflet.css' AND the trailing
+      '/', leaving .../dist with no images/ segment; the broken base is cached on first use).
+      mapLeaflet now sets L.Icon.Default.imagePath = <css href up to dist/> + 'images/' on
+      both the onload and already-loaded paths (src/components/mapLeaflet.js)
 
+- [x] CONFIRM WEATHER BRIEFING CTA now matches the hero CTA color (amber)
+      (was cyan; #at-confirm-weather-cta uses .btn-step-action.amber like #at-deploy-btn;
+      warn-red/warn-amber still override on advisories — src/views/ActiveTripView.mjs)
+
+- [x] hydration widget opens the FULL version in the modal right panel on card tap
+      (the AT Hydration card only had the small "Open hydration plan →" button;
+      whole-card tap now routes through globalOpenWidgetFullPanel('Hydration') →
+      HydrationFull, mirroring the Score/Insights/Forecast contract, with the
+      button kept as a second affordance + listener cleanup on unmount —
+      src/views/widgets/HydrationWidget.mjs)
+
+- [x] AT plugin-toggle audit: plugin toggles now apply to the Active Trip immediately
+      (plugin:toggled reapply clears the stale stepper-click step override + the
+      trail-launched flag when its plugin is disabled, re-hydrates the hero so the
+      weather plugin shows/hides the score ring + hero weather, and re-renders the
+      deployed rail so journal/gear tabs drop without a mode flip —
+      src/views/ActiveTripView.mjs _atReapplyPluginLayout)
+
+- [x] AT live step hints are DYNAMIC (were hardcoded "Step 4 of 5 / 5 of 5 / 4 of 4")
+      (gear plugin off → on-trail reads "Step 3 of 4", trail-logged "Step 4 of 4",
+      journal+gear off → "Step 3 of 3"; start chip becomes active/ready as soon as
+      weather is confirmed with the gear step skipped; the depart warning never
+      lists gear when the plugin is off; the rail-highlight search skips hidden
+      steps so the current VISIBLE step lights up — src/views/ActiveTripView.mjs)
+
+- [x] AT side panels (sidebar-opened right panels) say at the bottom which plugin
+      provides the widget — journal → "Trip Journal plugin", gear-checklist →
+      "Gear Manager plugin", generic routed panels (weather/map/celestial/…)
+      credit theirs; base AT surfaces (activetrip/briefing/summary) render no
+      footer; mirrors the rail-sheet .sheet-plugin-credit (src/views/ActiveTripView.mjs
+      + AT_PANEL_PLUGIN_IDS + .at-canvas-side .at-side-panel .sheet-plugin-credit)
+
+- [x] ActiveTripFull (at-side-activetrip-panel) hides Gear Pack / Route & Waypoints /
+      Weather & Sun tabs when their owning plugin is disabled — same parity as the
+      stepper skipping the step and the rail dropping the button (src/views/widgets/ActiveTripFullWidget.mjs)
+
+- [x] Trip History widget populated-header fallback matches the gallery label
+      ("Trip History", was "Trip Timeline") so every surface reads identically
+      (src/views/widgets/TripHistoryWidget.mjs)
+
+- [x] gear pack widget missing from the active trip's main canvas
+      (the summary card had NO .w-h / .widget-mini-preview, so the secondary-grid
+      mini collapse hid EVERY child → empty box; the summary card now ships a
+      gearpack-mini row with packed/total + pack weight — src/views/widgets/GearPackWidget.mjs)
 

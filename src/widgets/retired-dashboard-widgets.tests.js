@@ -140,6 +140,22 @@ present(widgetsPanelSource, "_buildRealisticPreview(widget, 'compact')", 'static
 present(widgetsPanelSource, "_buildRealisticPreview(w, size)", 'fallback builder is size-aware');
 absent(widgetsPanelSource, 'mask-image: linear-gradient(to bottom, black 50%, transparent 100%)', 'WidgetsPanel (no CSS-crop compact mode — mini is a real state)');
 
+// User request: the preview dialog was too dark — the modal now carries a
+// blue-violet gradient + a 2px accent top edge driven by the previewed
+// widget's accent (--pv-accent set at open time).
+present(widgetsPanelSource, 'linear-gradient(145deg, #1b2340 0%, #131a33 55%, #0d1226 100%)', 'preview modal has the blue-violet gradient (not flat near-black)');
+present(widgetsPanelSource, 'border-top: 2px solid var(--pv-accent', 'preview modal top edge uses the widget accent');
+present(widgetsPanelSource, "modal.style.setProperty('--pv-accent', widget.accent)", 'preview open stamps --pv-accent from the widget accent');
+
+// User request: the preview modal closes via an X button at the top-right
+// of the header — the footer "Close" button was removed. The X keeps the
+// canonical header-button chrome (32x32, red-tinted hover) and the same
+// #wg-pv-btn-close id so the existing click wiring still resolves.
+present(widgetsPanelSource, 'class="wg-preview-modal-close" id="wg-pv-btn-close"', 'preview header has the X close button (top-right)');
+present(widgetsPanelSource, "t('widget.gallery.close'", 'X close button labels via i18n (widget.gallery.close)');
+absent(widgetsPanelSource, 'wg-preview-modal-footer', 'WidgetsPanel (footer Close button removed)');
+absent(widgetsPanelSource, 'wg-preview-modal-btn-close', 'WidgetsPanel (old footer close-button class removed)');
+
 absent(widgetsPanelSource, 'wg-bulk-hide', 'WidgetsPanel');
 absent(widgetsPanelSource, 'wg-select-all-cb', 'WidgetsPanel');
 absent(widgetsPanelSource, '_updateBulkBar', 'WidgetsPanel');

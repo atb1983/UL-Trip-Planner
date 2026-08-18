@@ -53,7 +53,12 @@
 
   var POPULATED_HEADER = (function () {
     var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.14);border:1px solid rgba(6,182,212,0.3);font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;">0 trips</span>';
-    var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
+    // User request: the populated header fallback matches the gallery /
+    // empty-state label ('Trip History') — it was 'Trip Timeline', which
+    // disagreed with the widget gallery's 'Trip History' entry. The i18n
+    // key already resolves to 'Trip History' at runtime; this only fixes
+    // the no-dict fallback (early boot / tests).
+    var h = window.BaseWidget.header('📜', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h + '<div class="widget-mini-preview thw-mini-preview" style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:10px;">'+
         '<span data-bind="thw-mini-count" style="font-size:13px;font-weight:900;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">0</span>'+
