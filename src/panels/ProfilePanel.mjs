@@ -48,6 +48,8 @@
       isDeveloper: false,
       email: '',
       bio: '',
+      emergencyName: '',
+      emergencyPhone: '',
       level: _t('panel.profile.explorer', 'Explorer'),
       activity: _t('panel.profile.hiking', 'Hiking'),
       tripsCount: 0,
@@ -85,6 +87,8 @@
             if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
             if (parsed.avatarUrl) out.avatarUrl = String(parsed.avatarUrl);
             if (parsed.bio) out.bio = String(parsed.bio);
+            if (parsed.emergencyName) out.emergencyName = String(parsed.emergencyName);
+            if (parsed.emergencyPhone) out.emergencyPhone = String(parsed.emergencyPhone);
             if (parsed.level) out.level = String(parsed.level);
             if (parsed.email) out.email = String(parsed.email);
             if (parsed.activity) out.activity = String(parsed.activity);
@@ -109,7 +113,18 @@
   function _saveProfile(data) {
     try {
       if (window.localStorage) {
-        window.localStorage.setItem('td_user_profile', JSON.stringify(data));
+        // MERGE into the stored profile instead of replacing it — unrelated
+        // fields (emergency contact, level, activity) must survive a
+        // partial save from any edit subpanel.
+        var merged = {};
+        try {
+          var raw = window.localStorage.getItem('td_user_profile');
+          if (raw) merged = JSON.parse(raw) || {};
+        } catch (_) {}
+        for (var k in data) {
+          if (Object.prototype.hasOwnProperty.call(data, k)) merged[k] = data[k];
+        }
+        window.localStorage.setItem('td_user_profile', JSON.stringify(merged));
       }
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         window.__userIdentity.displayName = data.name;
@@ -294,6 +309,21 @@
     html += '</div>'
       + '<div class="prof-plugins-summary">'
       + '<span>' + _enabledCount + '/' + _totalPlugins + ' ' + _t('panel.profile.enabled', 'enabled') + '</span>'
+      + '</div>'
+      + '</div>';
+
+    // ── Emergency Contact Section (SOS — shown on the active trip card) ──
+    html += '<div class="prof-section prof-section--emergency">'
+      + '<div class="prof-section-h">'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🚨</span>' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      + '<div class="prof-link-icon prof-link-icon--emergency" aria-hidden="true">🚨</div>'
+      + '<div class="prof-link-info">'
+      + '<div class="prof-link-name">' + (p.emergencyName ? _esc(p.emergencyName) : _t('panel.profile.emergencyNone', 'No emergency contact set')) + '</div>'
+      + '<div class="prof-link-desc">' + (p.emergencyPhone ? _esc(p.emergencyPhone) : _t('panel.profile.emergencyHint', 'Shown on your active trip card for quick access.')) + '</div>'
+      + '</div>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-emergency-edit-btn" type="button">✏️ ' + _t('panel.profile.emergencyEdit', 'Edit') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -556,6 +586,67 @@
     var changePwBtn = slotEl.querySelector('#profile-change-pw-trigger');
     if (changePwBtn) {
       changePwBtn.addEventListener('click', _openChangePasswordPanel);
+    }
+
+    // Emergency contact — right inspector subpanel (name + phone). Saved via
+    // the merge-aware _saveProfile, so the other profile fields survive.
+    function _openEmergencyPanel() {
+      var p = _readProfile();
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        var emHtml = '<div class="sp-detail-wrap">'
+          + '<div class="sp-detail-hero">'
+          + '<div class="sp-detail-ico">🚨</div>'
+          + '<div>'
+          + '<div class="sp-detail-name">' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
+          + '</div>'
+          + '</div>'
+          + '<div class="sp-detail-body">'
+          + '<div class="prof-edit-field"><label for="prof-em-name">' + _t('panel.profile.emergencyName', 'Contact name') + '</label><input type="text" id="prof-em-name" value="' + _esc(p.emergencyName) + '" class="prof-edit-input" placeholder="Maria" autocomplete="off"></div>'
+          + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="+34 600 123 456" autocomplete="off"></div>'
+          + '<div class="prof-edit-field"><label for="prof-em-phone" class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</label></div>'
+          + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
+          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+          + '</div>'
+          + '</div>';
+        window.globalRightInspector.openSubPanel('profile-emergency', {
+          title: _t('panel.profile.emergency', 'Emergency Contact'),
+          icon: '🚨',
+          props: { html: emHtml }
+        });
+        setTimeout(function () {
+          var nameInput = document.getElementById('prof-em-name');
+          if (nameInput) nameInput.focus();
+          var saveBtn = document.getElementById('prof-em-save');
+          if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+              var newName = (document.getElementById('prof-em-name') || {}).value || '';
+              var newPhone = (document.getElementById('prof-em-phone') || {}).value || '';
+              if (!newName.trim() && !newPhone.trim()) {
+                var errEl = document.getElementById('prof-em-error');
+                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.emergencyRequired', 'Enter a contact name or phone'); errEl.style.display = 'block'; }
+                return;
+              }
+              saveBtn.disabled = true;
+              saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+              _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
+              _closeSubPanel();
+              mount(slotEl, props);
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+              }
+            });
+          }
+        }, 60);
+      } else {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.profile.editUnavailable', 'Edit panel unavailable'), 'error');
+        }
+      }
+    }
+
+    var emEditBtn = slotEl.querySelector('#profile-emergency-edit-btn');
+    if (emEditBtn) {
+      emEditBtn.addEventListener('click', _openEmergencyPanel);
     }
 
     // Export data — real JSON download

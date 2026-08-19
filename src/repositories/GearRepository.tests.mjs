@@ -100,6 +100,48 @@ async function run() {
   const editedRow = rows.find((r) => String(r[0]).toLowerCase() === 'new quilt');
   assert.equal(editedRow[subIdx], 'Sleep 🛌>Pad', 'editGearItem updates the subcategory cell');
 
+  // ── Secondary ("also fits") category round-trip (user request): the
+  // optional secondaryCategory/secondarySubcategory fields create their own
+  // columns on pre-existing sheets, write the single tokens, and read back
+  // through getGearLibraryFull — the same path a CSV export → import uses.
+  await repo.addGearItem({
+    item: 'Hiking Pants', category: 'Clothing 🧥',
+    subcategory: ['Clothing 🧥>Bottoms'], weight: 350,
+    secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  const secCatIdx = rows[0].map((h) => String(h).toLowerCase()).indexOf('secondarycategory');
+  const secSubIdx = rows[0].map((h) => String(h).toLowerCase()).indexOf('secondarysubcategory');
+  assert.notEqual(secCatIdx, -1, 'addGearItem creates the secondaryCategory column on a pre-existing sheet');
+  assert.notEqual(secSubIdx, -1, 'addGearItem creates the secondarySubcategory column on a pre-existing sheet');
+  const pantsRow = rows.find((r) => String(r[0]).toLowerCase() === 'hiking pants');
+  assert.equal(pantsRow[secCatIdx], 'Sleep 🛌', 'addGearItem writes the secondaryCategory cell');
+  assert.equal(pantsRow[secSubIdx], 'Sleep 🛌>Bottoms', 'addGearItem writes the secondarySubcategory cell');
+  const library4 = await repo.getGearLibraryFull();
+  const pants = library4.find((i) => i.item === 'Hiking Pants');
+  assert.equal(pants.secondaryCategory, 'Sleep 🛌', 'getGearLibraryFull returns the secondaryCategory');
+  assert.equal(pants.secondarySubcategory, 'Sleep 🛌>Bottoms', 'getGearLibraryFull returns the secondarySubcategory');
+  const legacyPad = library4.find((i) => i.item === 'Legacy Pad');
+  assert.equal(legacyPad.secondaryCategory, '', 'items without a secondary read as empty');
+
+  // editGearItem clears/updates the secondary cells too.
+  await repo.editGearItem('Hiking Pants', {
+    item: 'Hiking Pants', category: 'Clothing 🧥',
+    subcategory: 'Clothing 🧥>Bottoms',
+    secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  const editedPants = rows.find((r) => String(r[0]).toLowerCase() === 'hiking pants');
+  assert.equal(editedPants[secCatIdx], 'Sleep 🛌', 'editGearItem updates the secondaryCategory cell');
+  assert.equal(editedPants[secSubIdx], 'Sleep 🛌>Bottoms', 'editGearItem updates the secondarySubcategory cell');
+  await repo.editGearItem('Hiking Pants', {
+    item: 'Hiking Pants', category: 'Clothing 🧥',
+    subcategory: 'Clothing 🧥>Bottoms',
+  });
+  rows = sheets.get('user-a:Master Gear').rows;
+  const clearedPants = rows.find((r) => String(r[0]).toLowerCase() === 'hiking pants');
+  assert.equal(clearedPants[secCatIdx], '', 'editGearItem clears the secondaryCategory cell');
+
   // Test-runner pass line, matching every other harness in the repo (the
   // .mjs console.log ban targets production modules, not test entrypoints).
   // eslint-disable-next-line no-restricted-syntax -- test harness pass line

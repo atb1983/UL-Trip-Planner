@@ -125,6 +125,12 @@ async function runTests() {
     t.assert(/_getWeather\(\)/.test(mjsSrc) && /_getGearPack\(\)/.test(mjsSrc)
       && /_getRoute\(\)/.test(mjsSrc),
       'real-data helpers wired (weather / gear / route)');
+    // User request: remove Share Plan from the right panel footer — the
+    // plan is shared from the trip card's ⋯ menu (data-at-action="share").
+    t.assert(mjsSrc.indexOf('atf-share-btn') === -1 && mjsSrc.indexOf('Share Plan') === -1,
+      'Share Plan button removed from the footer');
+    t.assert(mjsSrc.indexOf('atf-sos-btn') !== -1,
+      'Emergency SOS button stays in the footer');
   });
 
   await tester.group('compact mode renders the Focus card (head + go/no-go + launch CTA)', (t) => {

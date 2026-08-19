@@ -1465,6 +1465,61 @@ tester.group('Group 13-C2 — atHydrateHeroBpw hydrates the mockup BPW chip', fu
     'only packed carry items count toward BPW (got "' + ctx.pill._vl + '")');
 });
 
+// ─── Group 13-C3: hero Emergency SOS chip (profile → trip card) ───────
+// atHydrateHeroSos reads the emergency contact configured in the User
+// Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
+// drives the .ha-stat[data-stat="sos"] chip: hidden when no contact is
+// set, red SOS pill with name + phone when configured.
+tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip', function () {
+  function makeCtx(profile) {
+    const sandboxWindow = makeDefaultSandboxWindow();
+    if (profile) sandboxWindow.localStorage.setItem('td_user_profile', JSON.stringify(profile));
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const pill = {
+      _hidden: true, _vl: '',
+      setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          const self = this;
+          return { set textContent(v) { self._vl = v; }, get textContent() { return self._vl; } };
+        }
+        return null;
+      },
+    };
+    const canvas = {
+      querySelector: function (sel) {
+        return sel === '.ha-stat[data-stat="sos"]' ? pill : null;
+      },
+    };
+    return { sandbox: sandbox, pill: pill, canvas: canvas };
+  }
+
+  // No contact configured → chip hidden (no placeholder SOS pill).
+  let ctx = makeCtx(null);
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === true, 'no emergency contact → SOS chip hidden');
+
+  // Contact with name + phone → SOS · name · phone.
+  ctx = makeCtx({ name: 'Alex Hikes', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === false, 'contact configured → SOS chip shown');
+  tester.assert(/SOS · Maria · \+34 600 123 456/.test(ctx.pill._vl || ''),
+    'chip reads SOS · Maria · +34 600 123 456 (got "' + ctx.pill._vl + '")');
+
+  // Phone-only contact → SOS · phone (name optional).
+  ctx = makeCtx({ name: 'Alex', emergencyPhone: '911' });
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(/SOS · 911/.test(ctx.pill._vl || '') && ctx.pill._vl.indexOf('Maria') === -1,
+    'phone-only contact reads SOS · 911 (got "' + ctx.pill._vl + '")');
+
+  // Name-only → SOS · name.
+  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria' });
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(/SOS · Maria$/.test(ctx.pill._vl || ''),
+    'name-only contact reads SOS · Maria (got "' + ctx.pill._vl + '")');
+});
+
 tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const mountCalls = [];

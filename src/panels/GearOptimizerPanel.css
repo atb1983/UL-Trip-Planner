@@ -704,7 +704,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* ── Chip hover popover — GearPack-style detail pop (Swap / Edit / Remove) ── */
 .gop-chip-pop {
   position: fixed; z-index: 1200; width: 290px; max-width: min(290px, calc(100vw - 24px));
-  background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  /* Fully opaque (user request: the item-detail popover must be 100% opaque
+     — a semi-transparent tint + backdrop blur let card content bleed through). */
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
   padding: 13px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.08);
   display: none;

@@ -245,6 +245,9 @@ function buildSwapOverlayMock() {
   const overlay = {
     _searchInp: searchInp,
     hidden: true,
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: null }); },
     querySelector(sel) {
       const map = {
         '[data-gp-cur-val]': mk(), '[data-gp-cur-ico]': mk(), '[data-gp-cur-meta]': mk(),
@@ -414,23 +417,28 @@ async function runTests() {
       'renders forecast pills strip');
   });
 
-  await tester.group('forecast strip is always visible (no collapsible header)', (t) => {
+  await tester.group('forecast strip: no separate collapsible wrapper; condensed banner keeps a mini trigger row', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Pills render unconditionally — no wrapper, no toggle, no aria-expanded.
-    t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
-      'forecast pills strip rendered');
+    // Pills render unconditionally — no SEPARATE wrapper, toggle, or summary
+    // line; the banner's canonical head owns the collapse (now condensed by
+    // default, with the full strip inside the body and a mini pill row above).
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"') !== -1,
+      'full forecast pills strip rendered');
     t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') === -1,
       'no collapsible wrapper around the forecast');
     t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle') === -1,
-      'no toggle header rendered');
+      'no separate toggle header rendered');
     t.assert(slot._innerHTML.indexOf('gp-fc-summary') === -1,
       'no collapsed summary line rendered');
-    t.assert(!/aria-expanded="false"/.test(slot._innerHTML),
-      'forecast is never rendered collapsed');
+    t.assert(slot._innerHTML.indexOf('id="gp-wx-body"') !== -1
+      && slot._innerHTML.indexOf('class="gp-fc-strip"') > slot._innerHTML.indexOf('id="gp-wx-body"'),
+      'full forecast pills live INSIDE the collapsible banner body');
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1,
+      'a condensed mini trigger strip keeps pills visible while the banner is collapsed by default');
   });
 
   await tester.group('trigger strip shows the CONDITIONS that drove the gear recs (user request)', (t) => {
@@ -556,14 +564,19 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Markup: toggle head present, controls the body, expanded by default;
+    // Markup: toggle head present, controls the body, CONDENSED by default
+    // (user request: the banner is collapsed unless the user expands it);
     // chevron sits AFTER the rule span (right position).
     t.assert(slot._innerHTML.indexOf('data-gp-wx-toggle="1"') !== -1,
       'banner head carries the toggle hook');
     t.assert(slot._innerHTML.indexOf('aria-controls="gp-wx-body"') !== -1,
       'head controls the banner body');
-    t.assert(/aria-expanded="true"/.test(slot._innerHTML),
-      'banner expanded by default (aria-expanded=true)');
+    t.assert(/aria-expanded="false"/.test(slot._innerHTML)
+      && slot._innerHTML.indexOf('gp-wx-collapsed') !== -1,
+      'banner condensed by default (aria-expanded=false + gp-wx-collapsed)');
+    t.assert(slot._innerHTML.indexOf('id="gp-wx-mini"') !== -1
+      && slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1,
+      'collapsed banner ships the very-short trigger-pill row (.gp-wx-mini)');
     t.assert(slot._innerHTML.indexOf('gp-wx-chevron') !== -1
         && slot._innerHTML.indexOf('gp-wx-chevron') > slot._innerHTML.indexOf('class="rule"'),
       'chevron renders after the flex rule (right position)');
@@ -571,10 +584,12 @@ async function runTests() {
         && slot._innerHTML.indexOf('gp-wx-ctx') > slot._innerHTML.indexOf('gp-wx-body'),
       'advisory lives INSIDE the collapsible body');
 
-    // Click the head → collapses (gp-wx-collapsed + aria-expanded=false),
-    // persisted under the fold key; second click re-expands.
+    // Click the head → EXPANDS the condensed-by-default banner (persisted
+    // as '0'); second click re-collapses (persisted '1').
     const wxBanner = {
-      _klass: '',
+      // Mirrors the rendered default: the banner is condensed on mount, so
+      // the toggle mock starts WITH the collapsed class (first click expands).
+      _klass: 'gp-wx-collapsed',
       classList: {
         contains(c) { return wxBanner._klass.split(/\s+/).indexOf(c) !== -1; },
         toggle(c, force) {
@@ -600,19 +615,21 @@ async function runTests() {
     slot._card.fire('click', {
       target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
     });
-    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
-      'clicking the head collapses the banner');
-    t.assert(wxHead._expanded === 'false',
-      'aria-expanded flips to false when collapsed');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1',
-      'collapse persisted under td_gear_wx_banner_fold');
+    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
+      'clicking the head EXPANDS the condensed-by-default banner');
+    t.assert(wxHead._expanded === 'true',
+      'aria-expanded flips to true when expanded');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0',
+      'expand persisted as 0 under td_gear_wx_banner_fold');
     slot._card.fire('click', {
       target: { closest(sel) { return sel === '[data-gp-wx-toggle]' ? wxHead : sel === '.gp-wx-banner' ? wxBanner : null; } },
     });
-    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
-      'second click re-expands the banner');
-    t.assert(sb.storage['td_gear_wx_banner_fold'] === '0',
-      'expand persisted as 0');
+    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
+      'second click re-collapses the banner');
+    t.assert(wxHead._expanded === 'false',
+      'aria-expanded flips to false when collapsed');
+    t.assert(sb.storage['td_gear_wx_banner_fold'] === '1',
+      'collapse persisted as 1');
 
     // Keyboard: Enter on the head toggles through the delegated click path.
     slot._card.fire('keydown', {
@@ -622,10 +639,11 @@ async function runTests() {
     });
     // (The Enter path calls wxHead.click(), which re-enters the delegated
     // click handler with the head as target — covered by wxHead.click above.)
-    t.assert(wxBanner.classList.contains('gp-wx-collapsed'),
-      'Enter on the head collapses the banner');
+    t.assert(!wxBanner.classList.contains('gp-wx-collapsed'),
+      'Enter on the head expands the collapsed banner');
 
-    // Re-mount restores the persisted fold (seed collapsed → renders closed).
+    // Re-mount restores the persisted fold: seeded collapsed ('1') renders
+    // closed, seeded expanded ('0') renders open.
     const sb2 = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '1' },
     });
@@ -636,6 +654,15 @@ async function runTests() {
       'persisted collapsed state restores on re-mount');
     t.assert(/aria-expanded="false"/.test(slot2._innerHTML),
       're-render keeps aria-expanded=false');
+    const sb3 = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}', 'td_gear_wx_banner_fold': '0' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    sb3.sandbox.window.mountGearPackWidget(slot3);
+    t.assert(slot3._innerHTML.indexOf('gp-wx-collapsed') === -1
+      && /aria-expanded="true"/.test(slot3._innerHTML),
+      'persisted EXPANDED state restores on re-mount (user choice wins)');
   });
 
   await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
@@ -877,6 +904,16 @@ async function runTests() {
   });
 
   await tester.group('Edit Pack modal: Update Pack / close / Escape all re-mount the slot', (t) => {
+    // Static CSS + label contract (user request): the Update Pack CTA is the
+    // canonical GREEN confirm (emerald gradient, white text — same as
+    // .gp-confirm-btn) and carries the 💾 diskette icon, not the old cyan
+    // variant with a ✓.
+    t.assert(/\.gp-em-update\{[^}]*background:linear-gradient\(135deg,#10b981,#059669\)/.test(mjsSrc)
+      && /color:#fff/.test(mjsSrc.match(/\.gp-em-update\{[^}]*\}/)[0]),
+      'Update Pack uses the canonical emerald gradient + white text (green confirm)');
+    t.assert(/data-gp-em-update>\<span class="gp-em-update-ico"[^>]*>\💾/.test(mjsSrc),
+      'Update Pack ships the 💾 diskette icon before its label');
+
     // All three exit paths re-mount the source slot so it reflects the
     // (live-persisted) pack state; Escape is captured at document level.
     const sb = buildSandbox({
@@ -2679,9 +2716,21 @@ async function runTests() {
     const qaPillIdx = slot._innerHTML.indexOf('gp-qa-pill');
     t.assert(qaWrapIdx !== -1 && qaWrapIdx < qaInputIdx && qaInputIdx < qaClearIdx && qaClearIdx < qaPillIdx,
       'clear ✕ embedded inside the search wrap (icon < input < clear < pill)');
+    // Panel shortcut icons moved UP to the strategy bar (user request): the
+    // 🧰 Gear Closet + ⚙️ Gear Optimizer icons render on the right of the
+    // gp-strategy-bar (not inside the quick-add search bar) and open the
+    // full panel versions via the open-gear-* delegation.
     t.assert(slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') !== -1
       && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') !== -1,
-      'quick-add bar ships the Gear Closet + Gear Optimizer panel shortcut icons');
+      'card ships the Gear Closet + Gear Optimizer panel shortcut icons');
+    const stratBarIdx = slot._innerHTML.indexOf('gp-strategy-bar');
+    const qaBarIdx = slot._innerHTML.indexOf('gp-quick-add-bar');
+    t.assert(stratBarIdx !== -1 && qaBarIdx !== -1
+      && stratBarIdx < slot._innerHTML.indexOf('data-gp-action="open-gear-closet"')
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') < qaBarIdx
+      && stratBarIdx < slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"')
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-optimizer"') < qaBarIdx,
+      'the panel shortcut icons live INSIDE the strategy bar (after the strategy segment, before the quick-add bar)');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
@@ -3021,11 +3070,67 @@ async function runTests() {
         return sel === '[data-gp-swap-close]' ? { getAttribute: function () { return null; } } : null;
       },
     };
-    card.fire('click', { target: closeTarget });
+    // REAL browser path: the click target lives inside the teleported drawer
+    // in <body>, so it never bubbles to the card — the drawer itself must
+    // carry the delegation (regression: X/buttons were dead after teleport).
+    overlay.fire('click', { target: closeTarget });
     t.assert(overlay.hidden === true, 'close hides the dialog');
     t.assert(overlay.parentNode === slot, 'close: dialog restored into the card');
     t.assert(overlay.classList._has.indexOf('gp-swap-overlay--modal') === -1,
       'close: modal variant class removed');
+  });
+
+  await tester.group('Gear Picker: "Add new gear item" opens the closet create dialog, drawer refreshes on save', (t) => {
+    // The empty-state ➕ button was dead markup — it must open the GEAR
+    // CLOSET create dialog prefilled with the swapped item's category, keep
+    // the drawer open, and re-render candidates after the item is saved so
+    // the fresh item is pickable (Replace → checklist).
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        // No Clothing candidates → the drawer shows its empty state.
+        'td_gear_closet': JSON.stringify([
+          { name: 'Quilt', category: 'Sleep', weight: 540 },
+        ]),
+      },
+    });
+    const createCalls = [];
+    sb.sandbox.window.globalShowAddGearModalWithPrefilledCategory = function (cat, cb) {
+      createCalls.push(cat);
+      // Simulate the dialog saving the new item into the closet, then the
+      // post-save refresh callback firing.
+      const closet = JSON.parse(sb.storage['td_gear_closet']);
+      closet.push({ name: 'New Down', category: 'Clothing', weight: 300 });
+      sb.storage['td_gear_closet'] = JSON.stringify(closet);
+      cb({ name: 'New Down', category: 'Clothing', weight: 300 });
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    const swapTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-swap]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+      },
+    };
+    card.fire('click', { target: swapTarget });
+    t.assert(tbody.innerHTML === '', 'no Clothing candidates → empty table');
+    // Click the empty-state ➕ (real browser path: fired on the drawer, which
+    // is teleported to <body> while open).
+    const addItemTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-add-item]' ? { getAttribute: function () { return null; } } : null;
+      },
+    };
+    overlay.fire('click', { target: addItemTarget });
+    t.assert(createCalls.length === 1 && createCalls[0] === 'Clothing',
+      'create dialog opened prefilled with the swapped item category');
+    t.assert(overlay.hidden === false, 'drawer stays open after opening the create dialog');
+    t.assert(tbody.innerHTML.indexOf('New Down') !== -1 && tbody.innerHTML.indexOf('Quilt') === -1,
+      'after save the fresh item appears in the candidates (same-category filter)');
   });
 
   await tester.group('Gear Picker: quick-add Swap opens the picker pre-seeded with the candidate', (t) => {
@@ -5289,11 +5394,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('chipProfile') === -1 && slot._innerHTML.indexOf('Wind Alert') === -1,
       'no profile-chip elements remain (Wind Alert / Rain Trigger / Overnight Bivouac chips removed)');
     var wxBodyIdx = slot._innerHTML.indexOf('id="gp-wx-body"');
-    var stripIdx = slot._innerHTML.indexOf('gp-fc-strip');
-    t.assert(wxBodyIdx !== -1 && stripIdx > wxBodyIdx,
-      'the single gp-fc-strip renders INSIDE #gp-wx-body');
-    t.assert(slot._innerHTML.indexOf('gp-fc-strip') === slot._innerHTML.lastIndexOf('gp-fc-strip'),
-      'exactly ONE gp-fc-strip in the card (no duplicated strips)');
+    var miniStripIdx = slot._innerHTML.indexOf('gp-fc-strip--mini');
+    var fullStripIdx = slot._innerHTML.indexOf('class="gp-fc-strip"');
+    t.assert(wxBodyIdx !== -1 && miniStripIdx > -1 && miniStripIdx < wxBodyIdx && fullStripIdx > wxBodyIdx,
+      'the mini trigger strip renders BEFORE the body; the full gp-fc-strip renders INSIDE #gp-wx-body');
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"') === slot._innerHTML.lastIndexOf('class="gp-fc-strip"'),
+      'exactly ONE full gp-fc-strip in the card (the condensed mini row is the only duplicate-free strip)');
 
     // Weight optimizer strip assertions
     t.assert(slot._innerHTML.indexOf('id="weightOptimizerStrip"') !== -1,

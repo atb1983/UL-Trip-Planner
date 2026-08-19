@@ -71,6 +71,8 @@ function sheetHeaderIndexes(rows) {
     brand: find(['brand']),
     category: find(['category']),
     subcategory: find(['subcategory']),
+    secondaryCategory: find(['secondarycategory', 'secondary category']),
+    secondarySubcategory: find(['secondarysubcategory', 'secondary subcategory']),
     description: find(['description', 'desc']),
     imageUrl: find(['imageurl', 'img', 'image']),
     listSubtitle: find(['listsubtitle', 'displayname', 'display']),
@@ -143,6 +145,8 @@ function itemToSheetRow(item, itemName, idx, columnCount) {
   set(idx.brand, item.brand || '');
   set(idx.category, item.category || '');
   set(idx.subcategory, Array.isArray(item.subcategory) ? item.subcategory.join(';') : (item.subcategory ? String(item.subcategory) : ''));
+  set(idx.secondaryCategory, item.secondaryCategory || '');
+  set(idx.secondarySubcategory, item.secondarySubcategory || '');
   set(idx.description, item.description || item.desc || '');
   set(idx.imageUrl, item.imageUrl || item.imgUrl || '');
   set(idx.listSubtitle, item.listSubtitle || item.displayName || '');
@@ -168,6 +172,7 @@ const MASTER_GEAR_HEADERS = [[
   'brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle',
   'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url',
   'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory',
+  'secondaryCategory', 'secondarySubcategory',
 ]];
 
 // Upsert a row for addGearItemServer / editGearItemServer: update the row
@@ -191,6 +196,17 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
   // paths above return before mutating the caller's rows array.
   if (idx.subcategory < 0) {
     rows[0].push('subcategory');
+    for (let r = 1; r < rows.length; r += 1) {
+      while (rows[r].length < rows[0].length) rows[r].push('');
+    }
+    idx = sheetHeaderIndexes(rows);
+  }
+  // Ensure the secondary columns exist too (sheets created before the
+  // "also fits" fields were introduced) so mirrored rows keep them — the
+  // same findIdxOrCreate pattern GearRepository uses for its own writes.
+  if (idx.secondaryCategory < 0 || idx.secondarySubcategory < 0) {
+    if (idx.secondaryCategory < 0) rows[0].push('secondaryCategory');
+    if (idx.secondarySubcategory < 0) rows[0].push('secondarySubcategory');
     for (let r = 1; r < rows.length; r += 1) {
       while (rows[r].length < rows[0].length) rows[r].push('');
     }
@@ -295,6 +311,10 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       subcategory: Array.isArray(item.subcategory)
         ? item.subcategory.map((s) => String(s).trim()).filter(Boolean)
         : (item.subcategory ? String(item.subcategory).split(/[;,]/).map((s) => s.trim()).filter(Boolean) : []),
+      // Optional "also fits" secondary category — single values (the dialog
+      // restricts both to one main + one sub).
+      secondaryCategory: item.secondaryCategory || '',
+      secondarySubcategory: item.secondarySubcategory || '',
       description: item.description || item.desc || '',
       imageUrl: item.imageUrl || item.imgUrl || '',
       listSubtitle: item.listSubtitle || item.displayName || '',

@@ -1,0 +1,30 @@
+Done (this polish round — all validated):
+
+- [x] gear pack - packed rows: strike the whole ROW (single ::after line) instead of individual elements + gray the row out
+- [x] gear pack - gp-weight uses the canonical TripWeightPicker (no bespoke stepper/num rows)
+- [x] gear pack - item detail popover paints above other cards (gp-pop-open z-index + overflow) and is 100% opaque (optimizer .gop-chip-pop solid #0f172a, no backdrop blur)
+- [x] gear pack - gp-worn-toggle is a real clickable toggle (closet: Carry→Worn→Consumed; recs: Worn↔Carry)
+- [x] gear pack - strategy dropdown (gp-strategy-wrap) removed; the top segment bar is the only switcher
+- [x] gear pack - demo badge opens the shared DemoDataDialog (keyboard-operable); plugin-disabled → Preferences→plugins
+- [x] gear pack - outside the active trip always shows the compact summary/edit card with dynamic x/y packed badge
+- [x] gear pack - demo-dialog strings i18n'd (widget.gearPack.demo.* EN+ES)
+- [x] swap gear item - X/buttons were DEAD after the drawer teleports to <body> (card delegation can't see it) → the drawer itself now carries the click delegation + clear-search scoped to the drawer
+- [x] swap gear item - empty-state "Add new gear item" now opens the GEAR CLOSET create dialog (prefilled with the swapped item's category); after save the drawer refreshes so the new item is pickable → Replace puts it in the checklist (pack + optimizer wired)
+- [x] gear pack - strategy bar right side: 🧰 Gear Closet + ⚙️ Gear Optimizer icons open the FULL panels (moved up from the quick-add bar)
+- [x] gear pack - edit modal: gp-em-side column widened (320px → 360px)
+- [x] gear pack - edit modal: Update Pack is the canonical green confirm (emerald gradient, white) with a 💾 diskette icon
+- [x] gear pack - Trail Weather Triggers banner is CONDENSED by default (persisted toggle) with a very short mini trigger-pill row when collapsed
+- [x] gear pack - gp-wx-ctx--nw amber banner bottom padding (7px 12px 12px)
+- [x] gear pack - profileChipsContainer merged into the single gp-fc-strip (no duplicated strips)
+- [x] active trip - On Trail is a CORE step after Start Trip (always visible, not journal-gated); stepper/hints/rail renumbered
+- [x] active trip - hydration slot uses the official HydrationTracker widget (+ full-panel card tap)
+- [x] active trip - alpine conditions demo badge inline (.plugin-demo-badge)
+- [x] active trip - My Trip hides LOG MY TRIP when the journal plugin is unavailable
+- [x] active trip - wt-day-tab-btn no longer pushed downwards (legacy button margin reset)
+- [x] active trip - social card preview mounts above the AT (localMount) + reskin (tri-color bar, hero photo, glass stat chips, cyan tags, brand footer)
+- [x] active trip - stepper back-lock: Conditions (1) + Gear Pack (2) can't be navigated back once passed; locked taps open full modals (read-only briefing / gear pack edit), incl. the sidebar buttons
+- [x] active trip - at-hero-wx-demo moved to a top-right overlay on the hero
+- [x] hydration - Hydration Tracker Full: compact top spacing, even gaps, "Try a scenario" collapse/expand toggle (i18n keys added)
+- [x] profile - Emergency Contact SOS section in the full panel (name + phone, edit subpanel, merge-safe save so profile edits can't wipe it)
+- [x] active trip - trip card (hero) shows a red Emergency SOS chip (SOS · name · phone) from the profile, hidden when unset
+- [x] active trip - right panel footer: Share Plan button REMOVED (SOS button stays)

@@ -28,15 +28,18 @@
  */
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
-import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip } from '/js/widgets/GearPackRender.mjs';
+import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _getGearShortcutsHtml } from '/js/widgets/GearPackRender.mjs';
 
   'use strict';
 
   // Module-scope state for forecast fold
   // Weather banner fold — canonical collapsible head (label + rule + right
-  // chevron, mirrors .ov-section-head). Persisted so reloads keep the
-  // user's collapse choice; same namespace pattern as the other td_gear_* keys.
-  var _gpWxBannerCollapsed = false;
+  // chevron, mirrors .ov-section-head). CONDENSED BY DEFAULT (user request):
+  // the collapsed banner keeps a very short trigger-pill row (.gp-wx-mini)
+  // and the full body only shows once the user expands. The choice is
+  // persisted (td_gear_wx_banner_fold) so an explicit expand survives
+  // reloads; same namespace pattern as the other td_gear_* keys.
+  var _gpWxBannerCollapsed = true;
   var GP_WX_BANNER_FOLD_KEY = 'td_gear_wx_banner_fold';
   var _activeCategoryFilter = 'all';
   var _closetSyncPrompted = {}; // one-time-per-item-per-session guard
@@ -1489,14 +1492,19 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
       '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
       '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
+      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
       '.gp-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
       '.gp-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
       '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
       '.gp-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
       '.gp-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
-      '.gp-em-update{margin:0;width:auto;flex:0 0 auto;border:none;background:linear-gradient(135deg,#06b6d4,#0ea5e9);color:#04121a;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:13px;letter-spacing:0.5px;text-transform:uppercase;border-radius:12px;padding:12px 22px;cursor:pointer;box-shadow:0 8px 24px rgba(6,182,212,0.35);transition:transform 0.18s ease,box-shadow 0.18s ease,filter 0.18s ease;} ' +
-      '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 12px 32px rgba(6,182,212,0.5);filter:brightness(1.05);} ' +
+      // Canonical GREEN confirm treatment (user request): matches the
+      // widget's .gp-confirm-btn (emerald gradient, white Sora text, glow
+      // shadow) — the update CTA reads as the same positive done action as
+      // Confirm Gear Packed, not a cyan variant. Inline-flex + gap so the
+      // 💾 diskette icon and label sit together.
+      '.gp-em-update{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
+      '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
       '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;overflow:auto;}.gp-em-side{overflow:visible;}.gp-em-head-note{display:none;}} ';
     try { document.head.appendChild(style); } catch (_) {}
   }
@@ -1562,7 +1570,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '</div>' +
       '<footer class="gp-em-foot">' +
         '<span class="gp-em-hint">Changes save as you toggle items.</span>' +
-        '<button type="button" class="gp-em-update" data-gp-em-update>✓ Update Pack</button>' +
+        '<button type="button" class="gp-em-update" data-gp-em-update><span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack</button>' +
       '</footer>';
     try { document.body.appendChild(ov); } catch (_) { return; }
     _gpEditModalEl = ov;
@@ -1742,10 +1750,13 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     // so a stale pill can't leak across re-mounts into an unrelated search.
     var _qaPill = null;
     // Best-effort restore of the weather-banner fold state (guarded like the
-    // other widget storage reads; '1' = collapsed).
+    // other widget storage reads; '1' = collapsed). Condensed is the DEFAULT
+    // (user request): only an explicit expand ('0') keeps the banner open,
+    // an absent key renders collapsed.
     try {
       if (window.localStorage) {
-        _gpWxBannerCollapsed = window.localStorage.getItem(GP_WX_BANNER_FOLD_KEY) === '1';
+        var _storedFold = window.localStorage.getItem(GP_WX_BANNER_FOLD_KEY);
+        _gpWxBannerCollapsed = _storedFold === null ? true : _storedFold === '1';
       }
     } catch (_) {}
     // A stale picker instance (open during a re-mount) would keep listeners
@@ -1991,7 +2002,15 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129693; Ultralight</button>' +
         '</div>' +
       '</div>' +
-      (currentStrategy !== 'manual' && hasWeather ? '<button type="button" class="opt-action-btn gp-auto-pack-btn" data-gp-action="auto-pack-all" style="font-size:10.5px; padding:5px 10px;">⚡ Auto-Pack Active Rules</button>' : '') +
+      // Right side: the Auto-Pack CTA (recommended/ultralight + weather)
+      // plus the 🧰 Gear Closet / ⚙️ Gear Optimizer panel-shortcut icons
+      // (user request: the icons live on the strategy bar and open the
+      // FULL panel versions — same data-gp-action seams as before, handled
+      // by the card-level delegation).
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        (currentStrategy !== 'manual' && hasWeather ? '<button type="button" class="opt-action-btn gp-auto-pack-btn" data-gp-action="auto-pack-all" style="font-size:10.5px; padding:5px 10px;">⚡ Auto-Pack Active Rules</button>' : '') +
+        _getGearShortcutsHtml() +
+      '</div>' +
     '</div>';
 
     // Weather banner: morphs between "Active Weather Rules & Dynamic Gear Logic" and "Trail Weather Triggers"
@@ -2007,6 +2026,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '<span class="rule" aria-hidden="true"></span>' +
       '<span class="gp-wx-chevron" aria-hidden="true">▾</span>' +
       '</div>';
+    // Condensed trigger pills (user request): the banner is collapsed by
+    // default, so a VERY short pill row of the key trail-weather triggers
+    // stays visible under the head (.gp-wx-mini, visible only while
+    // .gp-wx-collapsed); the full advisory + strip live in the expandable
+    // body below.
+    body += '<div class="gp-wx-mini" id="gp-wx-mini">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</div>';
     body += '<div class="gp-wx-body" id="gp-wx-body">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
     // Single Trail Weather Triggers strip (user request): the trigger pills
@@ -3106,10 +3131,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       var clearBtn = e.target.closest && e.target.closest('[data-gp-clear]');
       if (clearBtn) {
         _gpQuery = '';
-        var sInp2 = slotEl.querySelector('[data-gp-search]');
+        var ovCl = _findSwapOverlay(slotEl);
+        // Scope the input lookup to the drawer — while open it lives in
+        // <body>, not under the card, so slotEl.querySelector misses it.
+        var sInp2 = ovCl ? ovCl.querySelector('[data-gp-search]') : null;
         if (sInp2) { sInp2.value = ''; if (sInp2.focus) { try { sInp2.focus(); } catch (_) {} } }
         clearBtn.hidden = true;
-        var ovCl = _findSwapOverlay(slotEl);
         if (ovCl) _renderSwapPicker(slotEl, ovCl, _swapActiveItem, filtered, wxCtx);
         return;
       }
@@ -3142,6 +3169,34 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // Close swap drawer (✕ button or backdrop)
       if (e.target.closest('[data-gp-swap-close]') || (e.target.classList && e.target.classList.contains('gp-swap-overlay'))) {
         _closeSwapDrawer(slotEl);
+        return;
+      }
+
+      // Empty state "Add new gear item" → the GEAR CLOSET create dialog
+      // (canonical create surface), prefilled with the swapped item's
+      // category. The drawer stays open; after the item is saved the
+      // candidates re-render so the fresh item is pickable — Replace then
+      // puts it into the checklist. This gives the button a clear
+      // destination instead of the old dead markup.
+      var addItemBtn = e.target.closest && e.target.closest('[data-gp-add-item]');
+      if (addItemBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var addCat = (_swapActiveItem && _swapActiveItem.category) || '';
+        function _onGearCreated() {
+          var ovA = _findSwapOverlay(slotEl);
+          if (!ovA) return;
+          _gpQuery = '';
+          var sInpA = ovA.querySelector ? ovA.querySelector('[data-gp-search]') : null;
+          if (sInpA) sInpA.value = '';
+          var clrA = ovA.querySelector ? ovA.querySelector('[data-gp-clear]') : null;
+          if (clrA) clrA.hidden = true;
+          _renderSwapPicker(slotEl, ovA, _swapActiveItem, filtered, wxCtx);
+        }
+        if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
+          window.globalShowAddGearModalWithPrefilledCategory(addCat, _onGearCreated);
+        } else if (typeof window.globalShowAddGearModal === 'function') {
+          window.globalShowAddGearModal(_onGearCreated);
+        }
         return;
       }
 
@@ -3257,6 +3312,17 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       }
     }
     card.addEventListener('click', handleCardClick);
+    // The swap drawer is TELEPORTED to <body> while open (viewport modal),
+    // so card-level delegation can't see its clicks — bind the same handler
+    // on the drawer element itself. The drawer lives in the card markup when
+    // closed (recreated with each render, so the binding happens per mount)
+    // and is moved to <body> when open (listeners travel with the node).
+    try {
+      var swapOvBind = slotEl.querySelector ? slotEl.querySelector('.gp-swap-overlay') : null;
+      if (swapOvBind && swapOvBind.addEventListener) {
+        swapOvBind.addEventListener('click', handleCardClick);
+      }
+    } catch (_) {}
     // Demo badge keyboard operation (role=button + tabindex): Enter / Space
     // open the shared demo dialog, same as the click path.
     card.addEventListener('keydown', function (e) {
@@ -3692,6 +3758,16 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-wx-head .gp-wx-chevron { font-size:10px; opacity:0.4; transition:transform 0.2s ease; } ' +
       '.gp-wx-banner.gp-wx-collapsed .gp-wx-chevron { transform:rotate(-90deg); } ' +
       '.gp-wx-banner.gp-wx-collapsed .gp-wx-body { display:none; } ' +
+      // Condensed trigger pills (user request): a very short strip under the
+      // head, visible ONLY while the banner is collapsed; empty strips (no
+      // weather/temps) hide the whole row.
+      '.gp-wx-mini { display:none; padding:6px 2px 0; } ' +
+      '.gp-wx-mini:empty { display:none; } ' +
+      '.gp-wx-banner.gp-wx-collapsed .gp-wx-mini { display:block; } ' +
+      '.gp-fc-strip--mini { margin:0; flex-wrap:wrap; } ' +
+      '.gp-fc-strip--mini .gp-fc-pill { flex:0 0 auto; padding:3px 8px; } ' +
+      '.gp-fc-strip--mini .gp-fc-l { font-size:8px; } ' +
+      '.gp-fc-strip--mini .gp-fc-v { font-size:9.5px; } ' +
       // Inside the unified banner the advisory is a plain text row (the
       // banner owns the box chrome); it only needs flex spacing here.
       '.gp-wx-ctx { display:flex; gap:12px; align-items:flex-start; } ' +

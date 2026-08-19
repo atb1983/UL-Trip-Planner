@@ -381,6 +381,39 @@ async function run() {
   const subDto2 = (await handler.execute('getGearItems', [], 'user-a')).find((i) => i.name === 'Alpha Merino Hoody');
   assert.deepEqual(subDto2.subcategory, ['Clothing 🧥>Camp Layer'], 'edit normalizes a string subcategory into the DTO array');
 
+  // ── Secondary ("also fits") category persists through the dual-store chain
+  // (user request): add → DTO carries the secondary strings; the sheets
+  // mirror writes the cells and ADDS the columns to pre-existing sheets;
+  // edit updates/clears them — the same path a CSV export → import uses.
+  const secAdd = await handler.execute('addGearItemServer', [{
+    name: 'Hiking Pants', category: 'Clothing 🧥',
+    subcategory: ['Clothing 🧥>Bottoms'], weight: 350,
+    secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
+  }], 'user-a');
+  assert.equal(secAdd.sheetPersisted, true, 'secondary add reports the sheets mirror write');
+  const secDto = (await handler.execute('getGearItems', [], 'user-a')).find((i) => i.name === 'Hiking Pants');
+  assert.equal(secDto.secondaryCategory, 'Sleep 🛌', 'DTO carries the secondaryCategory');
+  assert.equal(secDto.secondarySubcategory, 'Sleep 🛌>Bottoms', 'DTO carries the secondarySubcategory');
+  let secSheet = sheetsDocs.get('user-a:Master Gear').rows;
+  const secCatIdx = secSheet[0].map((h) => String(h).toLowerCase()).indexOf('secondarycategory');
+  const secSubIdx = secSheet[0].map((h) => String(h).toLowerCase()).indexOf('secondarysubcategory');
+  assert.notEqual(secCatIdx, -1, 'mirrored sheet gains a secondaryCategory column');
+  assert.notEqual(secSubIdx, -1, 'mirrored sheet gains a secondarySubcategory column');
+  const secRow = secSheet.find((r) => String(r[0]).toLowerCase() === 'hiking pants');
+  assert.equal(secRow[secCatIdx], 'Sleep 🛌', 'mirrored row stores the secondaryCategory cell');
+  assert.equal(secRow[secSubIdx], 'Sleep 🛌>Bottoms', 'mirrored row stores the secondarySubcategory cell');
+
+  // edit updates the secondary cells.
+  await handler.execute('editGearItemServer', ['Hiking Pants', {
+    name: 'Hiking Pants', category: 'Clothing 🧥',
+    subcategory: 'Clothing 🧥>Bottoms',
+    secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
+  }], 'user-a');
+  secSheet = sheetsDocs.get('user-a:Master Gear').rows;
+  const secRow2 = secSheet.find((r) => String(r[0]).toLowerCase() === 'hiking pants');
+  assert.equal(secRow2[secCatIdx], 'Sleep 🛌', 'edit updates the secondaryCategory cell');
+  assert.equal(secRow2[secSubIdx], 'Sleep 🛌>Bottoms', 'edit updates the secondarySubcategory cell');
+
   console.log('gear-items.tests.js: all assertions passed');
 }
 

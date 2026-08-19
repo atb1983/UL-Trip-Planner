@@ -29,7 +29,7 @@ const EXISTING_DB_WITH_DUP = [['Item', 'Weight'], ['Existing Item', '100'], ['Ne
 // so deepStrictEqual fails on prototype identity — JSON-normalize first.
 const norm = (x) => JSON.parse(JSON.stringify(x));
 
-function loadModule(extraWindow = {}) {
+function loadModule(extraWindow = {}, extraSandbox = {}) {
   let source = fs.readFileSync(path.join(__dirname, 'gearClosetData.mjs'), 'utf8');
   // Mirror the build's stripEsmKeywords so the ESM source runs as a classic script.
   source = source.replace(/\bexport\s+/g, '');
@@ -61,14 +61,14 @@ function loadModule(extraWindow = {}) {
     },
     loadAllGearManager: () => {}
   }, extraWindow);
-  const sandbox = {
+  const sandbox = Object.assign({
     window,
     console,
     globalShowToast: () => {},
     fetch: async () => ({ ok: true, text: async () => DEFAULTS_CSV }),
     setTimeout,
     clearTimeout
-  };
+  }, extraSandbox);
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'gearClosetData.mjs' });
   return { window, removed, rpcCalls, seedPayloads, cachedPayloads };
@@ -136,7 +136,59 @@ async function main() {
     );
   }
 
-  console.log('\ngearClosetData.tests.js: 4 scenarios passed');
+  // 5. CSV export carries the subcategory + secondary ("also fits") columns
+  //    (user request): Subcategory / Secondary Category / Secondary
+  //    Subcategory round-trip with the DB headers so an export → import keeps
+  //    the cross-listing.
+  {
+    let csvContent = '';
+    const links = [];
+    const fakeDoc = {
+      getElementById: () => ({ classList: { remove() {}, add() {} } }),
+      createElement: (tag) => ({
+        tagName: String(tag).toUpperCase(),
+        style: {},
+        setAttribute() {}, click() { links.push(this); },
+      }),
+      body: { appendChild() {}, removeChild() {} },
+    };
+    class FakeBlob { constructor(parts) { csvContent = String(parts.join('')); } }
+    const fakeURL = { createObjectURL: () => 'blob:fake-export', revokeObjectURL: () => {} };
+    const { window } = loadModule(
+      {
+        globalGetActiveDocument: () => fakeDoc,
+        API: { rpc: async (method) => {
+          if (method === 'getGearLibraryFull') {
+            return [{
+              name: 'Hiking Pants', brand: 'Zpacks', category: 'Clothing 🧥',
+              subcategory: ['Clothing 🧥>Bottoms'], weight: 350, price: '', desc: '',
+              imgUrl: '', url: '', bestForTemp: 'any', bestForActivity: 'any',
+              markedAsWeightType: 0, tags: [],
+              secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
+            }];
+          }
+          return null;
+        } },
+      },
+      { Blob: FakeBlob, URL: fakeURL, document: fakeDoc }
+    );
+    // globalExportGearLibraryToCsv is fire-and-forget (no returned promise) —
+    // give the rpc → then chain a tick to land.
+    window.globalExportGearLibraryToCsv();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const lines = csvContent.split('\n');
+    const headerLine = lines[0] || '';
+    ['Subcategory', 'Secondary Category', 'Secondary Subcategory'].forEach((col) => {
+      assert.ok(headerLine.indexOf(col) !== -1, 'export header carries the ' + col + ' column');
+    });
+    const dataLine = lines[1] || '';
+    assert.ok(dataLine.indexOf('Clothing 🧥>Bottoms') !== -1, 'export row carries the subcategory token');
+    assert.ok(dataLine.indexOf('Sleep 🛌') !== -1 && dataLine.indexOf('Sleep 🛌>Bottoms') !== -1,
+      'export row carries the secondary category + sub tokens');
+    assert.ok(links.length === 1, 'export triggers exactly one download link click');
+  }
+
+  console.log('\ngearClosetData.tests.js: 5 scenarios passed');
   process.exit(0);
 }
 

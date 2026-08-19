@@ -278,6 +278,23 @@ async function runTests() {
       'no weather: strip shows the trip min/max but no Nominal badge');
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false) === '',
       'no temps + no trip structure → empty strip (the amber banner covers it)');
+
+    // Mini mode (condensed banner — user request): a VERY short pill row of
+    // the condition triggers only — no always-on Max/Min range, capped at 3.
+    const mini1 = a.api._triggerStrip({ tempHigh: 28, tempLow: -12, wind: '38 km/h', rain: 65 }, null, true, true);
+    t.assert(mini1.indexOf('gp-fc-strip--mini') !== -1,
+      'mini strip carries the gp-fc-strip--mini class');
+    t.assert(mini1.indexOf('>Max Temp<') === -1 && mini1.indexOf('>Min Temp<') === -1,
+      'mini strip skips the always-on Max/Min range pills');
+    t.assert(mini1.indexOf('>Very Cold<') !== -1 && mini1.indexOf('>Hot<') !== -1 && mini1.indexOf('>UV<') !== -1,
+      'mini strip shows the first 3 condition triggers (Very Cold / Hot / UV)');
+    t.assert(mini1.indexOf('>Windy<') === -1 && mini1.indexOf('>Rainy<') === -1,
+      'mini strip caps at 3 triggers (Windy / Rainy omitted)');
+    const mini2 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true, true);
+    t.assert(mini2.indexOf('>Conditions Nominal<') !== -1 && mini2.indexOf('gp-fc-strip--mini') !== -1,
+      'neutral weather → mini shows the Conditions Nominal pill');
+    t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false, true) === '',
+      'no temps + no structure → mini strip empty too');
   });
 
   await tester.group('_mustReason: why a REQUIRED item is essential (item-details reason)', (t) => {
