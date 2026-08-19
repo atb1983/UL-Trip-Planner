@@ -136,10 +136,9 @@ async function main() {
     );
   }
 
-  // 5. CSV export carries the subcategory + secondary ("also fits") columns
-  //    (user request): Subcategory / Secondary Category / Secondary
-  //    Subcategory round-trip with the DB headers so an export → import keeps
-  //    the cross-listing.
+  // 5. CSV export carries the subcategory column (user request):
+  //    Subcategory round-trips with the DB headers so an export → import
+  //    keeps the subcategory.
   {
     let csvContent = '';
     const links = [];
@@ -164,7 +163,6 @@ async function main() {
               subcategory: ['Clothing 🧥>Bottoms'], weight: 350, price: '', desc: '',
               imgUrl: '', url: '', bestForTemp: 'any', bestForActivity: 'any',
               markedAsWeightType: 0, tags: [],
-              secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms',
             }];
           }
           return null;
@@ -178,13 +176,11 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, 25));
     const lines = csvContent.split('\n');
     const headerLine = lines[0] || '';
-    ['Subcategory', 'Secondary Category', 'Secondary Subcategory'].forEach((col) => {
+    ['Subcategory'].forEach((col) => {
       assert.ok(headerLine.indexOf(col) !== -1, 'export header carries the ' + col + ' column');
     });
     const dataLine = lines[1] || '';
     assert.ok(dataLine.indexOf('Clothing 🧥>Bottoms') !== -1, 'export row carries the subcategory token');
-    assert.ok(dataLine.indexOf('Sleep 🛌') !== -1 && dataLine.indexOf('Sleep 🛌>Bottoms') !== -1,
-      'export row carries the secondary category + sub tokens');
     assert.ok(links.length === 1, 'export triggers exactly one download link click');
   }
 

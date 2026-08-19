@@ -67,10 +67,16 @@ function buildCore(opts) {
     globalShowToast: function () {},
     console: console,
   };
+  // Optional AT deploy-row spy (user request: the footer gear-confirm CTA
+  // must track the live checklist). When provided, _writeChecklist routes
+  // the re-hydration through it — mirrors the real shell where
+  // ActiveTripView exposes window.atHydrateDeployBtn.
+  if (typeof opts.deployBtn === 'function') win.atHydrateDeployBtn = opts.deployBtn;
+  const fakeCanvas = opts.canvas || null;
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: { createElement() { return { id: '', textContent: '', appendChild() {} }; }, getElementById() { return null; }, head: { appendChild() {} } },
+    document: { createElement() { return { id: '', textContent: '', appendChild() {} }; }, getElementById(id) { return id === 'shell-canvas' ? fakeCanvas : null; }, head: { appendChild() {} } },
     window: win,
     Date: Date,
   };
@@ -139,6 +145,33 @@ async function runTests() {
     const packedC = sbC.api._getPackedState();
     t.assert(packedC['Puffy Jacket'] === true && packedC['Rain Shell'] === true,
       'legacy array checklist normalizes to name→true map');
+  });
+
+  await tester.group('_writeChecklist always re-syncs the AT deploy row (footer CTA X/N tracks the live pack before confirmation)', (t) => {
+    // User request: "I unpack all but the gear-confirm CTA is not updated."
+    // _invalidateGearConfirmation only re-syncs the AT chrome when a
+    // confirmation was already set, so _writeChecklist itself must re-hydrate
+    // the deploy row on EVERY mutation — packing and unpacking alike, before
+    // and after the gear step is confirmed.
+    let syncCalls = 0;
+    let syncedCanvas = null;
+    const canvas = { id: 'shell-canvas' };
+    const { api } = buildCore({
+      canvas: canvas,
+      deployBtn: function (c) { syncCalls++; syncedCanvas = c; },
+      storage: { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'pre-deploy' }) },
+    });
+    api._writeChecklist({ 'Puffy Jacket': true });
+    t.assert(syncCalls === 1, 'a checklist write re-hydrates the AT deploy row (got ' + syncCalls + ' calls)');
+    t.assert(syncedCanvas === canvas, 'deploy-row re-hydration targets the shell canvas');
+    // Unpack all (empty write) re-hydrates too — the sync fires on every
+    // mutation, not just the first or only when a confirmation is cleared.
+    api._writeChecklist({});
+    t.assert(syncCalls === 2, 'unpack-all write re-hydrates the deploy row again (got ' + syncCalls + ' calls)');
+    // Non-AT contexts (no bridge / no canvas) stay silent and never throw.
+    const bare = buildCore({ storage: { 'td_gear_checklist': '{}' } });
+    bare.api._writeChecklist({});
+    t.assert(true, 'no crash when the AT deploy-row bridge/canvas are absent');
   });
 
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {

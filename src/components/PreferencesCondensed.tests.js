@@ -51,6 +51,10 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['data-pref-expand', 'full-settings interaction hook'],
   ['data-pref-chip', 'quick-jump interaction hook'],
   ['class="pref-chip', 'canonical quick-jump chip'],
+  // Legacy `_forms.css` `button { margin-top: 25px }` leak (AGENTS.md §5.2):
+  // the unscoped rule in Styles.html beats the global margin reset, so every
+  // button chip must carry its own margin: 0 or the content gets pushed down.
+  ['.pref-chip { margin: 0;', 'quick-jump chip neutralizes the legacy button margin-top leak'],
   ['data-i18n="preferences.condensed.apiKeysReady"', 'API-key stat i18n hook'],
   ['data-i18n="preferences.condensed.extensions"', 'extensions stat i18n hook'],
   ['pref-chip--warn', 'amber attention chip when API keys are missing'],
@@ -124,12 +128,12 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['.pref-section-actions--plugins {\n            flex-basis: 100%;', 'controlled narrow rail wrapping'],
   ['.pref-plugin-category > .pref-card-grid {', 'extension-category grid sizing scope'],
   ['grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));', 'single-plugin categories preserve empty desktop tracks'],
-  ['grid-auto-rows: minmax(228px, auto);', 'extension cards use a consistent minimum desktop row height without clipping'],
+  ['grid-auto-rows: minmax(132px, auto);', 'extension cards use a compact consistent minimum row height without clipping'],
   ['.pref-plugin-category > .pref-card-grid > .pref-tile {', 'extension cards stay inside one grid track'],
-  ['min-height: 228px;', 'extension cards keep a consistent minimum height'],
+  ['min-height: 132px;', 'extension cards keep a compact consistent minimum height'],
   ['height: auto;', 'extension cards can grow for wrapped content'],
   ['@media (max-width: 800px)', 'extension grid tablet breakpoint'],
-  ['grid-template-columns: 1fr;\n            grid-auto-rows: minmax(228px, auto);', 'extension grid collapses to one fixed-width track'],
+  ['grid-template-columns: 1fr;\n            grid-auto-rows: minmax(132px, auto);', 'extension grid collapses to one fixed-width track'],
   ['@media (max-width: 560px)', 'extension grid narrow breakpoint'],
   ['grid-auto-rows: auto;\n          }\n          .pref-plugin-category > .pref-card-grid > .pref-tile', 'narrow extension cards return to natural grid rows'],
   ['grid-auto-rows: auto;\n          }\n          .pref-plugin-category > .pref-card-grid > .pref-tile {\n            height: auto;\n            min-height: 0;', 'narrow extension cards have no artificial minimum height'],

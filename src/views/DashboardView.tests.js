@@ -618,15 +618,17 @@ async function runTests() {
       'active-trip gear chip uses the unambiguous "Gear ready" / "Equipo listo" label (both locales)');
     t.assert(!/slice\(1\)\s*\+\s*\(locale === 'es' \? ' listo' : ' ready'\)/.test(mjsSrc),
       'the old "{activity} ready" label concatenation is gone');
-    // TODO batch: Gear Pack now also lives on the dashboard (was Active-Trip
-    // only). The grid template + widget map + slot list must all agree.
+    // User request: Gear Pack is an Active-Trip widget ONLY — the dashboard
+    // grid template, widget map, and slot list must all agree that the
+    // plain slot-gearpack surface does NOT exist (the AT uses
+    // slot-gearpack-at, which lives in ActiveTripView).
     t.assert(/\.td-form-section|dashboard-widget-grid/.test(mjsSrc), 'grid template present (precondition)');
-    t.assert(/id=\"slot-gearpack\"[^>]*data-widget=\"GearPack\"/.test(mjsSrc),
-      'dashboard grid declares the slot-gearpack GearPack widget slot');
-    t.assert(/'GearPack':\s*'slot-gearpack'/.test(mjsSrc),
-      'WIDGET_NAME_TO_SLOTID maps GearPack → slot-gearpack');
-    t.assert(/['"]slot-gearpack['"]/.test(mjsSrc),
-      'DW_ALL_SLOTS includes slot-gearpack (customize menu + profile derive)');
+    t.assert(!/id=\"slot-gearpack\"[^>]*data-widget=\"GearPack\"/.test(mjsSrc),
+      'dashboard grid does NOT declare a slot-gearpack GearPack slot');
+    t.assert(!/'GearPack':\s*'slot-gearpack'/.test(mjsSrc),
+      'WIDGET_NAME_TO_SLOTID does not map GearPack → slot-gearpack');
+    t.assert(!/['"]slot-gearpack['"]/.test(mjsSrc),
+      'DW_ALL_SLOTS excludes slot-gearpack (customize menu + profile derive)');
   });
 
   // Group 2 — Static source check on .html's i18nDict.
@@ -974,8 +976,8 @@ async function runTests() {
       'canvas contains the .dashboard-widget-grid container');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,
       'slot-history div present (TripHistoryWidget target)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-gearpack"') !== -1,
-      'slot-gearpack div present (GearPack widget target on the dashboard)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-gearpack"') === -1,
+      'slot-gearpack div NOT present (GearPack is an Active-Trip-only widget)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-activity"') === -1,
       'slot-activity div removed (replaced by slot-history in D.11)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-favourites-rotor"') === -1,
@@ -1049,12 +1051,12 @@ async function runTests() {
       // 'active' widgets mapped to active profile.
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
-      // User request: Trip Score is an Active-Trip widget — it must NOT be
-      // in the dashboard active profile.
+      // User requests: Trip Score AND Gear Pack are Active-Trip widgets —
+      // neither belongs in the dashboard active profile.
       t.assert(active.indexOf('Score') === -1,
         'at-dashboard-active excludes Score (dashboard user request)');
-      t.assert(active.indexOf('GearPack') !== -1,
-        'at-dashboard-active includes GearPack (focus: active)');
+      t.assert(active.indexOf('GearPack') === -1,
+        'at-dashboard-active excludes GearPack (Active-Trip-only user request)');
     } else {
       t.assert(true, 'profiles query skipped (WidgetRegistry or profiles unavailable)');
     }

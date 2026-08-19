@@ -29,16 +29,19 @@
       { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', galleryFeatured: true, desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
       { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Essential gear checklist with check/uncheck tracking.' },
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Your personal gear catalog and pack weight tracker.' },
-      { id: 'slot-pack-weight', label: 'Pack Weight', icon: '⚖️', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearManager', tier: 'pro', desc: 'Quick pack weight total and carry/worn/consumable breakdown.' },
-      { id: 'slot-gearpack', label: 'Gear Pack', icon: '🎒', accent: '#06b6d4', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Weather-driven gear recommendations with MUST/AUTO badges.' },
+      // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
+      // ONLY — no dashboard slot, so no gallery entries here (the AT mounts
+      // them in slot-gearpack-at / at-insp-pack-weight via its own profiles,
+      // not the dashboard catalogue).
       { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'system', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
       { id: 'slot-skyline', label: 'Skyline & Sun Curve', icon: '🌄', accent: '#06b6d4', category: 'celestial', type: 'grid', pluginId: 'sky', tier: 'pro', desc: 'Sunrise/sunset timeline and golden-hour windows for your location.' },
-      // User request: insights belong to the BASE plugin (always on) —
-      // pluginId 'system', not the toggleable 'insights' extension card.
-      { id: 'slot-insights', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
+      // User request: Trip Insights & Warnings is an Active-Trip widget
+      // ONLY — no dashboard slot, so no gallery entry here (the AT mounts
+      // it in slot-insights-at via its own profiles, not the dashboard
+      // catalogue).
       // User request: Trip Score is an Active-Trip widget, not a dashboard
       // one — no dashboard slot, so no gallery entry here (AT uses
       // slot-score-at via the AT profile, not the dashboard catalogue).

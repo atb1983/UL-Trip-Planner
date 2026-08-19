@@ -18,7 +18,13 @@
 
   // ── Self-contained widget CSS ─────────────────────────────────────
   var INSP_CSS = ''
-    + '.insp-widget{background:linear-gradient(135deg,rgba(167,139,250,0.1) 0%,rgba(6,182,212,0.06) 50%,rgba(16,185,129,0.05) 100%),rgba(15,23,42,0.4);border-color:rgba(167,139,250,0.3);display:flex;flex-direction:column}'
+    // Card chrome — NORMALIZED (user request): the widget card rides the
+    // shared .widget / --widget-card-bg contract like every other widget
+    // (base 160deg gradient + the slot's data-widget-tint wash). The old
+    // bespoke 0.4-alpha base was far more transparent than every other card
+    // (0.72/0.82) and washed out over a light canvas. The purple border +
+    // flex column stay as Inspiration identity.
+    + '.insp-widget{border-color:rgba(167,139,250,0.3);display:flex;flex-direction:column}'
     + '.insp-widget .w-title{color:var(--palette-purple,#a78bfa)}'
     + '.insp-widget::before{display:none}'
     + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;animation:inspHeroEntrance 0.6s cubic-bezier(0.16,1,0.3,1);transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'

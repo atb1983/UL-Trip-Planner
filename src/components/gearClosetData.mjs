@@ -387,7 +387,7 @@ export function globalExportGearLibraryToCsv() {
         return;
       }
 
-      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags', 'Secondary Category', 'Secondary Subcategory'];
+      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags'];
       const csvRows = [headers.join(',')];
 
       items.forEach(item => {
@@ -406,9 +406,7 @@ export function globalExportGearLibraryToCsv() {
           item.bestForTemp || '',
           item.bestForActivity || '',
           item.markedAsWeightType !== undefined ? item.markedAsWeightType : '',
-          tagsStr,
-          item.secondaryCategory || '',
-          item.secondarySubcategory || ''
+          tagsStr
         ];
 
         const escapedValues = values.map(val => {

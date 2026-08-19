@@ -104,7 +104,27 @@ var HEADER_TEMPLATE = `
         ${TD_HERO_CHIPS_MARKUP}
       </div>
     </div>
-    ${TD_HERO_RING_MARKUP}
+    <!-- Day + Time badge (right of the trip preview/name) — pretty green→
+         cyan pill fed by tdRefreshHeroStart from state.startDate (same
+         surface the Active Trip hero reuses). Hidden until a start is set. -->
+    <div class="td-hero-end">
+      <div class="td-hero-start" id="td-hero-start" hidden>
+        <span class="td-hero-start-ico" aria-hidden="true">🚀</span>
+        <span class="td-hero-start-day" id="td-hero-start-day">—</span>
+        <span class="td-hero-start-sep" aria-hidden="true">·</span>
+        <span class="td-hero-start-time" id="td-hero-start-time">—</span>
+      </div>
+      <!-- Live now-clock (user request): right now's date + time INCLUDING
+           seconds, ticking every second via tdStartHeroNowClock. Always
+           visible — it's the current time, not the planned trip start. -->
+      <div class="td-hero-now" id="td-hero-now" aria-label="Current date and time">
+        <span class="td-hero-now-ico" aria-hidden="true">🕒</span>
+        <span class="td-hero-now-day" id="td-hero-now-day">—</span>
+        <span class="td-hero-now-sep" aria-hidden="true">·</span>
+        <span class="td-hero-now-time" id="td-hero-now-time">—:—:—</span>
+      </div>
+      ${TD_HERO_RING_MARKUP}
+    </div>
   </div>
 </section>
 `;
@@ -1038,30 +1058,15 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   var teamOn = tdIsPluginEnabled('adventureTeam');
   var mapOn = tdIsPluginEnabled('map');
   // NOTE: tdIsPluginEnabled is the storage-level check (mirrors how
-  // activities/adventureTeam/map gate here). The Pro-tier gate for a null
-  // plugin_discovery on a basic account is enforced upstream by
-  // globalIsPluginEnabled (catalog tier) + onboarding seeding — same as
-  // every other pro plugin in this function.
-  var discoveryOn = tdIsPluginEnabled('discovery');
+  // activities/adventureTeam/map gate here).
   var what = canvasEl.querySelector('#td-sec-what');
   var who = canvasEl.querySelector('#td-sec-who');
   if (what) what.style.display = activitiesOn ? '' : 'none';
   if (who) who.style.display = teamOn ? '' : 'none';
   // User request: Surprise Me + the recommended WHEN (start/duration)
-  // chips are Discovery-owned — they need the discovery engine for smart
-  // trip ideas. With the Discovery extension off, hide the whole Surprise
-  // Me preset and both 🪄 recommended chips (the plain NOW/TODAY/quick
-  // segments stay). display:none is safe + reversible on re-enable.
-  var surpriseBtn = canvasEl.querySelector('#td-presets [data-preset="ai"]');
-  if (surpriseBtn) surpriseBtn.style.display = discoveryOn ? '' : 'none';
-  // querySelectorAll guard: the view tests' canvas mock only implements
-  // querySelector, so a bare NodeList loop would throw in that sandbox.
-  if (typeof canvasEl.querySelectorAll === 'function') {
-    var recChips = canvasEl.querySelectorAll('.td-when-chip-rec');
-    for (var i = 0; i < recChips.length; i++) {
-      recChips[i].style.display = discoveryOn ? '' : 'none';
-    }
-  }
+  // chips are BASE-plugin features (always on) — they no longer depend on
+  // the Discovery extension, so they are never hidden here (previously
+  // gated on plugin_discovery).
   // User request: the Load-a-route feature is map-owned — a saved route
   // can only be created/edited on the In-App Map. When the map plugin is
   // off, hide the whole route bar (Load trigger + applied chip) AND the
@@ -2941,6 +2946,10 @@ function globalMountTripDesignerView(canvasEl, props) {
 
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
+
+  // Live now-clock (user request): right now's date + time incl. seconds,
+  // ticking every second while the designer is mounted (unmount clears it).
+  tdStartHeroNowClock(canvasEl);
   tdWireWhere(canvasEl);
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
@@ -3279,10 +3288,9 @@ function tdWireHeader(canvasEl) {
       if (banner && banner.classList && banner.classList.contains('collapsed')) return;
       var presetId = presets[i].getAttribute('data-preset');
       if (presetId === 'ai') {
-        // Surprise Me is Discovery-owned: guard the handler too (the chip
-        // is hidden via tdSyncPluginSections, but a stale DOM reference or
-        // programmatic click must not open the modal when Discovery is off).
-        if (!tdIsPluginEnabled('discovery')) return;
+        // Surprise Me is a BASE-plugin feature (always on, enabled by
+        // default) — the Discovery extension is no longer required, so no
+        // plugin guard here (previously gated on plugin_discovery).
         if (typeof window.__tdOpenSurpriseModal === 'function') {
           window.__tdOpenSurpriseModal();
         }
@@ -5200,18 +5208,38 @@ function tdRefreshRangePillLabel(canvasEl) {
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
     + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
-  // Duration + trip-type label ride on the pill so the whole plan reads at
-  // a glance (e.g. 'Aug 8, 12:01 → 08/08 18:01 · 6h · Quick Trip').
   var durStr = tdFormatDuration(days);
   var typeLabel = tdDurationLabel(days);
-  pillVal.textContent = tdFormatDate(start) + ' → ' + endStr
-    + (durStr ? ' · ' + durStr : '')
-    + (typeLabel ? ' · ' + typeLabel : '');
-  // Relative departure (TODO: "also add if departure is now, or in 3 hours")
-  // — compact 'now' / 'in 3h' / 'tomorrow' suffix so the plan reads at a
-  // glance without a second row.
   var rel = tdRelativeStartCompact(start);
-  if (rel) pillVal.textContent += ' · ' + rel;
+  // Structured label (user request): the pill reads as color-coded segments
+  // — a 📅 start block (bright day + accent time), a 🏁 end block (same
+  // split), then tinted ⏱ duration / type / ⏳ relative departure chips —
+  // instead of one flat gray string, so the plan scans at a glance.
+  var startStr = tdFormatDate(start); // 'Aug 14, 06:00'
+  var startParts = startStr.split(', ');
+  var startDay = startParts[0];
+  var startTime = startParts.length > 1 ? startParts[1] : '';
+  var endParts = endStr.split(' ');
+  var endDay = endParts[0];
+  var endTime = endParts.length > 1 ? endParts[1] : '';
+  // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
+  // / 🏔️ multi-day / 🧭 extended).
+  var typeIco = days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
+  pillVal.innerHTML =
+    '<span class="td-rng-start">'
+      + '<span class="td-rng-ico" aria-hidden="true">\u{1F4C5}</span>'
+      + '<span class="td-rng-day">' + tdEscapeHtml(startDay) + '</span>'
+      + (startTime ? '<span class="td-rng-time">' + tdEscapeHtml(startTime) + '</span>' : '')
+    + '</span>'
+    + '<span class="td-rng-arrow" aria-hidden="true">\u2192</span>'
+    + '<span class="td-rng-end">'
+      + '<span class="td-rng-ico" aria-hidden="true">\u{1F3C1}</span>'
+      + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
+      + (endTime ? '<span class="td-rng-time">' + tdEscapeHtml(endTime) + '</span>' : '')
+    + '</span>'
+    + (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : '')
+    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel) + '</span>' : '')
+    + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '');
 }
 
 function tdRelativeStart(startDate) {
@@ -6037,6 +6065,18 @@ function tdFormatLocation(value, fallback) {
     var lat = parseFloat(coordMatch[1]);
     var lon = parseFloat(coordMatch[2]);
     if (!isNaN(lat) && !isNaN(lon)) {
+      // User request: when the coordinates ARE the user's stored home
+      // location ("my location"), say so instead of printing raw coords
+      // (e.g. the Where peek / AT hero show "My location" for the home
+      // base, not "38.98, -3.93"). Match within ~half a hundredth of a
+      // degree (the 2-decimal display precision) so a picker-verified home
+      // (38.9839, -3.9306) still matches a raw "38.9840, -3.9306" trip
+      // origin. Never a foreign place name — only the home base.
+      var home = tdResolveHomeLocation();
+      if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
+          && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
+        return tdResolveBadgeText('designer.where.myLocation', 'My location');
+      }
       return lat.toFixed(2) + ', ' + lon.toFixed(2);
     }
   }
@@ -6333,6 +6373,115 @@ function tdRefreshHeroChips(canvasEl, state) {
   container.style.display = 'none';
 }
 
+// ── Hero Day + Time badge (right of the trip preview/name) ─────────────
+// Pretty green→cyan pill showing the trip start (day + time) from the
+// When section. Uses the shared TripSummaryChips.formatStartBadge
+// formatter (the SAME surface the Active Trip hero shows) with a local
+// fallback for sandbox/broken-include edges (views keep their legacy
+// equivalents — TripSummaryChips duplication note). Returns { day, time }
+// or null; day reads Today/Tomorrow when adjacent, else "Sat, Aug 14";
+// time is a friendly 12-hour clock.
+function tdHeroStartParts(iso) {
+  if (!iso) return null;
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    var now = new Date();
+    var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var diffDays = Math.round((dStart - dayStart) / 86400000);
+    var day;
+    if (diffDays === 0) day = 'Today';
+    else if (diffDays === 1) day = 'Tomorrow';
+    else {
+      var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+    }
+    var h = d.getHours();
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12 || 12;
+    var mins = String(d.getMinutes()).padStart(2, '0');
+    return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+  } catch (_) { return null; }
+}
+function tdRefreshHeroStart(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var badge = canvasEl.querySelector('#td-hero-start');
+  var dayEl = canvasEl.querySelector('#td-hero-start-day');
+  var timeEl = canvasEl.querySelector('#td-hero-start-time');
+  if (!badge || !dayEl || !timeEl) return;
+  var parts = (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function')
+    ? window.TripSummaryChips.formatStartBadge(state.startDate)
+    : tdHeroStartParts(state.startDate);
+  if (parts) {
+    dayEl.textContent = parts.day;
+    timeEl.textContent = parts.time;
+    badge.hidden = false;
+  } else {
+    badge.hidden = true;
+  }
+}
+
+// ── Live now-clock (right of the trip preview/name) ───────────────────
+// User request: the hero shows right now's date + time INCLUDING seconds,
+// ticking every second (tdStartHeroNowClock). Day = weekday + short date;
+// time = friendly 12-hour clock with seconds. Always visible — it's the
+// current time, independent of the trip's planned start.
+function tdHeroNowParts(d) {
+  try {
+    if (!d || isNaN(d.getTime())) return null;
+    var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+    var h = d.getHours();
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12 || 12;
+    var time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
+    return { day: day, time: time };
+  } catch (_) { return null; }
+}
+function tdRefreshHeroNow(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var dayEl = canvasEl.querySelector('#td-hero-now-day');
+  var timeEl = canvasEl.querySelector('#td-hero-now-time');
+  if (!dayEl || !timeEl) return;
+  var parts = tdHeroNowParts(new Date());
+  if (!parts) return;
+  dayEl.textContent = parts.day;
+  timeEl.textContent = parts.time;
+}
+// Starts the per-second tick for the live now-clock. Idempotent (clears any
+// previous interval on this canvas). The tick guard mirrors the Active Trip
+// hero-timer pattern: it self-clears as soon as the canvas leaves
+// #shell-canvas (or a sandbox document can't confirm containment), so a
+// torn-down view never leaks a ticking clock. Unmount clears it explicitly.
+function tdStartHeroNowClock(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  if (typeof setInterval !== 'function' || typeof document === 'undefined') {
+    tdRefreshHeroNow(canvasEl);
+    return;
+  }
+  tdRefreshHeroNow(canvasEl);
+  if (canvasEl._tdNowInterval) {
+    try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
+    canvasEl._tdNowInterval = null;
+  }
+  canvasEl._tdNowInterval = setInterval(function () {
+    try {
+      var c = document.getElementById('shell-canvas');
+      if (c && typeof c.contains === 'function' && c.contains(canvasEl)) tdRefreshHeroNow(canvasEl);
+      else {
+        try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
+        canvasEl._tdNowInterval = null;
+      }
+    } catch (_) {
+      try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
+      canvasEl._tdNowInterval = null;
+    }
+  }, 1000);
+}
+
 // ── Recent-change amber flash (diff-driven) ────────────────────────────
 // A short-lived amber glow on the elements that reflect a field the user
 // just edited (user request): the Trip Summary row, the matching
@@ -6510,6 +6659,19 @@ var tdAutoTripName = '';
 // suggested chip / Surprise Me).
 var tdAutoNameDisabled = false;
 
+// User-chosen signals that make an auto-generated name meaningful: a real
+// activity, a named destination, or a non-seed duration. The mount's
+// auto-seeds (blank activity, home-location origin, 0.1d duration) only
+// produce placeholder names ('Outing', 'Outing in Madrid') that must NOT
+// drive the header title or a fresh trip.
+function tdAutoNameHasSignals(state) {
+  if (!state) return false;
+  if (state.activity) return true;
+  var dest = state.destinationName || state.destination || '';
+  if (dest && !tdLooksLikeCoords(dest)) return true;
+  return (typeof state.durationDays === 'number' && state.durationDays !== 0.1);
+}
+
 function tdAutoGenerateTripName(canvasEl, state) {
   if (!canvasEl || !state) return;
   // Reset = blank slate: do NOT re-fill a generated name right after Reset.
@@ -6518,12 +6680,21 @@ function tdAutoGenerateTripName(canvasEl, state) {
   if (tdAutoNameDisabled) return;
   var nameInput = canvasEl.querySelector('#td-trip-name');
   if (!nameInput) return;
-  // Never override a user-typed name.
-  if (nameInput.value.trim().length > 0) return;
+  // Never override a user-typed name — but DO keep regenerating while the
+  // field still holds the previous AUTO-generated name (e.g. the mount's
+  // 'Outing'), so the official name grows as activity, destination and
+  // duration get filled in (user request: improve the autofill).
+  var currentVal = nameInput.value.trim();
+  if (currentVal.length > 0 && currentVal !== tdAutoTripName) return;
+  // Blank-slate re-entry (Reset / leaving the designer): the stale DOM may
+  // still hold the previous auto-name while the form is blank — never
+  // regenerate a placeholder onto a fresh trip. (On a true first mount
+  // BOTH are empty, so generation still runs.)
+  if (currentVal.length > 0 && currentVal === tdAutoTripName && !tdAutoNameHasSignals(state)) return;
 
   var parts = [];
 
-  // Activity-based naming
+  // ── Activity label ──
   var activityLabels = {
     walk:  { adj: 'Leisurely', name: 'Walk' },
     hike:  { adj: 'Scenic',    name: 'Hike' },
@@ -6532,36 +6703,37 @@ function tdAutoGenerateTripName(canvasEl, state) {
   };
   var act = state.activity;
   var actInfo = act ? activityLabels[act] : null;
-  // For custom activities, use intensity to build a label
-  if (!actInfo && act === 'custom' && typeof tdIntensityFor === 'function') {
-    var customIntensity = tdIntensityFor(state);
-    var intensityAdj = { low: 'Casual', mod: 'Adventure', high: 'Intensive' };
-    actInfo = { adj: intensityAdj[customIntensity] || 'Custom', name: 'Activity' };
-  }   // Location — prefer the human-readable name from reverse geocoding,
-   // fall back to origin/destination raw value, but filter out coordinate-looking
-   // strings and generic placeholders.
-   var loc = '';
-   var originName = state.originName || '';
-   var destName = state.destinationName || '';
-   var originRaw = state.origin || '';
-   var destRaw = state.destination || '';
+  // Custom activity: use the user's own custom-activity name when set;
+  // otherwise fall back to the intensity adjective.
+  if (!actInfo && act === 'custom') {
+    var customActivityName = String(state.customActivityName || '').trim();
+    if (customActivityName && !tdLooksLikeCoords(customActivityName)) {
+      actInfo = { adj: '', name: customActivityName };
+    } else if (typeof tdIntensityFor === 'function') {
+      var customIntensity = tdIntensityFor(state);
+      var intensityAdj = { low: 'Casual', mod: 'Adventure', high: 'Intensive' };
+      actInfo = { adj: intensityAdj[customIntensity] || 'Custom', name: 'Activity' };
+    }
+  }
+  var actName = actInfo ? (actInfo.adj + ' ' + actInfo.name).trim() : '';
 
-   // Best effort: use the first named location available.
-   if (originName && !tdLooksLikeCoords(originName)) {
-     loc = originName;
-   } else if (destName && !tdLooksLikeCoords(destName)) {
-     loc = destName;
-   } else if (originRaw && !tdLooksLikeCoords(originRaw) && originRaw !== 'My Location' && originRaw !== 'Current Location') {
-     loc = originRaw;
-   } else if (destRaw && !tdLooksLikeCoords(destRaw) && destRaw !== 'My Location' && destRaw !== 'Current Location') {
-     loc = destRaw;
-   }
-   // Extract first segment before comma/colon/dash for a clean short name.
-   var locShort = loc ? loc.split(/[,:;\-–—]/)[0].trim() : '';
-   // If locShort still looks like a number (raw lat/lon), discard it.
-   if (locShort && /^-?\d+\.?\d*$/.test(locShort)) locShort = '';
+  // ── Location — destination FIRST (the trip goes TO somewhere; the
+  // origin is usually the user's own home / 'My Location'). Named
+  // reverse-geocoded values win; raw coords and generic placeholders are
+  // filtered out; only the first segment (before comma/colon/dash) is kept
+  // for a clean short name.
+  function _tripNameLocation(nameVal, rawVal) {
+    var loc = '';
+    if (nameVal && !tdLooksLikeCoords(nameVal)) loc = nameVal;
+    else if (rawVal && !tdLooksLikeCoords(rawVal) && rawVal !== 'My Location' && rawVal !== 'Current Location') loc = rawVal;
+    var short = loc ? String(loc).split(/[,:;\-–—]/)[0].trim() : '';
+    if (short && /^-?\d+\.?\d*$/.test(short)) short = '';
+    return short;
+  }
+  var destShort = _tripNameLocation(state.destinationName, state.destination);
+  var originShort = _tripNameLocation(state.originName, state.origin);
 
-  // Duration label
+  // ── Duration label ──
   var durLabel = '';
   if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
     if (state.durationDays < 1) {
@@ -6573,28 +6745,39 @@ function tdAutoGenerateTripName(canvasEl, state) {
     } else {
       durLabel = 'Expedition';
     }
-  }   // Build name from available signals — prefer natural language patterns.
-   // Priority: "{adj} {activity} in {location}" > "{duration} in {location}" >
-   //            "{adj} {activity} {duration}" > "{adj} {activity}" > fallbacks
-   if (locShort && actInfo) {
-     // "Scenic Hike in Yosemite" or "Casual Activity in Ciudad Real"
-     var actName = (actInfo.adj + ' ' + actInfo.name).trim();
-     parts.push(actName, 'in', locShort);
-   } else if (locShort && durLabel) {
-     // "Weekend in Yosemite"
-     parts.push(durLabel, 'in', locShort);
-   } else if (actInfo && durLabel) {
-     // "Hike Day Trip"
-     parts.push(actInfo.name, durLabel);
-   } else if (actInfo) {
-     parts.push(actInfo.adj, actInfo.name);
-   } else if (locShort) {
-     parts.push(locShort, 'Adventure');
-   } else if (durLabel) {
-     parts.push(durLabel);
-   } else {
-     parts.push('My', 'Adventure');
-   }
+  }
+
+  // ── Build the official trip name — most descriptive pattern first ──
+  if (actName && destShort) {
+    // "Scenic Hike to Summit Ridge"
+    parts.push(actName, 'to', destShort);
+  } else if (actName && originShort) {
+    // "Scenic Hike in Yosemite"
+    parts.push(actName, 'in', originShort);
+  } else if (durLabel && destShort) {
+    // "Weekend in Summit Ridge"
+    parts.push(durLabel, 'in', destShort);
+  } else if (durLabel && originShort) {
+    // "Weekend in Yosemite"
+    parts.push(durLabel, 'in', originShort);
+  } else if (actName && durLabel) {
+    // "Scenic Hike Day Trip"
+    parts.push(actName, durLabel);
+  } else if (actName) {
+    // "Scenic Hike"
+    parts.push(actName);
+  } else if (destShort) {
+    // "Summit Ridge Adventure"
+    parts.push(destShort, 'Adventure');
+  } else if (originShort) {
+    // "Yosemite Adventure"
+    parts.push(originShort, 'Adventure');
+  } else if (durLabel) {
+    // "Day Trip"
+    parts.push(durLabel);
+  } else {
+    parts.push('My', 'Adventure');
+  }
 
   var generatedName = parts.join(' ');
   // Cap at 60 chars (matches maxlength on the input)
@@ -6605,6 +6788,39 @@ function tdAutoGenerateTripName(canvasEl, state) {
   nameInput.value = generatedName;
   state.tripName = generatedName;
   tdAutoTripName = generatedName;
+}
+
+// The designer header title (#td-title) shows the trip's OFFICIAL name
+// once one exists (auto-generated from the filled fields or typed) — the
+// same name the Details field holds and the Active Trip hero displays at
+// at-trip-title (user request). Empty/generic placeholders restore the
+// default "YOUR NEXT ADVENTURE" heading.
+function tdRefreshDesignerTitle(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var titleEl = canvasEl.querySelector('#td-title');
+  if (!titleEl) return;
+  var name = String(state.tripName || '').trim();
+  // 'Outing' (the duration-only mount seed) and 'My Adventure' (the
+  // empty-form fallback) are placeholders, not names — keep the default
+  // heading for those. An auto-generated name only drives the title when
+  // it is based on real user signals (activity / destination / duration);
+  // the home-origin-only placeholder ('Outing in Madrid') stays hidden so
+  // a fresh Spanish mount never leaks English text into the header.
+  var official = (name && name !== 'Outing' && name !== 'My Adventure'
+    && (name !== tdAutoTripName || tdAutoNameHasSignals(state))) ? name : '';
+  if (official) {
+    if (titleEl.textContent !== official) {
+      titleEl.textContent = official;
+      // Drop data-i18n so a translation pass can never clobber the name.
+      titleEl.removeAttribute('data-i18n');
+    }
+  } else if (titleEl.getAttribute && titleEl.getAttribute('data-i18n') === null) {
+    // The title was swapped to a name before and the name is gone →
+    // restore the default heading. Only fires when WE removed data-i18n
+    // (a fresh mount keeps the locale-correct translated heading).
+    titleEl.textContent = tdResolveBadgeText('designer.header.title', 'YOUR NEXT ADVENTURE');
+    titleEl.setAttribute('data-i18n', 'designer.header.title');
+  }
 }
 
 function tdRefreshCompletion(canvasEl, state) {
@@ -6766,6 +6982,8 @@ function tdRefreshCompletion(canvasEl, state) {
 
   // ── Hero context chips ─────────────────────────────────────────
   tdRefreshHeroChips(canvasEl, state);
+  // ── Hero Day + Time badge (right of the trip preview/name) ───────
+  tdRefreshHeroStart(canvasEl, state);
   // Counter pill — keeps the leading "X/Y" prefix so the legacy test
   // assert (TripDesignerView.tests.js Group 5 ~line 411) still passes
   // regardless of the suffix length.
@@ -6848,6 +7066,10 @@ function tdRefreshCompletion(canvasEl, state) {
   }
   // Auto-generate trip name when empty (activity, duration, location)
   tdAutoGenerateTripName(canvasEl, state);
+  // Designer header title mirrors the official trip name (user request):
+  // once a name exists (auto or typed) #td-title shows it; empty/generic
+  // placeholders keep the default heading.
+  tdRefreshDesignerTitle(canvasEl, state);
 }
 
 // Best-effort i18n lookup for JS-driven badge text (not data-i18n, set at runtime).
@@ -9240,6 +9462,12 @@ function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
+  // Stop the live now-clock tick — a stale interval must never fire against
+  // a torn-down view (or a later, different view on the same canvas).
+  if (canvasEl._tdNowInterval) {
+    try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
+    canvasEl._tdNowInterval = null;
+  }
   // Release the canonical location picker instance (rescues the shared map
   // modal) if the drawer is open when the view unmounts.
   if (_tdPickerApi && typeof _tdPickerApi.destroy === 'function') {

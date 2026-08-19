@@ -1,0 +1,368 @@
+/**
+ * HydrationScenario.mjs — single source of truth for hydration & nutrition
+ * scenario math and the derived pack rows it feeds.
+ * =============================================================================
+ * Extracted from HydrationTrackerFullWidget.mjs so every consumer shares ONE
+ * calculation: the Hydration & Nutrition planner (full + compact), the Gear
+ * Pack companion card, and the Gear Pack checklist's derived Water Carry /
+ * Food Rations / Electrolyte Tabs rows all call this module.
+ *
+ * This module is a real ESM module mirrored to /js/services/HydrationScenario.mjs
+ * (the services glob in vite.config.mjs). It attaches NO window globals;
+ * consumers import the named exports (AGENTS.md §8). The nutrition rate
+ * configuration is read from the same window.NUTRITION_CONFIG global the
+ * planner used, so fixtures and behavior are unchanged.
+ */
+
+'use strict';
+
+var DEFAULTS = {
+  duration: 4,
+  activity: 'hike',
+  intensity: 'moderate',
+  temperature: 'mild',
+  userWeight: 68
+};
+
+var ACTIVITIES = {
+  walk:  { label: 'Walk', icon: '🚶', profile: 'low' },
+  hike:  { label: 'Hike', icon: '🥾', profile: 'standard' },
+  run:   { label: 'Run', icon: '🏃', profile: 'aerobic' },
+  cycle: { label: 'Cycle', icon: '🚵', profile: 'aerobic' }
+};
+
+var INTENSITIES = {
+  easy:     { label: 'Easy', icon: '🌿', multiplier: 0.78 },
+  moderate: { label: 'Moderate', icon: '⚡', multiplier: 1 },
+  hard:     { label: 'Hard', icon: '🔥', multiplier: 1.2 }
+};
+
+var TEMPERATURES = {
+  cool: { label: 'Cool · 12°C', tempC: 12, icon: '❄️' },
+  mild: { label: 'Mild · 22°C', tempC: 22, icon: '🌤️' },
+  warm: { label: 'Warm · 30°C', tempC: 30, icon: '☀️' },
+  hot:  { label: 'Hot · 35°C', tempC: 35, icon: '🔥' }
+};
+
+function toNumber(value, fallback) {
+  var n = Number(value);
+  return isFinite(n) && !isNaN(n) ? n : (fallback || 0);
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function _nutritionConfig() {
+  return (typeof window !== 'undefined' && window.NUTRITION_CONFIG) || null;
+}
+
+function _environmentMultiplier(tempC, config) {
+  var tiers = config && config.environment && config.environment.tiers;
+  if (!Array.isArray(tiers)) return 1;
+  for (var i = 0; i < tiers.length; i++) {
+    var tier = tiers[i];
+    if ((tier.exclusive && tempC > tier.tempC) || (!tier.exclusive && tempC >= tier.tempC)) return Number(tier.envMult) || 1;
+  }
+  return 1;
+}
+
+/**
+ * Normalize a raw draft/scenario object to a fully-typed scenario. Every
+ * field is bounded and falls back to DEFAULTS — never throws on partial
+ * or malformed input (persisted drafts can be hand-edited).
+ */
+function normalizeScenario(draft) {
+  draft = draft || {};
+  return {
+    duration: clamp(Math.round(toNumber(draft.duration, DEFAULTS.duration)), 1, 12),
+    activity: ACTIVITIES[draft.activity] ? draft.activity : DEFAULTS.activity,
+    intensity: INTENSITIES[draft.intensity] ? draft.intensity : DEFAULTS.intensity,
+    temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
+    userWeight: clamp(toNumber(draft.userWeight, DEFAULTS.userWeight), 35, 200),
+    participants: Array.isArray(draft.participants) ? draft.participants : []
+  };
+}
+
+/**
+ * Calculate a realistic outing, not a 24-hour hiking day.
+ * Rates are ml/kg/hour and kcal/kg/hour. The output is deliberately bounded
+ * at 12 hours and flags unusually high per-hour water requests instead of
+ * presenting them as a normal daily target. Output shape is identical to the
+ * historical HydrationTrackerFullWidget.calculateScenario (the planner, the
+ * pack rows, and the AT companion all consume this one implementation).
+ */
+function calculateScenario(input) {
+  var scenario = normalizeScenario(input);
+  var activity = ACTIVITIES[scenario.activity];
+  var intensity = INTENSITIES[scenario.intensity];
+  var temperature = TEMPERATURES[scenario.temperature];
+  var config = _nutritionConfig();
+  var rates = config && config.intensity && config.intensity.rates && config.intensity.rates[activity.profile];
+  var human = config && config.human || {};
+  var dog = config && config.dog || {};
+  var durationConfig = config && config.duration || {
+    quickWindowMaxHrs: 6,
+    quickWindowActiveOffsetHrs: 1,
+    dayWindowActiveMaxHrs: 10
+  };
+  var consumables = config && config.consumables || {};
+  if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, warning: 'Nutrition configuration is unavailable.' };
+  var temperatureMultiplier = _environmentMultiplier(temperature.tempC, config);
+  var activeHours;
+  var restHours;
+  if (scenario.duration <= durationConfig.quickWindowMaxHrs) {
+    activeHours = Math.max(1, scenario.duration - durationConfig.quickWindowActiveOffsetHrs);
+    restHours = 0;
+  } else {
+    activeHours = Math.min(scenario.duration, durationConfig.dayWindowActiveMaxHrs);
+    restHours = Math.max(0, scenario.duration - activeHours);
+  }
+  var people = [{ id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍' }];
+  var pets = [];
+  (scenario.participants || []).forEach(function (member) {
+    if (!member || !member.selected) return;
+    var clean = {
+      id: String(member.id || member.name || 'member'),
+      name: String(member.name || 'Crew member'),
+      type: member.type === 'pet' ? 'pet' : 'person',
+      weight: clamp(toNumber(member.weight, member.type === 'pet' ? 25 : 68), 1, 300),
+      icon: member.icon || (member.type === 'pet' ? '🐾' : '🧍')
+    };
+    if (clean.type === 'pet') pets.push(clean); else people.push(clean);
+  });
+
+  var humanWater = 0;
+  var humanCalories = 0;
+  people.forEach(function (member) {
+    humanWater += ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    humanCalories += (rates.hCR * intensity.multiplier * member.weight * activeHours) + (human.restCal * member.weight * restHours);
+  });
+  var petWater = 0;
+  var petCalories = 0;
+  pets.forEach(function (member) {
+    petWater += ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    petCalories += (rates.dCR * intensity.multiplier * member.weight * activeHours) + (dog.restCal * member.weight * restHours);
+  });
+
+  humanWater = Math.round(humanWater * 10) / 10;
+  petWater = Math.round(petWater * 10) / 10;
+  humanCalories = Math.round(humanCalories / 50) * 50;
+  petCalories = Math.round(petCalories / 25) * 25;
+  var totalWater = Math.round((humanWater + petWater) * 10) / 10;
+  var totalCalories = humanCalories + petCalories;
+  var waterRate = totalWater / scenario.duration;
+  var electrolyteConfig = config.electrolyte || {};
+  var tabsPerLiter = temperatureMultiplier >= electrolyteConfig.intenseHeatEnvMult ? electrolyteConfig.intenseHeatTabsPerL : electrolyteConfig.normalTabsPerL;
+  var electrolytes = Math.ceil(humanWater * tabsPerLiter);
+  var foodKg = Math.round((totalCalories / (Number(consumables.kcalPerKg) || 4000)) * 100) / 100;
+  var protein = Math.round(((humanCalories * 0.15) / 4) / 5) * 5;
+  var perPersonWaterRate = humanWater / people.length / scenario.duration;
+  var warning = perPersonWaterRate > 1 ? 'This scenario is demanding: spread fluids steadily and follow local heat, altitude, and medical guidance.' : '';
+
+  return {
+    scenario: scenario,
+    activity: activity,
+    intensity: intensity,
+    temperature: temperature,
+    people: people,
+    pets: pets,
+    humanWater: humanWater,
+    petWater: petWater,
+    totalWater: totalWater,
+    humanCalories: humanCalories,
+    petCalories: petCalories,
+    totalCalories: totalCalories,
+    waterRate: Math.round(waterRate * 100) / 100,
+    perPersonWaterRate: Math.round(perPersonWaterRate * 100) / 100,
+    electrolytes: electrolytes,
+    foodKg: foodKg,
+    protein: protein,
+    warning: warning
+  };
+}
+
+/**
+ * Resolve the real temperature (°C) a trip draft carries: explicit
+ * tempC/temperature fields first, then the live weather service at the
+ * draft's origin, then the last API result. Returns null when no source is
+ * available (falls back to the mild default). Mirrors the compact widget's
+ * weather resolution so both planner surfaces agree.
+ */
+function _resolveTripTempC(draft) {
+  draft = draft || {};
+  if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
+  if (typeof draft.temperature === 'number' && !isNaN(draft.temperature)) return draft.temperature;
+  if (typeof draft.temperature === 'string') {
+    var tempMap = { cool: 12, mild: 22, warm: 30, hot: 35 };
+    var lower = draft.temperature.toLowerCase();
+    if (typeof tempMap[lower] === 'number') return tempMap[lower];
+    var num = parseFloat(draft.temperature);
+    if (!isNaN(num)) return num;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var origin = draft.origin || '';
+      var fcSource = draft.forecastSource || 'live';
+      var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      if (wData && wData.current && typeof wData.current.temp === 'number') return wData.current.temp;
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.weather) {
+      var lw = window.lastApiResult.weather;
+      if (typeof lw.temp === 'number') return lw.temp;
+      if (typeof lw.temperature === 'number') return lw.temperature;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * Map a real temperature (°C) to the nearest scenario band. Band midpoints
+ * between the TEMPERATURES entries (12/22/30/35°C) pick the closest tier.
+ */
+function _tempCToBand(tempC) {
+  if (tempC >= 32.5) return 'hot';
+  if (tempC >= 26) return 'warm';
+  if (tempC >= 17) return 'mild';
+  return 'cool';
+}
+
+/**
+ * Read the user's profile body weight (td_user_profile.weight, kg — the
+ * canonical weight picker in the Profile panel) or null when unset.
+ */
+function _profileUserWeight() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (!raw) return null;
+    var profile = JSON.parse(raw);
+    var w = profile && profile.weight;
+    if (w === undefined || w === null || w === '') return null;
+    var n = toNumber(w, 0);
+    return n > 0 ? clamp(n, 35, 200) : null;
+  } catch (_) { /* malformed profile — fall through */ }
+  return null;
+}
+
+/**
+ * Map a REAL trip designer draft onto the scenario vocabulary so the Active
+ * Trip planner shows the trip's actual data instead of the interactive
+ * sandbox defaults. The designer draft stores durationDays (days), intensity
+ * as low/mod/high, no temperature (real weather comes from the weather
+ * service) and no user weight (comes from the profile). An explicit
+ * draft.duration (hours) is honored when present (older drafts / tests).
+ * Returns a fully bounded scenario — never throws on partial drafts.
+ */
+function tripDraftScenario(draft) {
+  draft = draft || {};
+  var durationHrs = null;
+  if (draft.duration !== undefined && draft.duration !== null && draft.duration !== '') {
+    var explicit = toNumber(draft.duration, 0);
+    if (explicit > 0) durationHrs = explicit;
+  }
+  if (durationHrs === null) {
+    // Sub-day trips (designer 0.1 = "Quick 2-3h") floor at a 3h outing;
+    // multi-day trips estimate a full active day, capped by the model.
+    // No durationDays at all → keep the default scenario duration.
+    if (draft.durationDays === undefined || draft.durationDays === null || draft.durationDays === '') {
+      durationHrs = DEFAULTS.duration;
+    } else {
+      var days = toNumber(draft.durationDays, DEFAULTS.duration / 8);
+      durationHrs = days < 1 ? 3 : clamp(Math.round(days * 8), 1, 12);
+    }
+  }
+  var activityRaw = String(draft.activity || '').toLowerCase();
+  var activity = ACTIVITIES[activityRaw] ? activityRaw : DEFAULTS.activity;
+  var intensityRaw = String(draft.intensity || '').toLowerCase();
+  var intensity = INTENSITIES[intensityRaw] ? intensityRaw
+    : intensityRaw === 'low' ? 'easy'
+      : intensityRaw === 'mod' ? 'moderate'
+        : intensityRaw === 'high' ? 'hard' : DEFAULTS.intensity;
+  var tempC = _resolveTripTempC(draft);
+  var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
+  var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);
+  return normalizeScenario({
+    duration: durationHrs,
+    activity: activity,
+    intensity: intensity,
+    temperature: temperature,
+    userWeight: userWeight,
+    participants: draft.participants
+  });
+}
+
+/**
+ * Read the trip designer draft (the same td_shell_designer_draft key the
+ * planner and the Gear Pack use) and map it to a real-data scenario via
+ * tripDraftScenario. Returns the DEFAULTS scenario when no usable draft
+ * exists, so consumers always get a bounded scenario.
+ */
+function readTripDraftScenario() {
+  var draft = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') draft = parsed;
+      }
+    }
+  } catch (_) { /* malformed JSON — fall back to defaults */ }
+  return tripDraftScenario(draft);
+}
+
+/**
+ * Derive the Gear Pack's AUTO consumable rows from a scenario result —
+ * Water Carry, Food Rations and Electrolyte Tabs — as plain pack items the
+ * checklist renders like any other consumable row. `t(key, fallback)` is an
+ * optional i18n lookup; when omitted the English fallbacks are used. The
+ * returned rows carry `_derivedHydration: true` so the pack can mark them
+ * AUTO and keep them out of persisted checklist storage.
+ */
+function deriveHydrationRows(result, t) {
+  t = t || function (key, fallback) { return fallback; };
+  if (!result) return [];
+  var rows = [];
+  if (result.totalWater > 0) {
+    rows.push({
+      name: t('widget.gearPack.waterCarry', 'Water Carry') + ' ' + result.totalWater.toFixed(1) + 'L',
+      item: t('widget.gearPack.waterCarry', 'Water Carry'),
+      weight: Math.round(result.totalWater * 1000),
+      category: 'Cook & Hydration',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'water',
+      _badge: 'auto'
+    });
+  }
+  if (result.foodKg > 0) {
+    rows.push({
+      name: t('widget.gearPack.foodRations', 'Food Rations') + ' ' + result.foodKg.toFixed(2) + 'kg',
+      item: t('widget.gearPack.foodRations', 'Food Rations'),
+      weight: Math.round(result.foodKg * 1000),
+      category: 'Cook & Hydration',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'food',
+      _badge: 'auto'
+    });
+  }
+  if ((result.electrolytes || 0) > 0) {
+    rows.push({
+      name: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x' + result.electrolytes,
+      item: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+      weight: Math.round(result.electrolytes * 5),
+      category: 'Cook & Hydration',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'electrolytes',
+      _badge: 'auto'
+    });
+  }
+  return rows;
+}
+
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, deriveHydrationRows };

@@ -24,6 +24,15 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// i18n (established in-shell pattern — window._sharedPanel.t wraps
+// window.globalT against TD_ATTR_BRIDGE_DICT; falls back to the English
+// fallback string when the helper isn't wired).
+var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+function _t(key, fallback) {
+  if (typeof _S.t === 'function') return _S.t(key, fallback || key);
+  return fallback || key;
+}
+
 function _getDraft() {
   try {
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
@@ -256,6 +265,77 @@ function _fmtWt(g) {
   return Math.round(g) + ' g';
 }
 
+// ── Trip-status helpers (user request: the widget shows real trip summary
+// info before launch and while live) ───────────────────────────────────
+
+// Human-friendly duration: "2d 4h 12m" / "4h 12m" / "12m".
+function _fmtCountdown(secs) {
+  if (!secs || isNaN(secs) || secs < 0) return '';
+  secs = Math.round(secs);
+  var d = Math.floor(secs / 86400);
+  var h = Math.floor((secs % 86400) / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+
+// Seconds elapsed since the trip deployed (mirrors atElapsedSinceDeploy /
+// TimerWidget: window mirror OR localStorage, epoch ms or date string).
+function _getElapsedSecs() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var raw = (typeof window.mission_deployed_at !== 'undefined' && window.mission_deployed_at) ||
+      (window.localStorage && window.localStorage.getItem('mission_deployed_at')) ||
+      (window.lastApiResult && window.lastApiResult.deployedAt);
+    if (!raw) return null;
+    var deployed = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+    if (isNaN(deployed.getTime())) return null;
+    return Math.max(0, Math.floor((Date.now() - deployed.getTime()) / 1000));
+  } catch (_) { return null; }
+}
+
+// Seconds until the draft's startDate (null when unset or already past).
+function _getStartsInSecs(draft) {
+  try {
+    if (!draft || !draft.startDate) return null;
+    var startMs = new Date(draft.startDate).getTime();
+    if (isNaN(startMs)) return null;
+    return Math.max(0, Math.floor((startMs - Date.now()) / 1000));
+  } catch (_) { return null; }
+}
+
+// Real hydration summary — single source of truth: the HydrationScenario
+// module's tripDraftScenario + calculateScenario, exposed on the existing
+// window.HydrationScenarioCalculator bridge (set by the HydrationTrackerFull
+// widget). Returns null when the planner hasn't loaded yet, so the widget
+// degrades gracefully instead of duplicating the scenario math.
+function _getHydrationSummary(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
+    var trip = (typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function')
+      ? window.HydrationScenarioCalculator.tripDraftScenario(draft || {})
+      : null;
+    if (!trip) return null;
+    var r = window.HydrationScenarioCalculator.calculate(trip);
+    if (!r || typeof r.totalWater !== 'number') return null;
+    return {
+      water: r.totalWater,
+      pace: r.perPersonWaterRate,
+      kcal: r.totalCalories,
+      electrolytes: r.electrolytes,
+      foodKg: r.foodKg
+    };
+  } catch (_) { return null; }
+}
+
+// Activity display label for the itinerary chip (the draft stores the
+// activity key; the same four keys the HydrationScenario ACTIVITIES use).
+function _activityLabel(key) {
+  var labels = { walk: 'Walk', hike: 'Hike', run: 'Run', cycle: 'Cycle' };
+  return (key && labels[key]) ? labels[key] : (key ? String(key) : '');
+}
+
 // ── Inject CSS ─────────────────────────────────────────────────────────────
 
 var _cssInjected = false;
@@ -350,13 +430,42 @@ function _injectActiveTripStyles() {
     '.atf-footer { padding:14px 18px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
     '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; color:#fff; background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:1px solid #34d399; box-shadow:0 4px 20px rgba(16, 185, 129, 0.25); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); letter-spacing:0.01em; }' +
     '.atf-launch-btn:hover { filter:brightness(1.12); transform:translateY(-1.5px); }' +
+    // Review state (user request): START TRIP with outstanding pre-flight
+    // warnings is AMBER — mirrors the AT canvas deploy button's
+    // .btn-step-action.amber review tint. Ready (no warnings) keeps the
+    // green base above.
+    '.atf-launch-btn.atf-launch-btn--review { background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid #fbbf24; box-shadow:0 0 20px rgba(245, 158, 11, 0.35); }' +
     '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; }' +
     '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
+
+    // Emergency SOS dialog body (rendered inside the shared gconfirm card —
+    // styles are global like the rest of the widget's injected CSS)
+    '.atf-sos-body { display:flex; flex-direction:column; gap:8px; padding:2px 0; }' +
+    '.atf-sos-line { display:flex; align-items:center; justify-content:space-between; gap:12px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); border-radius:10px; padding:9px 12px; font-size:12px; }' +
+    '.atf-sos-label { color:var(--text-secondary, #94a3b8); font-weight:600; white-space:nowrap; }' +
+    '.atf-sos-value { color:#fff; font-weight:800; text-align:right; word-break:break-word; }' +
+    '.atf-sos-call { color:#6ee7b7; font-weight:800; text-decoration:none; }' +
+    '.atf-sos-call:hover { text-decoration:underline; }' +
+    '.atf-sos-warn { display:flex; gap:8px; align-items:flex-start; font-size:12.5px; line-height:1.5; color:#fde68a; }' +
+
     // Compact Focus-card variant — bordered card so it reads as a grid card
     // (the full widget is a borderless panel inside the inspector chrome).
     '.atf-compact { border:1px solid rgba(255, 255, 255, 0.1); border-radius:14px; overflow:hidden; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); }' +
     '.atf-compact .atf-body { padding:12px 14px; }' +
-    '.atf-compact .atf-footer { padding:10px 14px; }';
+    '.atf-compact .atf-footer { padding:10px 14px; }' +
+
+    // Trip Status summary (user request): pre-deploy shows the countdown +
+    // itinerary meta; live shows elapsed time, next waypoint, route and
+    // hydration summaries — the widget reads as a real mission status.
+    '.atf-status-hero { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }' +
+    '.atf-status-big { font-family:var(--font-display, "Sora", sans-serif); font-size:19px; font-weight:850; letter-spacing:-0.02em; color:#fff; display:flex; align-items:center; gap:8px; }' +
+    '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; }' +
+    '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }' +
+    '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
+    // Compact card status strip (one glanceable line under the head).
+    '.atf-status--compact { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid rgba(6, 182, 212, 0.28); border-radius:10px; background:rgba(6, 182, 212, 0.08); margin-bottom:10px; }' +
+    '.atf-status-hero-sm { font-family:var(--font-mono, monospace); font-weight:850; font-size:12px; color:#a5f3fc; display:flex; align-items:center; gap:6px; white-space:nowrap; }' +
+    '.atf-status-sub-sm { font-size:10px; color:var(--text-secondary, #94a3b8); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }';
 
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
@@ -370,6 +479,9 @@ function mountActiveTripFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   _injectActiveTripStyles();
+  // Clear any prior mount's live-status interval before re-rendering
+  // (mirrors the HydrationTrackerFull __htfpCleanup pattern).
+  if (typeof slotEl.__atfCleanup === 'function') { try { slotEl.__atfCleanup(); } catch (_) {} }
 
   var draft = props.draft || _getDraft();
   var state = props.state || _getTripState();
@@ -409,6 +521,14 @@ function mountActiveTripFull(slotEl, props) {
   var prepDone = cs.weatherConfirmed && cs.packedComplete;
   var prepVal = prepDone ? '✓ Ready' : ((cs.weatherConfirmed ? 1 : 0) + (cs.packedComplete ? 1 : 0) + '/2 confirmed');
   var goAction = prepDone ? 'All Go ✓' : 'Pre-flight in progress';
+  // START TRIP launch CTA mirrors the AT canvas deploy button (user
+  // request): GREEN (emerald) when there are no warnings — AMBER review
+  // tint while BOTH pre-flight confirms are outstanding. Same condition as
+  // atHydrateDeployBtn's showWarning (incomplete steps + both unconfirmed);
+  // once either confirm is done the CTA is ready-green. Never applied in
+  // active/complete (those states use the green LOG/FINISH CTA).
+  var launchReview = state !== 'active' && state !== 'complete' &&
+    !cs.weatherConfirmed && !cs.packedComplete;
 
   // Real solar cycle (sunrise/sunset from the weather service):
   var hasSun = !!(wData && wData.sunriseRaw && wData.sunsetRaw);
@@ -443,6 +563,83 @@ function mountActiveTripFull(slotEl, props) {
   var routeBadge = routeDist != null
     ? '📍 ' + routeDist.toFixed(1) + ' km' + (routeWps.length ? ' · ' + routeWps.length + ' waypoints' : '')
     : (draft && draft.origin ? '📍 ' + String(draft.origin) : '📍 Route');
+
+  // ── Trip-status summary (user request) ─────────────────────────────
+  // Pre-deploy: countdown to startDate + itinerary meta chips. Active:
+  // live elapsed time, next waypoint, route + hydration summaries — the
+  // widget reads as a real mission status, not a static card.
+  var startsInSecs = state === 'pre-deploy' ? _getStartsInSecs(draft) : null;
+  var elapsedSecs = state === 'active' ? _getElapsedSecs() : null;
+  var hydr = _getHydrationSummary(draft);
+  var destLabel = '';
+  var originLabel = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+      destLabel = window.tdFormatLocation((draft && (draft.destination || draft.name || draft.title)) || '', '');
+      originLabel = window.tdFormatLocation((draft && draft.origin) || '', '');
+    }
+  } catch (_) {}
+  if (!destLabel && draft) destLabel = String(draft.destination || draft.name || draft.title || '').trim();
+  if (!originLabel && draft) originLabel = String(draft.origin || '').trim();
+  var actLabel = _activityLabel(draft && draft.activity);
+  var durLabel = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function'
+      && draft && typeof draft.durationDays === 'number') {
+      durLabel = window.tdFormatDuration(draft.durationDays);
+    }
+  } catch (_) {}
+  var distLabel = routeDist != null ? routeDist.toFixed(1) + ' km' : '';
+  // "Next waypoint": the first real stop after the start (waypoint[0] is
+  // the trailhead); single-waypoint routes fall back to that one stop.
+  var nextWp = null;
+  if (routeWps.length > 1) nextWp = routeWps[1];
+  else if (routeWps.length === 1) nextWp = routeWps[0];
+
+  var statusBig = '';
+  var statusSub = '';
+  var statusChips = [];
+  if (state === 'active') {
+    var liveTxt = elapsedSecs != null ? _fmtCountdown(elapsedSecs) : '';
+    statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
+    statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
+    if (nextWp) statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
+    if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
+    if (hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
+    if (hydr && hydr.kcal) statusChips.push('🍎 ' + hydr.kcal.toLocaleString() + ' ' + _t('widget.activeTrip.status.kcal', 'kcal'));
+    if (hydr && hydr.electrolytes) statusChips.push('🧂 ' + hydr.electrolytes + ' ' + _t('widget.activeTrip.status.tabs', 'tabs'));
+    if (!statusChips.length && (destLabel || originLabel)) statusChips.push('🏁 ' + (destLabel || originLabel));
+  } else if (state === 'complete') {
+    statusBig = '🏁 ' + _t('widget.activeTrip.status.tripComplete', 'Trip complete');
+    statusSub = destLabel || originLabel;
+    if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
+    if (durLabel) statusChips.push('⏱ ' + durLabel);
+    if (hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
+  } else {
+    var startTxt = startsInSecs != null ? _fmtCountdown(startsInSecs) : '';
+    statusBig = '⏳ ' + (startTxt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart'));
+    statusSub = _t('widget.activeTrip.status.startsIn', 'Until departure');
+    if (destLabel) statusSub += ' · 🏁 ' + destLabel;
+    else if (originLabel) statusSub += ' · 🏁 ' + originLabel;
+    if (actLabel) statusChips.push('🥾 ' + actLabel);
+    if (durLabel) statusChips.push('⏱ ' + durLabel);
+    if (distLabel) statusChips.push('📍 ' + distLabel);
+    if (gear.total > 0) statusChips.push('🎒 ' + gear.pct + '% ' + _t('widget.activeTrip.status.packed', 'packed'));
+  }
+  var statusChipsHtml = statusChips.map(function (c) {
+    return '<span class="atf-status-chip">' + _esc(c) + '</span>';
+  }).join('');
+  var statusCardHtml =
+    '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
+      '<div class="atf-card-head">' +
+        '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
+      '</div>' +
+      '<div class="atf-status-hero">' +
+        '<div class="atf-status-big" id="atf-status-big">' + _esc(statusBig) + '</div>' +
+        (statusSub ? '<div class="atf-status-sub" id="atf-status-sub">' + _esc(statusSub) + '</div>' : '') +
+      '</div>' +
+      (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
+    '</div>';
 
   // Gear tab → real item groups with weights + packed state. The wiring's
   // updateGearMath() re-computes the metrics on interaction, so the initial
@@ -512,6 +709,12 @@ function mountActiveTripFull(slotEl, props) {
           '<span class="atf-badge"><span class="dot" aria-hidden="true"></span> ' + (state === 'active' ? 'Active Trail' : 'Step 2c Depart') + '</span>' +
         '</div>' +
         '<div class="atf-body">' +
+          // Trip status strip (user request): countdown / live elapsed +
+          // next waypoint at a glance on the Focus card.
+          '<div class="atf-status atf-status--compact">' +
+            '<span class="atf-status-hero-sm">' + _esc(statusBig) + '</span>' +
+            (statusSub ? '<span class="atf-status-sub-sm">' + _esc(statusSub) + '</span>' : '') +
+          '</div>' +
           '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
@@ -526,8 +729,8 @@ function mountActiveTripFull(slotEl, props) {
           '</div>' +
         '</div>' +
         '<div class="atf-footer">' +
-          '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-            (state === 'active' ? (journalOn ? '📓 LOG MY TRIP' : '🏁 FINISH TRIP') : '🚀 START TRIP') +
+          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+            (state === 'active' ? (journalOn ? '📓 LOG MY TRIP' : '🏁 FINISH TRIP') : (launchReview ? '⚠️ START TRIP' : '🚀 START TRIP')) +
           '</button>' +
         '</div>' +
       '</div>';
@@ -576,7 +779,13 @@ function mountActiveTripFull(slotEl, props) {
 
         // TAB 1: BRIEFING COMPOSITE
         '<div class="atf-tab-pane active" id="atf-pane-briefing">' +
-          
+
+          // Trip Status summary (user request): the first thing the user
+          // sees is the mission status — countdown + itinerary meta before
+          // launch, live elapsed + next waypoint + route/hydration
+          // summaries while on trail.
+          statusCardHtml +
+
           // Go / No-Go Radar (real values)
           '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
@@ -738,8 +947,8 @@ function mountActiveTripFull(slotEl, props) {
       // when the journal plugin is off (no journal surface to open);
       // complete → hidden (the trip is over).
       '<div class="atf-footer">' +
-        '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : '🚀') + '</span>' +
+        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
           '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
         '<div style="display:flex; gap:8px;">' +
@@ -913,10 +1122,112 @@ function mountActiveTripFull(slotEl, props) {
       }
     });
   }
+
+  // ── Emergency SOS (user request) ────────────────────────────────────
+  // The footer SOS button reads the profile's emergency contact (same
+  // td_user_profile source as atHydrateHeroSos on the hero) and shows it —
+  // or a warning + setup shortcut when unset. The shortcut opens the
+  // Emergency Contact setup directly (the User Profile panel mounts with
+  // section:'emergency', which auto-opens the name/phone subpanel).
+  function _readEmergencyContact() {
+    var name = '';
+    var phone = '';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_user_profile');
+        if (raw) {
+          var parsed = JSON.parse(raw) || {};
+          name = String(parsed.emergencyName || '').trim();
+          phone = String(parsed.emergencyPhone || '').trim();
+        }
+      }
+    } catch (_) {}
+    return { name: name, phone: phone };
+  }
+
+  function _openEmergencySetup() {
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
+      }
+    } catch (_) {}
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(_t('widget.activeTrip.sos.setupUnavailable', '⚠️ Emergency setup unavailable — open User Profile → Emergency Contact.'), 'error');
+    }
+  }
+
+  var sosBtn = slotEl.querySelector('#atf-sos-btn');
+  if (sosBtn) {
+    sosBtn.addEventListener('click', function () {
+      var contact = _readEmergencyContact();
+      var showDialog = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
+        ? window.globalShowConfirmDialogV2 : null;
+      if (!showDialog) {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          if (contact.name || contact.phone) {
+            window.globalShowToast('🚨 ' + (contact.name || '') + (contact.phone ? ' · ' + contact.phone : ''), 'success');
+          } else {
+            window.globalShowToast(_t('widget.activeTrip.sos.noContactToast', '🚨 No emergency contact set — add one in your profile.'), 'error');
+          }
+        }
+        return;
+      }
+      if (contact.name || contact.phone) {
+        // Phone → sanitized tel: href (digits + leading + only).
+        var telHref = 'tel:' + String(contact.phone).replace(/[^+\d]/g, '');
+        showDialog({
+          title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
+          messageHtml: '<div class="atf-sos-body">'
+            + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
+            + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
+            + (telHref
+              ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
+              : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
+            + '</div>'
+            + '</div>',
+          confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+          cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+          type: 'danger',
+          onConfirm: _openEmergencySetup
+        });
+      } else {
+        showDialog({
+          title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
+          messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _t('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '</span></div>',
+          confirmLabel: _t('widget.activeTrip.sos.setupNow', 'Set up now'),
+          cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
+          type: 'warning',
+          onConfirm: _openEmergencySetup
+        });
+      }
+    });
+  }
+
+  // Live status ticker (user request): the countdown (pre-deploy) / elapsed
+  // (active) hero keeps ticking every 30s while the panel is open, so the
+  // widget reads as a live mission status. Cleaned up on unmount / re-mount.
+  var statusBigEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-big') : null;
+  if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
+    var ticker = setInterval(function () {
+      var nextSecs = state === 'active' ? _getElapsedSecs() : _getStartsInSecs(draft);
+      var txt = nextSecs != null ? _fmtCountdown(nextSecs) : '';
+      var nextBig = state === 'active'
+        ? ('⏱ ' + (txt || _t('widget.activeTrip.status.liveNow', 'Live')))
+        : ('⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart')));
+      statusBigEl.textContent = nextBig;
+    }, 30000);
+    slotEl.__atfCleanup = function () {
+      clearInterval(ticker);
+      slotEl.__atfCleanup = null;
+    };
+  }
 }
 
 function unmountActiveTripFull(slotEl) {
-  if (slotEl) slotEl.innerHTML = '';
+  if (!slotEl) return;
+  if (typeof slotEl.__atfCleanup === 'function') { try { slotEl.__atfCleanup(); } catch (_) {} }
+  slotEl.innerHTML = '';
 }
 
 var TEMPLATE = '<div id="at-insp-activetrip"></div>';

@@ -303,8 +303,9 @@ function _openWeatherApiKeyConfig() {
  * Render the #topbar-weather pill's current state. The pill is a single
  * button whose content + click target depend on app state:
  *   - weather plugin disabled            → pill hidden
- *   - no home location set               → "Set location" CTA (amber),
- *                                          click opens the set-location panel
+ *   - no home location set               → "Set home base location" CTA
+ *                                          (amber), click opens the
+ *                                          set-location panel
  *   - location set but no weather API key → "Add weather key" CTA (amber),
  *                                          click opens Preferences → API keys
  *   - location + key present             → live sunrise/sunset (+ temp/sync
@@ -335,7 +336,7 @@ function _renderTopbarWeatherState(container) {
     weatherPill.classList.remove('w-unset-key', 'w-live');
     if (weatherPill.getAttribute('data-w-state') !== 'loc') {
       weatherPill.setAttribute('data-w-state', 'loc');
-      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.pin + '</span><span>Set location</span>';
+      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.pin + '</span><span>Set home base location</span>';
     }
     weatherPill.title = 'Set your home base to see sunrise, sunset and weather';
     weatherPill.setAttribute('aria-label', 'Set your home base');

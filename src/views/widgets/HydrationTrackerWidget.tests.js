@@ -48,6 +48,11 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'HydrationTrackerWidget.mjs'), 'utf8');
+// Shared HydrationScenario service — the Active-Trip test group injects it
+// into the sandbox and wires the real window.HydrationScenarioCalculator
+// bridge (the same bridge the full planner exposes in production), so the
+// compact card must derive the SAME trip total as the planner + Gear Pack.
+const hydrationScenarioSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'HydrationScenario.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -242,6 +247,65 @@ async function runTests() {
     const slotWx = buildMockSlot();
     sbWx.sandbox.window.mountHydrationTrackerWidget(slotWx, { draft: { origin: 'Sierra Nevada', intensity: 'mod', activity: 'Walk', crew: 'Solo' } });
     t.assert(slotWx._innerHTML.includes('Heat advisory · 32°C'), 'resolves temperature from weather service and shows heat advisory');
+  });
+
+  await tester.group('active trip: compact card agrees with the full planner scenario', (t) => {
+    // Deployed shell mode + the real shared HydrationScenario service wired
+    // as window.HydrationScenarioCalculator (production: the full planner's
+    // module block sets it). Same NUTRITION_CONFIG the Gear Pack tests use.
+    const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
+    sb.sandbox.window.NUTRITION_CONFIG = {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    };
+    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      calculate: sb.sandbox.calculateScenario
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Real trip draft (deployed): 1-day hike, mild temps, 68 kg profile.
+    const draft = { origin: 'Sierra', activity: 'hike', durationDays: 1 };
+    const expected = sb.sandbox.calculateScenario(sb.sandbox.tripDraftScenario(draft));
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+
+    const totalW = expected.totalWater.toFixed(1);
+    t.assert(new RegExp('data-bind="ht-amt">' + totalW + '<').test(slot._innerHTML),
+      'AT card shows the trip-total water (' + totalW + ' L) — the SAME number as the full planner');
+    t.assert(slot._innerHTML.indexOf('>total<') !== -1,
+      'AT card labels the amount as total (not per day)');
+    t.assert(slot._innerHTML.indexOf(' L/h') !== -1,
+      'AT card shows the per-hour pace (L/h)');
+    t.assert(slot._innerHTML.indexOf('>3.4<') === -1,
+      'the generic 3.4 L daily heuristic is NOT shown in the active trip');
+    t.assert(slot._innerHTML.indexOf('>per day<') === -1 && slot._innerHTML.indexOf('kcal / day') === -1,
+      'per-day labels are not used in the active trip');
+    const totalKcal = Math.round(expected.totalCalories).toLocaleString();
+    t.assert(new RegExp('data-bind="ht-cals">' + totalKcal + '<').test(slot._innerHTML),
+      'AT card fuel shows the trip total kcal (' + totalKcal + ')');
+
+    // Heuristic mode (dashboard, no live trip) still shows the daily
+    // estimate, now explicitly labeled per day.
+    const sbDash = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sbDash.sandbox);
+    const slotDash = buildMockSlot();
+    sbDash.sandbox.window.mountHydrationTrackerWidget(slotDash);
+    t.assert(slotDash._innerHTML.indexOf('>per day<') !== -1,
+      'dashboard (no trip) labels the heuristic amount per day');
   });
 
   await tester.group('unmount clears the slot', (t) => {

@@ -156,10 +156,7 @@
    *  (e.g. "rain" or "insulation") finds the item even though tags don't
    *  render on the card itself. */
   function _searchHaystack(item) {
-    // The secondary ("also fits") category + sub are searchable too (user
-    // request): a pants item cross-listed for sleep is found by 'sleep'.
-    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other'), _subLabel(item),
-      item.secondaryCategory || '', item.secondarySubcategory || '']
+    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other'), _subLabel(item)]
       .concat(_itemTags(item))
       .filter(Boolean)
       .join(' ')
@@ -624,6 +621,7 @@
         + '</div>'
         + '<div class="gc-hero-actions">'
         + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
+        + '<button type="button" class="btn-can gc-open-optimizer" title="Open the Gear Optimizer">⚖️ Optimizer</button>'
         + '<div class="ov-pos">'
         + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
         + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
@@ -806,6 +804,7 @@
         + '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
         + '<div class="gc-empty-actions-row">'
         + '<button type="button" class="btn-can gc-ov-import">📥 Import Data</button>'
+        + '<button type="button" class="btn-can gc-open-optimizer" title="Open the Gear Optimizer">⚖️ Optimizer</button>'
         + '</div>'
         + '</div></div>';
     }
@@ -1000,6 +999,21 @@
 
     // Refresh
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
+
+    // ── Switch to the Gear Optimizer full panel (user request) ───────
+    // Closes the Gear Closet full panel and opens the Gear Optimizer full:
+    // mountPanel unmounts the current panel, and opts.fullscreen keeps the
+    // sheet full for the optimizer. Passes designingContext only when the
+    // shell is actually in designing mode (mirrors the rail tab open).
+    _onAll('.gc-open-optimizer', function () {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      if (insp && typeof insp.mountPanel === 'function') {
+        var designing = !!(window.globalShellMode && window.globalShellMode.currentMode === 'designing');
+        insp.mountPanel('gear-optimizer', designing ? { designingContext: true } : {}, { fullscreen: true });
+        return;
+      }
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-optimizer');
+    });
 
     // ── View toggle (Card / Grid / List) ─────────────────────
     var cardViewBtn = slotEl.querySelector('.gc-ov-view-card') || slotEl.querySelector('.gc-ov-view-visual');
@@ -1828,21 +1842,6 @@
         + '<div class="sp-spec-ico" aria-hidden="true">🗂️</div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
         + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
-    }
-    // Secondary ("also fits") category — user request: an item that also
-    // works in another main category (e.g. hiking pants you sleep in) shows
-    // a distinct purple spec card so the cross-listing is visible at a
-    // glance. Renders only when a real secondary is stored.
-    var secCatStr = String(item.secondaryCategory || '').trim();
-    if (secCatStr && secCatStr !== catName) {
-      var secSubStr = String(item.secondarySubcategory || '').trim();
-      var secSubLabel = secSubStr.indexOf('>') >= 0
-        ? secSubStr.split('>').slice(1).join('>').trim()
-        : secSubStr;
-      specCards += '<div class="sp-detail-spec sp-detail-spec--secondary">'
-        + '<div class="sp-spec-ico" aria-hidden="true">🔁</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Also fits</div>'
-        + '<div class="sp-spec-value">' + _esc(_catLabel(secCatStr)) + (secSubLabel ? ' · ' + _esc(secSubLabel) : '') + '</div></div></div>';
     }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'

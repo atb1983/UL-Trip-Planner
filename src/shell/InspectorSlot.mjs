@@ -187,6 +187,18 @@ export class InspectorSlot {
     // remounts fresh, so no caller relies on DOM surviving close().
     this.unmountCurrent();
 
+    // A stacked sub-panel overlay (openSubPanel) lives OUTSIDE
+    // .rail-sheet-body, so unmountCurrent()'s body clear cannot reach it.
+    // Closing the inspector must dismiss those overlays too — otherwise a
+    // sub-panel's disabled CTA (e.g. the Emergency Contact "Saving…"
+    // button) stays visible over the cleared sheet. Best-effort.
+    if (c) {
+      const overlays = c.querySelectorAll('.insp-subpanel-overlay');
+      for (let oi = 0; oi < overlays.length; oi++) {
+        try { if (overlays[oi].parentNode) overlays[oi].parentNode.removeChild(overlays[oi]); } catch (_) { /* best-effort */ }
+      }
+    }
+
     // Notify close listeners (e.g. the rail) AFTER state cleanup so they
     // read a consistent post-close state. Best-effort — a throwing
     // listener must never break the close path.

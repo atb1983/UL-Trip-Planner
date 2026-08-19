@@ -3,10 +3,13 @@
  * (src/components/gear-detection.mjs), the 🪄 Auto-Fill brain.
  *
  * Covers the flagship free-text example ("adidas t shirt merino blue" →
- * category + brand + weight + Google photo/product links), brand detection
+ * category + brand + weight + Google product link), brand detection
  * (dictionary + first-word heuristic + stopword guard), weight resolution
  * priority (sub-type → gear-weight-estimates fixture → category fallback),
- * URL encoding/noise stripping, and unknown-input safety.
+ * URL encoding/noise stripping, and unknown-input safety. The photo is NOT
+ * invented client-side anymore (user request): detect() returns an empty
+ * photoUrl and the dialog resolves the ACTUAL first match via the
+ * server-owned image adapter using the cleaned `query`.
  */
 'use strict';
 
@@ -38,12 +41,12 @@ function run() {
     assert.equal(d.brand, 'Adidas', 'brand detected from dictionary');
     assert.equal(d.weightEstimateGrams, 150, 'weight estimate ~150 g for a t-shirt');
     assert.equal(d.weightLabel, '~150 g', 'weight label is human-friendly');
-    assert.ok(d.photoUrl.startsWith('https://www.google.com/search?q='), 'photo URL is a Google search');
-    assert.ok(d.photoUrl.includes('tbm=isch'), 'photo URL targets Google Images');
+    assert.equal(d.photoUrl, '', 'no photo URL is invented client-side (the dialog fetches the real first match via the server adapter)');
     assert.ok(d.productUrl.startsWith('https://www.google.com/search?q='), 'product URL is a Google search');
-    assert.ok(!d.photoUrl.includes(' '), 'photo URL is URL-encoded (no raw spaces)');
-    assert.ok(d.photoUrl.includes('adidas') && d.photoUrl.includes('shirt'), 'photo query keeps brand + type');
-    assert.ok(!d.photoUrl.includes('blue'), 'color noise stripped from the query');
+    assert.ok(!d.productUrl.includes(' '), 'product URL is URL-encoded (no raw spaces)');
+    assert.ok(!d.query.includes(' '), 'query is URL-encoded (no raw spaces)');
+    assert.ok(d.query.includes('adidas') && d.query.includes('shirt'), 'query keeps brand + type for the server-side photo lookup');
+    assert.ok(!d.query.includes('blue'), 'color noise stripped from the query');
   }
 
   // ── 2. Brand detection ───────────────────────────────────────────────

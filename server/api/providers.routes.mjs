@@ -19,6 +19,10 @@ const verifySchema = z.object({
   key: z.string().trim().min(1, 'An API key is required.').max(500),
 });
 
+const imageSearchSchema = z.object({
+  q: z.string().trim().min(1, 'A search query is required.').max(120, 'Search query is too long.'),
+});
+
 // Provider-key verification endpoints (PR-A3): every verify flow runs
 // through a server-owned adapter so the browser never talks to a provider
 // with a raw key. The upstream call uses the user-typed key directly (the
@@ -148,6 +152,43 @@ export function createProvidersRouter({
     }
   });
 
+  // Gear-item photo Auto-Fill (user request): the client no longer invents
+  // a Google Images SEARCH link — the server-owned adapter fetches the
+  // ACTUAL first match's direct image URL from Openverse (keyless,
+  // CC-licensed, returns direct image URLs) so the dialog can store + show
+  // the real photo. Bounded like every other external call (externalFetch
+  // policy in server/external-http.js); the response carries only the image
+  // URL — never upstream data. GET = read-only, no state change.
+  router.get('/image-search', ensureAuthenticated, rateLimit, async (req, res) => {
+    const parsed = imageSearchSchema.safeParse(req.query || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid image-search request.',
+        code: 'PROVIDER_VALIDATION_ERROR',
+      });
+    }
+
+    try {
+      const endpoint = 'https://api.openverse.org/v1/images/?q='
+        + encodeURIComponent(parsed.data.q) + '&page_size=1';
+      const upstream = await externalFetch(endpoint, {
+        timeoutMs: 10000,
+        maxBytes: 512 * 1024,
+        retries: 0,
+      });
+      const data = upstream.json();
+      const first = data && Array.isArray(data.results) && data.results[0];
+      const imageUrl = (first && typeof first.url === 'string') ? first.url.trim() : '';
+      // Only direct https images are safe to render in <img>; anything else
+      // (http mixed content, non-image pages) is treated as "no match".
+      return res.json({ imageUrl: /^https:\/\//i.test(imageUrl) ? imageUrl : '' });
+    } catch (error) {
+      const mapped = providerError(error);
+      console.error('[PROVIDER] image search failed:', error && error.code ? error.code : 'unknown');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
   router.post('/openrouteservice/route', ensureAuthenticated, rateLimit, async (req, res) => {
     const parsed = routeSchema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -200,4 +241,4 @@ export function createProvidersRouter({
   return router;
 }
 
-export { coordinatesSchema, routeSchema, verifySchema };
+export { coordinatesSchema, imageSearchSchema, routeSchema, verifySchema };

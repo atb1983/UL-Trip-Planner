@@ -9,7 +9,9 @@
  *   • brand     → "Adidas" (brand dictionary + first-word heuristic)
  *   • weight    → ~150 g (sub-type defaults → fixtures/gear-weight-estimates.json5
  *                        → per-category fallback)
- *   • photoUrl  → Google Images search (https, fully URL-encoded)
+ *   • photoUrl  → '' (resolved async by the dialog via the server-owned
+ *                  /api/providers/image-search adapter — the ACTUAL first
+ *                  match's direct image URL, never a Google Images search)
  *   • productUrl→ Google product search (https, fully URL-encoded)
  *
  * WHY A SEPARATE SERVICE FILE:
@@ -425,10 +427,13 @@
   }
 
   // ─────────────────────────────────────────────────────────────────────
-  // 5. GOOGLE SEARCH LINKS (photo = Images, product = Web).
-  //    Always https + fully URL-encoded — no user data ever lands raw in a
-  //    URL string. These are the "best-effort" photo/product sources the
-  //    dialog stores so the user can tap through to find the real item.
+  // 5. SEARCH QUERY + PRODUCT LINK.
+  //    `query` is the cleaned, URL-encoded search term the dialog hands to
+  //    the server-owned image adapter (which returns the ACTUAL first
+  //    match's direct image URL — the client never invents a Google Images
+  //    SEARCH link for the photo anymore). `productUrl` stays a Google web
+  //    search — always https + fully URL-encoded, no user data ever lands
+  //    raw in a URL string.
   // ─────────────────────────────────────────────────────────────────────
   function _searchQuery(name) {
     var tokens = String(name).toLowerCase().split(/[^a-z0-9']+/i)
@@ -438,10 +443,6 @@
       if (!seen[t]) { seen[t] = true; out.push(t); }
     });
     return encodeURIComponent(out.slice(0, 5).join(' '));
-  }
-
-  function _photoUrl(name) {
-    return 'https://www.google.com/search?q=' + _searchQuery(name) + '&tbm=isch';
   }
 
   function _productUrl(name) {
@@ -522,7 +523,10 @@
       tags: rule ? rule.tags.slice() : [],
       weightEstimateGrams: grams,
       weightLabel: grams ? '~' + grams + ' g' : '',
-      photoUrl: _photoUrl(name),
+      // No client-side photo URL: the dialog resolves the ACTUAL first
+      // match via the server-owned image adapter using `query` (a Google
+      // Images SEARCH page is not an image and is never stored).
+      photoUrl: '',
       productUrl: _productUrl(name),
       query: _searchQuery(name)
     };

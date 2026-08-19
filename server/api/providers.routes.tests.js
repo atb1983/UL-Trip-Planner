@@ -20,7 +20,9 @@ function request(port, options, body) {
       res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }));
     });
     req.on('error', reject);
-    req.end(JSON.stringify(body));
+    // GET/HEAD carry no body (the async image-search handler would otherwise
+    // respond before the body is consumed and Node's HTTP server 400s).
+    req.end(options.method === 'GET' || options.method === 'HEAD' ? undefined : JSON.stringify(body));
   });
 }
 
@@ -51,6 +53,9 @@ function request(port, options, body) {
       // generic 200 fixture stays valid for the success assertions.
       if (url.includes('BAD_KEY')) {
         throw Object.assign(new Error('upstream rejected key'), { code: 'HTTP_ERROR', status: 401 });
+      }
+      if (url.includes('api.openverse.org')) {
+        return { status: 200, json: () => ({ results: [{ url: 'https://images.example.com/pants.jpg' }] }) };
       }
       return {
         status: 200,
@@ -128,11 +133,28 @@ function request(port, options, body) {
     const emptyVerify = await request(port, { path: '/api/providers/nasa/verify' }, { key: '   ' });
     assert.equal(emptyVerify.status, 400);
 
+    // Gear photo Auto-Fill (user request): /image-search fetches the ACTUAL
+    // first match's direct image URL from Openverse (keyless) so the dialog
+    // never stores a Google Images SEARCH link. The response carries only
+    // the image URL.
+    const imgSearch = await request(port, { method: 'GET', path: '/api/providers/image-search?q=pants' }, {});
+    assert.equal(imgSearch.status, 200);
+    assert.equal(imgSearch.body.imageUrl, 'https://images.example.com/pants.jpg', 'image-search returns the first direct image URL');
+    assert.ok(calls.some(c => c.url.includes('api.openverse.org/v1/images/?q=pants&page_size=1')), 'image-search queries Openverse with the cleaned term');
+
+    // Missing/empty query is rejected by the schema before any upstream call.
+    const emptyImgSearch = await request(port, { method: 'GET', path: '/api/providers/image-search?q=' }, {});
+    assert.equal(emptyImgSearch.status, 400);
+    assert.ok(!JSON.stringify(imgSearch.body).includes('user-secret-route-key'));
+
     authenticated = false;
     const unauthorized = await request(port, { path: '/api/providers/openrouteservice/route' }, {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
     });
     assert.equal(unauthorized.status, 401);
+
+    const unauthorizedImg = await request(port, { method: 'GET', path: '/api/providers/image-search?q=pants' }, {});
+    assert.equal(unauthorizedImg.status, 401, 'image-search requires authentication');
 
     console.log('providers.routes.tests.js: all assertions passed');
   } finally {

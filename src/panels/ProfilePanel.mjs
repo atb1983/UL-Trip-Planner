@@ -48,6 +48,7 @@
       isDeveloper: false,
       email: '',
       bio: '',
+      weight: 68, // body weight in kg (default matches the mission planner)
       emergencyName: '',
       emergencyPhone: '',
       level: _t('panel.profile.explorer', 'Explorer'),
@@ -87,6 +88,8 @@
             if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
             if (parsed.avatarUrl) out.avatarUrl = String(parsed.avatarUrl);
             if (parsed.bio) out.bio = String(parsed.bio);
+            var w = parseFloat(parsed.weight);
+            if (!isNaN(w) && w > 0) out.weight = w;
             if (parsed.emergencyName) out.emergencyName = String(parsed.emergencyName);
             if (parsed.emergencyPhone) out.emergencyPhone = String(parsed.emergencyPhone);
             if (parsed.level) out.level = String(parsed.level);
@@ -108,6 +111,19 @@
       }
     } catch (_) { }
     return out;
+  }
+
+  // Format the profile body weight for display: the canonical weight picker
+  // formats kg/lb from the user's unit preference (oz preference → lb for
+  // the kg system); fall back to plain kg when the picker isn't loaded.
+  function _formatProfileWeight(kg) {
+    var n = parseFloat(kg);
+    if (isNaN(n) || n <= 0) n = 68;
+    try {
+      var unit = (typeof window._tripWeightPrefUnit === 'function' && window._tripWeightPrefUnit() === 'oz') ? 'lb' : 'kg';
+      if (typeof window._tripWeightFormat === 'function') return window._tripWeightFormat(n, unit);
+    } catch (_) { }
+    return parseFloat(n.toFixed(1)) + ' kg';
   }
 
   function _saveProfile(data) {
@@ -253,6 +269,7 @@
       + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔑</span>' + _t('panel.profile.account', 'Account') + '</div>'
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
+      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.weight', 'Weight') + '</span><span class="prof-field-value">' + _esc(_formatProfileWeight(p.weight)) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
       + '</div>';
 
@@ -374,10 +391,23 @@
     if (!slotEl) return;
     slotEl.innerHTML = _buildHtml(props);
 
-    // Hoisted helper — available even if edit button element is absent
+    // Hoisted helper — available even if edit button element is absent.
+    // Prefers closeSubPanel() (dismisses just the stacked overlay and
+    // reveals the sheet beneath — the save CTA must never leave a disabled
+    // "Saving…" button stranded on a cleared sheet); falls back to closing
+    // the whole inspector.
     function _closeSubPanel() {
-      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        try { window.globalRightInspector.close(); } catch (_) { }
+      if (typeof window !== 'undefined' && window.globalRightInspector) {
+        try {
+          if (typeof window.globalRightInspector.closeSubPanel === 'function' && window.globalRightInspector.closeSubPanel()) {
+            return;
+          }
+        } catch (_) { }
+        try {
+          if (typeof window.globalRightInspector.close === 'function') {
+            window.globalRightInspector.close();
+          }
+        } catch (_) { }
       }
     }
 
@@ -405,6 +435,28 @@
     function _openEditPanel() {
       var p = _readProfile();
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        // Body weight via the canonical weight picker (user request): 'kg'
+        // system (display follows the user's kg/lb unit preference), body
+        // range 35–200 kg, no pack presets, no inline footer — the panel's
+        // own Save commits. Falls back to a plain number input if the
+        // picker isn't loaded (defensive; it ships with the shell).
+        var _curWeight = (parseFloat(p.weight) > 0) ? parseFloat(p.weight) : 68;
+        var weightControlHtml = '';
+        try {
+          if (typeof window.globalGetTripWeightPickerHtml === 'function') {
+            weightControlHtml = window.globalGetTripWeightPickerHtml({
+              prefix: 'prof-edit-weight',
+              unitSystem: 'kg',
+              value: _curWeight,
+              min: 35, max: 200,
+              hidePresets: true, hideFooter: true, hideLabel: true,
+              label: _t('panel.profile.weight', 'Weight')
+            });
+          }
+        } catch (_) { weightControlHtml = ''; }
+        if (!weightControlHtml) {
+          weightControlHtml = '<input type="number" id="prof-edit-weight-fallback" value="' + _curWeight + '" class="prof-edit-input" min="35" max="200" step="0.5" aria-label="' + _escAttr(_t('panel.profile.weight', 'Weight')) + '">';
+        }
         var editHtml = '<div class="sp-detail-wrap">'
           + '<div class="sp-detail-hero">'
           + '<div class="sp-detail-ico">✏️</div>'
@@ -419,6 +471,10 @@
           + '<input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" placeholder="https://...">'
           + '</div>'
           + '<div class="prof-edit-field"><label for="prof-edit-bio">' + _t('panel.profile.bio', 'Bio') + '</label><textarea id="prof-edit-bio" class="prof-edit-input prof-edit-textarea" rows="3">' + _esc(p.bio) + '</textarea></div>'
+          + '<div class="prof-edit-field"><label>' + _t('panel.profile.weight', 'Weight') + '</label>'
+          + weightControlHtml
+          + '<label class="prof-edit-hint">' + _t('panel.profile.weightHint', 'Used for hydration & nutrition estimates') + '</label>'
+          + '</div>'
           + '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
           + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
           + '</div>'
@@ -432,6 +488,22 @@
         setTimeout(function () {
           var nameInput = document.getElementById('prof-edit-name');
           if (nameInput) nameInput.focus();
+          // Initialize the canonical weight picker on the injected markup
+          // and re-label its slider (the picker's default aria-label says
+          // "Pack weight slider" — wrong for a body-weight field).
+          var weightApi = null;
+          try {
+            if (typeof window.globalInitTripWeightPicker === 'function') {
+              weightApi = window.globalInitTripWeightPicker('prof-edit-weight', {}, {
+                unitSystem: 'kg',
+                value: _curWeight,
+                min: 35, max: 200,
+                hidePresets: true, hideFooter: true, hideLabel: true
+              });
+              var wRange = document.getElementById('prof-edit-weight-range');
+              if (wRange) wRange.setAttribute('aria-label', _t('panel.profile.weight', 'Weight'));
+            }
+          } catch (_) { weightApi = null; }
           var saveBtn = document.getElementById('prof-edit-save');
           if (saveBtn) {
             saveBtn.addEventListener('click', function () {
@@ -447,7 +519,24 @@
                 saveBtn.disabled = true;
                 saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
                 var newAvatar = (document.getElementById('prof-edit-avatar') || {}).value || '';
-                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, avatarUrl: newAvatar });
+                // Read the picker's current value (kg — the API boundary of
+                // the 'kg' system); fall back to the number input or the
+                // previously stored weight.
+                var weightKg = _curWeight;
+                try {
+                  if (weightApi && typeof weightApi.getValue === 'function') {
+                    var wv = Number(weightApi.getValue());
+                    if (!isNaN(wv) && wv > 0) weightKg = wv;
+                  } else {
+                    var wFallback = document.getElementById('prof-edit-weight-fallback');
+                    var wfv = wFallback ? parseFloat(wFallback.value) : NaN;
+                    if (!isNaN(wfv) && wfv >= 35 && wfv <= 200) weightKg = wfv;
+                  }
+                } catch (_) { /* keep the previous weight */ }
+                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, avatarUrl: newAvatar, weight: weightKg });
+                if (typeof window.globalDestroyTripWeightPicker === 'function') {
+                  try { window.globalDestroyTripWeightPicker('prof-edit-weight'); } catch (_) { }
+                }
                 _closeSubPanel();
                 mount(slotEl, props);
                 if (typeof window.globalShowToast === 'function') {
@@ -626,11 +715,25 @@
                 if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.emergencyRequired', 'Enter a contact name or phone'); errEl.style.display = 'block'; }
                 return;
               }
-              saveBtn.disabled = true;
-              saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
-              _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
-              _closeSubPanel();
-              mount(slotEl, props);
+              // The save is synchronous (localStorage) — the "Saving…"
+              // state must never strand on the button: restore it if any
+              // close/re-render step throws, so the CTA always returns to
+              // a usable state (user-reported stuck "Saving…" bug).
+              try {
+                saveBtn.disabled = true;
+                saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+                _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
+                _closeSubPanel();
+                // Re-mount WITHOUT the section:'emergency' flag so the
+                // setup subpanel doesn't re-open after a successful save
+                // (the SOS shortcut flow lands the user back on the panel).
+                var remountProps = (props && props.section === 'emergency')
+                  ? Object.assign({}, props, { section: undefined }) : props;
+                mount(slotEl, remountProps);
+              } catch (_) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = '💾 ' + _t('panel.common.save', 'Save');
+              }
               if (typeof window.globalShowToast === 'function') {
                 window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
               }
@@ -647,6 +750,13 @@
     var emEditBtn = slotEl.querySelector('#profile-emergency-edit-btn');
     if (emEditBtn) {
       emEditBtn.addEventListener('click', _openEmergencyPanel);
+    }
+
+    // User request: the Active Trip SOS button routes here with
+    // section:'emergency' — mount the profile panel and open the Emergency
+    // Contact subpanel directly, so the setup shortcut lands on the form.
+    if (props && props.section === 'emergency') {
+      setTimeout(function () { _openEmergencyPanel(); }, 0);
     }
 
     // Export data — real JSON download

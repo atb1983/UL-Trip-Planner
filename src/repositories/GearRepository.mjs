@@ -269,8 +269,6 @@ export default class GearRepository {
     const idxBrand           = findIdx(['brand']);
     const idxCategory        = findIdx(['category']);
     const idxSubcategory     = findIdx(['subcategory']);
-    const idxSecondaryCategory     = findIdx(['secondarycategory', 'secondary category']);
-    const idxSecondarySubcategory  = findIdx(['secondarysubcategory', 'secondary subcategory']);
     const idxDescription     = findIdx(['description', 'desc']);
     const idxImageUrl        = findIdx(['imageurl', 'imageUrl', 'img', 'image']);
     const idxItem            = findIdx(['item', 'name']);
@@ -309,9 +307,6 @@ export default class GearRepository {
         brand:       idxBrand !== -1       && row[idxBrand]       ? row[idxBrand].toString().trim()       : '',
         category:    categoryVal,
         subcategory: idxSubcategory !== -1 && row[idxSubcategory] ? row[idxSubcategory].toString().trim() : '',
-        // Optional "also fits" secondary category (single 'Parent>Sub' token).
-        secondaryCategory: idxSecondaryCategory !== -1 && row[idxSecondaryCategory] ? row[idxSecondaryCategory].toString().trim() : '',
-        secondarySubcategory: idxSecondarySubcategory !== -1 && row[idxSecondarySubcategory] ? row[idxSecondarySubcategory].toString().trim() : '',
         description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : '',
         imageUrl:    idxImageUrl !== -1    && row[idxImageUrl]    ? row[idxImageUrl].toString().trim()    : '',
         item:        idxItem !== -1        && row[idxItem]        ? row[idxItem].toString().trim()        : '',
@@ -474,8 +469,6 @@ export default class GearRepository {
     const idxBrand           = findIdxOrCreate(['brand'], 'brand');
     const idxCategory        = findIdxOrCreate(['category'], 'category');
     const idxSubcategory     = findIdxOrCreate(['subcategory'], 'subcategory');
-    const idxSecondaryCategory     = findIdxOrCreate(['secondarycategory', 'secondary category'], 'secondaryCategory');
-    const idxSecondarySubcategory  = findIdxOrCreate(['secondarysubcategory', 'secondary subcategory'], 'secondarySubcategory');
     const idxDescription     = findIdxOrCreate(['description', 'desc'], 'description');
     const idxImageUrl        = findIdxOrCreate(['imageurl', 'imageUrl', 'img'], 'imageUrl');
     const idxItem            = findIdxOrCreate(['item', 'name'], 'item');
@@ -499,8 +492,6 @@ export default class GearRepository {
         row[idxBrand]           = updatedItem.brand || '';
         row[idxCategory]        = updatedItem.category || '';
         row[idxSubcategory]     = Array.isArray(updatedItem.subcategory) ? updatedItem.subcategory.join(';') : (updatedItem.subcategory || '');
-        row[idxSecondaryCategory]     = updatedItem.secondaryCategory || '';
-        row[idxSecondarySubcategory]  = updatedItem.secondarySubcategory || '';
         row[idxDescription]     = updatedItem.description || updatedItem.desc || '';
         row[idxImageUrl]        = updatedItem.imageUrl || updatedItem.imgUrl || '';
         row[idxItem]            = updatedItem.item || updatedItem.name || '';
@@ -530,7 +521,7 @@ export default class GearRepository {
   async addGearItem(newItem) {
     let rows = await this.getMasterGearValues();
     if (!rows || rows.length < 1) {
-      rows = [['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle', 'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url', 'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory', 'secondaryCategory', 'secondarySubcategory']];
+      rows = [['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle', 'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url', 'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory']];
     }
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
     const findIdxOrCreate = (keys, defaultHeaderName) => {
@@ -547,8 +538,6 @@ export default class GearRepository {
     const idxBrand = findIdxOrCreate(['brand'], 'brand');
     const idxCategory = findIdxOrCreate(['category'], 'category');
     const idxSubcategory = findIdxOrCreate(['subcategory'], 'subcategory');
-    const idxSecondaryCategory = findIdxOrCreate(['secondarycategory', 'secondary category'], 'secondaryCategory');
-    const idxSecondarySubcategory = findIdxOrCreate(['secondarysubcategory', 'secondary subcategory'], 'secondarySubcategory');
     const idxDescription = findIdxOrCreate(['description', 'desc'], 'description');
     const idxImageUrl = findIdxOrCreate(['imageurl', 'imageUrl', 'img'], 'imageUrl');
     const idxItem = findIdxOrCreate(['item', 'name'], 'item');
@@ -574,8 +563,6 @@ export default class GearRepository {
     newRow[idxBrand]           = newItem.brand || '';
     newRow[idxCategory]        = newItem.category || '';
     newRow[idxSubcategory]     = Array.isArray(newItem.subcategory) ? newItem.subcategory.join(';') : (newItem.subcategory || '');
-    newRow[idxSecondaryCategory]     = newItem.secondaryCategory || '';
-    newRow[idxSecondarySubcategory]  = newItem.secondarySubcategory || '';
     newRow[idxDescription]     = newItem.description || newItem.desc || '';
     newRow[idxImageUrl]        = newItem.imageUrl || newItem.imgUrl || '';
     newRow[idxItem]            = newName;

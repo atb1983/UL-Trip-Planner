@@ -82,6 +82,35 @@
     return null;
   }
 
+  // Inline flat-key i18n (AGENTS.md §5.5): `window.i18nDict` entries are
+  // `{ en, es }` objects; falls back to the English string when the key or
+  // locale is absent (same pattern as the full planner's `_t`).
+  function _t(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+        return entry[locale] || entry.en || fallback || key;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
+
+  // Mirrors the full planner's `_inActiveTrip`: shell mode 'deployed' (or
+  // the localStorage mode key before globalShellMode is wired).
+  function _inActiveTrip() {
+    try {
+      if (typeof window !== 'undefined' && window.globalShellMode && window.globalShellMode.currentMode) {
+        return window.globalShellMode.currentMode === 'deployed';
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem('td_shell_mode') === 'deployed';
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function _resolveWeatherTemp(draft) {
     if (!draft) draft = {};
     if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
@@ -185,38 +214,89 @@
     return { cals: cals, foodKg: foodKg, protein: protein };
   }
 
+  // Active-trip scenario data (user request: the AT compact card must say
+  // the SAME number as the full planner + the Gear Pack's Water Carry row —
+  // the card showed the generic 3.4 L daily heuristic while the planner
+  // said 0.7 L trip total). Uses the shared HydrationScenarioCalculator
+  // bridge (same math the full planner and the pack run) and labels the
+  // result explicitly: total to carry + per-hour pace.
+  function _scenarioData(scen) {
+    var water = Math.round(scen.totalWater * 10) / 10;
+    var rate = Number(scen.perPersonWaterRate) || 0;
+    var act = scen.activity || {};
+    var scenObj = scen.scenario || {};
+    var actLabel = _t('widget.hydration.activity.' + scenObj.activity, act.label || 'Activity');
+    var label = (act.icon ? act.icon + ' ' : '') + actLabel
+      + (scenObj.duration ? ' · ' + scenObj.duration + 'h' : '')
+      + ' · ' + rate.toFixed(2) + ' L/h';
+    return {
+      water: water,
+      rate: rate,
+      lytes: scen.electrolytes || 0,
+      sources: '',
+      label: label,
+      tempC: null,
+      envMult: 1,
+      mode: 'scenario'
+    };
+  }
+
   function mountHydrationTrackerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
 
     var draft = props.draft || readTripDraft() || {};
-    var hData = getHydrationData(draft);
-    var nData = getNutritionData(draft, hData);
-    var waterPct = Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
+    // In the ACTIVE TRIP derive the trip-total scenario through the shared
+    // bridge (same number as the full planner + Gear Pack). Outside a live
+    // trip the daily heuristic stays, but its unit is now explicit.
+    var scen = null;
+    if (_inActiveTrip() && typeof window !== 'undefined' && window.HydrationScenarioCalculator) {
+      try {
+        var hsc = window.HydrationScenarioCalculator;
+        if (typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+          scen = hsc.calculate(hsc.tripDraftScenario(draft));
+        }
+      } catch (_) {}
+    }
+    var hData = scen ? _scenarioData(scen) : getHydrationData(draft);
+    var nData = scen
+      ? { cals: Math.round(scen.totalCalories || 0), foodKg: scen.foodKg || 0, protein: scen.protein || 0 }
+      : getNutritionData(draft, hData);
+    // Orb fill: heuristic scales the daily target (0–6 L); the scenario
+    // mode mirrors the full planner's meter, which scales the per-hour pace.
+    var waterPct = scen
+      ? Math.min(100, Math.max(20, Math.round(hData.rate * 100)))
+      : Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
     var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-ico" aria-hidden="true">💧</div>'
       + '<div class="ht-mini-body">'
         + '<div class="ht-mini-name">' + hData.water + ' L · ' + nData.cals.toLocaleString() + ' kcal</div>'
-        + '<div class="ht-mini-sub">' + _esc(hData.label) + ' · est. nutrition</div>'
+        + '<div class="ht-mini-sub">' + _esc(hData.label) + (scen
+          ? ' · ' + _t('widget.hydration.compactTotal', 'total')
+          : ' · est. nutrition') + '</div>'
       + '</div>'
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
-      + '<div class="ht-visual" role="img" aria-label="Water target ' + hData.water + ' liters and fuel target ' + nData.cals + ' calories">'
+      + '<div class="ht-visual" role="img" aria-label="' + (scen
+          ? 'Trip water ' + hData.water + ' liters total (' + hData.rate.toFixed(2) + ' L/h) and fuel ' + nData.cals + ' calories'
+          : 'Water target ' + hData.water + ' liters and fuel target ' + nData.cals + ' calories') + '">'
         + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%">'
           + '<div class="ht-water-fill" aria-hidden="true"></div>'
           + '<div class="ht-water-content">'
             + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + hData.water + '</span>'
-            + '<span class="ht-unit">L water</span>'
-            + '<span class="ht-orb-label">daily target</span>'
+            + '<span class="ht-unit">L</span>'
+            + '<span class="ht-orb-label">' + (scen
+              ? _t('widget.hydration.compactTotal', 'total')
+              : _t('widget.hydration.perDay', 'per day')) + '</span>'
           + '</div>'
         + '</div>'
         + '<div class="ht-fuel">'
           + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>Fuel target</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
           + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          + '<div class="ht-fuel-caption"><span>kcal / day</span><span>' + fuelPct + '% energy load</span></div>'
+          + '<div class="ht-fuel-caption"><span>' + (scen ? _t('widget.hydration.kcalTotal', 'kcal · total') : 'kcal / day') + '</span><span>' + fuelPct + '% energy load</span></div>'
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'

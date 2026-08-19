@@ -68,6 +68,9 @@ const gearKitSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearKit.mjs'), 'utf8
 // cell hover; the production shell includes it in the module block).
 const GID_DIR = path.join(__dirname, '..', '..', 'components');
 const gidSrc = fs.readFileSync(path.join(GID_DIR, 'GearItemDetail.mjs'), 'utf8');
+// Shared HydrationScenario service (single source of truth for the derived
+// Water/Food/Electrolytes rows) — injected alongside core/render.
+const hydrationScenarioSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'HydrationScenario.mjs'), 'utf8');
 
 /** Returns the HTML of one category group (`data-gp-cat="X"`) from a
  *  rendered widget string. Group HTML is a flat sequence of `<div
@@ -91,14 +94,31 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _card: null,
+    _derivedRows: [],
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); },
+    set innerHTML(v) {
+      this._innerHTML = String(v);
+      // Rebuild the derived-row mocks (stable identity per mount so hover
+      // toggles land on the SAME objects the test asserts against).
+      this._derivedRows = [];
+      const re = /data-gp-derived-hydration="1"/g;
+      let m = re.exec(this._innerHTML);
+      while (m) {
+        this._derivedRows.push({
+          classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, toggle(c, on) { if (on) this._s.add(c); else this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+        });
+        m = re.exec(this._innerHTML);
+      }
+    },
     querySelector(sel) {
       if (sel === '.at-card') return this._card;
       if (this._els && Object.prototype.hasOwnProperty.call(this._els, sel)) return this._els[sel];
       return null;
     },
-    querySelectorAll() { return []; },
+    querySelectorAll(sel) {
+      if (sel === '[data-gp-derived-hydration]') return this._derivedRows;
+      return [];
+    },
     _els: {},
   };
   // Card node: addEventListener captures handlers; closest() walks data
@@ -290,14 +310,47 @@ function buildSandbox(opts) {
     addEventListener() {},
     globalFinishPacking: opts.finishPacking !== false ? function () { finishCalls.count++; } : undefined,
     globalShowToast: function () {},
+    // Nutrition rates feed the shared HydrationScenario service (same config
+    // the hydration widget tests inject) — the derived AUTO rows need it.
+    NUTRITION_CONFIG: {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    },
     console: console,
+  };
+  // Document-level listeners (the hydration sync/hover bridge binds on
+  // document) are captured here so tests can emit td:hydration-* events.
+  const docListeners = {};
+  const docStub = {
+    createElement() { return { id: '', textContent: '', appendChild() {} }; },
+    getElementById() { return null; },
+    head: { appendChild() {} },
+    // No body on purpose: widget paths that early-return without a body
+    // (closet-drift) keep their historical test behavior.
+    addEventListener(type, fn) { docListeners[type] = fn; },
+    removeEventListener(type) { delete docListeners[type]; },
   };
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    document: { createElement() { return { id: '', textContent: '', appendChild() {} }; }, getElementById() { return null; }, head: { appendChild() {} } },
+    document: docStub,
     window: win,
     Date: Date,
+  };
+  sb.emitDoc = function (type, detail) {
+    if (docListeners[type]) docListeners[type]({ detail: detail || {} });
   };
   vm.createContext(sb);
   // Inject the canonical taxonomy + GearKit before the widget runs, so
@@ -315,7 +368,20 @@ function buildSandbox(opts) {
   // run AFTER taxonomy/gearKit/gid so the core's bridge reads resolve.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* core is best-effort in tests */ }
   try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* render is best-effort in tests */ }
-  return { sandbox: sb, finishCalls: finishCalls, storage: storage };
+  // Inject the shared HydrationScenario service (the widget's derived AUTO
+  // rows import it as real ESM; the sandbox strips that import, so the same
+  // names resolve here — mirrors the core/render injection above).
+  try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb); } catch (e) { /* hydration scenario is best-effort in tests */ }
+  return {
+    sandbox: sb,
+    finishCalls: finishCalls,
+    storage: storage,
+    // Fire a document-level event captured by the doc stub (the hydration
+    // sync/hover bridge binds its listeners on document).
+    emitDoc: function (type, detail) {
+      if (docListeners[type]) docListeners[type]({ detail: detail || {} });
+    },
+  };
 }
 
 async function runTests() {
@@ -2234,6 +2300,25 @@ async function runTests() {
       'cycle 3: pill re-renders as Carry');
   });
 
+  await tester.group('Counts-as pill stays on ONE row: min-width + nowrap, never a fixed width', (t) => {
+    // User request: "🍵 Consumed keep this in 1 row" — the fixed 58px width
+    // wrapped the longest label (Consumed) onto two lines. The pill must
+    // keep a MIN width (Carry/Worn rows still align with the weight column)
+    // and grow to its natural one-line width, with white-space:nowrap.
+    const pillRule = mjsSrc.match(/\.gp-worn-toggle \{ ([^}]+)\}/);
+    t.assert(!!pillRule && /min-width:58px/.test(pillRule[1]),
+      'pill uses min-width:58px (grows for Consumed) — got: ' + (pillRule ? pillRule[1] : 'no rule'));
+    t.assert(!!pillRule && /width:auto/.test(pillRule[1]),
+      'pill width auto-sizes to content instead of a fixed box');
+    t.assert(!!pillRule && /white-space:nowrap/.test(pillRule[1]),
+      'white-space:nowrap forbids a two-line wrap');
+    t.assert(!!pillRule && !/[^-]width:58px/.test(pillRule[1]),
+      'the fixed 58px width is gone (that is what wrapped Consumed)');
+    const mediaRule = mjsSrc.match(/@media \(max-width:520px\) \{ [\s\S]*?\.gp-worn-toggle \{ ([^}]+)\}/);
+    t.assert(!!mediaRule && /min-width:50px; width:auto;/.test(mediaRule[1]),
+      'the 520px media query also swaps width→min-width (got: ' + (mediaRule ? mediaRule[1] : 'no rule') + ')');
+  });
+
   await tester.group('Packed state: live checklist (td_gear_checklist) is authoritative over lastApiResult.packedItems', (t) => {
     // User report: "I'm not able to click on the checkbox to pack an item."
     // Root cause: MissionPlanner's plan result carries `packedItems` — an
@@ -3298,6 +3383,112 @@ async function runTests() {
     const manualPack = JSON.parse(sbM.storage['td_gear_checklist']);
     t.assert(Object.keys(manualPack).length === 1 && manualPack['Rain Shell'] === true,
       'manual leaves the checklist exactly as the user left it');
+
+    // ── Auto modes REBUILD the pack (replace, not accumulate): switching
+    // recommended → ultralight must swap the heavy insulation out, and the
+    // delta toast reports the weight SAVED. No draft → warm default, so no
+    // clothing requirement rows are missing (all base layers owned), but the
+    // always-on kit suggestions (stove/filter/bottle/food/nav/first/light/
+    // repair/sun/other + warm-band headwear, 990 g total) are ghost-packed by
+    // BOTH modes — they cancel out of the delta. The seeded checklist + ghost
+    // map mirror a previously-applied Recommended pack so the only change is
+    // the owned-pick swap: Puffy Jacket 450 g → Down Vest 300 g (Sun Hoody
+    // active / Hiking Pants bottom / Trail Shoes shoes / Wool Socks socks /
+    // Rain Shell shell stay). NOTE 'Wool Socks' — 'Merino Socks' would
+    // classify as ACTIVE ('merino' name keyword beats 'sock' in _layer).
+    const saveGear = [
+      { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
+      { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
+      { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
+      { name: 'Wool Socks', category: 'Clothing', weight: 60 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Down Vest', category: 'Clothing', weight: 300 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    // The always-on kit suggestion set `_detectMissingMandatory` produces for
+    // a no-draft warm default (names/weights mirror the shared SUGGEST catalog
+    // + TYPICAL_LAYER_WEIGHTS) — seeded so the before-weight matches a
+    // previously-applied Recommended pack.
+    const kitGhosts = {
+      'Sun Hat / Cap': { cat: 'Clothing', wt: 60, layer: 'accessory' },
+      'Winter Gas Mix': { cat: 'Cook & Hydration', wt: 200, layer: 'stove' },
+      'Water Filter': { cat: 'Cook & Hydration', wt: 90, layer: 'filter' },
+      'Collapsible Bottle': { cat: 'Cook & Hydration', wt: 60, layer: 'bottle' },
+      'Freeze-Dried Meal': { cat: 'Cook & Hydration', wt: 120, layer: 'food' },
+      'Map & Compass': { cat: 'Essentials', wt: 85, layer: 'nav' },
+      'First Aid Kit': { cat: 'Essentials', wt: 120, layer: 'first' },
+      'Headlamp': { cat: 'Essentials', wt: 60, layer: 'light' },
+      'Repair Kit / Tape': { cat: 'Essentials', wt: 45, layer: 'repair' },
+      'Sunscreen': { cat: 'Essentials', wt: 50, layer: 'sun' },
+      'Multi-tool': { cat: 'Other', wt: 100, layer: 'other' },
+    };
+    // A previously-applied Recommended pack persists BOTH the checklist
+    // entries (owned + ghosts) and the ghost map — seed both so the
+    // before-weight is the full 3120 g Recommended pack.
+    const seedPack = {
+      'Sun Hoody': true, 'Hiking Pants': true, 'Trail Shoes': true,
+      'Wool Socks': true, 'Puffy Jacket': true, 'Down Vest': true, 'Rain Shell': true,
+    };
+    for (const gkName in kitGhosts) seedPack[gkName] = true;
+    const sbSave = buildSandbox({
+      gear: saveGear,
+      storage: {
+        'td_gear_checklist': JSON.stringify(seedPack),
+        'td_gear_packed_missing': JSON.stringify(kitGhosts),
+      },
+    });
+    const saveToasts = [];
+    sbSave.sandbox.window.globalShowToast = function (title, msg) {
+      saveToasts.push({ title: title, body: typeof msg === 'string' ? msg : (msg && msg.message) });
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbSave.sandbox);
+    const slotSave = buildMockSlot();
+    sbSave.sandbox.window.mountGearPackWidget(slotSave);
+    const cardSave = slotSave._card;
+    const ulTarget2 = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
+      },
+    };
+    cardSave.fire('click', { target: ulTarget2 });
+    const ulPack2 = JSON.parse(sbSave.storage['td_gear_checklist']);
+    t.assert(ulPack2['Down Vest'] === true && ulPack2['Puffy Jacket'] === undefined
+      && ulPack2['Sun Hoody'] === true && ulPack2['Wool Socks'] === true,
+      'ultralight REPLACES the pack — heavy insulation swapped for the lightest (Puffy Jacket dropped, Sun Hoody + Wool Socks kept)');
+    const saveToast = saveToasts.find((t) => t.title === '\uD83E\uDEB6 Ultralight');
+    t.assert(!!saveToast && saveToast.body.indexOf('You save') !== -1 && saveToast.body.indexOf('450 g') !== -1
+      && saveToast.body.indexOf('2.67 kg') !== -1,
+      'delta toast reports the weight saved: "You save 450 g — pack now weighs 2.67 kg." (got ' + JSON.stringify(saveToast) + ')');
+
+    // ── ADD direction: ultralight → recommended rebuilds the full fitting
+    // pack (all 7 owned, 2130 g) + the same 990 g kit set on top of a 300 g
+    // seed → +2.82 kg, pack now weighs 3.12 kg.
+    const sbAdd = buildSandbox({
+      gear: saveGear,
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Down Vest': true }) },
+    });
+    const addToasts = [];
+    sbAdd.sandbox.window.globalShowToast = function (title, msg) {
+      addToasts.push({ title: title, body: typeof msg === 'string' ? msg : (msg && msg.message) });
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbAdd.sandbox);
+    const slotAdd = buildMockSlot();
+    sbAdd.sandbox.window.mountGearPackWidget(slotAdd);
+    const cardAdd = slotAdd._card;
+    const recTarget2 = {
+      closest: function (sel) {
+        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } } : null;
+      },
+    };
+    cardAdd.fire('click', { target: recTarget2 });
+    const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist']);
+    t.assert(recPack2['Sun Hoody'] === true && recPack2['Puffy Jacket'] === true && recPack2['Rain Shell'] === true
+      && recPack2['Wool Socks'] === true && recPack2['Hiking Pants'] === true && recPack2['Trail Shoes'] === true,
+      'recommended replaces the pack with ALL fitting owned gear');
+    const addToast = addToasts.find((t) => t.title === '\u2728 Recommended');
+    t.assert(!!addToast && addToast.body.indexOf('You add') !== -1 && addToast.body.indexOf('2.82 kg') !== -1
+      && addToast.body.indexOf('3.12 kg') !== -1,
+      'delta toast reports the weight added: "You add 2.82 kg — pack now weighs 3.12 kg." (got ' + JSON.stringify(addToast) + ')');
   });
 
   await tester.group('V3 parity: swap opens drawer and replaces the item', (t) => {
@@ -3581,6 +3772,90 @@ async function runTests() {
     t.assert(popMock.hidden === true, '✕ close hides the popover');
     t.assert(!card.classList.contains('gp-pop-open'),
       '✕ close drops gp-pop-open (card elevation released)');
+  });
+
+  await tester.group('item 29b: popover elevation lifts EVERY clipping shell (Edit-Pack modal / full-panel body)', (t) => {
+    // User report: "gear pack item details popover shows behind other
+    // elements / is not fully opaque." The .gp-card lift alone missed the
+    // OTHER overflow:hidden / overflow:auto shells the pack can live in
+    // (the Edit-Pack modal's .gp-em-body/.gp-em-main and the full-panel
+    // body) — the popover was clipped there, so its lower half rendered
+    // through the shell's translucent background. _gpPopShells walks up the
+    // DOM from the card and elevates every matching shell.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const popMock = { hidden: true };
+    const itemRow = {
+      classList: { add() {}, remove() {} },
+      querySelector(sel) { return sel === '.gp-detail-pop' ? popMock : null; },
+    };
+    const card = slot._card;
+    let cardKlass = 'at-card widget gp-card';
+    card.classList = {
+      add(c) { cardKlass = cardKlass.split(/\s+/).concat(c).join(' '); },
+      remove(c) { cardKlass = cardKlass.split(/\s+/).filter((k) => k !== c).join(' '); },
+      contains(c) { return cardKlass.split(/\s+/).indexOf(c) !== -1; },
+    };
+    // The card lives inside a clipping shell (the Edit-Pack modal's main
+    // scroll list, overflow:auto) — exactly the case the old fix missed.
+    let shellKlass = 'gp-em-main';
+    const shell = {
+      classList: {
+        add(c) { shellKlass = shellKlass.split(/\s+/).concat(c).join(' '); },
+        remove(c) { shellKlass = shellKlass.split(/\s+/).filter((k) => k !== c).join(' '); },
+        contains(c) { return shellKlass.split(/\s+/).indexOf(c) !== -1; },
+      },
+    };
+    card.parentNode = shell;
+    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !popMock.hidden) ? [popMock] : [];
+    const origQs = slot.querySelector.bind(slot);
+    slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const detBtn = { closest(sel) { return sel === '[data-gp-item]' ? itemRow : null; } };
+    card.fire('click', { target: { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } } });
+    t.assert(popMock.hidden === false, 'popover opens on detail click');
+    t.assert(card.classList.contains('gp-pop-open') && shell.classList.contains('gp-pop-open'),
+      'open popover lifts the card AND its clipping shell (gp-em-main)');
+    const closeBtn = {
+      closest(sel) {
+        if (sel === '[data-gp-detail-close]') return closeBtn;
+        if (sel === '.gp-detail-pop') return popMock;
+        if (sel === '.gp-item') return itemRow;
+        return null;
+      },
+    };
+    card.fire('click', { target: closeBtn });
+    t.assert(popMock.hidden === true, '✕ close hides the popover');
+    t.assert(!card.classList.contains('gp-pop-open') && !shell.classList.contains('gp-pop-open'),
+      '✕ close drops gp-pop-open from the card AND the shell');
+    // Static source: the elevation CSS covers the modal + full-panel shells
+    // (overflow:visible !important + z-index lift for each).
+    t.assert(/\.gp-em-main\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
+      'elevation CSS unclips the Edit-Pack modal main list');
+    t.assert(/\.gp-em-body\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
+      'elevation CSS unclips the Edit-Pack modal body');
+    t.assert(/\.at-insp-gear-pack-body\.gp-pop-open[^{]*\{[^}]*overflow:\s*visible !important/.test(mjsSrc),
+      'elevation CSS unclips the full-panel body');
+  });
+
+  await tester.group('item detail is FULLY opaque (user request)', (t) => {
+    // "make the item detail fully opaque!" — the popover must render a solid
+    // background at full opacity with NO backdrop-filter, and the open-state
+    // rule re-asserts the same at higher specificity so no theme tint / later
+    // stylesheet / ancestor compositing can fade it.
+    const popRule = mjsSrc.match(/\.gp-detail-pop, \.detail-hover, \.gid-pop \{ ([^}]+)\}/);
+    t.assert(!!popRule && /background:#131d2f !important/.test(popRule[1]),
+      'popover has a solid opaque background');
+    t.assert(!!popRule && /opacity:1 !important/.test(popRule[1]),
+      'popover forces full opacity');
+    t.assert(!!popRule && /backdrop-filter:none !important/.test(popRule[1]),
+      'popover forbids its own backdrop blur');
+    t.assert(!!popRule && /border:1px solid #2a3a5c/.test(popRule[1]),
+      'popover border is a solid non-alpha color (no see-through edges)');
+    const openRule = mjsSrc.match(/\.gp-item\.popover-open \.gp-detail-pop[^{]*\{ ([^}]+)\}/);
+    t.assert(!!openRule && /background:#131d2f !important/.test(openRule[1]) && /opacity:1 !important/.test(openRule[1]),
+      'open-state rule re-asserts the opaque background + opacity at higher specificity');
   });
 
   await tester.group('V3 parity: detail popover ✕ close drops the row open state (regression)', (t) => {
@@ -4210,6 +4485,21 @@ async function runTests() {
     const campChip = chipRow.indexOf('data-gp-add-sub="Camp Layer"');
     t.assert(accChip !== -1 && campChip !== -1 && accChip < campChip,
       'empty-sub chip row orders Clothing subs head → torso (Accessories before Camp Layer)');
+    // ALWAYS shown (user request: "this should always be shown at the bottom
+    // of the group"): the chip row renders in EVERY group — a FILLED sub
+    // (Active Layer, rendered as a section above) gets its + Add chip too,
+    // and the row sits BELOW the sections (bottom of the group), not gated
+    // on "at least one sub is empty".
+    t.assert(chipRow.indexOf('data-gp-add-sub="Active Layer"') !== -1,
+      'filled sub also renders its + Add chip in the always-present bottom row');
+    t.assert(activeSec !== -1 && emptyRow > activeSec,
+      'chip row renders BELOW the subcategory sections (bottom of the group)');
+    // Literal "bottom of the group": from the chip row to the group's
+    // closing tags there is NOTHING else (no sections, no item rows) — the
+    // + Add bar is the LAST element of the group.
+    const afterRow = html.slice(emptyRow, html.indexOf('</div></div>', emptyRow));
+    t.assert(afterRow.indexOf('gp-sub-sec') === -1 && afterRow.indexOf('gp-item') === -1,
+      'chip row is the LAST element inside the group (nothing renders after it)');
 
     // 3. Non-Clothing categories with NOTHING owned still render their full
     //    sub sets as chips (Sleep: Pad…Accessories; Shelter: Tent…Stakes;
@@ -5432,6 +5722,125 @@ async function runTests() {
     slot._card.fire('click', { target: tabTarget });
     t.assert(sb.sandbox.window.mountGearPackWidget,
       'category tab click handled successfully');
+  });
+
+  await tester.group('Hydration & Nutrition sync: derived AUTO rows in the checklist', (t) => {
+    // The shared HydrationScenario service computes the default scenario
+    // (4h hike / moderate / mild / 68kg) with the injected NUTRITION_CONFIG:
+    // water 1.0L (1000 g), food 0.28 kg (280 g), electrolytes 2 (10 g) — all
+    // as always-packed consumables under Cook & Hydration.
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+
+    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
+      'Water Carry row renders in the checklist');
+    t.assert(html.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
+      'Food Rations row renders in the checklist');
+    t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'Electrolyte Tabs row renders in the checklist');
+
+    // Bucketed under the Cook & Hydration group (the service's category).
+    // The group marker is HTML-escaped (&amp;) in the rendered attribute.
+    const cookGroup = groupHtml(html, 'Cook &amp; Hydration');
+    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && cookGroup.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
+      && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'derived rows land inside the Cook & Hydration group');
+
+    // ALL THREE derived rows must share ONE sub-section — the first row's
+    // (Food Rations) indentation is the correct one (user: "make sure the
+    // indentation of all the rows is correct. the first one is the correct
+    // one in this case"). Water Carry / Electrolyte Tabs used to fall
+    // through to flatRows (no section padding → visibly misaligned) because
+    // their accessory layer matched no Cook canonical sub; they now bucket
+    // under 'Food' like Food Rations. The flat-row escape leaves a
+    // `</div></div></div></div><div class="gp-item` boundary (row end +
+    // section close + next flat row) inside the section→chips slice.
+    // Scoped to the COOK group (other groups have their own chip rows).
+    const secToChips = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Food"'), cookGroup.indexOf('gp-sub-empty-row'));
+    t.assert(secToChips.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && secToChips.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'Water Carry + Electrolyte Tabs sit INSIDE the Food sub-section with Food Rations');
+    t.assert(secToChips.indexOf('</div></div></div></div><div class="gp-item') === -1,
+      'no derived row falls out of the Food section into flatRows (same indentation)');
+
+    // AUTO badge — each derived row carries it twice (row badge + the
+    // detail-popover badge), so 3 rows × 2 = 6.
+    t.assert((html.match(/gp-badge-auto[^>]*>AUTO<\/span>/g) || []).length === 6,
+      'all three derived rows carry the cyan AUTO badge (row + detail popover)');
+    t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 3,
+      'derived rows are marked data-gp-derived-hydration for hover highlight');
+    // Row-scoped slice (sub-bucketing can order Food before Water, so scope
+    // by the Water marker ± the row's inline width, not the next gp-item).
+    const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
+    const waterRow = html.slice(waterIdx - 150, waterIdx + 900);
+    t.assert(waterRow.indexOf('gp-checked') !== -1,
+      'Water Carry renders packed (gp-checked on the row div)');
+    t.assert(waterRow.indexOf('&#127861; Consumed') !== -1,
+      'derived rows count as Consumed (consumable weightType)');
+    t.assert(waterRow.indexOf('1.00 kg') !== -1,
+      'Water Carry weight = 1.00 kg (1000 g formatted)');
+
+    // Clicking a derived row's checkbox must NOT persist anything.
+    const cbTarget = {
+      closest(sel) {
+        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.0L' : null }) };
+        return null;
+      },
+    };
+    slot._card.fire('click', { target: cbTarget });
+    t.assert(!sb.storage['td_gear_checklist'] || JSON.stringify(sb.storage['td_gear_checklist']).indexOf('Water Carry 1.0L') === -1,
+      'clicking a derived row never writes it into td_gear_checklist');
+
+    // Pack all / Unpack all on the category skips derived rows.
+    const packAllTarget = {
+      closest(sel) {
+        if (sel === '.gp-pack-btn[data-gp-pack-cat]') return { getAttribute: (a) => a === 'data-gp-pack-cat' ? 'Cook & Hydration' : null };
+        return null;
+      },
+    };
+    slot._card.fire('click', { target: packAllTarget });
+    t.assert(!sb.storage['td_gear_checklist'] || JSON.stringify(sb.storage['td_gear_checklist']).indexOf('Water Carry 1.0L') === -1,
+      'category Pack all skips derived rows in persisted storage');
+
+    // The derived rows re-derive from the live draft: a 6h draft grows the
+    // water carry (active hours 5 → more water).
+    const sb6 = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb6.sandbox);
+    const slot6 = buildMockSlot();
+    sb6.sandbox.window.mountGearPackWidget(slot6);
+    t.assert(slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.7L"') !== -1
+      || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.8L"') !== -1
+      || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.6L"') !== -1,
+      'longer draft re-derives a bigger Water Carry row');
+  });
+
+  await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // td:hydration-hover toggles the highlight class on the derived rows.
+    sb.emitDoc('td:hydration-hover', { active: true });
+    const rows = slot.querySelectorAll('[data-gp-derived-hydration]');
+    t.assert(rows.length === 3 && rows.every(r => r.classList.contains('gp-hyd-sync')),
+      'hover-on highlights all derived rows');
+    sb.emitDoc('td:hydration-hover', { active: false });
+    t.assert(rows.every(r => !r.classList.contains('gp-hyd-sync')),
+      'hover-off removes the highlight');
+
+    // td:hydration-changed re-mounts the pack so the rows follow the card.
+    const before = slot._innerHTML;
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 3.6 } });
+    const after = slot._innerHTML;
+    t.assert(after.indexOf('data-gp-item="Water Carry 3.6L"') !== -1 && after !== before,
+      'hydration-changed re-derives rows from the announced scenario');
   });
 
   return tester.report();

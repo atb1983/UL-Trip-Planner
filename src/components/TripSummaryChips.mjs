@@ -90,6 +90,35 @@
     } catch (_) { return String(value); }
   }
 
+  // Pretty Day + Time badge for the trip-name heroes (Trip Designer header
+  // + Active Trip hero — same surface both places, user request). Returns
+  // { day, time } or null. Day reads Today/Tomorrow when adjacent, else
+  // "Sat, Aug 14"; time is a friendly 12-hour clock ("6:00 AM").
+  function formatStartBadge(value) {
+    if (!value) return null;
+    try {
+      var d = new Date(value);
+      if (isNaN(d.getTime())) return null;
+      var now = new Date();
+      var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      var diffDays = Math.round((dStart - dayStart) / 86400000);
+      var day;
+      if (diffDays === 0) day = 'Today';
+      else if (diffDays === 1) day = 'Tomorrow';
+      else {
+        var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      }
+      var h = d.getHours();
+      var ampm = h >= 12 ? 'PM' : 'AM';
+      var h12 = h % 12 || 12;
+      var mins = String(d.getMinutes()).padStart(2, '0');
+      return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+    } catch (_) { return null; }
+  }
+
   function formatDuration(days) {
     if (typeof days !== 'number' || days <= 0) return '';
     if (days < 1) return Math.round(days * 24) + 'h';
@@ -184,6 +213,7 @@
     formatActivity: formatActivity,
     formatCrew: formatCrew,
     formatStart: formatStart,
-    formatDuration: formatDuration
+    formatDuration: formatDuration,
+    formatStartBadge: formatStartBadge
   };
 })();

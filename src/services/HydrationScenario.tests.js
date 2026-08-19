@@ -1,0 +1,160 @@
+/**
+ * HydrationScenario.tests.js
+ *
+ * Covers the shared scenario math (single source of truth for the Hydration &
+ * Nutrition planner, the Gear Pack companion card, and the pack's derived
+ * Water/Food/Electrolytes rows): normalization bounds, the outing calculation
+ * (parity with the historical planner), derived pack rows, and the draft read.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const source = fs.readFileSync(path.join(__dirname, 'HydrationScenario.mjs'), 'utf8')
+  .replace(/^\s*export\s+\{[^}]+};?\s*$/m, '');
+
+const NUTRITION_CONFIG = {
+  intensity: { rates: {
+    low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+    standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+    aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+  } },
+  environment: { tiers: [
+    { tempC: 35, envMult: 1.5, exclusive: false },
+    { tempC: 28, envMult: 1.3, exclusive: false },
+    { tempC: 25, envMult: 1.1, exclusive: true }
+  ] },
+  electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+  human: { restWater: 0.6, restCal: 1 },
+  dog: { restWater: 0.9, restCal: 1.6 },
+  consumables: { kcalPerKg: 4000 }
+};
+
+let passed = 0;
+let failed = 0;
+function assert(condition, message) {
+  if (condition) passed++;
+  else { failed++; console.error('FAIL: ' + message); }
+}
+
+(function scenarioCalculatorParity() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  const result = sandbox.calculateScenario({ duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
+  assert(result.scenario.duration === 4, 'default scenario uses a four-hour outing');
+  assert(result.totalWater === 1, 'four-hour moderate hike calculates 1.0L for a 68kg person (planner parity)');
+  assert(result.totalCalories === 1100, 'four-hour moderate hike rounds human calories (planner parity)');
+  assert(result.electrolytes === 2, 'electrolytes = ceil(1.0L * 1.5)');
+  assert(result.foodKg === 0.28, 'food = 1100 kcal / 4000 kcal/kg = 0.28 kg');
+  assert(result.warning === '', 'normal scenario stays below the high-demand warning threshold');
+})();
+
+(function normalizationBounds() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  const s = sandbox.normalizeScenario({ duration: -3, activity: 'garbage', userWeight: 9999 });
+  assert(s.duration === 1, 'duration clamps to a one-hour minimum');
+  assert(s.activity === 'hike', 'unknown activity falls back to hike');
+  assert(s.userWeight === 200, 'user weight clamps to 200 max');
+  const d = sandbox.normalizeScenario(null);
+  assert(d.duration === 4 && d.intensity === 'moderate', 'null draft yields defaults');
+})();
+
+(function readTripDraftScenario() {
+  let stored = JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 });
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: (k) => (k === 'td_shell_designer_draft' ? stored : null) },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  assert(sandbox.readTripDraftScenario().duration === 6, 'reads duration from the trip draft');
+  stored = 'not json{';
+  assert(sandbox.readTripDraftScenario().duration === 4, 'malformed draft falls back to defaults');
+})();
+
+// User request: the ACTIVE TRIP planner shows REAL trip data, not the
+// interactive sandbox defaults. tripDraftScenario maps the designer draft's
+// vocabulary — durationDays (days), intensity low/mod/high, no explicit
+// temperature (live weather), no user weight (profile) — onto the scenario.
+(function tripDraftScenarioMapsRealTripData() {
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (k === 'td_user_profile' ? JSON.stringify({ name: 'Alex', weight: 82 }) : null),
+    },
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 30, wind: 8, rain: 5 } }) },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+
+  // 2-day trip, designed 'mod' intensity, hike, 30°C weather, 82kg profile.
+  const trip = sandbox.tripDraftScenario({
+    origin: 'Sierra', activity: 'hike', intensity: 'mod', durationDays: 2, forecastSource: 'live',
+  });
+  assert(trip.duration === 12, '2-day trip estimates a full active day capped at 12h (got ' + trip.duration + ')');
+  assert(trip.activity === 'hike', 'draft activity maps straight through');
+  assert(trip.intensity === 'moderate', 'designer mod intensity maps to moderate');
+  assert(trip.temperature === 'warm', '30°C live weather maps to the warm band');
+  assert(trip.userWeight === 82, 'profile weight is used when present');
+
+  // Sub-day quick trip (designer 0.1 = "Quick 2-3h") floors at a 3h outing.
+  const quick = sandbox.tripDraftScenario({ activity: 'walk', intensity: 'low', durationDays: 0.1 });
+  assert(quick.duration === 3, 'sub-day quick trip floors at 3h');
+  assert(quick.intensity === 'easy', 'designer low intensity maps to easy');
+
+  // Designer hard intensity, cold weather, and no profile weight → 68 default.
+  const coldWindow = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: () => null },
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 5, wind: 8, rain: 5 } }) },
+  };
+  const coldSandbox = { window: coldWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(coldSandbox);
+  vm.runInContext(source, coldSandbox);
+  const cold = coldSandbox.tripDraftScenario({ activity: 'run', intensity: 'high', durationDays: 1 });
+  assert(cold.intensity === 'hard', 'designer high intensity maps to hard');
+  assert(cold.temperature === 'cool', '5°C weather maps to the cool band');
+  assert(cold.userWeight === 68, 'no profile weight falls back to the default');
+
+  // Unknown activity/intensity fall back to defaults instead of throwing.
+  const junk = sandbox.tripDraftScenario({ activity: 'surf', intensity: 'zzz', durationDays: 1 });
+  assert(junk.activity === 'hike' && junk.intensity === 'moderate', 'unknown vocabulary falls back to defaults');
+})();
+
+(function deriveHydrationRows() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  const rows = sandbox.deriveHydrationRows({ totalWater: 3.6, foodKg: 0.3, electrolytes: 6 });
+  assert(rows.length === 3, 'three derived rows (water/food/electrolytes)');
+  const water = rows[0];
+  assert(water.name === 'Water Carry 3.6L', 'water row name embeds the liters');
+  assert(water.weight === 3600, 'water row weight = liters * 1000 g');
+  assert(water.weightType === 'consumable', 'water row is a consumable');
+  assert(water.category === 'Cook & Hydration', 'water row lands in Cook & Hydration');
+  assert(water._derivedHydration === true && water._hydKey === 'water', 'derived marker + key present');
+  const food = rows[1];
+  assert(food.name === 'Food Rations 0.30kg' && food.weight === 300, 'food row mirrors the kg');
+  const tabs = rows[2];
+  assert(tabs.name === 'Electrolyte Tabs x6' && tabs.weight === 30, 'electrolytes row = tabs * 5 g');
+  assert(sandbox.deriveHydrationRows(null).length === 0, 'null result yields no rows');
+  assert(sandbox.deriveHydrationRows({ totalWater: 0, foodKg: 0, electrolytes: 0 }).length === 0,
+    'zero scenario yields no rows');
+  const localized = sandbox.deriveHydrationRows({ totalWater: 1, foodKg: 1, electrolytes: 1 }, function (key, fallback) {
+    return key === 'widget.gearPack.waterCarry' ? 'Agua para llevar' : fallback;
+  });
+  assert(localized[0].name.indexOf('Agua para llevar') === 0, 't() lookup localizes row names');
+})();
+
+console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

@@ -85,7 +85,7 @@ function makeFieldMock() {
   return el;
 }
 
-function run() {
+async function run() {
   // ── 1. Real-world product-name battery ─────────────────────────────
   const { window } = loadDialog();
   const rec = (name) => window.detectRecommendations(name);
@@ -168,8 +168,9 @@ function run() {
       return null;
     };
 
-    // Explicit click (force=true) → fills + toasts a summary.
-    window.globalAutoRecommendGearFields(true);
+    // Explicit click (force=true) → fills + toasts a summary. The photo
+    // lookup is awaited (no transport stub → resolves '' without a photo).
+    await window.globalAutoRecommendGearFields(true);
     assert.equal(catPill.clicked, 1, 'category pill is clicked');
     assert.equal(wtOpt.clicked, 1, 'weight-type option is clicked');
     assert.equal(subInput.value, 'Shelter ⛺>Tent', 'subcategory replaces stale tokens from another parent');
@@ -361,7 +362,7 @@ function run() {
     fakeDoc.getElementById = () => ({ value: 'Osprey Exos 58 Backpack' });
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
     window._editingGearItemData = { tags: ['pack'] }; // 'carry' not present yet
-    window.globalAutoRecommendGearFields(true);
+    await window.globalAutoRecommendGearFields(true);
     assert.equal(toasts.length, 1, 'dedupe toast fires');
     assert.ok(toasts[0].msg.includes('Tags: essentials, carry'), 'only newly-added tags are reported');
     assert.ok(!toasts[0].msg.includes('Tags: pack, carry'), 'existing tags are not over-reported');
@@ -430,14 +431,25 @@ function run() {
   }
 
   {
-    // Rich detection extras (brand / weight / photo search / product link)
-    // from the Gear Detection Service. The fake doc returns per-id field
-    // mocks so the extras apply; only untouched fields are filled.
+    // Rich detection extras (brand / weight / photo / product link) from
+    // the Gear Detection Service. The fake doc returns per-id field mocks
+    // so the extras apply; only untouched fields are filled. The photo is
+    // the ACTUAL first-match image URL from the server-owned adapter (user
+    // request) — never a Google Images search link anymore.
     const { window, fakeDoc } = loadDialog();
     const toasts = [];
     const fields = {};
+    const photoLookups = [];
     window.globalShowToast = (msg, type) => toasts.push({ msg, type });
     window.globalAddEditGearTag = () => true;
+    // Stub of the same-origin transport the dialog uses (js/api.service.mjs
+    // apiRequest → GET /api/providers/image-search).
+    window.API = {
+      apiRequest: async (endpoint) => {
+        photoLookups.push(endpoint);
+        return { imageUrl: 'https://images.example.com/pants.jpg' };
+      },
+    };
     fakeDoc.getElementById = (id) => {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
       // Sub-application is not this case's focus — keep the sub ids null.
@@ -446,19 +458,21 @@ function run() {
       return fields[id];
     };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
-    window.globalAutoRecommendGearFields(true);
+    await window.globalAutoRecommendGearFields(true);
 
     assert.equal(fields['edit-gear-brand'].value, 'Adidas', 'brand is auto-filled');
     assert.equal(fields['edit-gear-weight'].value, '150', 'weight estimate auto-filled in g (hidden field is always grams)');
     assert.equal(fields['weight-display-val'].innerText, '150', 'weight chip shows the estimate (g mode)');
     assert.equal(fields['weight-display-unit'].innerText, 'g', 'weight chip unit follows the tracked unit');
-    assert.ok(fields['popover-img-url'].value.startsWith('https://www.google.com/search?q='), 'photo search URL filled');
-    assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'photo URL is a Google Images search');
+    assert.equal(fields['popover-img-url'].value, 'https://images.example.com/pants.jpg', 'photo gets the ACTUAL first-match image URL from the server adapter');
+    assert.equal(fields['edit-gear-img'].value, 'https://images.example.com/pants.jpg', 'hidden img mirrors the found photo');
+    assert.equal(photoLookups.length, 1, 'photo lookup hits the server adapter exactly once');
+    assert.ok(photoLookups[0].includes('/providers/image-search?q='), 'photo lookup goes through the server-owned adapter');
+    assert.ok(!fields['popover-img-url'].value.includes('google.com'), 'no Google Images search link is stored');
     assert.ok(fields['popover-prod-url'].value.startsWith('https://www.google.com/search?q='), 'product link filled');
-    assert.ok(!fields['popover-img-url'].value.includes(' '), 'photo URL is URL-encoded (no raw spaces)');
     assert.ok(toasts[0].msg.includes('Brand: Adidas'), 'toast lists the brand');
     assert.ok(toasts[0].msg.includes('Weight: ~150 g'), 'toast lists the weight estimate');
-    assert.ok(toasts[0].msg.includes('Photo search'), 'toast lists the photo search');
+    assert.ok(toasts[0].msg.includes('Photo'), 'toast lists the photo');
     assert.ok(toasts[0].msg.includes('Link'), 'toast lists the product link');
   }
 
@@ -468,6 +482,9 @@ function run() {
     const fields = {};
     window.globalShowToast = () => {};
     window.globalAddEditGearTag = () => true;
+    window.API = {
+      apiRequest: async () => ({ imageUrl: 'https://images.example.com/pants.jpg' }),
+    };
     fakeDoc.getElementById = (id) => {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
       if (id === 'edit-gear-brand') return { value: 'My Own Brand' };
@@ -478,11 +495,11 @@ function run() {
       return fields[id];
     };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
-    window.globalAutoRecommendGearFields(true);
+    await window.globalAutoRecommendGearFields(true);
 
     assert.equal(fields['edit-gear-brand'], undefined, 'existing brand is never overwritten');
     assert.equal(fields['edit-gear-weight'], undefined, 'existing weight is never overwritten');
-    assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'empty photo field still receives the search URL');
+    assert.equal(fields['popover-img-url'].value, 'https://images.example.com/pants.jpg', 'empty photo field still receives the real first-match image');
   }
 
   // ── 9. Weight fine-tune range by category (user request) ───────────
@@ -505,6 +522,26 @@ function run() {
     assert.equal(sandbox.__maxForCats(['Sleep 🛌']), 5000, 'Sleep → full 5 kg range');
     assert.equal(sandbox.__maxForCats(['Shelter ⛺', 'Clothing 🧥']), 5000, 'any heavy category widens the range (multi-select)');
     assert.equal(sandbox.__maxForCats('Essentials 🧭'), 1500, 'string input (single category) handled');
+  }
+
+  // ── 9b. Photo popover empty state shows the DETECTED category emoji
+  // (user request): when the URL is empty the preview renders the current
+  // category's icon (Sleep 🛌 → 🛌) instead of an empty frame, with the 📷
+  // camera until a category is picked/Auto-Filled.
+  {
+    const src = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
+    assert.ok(src.includes('id="popover-img-empty"'), 'photo popover has the empty-state placeholder element');
+    assert.ok(src.includes('id="popover-img-empty-emoji"'), 'empty-state placeholder has an emoji slot');
+    assert.ok(src.includes('id="popover-img-empty-label"'), 'empty-state placeholder has a label slot');
+    const m = src.match(/const _gearCategoryEmoji = function[\s\S]*?\n  \};/);
+    assert.ok(m, '_gearCategoryEmoji helper block present in the dialog script');
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(m[0] + '\nthis.__catEmoji = (l) => _gearCategoryEmoji(l);', sandbox);
+    assert.equal(sandbox.__catEmoji('Sleep 🛌'), '🛌', 'Sleep → 🛌');
+    assert.equal(sandbox.__catEmoji('Cook & Hydration 🍳'), '🍳', 'Cook & Hydration → 🍳');
+    assert.equal(sandbox.__catEmoji('Clothing 🧥'), '🧥', 'Clothing → 🧥');
+    assert.equal(sandbox.__catEmoji(''), '📷', 'no category → camera icon fallback');
   }
 
   // ── 10. Tag suggestions are category-strict (user request) ──────────
@@ -588,4 +625,9 @@ function run() {
   console.log('gearAutofill.tests.js: all assertions passed');
 }
 
-if (require.main === module) run();
+if (require.main === module) {
+  run().catch((error) => {
+    console.error('gearAutofill.tests.js FAILED:', error);
+    process.exitCode = 1;
+  });
+}

@@ -555,6 +555,88 @@ async function runTests() {
     t.assert(threw, 'onClose throws for a non-function callback');
   });
 
+  // ─── 5c. InspectorSlot: close() removes stacked sub-panel overlays ────
+  // Regression (user report: Emergency Contact CTA stuck on "Saving…"):
+  // openSubPanel appends its overlay OUTSIDE .rail-sheet-body, so
+  // unmountCurrent()'s body clear cannot reach it. A close() that left the
+  // overlay in place stranded the sub-panel's disabled save CTA over a
+  // cleared sheet. close() must dismiss stacked overlays too.
+  await tester.group('InspectorSlot: close() removes stacked sub-panel overlays', (t) => {
+    // Bespoke container: knows .rail-sheet-body (the base sheet body that
+    // unmountCurrent clears — a SIBLING of the overlay, so clearing it must
+    // not remove the overlay) and can find .insp-subpanel-overlay children.
+    function buildInspectorWithBody() {
+      const container = buildMockContainer('shell-inspector');
+      const baseQs = container.querySelector.bind(container);
+      container.querySelector = (sel) => {
+        if (sel === '.rail-sheet-body') return container._body || null;
+        return baseQs(sel);
+      };
+      const body = { _innerHTML: '', set innerHTML(v) { this._innerHTML = String(v); } };
+      container._body = body;
+      container._children.push(body);
+      const baseQsa = container.querySelectorAll.bind(container);
+      container.querySelectorAll = (sel) => {
+        if (sel === '.insp-subpanel-overlay') {
+          return container._children.filter((ch) => ch && ch.className && String(ch.className).indexOf('insp-subpanel-overlay') !== -1);
+        }
+        return baseQsa(sel);
+      };
+      container.appendChild = (node) => { node.parentNode = container; container._children.push(node); return node; };
+      container.removeChild = (node) => {
+        const idx = container._children.indexOf(node);
+        if (idx !== -1) container._children.splice(idx, 1);
+        node.parentNode = null;
+      };
+      return container;
+    }
+
+    const container = buildInspectorWithBody();
+    const doc = buildMockDocument({ 'shell-inspector': container });
+    // Element factory so openSubPanel can create its overlay DOM.
+    doc.createElement = function () {
+      const el = {
+        _cls: '', _attrs: {}, _children: [], _innerHTML: '', _body: null, parentNode: null,
+        set className(v) { this._cls = String(v); },
+        get className() { return this._cls; },
+        setAttribute(name, value) { this._attrs[name] = String(value); },
+        getAttribute(name) { return this._attrs[name] || null; },
+        set innerHTML(v) { this._innerHTML = String(v); },
+        get innerHTML() { return this._innerHTML; },
+        appendChild(node) { this._children.push(node); node.parentNode = this; return node; },
+        querySelector(sel) {
+          if (sel === '.insp-subpanel-body') {
+            if (!this._body) this._body = { _innerHTML: '', set innerHTML(v) { this._innerHTML = String(v); } };
+            return this._body;
+          }
+          return null;
+        },
+        querySelectorAll() { return []; },
+        addEventListener() {},
+        removeEventListener() {},
+        focus() {},
+      };
+      return el;
+    };
+    doc.removeEventListener = function () {};
+
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+
+    const i = new InspectorSlot('shell-inspector');
+    i.open();
+    const overlay = i.openSubPanel('fake-emergency', { title: 'Emergency Contact', icon: '🚨', props: { html: '<button>Saving…</button>' } });
+    t.assert(overlay !== null && overlay.className === 'insp-subpanel-overlay',
+      'openSubPanel stacks an overlay over the base sheet');
+    t.assert(overlay.parentNode === container, 'overlay is a direct child of the inspector container (outside .rail-sheet-body)');
+
+    i.close();
+    t.assert(overlay.parentNode === null, 'close() removes the stacked sub-panel overlay (no zombie Saving… CTA)');
+    t.assert(container._children.indexOf(overlay) === -1, 'overlay is no longer a child of the inspector');
+    t.assert(i.container._body._innerHTML === '', 'close() still clears the base sheet body');
+  });
+
   // ─── 6. InspectorSlot: setContent lifecycle ─────────────────────────────
   await tester.group('InspectorSlot: setContent (string + node + invalid)', (t) => {
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };

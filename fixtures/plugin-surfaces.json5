@@ -92,10 +92,10 @@
       widget: [
         { slot: 'slot-support',   span: 1, tint: 'amber',  label: 'Support',         focus: [] },
         { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['active'] },
-        // User request: the Insights widget belongs to the base (system)
-        // plugin — always on, never gated behind the toggleable insights
-        // extension card.
-        { slot: 'slot-insights', span: 2, tint: 'cyan', label: 'Trip Insights', focus: ['active'] },
+        // User request: Trip Insights & Warnings is an Active-Trip widget
+        // ONLY — no dashboard slot (the AT mounts it in slot-insights-at
+        // with its trip context; the insights extension card keeps its rail
+        // tab + notifications).
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -463,12 +463,9 @@
       widget: [
         { slot: 'slot-gear-checklist', span: 1, tint: 'emerald', label: 'Gear Checklist', focus: [] },
         { slot: 'slot-gear-closet',    span: 1, tint: 'purple',  label: 'Gear Closet',    focus: [] },
-        { slot: 'slot-pack-weight',    span: 1, tint: 'orange',  label: 'Pack Weight',    focus: [] },
-        // TODO-item: Gear Pack was missing from the dashboard entirely — it
-        // only existed on the Active Trip (slot-gearpack-at). Declaring the
-        // dashboard surface here makes the generated catalogue + focus map
-        // (build:plugins) mount it on the dashboard grids.
-        { slot: 'slot-gearpack',       span: 2, tint: 'purple',  label: 'Gear Pack',      focus: ['active'] },
+        // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
+        // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /
+        // at-insp-pack-weight), never on the dashboard grid.
       ],
       active: [
         { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },

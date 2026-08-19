@@ -884,12 +884,99 @@ async function runTests() {
       'when-summary start element removed');
     const pillVal = sb.canvas.querySelector('#td-range-val');
     t.assert(pillVal !== null, 'range pill label element exists');
-    t.assert(pillVal && pillVal.textContent.indexOf('Aug 14, 06:00') !== -1,
-      'range pill seeded from the override (got ' + (pillVal && pillVal.textContent) + ')');
+    // Structured label (user request): the formatted pill is built via
+    // innerHTML color-coded segments (day + time spans, tinted chips). The
+    // sandbox persists the write into canvas._innerHTML (its per-node
+    // innerHTML getter stops at the first nested close tag), so assert on
+    // the canvas HTML like the other template-level checks.
+    const pillHtml = sb.canvas._innerHTML;
+    const pillSegStart = pillHtml.indexOf('td-range-val');
+    const pillSeg = pillSegStart !== -1 ? pillHtml.substring(pillSegStart) : '';
+    t.assert(pillSeg && pillSeg.indexOf('td-rng-day') !== -1 && pillSeg.indexOf('Aug 14') !== -1
+      && pillSeg.indexOf('td-rng-time') !== -1 && pillSeg.indexOf('06:00') !== -1,
+      'range pill seeded from the override with day + time segments (got ' + pillSeg.slice(0, 160) + ')');
     // Relative departure rides on the pill (TODO: "add if departure is now,
-    // or in 3 hours") — compact 'now' / 'in 3h' / 'tomorrow' suffix.
-    t.assert(pillVal && / · (now|in [0-9]+h|tomorrow|in [0-9]+ days|started [0-9]+h ago)/.test(pillVal.textContent),
-      'range pill shows a relative departure suffix (got ' + (pillVal && pillVal.textContent) + ')');
+    // or in 3 hours") — compact 'now' / 'in 3h' / 'tomorrow' suffix chip.
+    t.assert(pillSeg && /(now|in [0-9]+h|tomorrow|in [0-9]+ days|started [0-9]+h ago)/.test(pillSeg)
+      && pillSeg.indexOf('td-rng-rel') !== -1,
+      'range pill shows a relative departure chip (got ' + pillSeg.slice(0, 160) + ')');
+  });
+
+  // Hero Day + Time badge (right of the trip preview/name — the same
+  // surface the Active Trip hero reuses). The badge ships hidden and only
+  // shows once a startDate is set, then reads the friendly day + time.
+  await tester.group('hero Day + Time badge: hidden until a start is set, then day · time', (t) => {
+    // Markup: the header ships the badge + day/time nodes.
+    const sb0 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb0);
+    sb0.sandbox.window.globalMountTripDesignerView(sb0.canvas, {});
+    const h0 = sb0.canvas._innerHTML;
+    t.assert(h0.indexOf('id="td-hero-start"') !== -1 && h0.indexOf('id="td-hero-start-day"') !== -1
+      && h0.indexOf('id="td-hero-start-time"') !== -1,
+      'header ships the Day + Time badge nodes');
+    // No startDate → badge stays hidden (direct refresh call, like the
+    // mount completion refresh would after Reset).
+    const badgeEmpty = sb0.canvas.querySelector('#td-hero-start');
+    sb0.sandbox.tdRefreshHeroStart(sb0.canvas, {});
+    t.assert(badgeEmpty && badgeEmpty.hidden === true, 'badge hidden when no start is set');
+
+    // With a future start → badge visible, day reads weekday + short date,
+    // time reads a friendly 12-hour clock (future date avoids the flaky
+    // Today/Tomorrow relative branch).
+    const future = new Date(Date.now() + 10 * 86400000);
+    future.setHours(6, 30, 0, 0);
+    const pad2 = function (n) { return String(n).padStart(2, '0'); };
+    const iso = future.getFullYear() + '-' + pad2(future.getMonth() + 1) + '-' + pad2(future.getDate())
+      + 'T' + pad2(future.getHours()) + ':' + pad2(future.getMinutes());
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { startDateOverride: iso });
+    const badge = sb.canvas.querySelector('#td-hero-start');
+    const dayEl = sb.canvas.querySelector('#td-hero-start-day');
+    const timeEl = sb.canvas.querySelector('#td-hero-start-time');
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    t.assert(badge && badge.hidden === false, 'badge visible once a start is set');
+    t.assert(dayEl && dayEl.textContent === wd + ', ' + months[future.getMonth()] + ' ' + future.getDate(),
+      'badge day reads weekday + short date (got ' + (dayEl && dayEl.textContent) + ')');
+    t.assert(timeEl && timeEl.textContent === '6:30 AM',
+      'badge time is a friendly 12-hour clock (got ' + (timeEl && timeEl.textContent) + ')');
+  });
+
+  // Hero LIVE now-clock (user request): right now's date + time INCLUDING
+  // seconds, ticking every second — a distinct badge next to the trip-start
+  // one. Always visible (it's the current time, no start gate); mount starts
+  // the interval, unmount clears it.
+  await tester.group('hero live now-clock: current date + time incl. seconds, ticks while mounted', (t) => {
+    // Markup: the header ships the now-clock nodes (day · time with a
+    // seconds slot) next to the trip-start badge.
+    const sb0 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb0);
+    sb0.sandbox.window.globalMountTripDesignerView(sb0.canvas, {});
+    const h0 = sb0.canvas._innerHTML;
+    t.assert(h0.indexOf('id="td-hero-now"') !== -1 && h0.indexOf('id="td-hero-now-day"') !== -1
+      && h0.indexOf('id="td-hero-now-time"') !== -1,
+      'header ships the live now-clock nodes');
+    // No start gate: the badge is NOT hidden by markup and nothing hides it.
+    const badge = sb0.canvas.querySelector('#td-hero-now');
+    t.assert(badge && badge.hidden !== true,
+      'now-clock badge is always visible (no hidden attr, nothing hides it)');
+    // The direct refresh writes today's weekday + date and a 12-hour time
+    // that INCLUDES seconds (the whole point of the live clock).
+    sb0.sandbox.tdRefreshHeroNow(sb0.canvas);
+    const dayEl = sb0.canvas.querySelector('#td-hero-now-day');
+    const timeEl = sb0.canvas.querySelector('#td-hero-now-time');
+    t.assert(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/.test(dayEl.textContent),
+      'now-clock day reads weekday + short date (got "' + (dayEl && dayEl.textContent) + '")');
+    t.assert(/^\d{1,2}:\d{2}:\d{2} (AM|PM)$/.test(timeEl.textContent),
+      'now-clock time INCLUDES seconds (got "' + (timeEl && timeEl.textContent) + '")');
+    // Mount starts the per-second tick; unmount clears it (no stray
+    // interval may keep ticking against a torn-down view).
+    t.assert(!!sb0.canvas._tdNowInterval,
+      'mount starts the now-clock interval');
+    sb0.sandbox.window.globalUnmountTripDesignerView(sb0.canvas);
+    t.assert(sb0.canvas._tdNowInterval === null,
+      'unmount clears the now-clock interval');
   });
 
   // Group 3b — UI/UX audit fixes: section-header keyboard collapse,
@@ -1324,9 +1411,12 @@ async function runTests() {
     t.assert(parsed >= todayStart.getTime(),
       'default start is today or later (got ' + st.startDate + ' → ' + new Date(parsed).toISOString() + ')');
     const pillVal2 = sb.canvas.querySelector('#td-range-val');
-    t.assert(pillVal2 && pillVal2.textContent.indexOf('Start & End') === -1
-      && pillVal2.textContent.indexOf('·') !== -1,
-      'range pill shows a formatted default plan (got ' + (pillVal2 && pillVal2.textContent) + ')');
+    const canvasHtml2 = sb.canvas._innerHTML || '';
+    const pillSegStart2 = canvasHtml2.indexOf('td-range-val');
+    const pillHtml2 = pillSegStart2 !== -1 ? canvasHtml2.substring(pillSegStart2) : '';
+    t.assert(pillHtml2 && pillHtml2.indexOf('Start &amp; End') === -1
+      && (pillHtml2.indexOf('td-rng-dur') !== -1 || pillHtml2.indexOf('td-rng-chip') !== -1),
+      'range pill shows a formatted default plan with segments (got ' + pillHtml2.slice(0, 160) + ')');
     // The 📐 Start/End range pill + inline range host exist (the two ⚙️
     // CUSTOM chips + inline start/duration pickers are gone, and the
     // right-side timing panel is fully removed).
@@ -1891,6 +1981,68 @@ async function runTests() {
     const name14 = sb14.canvas.querySelector('#td-trip-name');
     t.assert(st14 && (st14.tripName || (name14 && name14.value)),
       'fresh mount after reset: auto-generated trip name returns (got: ' + (st14 && st14.tripName) + ')');
+  });
+
+  // Group 21a — Trip-name AUTOFILL improvements (user request): the
+  // generated name LIVE-regenerates as activity / destination / duration
+  // are filled in (destination-first), and it becomes the trip's OFFICIAL
+  // name — shown at the designer header #td-title (and later the Active
+  // Trip hero at-trip-title). Placeholder names never drive the header.
+  await tester.group('trip-name autofill: live regeneration, destination-first, official header title', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const nameInput = sb.canvas.querySelector('#td-trip-name');
+    const titleEl = sb.canvas.querySelector('#td-title');
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Fresh mount: a placeholder name ('Outing' from the 0.1d seed) is
+    // written into the input but must NOT drive the header title.
+    t.assert(nameInput && nameInput.value.length > 0,
+      'mount: the name input auto-fills a placeholder');
+    t.assert(titleEl && titleEl.textContent === 'YOUR NEXT ADVENTURE',
+      'placeholder must NOT drive the header title (got: ' + (titleEl && titleEl.textContent) + ')');
+
+    // Activity picked → the auto-name regenerates (was stuck on the
+    // placeholder before — the core autofill fix).
+    st.activity = 'hike';
+    st.destination = '';
+    st.durationDays = 0.1;
+    sb.sandbox.tdAutoGenerateTripName(sb.canvas, st);
+    t.assert(nameInput.value.indexOf('Scenic Hike') !== -1,
+      'activity pick regenerates the name (got: ' + nameInput.value + ')');
+    t.assert(st.tripName === nameInput.value, 'regenerated name lands in state');
+
+    // Destination added → destination-FIRST "to" phrasing wins over the
+    // origin (the trip goes TO somewhere).
+    st.destination = 'Summit Ridge, CA';
+    sb.sandbox.tdAutoGenerateTripName(sb.canvas, st);
+    t.assert(nameInput.value === 'Scenic Hike to Summit Ridge',
+      'destination-first naming (got: ' + nameInput.value + ')');
+
+    // The official name drives the designer header title (#td-title) and
+    // drops data-i18n so a translation pass can never clobber it.
+    sb.sandbox.tdRefreshDesignerTitle(sb.canvas, st);
+    t.assert(titleEl.textContent === 'Scenic Hike to Summit Ridge',
+      '#td-title shows the official trip name (got: ' + (titleEl && titleEl.textContent) + ')');
+    t.assert(titleEl.getAttribute('data-i18n') === null,
+      'official title drops data-i18n (no translation clobber)');
+
+    // Clearing the name restores the default heading + i18n hook.
+    st.tripName = '';
+    nameInput.value = '';
+    sb.sandbox.tdRefreshDesignerTitle(sb.canvas, st);
+    t.assert(titleEl.textContent === 'YOUR NEXT ADVENTURE',
+      'cleared name restores the default heading (got: ' + (titleEl && titleEl.textContent) + ')');
+    t.assert(titleEl.getAttribute('data-i18n') === 'designer.header.title',
+      'restored heading carries the i18n hook again');
+
+    // A user-typed name (NOT the auto-name) also drives the title.
+    st.tripName = 'Big Hike';
+    sb.sandbox.tdRefreshDesignerTitle(sb.canvas, st);
+    t.assert(titleEl.textContent === 'Big Hike',
+      'user-typed name drives the header title (got: ' + (titleEl && titleEl.textContent) + ')');
   });
 
   // Group 21b — Custom activity DEFINITION (name + intensity) is a
@@ -3726,12 +3878,15 @@ async function runTests() {
     t.assert(host.getAttribute('hidden') !== null, '✓ Apply closes the range picker');
 
     // (f) The 📐 pill shows the duration + trip-type label too, so the
-    //     whole plan reads at a glance (e.g. '… → 08/21 21:30 · 1.5d ·
-    //     Weekend Trip').
+    //     whole plan reads at a glance (e.g. '… → 08/21 21:30 · ⏱ 1.5d ·
+    //     ⛺ Weekend Trip' as tinted chips). The sandbox persists innerHTML
+    //     writes into canvas._innerHTML (its per-node textContent getter
+    //     only tracks textContent writes), so assert on the pill segment.
     const pillVal = sb.canvas.querySelector('#td-range-val');
-    t.assert(pillVal && pillVal.textContent.indexOf('1.5d') !== -1
-      && pillVal.textContent.indexOf('Weekend Trip') !== -1,
-      'range pill shows duration + trip type (got: ' + (pillVal && pillVal.textContent) + ')');
+    const pillSegHtml = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
+    t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-dur') !== -1 && pillSegHtml.indexOf('1.5d') !== -1
+      && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('Weekend Trip') !== -1,
+      'range pill shows duration + trip type chips (got: ' + pillSegHtml.slice(0, 200) + ')');
   });
 
   // Group 16a — The Start/End popover is a true OVERLAY: on desktop it is
@@ -4247,6 +4402,44 @@ async function runTests() {
       t.assert(sb.sandbox.window.__tdForecastOrigin === (40.4168 + ',' + -3.7038).toLowerCase(),
         'throttle key is the resolved home coords, not the name string');
     });
+  });
+
+  // Group 19a — tdFormatLocation: coordinates matching the user's stored
+  // home location display as "My location" (user request) instead of raw
+  // coords; foreign coordinates still print the 2-decimal label; named
+  // locations pass through untouched. This is the canonical formatter every
+  // surface (designer Where peek, Active Trip hero, plan/briefing panels)
+  // delegates to, so one group locks the whole display contract.
+  await tester.group('tdFormatLocation: home coordinates render as My location', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' }; },
+    };
+    const fmt = sb.sandbox.window.tdFormatLocation;
+
+    // (a) Exact home coords → "My location" (i18n-resolved).
+    t.assert(fmt('38.9839, -3.9306') === 'My location',
+      'exact home coords render as My location (got ' + fmt('38.9839, -3.9306') + ')');
+    // (b) Within the 2-decimal display precision (38.9840 vs stored
+    //     38.9839) still counts as home — the case from the user report.
+    t.assert(fmt('38.9840, -3.9306') === 'My location',
+      'coords within display precision of home render as My location (got ' + fmt('38.9840, -3.9306') + ')');
+    // (c) Foreign coordinates keep the 2-decimal label.
+    t.assert(fmt('41.3874, 2.1686') === '41.39, 2.17',
+      'foreign coords keep the 2-decimal label (got ' + fmt('41.3874, 2.1686') + ')');
+    // (d) Named location passes through untouched.
+    t.assert(fmt('Barcelona') === 'Barcelona', 'named location passes through');
+    // (e) Empty/undefined → fallback.
+    t.assert(fmt('', '—') === '—', 'empty value uses the fallback');
+    // (f) No home location set → coords keep the 2-decimal label.
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return null; },
+    };
+    t.assert(fmt('38.9840, -3.9306') === '38.98, -3.93',
+      'no home set: coords keep the 2-decimal label (got ' + fmt('38.9840, -3.9306') + ')');
   });
 
   // Group 20 — Conditions Preview pre-fill: when the trip start equals the
@@ -5133,6 +5326,68 @@ async function runTests() {
       'map off again: route picker hidden');
     t.assert(canvasMapCard && canvasMapCard.style.display === 'none',
       'map off again: canvas Trip Map Preview hidden');
+  });
+
+  await tester.group('Surprise Me + recommended WHEN chips are BASE-plugin features (visible with Discovery off)', async (t) => {
+    // User request: Surprise Me and the 🪄 recommended start/duration
+    // chips are base-plugin features — always on, enabled by default. They
+    // must NOT hide when the Discovery extension is disabled (previously
+    // gated on plugin_discovery in tdSyncPluginSections + the ai-preset
+    // click handler).
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.win.localStorage.setItem('plugin_discovery', 'false');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) Mount with Discovery off: the Surprise Me preset stays visible.
+    const aiBtn = sb.canvas.querySelector('[data-preset="ai"]');
+    t.assert(aiBtn && aiBtn.style.display !== 'none',
+      'Discovery off: Surprise Me chip still visible at mount (got display="' +
+      (aiBtn && aiBtn.style.display) + '")');
+
+    // (b) The 🪄 recommended WHEN chips (start + duration) stay visible too.
+    //     The sandbox querySelectorAll returns the real opening-tag attrs,
+    //     so filter for data-start-segment / data-duration-days = recommended.
+    const startChips = sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
+    const recStart = startChips.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-start-segment') === 'recommended';
+    })[0];
+    const durChips = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]');
+    const recDur = durChips.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-duration-days') === 'recommended';
+    })[0];
+    t.assert(recStart && recStart.style.display !== 'none',
+      'Discovery off: recommended START chip (🪄) visible at mount');
+    t.assert(recDur && recDur.style.display !== 'none',
+      'Discovery off: recommended DURATION chip (🪄) visible at mount');
+
+    // (c) Live plugin re-sync with Discovery off must NOT hide either
+    //     (tdSyncPluginSections no longer touches them).
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(aiBtn && aiBtn.style.display !== 'none',
+      'Discovery off: Surprise Me stays visible after tdSyncPluginSections');
+    t.assert(recStart && recStart.style.display !== 'none',
+      'Discovery off: recommended START chip stays visible after re-sync');
+    t.assert(recDur && recDur.style.display !== 'none',
+      'Discovery off: recommended DURATION chip stays visible after re-sync');
+
+    // (d) The ai-preset click handler no longer guards on discovery: with
+    //     the plugin off, clicking Surprise Me still opens the modal.
+    let surpriseCalls = 0;
+    sb.sandbox.window.__tdOpenSurpriseModal = function () { surpriseCalls++; };
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    if (banner && banner.classList && banner.classList.contains('collapsed')) {
+      sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
+    }
+    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(surpriseCalls === 1,
+      'Discovery off: clicking Surprise Me still opens the modal (got ' + surpriseCalls + ' calls)');
+
+    // (e) Source contract: no discovery gate remains in the designer
+    //     (both the sync-gate and the click-handler guard are gone).
+    t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc),
+      'source: no plugin_discovery gate remains in TripDesignerView.mjs');
   });
 
   await tester.group('Preview cards show empty-state guidance until input arrives (map + conditions)', async (t) => {

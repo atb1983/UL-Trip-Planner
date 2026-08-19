@@ -207,56 +207,6 @@
     font-weight: 600;
   }
 
-  /* ── Secondary ("also fits") category toggle ────────────────────────── */
-  .edit-modal-card .gear-secondary-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 10px;
-    padding: 8px 12px;
-    border: 1px dashed rgba(167, 139, 250, 0.35);
-    border-radius: 10px;
-    background: rgba(167, 139, 250, 0.05);
-    cursor: pointer;
-    width: fit-content;
-    user-select: none;
-  }
-  .edit-modal-card .gear-secondary-toggle input[type="checkbox"] {
-    width: 14px; height: 14px; margin: 0; flex-shrink: 0;
-    accent-color: var(--accent-purple, #a78bfa);
-  }
-  .edit-modal-card .gear-secondary-toggle-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-primary, #f8fafc);
-  }
-  .edit-modal-card .gear-secondary-toggle-hint {
-    font-size: 10px;
-    font-weight: 400;
-    color: var(--text-tertiary, #64748b);
-  }
-  .edit-modal-card .gear-secondary-body {
-    margin-top: 10px;
-    padding: 10px 12px;
-    border: 1px solid rgba(167, 139, 250, 0.22);
-    border-radius: 10px;
-    background: rgba(167, 139, 250, 0.04);
-  }
-  .edit-modal-card .gear-secondary-body[hidden] {
-    display: none;
-  }
-  .edit-modal-card .gear-secondary-cats .cat-pill.active {
-    background: rgba(167, 139, 250, 0.16);
-    border-color: var(--accent-purple, #a78bfa);
-    color: var(--accent-purple, #a78bfa);
-    box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
-  }
-  .edit-modal-card .gear-secondary-body .sub-pill.active {
-    background: rgba(167, 139, 250, 0.12);
-    border-color: rgba(167, 139, 250, 0.35);
-    color: var(--accent-purple, #a78bfa);
-  }
-
   .edit-modal-card .item-name-row {
     display: flex;
     align-items: center;
@@ -657,6 +607,30 @@
     color: #fca5a5;
   }
 
+  /* Empty-state placeholder inside the photo popover: when the URL is empty
+     we show the DETECTED category emoji (user request) so the popover reads
+     the item's icon at a glance instead of an empty frame. */
+  .edit-modal-card .emc-img-preview-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .edit-modal-card .emc-img-preview-empty[hidden] {
+    display: none;
+  }
+  .edit-modal-card .emc-img-empty-emoji {
+    font-size: 30px;
+    line-height: 1;
+  }
+  .edit-modal-card .emc-img-empty-label {
+    font-size: 10.5px;
+    color: var(--text-tertiary, #94a3b8);
+    text-align: center;
+    line-height: 1.45;
+  }
+
   .edit-modal-card .popover-header {
     font-size: 12px;
     font-weight: 700;
@@ -966,33 +940,6 @@
     resize: none;
   }
 
-  /* Photo Upload button in the Item Photo popover (audit #7) — resets the
-     legacy button margin so it stays centered in its row. */
-  .edit-modal-card .emc-img-upload {
-    margin: 0;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px;
-    color: var(--text-secondary, #94a3b8);
-    font-size: 11px;
-    font-weight: 600;
-    height: 34px;
-    padding: 0 12px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .edit-modal-card .emc-img-upload:hover {
-    border-color: var(--accent, #06b6d4);
-    color: var(--text-primary, #f8fafc);
-    background: rgba(6, 182, 212, 0.12);
-  }
-  .edit-modal-card .emc-img-upload-hint {
-    flex: 1;
-    text-align: center;
-    font-size: 10px;
-    color: var(--text-tertiary, #64748b);
-  }
-
   /* ANY TEMP / Any Activity is mutually exclusive with the concrete pills:
      while it is active the others dim (still clickable) so the semantics
      read at a glance (audit #6). */
@@ -1218,18 +1165,53 @@
   };
 
   /**
+   * Validate a photo URL the same way the Product Page Link validates its
+   * URL (user request): http(s) with a real host only — no javascript:/data:
+   * pages, no hostless strings — plus two photo-specific carve-outs: legacy
+   * uploaded thumbnails are stored as data:image data URLs (kept), and
+   * Google Images *search* pages are NOT images (rejected — the popover
+   * then hints to paste a direct image URL). Returns the normalized URL or
+   * '' when the value cannot render as a photo.
+   */
+  const globalValidPhotoUrl = function (url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    if (/^data:image\/(?:jpeg|png|gif|webp);base64,/i.test(raw)) return raw;
+    let candidate = raw;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) candidate = 'https://' + candidate;
+    try {
+      const parsed = new URL(candidate);
+      const scheme = parsed.protocol.toLowerCase();
+      if (scheme !== 'http:' && scheme !== 'https:') return '';
+      if (!parsed.hostname || parsed.hostname.indexOf('.') === -1) return '';
+      if (/^https?:\/\/(www\.)?google\.[a-z.]+\//i.test(parsed.href) && parsed.href.indexOf('/search') !== -1) return '';
+      return parsed.href;
+    } catch (_) {
+      return '';
+    }
+  };
+
+  /**
    * Return a URL that can actually render inside the avatar's <img>, or ''
-   * when the stored value is a photo *search* page (Google Images) rather
-   * than an image — rendering an HTML page in <img> shows a broken-image
-   * glyph, so those keep the 📷 icon (clicking still opens the search).
-   * Every avatar-preview code path goes through this so the trigger shows
-   * the image whenever a real image is available (AGENTS.md §5.2).
+   * when the stored value cannot (Google Images search pages, unsafe
+   * schemes, hostless strings — the photo-URL validation above). Rendering
+   * an HTML page in <img> shows a broken-image glyph, so invalid values
+   * keep the 📷 icon. Every avatar-preview code path goes through this so
+   * the trigger shows the image whenever a real image is available
+   * (AGENTS.md §5.2).
    */
   const globalDisplayablePhotoUrl = function (url) {
-    const u = String(url || '').trim();
-    if (!u) return '';
-    if (/^https?:\/\/(www\.)?google\.[a-z.]+\//i.test(u) && u.indexOf('/search') !== -1) return '';
-    return u;
+    return globalValidPhotoUrl(url);
+  };
+
+  /**
+   * Extract the trailing category emoji from a category label (e.g.
+   * 'Sleep 🛌' → '🛌') for the photo popover's empty-state placeholder; the
+   * 📷 camera icon is the fallback when nothing is detected yet.
+   */
+  const _gearCategoryEmoji = function (label) {
+    const emojis = String(label || '').match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || [];
+    return emojis[emojis.length - 1] || '📷';
   };
 
   /**
@@ -1809,7 +1791,31 @@
     return { category: '', subCategory: '', weightType: 0, bestForTemp: 'any', bestForActivity: 'any', tags: [] };
   };
 
-  window.globalAutoRecommendGearFields = function (force = false) {
+  /**
+   * Resolve the ACTUAL first image match for a gear name (user request):
+   * the Gear Detection Service no longer invents a Google Images SEARCH
+   * link — the server-owned /api/providers/image-search adapter queries
+   * Openverse (keyless) and returns the direct image URL. Bounded by a
+   * client-side wait so a slow upstream never holds the Auto-Fill toast;
+   * any failure degrades to '' (no photo — the user pastes a URL).
+   * @returns {Promise<string>} direct https image URL, or ''.
+   */
+  const globalLookupGearPhoto = function (query) {
+    const q = String(query || '').trim();
+    if (!q) return Promise.resolve('');
+    // Sanctioned same-origin transport (js/api.service.mjs); plain fetch is
+    // the pre-boot fallback. AGENTS.md §3.4 — external calls stay server-side.
+    const requestImage = (window.API && typeof window.API.apiRequest === 'function')
+      ? () => window.API.apiRequest('/providers/image-search?q=' + encodeURIComponent(q), 'GET')
+      : () => fetch('/api/providers/image-search?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+          .then((r) => { if (!r.ok) throw new Error('image search failed'); return r.json(); });
+    return Promise.race([
+      Promise.resolve().then(requestImage).then((d) => (d && typeof d.imageUrl === 'string') ? d.imageUrl.trim() : ''),
+      new Promise((resolve) => setTimeout(() => resolve(''), 6000))
+    ]).catch(() => '');
+  };
+
+  window.globalAutoRecommendGearFields = async function (force = false) {
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
     const toast = (msg, type) => {
@@ -1983,15 +1989,19 @@
         filled.push('Weight: ~' + (unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(2) + ' oz' : det.weightEstimateGrams + ' g'));
       }
       const imgInput = topDoc.getElementById('popover-img-url');
-      if (det.photoUrl && imgInput && !String(imgInput.value || '').trim()) {
-        const hiddenImg = topDoc.getElementById('edit-gear-img');
-        imgInput.value = det.photoUrl;
-        if (hiddenImg) hiddenImg.value = det.photoUrl;
-        // Show the detected photo in the avatar when it is a DIRECT image
-        // URL. A Google Images *search* URL is a page, not an image, so the
-        // 📷 icon stays for it — the stored value still opens the search.
-        globalApplyAvatarPreview(det.photoUrl);
-        filled.push(globalDisplayablePhotoUrl(det.photoUrl) ? 'Photo' : 'Photo search');
+      if (det && det.query && imgInput && !String(imgInput.value || '').trim()) {
+        // Photo = the ACTUAL first image match via the server-owned adapter
+        // (user request). Awaited so the toast below reports the full filled
+        // set; only applies when the field is still empty (the user may have
+        // pasted their own URL while the lookup was in flight).
+        const found = await globalLookupGearPhoto(det.query);
+        if (found && imgInput && !String(imgInput.value || '').trim()) {
+          const hiddenImg = topDoc.getElementById('edit-gear-img');
+          imgInput.value = found;
+          if (hiddenImg) hiddenImg.value = found;
+          globalApplyAvatarPreview(found);
+          filled.push('Photo');
+        }
       }
       const urlInput = topDoc.getElementById('popover-prod-url');
       if (det.productUrl && urlInput && !String(urlInput.value || '').trim()) {
@@ -2313,7 +2323,7 @@
       return s;
     });
     // SINGLE-select contract (user request): the dialog allows exactly ONE
-    // main category + ONE subcategory (plus the optional secondary below).
+    // main category + ONE subcategory.
     // Legacy items saved with ';'-joined categories/subs collapse to their
     // FIRST value — every downstream consumer (GearTaxonomy.resolveCategory,
     // the pack's _catOfItem, the optimizer's _catKeyFor) already resolved
@@ -2321,21 +2331,6 @@
     // what the app actually did.
     if (currentCats.length > 1) currentCats = [currentCats[0]];
     if (currentSubTokens.length > 1) currentSubTokens = [currentSubTokens[0]];
-    // Secondary category (user request): an optional SINGLE extra main
-    // category + sub the item "also fits" (e.g. hiking pants you sleep in).
-    // Stored in its own fields; the primary category stays the single source
-    // for grouping/display everywhere (closet group-by, pack sections). Only
-    // surfaces when it is a real, distinct main category.
-    const secondaryRawCat = String(itemData.secondaryCategory || '').trim();
-    const secondaryRawSub = String(itemData.secondarySubcategory || '').trim();
-    const primaryCatId = currentCats.length ? currentCats[0] : mainCats[0].id;
-    const currentSecondaryCat = (secondaryRawCat
-      && secondaryRawCat !== primaryCatId
-      && mainCats.some(c => c.id === secondaryRawCat))
-      ? secondaryRawCat : '';
-    const currentSecondarySub = (currentSecondaryCat && secondaryRawSub
-      && String(secondaryRawSub).indexOf(currentSecondaryCat + '>') === 0)
-      ? secondaryRawSub : '';
 
     // At-least-one-main rule: an empty selection (fresh create, or a legacy
     // item saved before categories were enforced) falls back to the first
@@ -2386,31 +2381,6 @@
     if (initialAuto && !initialSubTokens.includes(initialAuto)) initialSubTokens.push(initialAuto);
     const initialSubcategoryValue = initialSubTokens.join(';');
 
-    // ── Secondary category pills + sub row (optional "also fits" main cat) ──
-    // All main categories except the primary, single-select; the secondary
-    // sub row mirrors subRowPartsFor for the chosen secondary main (first
-    // sub auto-selected, "no subcategories" placeholder for Other).
-    const secondaryCatPillsHtml = mainCats
-      .filter(c => c.id !== primaryCatId)
-      .map(c => {
-        const isActive = c.id === currentSecondaryCat;
-        return `<button type="button" class="cat-pill${isActive ? ' active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
-      }).join('');
-    let secondarySubHtml = '';
-    if (currentSecondaryCat) {
-      const secMain = mainCats.find(c => c.id === currentSecondaryCat);
-      const secActiveToken = currentSecondarySub
-        || (secMain && secMain.subs && secMain.subs.length
-          ? subTokenOf(currentSecondaryCat, secMain.subs[0].id)
-          : '');
-      secondarySubHtml = (secMain && secMain.subs && secMain.subs.length)
-        ? secMain.subs.map(sub => {
-            const isActive = subTokenOf(currentSecondaryCat, sub.id) === secActiveToken;
-            return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${currentSecondaryCat}" data-multi-val="${subTokenOf(currentSecondaryCat, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${sub.label}</button>`;
-          }).join('')
-        : '<span class="sub-empty">No subcategories for this category.</span>';
-    }
-
     const bodyHtml = `
       <div class="edit-modal-card">
         <form id="gear-edit-form">
@@ -2443,15 +2413,16 @@
                   <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="font-size: 12px;">
                   <div class="emc-img-preview" id="popover-img-preview" hidden>
                     <img id="popover-img-preview-img" alt="Photo preview">
+                    <div class="emc-img-preview-empty" id="popover-img-empty" hidden>
+                      <span class="emc-img-empty-emoji" id="popover-img-empty-emoji">📷</span>
+                      <span class="emc-img-empty-label" id="popover-img-empty-label">No photo yet</span>
+                    </div>
                     <span class="emc-img-preview-err" id="popover-img-preview-err" role="status" hidden>Couldn't load that image — check the URL.</span>
-                    <span class="emc-img-preview-hint" id="popover-img-preview-hint" hidden>That's a search page — paste a direct image URL (…jpg / …png).</span>
+                    <span class="emc-img-preview-hint" id="popover-img-preview-hint" hidden>That's not a direct image URL — paste one (…jpg / …png).</span>
                   </div>
-                  <div style="display: flex; align-items: center; gap: 8px; justify-content: space-between;">
-                    <button type="button" class="emc-img-upload" id="img-upload-btn" title="Upload a photo from your device">📤 Upload photo</button>
-                    <span class="emc-img-upload-hint" aria-hidden="true">or paste an image</span>
+                  <div style="display: flex; align-items: center; justify-content: flex-end;">
                     <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
                   </div>
-                  <input type="file" id="img-upload-input" accept="image/*" hidden>
                 </div>
               </div>
 
@@ -2464,10 +2435,8 @@
             <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
           </div>
 
-          <!-- 2. Category Pills (single-select) + Subcategories + optional
-               Secondary ("also fits") category — user request: one main
-               category + one sub, plus an optional second main the item
-               also works for (e.g. hiking pants you sleep in). -->
+          <!-- 2. Category Pills (single-select) + Subcategories — user
+               request: one main category + one sub. -->
           <div class="field-group">
             <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· pick one</span></div>
             <div class="category-pills-row" id="gearPrimaryCats">
@@ -2476,24 +2445,7 @@
             <div class="category-sub-row" id="categorySubRow" ${activeMainCat ? '' : 'hidden'}>
               ${subCatsHtml}
             </div>
-
-            <label class="gear-secondary-toggle">
-              <input type="checkbox" id="gear-secondary-enabled" ${currentSecondaryCat ? 'checked' : ''}>
-              <span class="gear-secondary-toggle-track" aria-hidden="true"></span>
-              <span class="gear-secondary-toggle-label">🔁 Also fits another category</span>
-              <span class="gear-secondary-toggle-hint">e.g. hiking pants you also sleep in</span>
-            </label>
-            <div class="gear-secondary-body" id="gearSecondaryBody" ${currentSecondaryCat ? '' : 'hidden'}>
-              <div class="category-pills-row gear-secondary-cats" id="gearSecondaryCats">
-                ${secondaryCatPillsHtml}
-              </div>
-              <div class="category-sub-row" id="gearSecondarySubRow">
-                ${secondarySubHtml}
-              </div>
-            </div>
           </div>
-          <input type="hidden" id="edit-gear-secondary-category" value="${currentSecondaryCat.replace(/"/g, '&quot;')}">
-          <input type="hidden" id="edit-gear-secondary-subcategory" value="${currentSecondarySub.replace(/"/g, '&quot;')}">
 
           <!-- 3-5. Weight · Brand · Product Link (one row; stacks on narrow) -->
           <div class="emc-spec-row">
@@ -2697,9 +2649,29 @@
       const img = topDoc.getElementById('popover-img-preview-img');
       const err = topDoc.getElementById('popover-img-preview-err');
       const hint = topDoc.getElementById('popover-img-preview-hint');
+      const emptyEl = topDoc.getElementById('popover-img-empty');
+      const emptyEmoji = topDoc.getElementById('popover-img-empty-emoji');
+      const emptyLabel = topDoc.getElementById('popover-img-empty-label');
       const raw = String(input.value || '').trim();
-      if (!raw) { box.hidden = true; return; }
+      if (!raw) {
+        // Empty URL → show the DETECTED category emoji placeholder (user
+        // request): the current single category's icon, or the 📷 camera
+        // until one is picked/Auto-Filled.
+        box.hidden = false;
+        if (img) { img.removeAttribute('src'); img.hidden = true; }
+        if (err) err.hidden = true;
+        if (hint) hint.hidden = true;
+        if (emptyEl && emptyEmoji && emptyLabel) {
+          const catInput = topDoc.getElementById('edit-gear-category');
+          const catLabel = catInput ? String(catInput.value || '').trim() : '';
+          emptyEmoji.textContent = _gearCategoryEmoji(catLabel);
+          emptyLabel.textContent = catLabel || 'No photo yet — paste a direct image URL';
+          emptyEl.hidden = false;
+        }
+        return;
+      }
       box.hidden = false;
+      if (emptyEl) emptyEl.hidden = true;
       const url = globalDisplayablePhotoUrl(raw);
       const isSearch = !url;
       if (hint) hint.hidden = !isSearch;
@@ -2815,59 +2787,9 @@
       });
     });
 
-    // Upload a photo from the device, or paste one onto the URL input: both
-    // produce a downscaled JPEG thumbnail (max 320px) so the stored data URL
-    // stays a few KB instead of the full original photo (audit #7).
-    const handleImageFile = (file) => {
-      if (!file || !/^image\//.test(file.type || '')) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Choose an image file (JPG / PNG).', 'warning');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const imgEl = topDoc.createElement('img');
-        imgEl.onload = () => {
-          try {
-            const MAX = 320;
-            const scale = Math.min(1, MAX / Math.max(imgEl.width || 1, imgEl.height || 1));
-            const canvas = topDoc.createElement('canvas');
-            canvas.width = Math.max(1, Math.round((imgEl.width || 1) * scale));
-            canvas.height = Math.max(1, Math.round((imgEl.height || 1) * scale));
-            const ctx = canvas.getContext('2d');
-            if (ctx) ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
-            const thumb = canvas.toDataURL('image/jpeg', 0.82);
-            const input = topDoc.getElementById('popover-img-url');
-            const hiddenImg = topDoc.getElementById('edit-gear-img');
-            if (input) input.value = thumb;
-            if (hiddenImg) hiddenImg.value = thumb;
-            globalApplyAvatarPreview(thumb);
-            renderImgPreview();
-            _gearFieldsTouched = true;
-          } catch (err) {
-            if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't process that image.", 'error');
-          }
-        };
-        imgEl.onerror = () => {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't read that image file.", 'error');
-        };
-        imgEl.src = String(reader.result || '');
-      };
-      reader.onerror = () => {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast("Couldn't read that image file.", 'error');
-      };
-      reader.readAsDataURL(file);
-    };
-    const imgUploadBtn = topDoc.getElementById('img-upload-btn');
-    const imgUploadInput = topDoc.getElementById('img-upload-input');
-    if (imgUploadBtn && imgUploadInput) {
-      imgUploadBtn.addEventListener('click', () => imgUploadInput.click());
-      imgUploadInput.addEventListener('change', () => {
-        const f = imgUploadInput.files && imgUploadInput.files[0];
-        if (f) handleImageFile(f);
-        imgUploadInput.value = '';
-      });
-    }
-
+    // Photo comes from a URL only (user request: the device-upload button
+    // was removed — Auto-Fill fetches the real first match server-side, and
+    // the user pastes direct image URLs here).
     const popoverImgUrl = topDoc.getElementById('popover-img-url');
     if (popoverImgUrl) {
       popoverImgUrl.addEventListener('input', (e) => {
@@ -2877,18 +2799,6 @@
         globalApplyAvatarPreview(url);
         renderImgPreview();
         _gearFieldsTouched = true;
-      });
-      // Paste an image straight onto the URL input (audit #7).
-      popoverImgUrl.addEventListener('paste', (e) => {
-        const items = e.clipboardData && e.clipboardData.items;
-        if (!items) return;
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type && items[i].type.indexOf('image/') === 0) {
-            const f = items[i].getAsFile ? items[i].getAsFile() : null;
-            if (f) { e.preventDefault(); handleImageFile(f); }
-            return;
-          }
-        }
       });
     }
 
@@ -2986,8 +2896,7 @@
     // PRIMARY main-category pills — SINGLE-select (user request): clicking
     // a different pill REPLACES the current one; clicking the active pill is
     // a no-op (the at-least-one rule — the form always has exactly one main
-    // category). Scoped to #gearPrimaryCats so the secondary picker's pills
-    // (which share the .category-pills-row class) are never affected.
+    // category).
     const primaryCatsEl = topDoc.getElementById('gearPrimaryCats');
     if (primaryCatsEl) {
       primaryCatsEl.querySelectorAll('.cat-pill').forEach(pill => {
@@ -3004,18 +2913,6 @@
             p.classList.toggle('active', on);
             p.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
-          // If the secondary equals the new primary, clear it (an item can't
-          // be primary + secondary in the same category).
-          const secCatInput = topDoc.getElementById('edit-gear-secondary-category');
-          const secEnabled = topDoc.getElementById('gear-secondary-enabled');
-          if (secCatInput && secCatInput.value === catName) {
-            secCatInput.value = '';
-            const secSubInput = topDoc.getElementById('edit-gear-secondary-subcategory');
-            if (secSubInput) secSubInput.value = '';
-            if (secEnabled) secEnabled.checked = false;
-            const secBody = topDoc.getElementById('gearSecondaryBody');
-            if (secBody) secBody.hidden = true;
-          }
           // Clear stale sub tokens from the OLD main so the swap never
           // accumulates (single-select invariant — the new main's first sub
           // auto-selects below).
@@ -3027,6 +2924,9 @@
           // Rebuild the sub row for the new main (auto-selects its first sub).
           renderSubRow();
           syncBestTempVisibility();
+          // Live-refresh the photo popover's empty-state emoji when the
+          // category changes (it reads edit-gear-category at render time).
+          renderImgPreview();
         });
       });
     }
@@ -3067,94 +2967,6 @@
     // so the direct per-pill listeners attached here would go stale (and
     // worse, double-toggle 'active' after the delegated handler's
     // at-least-one-sub guard had already rejected the click — audit #3).
-
-    // ── Secondary ("also fits") category — user request ────────────────
-    // A checkbox reveals a second single-select main category + sub. Stored
-    // in edit-gear-secondary-category / edit-gear-secondary-subcategory.
-    const secCatInput = topDoc.getElementById('edit-gear-secondary-category');
-    const secSubInput = topDoc.getElementById('edit-gear-secondary-subcategory');
-    const secEnabled = topDoc.getElementById('gear-secondary-enabled');
-    const secBody = topDoc.getElementById('gearSecondaryBody');
-    const secCatsEl = topDoc.getElementById('gearSecondaryCats');
-    const secSubRowEl = topDoc.getElementById('gearSecondarySubRow');
-    const renderSecondarySubRow = () => {
-      if (!secSubRowEl) return;
-      const secCat = secCatInput ? secCatInput.value : '';
-      const secMain = mainCats.find(c => c.id === secCat) || null;
-      if (!secMain || !secMain.subs || !secMain.subs.length) {
-        secSubRowEl.innerHTML = secMain
-          ? '<span class="sub-empty">No subcategories for this category.</span>'
-          : '<span class="sub-empty">Pick a category above to see its subcategories.</span>';
-        if (secSubInput) secSubInput.value = '';
-        return;
-      }
-      const activeToken = (secSubInput && secSubInput.value && String(secSubInput.value).indexOf(secCat + '>') === 0)
-        ? secSubInput.value
-        : subTokenOf(secMain.id, secMain.subs[0].id);
-      secSubRowEl.innerHTML = secMain.subs.map(sub => {
-        const isActive = subTokenOf(secMain.id, sub.id) === activeToken;
-        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${secMain.id}" data-multi-val="${subTokenOf(secMain.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${sub.label}</button>`;
-      }).join('');
-      if (secSubInput) secSubInput.value = activeToken;
-    };
-    const syncSecondaryPills = () => {
-      if (!secCatsEl || !secCatInput) return;
-      secCatsEl.querySelectorAll('.cat-pill').forEach(p => {
-        const on = p.getAttribute('data-cat') === secCatInput.value;
-        p.classList.toggle('active', on);
-        p.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-    };
-    if (secEnabled && secCatInput) {
-      secEnabled.addEventListener('change', () => {
-        const on = secEnabled.checked;
-        if (secBody) secBody.hidden = !on;
-        if (!on) {
-          if (secCatInput) secCatInput.value = '';
-          if (secSubInput) secSubInput.value = '';
-        } else {
-          // Default the secondary to the first main that isn't the primary.
-          if (!secCatInput.value) {
-            const catInputEl = topDoc.getElementById('edit-gear-category');
-            const primaryNow = catInputEl ? catInputEl.value : primaryCatId;
-            const firstOther = mainCats.find(c => c.id !== primaryNow);
-            if (firstOther) secCatInput.value = firstOther.id;
-          }
-          syncSecondaryPills();
-          renderSecondarySubRow();
-        }
-        _gearFieldsTouched = true;
-      });
-    }
-    if (secCatsEl && secCatInput) {
-      secCatsEl.addEventListener('click', (e) => {
-        const pill = e.target && e.target.closest ? e.target.closest('.cat-pill') : null;
-        if (!pill) return;
-        const cat = pill.getAttribute('data-cat');
-        if (secCatInput.value === cat) return;
-        secCatInput.value = cat;
-        syncSecondaryPills();
-        renderSecondarySubRow();
-        _gearFieldsTouched = true;
-      });
-    }
-    if (secSubRowEl && secSubInput) {
-      secSubRowEl.addEventListener('click', (e) => {
-        const pill = e.target && e.target.closest ? e.target.closest('.sub-pill') : null;
-        if (!pill) return;
-        const parent = pill.getAttribute('data-parent');
-        const sub = pill.getAttribute('data-sub');
-        const token = subTokenOf(parent, sub);
-        if (secSubInput.value === token) return;
-        secSubInput.value = token;
-        secSubRowEl.querySelectorAll('.sub-pill').forEach(p => {
-          const on = p === pill;
-          p.classList.toggle('active', on);
-          p.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        _gearFieldsTouched = true;
-      });
-    }
 
     topDoc.querySelectorAll('.wt-option').forEach(wt => {
       wt.addEventListener('click', () => {
@@ -3420,9 +3232,6 @@
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
       category: topDoc.getElementById('edit-gear-category')?.value || '',
       subcategory: topDoc.getElementById('edit-gear-subcategory')?.value || '',
-      // Optional "also fits" secondary category (single main + sub).
-      secondaryCategory: topDoc.getElementById('edit-gear-secondary-category')?.value || '',
-      secondarySubcategory: topDoc.getElementById('edit-gear-secondary-subcategory')?.value || '',
       description: topDoc.getElementById('edit-gear-desc')?.value || '',
       imageUrl: topDoc.getElementById('edit-gear-img')?.value || '',
       item: topDoc.getElementById('edit-gear-name')?.value || '',

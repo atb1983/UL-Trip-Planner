@@ -894,6 +894,91 @@
     flex-wrap: wrap;
   }
 
+  /* ── Hero Day + Time badge (right of the trip preview/name) ── */
+  /* Pretty green→cyan pill fed by tdRefreshHeroStart from state.startDate
+     (same surface the Active Trip hero reuses). Hidden until a start is
+     set. Sits at the right edge of row1 inside the .td-hero-end cluster
+     (next to the completion ring). */
+  .td-hero-end {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .td-hero-start {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    /* Token color-mixes only (no hardcoded brand washes — the designer
+       surface re-tints with html[data-color-tint]). */
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--td-success, #10b981) 16%, transparent),
+        color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
+    box-shadow: inset 0 0 16px color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+    white-space: nowrap;
+  }
+  .td-hero-start[hidden] { display: none; }
+  .td-hero-start-ico { font-size: 14px; line-height: 1; }
+  .td-hero-start-day {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--td-text-primary, #f8fafc);
+    letter-spacing: -0.01em;
+  }
+  .td-hero-start-sep { color: color-mix(in srgb, var(--td-text-primary, #f8fafc) 28%, transparent); font-size: 11px; }
+  .td-hero-start-time {
+    font-size: 11px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--td-success, #10b981) 80%, #f8fafc);
+  }
+  @media (max-width: 720px) {
+    .td-hero-start { display: none; }
+  }
+
+  /* ── Live now-clock (right of the trip preview/name) ── */
+  /* User request: current date + time INCLUDING seconds, ticking every
+     second (tdStartHeroNowClock). Violet glass so it reads as a distinct
+     surface from the green trip-start pill; tabular-nums keeps the ticking
+     seconds from jittering the pill width. Always visible. */
+  .td-hero-now {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    /* Token color-mixes only (no hardcoded brand washes — the designer
+       surface re-tints with html[data-color-tint]). */
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent),
+        color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 32%, transparent);
+    box-shadow: inset 0 0 16px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
+    white-space: nowrap;
+  }
+  .td-hero-now-ico { font-size: 14px; line-height: 1; }
+  .td-hero-now-day {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--td-text-primary, #f8fafc);
+    letter-spacing: -0.01em;
+  }
+  .td-hero-now-sep { color: color-mix(in srgb, var(--td-text-primary, #f8fafc) 28%, transparent); font-size: 11px; }
+  .td-hero-now-time {
+    font-size: 11px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 82%, #f8fafc);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 720px) {
+    .td-hero-now { display: none; }
+  }
+
   /* ── Hero completion ring ──────────────────────────────────── */
   /* Canonical markup + styles: src/components/HeroRing.mjs + the shared
      .hr-* rules in _hero-ring.css (rebuilt via npm run sync:styles). The
@@ -5367,6 +5452,66 @@
       overflow: hidden;
       text-overflow: ellipsis;
       min-width: 0;
+      /* Structured label: color-coded segments (user request) — bright day
+         + accent time in each block, tinted duration/type/relative chips. */
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    /* Start/End blocks: bright day + accent (cyan) time, arrow between. */
+    .td-when-range-pill .td-rng-start,
+    .td-when-range-pill .td-rng-end {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .td-when-range-pill .td-rng-ico {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-right: 1px;
+    }
+    .td-when-range-pill .td-rng-day {
+      color: var(--td-text-primary, #f8fafc);
+      font-weight: 800;
+    }
+    .td-when-range-pill .td-rng-time {
+      color: var(--td-accent, #06b6d4);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .td-when-range-pill .td-rng-arrow {
+      color: var(--td-text-tertiary, #64748b);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    /* Tinted chips: duration (amber), trip type (green), relative (purple). */
+    .td-when-range-pill .td-rng-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+    .td-when-range-pill .td-rng-dur {
+      color: color-mix(in srgb, var(--td-warning, #f59e0b) 85%, var(--td-text-primary, #f8fafc));
+      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 30%, transparent);
+    }
+    .td-when-range-pill .td-rng-type {
+      color: color-mix(in srgb, var(--td-success, #10b981) 80%, var(--td-text-primary, #f8fafc));
+      background: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
+    }
+    .td-when-range-pill .td-rng-rel {
+      color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 85%, var(--td-text-primary, #f8fafc));
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     }
     .td-when-range-pill[aria-expanded="true"] {
       border-color: var(--td-accent, #06b6d4);
@@ -6531,6 +6676,7 @@
     'designer.where.dest.ph': { en: 'Add a destination to compute route', es: 'Añade un destino para calcular la ruta' },
     'designer.where.dest.note': { en: 'optional — add to enable route planning & distance', es: 'opcional — añade para habilitar planificación de ruta y distancia' }, 'designer.where.favourites': { en: 'Favourite locations', es: 'Ubicaciones favoritas' },
     'designer.where.validate': { en: '✓ Validate', es: '✓ Validar' },
+    'designer.where.myLocation': { en: 'My location', es: 'Mi ubicación' },
 
     // ── Where: location pills + canonical picker surface ───────────
     // Pill empty-state text (also used by tdRenderLocationPills resets).
