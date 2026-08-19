@@ -741,12 +741,19 @@ async function runTests() {
       'subtitle text removed with the subtitle span');
     t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'summary keeps the Edit Pack escape');
-    // Dashboard slot id (no showConfirm) stays interactive even when packed.
+    // User request: "gear pack widget outside the active trip shows the
+    // summary/edit version" — the dashboard slot (slot-gearpack) renders the
+    // compact summary card with its ✏️ Edit Pack escape, even when packing
+    // was never confirmed.
     const dashSlot = buildMockSlot();
     dashSlot.id = 'slot-gearpack';
     sb.sandbox.window.mountGearPackWidget(dashSlot);
-    t.assert(dashSlot._innerHTML.indexOf('gp-summary-card') === -1,
-      'dashboard slot id (slot-gearpack) does NOT force summary');
+    t.assert(dashSlot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'dashboard slot id (slot-gearpack) forces the summary/edit version');
+    t.assert(dashSlot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
+      'dashboard summary keeps the Edit Pack escape');
+    t.assert(dashSlot._innerHTML.indexOf('gp-confirm-wrap') === -1 && dashSlot._innerHTML.indexOf('gp-strategy-bar') === -1,
+      'dashboard summary has no confirm bar or interactive checklist');
   });
 
   await tester.group('Rec 4: changing the pack after confirmation invalidates it (must confirm again)', (t) => {
@@ -921,6 +928,56 @@ async function runTests() {
     t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1), 'backdrop click closes the modal');
     t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
       'slot re-mounted as summary after backdrop click');
+  });
+
+  await tester.group('Edit Pack modal: gearPackOpenEditModal global opens the locked-step surface', (t) => {
+    // Active Trip locked-step tap (step 2 locked → gear pack modal). The
+    // global resolves the AT slot (#slot-gearpack-at) on the document,
+    // mounts the same full-screen .gp-em modal the Edit Pack button opens,
+    // and re-mounts the slot on close with the AT mount props.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    const atSlot = buildMockSlot();
+    // The source slot stays empty until the modal's close re-mounts it —
+    // the widget mounts the checklist in the modal main canvas instead.
+    md.document.getElementById = function (id) {
+      if (id === 'slot-gearpack-at') return atSlot;
+      return null;
+    };
+    sb.sandbox.document = md.document;
+    const weightCalls = [];
+    const categoryCalls = [];
+    sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card"></div>'; };
+    sb.sandbox.window.mountGearCategoryWidget = function (el) { categoryCalls.push(el); el.innerHTML = '<div class="gc-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    t.assert(typeof sb.sandbox.window.gearPackOpenEditModal === 'function',
+      'gearPackOpenEditModal is exposed on window for the AT locked-step tap');
+    t.assert(sb.sandbox.window.gearPackOpenEditModal() === true,
+      'global resolves the AT slot and opens the modal (returns true)');
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    t.assert(ov, 'the .gp-em full-screen modal mounts on document.body');
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    t.assert(mainEl && mainEl._innerHTML.indexOf('data-gp-cb') !== -1,
+      'modal main canvas mounts the interactive checklist');
+    t.assert(weightCalls.length === 1 && categoryCalls.length === 1,
+      'weight + category companions mount in the modal right column');
+
+    // Close → the AT slot re-mounts with the AT mount props (summary card:
+    // the pack is still confirmed).
+    ov.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-em-close]' ? {} : null; } },
+      stopPropagation: function () {},
+    });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'close removes the modal');
+    t.assert(atSlot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'the AT slot re-mounts as the summary card on close (pack unchanged)');
   });
 
   await tester.group('Rec 4: confirm click routes through globalFinishPacking', (t) => {
@@ -1195,8 +1252,16 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('~280 g') !== -1,
       'missing Hiking Pants row shows a typical weight estimate (grams)');
-    t.assert(html.indexOf('gp-worn-hint') !== -1 && html.indexOf('Worn') !== -1,
-      'on-body missing rows show an inert Worn hint');
+    // User request: "gp-worn-toggle is-worn is not working — the button I
+    // mean". The on-body missing-row pill was an inert aria-hidden hint;
+    // it is now a real clickable toggle (data-gp-worn; unowned rows use
+    // the simple worn↔carry cycle).
+    t.assert(html.indexOf('data-gp-worn=') !== -1 && html.indexOf('gp-worn-hint') === -1,
+      'on-body missing rows show an INTERACTIVE worn pill (inert hint removed)');
+    t.assert(html.indexOf('data-gp-worn-simple="1"') !== -1,
+      'unowned recommendation rows carry the simple worn↔carry toggle');
+    t.assert(html.indexOf('Worn') !== -1,
+      'on-body missing rows still label the pill Worn');
     t.assert(html.indexOf('data-gp-missing-swap=') !== -1,
       'missing rows expose a swap button');
     t.assert(html.indexOf('+ Add to Closet') !== -1,
@@ -2735,10 +2800,15 @@ async function runTests() {
     t.assert(/data-gp-apply/.test(mjsSrc) && /data-gp-magic/.test(mjsSrc), 'picker has Replace + magic lightest buttons');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
-    t.assert(/gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle/.test(mjsSrc), 'packed rows strike the whole row (name+sub+weight+worn pill)');
-    t.assert(/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn weight keeps a strike (overrides worn dotted underline)');
-    t.assert(!/gp-item\.gp-checked \.gp-name \{ color:var\(--text-secondary\); text-decoration:line-through; \}/.test(mjsSrc), 'name-only strike removed');
+    // Packed row treatment (user request): ONE strike across the WHOLE row
+    // via a ::after line + row gray-out — not per-element strikethrough on
+    // the name/sub/weight/worn pill (that looked broken).
+    t.assert(/gp-item\.gp-checked::after/.test(mjsSrc), 'packed rows strike the row itself (::after line across the row)');
+    t.assert(!/\.gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle \{ text-decoration:line-through/.test(mjsSrc), 'per-element strikethrough removed');
+    t.assert(!/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn per-weight strike removed (row line covers it)');
     t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
+    t.assert(/\.gp-wx-ctx--nw \{[^}]*padding:7px 12px 12px/.test(mjsSrc),
+      'no-weather banner carries extra bottom padding (7px 12px 12px)');
     t.assert(!/gp-pin-row/.test(mjsSrc), 'auto-flag pin row removed (user request)');
     t.assert(!/gp-tap/.test(mjsSrc), 'legacy single-tap info affordance removed');
   });
@@ -3023,14 +3093,19 @@ async function runTests() {
     sb0.sandbox.window.mountGearPackWidget(slot0);
     const m0 = slot0._innerHTML;
     t.assert(m0.indexOf('data-gp-strategy="manual"') !== -1 && m0.indexOf('data-gp-strategy="recommended"') !== -1 && m0.indexOf('data-gp-strategy="ultralight"') !== -1,
-      'strategy menu has Manual / Recommended / Ultralight (optimizer vocabulary)');
+      'strategy segment bar has Manual / Recommended / Ultralight (optimizer vocabulary)');
     t.assert(m0.indexOf('Balanced Pack') === -1 && m0.indexOf('Manual Checklist') === -1,
       'legacy Balanced / Manual Checklist labels removed');
-    t.assert(m0.indexOf('>Manual</strong>') !== -1 && m0.indexOf('>Recommended</strong>') !== -1 && m0.indexOf('>Ultralight</strong>') !== -1,
-      'menu item names match the optimizer exactly');
-    t.assert(m0.indexOf('data-gp-strategy="recommended" class="strategy-item active"') !== -1 ||
-      m0.indexOf("class=\"strategy-item active\" data-gp-strategy=\"recommended\"") !== -1,
-      "legacy 'balanced' storage value migrates to 'recommended' (active item)");
+    t.assert(m0.indexOf('📋 Manual') !== -1 && m0.indexOf('✨ Recommended') !== -1 && m0.indexOf('Ultralight') !== -1,
+      'segment names match the optimizer exactly');
+    // The legacy Strategy DROPDOWN was removed (user request) — the top
+    // segment bar is the only switcher now.
+    t.assert(m0.indexOf('gp-strategy-wrap') === -1 && m0.indexOf('strategy-item') === -1
+      && m0.indexOf('data-gp-strategy-btn') === -1 && m0.indexOf('data-gp-autopack-toggle') === -1,
+      'legacy Strategy dropdown (trigger/menu/autopack toggle) fully removed');
+    t.assert(m0.indexOf('data-gp-strategy="recommended" class="strat-btn active"') !== -1 ||
+      m0.indexOf("class=\"strat-btn active\" data-gp-strategy=\"recommended\"") !== -1,
+      "legacy 'balanced' storage value migrates to 'recommended' (active segment)");
 
     // ── Recommended: trip-rated gear + suggestion ghosts for uncovered
     // required layers. Cold trip → gloves + beanie layers are required but
@@ -4399,8 +4474,15 @@ async function runTests() {
       'badge carries the demo-api-keys action hook');
     t.assert(slotA._innerHTML.indexOf('gp-wx-demo') === -1 && slotA._innerHTML.indexOf('ADD API KEY') === -1,
       'full-width demo banner removed (badge replaces it)');
-    t.assert(/role="status"/.test(slotA._innerHTML) && /onclick="/.test(slotA._innerHTML),
-      'badge is a live region + carries the canonical click handler (→ Preferences → API Keys)');
+    // User request: "gear pack demo badge doesn't show the demo dialog". The
+    // badge is keyboard-operable (role=button + tabindex) and carries NO
+    // inline onclick — the widget's delegated click handler opens the shared
+    // DemoDataDialog (canonical demo surface) with an "Add API key" deep
+    // link, matching Forecast / Score / Insights / Pitch.
+    t.assert(/role="button"/.test(slotA._innerHTML) && /tabindex="0"/.test(slotA._innerHTML),
+      'badge is a keyboard-operable button (role=button + tabindex)');
+    t.assert(!/onclick="/.test(slotA._innerHTML),
+      'badge has NO inline onclick — the delegated handler opens the demo dialog');
     // The badge must sit in the header actions (top-right), NOT in the
     // weather banner body.
     const badgeIdxA = slotA._innerHTML.indexOf('plugin-demo-badge');
@@ -4435,10 +4517,10 @@ async function runTests() {
     t.assert(slotC._innerHTML.indexOf('plugin-demo-badge') === -1,
       'no demo badge (and no crash) when PluginKeyAvailability is absent');
 
-    // Scenario D (user request): when the shell chrome global is present,
-    // the badge routes straight to the right inspector's API-keys sub-panel
-    // focused on the OpenWeather card (globalOpenWeatherApiKeyConfig), not
-    // the legacy Preferences-modal handler.
+    // Scenario D (user request): tapping the badge opens the SHARED demo
+    // dialog (window.DemoDataDialog.open — the canonical demo surface), NOT
+    // a direct API-key config jump. The dialog's own "Add API key" button
+    // deep-links to the OpenWeather configuration.
     const sbD = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
@@ -4450,18 +4532,26 @@ async function runTests() {
       },
       getBadgeClickHandler: function () { return 'event.preventDefault();legacy();'; },
     };
-    let openWeatherApiKeyConfigCalls = 0;
-    sbD.sandbox.window.globalOpenWeatherApiKeyConfig = function () { openWeatherApiKeyConfigCalls++; };
+    let demoDialogOpens = [];
+    let apiKeyConfigCalls = 0;
+    sbD.sandbox.window.DemoDataDialog = {
+      open: function (opts) { demoDialogOpens.push(opts || {}); },
+      openApiKeyConfig: function () { apiKeyConfigCalls++; },
+    };
     vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
     const slotD = buildMockSlot();
     sbD.sandbox.window.mountGearPackWidget(slotD);
-    const demoOnClickD = slotD._innerHTML.match(/onclick="([^"]*globalOpenWeatherApiKeyConfig[^"]*)"/);
-    t.assert(!!demoOnClickD && demoOnClickD[1].indexOf('window.globalOpenWeatherApiKeyConfig()') !== -1,
-      'badge onclick prefers globalOpenWeatherApiKeyConfig (right inspector, focused OpenWeather card)');
-    t.assert(demoOnClickD[1].indexOf('legacy()') === -1,
-      'legacy PluginKeyAvailability handler NOT used when the shell global exists');
+    slotD._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => sel === '[data-gp-action="demo-api-keys"]' ? {} : null },
+    });
+    t.assert(demoDialogOpens.length === 1 && demoDialogOpens[0].providerKey === 'openweather',
+      'badge tap opens the shared demo dialog with providerKey=openweather');
+    t.assert(apiKeyConfigCalls === 0,
+      'demo dialog replaces the direct API-key config jump');
 
-    // Scenario E: shell global absent → falls back to the shared handler.
+    // Scenario E: shared DemoDataDialog absent → legacy fallbacks still work
+    // (right-inspector API-key config, then Preferences modal).
     const sbE = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
     });
@@ -4473,11 +4563,17 @@ async function runTests() {
       },
       getBadgeClickHandler: function () { return 'event.preventDefault();legacy();'; },
     };
+    let weatherKeyConfigCalls = 0;
+    sbE.sandbox.window.globalOpenWeatherApiKeyConfig = function () { weatherKeyConfigCalls++; };
     vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
     const slotE = buildMockSlot();
     sbE.sandbox.window.mountGearPackWidget(slotE);
-    t.assert(slotE._innerHTML.indexOf('legacy();') !== -1,
-      'badge falls back to the shared PluginKeyAvailability handler when the shell global is absent');
+    slotE._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => sel === '[data-gp-action="demo-api-keys"]' ? {} : null },
+    });
+    t.assert(weatherKeyConfigCalls === 1,
+      'without DemoDataDialog, badge falls back to globalOpenWeatherApiKeyConfig');
   });
 
   await tester.group('mountGearPackWidget: mode === summary renders compact read-only summary card', (t) => {
@@ -4504,8 +4600,13 @@ async function runTests() {
       'renders Consumables metric tile');
     t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'renders Edit Pack button');
-    t.assert(slot._innerHTML.indexOf('✓ Packed') !== -1,
-      'renders Packed status badge');
+    // Badge reflects the actual packed state (fixture packs 0 of 3 items),
+    // and flips to ✓ Packed once everything is packed (user: dashboard
+    // summary/edit version shows real progress).
+    t.assert(slot._innerHTML.indexOf('0/3 packed') !== -1,
+      'renders a dynamic x/y packed status badge');
+    t.assert(slot._innerHTML.indexOf('✓ Packed') === -1,
+      'no static ✓ Packed badge while items remain unpacked');
   });
 
   await tester.group('summary card survives secondary-grid mini collapse (widget-mini-preview present)', (t) => {
@@ -5082,8 +5183,11 @@ async function runTests() {
       'weather plugin disabled → Demo data badge rendered');
     t.assert(slotA._innerHTML.indexOf('Weather plugin disabled') !== -1,
       'weather briefing explains weather plugin is disabled');
-    t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') !== -1,
-      'shortcut button to enable weather plugin rendered');
+    // Condensed advisory (user request: "we already have the demo badge"):
+    // no CTA button inside the banner — the demo badge is the action.
+    t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') === -1
+      && slotA._innerHTML.indexOf('gp-wx-enable-btn') === -1,
+      'banner is condensed — no inline enable-plugin button (demo badge is the action)');
     t.assert(slotA._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
       'recommended strategy option is disabled');
     t.assert(slotA._innerHTML.indexOf('data-gp-strategy="ultralight" disabled="disabled"') !== -1,
@@ -5091,15 +5195,13 @@ async function runTests() {
     t.assert(slotA._innerHTML.indexOf('NOT IN CLOSET') === -1,
       'recommendations suppressed (manual mode enforced)');
 
-    // Click enable weather plugin
-    const enableBtn = {
-      closest: function (sel) { return sel === '[data-gp-action="enable-weather-plugin"]' ? { getAttribute: function () { return 'enable-weather-plugin'; } } : null; },
-    };
-    slotA._card.fire('click', { target: enableBtn });
-    t.assert(sbA.sandbox.window.localStorage.getItem('plugin_weather') === 'true',
-      'clicking enable shortcut enables plugin_weather');
-    t.assert(emittedEvents.some((e) => e.name === 'plugin:toggled'),
-      'clicking enable shortcut emits plugin:toggled on event bus');
+    // Click the demo badge with the plugin disabled → Preferences → plugins.
+    slotA._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => sel === '[data-gp-action="demo-api-keys"]' ? {} : null },
+    });
+    t.assert(prefOpened === 'plugins',
+      'demo badge with plugin disabled routes to Preferences → plugins');
 
     // 2) Weather API key missing
     const sbB = buildSandbox({
@@ -5123,17 +5225,27 @@ async function runTests() {
       'API key missing → Demo data badge rendered');
     t.assert(slotB._innerHTML.indexOf('Weather API key missing') !== -1,
       'weather briefing explains API key is missing');
-    t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') !== -1,
-      'shortcut button to add API key rendered');
+    // Condensed advisory: the demo badge (opens the shared demo dialog →
+    // API-key deep link) replaces the old inline Configure API Key button.
+    t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') === -1
+      && slotB._innerHTML.indexOf('gp-wx-enable-btn') === -1,
+      'banner is condensed — no inline add-key button (demo badge is the action)');
     t.assert(slotB._innerHTML.indexOf('data-gp-strategy="recommended" disabled="disabled"') !== -1,
       'recommended option disabled when API key missing');
 
-    const addKeyBtn = {
-      closest: function (sel) { return sel === '[data-gp-action="add-weather-key"]' ? { getAttribute: function () { return 'add-weather-key'; } } : null; },
+    // Demo badge with the key missing → shared demo dialog (the dialog's
+    // "Add API key" deep-links to the OpenWeather config).
+    let demoOpenedB = 0;
+    sbB.sandbox.window.DemoDataDialog = {
+      open: function () { demoOpenedB++; },
+      openApiKeyConfig: function () { openApiKeyConfigCalled++; },
     };
-    slotB._card.fire('click', { target: addKeyBtn });
-    t.assert(openApiKeyConfigCalled === 1,
-      'clicking add-weather-key routes to globalOpenWeatherApiKeyConfig');
+    slotB._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => sel === '[data-gp-action="demo-api-keys"]' ? {} : null },
+    });
+    t.assert(demoOpenedB === 1 && openApiKeyConfigCalled === 0,
+      'badge with key missing opens the shared demo dialog (not a direct config jump)');
   });
 
   await tester.group('Weight Optimizer strip, Category Filter Tabs Bar, and Profile Alert Chips (Mockup V2 Parity)', (t) => {
@@ -5168,28 +5280,20 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Profile chips assertions
-    t.assert(slot._innerHTML.indexOf('id="profileChipsContainer"') !== -1,
-      'renders #profileChipsContainer');
-    t.assert(slot._innerHTML.indexOf('id="chipProfileRange"') !== -1 && slot._innerHTML.indexOf('2°C–12°C') !== -1,
-      'renders #chipProfileRange with temp band text');
-    t.assert(slot._innerHTML.indexOf('id="chipProfileWind"') !== -1 && slot._innerHTML.indexOf('Wind Alert') !== -1,
-      'renders #chipProfileWind when wind is high');
-    t.assert(slot._innerHTML.indexOf('id="chipProfileRain"') !== -1 && slot._innerHTML.indexOf('Rain Trigger') !== -1,
-      'renders #chipProfileRain when rain is high');
-    t.assert(slot._innerHTML.indexOf('id="chipProfileBivy"') !== -1 && slot._innerHTML.indexOf('Overnight Bivouac') !== -1,
-      'renders #chipProfileBivy when trip is overnight');
-
-    // Profile chips are INTEGRATED with the trail weather triggers: they render
-    // inside the weather banner body (#gp-wx-body), directly before the trigger
-    // strip, not as a separate header subtitle row.
+    // Profile chips are GONE (user request): the trail weather triggers use
+    // the SINGLE gp-fc-strip only — no separate #profileChipsContainer
+    // chip row, no duplicate strip. The strip lives inside the weather
+    // banner body (#gp-wx-body).
+    t.assert(slot._innerHTML.indexOf('id="profileChipsContainer"') === -1,
+      'profile chips container is NOT rendered (gp-fc-strip is the only strip)');
+    t.assert(slot._innerHTML.indexOf('chipProfile') === -1 && slot._innerHTML.indexOf('Wind Alert') === -1,
+      'no profile-chip elements remain (Wind Alert / Rain Trigger / Overnight Bivouac chips removed)');
     var wxBodyIdx = slot._innerHTML.indexOf('id="gp-wx-body"');
-    var chipsIdx = slot._innerHTML.indexOf('id="profileChipsContainer"');
     var stripIdx = slot._innerHTML.indexOf('gp-fc-strip');
-    t.assert(wxBodyIdx !== -1 && chipsIdx > wxBodyIdx && chipsIdx < stripIdx,
-      'profile chips render INSIDE #gp-wx-body, before the trigger strip (integrated Trail Weather Triggers row)');
-    t.assert(chipsIdx > slot._innerHTML.indexOf('gp-main-title'),
-      'profile chips render after the card header title (no longer a header subtitle row)');
+    t.assert(wxBodyIdx !== -1 && stripIdx > wxBodyIdx,
+      'the single gp-fc-strip renders INSIDE #gp-wx-body');
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip') === slot._innerHTML.lastIndexOf('gp-fc-strip'),
+      'exactly ONE gp-fc-strip in the card (no duplicated strips)');
 
     // Weight optimizer strip assertions
     t.assert(slot._innerHTML.indexOf('id="weightOptimizerStrip"') !== -1,

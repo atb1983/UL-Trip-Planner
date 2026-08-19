@@ -380,6 +380,11 @@ function mountActiveTripFull(slotEl, props) {
   var tabGearOn = _pluginEnabled('gearManager');
   var tabRouteOn = _pluginEnabled('map');
   var tabSunOn = _pluginEnabled('weather');
+  // User request: "don't show the log my trip if the journal is not
+  // available". With the Trip Journal plugin off there is no journal surface
+  // to open — the active-trip CTA becomes FINISH TRIP (summary), matching
+  // the AT canvas deploy row (same atIsPluginEnabled('journal') gate).
+  var journalOn = _pluginEnabled('journal');
   var cs = _getConfirm();
   var wData = _getWeather();
   var route = _getRoute();
@@ -522,7 +527,7 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' +
         '<div class="atf-footer">' +
           '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-            (state === 'active' ? '📓 LOG MY TRIP' : '🚀 START TRIP') +
+            (state === 'active' ? (journalOn ? '📓 LOG MY TRIP' : '🏁 FINISH TRIP') : '🚀 START TRIP') +
           '</button>' +
         '</div>' +
       '</div>';
@@ -533,8 +538,12 @@ function mountActiveTripFull(slotEl, props) {
         if (state === 'active') {
           // User request: once the trip is live the trail-step CTA is
           // LOG MY TRIP — the tap moves the user to the Journal panel
-          // (deploy already happened; we never re-launch).
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
+          // (deploy already happened; we never re-launch). With the journal
+          // plugin off there is no journal — the CTA reads FINISH TRIP and
+          // routes to the summary, matching the AT canvas.
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel(journalOn ? 'journal' : 'summary');
+          }
         } else if (typeof window.globalDeployMission === 'function') {
           window.globalDeployMission();
         }
@@ -725,12 +734,13 @@ function mountActiveTripFull(slotEl, props) {
 
       // Footer CTA (state-aware, user request): pre-deploy → START TRIP
       // (deploys); active → LOG MY TRIP (opens the Journal panel — the
-      // trail step keeps the user in place after launching); complete →
-      // hidden (the trip is over).
+      // trail step keeps the user in place after launching) or FINISH TRIP
+      // when the journal plugin is off (no journal surface to open);
+      // complete → hidden (the trip is over).
       '<div class="atf-footer">' +
         '<button type="button" class="atf-launch-btn" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-          '<span>' + (state === 'active' ? '📓' : '🚀') + '</span>' +
-          '<span>' + (state === 'active' ? 'LOG MY TRIP' : 'START TRIP · LAUNCH TIMER') + '</span>' +
+          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : '🚀') + '</span>' +
+          '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
         '<div style="display:flex; gap:8px;">' +
           '<button type="button" class="atf-sub-btn" id="atf-share-btn">📤 Share Plan</button>' +
@@ -889,14 +899,15 @@ function mountActiveTripFull(slotEl, props) {
   }
 
   // Launch Trip CTA Action — state-aware (user request): pre-deploy taps
-  // deploy the trip; ACTIVE taps LOG MY TRIP → open the Journal panel
-  // (the trail step is where the user stays after launching).
+  // deploy the trip; ACTIVE taps LOG MY TRIP → open the Journal panel (or
+  // FINISH TRIP → summary when the journal plugin is off — user request:
+  // don't show LOG MY TRIP without a journal); complete stays hidden.
   var launchBtn = slotEl.querySelector('#atf-launch-btn');
   if (launchBtn) {
     launchBtn.addEventListener('click', function () {
       if (state === 'active') {
         if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('journal');
+          window.globalShowPanel(journalOn ? 'journal' : 'summary');
         }
       } else if (typeof window.globalDeployMission === 'function') {
         window.globalDeployMission();

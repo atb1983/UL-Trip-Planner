@@ -27,7 +27,7 @@
  * core/render sources so the same names resolve (MapWidget pattern).
  */
 
-import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip } from '/js/widgets/GearPackRender.mjs';
 
   'use strict';
@@ -1241,12 +1241,15 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           hideFooter: false,
           hidePresets: true
         });
-         if (h) return '<div class="gwp-row">' +
-           '<button type="button" class="gwp-step" data-gp-weight-step="-10" aria-label="Decrease 10 grams">&#8722;10</button>' +
-           '<button type="button" class="gwp-step" data-gp-weight-step="10" aria-label="Increase 10 grams">+10</button>' +
-         '</div>' +
-         '<div class="gwp-num-wrap"><input type="number" class="gwp-num" data-gp-weight-num min="0" max="50000" step="1" inputmode="numeric" aria-label="Item weight in grams"><span class="gwp-num-unit">g</span></div>' +
-         h;
+        // Canonical picker only (user request: "gp-weight shows a weight
+        // dialog but I don't think it is our canonical weight picker"): the
+        // shared TripWeightPicker already renders its own readout, steppers,
+        // slider and Cancel/Confirm footer — previously we prefixed extra
+        // bespoke stepper + numeric-input rows, which made the dialog look
+        // like a foreign widget. Its own footer is wired via
+        // globalInitTripWeightPicker (onCancel/onConfirm), so no extra
+        // data-gp-weight-* controls are needed.
+        if (h) return h;
       } catch (_) {}
     }
     // Bespoke fallback (test VMs / pre-boot): same slider + steppers + num
@@ -1371,7 +1374,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         '</div>' +
         '<div class="gp-summary-actions">' +
           '<button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button>' +
-          '<span class="gp-summary-badge">✓ Packed</span>' +
+          '<span class="gp-summary-badge">' + (totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed') + '</span>' +
         '</div>' +
       '</div>' +
 
@@ -1490,7 +1493,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
       '.gp-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
       '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
-      '.gp-em-foot{display:flex;align-items:center;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+      '.gp-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
       '.gp-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
       '.gp-em-update{margin:0;width:auto;flex:0 0 auto;border:none;background:linear-gradient(135deg,#06b6d4,#0ea5e9);color:#04121a;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:13px;letter-spacing:0.5px;text-transform:uppercase;border-radius:12px;padding:12px 22px;cursor:pointer;box-shadow:0 8px 24px rgba(6,182,212,0.35);transition:transform 0.18s ease,box-shadow 0.18s ease,filter 0.18s ease;} ' +
       '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 12px 32px rgba(6,182,212,0.5);filter:brightness(1.05);} ' +
@@ -1926,11 +1929,17 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
 
     var confirmState = _readConfirmState();
     // Read-only summary once packing is confirmed in the Active Trip
-    // context (user request: the 3rd step shows Gear Pack as a summary).
-    // forceEdit (the summary card's ✏️ Edit Pack escape) re-opens the
-    // interactive checklist; the dashboard slot (showConfirm false) and the
-    // unconfirmed gear step stay interactive.
+    // context (user request: the 3rd step shows Gear Pack as a summary), and
+    // ALWAYS outside the Active Trip — the dashboard slot (slot-gearpack)
+    // shows the compact summary/edit card with its ✏️ Edit Pack escape
+    // (user request: "gear pack widget outside the active trip shows the
+    // summary/edit version"); the full interactive checklist lives in the
+    // edit modal there. forceEdit (the summary card's ✏️ Edit Pack escape)
+    // re-opens the interactive checklist; the unconfirmed gear step stays
+    // interactive.
+    var isDashboardSlot = !!(slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack');
     var isSummary = props.mode === 'summary' || props.readOnly === true ||
+      isDashboardSlot ||
       (showConfirm === true && confirmState.packedComplete === true && !props.forceEdit);
     if (isSummary) {
       _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized);
@@ -1969,29 +1978,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       actBadge += ' <span class="activity-badge sub-activity">&#9978; ' + _esc(_nightsTxt(draft)) + '</span>';
     }
 
-    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
-    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
-    var tempProfileText = '&#127777;&#65039; Profile: 10°C–14°C';
-    if (tempLow != null && tempHigh != null) {
-      var bandDesc = tempLow <= 0 ? 'Freezing Cold' : tempLow <= 5 ? 'Alpine Low' : tempLow <= 12 ? 'Shoulder Season' : 'Mild Summer';
-      tempProfileText = '&#127777;&#65039; Profile: ' + tempLow + '°C–' + tempHigh + '°C ' + bandDesc;
-    } else if (tempHigh != null) {
-      tempProfileText = '&#127777;&#65039; Profile: ' + tempHigh + '°C ' + (tempHigh >= 20 ? 'Mild Summer' : 'Moderate');
-    } else if (!hasWeather) {
-      tempProfileText = '&#127777;&#65039; Profile: Manual (No Weather)';
-    }
-
-    var isWindAlert = wxCtx && (parseFloat(wxCtx.wind) >= 20 || (draft && Number(draft.windMax) >= 20));
-    var isRainAlert = wxCtx && (parseFloat(wxCtx.rain) >= 20 || parseFloat(wxCtx.precip) >= 20 || (draft && Number(draft.precipChance) >= 20));
-    var isOvernight = draft && (draft.nights > 0 || draft.durationDays > 1 || _isOvernightTrip(draft, allItems));
-
-    var profileChipsHtml = '<div class="gp-subtitle" id="profileChipsContainer">' +
-      '<span class="profile-chip active-temp" id="chipProfileRange">' + tempProfileText + '</span>' +
-      '<span class="profile-chip active-wind" id="chipProfileWind"' + (isWindAlert ? '' : ' style="display: none;"') + '>&#128168; Wind Alert (+Windbreaker)</span>' +
-      '<span class="profile-chip active-rain" id="chipProfileRain"' + (isRainAlert ? '' : ' style="display: none;"') + '>&#127783; Rain Trigger (+2.5L Shell)</span>' +
-      (isOvernight ? '<span class="profile-chip" id="chipProfileBivy">&#9978; Overnight Bivouac' + (tempLow != null ? ' (' + tempLow + '°C Safe)' : '') + '</span>' : '') +
-      '</div>';
-
     // Build HTML
     var body = '';
 
@@ -2023,10 +2009,10 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '</div>';
     body += '<div class="gp-wx-body" id="gp-wx-body">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
-    // Profile chips + trail weather triggers live in the SAME banner (user
-    // request): the profile chips (range / wind alert / rain trigger / bivy)
-    // and the trigger pills are one integrated "Trail Weather Triggers" row.
-    body += profileChipsHtml;
+    // Single Trail Weather Triggers strip (user request): the trigger pills
+    // (gp-fc-strip from GearPackCore) already carry the temp range, wind,
+    // rain and overnight conditions — the old profile-chip row
+    // (#profileChipsContainer) was a duplicate and is gone.
     body += _triggerStrip(wxCtx, draft, hasWeather);
     body += '</div>';
     body += '</div>';
@@ -2067,35 +2053,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           '<h3 class="gp-main-title">&#127754; Gear Pack' + actBadge + '</h3>' +
         '</div>' +
         '<div class="gp-main-actions">' +
-          // Canonical Demo data / DEMO badge — top-right of the widget, next to the
-          // strategy menu, when the weather key is missing or weather is disabled.
+          // Canonical Demo data / DEMO badge — top-right of the widget when the
+          // weather key is missing or weather is disabled (opens the shared
+          // demo dialog). The top strategy segment bar (gp-strategy-bar above)
+          // is the only strategy switcher; the legacy Strategy dropdown menu
+          // was removed (user request).
           _weatherDemoBadge() +
-          '<div class="gp-strategy-wrap">' +
-            '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy"><span class="s-ico">✨</span> Strategy</button>' +
-            '<div class="strategy-menu gp-strategy-menu" hidden data-gp-strategy-menu="1">' +
-              '<button type="button" class="strategy-item' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual">' +
-                '<span class="s-ico">&#128076;&#65039;</span>' +
-                '<div class="s-txt"><strong>Manual</strong><span class="s-desc">Your closet only &middot; no auto-adjustments</span></div>' +
-                '<span class="s-check">&#10003;</span>' +
-              '</button>' +
-              '<button type="button" class="strategy-item' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>' +
-                '<span class="s-ico">&#10024;</span>' +
-                '<div class="s-txt"><strong>Recommended</strong><span class="s-desc">Adds suggestions + reuse' + (hasWeather ? '' : ' (Requires Weather)') + '</span></div>' +
-                '<span class="s-check">&#10003;</span>' +
-              '</button>' +
-              '<button type="button" class="strategy-item' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>' +
-                '<span class="s-ico">&#129693;</span>' +
-                '<div class="s-txt"><strong>Ultralight</strong><span class="s-desc">One lightest pick per layer' + (hasWeather ? '' : ' (Requires Weather)') + '</span></div>' +
-                '<span class="s-check">&#10003;</span>' +
-              '</button>' +
-              '<div class="strategy-sep" style="height:1px; background:rgba(255,255,255,0.12); margin:6px 0;"></div>' +
-              '<button type="button" class="strategy-item' + (autoPackEnabled ? ' active' : '') + '" data-gp-autopack-toggle="1">' +
-                '<span class="s-ico">⚡</span>' +
-                '<div class="s-txt"><strong>Auto Pack</strong><span class="s-desc">Select items as packed automatically</span></div>' +
-                '<span class="s-check" style="color:' + (autoPackEnabled ? '#34d399' : '#64748b') + ';">' + (autoPackEnabled ? '✓' : '') + '</span>' +
-              '</button>' +
-            '</div>' +
-          '</div>' +
         '</div>' +
       '</div>' +
       // Mini version (data-widget-state="mini") — compact stat row shown
@@ -2170,7 +2133,75 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     var card = slotEl.querySelector('.at-card');
     if (!card) return;
 
+    // Shared demo-data dialog (user request: "gear pack demo badge doesn't
+    // show the demo dialog"). The badge's "Add API key" deep-links to the
+    // OpenWeather config right panel — same canonical surface as Forecast /
+    // Score / Insights / Pitch. Falls back to the legacy modal path when the
+    // shared module isn't loaded.
+    function _openGearPackDemoDialog() {
+      if (typeof window === 'undefined') return;
+      // Weather PLUGIN disabled: the badge's action is "manage plugins" —
+      // jump straight to the plugins panel (the demo dialog's primary action
+      // deep-links to the API-key config, which doesn't fit a disabled
+      // plugin). Key-missing (plugin ON) goes to the shared demo dialog.
+      var wxPluginOn = false;
+      try { wxPluginOn = _isPluginEnabled('weather'); } catch (_) {}
+      if (!wxPluginOn) {
+        try {
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('plugins');
+          } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('preferences', { section: 'sec-plugins' });
+          }
+        } catch (_) {}
+        return;
+      }
+      if (typeof window.DemoDataDialog === 'object' && typeof window.DemoDataDialog.open === 'function') {
+        try {
+          window.DemoDataDialog.open({
+            providerKey: 'openweather',
+            icon: '🎒',
+            accent: '#06b6d4',
+            accent2: '#0e7490',
+            accentSoft: 'rgba(6,182,212,0.14)',
+            accentBorder: 'rgba(6,182,212,0.4)',
+            titleKey: 'widget.gearpack.demo.dialog.title',
+            titleFallback: 'Demo gear recommendations',
+            bodyKey: 'widget.gearpack.demo.dialog.body',
+            bodyFallback: 'Gear picks are estimated from typical trip profiles, not live conditions, because an OpenWeather API key isn\u2019t connected yet. Add your free key to match layers and pack weight to real weather at your destination.',
+            actionKey: 'widget.gearpack.demo.action.apiKey',
+            actionFallback: 'Add API key',
+            dismissKey: 'widget.gearpack.demo.dialog.dismiss',
+            dismissFallback: 'Got it'
+          });
+          return;
+        } catch (_) { /* fall through to the API-key deep link */ }
+      }
+      if (typeof window.DemoDataDialog === 'object' &&
+          typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        try { window.DemoDataDialog.openApiKeyConfig('openweather'); return; } catch (_) {}
+      }
+      try {
+        if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+          window.globalOpenWeatherApiKeyConfig();
+        } else if (typeof window.globalOpenPreferencesModal === 'function') {
+          window.globalOpenPreferencesModal('apikeys');
+        } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+        }
+      } catch (_) {}
+    }
+
     function handleCardClick(e) {
+      // Demo badge → shared demo dialog (canonical surface for demo states)
+      var demoBadge = e.target.closest && e.target.closest('[data-gp-action="demo-api-keys"]');
+      if (demoBadge) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        _openGearPackDemoDialog();
+        return;
+      }
+
       // Close any open detail popover when clicking elsewhere in the card
       if (e.target.closest && !e.target.closest('.gp-detail-pop') && !e.target.closest('[data-gp-detail]')) {
         var popList = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-detail-pop') : [];
@@ -2333,20 +2364,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         return;
       }
 
-      // Strategy menu trigger
-      var stratBtn = e.target.closest('[data-gp-strategy-btn]');
-      if (stratBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        var sMenu = slotEl.querySelector('[data-gp-strategy-menu]');
-        if (sMenu) sMenu.hidden = !sMenu.hidden;
-        return;
-      }
-
-      // Strategy menu item chosen — the three modes mirror the Gear
-      // Optimizer's Optimization Mode (manual / recommended / ultralight)
+      // Strategy mode chosen — the top segment bar's three modes mirror the
+      // Gear Optimizer's Optimization Mode (manual / recommended / ultralight)
       // and apply the SAME selection logic the optimizer shows for this trip's
       // band × activity (the pack is the optimizer filtered by weather,
-      // duration and activity).
+      // duration and activity). The legacy Strategy dropdown menu was removed
+      // (user request) — the segment bar is the only switcher.
       var stratItem = e.target.closest('[data-gp-strategy]');
       if (stratItem) {
         var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
@@ -2355,35 +2378,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           return;
         }
         try { window.localStorage.setItem('td_gear_pack_strategy', stratKey); } catch (_) {}
-        var sMenu2 = slotEl.querySelector('[data-gp-strategy-menu]');
-        if (sMenu2) sMenu2.hidden = true;
         _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx);
         return;
       }
 
-      var autoPackToggle = e.target.closest('[data-gp-autopack-toggle]');
-      if (autoPackToggle) {
-        var curAuto = false;
-        try { curAuto = window.localStorage.getItem('td_gear_autopack') === '1'; } catch (_) {}
-        var nextAuto = !curAuto;
-        try { window.localStorage.setItem('td_gear_autopack', nextAuto ? '1' : '0'); } catch (_) {}
-        var sMenuAuto = slotEl.querySelector('[data-gp-strategy-menu]');
-        if (sMenuAuto) sMenuAuto.hidden = true;
-        if (nextAuto) {
-          var packedState = _getPackedState();
-          for (var apI = 0; apI < allItems.length; apI++) {
-            var apNm = allItems[apI] ? (allItems[apI].name || allItems[apI].item || '') : '';
-            if (apNm && packedState[apNm] !== false) packedState[apNm] = true;
-          }
-          _writeChecklist(packedState);
-        }
-        mountGearPackWidget(slotEl, props);
-        _refreshSideWidgets();
-        return;
-      }
-
       // Manual-mode advisory shortcut → jump straight to an auto mode
-      // (same persistence + selection path as the strategy menu item, so the
+      // (same persistence + selection path as the strategy segment, so the
       // results are identical to choosing Recommended/Ultralight there).
       var advStratBtn = e.target.closest('[data-gp-advisory-strategy]');
       if (advStratBtn) {
@@ -2417,44 +2417,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         } catch (_) {}
         mountGearPackWidget(slotEl, props);
         return;
-      }
-
-      var addWxKeyBtn = e.target.closest('[data-gp-action="add-weather-key"]');
-      if (addWxKeyBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        if (e.preventDefault) e.preventDefault();
-        try {
-          if (typeof window !== 'undefined') {
-            if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-              window.globalOpenWeatherApiKeyConfig();
-            } else if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('apikeys');
-            }
-          }
-        } catch (_) {}
-        return;
-      }
-
-      var wxSettingsBtn = e.target.closest('[data-gp-action="open-weather-settings"]');
-      if (wxSettingsBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        if (e.preventDefault) e.preventDefault();
-        try {
-          if (typeof window !== 'undefined') {
-            if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('weather');
-            } else if (typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-              window.globalOpenWeatherApiKeyConfig();
-            }
-          }
-        } catch (_) {}
-        return;
-      }
-
-      // Close strategy menu when clicking outside
-      if (e.target.closest && !e.target.closest('.gp-strategy-wrap')) {
-        var sMenuClose = slotEl.querySelector('[data-gp-strategy-menu]');
-        if (sMenuClose && !sMenuClose.hidden) sMenuClose.hidden = true;
       }
 
       // Quick add item click (shared add-to-pack helper)
@@ -2568,22 +2530,27 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // the pill labels. Persists the type on the item (weightType) and the
       // worn boolean for the Worn state; the Weight/Category side widgets
       // re-mount via _refreshSideWidgets and count it correctly.
+      // Simple mode (data-gp-worn-simple — unowned recommendation rows):
+      // toggles Worn ↔ Carry only, since there is no real closet item to
+      // carry a consumable weightType.
       var wornBtn = e.target.closest('[data-gp-worn]');
       if (wornBtn) {
         e.stopPropagation();
         var wName = wornBtn.getAttribute('data-gp-worn');
         if (wName) {
-          var curType = 'carry';
+          var wState = _getWornState();
+          var curType = wState[wName] === true ? 'worn' : 'carry';
           try {
             if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
               for (var fi = 0; fi < window.lastApiResult.totalList.length; fi++) {
                 var fIt = window.lastApiResult.totalList[fi];
-                if ((fIt.name || fIt.item || '') === wName) { curType = _wtType(fIt) || 'carry'; break; }
+                if ((fIt.name || fIt.item || '') === wName) { curType = _wtType(fIt) || curType; break; }
               }
             }
           } catch (_) {}
-          var nextType = curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry');
-          var wState = _getWornState();
+          var nextType = wornBtn.getAttribute('data-gp-worn-simple') === '1'
+            ? (curType === 'worn' ? 'carry' : 'worn')
+            : (curType === 'carry' ? 'worn' : (curType === 'worn' ? 'consumable' : 'carry'));
           wState[wName] = nextType === 'worn';
           try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(wState)); } catch (_) {}
           try {
@@ -3290,6 +3257,16 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       }
     }
     card.addEventListener('click', handleCardClick);
+    // Demo badge keyboard operation (role=button + tabindex): Enter / Space
+    // open the shared demo dialog, same as the click path.
+    card.addEventListener('keydown', function (e) {
+      if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+      var badge = e.target && e.target.closest ? e.target.closest('[data-gp-action="demo-api-keys"]') : null;
+      if (!badge) return;
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      _openGearPackDemoDialog();
+    });
     // Hover over the row info column (.gp-info) shows the SAME detail
     // popover as the ⋯ button (user request) — delegated mouseover, Gear
     // Optimizer cell-hover parity. Hover-open popovers auto-close via the
@@ -3522,11 +3499,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // rule WINS the cascade; the ⋯ trigger centers via margin-left:auto.
       '.gp-main-left { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; } ' +
       '.gp-main-title { font-family:Outfit,sans-serif; font-weight:850; font-size:15px; line-height:1.1; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-primary,#f8fafc); margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
-      '.gp-subtitle { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:3px; display:flex; flex-wrap:wrap; align-items:center; gap:5px; } ' +
-      '.profile-chip { font-size:10px; font-weight:700; font-family:JetBrains Mono,monospace; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-secondary,#94a3b8); transition:all 0.2s ease; } ' +
-      '.profile-chip.active-temp { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.35); color:#38bdf8; } ' +
-      '.profile-chip.active-wind { background:rgba(168,85,247,0.12); border-color:rgba(168,85,247,0.35); color:#c084fc; } ' +
-      '.profile-chip.active-rain { background:rgba(14,165,233,0.14); border-color:rgba(14,165,233,0.35); color:#7dd3fc; } ' +
       '.activity-badge { font-size:10px; font-weight:800; font-family:Plus Jakarta Sans,sans-serif; padding:2px 8px; border-radius:20px; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.4px; } ' +
       '.activity-badge.alpine { background:rgba(6,182,212,0.18); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.4); } ' +
       '.activity-badge.sub-activity { background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); } ' +
@@ -3625,20 +3597,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-drift-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '.gp-btn-balance { color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.2); background:rgba(6,182,212,0.06); } ' +
       '.gp-btn-balance:hover { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.4); color:var(--accent,#06b6d4); } ' +
-      '.gp-strategy-wrap { position:relative; } ' +
-      '.gp-strategy-trigger { font-size:14px; letter-spacing:1px; padding:2px 10px; line-height:1.6; } ' +
-      '.gp-strategy-menu { position:absolute; right:0; top:calc(100% + 6px); min-width:230px; max-width:calc(100vw - 16px); z-index:120; background:#131d2f; border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:6px; box-shadow:0 16px 40px rgba(0,0,0,0.6); } ' +
-      '.gp-strategy-menu[hidden] { display:none; } ' +
-      '.strategy-item { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; border-radius:8px; cursor:pointer; background:none; border:none; text-align:left; font-family:inherit; color:inherit; transition:background 0.15s; margin:0; } ' +
-      '.strategy-item:hover { background:rgba(255,255,255,0.06); } ' +
-      '.strategy-item.active { background:rgba(16,185,129,0.08); } ' +
-      '.strategy-item.disabled, .strategy-item[disabled] { opacity:0.4 !important; cursor:not-allowed !important; } ' +
-      '.strategy-item .s-ico { font-size:14px; flex-shrink:0; } ' +
-      '.strategy-item .s-txt { flex:1; min-width:0; } ' +
-      '.strategy-item .s-txt strong { display:block; font-size:11px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
-      '.strategy-item .s-desc { font-size:9.5px; color:var(--text-tertiary,#64748b); line-height:1.4; } ' +
-      '.strategy-item .s-check { font-size:12px; font-weight:900; color:var(--success,#34d399); opacity:0; flex-shrink:0; } ' +
-      '.strategy-item.active .s-check { opacity:1; } ' +
       '.gp-wx-enable-btn { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:var(--accent,#06b6d4); background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); border-radius:6px; padding:3px 8px; cursor:pointer; transition:all 0.15s; } ' +
       '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
@@ -3759,9 +3717,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // while interactive — the summary mount removes it), so four-across
       // tiles would be cramped. 2x2 keeps every metric readable at ~160px
       // per tile, collapsing to a single column on phones.
-      '.gp-summary-metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } ' +
-      '@media (max-width:480px) { .gp-summary-metrics { grid-template-columns:1fr; } } ' +
-      '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 6px; text-align:center; } ' +
+      // Read-only (summary) mode is a single column (user request): the
+      // four weight tiles stack vertically as label→value rows instead of
+      // a 2-across grid — the card sits in a normal 1-column slot, so a
+      // 2-col inner grid was cramped.
+      '.gp-summary-metrics { display:grid; grid-template-columns:1fr; gap:6px; } ' +
+      '.gp-summary-tile { background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:8px 12px; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:10px; } ' +
       '.gp-st-label { font-size:9.5px; font-weight:700; color:#94a3b8; text-transform:uppercase; display:block; } ' +
       '.gp-st-value { font-size:13px; font-weight:800; margin-top:2px; } ' +
       '.gp-st-total { color:#06b6d4; } ' +
@@ -3776,7 +3737,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // GlobalCore.html — one source of truth with every other widget). The
       // gp-wx-demo-link class is still used by the no-weather amber banner.
       '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
-      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:8px 12px 14px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; cursor:pointer; } ' +
+      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:7px 12px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
@@ -3871,7 +3832,18 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-name { font-size:12.5px; font-weight:650; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
-      '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle { text-decoration:line-through; text-decoration-color:rgba(148,163,184,0.55); } ' +
+      // Packed row treatment (user request): strike the ROW itself (one line
+      // across the whole row via ::after) instead of strikethrough on each
+      // individual element — per-element lines looked broken — and gray the
+      // whole row out (background tint + dimmed name/sub + grayed thumb). The
+      // row line is pointer-events:none so the packed row stays fully
+      // interactive (checkbox, worn pill, weight, ⋯). No row-level opacity /
+      // filter: the detail popover is a row descendant and would become
+      // translucent/grayed too.
+      '.gp-item.gp-checked { background:rgba(148,163,184,0.06); border-color:rgba(148,163,184,0.12); } ' +
+      '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub { color:var(--text-tertiary,#64748b); } ' +
+      '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
+      '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:40px; right:44px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
       '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       '.gp-layer-strip.gp-ls-active ~ .gp-info .gp-sub { color:#fdba74; } ' +
       '.gp-layer-strip.gp-ls-bottom ~ .gp-info .gp-sub { color:#6ee7b7; } ' +
@@ -3895,7 +3867,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-worn-toggle--cons:hover { background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.5); color:#fcd34d; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
-      '.gp-item.gp-checked.is-worn .gp-weight { text-decoration:line-through dotted; text-decoration-color:rgba(148,163,184,0.55); } ' +
       '.gp-weight { width:48px; font-family:var(--font-display,Outfit,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
       '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:0.55; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
@@ -3932,7 +3903,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // While a popover is open we lift ONLY this card (overflow visible +
       // z-index above the following cards) so the popover paints on top;
       // the class is removed as soon as every popover closes.
-      '.gp-card.gp-pop-open { overflow: visible !important; z-index: 6; } ' +
+      '.gp-card.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
       // Position + open trigger for the pack's row popover. The dialog BODY
       // (dh-* / gp-badge / dla rules) is shared with the Gear Optimizer via
       // window.GearItemDetail.css() — appended at the end of this string — so
@@ -4005,6 +3976,18 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     // Closet-drift alert surface (Active Trip mount calls both).
     window.gearPackCheckClosetDrift = gearPackCheckClosetDrift;
     window.gearPackSurfaceDriftToasts = gearPackSurfaceDriftToasts;
+    // Locked-step surface (Active Trip): open the same full-screen Edit
+    // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`
+    // defaults to the AT gearpack slot; `props` default to the AT mount
+    // props so the close re-mount restores the slot exactly. Same
+    // body-level overlay (paints above the AT canvas — no cross-realm
+    // parent-mount needed).
+    window.gearPackOpenEditModal = function (slotEl, props) {
+      var slot = slotEl || (typeof document !== 'undefined' ? document.getElementById('slot-gearpack-at') : null);
+      if (!slot) return false;
+      _openEditPackModal(slot, props || { showConfirm: true, compact: true });
+      return true;
+    };
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('GearPack', {
         mount: mountGearPackWidget,

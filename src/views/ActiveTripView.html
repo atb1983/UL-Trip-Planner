@@ -5271,11 +5271,13 @@
     white-space: nowrap;
   }
   .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
-  /* Demo / API-key badge row (atWeatherDemoBadge): the global
-     plugin-demo-badge carries a title-adjacent margin-left: 8px — neutralize
-     it here so the badge starts flush as its own row under the desc. */
-  .ha-wx .wx-demo { margin-top: 4px; }
-  .ha-wx .wx-demo .plugin-demo-badge { margin-left: 0; }
+  /* Demo / API-key badge (atWeatherDemoBadge): overlays the hero's
+     top-right corner — the score/⋯ cluster is vertically centered, so the
+     corner above it is free. The global plugin-demo-badge carries a
+     title-adjacent margin-left: 8px — neutralize it here (no adjacent
+     title in the overlay). */
+  .at-hero #at-hero-wx-demo { position: absolute; top: 12px; right: 14px; z-index: 6; }
+  .at-hero #at-hero-wx-demo .plugin-demo-badge { margin-left: 0; }
   .ha-wx .at-trip-wx-chip { font-family: 'Sora', 'Inter', sans-serif; }
 
   /* Chips */

@@ -31,7 +31,12 @@ var WT_CSS = ''
   + '[data-widget-state="mini"] .wt-mini-preview{display:flex!important;}'
   + '.wt-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
   + '.wt-day-selector-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;}'
-  + '.wt-day-tab-btn{background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);color:var(--text-secondary,#94a3b8);padding:5px 10px;font-size:10.5px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;white-space:nowrap;}'
+  // width:auto + margin:0 + flex:0 0 auto + box-sizing neutralize the
+  // legacy unscoped `button { width:100%; margin-top:25px; padding:20px;
+  // font-size:20px }` from _forms.css — otherwise the day tabs stretch
+  // full-width and get pushed DOWN below the tab row (user: "wt-day-tab-btn
+  // active is pushed downwards"). Same reset as .strat-btn / .gp-action-btn.
+  + '.wt-day-tab-btn{background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);color:var(--text-secondary,#94a3b8);padding:5px 10px;font-size:10.5px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;white-space:nowrap;width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;}'
   + '.wt-day-tab-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
   + '.wt-day-tab-btn.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.2);}'
   + '.wt-weather-glance-hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}'

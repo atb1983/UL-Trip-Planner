@@ -188,12 +188,15 @@ function _calcLapse(baseElev, baseT, targetElev) {
 }
 
 function _renderHeader(isDemo) {
-  // Forecast canon (user request): the demo state IS the header .w-meta
-  // badge — a gold "Demo data" pill in the same top-right position as
-  // Forecast / Insights / Score, wired to the shared demo dialog (not a
-  // separate widget-actions badge that opens API-key config directly).
+  // User request ("try to show the demo badge in line"): the demo state uses
+  // the canonical .plugin-demo-badge (gold capsule + ⚠️ icon, shared with the
+  // Gear Pack / AT hero surfaces) instead of the .w-meta.warning pill — the
+  // compact inline-flex badge stays on the SAME header line as the title on
+  // narrow cards. Wired to the shared demo dialog via data-bind
+  // ac-demo-meta (the _wireDemoBadge handler below) — no separate
+  // widget-actions badge that opens API-key config directly.
   var metaHtml = isDemo
-    ? '<span class="w-meta warning" data-bind="ac-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
+    ? '<span class="plugin-demo-badge" data-bind="ac-demo-meta"><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
     : '<span class="w-meta accent">LAPSE ENGINE</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {

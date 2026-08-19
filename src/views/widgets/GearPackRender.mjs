@@ -308,9 +308,17 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
         var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
         var _wo = _getWeightOverrides();
         if (_wo && _wo[m._name] != null) mWt = Number(_wo[m._name]) || 0;
+        // Worn-pill identity: for a closet MATCH the pill reflects the real
+        // closet item's worn state (user-cycle + weightType); for an unowned
+        // recommendation it reflects the layer heuristic UNLESS the user
+        // explicitly toggled it (wornState wins over the layer guess). The
+        // pill is now a real button (user: "gp-worn-toggle is-worn is not
+        // working — the button I mean") — it used to be an aria-hidden hint.
+        var wornRowKey = match ? (match.name || match.item || '') : m._name;
+        var mWornExplicit = wornState[wornRowKey] != null ? wornState[wornRowKey] : null;
         var mIsWorn = match
-          ? ((wornState[(match.name || match.item || '')] === true) || (_wtType(match) === 'worn'))
-          : mWornCls;
+          ? ((wornState[wornRowKey] === true) || (_wtType(match) === 'worn'))
+          : (mWornExplicit != null ? !!mWornExplicit : mWornCls);
         var mTitle = match
           ? 'In your gear closet — not packed. Click Pack to add it.'
           : 'Not found in your gear closet. Click to add. (' + (mWornCls ? 'Worn on body' : 'Carried in pack') + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
@@ -362,7 +370,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + ' gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : (_wtType(match || m) === 'consumable' ? 'Counts as consumed' : 'Carried in pack')) + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
+          '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + (mIsWorn ? 'Worn' : (_wtType(match || m) === 'consumable' ? 'Consumed' : 'Carried in pack')) + ' \u2014 click to change">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<button type="button" class="row-more gp-row-more" data-gp-detail="' + _esc(match ? (match.name || match.item) : m._name) + '" title="More options" aria-label="More options for ' + _esc(match ? (match.name || match.item) : m._name) + '">&#8943;</button>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +

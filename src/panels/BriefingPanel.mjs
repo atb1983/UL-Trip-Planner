@@ -239,8 +239,12 @@ function _brSeverityColor(s) {
 
 // ── Build HTML ──────────────────────────────────────────────────────────
 
-function _brBuildOverview(draft) {
+function _brBuildOverview(draft, opts) {
   if (!draft) draft = _brReadDraft();
+  // Read-only surface (locked-step modal): opts.noConfirm omits the
+  // Confirm Weather Briefing CTA entirely — the trip has already moved
+  // past this step, so re-confirming would be meaningless.
+  var noConfirm = !!(opts && opts.noConfirm);
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
   var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
@@ -326,7 +330,7 @@ function _brBuildOverview(draft) {
   } catch (_) {}
 
   var confirmBtnHtml = '';
-  if (!isConfirmed) {
+  if (!isConfirmed && !noConfirm) {
     confirmBtnHtml = ''
       + '<div class="br-confirm-wrap" style="margin-top:14px;">'
       +   '<button type="button" id="br-confirm-weather-btn" style="width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#10b981 0%,#059669 100%);border:1px solid #34d399;box-shadow:0 4px 16px rgba(16,185,129,0.25);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
@@ -498,7 +502,9 @@ var BriefingPanel = {
   mount: _brMount,
   unmount: _brUnmount,
   refresh: _brRefresh,
-  getContent: function () { return _brBuildOverview(); }
+  // opts.noConfirm (read-only): skips the confirm CTA — used by the
+  // Active Trip locked-step modal (the trip is past this step).
+  getContent: function (opts) { return _brBuildOverview(null, opts); }
 };
 
 if (typeof window !== 'undefined') {

@@ -233,9 +233,72 @@
         'hydration-tracker-widget',
         { labelledBy: 'ht-widget-title' }
       );
+
+    // ── Card tap → FULL hydration planner in the modal right panel ──────
+    // User request: "in the active trip we got ov-hydration-card, replace it
+    // with the official hydration-tracker-widget". The official card is now
+    // used everywhere (AT slot-hydration-at included); whole-card tap opens
+    // the interactive planner (HydrationTrackerFull registry variant) via
+    // the canonical globalOpenWidgetFullPanel route — the same pattern as
+    // the Score / Insights / Forecast / legacy Hydration widgets.
+    _wireTrackerFullTap(slotEl);
+  }
+
+  // Open the FULL hydration planner in the right inspector. Canonical route
+  // first (globalOpenWidgetFullPanel → HydrationTrackerFull variant); falls
+  // back to a direct mount of mountHydrationTrackerFull when the shared
+  // opener isn't wired yet (pre-load race / sandbox).
+  function _openTrackerFullPanel() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        if (window.globalOpenWidgetFullPanel('HydrationTracker')) return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.mountHydrationTrackerFull === 'function') {
+        var fullName = 'HydrationTrackerFull';
+        if (typeof window.globalRightInspector.getPanel !== 'function' ||
+            !window.globalRightInspector.getPanel(fullName)) {
+          window.globalRightInspector.registerPanel(fullName, {
+            mount: function (slotEl2, props2) { window.mountHydrationTrackerFull(slotEl2, props2 || {}); },
+            unmount: function (slotEl2) { if (typeof window.unmountHydrationTrackerFull === 'function') window.unmountHydrationTrackerFull(slotEl2); }
+          });
+        }
+        window.globalRightInspector.mountPanel(fullName);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _clearTrackerFullTap(slotEl) {
+    if (slotEl && slotEl.__htFullTap && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__htFullTap); } catch (_) {}
+    }
+    try { delete slotEl.__htFullTap; } catch (_) { slotEl.__htFullTap = null; }
+  }
+
+  // Whole-card tap → full planner. Interactive controls (⋯ menu trigger,
+  // links) own their taps — only card-background taps open the full
+  // version, mirroring the Score/Insights/Hydration widget contract.
+  function _wireTrackerFullTap(slotEl) {
+    _clearTrackerFullTap(slotEl);
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    var handler = function (event) {
+      var target = event && event.target;
+      var interactive = target && target.closest
+        ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+        : null;
+      if (interactive) return;
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      _openTrackerFullPanel();
+    };
+    slotEl.__htFullTap = handler;
+    slotEl.addEventListener('click', handler);
   }
 
   function unmountHydrationTrackerWidget(slotEl) {
+    _clearTrackerFullTap(slotEl);
     if (slotEl) slotEl.innerHTML = '';
   }
 
