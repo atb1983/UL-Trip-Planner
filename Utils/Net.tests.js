@@ -94,9 +94,13 @@ if (networkAvailable) {
 
     // ── POST with payload echoes back ─────────────────────────────────
     (function () {
+      // contentType: 'application/json' is required — without it curl
+      // defaults to x-www-form-urlencoded, so httpbin echoes the payload
+      // under `form` (escaped) and the raw `"test"` key never appears.
       const result = httpFetch('https://httpbin.org/post', {
         method: 'POST',
         timeout: 10000,
+        contentType: 'application/json',
         payload: JSON.stringify({ test: true })
       });
       assert(result.getResponseCode() === 200, 'POST returns 200');

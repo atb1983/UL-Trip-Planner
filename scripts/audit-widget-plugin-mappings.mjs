@@ -23,6 +23,14 @@
  *   4. UNSURFACED SLOTS — catalogue slots with NO surface declaration are a
  *      contract violation unless explicitly allowlisted below (documented
  *      known ambiguities). This prevents silent always-on widgets.
+ *   5. REGISTRY META PLUGIN — every WidgetRegistry meta pluginId
+ *      (src/views/widgets/WidgetCatalogue.mjs) must exist in the plugin
+ *      catalog. The registry's _pluginUnavailable gate fails CLOSED for
+ *      unknown ids (globalIsPluginEnabled returns false), so a stale meta
+ *      pluginId silently clears the widget's slot on EVERY surface — the
+ *      bug that hid Water Radar / Hydration off the Active Trip (2026-08).
+ *      Metas without a pluginId are the documented ungated pattern
+ *      (GearPack, Debrief) and are not flagged.
  *
  * Usage: node scripts/audit-widget-plugin-mappings.mjs
  */
@@ -35,6 +43,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SURFACES_PATH = path.join(PROJECT_ROOT, 'fixtures', 'plugin-surfaces.json5');
 const CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'widgets', 'widget-catalogue.mjs');
+const META_CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'widgets', 'WidgetCatalogue.mjs');
 const DOC_REF = 'docs/widget-plugin-architecture.md';
 
 /**
@@ -98,12 +107,36 @@ function loadWidgetCatalogue(filePath = CATALOGUE_PATH) {
 }
 
 /**
+ * Extract WidgetRegistry.registerMeta(name, meta) calls from
+ * src/views/widgets/WidgetCatalogue.mjs by evaluating it in a sandbox with
+ * a capturing registry (side-effect-only module; no exports).
+ * @returns {Array<{name: string, pluginId?: string}>} registry metas
+ */
+function loadRegistryMetas(filePath = META_CATALOGUE_PATH) {
+  const source = fs.readFileSync(filePath, 'utf8');
+  const metas = [];
+  const mockRegistry = {
+    registerMeta(name, meta) {
+      if (typeof name === 'string' && name && meta && typeof meta === 'object') {
+        metas.push({ name, pluginId: meta.pluginId || null });
+      }
+    },
+  };
+  const sandboxWindow = { WidgetRegistry: mockRegistry };
+  const sandbox = { window: sandboxWindow, console };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  return metas;
+}
+
+/**
  * Validate the widget ↔ plugin ownership contract.
  * @returns {{ errors: string[], warnings: string[] }} violations; empty errors = valid
  */
 export function auditWidgetPluginMappings({
   surfacesPath = SURFACES_PATH,
   cataloguePath = CATALOGUE_PATH,
+  metaCataloguePath = META_CATALOGUE_PATH,
 } = {}) {
   const errors = [];
   const warnings = [];
@@ -181,6 +214,28 @@ export function auditWidgetPluginMappings({
       errors.push(
         `plugin '${owner}' declares widget surface slot '${slot}' but the gallery catalogue `
         + `(widget-catalogue.mjs) has no entry for it — the widget cannot be shown or toggled.`
+      );
+    }
+  }
+
+  // 5: registry-meta plugin ids must exist in the plugin catalog. Unknown
+  // ids fail closed in _pluginUnavailable → the widget is silently cleared
+  // from every mount (gallery AND Active Trip). Metas without a pluginId
+  // (GearPack, Debrief) are the documented ungated pattern — not flagged.
+  let metas;
+  try {
+    metas = loadRegistryMetas(metaCataloguePath);
+  } catch (e) {
+    errors.push(`registry meta catalogue failed to evaluate: ${e.message}`);
+    metas = [];
+  }
+  for (const meta of metas) {
+    if (!meta.pluginId) continue;
+    if (!pluginIds.has(meta.pluginId)) {
+      errors.push(
+        `registry meta '${meta.name}' references unknown plugin '${meta.pluginId}' — `
+        + `no such plugin in plugin-surfaces.json5. globalIsPluginEnabled('${meta.pluginId}') `
+        + `returns false, so WidgetRegistry's _pluginUnavailable gate clears its slot on every surface.`
       );
     }
   }

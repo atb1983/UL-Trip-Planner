@@ -185,6 +185,11 @@
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
         { slot: 'slot-hydration',  span: 1, tint: 'blue',   label: 'Hydration & Nutrition', focus: [] },
+        // Active-Trip weather widgets (catalogue gallery entries — mounted on
+        // the Active Trip via their slot-*-at slots in ActiveTripView.mjs).
+        { slot: 'slot-alpine-conditions', span: 1, tint: 'cyan',  label: 'Alpine Lapse Rate',      focus: ['active'] },
+        { slot: 'slot-weather-timeline',  span: 2, tint: 'blue',  label: '24h Trekking Timeline',  focus: ['active'] },
+        { slot: 'slot-water-radar',       span: 1, tint: 'cyan',  label: 'On-Trail Water Radar',   focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
@@ -415,6 +420,9 @@
         // Canonical short name (user request): the panel + rail already say
         // "Routes"; the widget label must match.
         { slot: 'slot-saved-routes', span: 1, tint: 'green', label: 'Routes', focus: [] },
+        // Active-Trip widget (catalogue gallery entry — mounted on the Active
+        // Trip via its slot-waypoint-at slot in ActiveTripView.mjs).
+        { slot: 'slot-waypoint', span: 2, tint: 'green', label: 'Waypoint Check-In', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },

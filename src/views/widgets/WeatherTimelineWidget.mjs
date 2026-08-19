@@ -62,7 +62,6 @@ var WT_CSS = ''
   + '.wt-hour-lbl{font-size:8px;font-family:var(--font-mono,monospace);font-weight:700;color:var(--text-tertiary,#64748b);margin-top:2px;}'
   + '.wt-gust-dot{width:3px;height:3px;border-radius:50%;background:var(--warning,#f59e0b);margin-bottom:1px;}'
   + '.wt-scrub-hud{margin-top:8px;padding:6px 10px;border-radius:var(--radius-sm,6px);background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:10px;font-family:var(--font-mono,monospace);}'
-  + '.wt-demo-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);border-radius:var(--radius-sm,6px);font-size:10px;color:var(--warning,#f59e0b);}'
   + '@media (max-width:480px){.wt-weather-glance-hud{grid-template-columns:repeat(2,1fr);}}'
   + '@media (prefers-reduced-motion:reduce){.wt-hour-col,.wt-curve-dot,.wt-timeline-pin,.wt-rain-bar{transition:none!important;}}';
 
@@ -197,21 +196,73 @@ function _isDemoMode() {
     if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
         typeof window.PluginKeyAvailability.computeStatus === 'function') {
       var st = window.PluginKeyAvailability.computeStatus('weather');
-      return !st || !st.configured;
+      return !!(st && (st.available === false || st.demo === true));
     }
   } catch (_) {}
   return false;
 }
 
-function _renderHeader() {
+/**
+ * Canonical weather demo / API-key badge (same strategy as Gear Pack /
+ * Forecast / the Active Trip hero weather block): when the weather plugin
+ * is enabled but its OpenWeather key is missing, the widget header shows
+ * the shared gold "Demo data" .plugin-demo-badge (top-right), which deep-
+ * links to API-key configuration. Detection goes through the canonical
+ * PluginKeyAvailability status seam (window.__apiKeyStatus DTO — never raw
+ * credentials); the click prefers the canonical globalOpenWeatherApiKeyConfig
+ * flow, then DemoDataDialog.openApiKeyConfig, then the preferences API-keys
+ * section, then the shared PluginKeyAvailability handler. Returns '' when
+ * the key is configured (or the seam is unavailable).
+ */
+function _demoBadgeHtml() {
+  var badgeKey = '';
+  try {
+    var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var st = PKA.computeStatus('weather');
+      if (st && (st.available === false || st.demo === true)) {
+        badgeKey = st.keyName ? String(st.keyName) : '';
+      }
+    }
+  } catch (_) { /* seam unavailable — no badge */ }
+
+  var onClickAttr = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+    } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+    } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
+    } else if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+        typeof window.PluginKeyAvailability.getBadgeClickHandler === 'function') {
+      onClickAttr = ' onclick="' + String(window.PluginKeyAvailability.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+    }
+  } catch (_) { /* best-effort — badge stays informational */ }
+
+  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys' +
+    (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+    ' title="' + title + '">' +
+    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data' +
+    '</span>';
+}
+
+function _renderHeader(isDemo) {
+  // Canonical demo badge lives in the header's top-right actions slot.
+  var actionsHtml = isDemo ? _demoBadgeHtml() : '';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
     return window.BaseWidget.header('📊', '24h Trekking Timeline', '<span class="w-meta accent">HOURLY TELEMETRY</span>', {
       titleId: 'weather-timeline-title',
-      i18nKey: 'widget.title.weatherTimeline'
+      i18nKey: 'widget.title.weatherTimeline',
+      actionsHtml: actionsHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">24h Trekking Timeline</span><span class="w-meta accent">HOURLY TELEMETRY</span></div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">24h Trekking Timeline</span><span class="w-meta accent">HOURLY TELEMETRY</span>'
+    + (actionsHtml ? '<span class="widget-actions">' + actionsHtml + '</span>' : '')
+    + '</div>';
 }
 
 function _renderMiniPreview(dayData) {
@@ -223,14 +274,10 @@ function _renderMiniPreview(dayData) {
     + '</div>';
 }
 
-function _renderBody(multiDayData, isDemo) {
+function _renderBody(multiDayData) {
   var d1 = multiDayData[1] || DEFAULT_MULTI_DAY[1];
-  var demoBanner = isDemo
-    ? '<div class="wt-demo-banner"><span>⚡ <strong>DEMO MODE:</strong> Weather plugin active without live API key.</span></div>'
-    : '';
 
   return '<div class="wt-body">'
-    + demoBanner
     + '<!-- Multi-Day Date Switcher -->'
     + '<div class="wt-day-selector-bar" role="tablist" aria-label="Trekking Day">'
     + '  <button type="button" class="wt-day-tab-btn active" data-day="1" role="tab" aria-selected="true"><span>📅</span> Day 1 · Fri, Aug 21</button>'
@@ -387,9 +434,9 @@ function mountWeatherTimelineWidget(slotEl, props) {
   var multiDayData = props.multiDayData || DEFAULT_MULTI_DAY;
   var isDemo = _isDemoMode();
 
-  var headerHtml = _renderHeader();
+  var headerHtml = _renderHeader(isDemo);
   var miniHtml = _renderMiniPreview(multiDayData[1]);
-  var bodyHtml = _renderBody(multiDayData, isDemo);
+  var bodyHtml = _renderBody(multiDayData);
 
   var fullHtml = '<style>' + WT_CSS + '</style>';
   if (typeof window !== 'undefined' && window.BaseWidget &&

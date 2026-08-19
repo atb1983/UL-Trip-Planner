@@ -42,6 +42,10 @@
    *   and falls back to the `title` argument when no translation exists.
    * @param {string} [opts.extraClass] — optional extra class for .w-h
    * @param {string} [opts.metaHtml] — raw HTML for meta area
+   * @param {string} [opts.actionsHtml] — optional right-aligned header actions
+   *   HTML (rendered in a .widget-actions slot after the meta badge, e.g. the
+   *   canonical ⚠️ Demo data badge). Trusted chrome slot — pass widget-built
+   *   HTML only, never user input.
    * @returns {string} HTML string
    */
   BaseWidget.header = function (emoji, title, meta, opts) {
@@ -64,6 +68,13 @@
       html += opts.metaHtml;
     } else if (meta != null && meta !== '') {
       html += '<span class="w-meta">' + meta + '</span>';
+    }
+    // Right-aligned header actions (e.g. demo badge). Reuses the shared
+    // .widget-actions chrome: `.widget .w-meta + .widget-actions` keeps the
+    // slot flush against the meta badge, which itself is pushed right by
+    // `margin-left: auto`, so the actions land at the header's top-right.
+    if (opts.actionsHtml) {
+      html += '<span class="widget-actions">' + opts.actionsHtml + '</span>';
     }
     html += '</div>';
     return html;

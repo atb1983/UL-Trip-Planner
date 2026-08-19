@@ -66,6 +66,18 @@ function tempCopy(sourcePath, mutate) {
     'a catalogue widget without pluginId must fail the audit (' + noPluginIdResult.errors.join('; ') + ')'
   );
 
+  // ── Registry meta with an unknown pluginId → hard error (the Water
+  //    Radar / Hydration bug class: 'hydration' is not a plugin id, so
+  //    _pluginUnavailable fails closed and clears the slot on every mount). ──
+  const META_CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'widgets', 'WidgetCatalogue.mjs');
+  const unknownMetaPlugin = tempCopy(META_CATALOGUE_PATH, (src) =>
+    src.replace("pluginId: 'weather', tier: 'pro', galleryFeatured: true", "pluginId: 'hydration', tier: 'pro', galleryFeatured: true"));
+  const unknownMetaResult = auditWidgetPluginMappings({ metaCataloguePath: unknownMetaPlugin });
+  assert.ok(
+    unknownMetaResult.errors.some((e) => e.includes('HydrationTracker') && e.includes('unknown plugin')),
+    'a registry meta with an unknown pluginId must fail the audit (' + unknownMetaResult.errors.join('; ') + ')'
+  );
+
   // ── A new unsurfaced slot must be blocked unless allowlisted. ───────
   const unsurfacedEntry = tempCopy(CATALOGUE_PATH, (src) =>
     src.replace(
