@@ -257,6 +257,10 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+    <!-- Emergency SOS chip: the contact set in the User Profile full panel
+         (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
+         hidden when no contact is configured. Hydrated by atHydrateHeroSos. -->
+    <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
   </div>
   </div><!-- /.ha-top-grid -->
   <!-- Row 3: Mockup v2 5-stage stepper deck — two-line pills (icon + label
@@ -4905,6 +4909,8 @@ function atHydrateHeaderFromDraft(canvas) {
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.
   atHydrateHeroBpw(canvas);
+  // Emergency SOS chip: the profile's emergency contact — hidden when unset.
+  atHydrateHeroSos(canvas);
 }
 
 // ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────
@@ -5267,6 +5273,36 @@ function atComputeBpwG() {
     }
   } catch (_) {}
   return bpwG;
+}
+
+// Hero SOS chip: the emergency contact configured in the User Profile full
+// panel (td_user_profile → emergencyName / emergencyPhone). Renders as a
+// red SOS pill on the hero chip row — visible at a glance on the active
+// trip card — and hides when no contact is set (no placeholder dashes).
+function atHydrateHeroSos(canvas) {
+  if (!canvas) return;
+  var name = '';
+  var phone = '';
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_user_profile');
+      if (raw) {
+        var parsed = JSON.parse(raw) || {};
+        name = String(parsed.emergencyName || '').trim();
+        phone = String(parsed.emergencyPhone || '').trim();
+      }
+    }
+  } catch (_) {}
+  // Empty string (not 'SOS' alone) when unset — atHydrateHeroStat shows
+  // the chip only for truthy values, so a bare "SOS" pill must never render
+  // without an actual contact.
+  var text = '';
+  if (name || phone) {
+    text = 'SOS';
+    if (name) text += ' \u00B7 ' + name;
+    if (phone) text += ' \u00B7 ' + phone;
+  }
+  atHydrateHeroStat(canvas, 'sos', text);
 }
 
 // Hero BPW chip (mockup v2's highlighted 🎒 "BPW 4.18 kg (UL)" pill):
@@ -6756,6 +6792,7 @@ if (typeof window !== 'undefined') {
   window.atFormatDate = atFormatDate;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateHeroStat = atHydrateHeroStat;
+  window.atHydrateHeroSos = atHydrateHeroSos;
   window.atWireCanvasHead = atWireCanvasHead;
   window.atWireOverviewToggles = atWireOverviewToggles;
   window.atWireHeaderMore = atWireHeaderMore;

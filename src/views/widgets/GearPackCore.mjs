@@ -1372,7 +1372,11 @@
   // trigger, a neutral 'Conditions Nominal' pill is shown; with no weather
   // and no trip triggers the strip is omitted (the amber unavailable banner
   // already covers that case).
-  function _triggerStrip(ctx, draft, hasWeather) {
+  // mini=true (user request): the CONDENSED banner shows a VERY short pill
+  // row — the condition triggers only (no always-on Max/Min range), capped
+  // at 3, in a gp-fc-strip--mini strip; falls back to the range pills when
+  // no condition trigger fired, and stays empty with no temps/structure.
+  function _triggerStrip(ctx, draft, hasWeather, mini) {
     if (!ctx) return '';
     var pills = [];
     function add(icon, label, value, color) {
@@ -1429,6 +1433,19 @@
     // present, so it must not suppress the neutral badge).
     if (hasWeather && pills.length === trigCount) add('&#127780;&#65039;', 'Conditions Nominal', 'No weather triggers', ''); // 🌤️
     if (!pills.length) return '';
+    if (mini) {
+      // Condensed-banner mini strip: the condition triggers only (skip the
+      // always-on Max/Min range — pills[0..trigCount)), capped at 3. With no
+      // condition trigger fired, fall back to the range pills (top 2) so the
+      // collapsed banner still carries the trip temps.
+      var miniPills = [];
+      for (var mp = trigCount; mp < pills.length; mp++) miniPills.push(pills[mp]);
+      if (!miniPills.length) {
+        for (var mr = 0; mr < Math.min(2, pills.length); mr++) miniPills.push(pills[mr]);
+      }
+      if (!miniPills.length) return '';
+      return '<div class="gp-fc-strip gp-fc-strip--mini">' + miniPills.slice(0, 3).join('') + '</div>';
+    }
     return '<div class="gp-fc-strip">' + pills.join('') + '</div>';
   }
 

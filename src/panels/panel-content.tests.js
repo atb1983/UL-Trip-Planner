@@ -2196,6 +2196,47 @@ async function runTests() {
     t.assert(/prof-handle/.test(html), 'full-view handle line is rendered');
   });
 
+  // ─── ProfilePanel Emergency Contact (SOS → active trip card) ────────
+  // User request: the profile full panel stores an emergency contact that
+  // the ACTIVE TRIP card surfaces (atHydrateHeroSos reads the same
+  // td_user_profile fields). The section renders the contact (or a
+  // "not set" state), the edit button opens a name/phone subpanel, and
+  // _saveProfile MERGES so a profile edit can never wipe the contact.
+  await tester.group('ProfilePanel: Emergency Contact section renders + merge-safe save', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+    const store = {};
+    const profileWin = loadPanel('ProfilePanel.mjs', {
+      localStorage: {
+        getItem: (k) => store[k] !== undefined ? store[k] : null,
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+    });
+
+    // Unset → section renders with the "not set" state + Edit button.
+    let html = profileWin.ProfilePanel.getContent({});
+    t.assert(html.indexOf('prof-section--emergency') !== -1 && html.indexOf('profile-emergency-edit-btn') !== -1,
+      'Emergency Contact section + Edit button rendered in the full view');
+    t.assert(html.indexOf('No emergency contact set') !== -1,
+      'unset contact shows the not-set state');
+
+    // Set → the section renders the contact name + phone.
+    store['td_user_profile'] = JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
+    html = profileWin.ProfilePanel.getContent({});
+    t.assert(html.indexOf('Maria') !== -1 && html.indexOf('+34 600 123 456') !== -1,
+      'configured contact name + phone rendered in the section');
+
+    // Merge-safe save: _saveProfile merges into the stored profile instead
+    // of replacing it (the edit-profile save must not wipe emergency fields).
+    t.assert(/merged\[k\] = data\[k\]/.test(src) && /setItem\('td_user_profile', JSON\.stringify\(merged\)\)/.test(src),
+      '_saveProfile merges partial saves into the stored profile');
+    // The edit subpanel carries the name + phone inputs and the save wiring.
+    t.assert(src.indexOf('prof-em-name') !== -1 && src.indexOf('prof-em-phone') !== -1 && src.indexOf('prof-em-save') !== -1,
+      'emergency edit subpanel has name + phone inputs and a save button');
+    t.assert(src.indexOf("querySelector('#profile-emergency-edit-btn')") !== -1,
+      'Edit button is wired in mount');
+  });
+
   // ─── ProfilePanel legacy-surface removal (PR-N) ────────────────────
   // Per user request: (1) the Set-Home CTA is gone from the full panel
   // (the handle still shows 📍 home read-only); (2) the Account section
@@ -2611,6 +2652,199 @@ async function runTests() {
     // 4. Category fallback for a bare item.
     t.assert(/gc-card-ico-wrap" aria-hidden="true">📦</.test(html),
       'category emoji is the final fallback');
+  });
+
+  // ─── GearClosetPanel keyboard footer + shortcuts are desktop-only ──────
+  // The pinned ⌨️ Shortcuts footer and the keydown listeners only make sense
+  // in the Electron desktop shell (window.tripdialedDesktop from
+  // desktop/preload.js). In a browser there is no footer (user request).
+  await tester.group('GearClosetPanel: keyboard shortcuts footer is desktop-only', (t) => {
+    const lsSpy = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const items = [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }];
+
+    const browserWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: items,
+    });
+    const html = browserWin.GearClosetPanel.getContent({});
+    t.assert(html.indexOf('gc-kbd-footer') === -1 && html.indexOf('⌨️ Shortcuts') === -1,
+      'browser render has NO keyboard shortcuts footer');
+
+    const desktopWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: items,
+      tripdialedDesktop: { platform: 'darwin' },
+    });
+    const dhtml = desktopWin.GearClosetPanel.getContent({});
+    t.assert(dhtml.indexOf('gc-kbd-footer') !== -1 && dhtml.indexOf('⌨️ Shortcuts') !== -1,
+      'desktop render keeps the keyboard shortcuts footer');
+
+    const browserSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(browserSrc.indexOf('function _isDesktop()') !== -1
+      && browserSrc.indexOf('window.tripdialedDesktop') !== -1,
+      'desktop detection reads window.tripdialedDesktop');
+  });
+
+  // ─── GearClosetPanel Group by actually groups ───────────────────────────
+  // The ⋯ toggle now emits one per-category header in the grid + table
+  // (default ON, persisted to td_gc_groupby). Toggling re-renders: OFF
+  // flattens the list, ON restores the headers (user request — the old
+  // toggle only flipped aria state and did nothing).
+  await tester.group('GearClosetPanel: Group by groups grid + table under category headers (default ON, persisted)', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
+        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Sleep' },
+        { id: '3', name: 'Quilt', weight: 500, category: 'Sleep' },
+        { id: '4', name: 'Stove', weight: 200, category: 'Cook & Hydration' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // Default ON: one header per category in the grid + table.
+    const gridHdrs = slotEl.querySelectorAll('.gc-group-hdr');
+    const tableHdrs = slotEl.querySelectorAll('.gc-group-row');
+    t.assert(gridHdrs.length === 3, 'default render groups the grid under 3 category headers (got ' + gridHdrs.length + ')');
+    t.assert(tableHdrs.length === 3, 'default render groups the table under 3 category headers (got ' + tableHdrs.length + ')');
+    // Sleep (2 items) is the first header in count-desc order; the mock
+    // DOM only matches simple selectors, so grab the first count pill.
+    const groupCount = slotEl.querySelector('.gc-group-count');
+    t.assert(groupCount && groupCount.textContent.indexOf('2') !== -1,
+      'group headers carry the item count (Sleep has 2 items)');
+
+    // Toggle OFF → headers disappear, storage follows.
+    const toggleOff = slotEl.querySelector('.gc-ov-groupby');
+    toggleOff.dispatchEvent({ type: 'click' });
+    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 0 && slotEl.querySelectorAll('.gc-group-row').length === 0,
+      'toggling Group by OFF removes the headers');
+    t.assert(lsStore['td_gc_groupby'] === '0', 'Group by OFF persisted to td_gc_groupby=0');
+
+    // Toggle ON again → headers restored (re-render rebuilds them).
+    const toggleOn = slotEl.querySelector('.gc-ov-groupby');
+    toggleOn.dispatchEvent({ type: 'click' });
+    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 3 && slotEl.querySelectorAll('.gc-group-row').length === 3,
+      'toggling Group by back ON restores the headers');
+    t.assert(lsStore['td_gc_groupby'] === '1', 'Group by ON persisted to td_gc_groupby=1');
+
+    // Persisted '0' at mount → flat render with the toggle off.
+    const lsStore2 = { 'td_gc_groupby': '0' };
+    const lsSpy2 = {
+      getItem: (k) => (k in lsStore2 ? lsStore2[k] : null),
+      setItem: (k, v) => { lsStore2[k] = String(v); },
+      removeItem: (k) => { delete lsStore2[k]; },
+    };
+    const gcWin2 = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy2,
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
+        { id: '2', name: 'Quilt', weight: 500, category: 'Sleep' },
+      ],
+    });
+    const slotEl2 = gcWin2.document.createElement('div');
+    gcWin2.document.body.appendChild(slotEl2);
+    gcWin2.GearClosetPanel.mount(slotEl2);
+    t.assert(slotEl2.querySelectorAll('.gc-group-hdr').length === 0,
+      'persisted td_gc_groupby=0 renders flat at mount');
+  });
+
+  // ─── GearClosetPanel table name-cell visual chip ────────────────────────
+  // The table's name cell now shows the item's own visual (photo > sub-
+  // category icon > detected emoji > category emoji) inside a tinted chip
+  // instead of a bare category glyph (user request — bigger + tinted).
+  await tester.group('GearClosetPanel: table name cell renders the item visual in a tinted chip', (t) => {
+    const TAXONOMY = {
+      shelter: { label: 'Shelter', subcategories: { tent: { label: 'Tent', icon: '⛺' } } },
+      sleep: { label: 'Sleep', subcategories: { quilt: { label: 'Quilt', icon: '🛌' } } },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        // Photo → real image inside the chip.
+        { id: '1', name: 'Tent', category: 'Shelter', imgUrl: 'https://img.example.com/tent.jpg', subcategory: ['Shelter ⛺>Tent'] },
+        // No photo → subcategory icon inside the chip.
+        { id: '2', name: 'Quilt', category: 'Sleep', subcategory: ['Sleep 🛌>Quilt'] },
+        // No subcategory → detected name emoji.
+        { id: '3', name: 'Sleeping Bag', category: 'Sleep' },
+      ],
+      CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
+      globalGetGearIcon: function (name) {
+        if (String(name || '').toLowerCase().indexOf('sleeping bag') !== -1) return '💤';
+        return '';
+      },
+    });
+    const html = gcWin.GearClosetPanel.getContent({});
+    t.assert(/gc-td-name-ico gc-td-name-ico--img" aria-hidden="true"><img class="gc-td-name-img" src='https:\/\/img\.example\.com\/tent\.jpg'/.test(html),
+      'photo item renders the real image inside the table name-cell chip');
+    t.assert(/gc-td-name-ico" aria-hidden="true">🛌</.test(html),
+      'subcategory icon renders inside the tinted name-cell chip');
+    t.assert(/gc-td-name-ico" aria-hidden="true">💤</.test(html),
+      'detected emoji renders inside the name-cell chip');
+    t.assert(html.indexOf('gc-td-name-ico" aria-hidden="true">🧥') === -1,
+      'the bare category emoji is no longer the table name-cell visual');
+
+    // CSS pins: the chip is tinted + sized, group headers exist, and the
+    // hero stat pills center their children.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(cssSrc.indexOf('.gc-td-name-ico') !== -1 && cssSrc.indexOf('width: 32px; height: 32px') !== -1
+      && cssSrc.indexOf('background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(167, 139, 250, 0.13) 100%)') !== -1,
+      'name-cell chip CSS is a 32px tinted tile');
+    t.assert(cssSrc.indexOf('.gc-group-hdr {') !== -1 && cssSrc.indexOf('.gc-group-row') !== -1
+      && cssSrc.indexOf('gc-group-count') !== -1,
+      'grid + table group-header CSS exists');
+    t.assert(cssSrc.indexOf('.gc-hero-stats span {') !== -1 && cssSrc.indexOf('justify-content: center') !== -1
+      && cssSrc.indexOf('line-height: normal') !== -1 && cssSrc.indexOf('vertical-align: middle') !== -1,
+      'hero stat pills center their emoji + value children');
+  });
+
+  // ── GearClosetPanel secondary ("also fits") category ───────────────────
+  // An item can be cross-listed in ONE extra main category (user request):
+  // it stays grouped under its primary category (no duplicated row) but the
+  // search haystack + the item detail surface the secondary, so the
+  // cross-listing is visible and searchable (a pants item found by 'sleep').
+  await tester.group('GearClosetPanel: secondary category is searchable + shown in the item detail', (t) => {
+    let captured = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Hiking Pants', weight: 350, category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Bottoms'],
+          secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms' },
+      ],
+      globalRightInspector: { openSubPanel: function (id, opts) { captured = { id: id, opts: opts }; } },
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    // Search haystack: the secondary category + sub are indexed. The '>'
+    // separator is HTML-escaped (&gt;) inside data-search, mirroring every
+    // other attribute value in the builder.
+    const html = slotEl._innerHTML;
+    t.assert(/data-search="[^"]*hiking pants[^"]*"/.test(html) && html.indexOf('sleep 🛌&gt;bottoms') !== -1,
+      'search haystack includes the secondary category + sub (pants found by sleep)');
+
+    // Group-by keeps the item under its PRIMARY category only (no dup row).
+    t.assert(html.indexOf('data-cat="Clothing 🧥"') !== -1 && html.indexOf('data-cat="Sleep 🛌"') === -1,
+      'item is grouped under its primary category only (no duplicated row)');
+
+    // Item detail: the "Also fits" spec card surfaces the secondary.
+    captured = null;
+    const card = slotEl.querySelector('.gc-card') || slotEl.querySelector('.gc-table-row');
+    if (card) card.dispatchEvent({ type: 'click', target: card });
+    t.assert(captured && captured.id === 'gear-detail', 'card click opens the gear-detail subpanel');
+    const bodyHtml = (captured && captured.opts && captured.opts.props && captured.opts.props.html) || '';
+    t.assert(bodyHtml.indexOf('sp-detail-spec--secondary') !== -1
+      && bodyHtml.indexOf('Also fits') !== -1
+      && bodyHtml.indexOf('Sleep') !== -1 && bodyHtml.indexOf('Bottoms') !== -1,
+      'item detail renders the purple Also-fits spec card with the secondary category + sub');
   });
 
   // Tags are searchable in the Gear Closet search. The card body only
@@ -4469,6 +4703,16 @@ async function runTests() {
       chip.dispatchEvent(evt('click', { target: chip }));
       const pop = slot.querySelector('.gop-chip-pop');
       t.assert(pop && pop.classList.contains('gop-open'), 'clicking a chip opens the hover popover');
+      // Static CSS contract (user request): the item-detail popover must be
+      // 100% OPAQUE — the old rgba(15,23,42,0.96) + backdrop blur let card
+      // content bleed through. Pin the solid background + no backdrop-filter.
+      {
+        const gopCss = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+        const popCss = gopCss.slice(gopCss.indexOf('.gop-chip-pop'), gopCss.indexOf('.gop-chip-pop.gop-open'));
+        t.assert(/background:\s*#0f172a/.test(popCss) && !/rgba\(15,\s*23,\s*42,\s*0\./.test(popCss)
+          && popCss.indexOf('backdrop-filter') === -1,
+          'chip popover background is solid #0f172a (100% opaque, no backdrop blur)');
+      }
       // The popover is the SHARED Gear Pack dialog: closet items get the
       // photo strip + Full Details button (same dialog on both surfaces).
       t.assert(pop.querySelector('.dh-photo') !== null
@@ -4811,6 +5055,55 @@ async function runTests() {
       const tPop = tableSlot.querySelector('.gop-chip-pop');
       t.assert(tPop.querySelector('[data-pop-action="swap"]') === null,
         'Full Matrix (table) popover removes the Swap action');
+    }
+  });
+
+  // ── Secondary ("also fits") category in the matrix ────────────────────
+  // An item with a secondaryCategory (user request — e.g. hiking pants you
+  // also sleep in) is eligible in BOTH matrix columns: its primary category
+  // column (layer from the primary sub) AND the secondary column (layer
+  // from the secondary sub token). Same name-keyed chip id in both so
+  // picking it in either column marks the same physical item.
+  await tester.group('GearOptimizerPanel: secondary-category items appear in both matrix columns', async (t) => {
+    const ls = (extra) => {
+      const map = Object.assign({ 'td_gop_view': 'table' }, extra || {});
+      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
+    };
+    const base = {
+      localStorage: ls(),
+      cachedGearItems: [
+        // Primary Clothing > Bottoms; ALSO fits Sleep > Bottoms.
+        { name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'any',
+          secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms' },
+      ],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    };
+    // Primary column: the pants land in Clothing > bottom.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_cat': 'Clothing' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('data-chip-id="1" data-chip-layer="bottom"') !== -1,
+        'secondary item lands in its PRIMARY column (Clothing > Bottom)');
+    }
+    // Secondary column: the SAME item also lands in Sleep > bottom.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_cat': 'Sleep' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('data-chip-id="1" data-chip-layer="bottom"') !== -1,
+        'secondary item ALSO lands in its SECONDARY column (Sleep > Bottom)');
+    }
+    // Control: without the secondary, the Sleep column shows no pants chip.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: ls({ 'td_gop_cat': 'Sleep' }),
+        cachedGearItems: [{ name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'any' }],
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('data-chip-id="1"') === -1,
+        'without a secondary category the Sleep column shows no pants chip');
     }
   });
 

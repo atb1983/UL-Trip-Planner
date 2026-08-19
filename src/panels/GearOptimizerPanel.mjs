@@ -468,6 +468,36 @@
         cold: false
       };
       CATS[catKey].items.push(mapped);
+
+      // Secondary category (user request): an item that ALSO fits another
+      // main category (e.g. hiking pants you sleep in) is eligible in that
+      // column too. Same name-keyed id so selecting it in either column
+      // marks the SAME physical item (no phantom duplicate); the layer
+      // resolves from the SECONDARY subcategory token (GearKit.layerFor
+      // strips the 'Parent>' prefix, so 'Sleep 🛌>Bottoms' → 'bottom').
+      var secCat = String(raw.secondaryCategory || '').trim();
+      if (secCat) {
+        var secItem = { category: secCat, subcategory: raw.secondarySubcategory || raw.subcategory || '' };
+        var secKey = _catKeyFor(secItem);
+        if (secKey && secKey !== catKey && CATS[secKey]) {
+          var secLayer = _layerFor(secItem, secKey);
+          if (secLayer) {
+            CATS[secKey].items.push({
+              id: mapped.id, // same physical item as the primary entry
+              name: name,
+              raw: raw,
+              layer: secLayer,
+              wt: _wtLabel(raw),
+              weightNum: mapped.weightNum,
+              temp: mapped.temp,
+              act: mapped.act,
+              icon: (LAYER_COLS[secLayer] || NO_ENTRY).ico || '',
+              brand: mapped.brand,
+              cold: false
+            });
+          }
+        }
+      }
     }
   }
 
@@ -2681,6 +2711,34 @@
           _gpSwapPicked = lt;
           _gpSwapUpdateSelected(ov);
           _gpSwapRenderRows(ov);
+        }
+      });
+    }
+    // Empty state "Add new gear item" → the GEAR CLOSET create dialog
+    // (canonical create surface), prefilled with the swapped item's
+    // category. The drawer stays open; after save the closet is re-mapped so
+    // the fresh item appears in the candidates and can be picked (pack
+    // parity — the button was dead markup before).
+    var addItemBtn = _gpSwapFind(ov, '[data-gp-add-item]');
+    if (addItemBtn) {
+      addItemBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        var cat = (_gpSwapCur && _gpSwapCur.raw && _gpSwapCur.raw.category) || '';
+        function _afterCreate() {
+          var ovA = _gpSwapOverlay();
+          if (!ovA) return;
+          _mapCloset();
+          _gpSwapQ = '';
+          var sInpA = _gpSwapFind(ovA, '[data-gp-search]');
+          if (sInpA) sInpA.value = '';
+          var clrA = _gpSwapFind(ovA, '[data-gp-clear]');
+          if (clrA) clrA.hidden = true;
+          _gpSwapRenderRows(ovA);
+        }
+        if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
+          window.globalShowAddGearModalWithPrefilledCategory(cat, _afterCreate);
+        } else if (typeof window.globalShowAddGearModal === 'function') {
+          window.globalShowAddGearModal(_afterCreate);
         }
       });
     }

@@ -268,13 +268,168 @@ function hiddenActivityValue(bodyHtml) {
   assert.ok(
     /class="sub-pill active" data-sub="Stove"/.test(cook),
     'Cook & Hydration prefill opens the Stove subcategory row'
-  );
-
-  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
+  );  const clothing = openPrefilled({ category: 'Clothing', subcategory: 'Socks' });
   assert.ok(
     clothing.includes('class="cat-pill active" data-cat="Clothing 🧥"')
       && /class="sub-pill active" data-sub="Socks"/.test(clothing),
     'Clothing prefill still maps onto the emoji pill + Socks sub row'
+  );
+}
+
+// ── CASE 9: a fresh Create defaults to the FIRST main category (user
+// request). globalShowAddGearModal — the "➕ Create New Gear Item" entry
+// from the Gear Closet — previously seeded 'Essentials 🧭', so the dialog
+// opened with the wrong pill active. It must now open with the first main
+// category pill (Clothing 🧥) selected, matching the at-least-one fallback
+// inside globalShowEditGearModal.
+{
+  let captured = null;
+  const fakeDoc = makeDoc();
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    localStorage: makeLs({}),
+    document: fakeDoc,
+    JSON, Math, Set, Array, String, Number, Boolean, parseInt, parseFloat, isNaN,
+    Storage: { agm: { getWeightUnit: () => 'g' } },
+    setTimeout: () => {},
+    window: null,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalSplitGearMultiValue = (v) =>
+    String(v == null ? '' : v).split(';').map((s) => s.trim()).filter(Boolean);
+  sandbox.globalEscapeEditGearTag = (v) => String(v);
+  sandbox.globalDisplayablePhotoUrl = () => false;
+  sandbox.globalValidProductUrl = () => false;
+  sandbox.globalGetActiveDocument = () => fakeDoc;
+  sandbox.globalShowSharedModal = (opts) => { captured = opts; };
+  sandbox.globalGetUserTier = () => 'pro';
+  vm.createContext(sandbox);
+  vm.runInContext(SCRIPT_MATCH[1], sandbox, { filename: 'GearEditDialog-inline.js' });
+  sandbox.window.globalShowAddGearModal(() => {});
+  assert.ok(captured && typeof captured.bodyHtml === 'string', 'globalShowSharedModal received bodyHtml');
+  const body = captured.bodyHtml;
+
+  const activeCat = (body.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  assert.ok(
+    activeCat.length === 1 && activeCat[0].indexOf('Clothing 🧥') !== -1,
+    'fresh Create opens with exactly the FIRST main category active (got ' + JSON.stringify(activeCat) + ')'
+  );
+  assert.ok(
+    body.indexOf('class="cat-pill active" data-cat="Essentials 🧭"') === -1,
+    'Essentials is no longer the default for a fresh Create'
+  );
+  assert.strictEqual(
+    (body.match(/id="edit-gear-category" value="([^"]*)"/) || [])[1],
+    'Clothing 🧥',
+    'hidden category input seeds the first main category'
+  );
+  // The first subcategory of the first main category auto-selects too.
+  assert.ok(
+    /class="sub-pill active"/.test(body),
+    'the first main category auto-selects its first subcategory row'
+  );
+}
+
+// ── CASE 10: SINGLE-select main category + sub, with the optional
+// secondary ("also fits") category (user request). The dialog allows
+// exactly ONE main + ONE sub; legacy ';'-joined values collapse to their
+// first. The secondary toggle stores its own single category + sub.
+{
+  // Fresh create: exactly one active cat pill, no secondary section, the
+  // secondary hidden inputs start empty.
+  const fresh = openDialog({}, { name: 'x' });
+  const activeCats = (fresh.html.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  assert.ok(
+    activeCats.length === 1 && activeCats[0].indexOf('Clothing 🧥') !== -1,
+    'fresh create has EXACTLY ONE active main category (got ' + JSON.stringify(activeCats) + ')'
+  );
+  assert.ok(
+    /class="sub-pill active"/.test(fresh.html) && (fresh.html.match(/class="sub-pill active"/g) || []).length === 1,
+    'fresh create has EXACTLY ONE active subcategory'
+  );
+  assert.ok(
+    fresh.html.indexOf('gear-secondary-enabled') !== -1 && !/gear-secondary-enabled" checked/.test(fresh.html),
+    'the secondary category toggle renders and starts OFF'
+  );
+  assert.strictEqual(
+    (fresh.html.match(/id="edit-gear-secondary-category" value="([^"]*)"/) || [])[1],
+    '',
+    'secondary category hidden input starts empty'
+  );
+
+  // Legacy multi-value migration: ';'-joined categories/subs collapse to
+  // the FIRST value (the whole pipeline already resolved to the first).
+  const legacy = openDialog({}, {
+    name: 'Legacy Pants',
+    category: 'Clothing 🧥;Sleep 🛌',
+    subcategory: ['Clothing 🧥>Bottoms;Clothing 🧥>Shell', 'Sleep 🛌>Bottoms'],
+  });
+  const legacyCats = (legacy.html.match(/class="cat-pill active" data-cat="([^"]+)"/g) || []);
+  assert.ok(
+    legacyCats.length === 1 && legacyCats[0].indexOf('Clothing 🧥') !== -1,
+    'legacy multi-category collapses to the FIRST main category (got ' + JSON.stringify(legacyCats) + ')'
+  );
+  assert.strictEqual(
+    (legacy.html.match(/id="edit-gear-category" value="([^"]*)"/) || [])[1],
+    'Clothing 🧥',
+    'hidden category input holds a single value after migration'
+  );
+  assert.strictEqual(
+    (legacy.html.match(/id="edit-gear-subcategory" value="([^"]*)"/) || [])[1],
+    'Clothing 🧥>Bottoms',
+    'legacy multi-sub collapses to the FIRST sub token'
+  );
+
+  // Secondary: a stored secondaryCategory expands the section, lights the
+  // secondary pill + sub, and seeds the hidden inputs (the pants case).
+  const sec = openDialog({}, {
+    name: 'Hiking Pants',
+    category: 'Clothing 🧥',
+    subcategory: ['Clothing 🧥>Bottoms'],
+    secondaryCategory: 'Sleep 🛌',
+    secondarySubcategory: 'Sleep 🛌>Bottoms',
+  });
+  assert.ok(
+    /gear-secondary-enabled" checked/.test(sec.html),
+    'stored secondaryCategory checks the also-fits toggle'
+  );
+  assert.ok(
+    sec.html.indexOf('gear-secondary-body') !== -1 && sec.html.indexOf('id="gearSecondaryBody" hidden') === -1,
+    'the secondary body is visible when a secondary is stored'
+  );
+  assert.ok(
+    /class="cat-pill active" data-cat="Sleep 🛌"/.test(sec.html),
+    'the secondary category pill (Sleep) renders active'
+  );
+  assert.ok(
+    /class="sub-pill active" data-sub="Bottoms"/.test(sec.html),
+    'the secondary subcategory pill (Bottoms) renders active'
+  );
+  assert.strictEqual(
+    (sec.html.match(/id="edit-gear-secondary-category" value="([^"]*)"/) || [])[1],
+    'Sleep 🛌',
+    'secondary category hidden input seeds Sleep'
+  );
+  assert.strictEqual(
+    (sec.html.match(/id="edit-gear-secondary-subcategory" value="([^"]*)"/) || [])[1],
+    'Sleep 🛌>Bottoms',
+    'secondary sub hidden input seeds the Sleep>Bottoms token'
+  );
+  // A secondary equal to the primary is dropped (can't cross-list the same
+  // category twice) and the secondary pills EXCLUDE the primary.
+  const same = openDialog({}, {
+    name: 'x', category: 'Clothing 🧥',
+    secondaryCategory: 'Clothing 🧥', secondarySubcategory: 'Clothing 🧥>Bottoms',
+  });
+  assert.strictEqual(
+    (same.html.match(/id="edit-gear-secondary-category" value="([^"]*)"/) || [])[1],
+    '',
+    'a secondary equal to the primary is dropped'
+  );
+  const secPills = (sec.html.match(/gearSecondaryCats[\s\S]*?<\/div>/)[0].match(/class="cat-pill[^"]*" data-cat="([^"]+)"/g) || []);
+  assert.ok(
+    !secPills.some((p) => p.indexOf('Clothing 🧥') !== -1),
+    'the secondary picker excludes the primary category'
   );
 }
 

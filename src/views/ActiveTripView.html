@@ -5355,6 +5355,19 @@
     border-color: var(--success, #10b981);
     color: #a7f3d0;
   }
+  /* Emergency SOS chip (profile → emergency contact): red pill so the
+     contact is visible at a glance on the active trip card. Hidden when no
+     contact is configured (atHydrateHeroSos / atHydrateHeroStat). */
+  .at-hero .trip-chip.sos-chip {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+  }
+  .at-hero .trip-chip.sos-chip:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: var(--critical, #ef4444);
+    color: #fecaca;
+  }
 
   /* ── Row 3: Flight-deck stepper (mockup v2 .stepper-deck) ──
      Dark deck container holding the 5 step pills + ▶ separators —

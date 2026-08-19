@@ -743,7 +743,6 @@ function mountActiveTripFull(slotEl, props) {
           '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
         '<div style="display:flex; gap:8px;">' +
-          '<button type="button" class="atf-sub-btn" id="atf-share-btn">📤 Share Plan</button>' +
           '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
         '</div>' +
       '</div>' +

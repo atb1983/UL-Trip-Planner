@@ -79,6 +79,14 @@
     return [];
   }
 
+  // True when running inside the Electron desktop shell (window.
+  // tripdialedDesktop is exposed by desktop/preload.js). The keyboard
+  // shortcuts footer + the keydown listeners are desktop-only affordances
+  // (user request): in a browser there is no kbd footer and no shortcuts.
+  function _isDesktop() {
+    try { return typeof window !== 'undefined' && !!window.tripdialedDesktop; } catch (_) { return false; }
+  }
+
   // Unit sits directly against the amount (user request): '61g', '1.5kg'
   // — no space between the number and the unit.
   function _fmtWeight(g) {
@@ -148,7 +156,10 @@
    *  (e.g. "rain" or "insulation") finds the item even though tags don't
    *  render on the card itself. */
   function _searchHaystack(item) {
-    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other'), _subLabel(item)]
+    // The secondary ("also fits") category + sub are searchable too (user
+    // request): a pants item cross-listed for sleep is found by 'sleep'.
+    return [item.name || item.displayName || '', item.brand || '', _catLabel(item.category || 'Other'), _subLabel(item),
+      item.secondaryCategory || '', item.secondarySubcategory || '']
       .concat(_itemTags(item))
       .filter(Boolean)
       .join(' ')
@@ -217,6 +228,24 @@
       }
     }
     return '';
+  }
+
+  // Table name-cell visual: same resolution chain as the card icon
+  // (photo > subcategory icon > detected emoji > category emoji) but wrapped
+  // in a tinted chip so the table row shows the item's own visual, not a
+  // bare category glyph (user request — the td used to render only the
+  // generic category emoji with no tint or photo).
+  function _tdNameVisual(item) {
+    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    if (img) {
+      // Single-quoted src so _escUrl's quote/backslash escaping applies
+      // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
+      return '<span class="gc-td-name-ico gc-td-name-ico--img" aria-hidden="true"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></span>';
+    }
+    var glyph = _subCatIcon(item)
+      || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
+      || _catIcon(item.category);
+    return '<span class="gc-td-name-ico" aria-hidden="true">' + glyph + '</span>';
   }
 
   // Card icon visual: prefer the item's real photo (http(s) imgUrl), else
@@ -298,6 +327,62 @@
       +   '</div>'
       + '</div>'
       + '</div>';
+  }
+
+  // Grid card markup (extracted so the Group-by view can emit cards per
+  // category while keeping the same data-* contract + global data-idx).
+  function _gcCardHtml(item, idx) {
+    var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
+    var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
+    var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
+    var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
+    var typeCls = isW ? 'worn' : (isC ? 'cons' : 'base');
+    // No 'Gear' placeholder brand (user request): unbranded items show
+    // just their category label. The subcategory renders on its own line
+    // under the brand/category (user request: it's important info).
+    var brandCat = (item.brand ? item.brand + ' · ' : '') + _catLabel(item.category || 'Other');
+    var sub = _subLabel(item);
+    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+      + '<div class="gc-card-top">'
+      + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
+      + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
+      + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
+      + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
+      + (sub ? '<div class="gc-card-sub">' + _esc(sub) + '</div>' : '')
+      + '</div>'
+      + '</div>'
+      + '<div class="gc-card-footer">'
+      + '<span class="gc-card-wt">' + _fmtCardWt(w) + '</span>'
+      + '<div class="gc-card-actions">'
+      + '<span class="gc-card-type ' + typeCls + '">' + type + '</span>'
+      + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button>'
+      + '</div>'
+      + '</div>'
+      + '</div>';
+  }
+
+  // Table row markup (extracted for the same Group-by reason as
+  // _gcCardHtml). The name cell renders the item's own visual chip
+  // (photo > subcategory icon > detected emoji > category emoji).
+  function _gcTableRowHtml(item, idx) {
+    var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
+    var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
+    var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
+    var type = isW ? 'Worn' : (isC ? 'Cons.' : 'Base');
+    var typeCls = isW ? 'gc-type-worn' : (isC ? 'gc-type-cons' : 'gc-type-base');
+    var sub = _subLabel(item);
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-type="' + type + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+      + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
+      + '<td class="gc-td-name">' + _tdNameVisual(item) + ' '
+      +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
+      +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
+      +   '</span></td>'
+      + '<td class="gc-td-brand">' + _esc(item.brand || '—') + '</td>'
+      + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
+      + '<td class="gc-td-wt">' + _fmtWeight(w) + '</td>'
+      + '<td><span class="gc-table-type-badge ' + typeCls + '">' + type + '</span></td>'
+      + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button></td>'
+      + '</tr>';
   }
 
   // Best-for-temp / best-for-activity label maps — derived from the CANONICAL
@@ -411,6 +496,14 @@
 
     var catList = Object.keys(categories).sort(function (a, b) { return categories[b] - categories[a]; });
     var catByWeight = Object.keys(categoryWeight).sort(function (a, b) { return categoryWeight[b] - categoryWeight[a]; });
+
+    // Group-by state (default ON, persisted in td_gc_groupby — '1'/absent
+    // = grouped, '0' = flat). Computed once so the hero toggle aria state,
+    // the grid, and the table all agree.
+    var groupByOn = true;
+    try {
+      if (window.localStorage && window.localStorage.getItem('td_gc_groupby') === '0') groupByOn = false;
+    } catch (_) { }
 
     // ═══════════════════════════════════════════════════════════════
     // CONDENSED VIEW
@@ -549,7 +642,7 @@
         + '</div>'
         + '</div>'
         + '<div class="ov-section">'
-        + '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
+        + '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="' + (groupByOn ? 'true' : 'false') + '"><span class="ov-toggle-track' + (groupByOn ? ' on' : '') + '"><span class="ov-toggle-knob"></span></span> Group by</button>'
         + '</div>' + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
@@ -619,40 +712,26 @@
         + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
         + '</div>';
 
+      // Group-by (default ON, persisted in td_gc_groupby): when enabled the
+      // grid and table are grouped under one header per category (same
+      // order as the chips — count desc). Cards/rows keep their global
+      // data-idx so select/Edit/detail handlers work unchanged.
+
       // Grid cards (hidden by default when Card view is active)
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
-      for (var g = 0; g < items.length; g++) {
-        var git = items[g];
-        var giw = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
-        var gisW = git.isWorn === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 1);
-        var gisC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
-        var gtype = gisW ? 'Worn' : (gisC ? 'Cons.' : 'Base');
-        var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
-        // No 'Gear' placeholder brand (user request): unbranded items show
-        // just their category label. The subcategory renders on its own line
-        // under the brand/category (user request: it's important info).
-        var brandCat = (git.brand ? git.brand + ' · ' : '') + _catLabel(git.category || 'Other');
-        var gitSub = _subLabel(git);
-        // data-search = the full search haystack (name · brand · category ·
-        // tags, lowercased) so the filter can match tags that aren't
-        // rendered on the card body (see the Search filter handler below).
-        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '" data-search="' + _esc(_searchHaystack(git)) + '">'
-          + '<div class="gc-card-top">'
-          + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
-          + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(git) + '</div>'
-          + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
-          + (gitSub ? '<div class="gc-card-sub">' + _esc(gitSub) + '</div>' : '')
-          + '</div>'
-          + '</div>'
-          + '<div class="gc-card-footer">'
-          + '<span class="gc-card-wt">' + _fmtCardWt(giw) + '</span>'
-          + '<div class="gc-card-actions">'
-          + '<span class="gc-card-type ' + gtypeCls + '">' + gtype + '</span>'
-          + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + g + '">✏️</button>'
-          + '</div>'
-          + '</div>'
-          + '</div>';
+      if (groupByOn) {
+        for (var gz = 0; gz < catList.length; gz++) {
+          var gzCat = catList[gz];
+          html += '<div class="gc-group-hdr" data-group="' + _esc(gzCat) + '">' + _catIcon(gzCat) + ' ' + _esc(gzCat) + '<span class="gc-group-count">' + (categories[gzCat] || 0) + '</span></div>';
+          for (var g = 0; g < items.length; g++) {
+            if (_catLabel(items[g].category || 'Other') !== gzCat) continue;
+            html += _gcCardHtml(items[g], g);
+          }
+        }
+      } else {
+        for (var g = 0; g < items.length; g++) {
+          html += _gcCardHtml(items[g], g);
+        }
       }
       html += '</div>';
 
@@ -663,26 +742,19 @@
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
         + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
         + '</tr></thead><tbody>';
-      for (var m = 0; m < items.length; m++) {
-        var mit = items[m];
-        var miw = (typeof mit.weight === 'number' && isFinite(mit.weight)) ? mit.weight : 0;
-        var misW = mit.isWorn === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 1);
-        var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
-        var mtype = misW ? 'Worn' : (misC ? 'Cons.' : 'Base');
-        var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
-        var mitSub = _subLabel(mit);
-        html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '" data-search="' + _esc(_searchHaystack(mit)) + '">'
-          + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
-          + '<td class="gc-td-name">' + _catIcon(mit.category) + ' '
-          +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(mit.name || mit.displayName || 'Item') + '</span>'
-          +   (mitSub ? '<span class="gc-td-sub">' + _esc(mitSub) + '</span>' : '')
-          +   '</span></td>'
-          + '<td class="gc-td-brand">' + _esc(mit.brand || '—') + '</td>'
-          + '<td class="gc-td-cat">' + _esc(_catLabel(mit.category || 'Other')) + '</td>'
-          + '<td class="gc-td-wt">' + _fmtWeight(miw) + '</td>'
-          + '<td><span class="gc-table-type-badge ' + mtypeCls + '">' + mtype + '</span></td>'
-          + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + m + '">✏️</button></td>'
-          + '</tr>';
+      if (groupByOn) {
+        for (var mz = 0; mz < catList.length; mz++) {
+          var mzCat = catList[mz];
+          html += '<tr class="gc-group-row" data-group="' + _esc(mzCat) + '"><td colspan="7" class="gc-group-hdr-cell">' + _catIcon(mzCat) + ' ' + _esc(mzCat) + '<span class="gc-group-count">' + (categories[mzCat] || 0) + '</span></td></tr>';
+          for (var m = 0; m < items.length; m++) {
+            if (_catLabel(items[m].category || 'Other') !== mzCat) continue;
+            html += _gcTableRowHtml(items[m], m);
+          }
+        }
+      } else {
+        for (var m = 0; m < items.length; m++) {
+          html += _gcTableRowHtml(items[m], m);
+        }
       }
       html += '</tbody></table></div>';
 
@@ -743,7 +815,9 @@
     // Keyboard shortcuts — pinned footer bar. The full sheet is a flex
     // column, so this sits at the flex end: always visible at the bottom
     // of the screen while the grid/table scrolls in gc-v2-scroll above.
-    if (totalItems > 0) {
+    // DESKTOP-ONLY (user request): browsers have no kbd footer; the
+    // shortcuts themselves are gated the same way in _bindDocumentListeners.
+    if (totalItems > 0 && _isDesktop()) {
       html += '<div class="gc-kbd-footer">'
         + '<span class="gc-kbd-footer-hdr">⌨️ Shortcuts</span>'
         + '<div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div>'
@@ -797,6 +871,10 @@
         if (pop && !pop.hidden && !wraps[i].contains(e.target)) pop.hidden = true;
       }
     });
+
+    // Keyboard shortcuts are desktop-only (user request — same gate as the
+    // kbd footer in _buildHtml; browsers rely on the visible controls).
+    if (!_isDesktop()) return;
 
     document.addEventListener('keydown', function (e) {
       var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
@@ -957,31 +1035,75 @@
 
     // ── Sort ────────────────────────────────────────────────────
     var allSort = slotEl.querySelectorAll('.gc-sort-name, .gc-sort-weight, .gc-sort-cat');
+    // Group-aware sorter: when the grid/table carry per-category headers,
+    // items sort INSIDE their group (headers stay put — a Name sort never
+    // scatters a category across the list). Sorting by Category also
+    // reorders the groups by label. Returns false when no headers exist so
+    // the caller falls back to the flat sort.
+    function _sortGrouped(container, itemCls, key) {
+      var headers = container.querySelectorAll('.gc-group-hdr, .gc-group-row');
+      if (!headers.length) return false;
+      var children = Array.prototype.slice.call(container.children);
+      var groups = [];
+      var cur = null;
+      for (var ci = 0; ci < children.length; ci++) {
+        var ch = children[ci];
+        if (ch.classList.contains('gc-group-hdr') || ch.classList.contains('gc-group-row')) {
+          cur = { hdr: ch, items: [] };
+          groups.push(cur);
+        } else if (cur && ch.classList.contains(itemCls)) {
+          cur.items.push(ch);
+        }
+      }
+      var cmp = function (a, b) {
+        var va = a.getAttribute('data-' + key) || '';
+        var vb = b.getAttribute('data-' + key) || '';
+        if (key === 'weight') return parseFloat(va) - parseFloat(vb);
+        return va.localeCompare(vb);
+      };
+      if (key === 'cat') {
+        groups.sort(function (a, b) {
+          var ga = (a.hdr.getAttribute && a.hdr.getAttribute('data-group')) || '';
+          var gb = (b.hdr.getAttribute && b.hdr.getAttribute('data-group')) || '';
+          return ga.localeCompare(gb);
+        });
+      }
+      for (var g = 0; g < groups.length; g++) {
+        groups[g].items.sort(cmp);
+        container.appendChild(groups[g].hdr);
+        for (var j = 0; j < groups[g].items.length; j++) container.appendChild(groups[g].items[j]);
+      }
+      return true;
+    }
     function applySort(key) {
       for (var s = 0; s < allSort.length; s++) {
         allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
       }
       if (gridEl) {
-        var cards = Array.prototype.slice.call(gridEl.children);
-        cards.sort(function (a, b) {
-          var va = a.getAttribute('data-' + key) || '';
-          var vb = b.getAttribute('data-' + key) || '';
-          if (key === 'weight') return parseFloat(va) - parseFloat(vb);
-          return va.localeCompare(vb);
-        });
-        cards.forEach(function (c) { gridEl.appendChild(c); });
-      }
-      if (tableEl) {
-        var tbody = tableEl.querySelector('tbody');
-        if (tbody) {
-          var rows = Array.prototype.slice.call(tbody.children);
-          rows.sort(function (a, b) {
+        if (!_sortGrouped(gridEl, 'gc-card', key)) {
+          var cards = Array.prototype.slice.call(gridEl.children);
+          cards.sort(function (a, b) {
             var va = a.getAttribute('data-' + key) || '';
             var vb = b.getAttribute('data-' + key) || '';
             if (key === 'weight') return parseFloat(va) - parseFloat(vb);
             return va.localeCompare(vb);
           });
-          rows.forEach(function (r) { tbody.appendChild(r); });
+          cards.forEach(function (c) { gridEl.appendChild(c); });
+        }
+      }
+      if (tableEl) {
+        var tbody = tableEl.querySelector('tbody');
+        if (tbody) {
+          if (!_sortGrouped(tbody, 'gc-table-row', key)) {
+            var rows = Array.prototype.slice.call(tbody.children);
+            rows.sort(function (a, b) {
+              var va = a.getAttribute('data-' + key) || '';
+              var vb = b.getAttribute('data-' + key) || '';
+              if (key === 'weight') return parseFloat(va) - parseFloat(vb);
+              return va.localeCompare(vb);
+            });
+            rows.forEach(function (r) { tbody.appendChild(r); });
+          }
         }
       }
       if (visualEl) {
@@ -1003,17 +1125,28 @@
     _onAll('.gc-sort-cat', function () { applySort('cat'); });
 
     // ── Group-by toggle (default ON) ─────────────────────────────
+    // Turning it off removes the per-category headers; turning it on adds
+    // them back. Re-render the panel (same pattern as HistoryPanel's group
+    // toggle), preserving the active search query.
     var groupByBtn = slotEl.querySelector('.gc-ov-groupby');
-    if (groupByBtn && gridEl) {
+    if (groupByBtn) {
       groupByBtn.addEventListener('click', function () {
         var isOn = groupByBtn.getAttribute('aria-checked') === 'true';
         groupByBtn.setAttribute('aria-checked', isOn ? 'false' : 'true');
         var track = groupByBtn.querySelector('.ov-toggle-track');
         if (track) track.classList.toggle('on', !isOn);
         try { window.localStorage.setItem('td_gc_groupby', isOn ? '0' : '1'); } catch (_) { }
-        if (!isOn) applySort('cat');
+        if (!slotEl.isConnected) return;
+        var searchVal = '';
+        var si = slotEl.querySelector('#gc-panel-search');
+        if (si) searchVal = si.value;
+        slotEl.innerHTML = _buildHtml();
+        _bindEvents(slotEl);
+        if (searchVal) {
+          var si2 = slotEl.querySelector('#gc-panel-search');
+          if (si2) { si2.value = searchVal; si2.dispatchEvent(new Event('input')); }
+        }
       });
-      try { if (window.localStorage.getItem('td_gc_groupby') === '1') { groupByBtn.setAttribute('aria-checked', 'true'); var tr = groupByBtn.querySelector('.ov-toggle-track'); if (tr) tr.classList.add('on'); } } catch (_) { }
     }
 
     // ── Add item button ─────────────────────────────────────────
@@ -1289,6 +1422,30 @@
       });
     }
 
+    // ── Group headers: hide any header whose items are all hidden (search
+    // / category-chip filters), so an empty category never leaves a bare
+    // header behind.
+    function _syncGroupHeaders() {
+      var conts = [];
+      var gridC = slotEl.querySelector('#gc-view-grid');
+      var tableC = slotEl.querySelector('#gc-view-table tbody');
+      if (gridC) conts.push({ el: gridC, itemCls: 'gc-card', hdrCls: 'gc-group-hdr' });
+      if (tableC) conts.push({ el: tableC, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
+      for (var c = 0; c < conts.length; c++) {
+        var cont = conts[c];
+        var kids = Array.prototype.slice.call(cont.el.children);
+        for (var i = 0; i < kids.length; i++) {
+          if (!kids[i].classList.contains(cont.hdrCls)) continue;
+          var anyVisible = false;
+          for (var j = i + 1; j < kids.length; j++) {
+            if (kids[j].classList.contains(cont.hdrCls)) break;
+            if (kids[j].classList.contains(cont.itemCls) && (kids[j].style.display || '') !== 'none') { anyVisible = true; break; }
+          }
+          kids[i].style.display = anyVisible ? '' : 'none';
+        }
+      }
+    }
+
     // ── Search filter ───────────────────────────────────────────
     var searchInput = slotEl.querySelector('#gc-panel-search');
     if (searchInput) {
@@ -1319,6 +1476,7 @@
         }
         var clearBtn = slotEl.querySelector('#gc-search-clear');
         if (clearBtn) clearBtn.hidden = !q;
+        _syncGroupHeaders();
         _updateShowMoreCount();
       });
       var clearBtn = slotEl.querySelector('#gc-search-clear');
@@ -1349,6 +1507,7 @@
         for (var v = 0; v < vcards.length; v++) {
           vcards[v].style.display = (selCat === 'all' || vcards[v].getAttribute('data-cat') === selCat) ? '' : 'none';
         }
+        _syncGroupHeaders();
         _updateShowMoreCount();
       });
     }
@@ -1669,6 +1828,21 @@
         + '<div class="sp-spec-ico" aria-hidden="true">🗂️</div>'
         + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
         + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
+    }
+    // Secondary ("also fits") category — user request: an item that also
+    // works in another main category (e.g. hiking pants you sleep in) shows
+    // a distinct purple spec card so the cross-listing is visible at a
+    // glance. Renders only when a real secondary is stored.
+    var secCatStr = String(item.secondaryCategory || '').trim();
+    if (secCatStr && secCatStr !== catName) {
+      var secSubStr = String(item.secondarySubcategory || '').trim();
+      var secSubLabel = secSubStr.indexOf('>') >= 0
+        ? secSubStr.split('>').slice(1).join('>').trim()
+        : secSubStr;
+      specCards += '<div class="sp-detail-spec sp-detail-spec--secondary">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🔁</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Also fits</div>'
+        + '<div class="sp-spec-value">' + _esc(_catLabel(secCatStr)) + (secSubLabel ? ' · ' + _esc(secSubLabel) : '') + '</div></div></div>';
     }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'

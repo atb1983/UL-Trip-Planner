@@ -610,8 +610,10 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
 
   function _buildQuickAddBar() {
     // The search component (.gp-qa-wrap) owns the icon + input + embedded
-    // clear button — one unit, like the canonical search fields. The pill
-    // and panel shortcuts stay as bar siblings.
+    // clear button — one unit, like the canonical search fields. The Gear
+    // Closet / Gear Optimizer panel shortcuts moved up to the strategy bar
+    // (_getGearShortcutsHtml — user request); the context pill stays as a
+    // bar sibling.
     return '<div class="gp-quick-add-bar">' +
       '<div class="gp-qa-wrap">' +
         // Two paths in one bar (user: "it is a search and you can also add
@@ -630,8 +632,6 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       // and filters the results to that category; clicking it (or its ✕)
       // clears back to the unfiltered search. Filled by _renderQaPill.
       '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
-      // Panel shortcuts: gated on plugin availability
-      _getGearShortcutsHtml() +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet \u2014 pack it as new below, or add it to the closet first.</div>' +
       '</div>' +
@@ -664,4 +664,4 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
   // The drawer is a SWAP surface (row 🔄 → replace an item). The group-header
   // ✚ focuses the quick-add search prefilled with the category instead.
 
-export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildFilterBar };
+export { _buildPackSummaryHtml, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildWeightOptimizerStrip, _buildFilterBar, _getGearShortcutsHtml };
