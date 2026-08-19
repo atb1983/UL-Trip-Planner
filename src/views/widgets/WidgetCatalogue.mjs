@@ -191,14 +191,20 @@
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    pluginId: 'hydration', tier: 'pro', galleryFeatured: true
+    // Owning plugin is weather — the hydration surfaces (slot-hydration,
+    // slot-water-radar) are declared under weather in
+    // fixtures/plugin-surfaces.json5 + PluginCatalog.generated.html. The
+    // registry's _pluginUnavailable gate fails CLOSED for unknown plugin ids
+    // (globalIsPluginEnabled returns false when pluginList has no match), so
+    // a stale 'hydration' id silently gated both widgets off every surface.
+    pluginId: 'weather', tier: 'pro', galleryFeatured: true
   });
 
   WR.registerMeta('WaterRadar', {
     label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.',
-    pluginId: 'hydration', tier: 'pro'
+    pluginId: 'weather', tier: 'pro'
   });
 
   WR.registerMeta('Forecast', {

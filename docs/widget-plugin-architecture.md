@@ -251,6 +251,7 @@ and `npm test`):
 | Surface coverage | a `surfaces.widget[].slot` has no catalogue entry |
 | Unsurfaced slot | a catalogue slot has no surface declaration (unless explicitly allowlisted) |
 | Missing `pluginId` / duplicate ids | catalogue hygiene |
+| Registry meta plugin | a `WidgetRegistry` meta `pluginId` (`src/views/widgets/WidgetCatalogue.mjs`) has no plugin — `_pluginUnavailable` fails closed and clears the slot on every surface |
 
 `slot-elevation` is the one allowlisted "unsurfaced" slot (see §11). Removing a
 widget or plugin requires updating both sources — the audit will tell you which.
@@ -259,14 +260,25 @@ widget or plugin requires updating both sources — the audit will tell you whic
 
 ## 11. Known inconsistencies & the 2026-08 cleanup
 
-**Fixed 2026-08** (stale `pluginId`s in `src/widgets/widget-catalogue.mjs` that
-did not exist in the plugin catalog — these widgets were permanently invisible
-in the gallery):
+**Fixed 2026-08** (stale `pluginId`s that did not exist in the plugin catalog
+— these widgets were permanently invisible):
 
 | Widget | Was | Now (authority) |
 |---|---|---|
 | `slot-trip-prep` (Trip Prep) | `tripPrep` ❌ | `system` |
 | `slot-support` (Support the App) | `donate` ❌ | `system` |
+
+Same class in **`src/views/widgets/WidgetCatalogue.mjs`** (the `WidgetRegistry`
+metas that drive the mount-side `_pluginUnavailable` gate — a stale id here hid
+the widget from the **Active Trip** grid too, not just the gallery):
+
+| Widget | Was | Now (authority) |
+|---|---|---|
+| `HydrationTracker` (Hydration & Nutrition) | `hydration` ❌ | `weather` |
+| `WaterRadar` (On-Trail Water Radar) | `hydration` ❌ | `weather` |
+
+The audit's "Registry meta plugin" check (added 2026-08) now blocks this class
+in `npm run audit:widget-plugins` / `npm test`.
 | `slot-tips` (Travel Tips) | `missionTips` ❌ | `tips` |
 | `slot-mission-tips` (Trail Tips) | `missionTips` ❌ | `tips` |
 | `slot-last-adventure` | `history` ❌ | `lastAdventure` |

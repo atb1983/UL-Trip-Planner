@@ -2027,27 +2027,32 @@ async function runTests() {
     t.assert(typeof heroFn === 'function', 'buildActiveTripHero is reachable from the vm sandbox');
     if (typeof heroFn !== 'function') return;
 
-    // Align the reference clock to the minute boundary and add 59s of slack
-    // to each delta: buildActiveTripHero floors (startMs - Date.now()) to the
-    // minute, and Date.now() at call time carries a sub-minute second offset.
-    // With slack, floor() cannot be pulled down by that offset, so the
-    // assertions are deterministic regardless of wall-clock seconds.
-    const nowMs = Date.now();
-    const now = nowMs - (nowMs % 60000); // minute-aligned reference
-    const SLACK = 59000; // keep every delta safely inside its minute bucket
-    const caseDays = { startDate: new Date(now + (3 * 86400000) + (5 * 3600000) + SLACK).toISOString(), activity: 'Hike' };
+    // Pin the sandbox clock to a fixed minute-aligned reference so the
+    // floor-to-minute countdown is deterministic. buildActiveTripHero reads
+    // Date.now()/new Date() internally, and no fixed delta + slack can absorb
+    // a real wall-clock sub-minute offset in [0, 60s): when the suite ran in
+    // the last second of a minute, the floor dropped a minute and the
+    // hour/minute assertions flaked. With Date.now() pinned, every delta is
+    // exact regardless of when the suite runs.
+    const FIXED_NOW = Date.now() - (Date.now() % 60000); // minute-aligned, past-safe
+    class FixedDate extends Date {
+      constructor(...args) { super(...(args.length ? args : [FIXED_NOW])); }
+      static now() { return FIXED_NOW; }
+    }
+    sb.sandbox.Date = FixedDate;
+    const caseDays = { startDate: new Date(FIXED_NOW + (3 * 86400000) + (5 * 3600000)).toISOString(), activity: 'Hike' };
     const gDays = heroFn(caseDays, 'en');
     t.assert(/DEPARTS IN 3 DAYS/.test(gDays.greeting), '3+ days out → "DEPARTS IN 3 DAYS" (got: ' + gDays.greeting + ')');
 
-    const caseHrMin = { startDate: new Date(now + (2 * 3600000) + (15 * 60000) + SLACK).toISOString(), activity: 'Hike' };
+    const caseHrMin = { startDate: new Date(FIXED_NOW + (2 * 3600000) + (15 * 60000)).toISOString(), activity: 'Hike' };
     const gHrMin = heroFn(caseHrMin, 'en');
     t.assert(/DEPARTS IN 2H 15M/.test(gHrMin.greeting), 'hours+minutes → "DEPARTS IN 2H 15M" (got: ' + gHrMin.greeting + ')');
 
-    const caseMin = { startDate: new Date(now + (3 * 60000) + SLACK).toISOString(), activity: 'Hike' };
+    const caseMin = { startDate: new Date(FIXED_NOW + (3 * 60000)).toISOString(), activity: 'Hike' };
     const gMin = heroFn(caseMin, 'en');
     t.assert(/DEPARTS IN 3 MINUTES/.test(gMin.greeting), 'under an hour → "DEPARTS IN 3 MINUTES" (got: ' + gMin.greeting + ')');
 
-    const caseNow = { startDate: new Date(now + (30 * 1000) + SLACK).toISOString(), activity: 'Hike' };
+    const caseNow = { startDate: new Date(FIXED_NOW + (30 * 1000)).toISOString(), activity: 'Hike' };
     const gNow = heroFn(caseNow, 'en');
     t.assert(/DEPARTS IN MOMENTS/.test(gNow.greeting), 'under 2 minutes → "DEPARTS IN MOMENTS" (got: ' + gNow.greeting + ')');
 

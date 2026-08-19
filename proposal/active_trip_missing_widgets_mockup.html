@@ -1910,6 +1910,229 @@
 
     /* ─── UTILITIES ─── */
     .mono { font-family: var(--font-mono); }
+
+    /* ══════════════════════════════════════════════════════════════
+       GEAR SECTION POLISH (Step 2) — refined palette & hierarchy
+       (appended overrides; all selectors scoped to the gear card)
+       ══════════════════════════════════════════════════════════════ */
+
+    /* Card: richer surface + cyan edge */
+    #canvas-step-2 > .widget-card.highlight {
+      background: linear-gradient(165deg, rgba(15, 23, 42, 0.94) 0%, rgba(10, 17, 33, 0.97) 55%, rgba(6, 182, 212, 0.07) 135%);
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* ── Top meta strip (full-bleed gradient head) ── */
+    .gp-top-meta {
+      position: relative;
+      padding: 14px 16px;
+      margin: -16px -18px 16px;
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(15, 23, 42, 0.35) 45%, rgba(10, 15, 30, 0.65) 100%);
+      border-bottom: 1px solid rgba(6, 182, 212, 0.25);
+    }
+    .gp-top-meta::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, #06b6d4, #10b981);
+      border-radius: 0 99px 99px 0;
+      opacity: 0.9;
+    }
+
+    .gp-progress-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 750;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 99px;
+      padding: 5px 12px;
+      white-space: nowrap;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.12);
+    }
+    .gp-progress-chip strong { color: var(--success); font-weight: 800; }
+
+    /* ── Mode toggle: per-mode active color ── */
+    .gp-mode-btn { position: relative; }
+    #btn-mode-pack.active {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: rgba(6, 182, 212, 0.6);
+      color: #67e8f9;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    #btn-mode-util.active {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.18);
+    }
+    #btn-mode-shakedown.active {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: rgba(168, 85, 247, 0.55);
+      color: #d8b4fe;
+      box-shadow: 0 0 12px var(--purple-glow);
+    }
+
+    /* ── Strategy segment: per-strategy active ── */
+    .strat-btn { border: 1px solid transparent; transition: all 0.15s ease; }
+    .strat-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+    #strat-manual.active {
+      background: rgba(148, 163, 184, 0.18);
+      border-color: rgba(148, 163, 184, 0.5);
+      color: #cbd5e1;
+    }
+    #strat-rec.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: rgba(6, 182, 212, 0.55);
+      color: #67e8f9;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    #strat-auto.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--success);
+      color: #6ee7b7;
+      box-shadow: 0 0 10px var(--success-glow);
+    }
+
+    /* ── Weather rules bar: top accent + chip polish ── */
+    .gp-wx-rules-bar { position: relative; overflow: hidden; }
+    .gp-wx-rules-bar::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #38bdf8, #06b6d4, #f59e0b, #10b981);
+      opacity: 0.75;
+    }
+    .wx-rule-chip {
+      position: relative;
+      border-left: 2.5px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .wx-rule-chip:hover {
+      transform: translateY(-1px);
+      background: rgba(0, 0, 0, 0.5);
+    }
+    /* Rule-type accents (stable ids in the default auto view) */
+    #chip-rule-freeze { border-left-color: rgba(56, 189, 248, 0.75); }
+    #chip-rule-gusts { border-left-color: rgba(245, 158, 11, 0.75); }
+    #chip-rule-precip { border-left-color: rgba(16, 185, 129, 0.75); }
+    .wx-rule-action { color: #e2e8f0; }
+
+    /* ── Category blocks ── */
+    .gp-cat-block { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
+    .gp-cat-block .gp-cat-header { position: relative; }
+    .gp-cat-name { font-weight: 800; letter-spacing: 0.2px; }
+    .gp-cat-count {
+      display: inline-flex;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--success);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 99px;
+      padding: 1px 7px;
+      margin-left: 6px;
+      vertical-align: 1px;
+    }
+    .gp-cat-wt {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-subtle);
+      border-radius: 99px;
+      padding: 2px 9px;
+    }
+    .gp-cat-block[data-cat-block="safety"] .gp-cat-wt { color: var(--purple); }
+
+    /* ── Item rows ── */
+    .item-row { transition: background 0.15s ease, transform 0.15s ease; }
+    .item-row:hover { transform: translateX(2px); }
+    .item-row .item-check.checked {
+      background: var(--success);
+      border-color: var(--success);
+      color: #000;
+      box-shadow: 0 0 10px var(--success-glow);
+    }
+    .item-row .item-check:not(.checked) { border-style: dashed; background: rgba(255, 255, 255, 0.03); }
+    .item-row .item-weight-tag {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: #cbd5e1;
+    }
+
+    /* MUST / AUTO / rule tags */
+    .badge-must {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(239, 68, 68, 0.12));
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.15);
+    }
+    .badge-auto {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.26), rgba(6, 182, 212, 0.1));
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.12);
+    }
+    .badge-rule-tag {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    /* ── Utilization tag segment ── */
+    .util-tag-btn { border: 1px solid var(--border-subtle); transition: all 0.12s ease; }
+    .util-tag-btn.used.active { background: rgba(16, 185, 129, 0.22); border-color: var(--success); color: #6ee7b7; box-shadow: 0 0 8px rgba(16, 185, 129, 0.15); }
+    .util-tag-btn.dead.active { background: rgba(239, 68, 68, 0.25); border-color: var(--critical); color: #fca5a5; box-shadow: 0 0 8px rgba(239, 68, 68, 0.15); }
+    .util-tag-btn.safety.active { background: rgba(59, 130, 246, 0.25); border-color: #3b82f6; color: #93c5fd; box-shadow: 0 0 8px rgba(59, 130, 246, 0.15); }
+
+    /* ── Weight pills ── */
+    .weight-pill { transition: transform 0.15s ease, border-color 0.15s ease; }
+    .weight-pill:hover { transform: translateY(-1px); }
+
+    /* ── Confirm summary strip + primary CTA ── */
+    .gp-confirm-summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      padding: 9px 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .gpc-item { display: inline-flex; align-items: center; gap: 6px; }
+    .gpc-item strong { color: var(--text-primary); font-family: var(--font-mono); font-weight: 800; }
+    .gpc-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+    .btn-confirm-pack-primary {
+      background: linear-gradient(135deg, #34d399 0%, #10b981 45%, #059669 100%);
+      border: 1px solid rgba(52, 211, 153, 0.6);
+      color: #04120b;
+      letter-spacing: 0.2px;
+      box-shadow: 0 6px 24px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .btn-confirm-pack-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 32px rgba(16, 185, 129, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
   </style>
 </head>
 <body>
@@ -2239,10 +2462,13 @@
               </div>
 
               <!-- Mode Toggle: Packing vs Utilization Tagger vs Shakedown Report -->
-              <div class="gear-pack-mode-toggle">
-                <button type="button" class="gp-mode-btn active" id="btn-mode-pack"><span>📋</span> Packing</button>
-                <button type="button" class="gp-mode-btn" id="btn-mode-util"><span>🪓</span> Utilization Tagger</button>
-                <button type="button" class="gp-mode-btn" id="btn-mode-shakedown"><span>📊</span> Shakedown Debrief</button>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div class="gear-pack-mode-toggle">
+                  <button type="button" class="gp-mode-btn active" id="btn-mode-pack"><span>📋</span> Packing</button>
+                  <button type="button" class="gp-mode-btn" id="btn-mode-util"><span>🪓</span> Utilization Tagger</button>
+                  <button type="button" class="gp-mode-btn" id="btn-mode-shakedown"><span>📊</span> Shakedown Debrief</button>
+                </div>
+                <span class="gp-progress-chip" id="gp-progress-chip"><span>🎒</span> 7/7 Packed · <strong>4.35 kg</strong></span>
               </div>
             </div>
 
@@ -2407,8 +2633,8 @@
               <!-- Shelter & Sleep -->
               <div class="gp-cat-block" data-cat-block="shelter">
                 <div class="gp-cat-header">
-                  <span>⛺ Shelter &amp; Sleep System (2 Items)</span>
-                  <span class="mono" style="color:var(--text-secondary);">849 g</span>
+                  <span class="gp-cat-name">⛺ Shelter &amp; Sleep System <span class="gp-cat-count">2 items</span></span>
+                  <span class="gp-cat-wt">849 g</span>
                 </div>
                 <div class="item-row" data-id="item-tent" data-weight="495" data-type="gear" data-essential="true">
                   <div class="item-left-side">
@@ -2453,8 +2679,8 @@
               <!-- Clothing & Layers -->
               <div class="gp-cat-block" data-cat-block="clothing">
                 <div class="gp-cat-header">
-                  <span>👕 Clothing &amp; Thermal Layers (3 Items)</span>
-                  <span class="mono" style="color:var(--text-secondary);">685 g</span>
+                  <span class="gp-cat-name">👕 Clothing &amp; Thermal Layers <span class="gp-cat-count">3 items</span></span>
+                  <span class="gp-cat-wt">685 g</span>
                 </div>
                 <div class="item-row" data-id="item-puffy" data-weight="240" data-type="gear" data-essential="true">
                   <div class="item-left-side">
@@ -2518,8 +2744,8 @@
               <!-- Kitchen & Hydration -->
               <div class="gp-cat-block" data-cat-block="kitchen">
                 <div class="gp-cat-header">
-                  <span>🍳 Kitchen &amp; Water Filtration (2 Items)</span>
-                  <span class="mono" style="color:var(--text-secondary);">198 g</span>
+                  <span class="gp-cat-name">🍳 Kitchen &amp; Water Filtration <span class="gp-cat-count">2 items</span></span>
+                  <span class="gp-cat-wt">198 g</span>
                 </div>
                 <div class="item-row" data-id="item-stove-pot" data-weight="104" data-type="gear" data-essential="false">
                   <div class="item-left-side">
@@ -2564,8 +2790,8 @@
               <!-- Safety, First Aid & Electronics (Exempt from Dead Weight Penalty) -->
               <div class="gp-cat-block" data-cat-block="safety">
                 <div class="gp-cat-header">
-                  <span>🛡️ Safety, First Aid &amp; Navigation (2 Items)</span>
-                  <span class="mono" style="color:var(--purple);">240 g</span>
+                  <span class="gp-cat-name">🛡️ Safety, First Aid &amp; Navigation <span class="gp-cat-count">2 items</span></span>
+                  <span class="gp-cat-wt">240 g</span>
                 </div>
                 <div class="item-row" data-id="item-inreach" data-weight="100" data-type="safety" data-essential="true">
                   <div class="item-left-side">
@@ -2609,7 +2835,12 @@
 
             </div>
 
-            <!-- PRIMARY CONFIRMATION CTA -->
+            <!-- CONFIRM SUMMARY + PRIMARY CTA -->
+            <div class="gp-confirm-summary" id="gp-confirm-summary">
+              <span class="gpc-item"><span class="gpc-dot"></span> <strong>7/7</strong> items packed</span>
+              <span class="gpc-item">Dry BPW <strong>4.35 kg</strong></span>
+              <span class="gpc-item">TPW <strong>7.70 kg</strong></span>
+            </div>
             <button type="button" class="btn-confirm-pack-primary" id="btn-confirm-pack-primary">
               <span>✅</span> Confirm Pack &rarr; Start Trip (Step 3)
             </button>
@@ -3464,6 +3695,19 @@
       const btnConfirmPrimary = document.getElementById('btn-confirm-pack-primary');
       if (btnConfirmPrimary) {
         btnConfirmPrimary.innerHTML = `<span>✅</span> Confirm Pack (${math.tpwKg.toFixed(2)} kg TPW) &rarr; Start Trip (Step 3)`;
+      }
+
+      // Gear card polish: top progress chip + confirm summary strip stay live
+      const gpProgressChip = document.getElementById('gp-progress-chip');
+      if (gpProgressChip) {
+        gpProgressChip.innerHTML = `<span>🎒</span> ${math.checkedCount}/${math.totalCount} Packed · <strong>${math.dryBpwKg.toFixed(2)} kg</strong>`;
+      }
+      const gpConfirmSummary = document.getElementById('gp-confirm-summary');
+      if (gpConfirmSummary) {
+        gpConfirmSummary.innerHTML =
+          `<span class="gpc-item"><span class="gpc-dot"></span> <strong>${math.checkedCount}/${math.totalCount}</strong> items packed</span>`
+          + `<span class="gpc-item">Dry BPW <strong>${math.dryBpwKg.toFixed(2)} kg</strong></span>`
+          + `<span class="gpc-item">TPW <strong>${math.tpwKg.toFixed(2)} kg</strong></span>`;
       }
 
       const btnInspConfirm = document.getElementById('btn-insp-confirm-gear');
