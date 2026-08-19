@@ -244,6 +244,139 @@ function countSectionsNeedingAttention(dayData) {
   return pending;
 }
 
+// ── Social share card (item 14) ──────────────────────────────────────
+// Pure server/browser-safe builder for the ⋯ "Social Share Card" action and
+// the Journal's social-card preview. Kept free of window/localStorage so it
+// runs in the Node RPC context (server.js delegates generateSocialShareHtml
+// to this export). Mirrors the design language of src/views/SocialShareCard.html
+// (dark navy surface, Inter/Outfit, cyan→blue accent gradient, rounded
+// corners) but as a self-contained fragment so no template engine is needed.
+function _escHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+}
+
+function _shareScoreColor(score) {
+  if (score >= 75) return '#10b981';
+  if (score >= 50) return '#f59e0b';
+  return '#ef4444';
+}
+
+function generateSocialShareHtml(draft, lastApiResult) {
+  draft = draft || {};
+  lastApiResult = lastApiResult || {};
+
+  var title = draft.originName || draft.origin || 'Adventure';
+  var location = draft.origin || '';
+  var activity = draft.activity || '';
+  var activityLabel = activity ? activity.charAt(0).toUpperCase() + activity.slice(1) : 'Adventure';
+  var intensity = draft.intensity || 'mod';
+
+  var date = '';
+  if (draft.startDate) {
+    try { date = new Date(draft.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (_) {}
+  }
+  if (!date) {
+    try { date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (_) {}
+  }
+
+  var days = Number(draft.durationDays) || 0;
+  var nights = Number(draft.nights) || 0;
+  var duration = '';
+  if (days > 0) duration = days + (days === 1 ? ' day' : ' days');
+  if (nights > 0) duration += (duration ? ' · ' : '') + nights + ' night' + (nights === 1 ? '' : 's');
+  if (!duration) duration = 'Day trip';
+
+  var distance = typeof draft.distance === 'number' ? draft.distance : 0;
+
+  // Base pack weight from lastApiResult.totalList (non-worn, non-consumable).
+  // When no item carries a packed flag, fall back to summing every item (the
+  // share card is a summary, not the live checklist).
+  var bpwG = 0;
+  var totalList = (lastApiResult && Array.isArray(lastApiResult.totalList)) ? lastApiResult.totalList : [];
+  var anyPacked = false;
+  var i;
+  for (i = 0; i < totalList.length; i++) {
+    if (totalList[i] && totalList[i].packed === true) { anyPacked = true; break; }
+  }
+  for (i = 0; i < totalList.length; i++) {
+    var item = totalList[i];
+    if (!item) continue;
+    var nm = item.name || item.item || item._name || '';
+    if (!nm) continue;
+    if (anyPacked && item.packed !== true) continue;
+    var wt = Number(item.weight || item.weightG) || 0;
+    var isWorn = item.weightType === 'worn' || Number(item.weightType) === 1;
+    var isCons = item.weightType === 'consumable' || Number(item.weightType) === 2;
+    if (!isWorn && !isCons) bpwG += wt;
+  }
+  var weight = bpwG > 0 ? (bpwG / 1000).toFixed(2) : '0';
+
+  // Mission score: mirror the AT heuristic (intensity-based + weather
+  // deductions when lastApiResult carries a current observation).
+  var score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
+  var c = lastApiResult && lastApiResult.current;
+  if (c) {
+    var wind = typeof c.wind === 'number' ? c.wind : 0;
+    var rain = typeof c.rain === 'number' ? c.rain : 0;
+    var temp = typeof c.temp === 'number' ? c.temp : 0;
+    var ded = 0;
+    if (wind >= 30) ded += Math.round((wind - 25) * 1.2);
+    if (rain >= 20) ded += Math.round(rain / 5);
+    if (temp <= 0 || temp >= 35) ded += (temp <= 0 ? 10 : 8);
+    if (typeof c.uvi === 'number' && c.uvi >= 8) ded += 5;
+    if (intensity === 'high') ded += 10;
+    else if (intensity === 'low') ded -= 5;
+    score = Math.max(0, Math.min(100, 100 - ded));
+  }
+  score = Math.max(0, Math.min(100, score));
+  var scoreColor = _shareScoreColor(score);
+
+  var tags = [];
+  if (activityLabel) tags.push(activityLabel);
+  if (duration) tags.push(duration);
+  if (distance > 0) tags.push(Math.round(distance) + ' km');
+  if (bpwG > 0) tags.push(bpwG <= 4500 ? 'UL Dialed' : (bpwG / 1000).toFixed(2) + ' kg');
+  var tagsHtml = tags.map(function (t) {
+    return '<span class="sc-tag">' + _escHtml(t) + '</span>';
+  }).join('');
+
+  var escTitle = _escHtml(title);
+  var escLocation = _escHtml(location);
+
+  return '<div style="box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;border-radius:20px;overflow:hidden;background:#0b1220;border:1px solid rgba(255,255,255,0.09);box-shadow:0 24px 60px rgba(0,0,0,0.55);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:left;">' +
+    '<div style="height:190px;background:linear-gradient(135deg,#0ea5e9 0%,#3b82f6 55%,#1e40af 100%);position:relative;display:flex;align-items:flex-end;padding:18px 24px;">' +
+      '<div style="position:absolute;top:16px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;">' +
+        '<span style="font-family:Outfit,Inter,sans-serif;font-weight:800;letter-spacing:0.08em;font-size:11px;color:rgba(255,255,255,0.9);">TRIP DIALED</span>' +
+        '<span style="background:rgba(0,0,0,0.32);backdrop-filter:blur(6px);padding:4px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.22);color:' + scoreColor + ';">&#128737;&#65039; ' + score + '/100</span>' +
+      '</div>' +
+      '<div style="width:100%;">' +
+        '<div style="font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:22px;line-height:1.2;color:#ffffff;text-transform:uppercase;letter-spacing:0.5px;">' + escTitle + '</div>' +
+        '<div style="margin-top:6px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.82);">' + (escLocation ? '&#128205; ' + escLocation + ' &nbsp;&middot;&nbsp; ' : '') + _escHtml(date) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div style="padding:22px 24px;">' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px;">' +
+        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Distance</span>' +
+          '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#128207; ' + (distance > 0 ? _escHtml(Math.round(distance)) + 'km' : '--') + '</span>' +
+        '</div>' +
+        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Pack Weight</span>' +
+          '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#9878;&#65039; ' + (bpwG > 0 ? weight + 'kg' : '--') + '</span>' +
+        '</div>' +
+        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Duration</span>' +
+          '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#128197; ' + _escHtml(duration) + '</span>' +
+        '</div>' +
+      '</div>' +
+      (tagsHtml ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + tagsHtml + '</div>' : '') +
+      '<div style="margin-top:18px;text-align:center;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(148,163,184,0.55);">#ULAdventurePlanner</div>' +
+    '</div>' +
+  '</div>';
+}
+
 // ── Global registration for legacy inlining ───────────────────────────────
 
 if (typeof window !== 'undefined') {
@@ -255,6 +388,7 @@ if (typeof window !== 'undefined') {
     saveJournalState: saveJournalState,
     calculateGearDelta: calculateGearDelta,
     countSectionsNeedingAttention: countSectionsNeedingAttention,
+    generateSocialShareHtml: generateSocialShareHtml,
     STORAGE_KEY: STORAGE_KEY,
     CURRENT_SCHEMA_VERSION: CURRENT_SCHEMA_VERSION
   };
@@ -268,6 +402,7 @@ export {
   saveJournalState,
   calculateGearDelta,
   countSectionsNeedingAttention,
+  generateSocialShareHtml,
   STORAGE_KEY,
   CURRENT_SCHEMA_VERSION
 };

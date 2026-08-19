@@ -667,6 +667,75 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning chip
   tester.assertContains(warnHtml, 'UV', 'UV chip rendered from live uvi>=8');
   tester.assertContains(warnHtml, 'at-trip-wx-chip high', 'wind chip uses the high-severity chip class');
   tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
+  // Item 20: with warnings present, the hero weather block leads with a
+  // compact warning icon + counter badge (🚨 for any high, ⚠️ for med-only)
+  // carrying the total advisory count and a tooltip naming the advisories.
+  tester.assertContains(warnHtml, 'at-wx-warn-bell high', 'warning icon badge shows the high-severity bell');
+  tester.assertContains(warnHtml, '>2<', 'counter badge shows the total advisory count (wind + uv)');
+  tester.assertContains(warnHtml, 'title="High winds — gust risk on exposed ridges · High UV at altitude — use SPF 50+"',
+    'warning icon tooltip names the advisories');
+});
+
+// ─── Group 4-Bb: reviewed weather clears the hero warning icon (item 21) ─
+
+tester.group('Group 4-Bb — confirming the weather step removes the hero warning icon + chips', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mt. Whitney, CA',
+    intensity: 'mod',
+    forecastSource: 'live',
+  }));
+  sandboxWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy',
+  }));
+  sandboxWindow.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, feel: '14°C', wind: 32, uvi: 9, rain: 5, condition: 'Clouds' },
+        daily: [{ tempMin: -2 }],
+      };
+    },
+  };
+  const bySel = {};
+  const elementById = {};
+  function makeSelectorStub(sel) {
+    if (!bySel[sel]) {
+      bySel[sel] = {
+        _sel: sel,
+        innerHTML: '', value: '', disabled: false,
+        textContent: '',
+        set style(v) { this._style = v; },
+        get style() { if (!this._style) this._style = {}; return this._style; },
+        classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+        addEventListener: function () {},
+        querySelectorAll: function () { return []; },
+      };
+    }
+    return bySel[sel];
+  }
+  function getElementById(id) {
+    if (!elementById[id]) {
+      elementById[id] = {
+        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
+        style: {},
+        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+        addEventListener: function () {},
+        querySelector: makeSelectorStub,
+        querySelectorAll: function () { return []; },
+      };
+    }
+    return elementById[id];
+  }
+  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const canvas = sandbox.document.getElementById('shell-canvas-fake');
+
+  sandbox.window.atHydrateHeaderFromDraft(canvas);
+  const warnEl = bySel['#at-hero-wx-warn'];
+  tester.assert(warnEl && warnEl.innerHTML === '',
+    'reviewed weather: hero warning container is emptied (no icon, no chips)');
+  tester.assert(warnEl && warnEl.style && warnEl.style.display === 'none',
+    'reviewed weather: hero warning container is hidden');
 });
 
 // ─── Group 4-C: hero weather block CSS contract (mockup .trip-weather port) ──
@@ -4938,6 +5007,89 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'GearPack AT mount passes no progressHost (progress wrap stays in the card)');
 });
 
+// ─── Group 33-C2d: tapped stepper chip gets a highlight (item 19) ────────
+tester.group('Group 33-C2d — tapping a stepper chip marks it (.rm-step-tapped) so the user sees the step they are on', function () {
+  // Item 19: a chip click sets the session layout override but gave no
+  // visual feedback. atApplyStepperTapHighlight adds a subtle accent
+  // underline to the tapped chip only.
+  function mkChip(key) {
+    const _cls = [];
+    return {
+      _key: key,
+      getAttribute: function (n) { return n === 'data-rm-step' ? key : null; },
+      classList: {
+        add: function (c) { if (_cls.indexOf(c) === -1) _cls.push(c); },
+        remove: function (c) { const i = _cls.indexOf(c); if (i !== -1) _cls.splice(i, 1); },
+        contains: function (c) { return _cls.indexOf(c) !== -1; },
+        dump: function () { return _cls.slice(); },
+      },
+    };
+  }
+  const chips = {
+    weather: mkChip('weather'),
+    gear: mkChip('gear'),
+    start: mkChip('start'),
+    ontrail: mkChip('ontrail'),
+    trail: mkChip('trail'),
+    summary: mkChip('summary'),
+  };
+  let stepClickHandler = null;
+  const stepper = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) { if (type === 'click') stepClickHandler = fn; },
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-rm-stepper') return stepper;
+      if (sel === '#at-trip-more-btn') return null;
+      return null;
+    },
+    querySelectorAll: function (sel) {
+      if (sel === '.ha-step[data-rm-step]') {
+        return Object.keys(chips).map(function (k) { return chips[k]; });
+      }
+      return [];
+    },
+    addEventListener: function () {},
+  };
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return id === 'shell-canvas' ? canvas : null; },
+    querySelector: function () { return null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.globalShowPanel = function () {};
+  sandbox.window.atWireStepper(canvas);
+
+  function clickStep(key) {
+    const chip = {
+      getAttribute: function (n) { return n === 'data-rm-step' ? key : null; },
+      closest: function () { return chip; },
+    };
+    stepClickHandler({ target: chip });
+  }
+
+  // Tap the Journal chip → ONLY journal carries .rm-step-tapped.
+  clickStep('trail');
+  tester.assert(chips.trail.classList.contains('rm-step-tapped'),
+    'tapped chip (Journal) receives .rm-step-tapped');
+  tester.assert(!chips.weather.classList.contains('rm-step-tapped')
+    && !chips.gear.classList.contains('rm-step-tapped')
+    && !chips.start.classList.contains('rm-step-tapped')
+    && !chips.ontrail.classList.contains('rm-step-tapped')
+    && !chips.summary.classList.contains('rm-step-tapped'),
+    'exactly ONE chip is tapped-highlighted after a tap');
+
+  // Tap a different chip → highlight moves.
+  clickStep('ontrail');
+  tester.assert(chips.ontrail.classList.contains('rm-step-tapped'),
+    'tapping On Trail moves the highlight to the On Trail chip');
+  tester.assert(!chips.trail.classList.contains('rm-step-tapped'),
+    'previous tapped chip loses the highlight');
+});
+
 // ─── Group 33-C2b: trail (start) step routes to the dedicated AT side panel ─
 // User request: tapping the Trail & Depart chip must show the
 // at-side-activetrip-panel. 'activetrip' is NOT a registered InspectorSlot
@@ -5883,6 +6035,11 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
     'atShareActiveTrip uses the Web Share API with a clipboard fallback');
   tester.assert(/globalDownloadTripSummary\(ev, atReadTripDraft\(\)\)/.test(src),
     'Export PDF passes the click event + the active trip draft');
+  tester.assert(/function atShowSocialShareCard\s*\(/.test(src)
+    && /API\.rpc\(['"]generateSocialShareHtml['"]/.test(src),
+    'Social Share Card action renders via the generateSocialShareHtml RPC');
+  tester.assert(/globalShowSharedModal/.test(src),
+    'Social Share Card opens in the shared modal (iframe srcdoc, app-styled card)');
 
   // Runtime: click Share → navigator.share receives the trip summary;
   // click Export PDF → globalDownloadTripSummary receives (event, draft).
@@ -5913,7 +6070,7 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
 
   var itemHandlers = {};
   var itemStubs = {};
-  ['share', 'export-pdf', 'discard'].forEach(function (a) {
+  ['share', 'social-share', 'export-pdf', 'discard'].forEach(function (a) {
     itemStubs[a] = {
       getAttribute: function (n) { return n === 'data-at-action' ? a : null; },
       addEventListener: function (t, fn) { itemHandlers[a] = fn; },
@@ -5939,7 +6096,7 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
     contains: function () { return false; },
     querySelectorAll: function (sel) {
       if (sel === '.at-trip-more-item[data-at-action]') {
-        return ['share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
+        return ['share', 'social-share', 'export-pdf', 'discard'].map(function (a) { return itemStubs[a]; });
       }
       return [];
     },
@@ -5958,6 +6115,17 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
     share: function (opts) { shared = opts; },
     clipboard: { writeText: function (txt) { copied = txt; } },
   };
+  // Social Share Card: synchronous thenable so the RPC callback runs inline
+  // (SimpleTester is synchronous); the card HTML is stubbed.
+  var shareModalOpts = null;
+  var modalClosings = 0;
+  sb.window.API = {
+    rpc: function (method) {
+      return { then: function (cb) { cb('<div class="sc">card</div>'); } };
+    },
+  };
+  sb.window.globalShowSharedModal = function (opts) { shareModalOpts = opts; };
+  sb.window.globalCloseTopmostModal = function () { modalClosings++; };
   sb.window.atWireHeaderMore(canvas);
 
   // Share → Web Share API with the trip summary text; menu closes.
@@ -5976,6 +6144,18 @@ tester.group('Group 35-E — hero ⋯ menu: Share + Export PDF actually work', f
   tester.assert(pdfArgs && pdfArgs.planData && pdfArgs.planData.origin === 'Sierra',
     'PDF call passes the active trip draft as plan data');
   tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after export');
+
+  // Social Share Card → the generateSocialShareHtml RPC result opens in the
+  // shared modal inside a sandboxed iframe (app-styled adventure card).
+  itemHandlers['social-share'].call(itemStubs['social-share'], { stopPropagation: function () {} });
+  tester.assert(shareModalOpts !== null, 'social-share opens the shared modal');
+  tester.assert(shareModalOpts && shareModalOpts.id === 'at-social-share-card',
+    'social card modal uses the at-social-share-card id');
+  tester.assert(shareModalOpts && /<iframe srcdoc=/.test(shareModalOpts.bodyHtml)
+    && /&lt;div class=&quot;sc&quot;&gt;card&lt;\/div&gt;/.test(shareModalOpts.bodyHtml),
+    'card HTML is escaped into an iframe srcdoc boundary');
+  tester.assert(modalClosings >= 1, 'loading modal is closed before the preview opens');
+  tester.assert(btn._aria === 'false' && menu._show === false, 'menu closes after social share');
 });
 
 tester.group('Group 36 — globalFinishMission archives to history, marks completed, and is NOT resumable', function () {
@@ -6627,6 +6807,38 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     'pre-deploy countdown >24h shows the days format (got "' + binds3['at-hero-timer'] + '")');
   tester.assert(String(binds3['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'pre-deploy countdown sublabel reads Starts in (got "' + binds3['at-hero-timer-sub'] + '")');
+
+  // Item 22: LIVE trip WITHOUT a deploy timestamp (resumed/legacy trip with
+  // confirm state only) must not read "Not started yet" beside the "Live on
+  // Trail" badge — the counter sublabel reads Live on Trail instead.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  const binds4 = {};
+  const liveCanvas = {
+    querySelector: function (sel) {
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds4[m[1]] = v; } };
+      if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+      return null;
+    },
+  };
+  sb.atHydrateHeroTimer(liveCanvas);
+  tester.assert(String(binds4['at-hero-timer-sub'] || '').toLowerCase().indexOf('live on trail') !== -1,
+    'hero timer sublabel reads Live on Trail when live but no deploy timestamp (got "' + binds4['at-hero-timer-sub'] + '")');
+  const binds5 = {};
+  const liveCardCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-timer-card') return { style: {} };
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds5[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb.atHydrateTimerCard(liveCardCanvas, {});
+  tester.assert(String(binds5['ov-timer-sub'] || '').toLowerCase().indexOf('live on trail') !== -1,
+    'timer card sublabel reads Live on Trail when live but no deploy timestamp (got "' + binds5['ov-timer-sub'] + '")');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
@@ -6871,6 +7083,54 @@ tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.globalArrangeActiveTripWidgets();
   tester.assertEq(hydSlot.style.display, 'none', 'slot-hydration-at hidden when plugin_weather is false');
+});
+
+tester.group('Map plugin disabled: slot-water-radar-at hidden (inmap dependency)', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null, style: {},
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const radarSlot = mkSlot('slot-water-radar-at', 'WaterRadar');
+  const mapSlot = mkSlot('slot-map-at', 'Map');
+  focusGrid.appendChild(radarSlot);
+  focusGrid.appendChild(mapSlot);
+
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('plugin_map', 'false');
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assertEq(radarSlot.style.display, 'none', 'slot-water-radar-at hidden when plugin_map is false (no inmap surface)');
+  tester.assert(radarSlot.style.display === 'none' && mapSlot.style.display !== 'none',
+    'slot-map-at stays visible (map plugin renders inside its own slot)');
 });
 
 const out = tester.report();

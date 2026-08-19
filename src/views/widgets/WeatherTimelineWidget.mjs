@@ -202,67 +202,97 @@ function _isDemoMode() {
   return false;
 }
 
+function _detectLocale() {
+  try {
+    var stored = window.localStorage && window.localStorage.getItem('td_locale');
+    if (stored === 'es' || stored === 'en') return stored;
+  } catch (_) {}
+  return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
+}
+
+function _t(key, fallback) {
+  try {
+    var dict = typeof window !== 'undefined' && window.i18nDict;
+    var entry = dict && dict[key];
+    if (entry && typeof entry === 'object') return entry[_detectLocale()] || entry.en || fallback;
+  } catch (_) {}
+  return fallback || key;
+}
+
 /**
- * Canonical weather demo / API-key badge (same strategy as Gear Pack /
- * Forecast / the Active Trip hero weather block): when the weather plugin
- * is enabled but its OpenWeather key is missing, the widget header shows
- * the shared gold "Demo data" .plugin-demo-badge (top-right), which deep-
- * links to API-key configuration. Detection goes through the canonical
- * PluginKeyAvailability status seam (window.__apiKeyStatus DTO — never raw
- * credentials); the click prefers the canonical globalOpenWeatherApiKeyConfig
- * flow, then DemoDataDialog.openApiKeyConfig, then the preferences API-keys
- * section, then the shared PluginKeyAvailability handler. Returns '' when
- * the key is configured (or the seam is unavailable).
+ * Canonical weather demo / API-key entry point (Forecast canon — user
+ * request): when the weather plugin is enabled but its OpenWeather key is
+ * missing, the widget header's .w-meta badge becomes a gold "Demo data" pill
+ * in the SAME position as Forecast / Insights / Score (no separate
+ * widget-actions badge). The pill is keyboard-operable (role=button +
+ * Enter/Space) and opens the shared DemoDataDialog explainer, whose "Add API
+ * key" deep-links to the OpenWeather key config. Detection goes through the
+ * canonical PluginKeyAvailability status seam (never raw credentials).
  */
-function _demoBadgeHtml() {
-  var badgeKey = '';
-  try {
-    var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-    if (PKA && typeof PKA.computeStatus === 'function') {
-      var st = PKA.computeStatus('weather');
-      if (st && (st.available === false || st.demo === true)) {
-        badgeKey = st.keyName ? String(st.keyName) : '';
-      }
-    }
-  } catch (_) { /* seam unavailable — no badge */ }
+function _openWeatherDemoDialog() {
+  if (typeof window === 'undefined' || !window.DemoDataDialog) return;
+  if (typeof window.DemoDataDialog.open === 'function') {
+    try {
+      window.DemoDataDialog.open({
+        providerKey: 'openweather',
+        icon: '📊',
+        titleKey: 'widget.forecast.demo.dialog.title',
+        titleFallback: 'Demo forecast',
+        bodyKey: 'widget.weatherTimeline.demo.dialog.body',
+        bodyFallback: 'This timeline is a preview, not live data, because an OpenWeather API key isn\u2019t connected yet. Add your free key to see real conditions on the trail.',
+        actionKey: 'widget.forecast.demo.action.apiKey',
+        actionFallback: 'Add API key',
+        dismissKey: 'widget.demoData.dialog.dismiss',
+        dismissFallback: 'Got it'
+      });
+      return;
+    } catch (_) {}
+  }
+  if (typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+    try { window.DemoDataDialog.openApiKeyConfig('openweather'); } catch (_) {}
+  }
+}
 
-  var onClickAttr = '';
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-    } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
-        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-    } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-      onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
-    } else if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
-        typeof window.PluginKeyAvailability.getBadgeClickHandler === 'function') {
-      onClickAttr = ' onclick="' + String(window.PluginKeyAvailability.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
+function _wireDemoBadge(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var meta = slotEl.querySelector('[data-bind="wt-demo-meta"]');
+  if (!meta || typeof meta.addEventListener !== 'function') return;
+  if (meta.style) meta.style.cursor = 'pointer';
+  if (meta.setAttribute) {
+    meta.setAttribute('role', 'button');
+    meta.setAttribute('tabindex', '0');
+    meta.setAttribute('aria-label', 'Demo data — add API key');
+  }
+  function openDemo(ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    _openWeatherDemoDialog();
+  }
+  meta.addEventListener('click', openDemo);
+  meta.addEventListener('keydown', function (ev) {
+    if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+      if (ev.preventDefault) ev.preventDefault();
+      openDemo(ev);
     }
-  } catch (_) { /* best-effort — badge stays informational */ }
-
-  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys' +
-    (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
-  return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
-    ' title="' + title + '">' +
-    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data' +
-    '</span>';
+  });
 }
 
 function _renderHeader(isDemo) {
-  // Canonical demo badge lives in the header's top-right actions slot.
-  var actionsHtml = isDemo ? _demoBadgeHtml() : '';
+  // Forecast canon (user request): the demo state IS the header .w-meta
+  // badge — a gold "Demo data" pill in the same top-right position as
+  // Forecast / Insights / Score, wired to the shared demo dialog (not a
+  // separate widget-actions badge that opens API-key config directly).
+  var metaHtml = isDemo
+    ? '<span class="w-meta warning" data-bind="wt-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
+    : '<span class="w-meta accent">HOURLY TELEMETRY</span>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📊', '24h Trekking Timeline', '<span class="w-meta accent">HOURLY TELEMETRY</span>', {
+    return window.BaseWidget.header('📊', '24h Trekking Timeline', '', {
       titleId: 'weather-timeline-title',
       i18nKey: 'widget.title.weatherTimeline',
-      actionsHtml: actionsHtml
+      metaHtml: metaHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">24h Trekking Timeline</span><span class="w-meta accent">HOURLY TELEMETRY</span>'
-    + (actionsHtml ? '<span class="widget-actions">' + actionsHtml + '</span>' : '')
-    + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">24h Trekking Timeline</span>' + metaHtml + '</div>';
 }
 
 function _renderMiniPreview(dayData) {
@@ -451,6 +481,9 @@ function mountWeatherTimelineWidget(slotEl, props) {
 
   slotEl.innerHTML = fullHtml;
   _renderHourlyColumns(slotEl, multiDayData[1]);
+  // Forecast canon: the demo badge (header .w-meta.warning) is a button that
+  // opens the shared demo dialog — wire it after the header renders.
+  if (isDemo) _wireDemoBadge(slotEl);
 
   var tabBtns = slotEl.querySelectorAll('.wt-day-tab-btn');
   tabBtns.forEach(function (btn) {

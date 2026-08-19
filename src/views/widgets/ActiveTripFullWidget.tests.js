@@ -217,8 +217,12 @@ async function runTests() {
       'no fabricated trip name — neutral fallback');
     t.assert(html.indexOf('Unavailable') !== -1,
       'weather pillar says Unavailable instead of fake conditions');
-    t.assert(html.indexOf('Weather data unavailable') !== -1,
-      'solar hero explains the missing weather data');
+    // Item 24: the Daylight & Departure Window shows a Strategy badge instead
+    // of a bare "no data" line when live solar data is missing.
+    t.assert(html.indexOf('☀️ Weather data unavailable') === -1,
+      'solar hero no longer reads the bare no-data line');
+    t.assert(html.indexOf('> Strategy</span>') !== -1,
+      'solar hero shows the gold Strategy badge when solar data is missing');
     t.assert(html.indexOf('No gear items yet') !== -1,
       'pack tab explains the empty pack');
     t.assert(html.indexOf('No route waypoints yet') !== -1 || html.indexOf('No saved route applied') !== -1,
@@ -392,6 +396,50 @@ async function runTests() {
     els['#atf-pack-all'].fire('click');
     const cl3 = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(cl3['Tent'] === true && cl3['Puffy Jacket'] === true, 'Pack All persists every item as packed');
+  });
+
+  await tester.group('Route Map & Leg 1 Itinerary card hidden when the Map plugin is disabled (item 23)', (t) => {
+    // Item 23: the static SVG Route Map preview card is map-plugin-owned
+    // surface — with plugin_map off, the card AND the Route & Waypoints tab
+    // disappear (same gate as the ActiveTripView Trip Map card).
+    const sbOn = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountActiveTripFull(slotOn, {});
+    t.assert(slotOn._innerHTML.indexOf('Route Map &amp; Leg 1 Itinerary') !== -1,
+      'map plugin ON: Route Map & Leg 1 Itinerary card rendered');
+    t.assert(slotOn._innerHTML.indexOf('data-atf-tab="route"') !== -1,
+      'map plugin ON: Route & Waypoints tab rendered');
+
+    const sbOff = buildSandbox({ storage: { plugin_map: 'false' } });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
+    t.assert(slotOff._innerHTML.indexOf('Route Map &amp; Leg 1 Itinerary') === -1,
+      'map plugin OFF: Route Map & Leg 1 Itinerary card hidden');
+    t.assert(slotOff._innerHTML.indexOf('data-atf-tab="route"') === -1,
+      'map plugin OFF: Route & Waypoints tab hidden');
+  });
+
+  await tester.group('Daylight & Departure Window shows the Demo badge when the weather key is missing (item 24)', (t) => {
+    // Item 24: with the weather plugin in demo mode (no API key) the solar
+    // hero shows the canonical gold "Demo data" badge (deep-links to the
+    // API-key config) instead of the Strategy badge or a no-data line.
+    const sb = buildSandbox({ storage: {} });
+    sb.sandbox.window.PluginKeyAvailability = {
+      computeStatus: function () { return { available: false, demo: true, keyName: 'openweather' }; },
+    };
+    sb.sandbox.window.globalOpenWeatherApiKeyConfig = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('plugin-demo-badge') !== -1 && html.indexOf('Demo data') !== -1,
+      'demo mode: solar hero shows the gold Demo data badge');
+    t.assert(html.indexOf('globalOpenWeatherApiKeyConfig') !== -1,
+      'demo mode: Demo badge deep-links to the API-key config');
+    t.assert(html.indexOf('> Strategy</span>') === -1,
+      'demo mode: Strategy badge NOT shown (demo badge wins)');
   });
 
   return tester.report();
