@@ -235,6 +235,115 @@ async function runTests() {
       'route surfaces show the real empty state');
   });
 
+  // User request: the widget shows real trip-summary info — pre-deploy it
+  // reads as a countdown + itinerary meta (destination, activity, duration,
+  // distance, packed %); once LIVE it shows elapsed time, next waypoint,
+  // route and hydration summaries.
+  await tester.group('trip status: pre-deploy shows the countdown + itinerary meta (full + compact)', (t) => {
+    const future = new Date(Date.now() + 2 * 86400000 + 6 * 3600000);
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', destination: 'Sierra Loop',
+          activity: 'hike', durationDays: 2, distance: 24,
+          startDate: future.toISOString(),
+        }),
+        'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false }),
+      },
+    });
+    sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+    sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    sb.sandbox.window.lastApiResult = {
+      totalList: [
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Full (inspector) panel — status card sits at the top of the briefing.
+    const fullSlot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(fullSlot, {});
+    const fullHtml = fullSlot._innerHTML;
+    t.assert(fullHtml.indexOf('Trip Status') !== -1,
+      'full: Trip Status card renders');
+    t.assert(fullHtml.indexOf('⏳ 2d') !== -1,
+      'full: countdown to start renders (found ' + (fullHtml.match(/⏳[^<]*/) || ['none'])[0] + ')');
+    t.assert(fullHtml.indexOf('Until departure') !== -1 && fullHtml.indexOf('🏁 Sierra Loop') !== -1,
+      'full: countdown sub reads Until departure + destination');
+    t.assert(fullHtml.indexOf('🥾 Hike') !== -1 && fullHtml.indexOf('⏱ 2d') !== -1
+      && fullHtml.indexOf('📍 24.0 km') !== -1 && fullHtml.indexOf('🎒 50% packed') !== -1,
+      'full: itinerary chips carry activity / duration / distance / packed %');
+
+    // Compact (Focus-card) — one glanceable strip under the head.
+    const compactSlot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true });
+    const compactHtml = compactSlot._innerHTML;
+    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && compactHtml.indexOf('⏳ 2d') !== -1,
+      'compact: status strip shows the countdown');
+    t.assert(compactHtml.indexOf('🏁 Sierra Loop') !== -1,
+      'compact: status strip shows the destination');
+  });
+
+  await tester.group('trip status: active shows elapsed time, next waypoint, route + hydration summaries', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        // Deployed ~3h 12m ago → elapsed hero reads "3h 12m".
+        'mission_deployed_at': String(Date.now() - (3 * 3600 + 12 * 60) * 1000),
+      },
+    });
+    sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+    sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    // Shared hydration math bridge (the real one is set by the
+    // HydrationTrackerFull widget; here a stub stands in for it).
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return { duration: 4, activity: 'hike' }; },
+      calculate: function () {
+        return { totalWater: 3.4, perPersonWaterRate: 0.42, totalCalories: 1850, electrolytes: 4, foodKg: 0.8 };
+      },
+    };
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{
+          id: 'r1', distance: 24,
+          waypoints: [
+            { name: 'Trailhead', distance: 0, elevation: 2000 },
+            { name: 'Waterfall', distance: 6, elevation: 2400 },
+            { name: 'Camp', distance: 12, elevation: 2100 },
+          ],
+        }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    const fullSlot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
+    const fullHtml = fullSlot._innerHTML;
+    t.assert(fullHtml.indexOf('⏱ 3h') !== -1,
+      'active: elapsed time hero renders (found ' + (fullHtml.match(/⏱[^<]*/) || ['none'])[0] + ')');
+    t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') !== -1,
+      'active: sub reads On trail + the next waypoint name');
+    t.assert(fullHtml.indexOf('📍 24.0 km · 3 stops') !== -1,
+      'active: route chip carries distance + waypoint count');
+    t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1
+      && fullHtml.indexOf('🧂 4 tabs') !== -1,
+      'active: hydration chips carry water / kcal / electrolyte tabs');
+
+    // Compact Focus-card also gets the live strip.
+    const compactSlot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
+    const compactHtml = compactSlot._innerHTML;
+    t.assert(compactHtml.indexOf('atf-status--compact') !== -1 && compactHtml.indexOf('⏱ 3h') !== -1,
+      'active compact: status strip shows the elapsed time');
+    t.assert(compactHtml.indexOf('Next: Waterfall') !== -1,
+      'active compact: status strip shows the next waypoint');
+  });
+
   await tester.group('compact launch CTA routes through globalDeployMission (pre-deploy)', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -255,6 +364,65 @@ async function runTests() {
     launchBtn.fire();
     t.assert(sb.deployCalls.count === 1 && sb.panelCalls.length === 0,
       'pre-deploy launch tap calls globalDeployMission (no panel routing)');
+  });
+
+  // User request: the START TRIP launch CTA mirrors the AT canvas deploy
+  // button — GREEN (emerald) when there are no warnings, AMBER review tint
+  // while BOTH pre-flight confirms are outstanding. Applied to both the
+  // compact Focus-card and the full inspector panel.
+  await tester.group('launch CTA mirrors the deploy button: amber review while both confirms outstanding, green when ready', (t) => {
+    // Both confirms outstanding → review (amber class + ⚠️ icon).
+    let sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    t.assert(slot._innerHTML.indexOf('atf-launch-btn--review') !== -1,
+      'compact: both confirms outstanding → launch CTA carries the review class');
+    t.assert(slot._innerHTML.indexOf('⚠️ START TRIP') !== -1 && slot._innerHTML.indexOf('🚀 START TRIP') === -1,
+      'compact: review state swaps the icon to ⚠️');
+    slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    t.assert(slot._innerHTML.indexOf('atf-launch-btn--review') !== -1,
+      'full: both confirms outstanding → launch CTA carries the review class');
+    // Scoped to the launch button: the head title also carries 🚀, so assert
+    // the footer's CTA icon is ⚠️ (and the CTA label is START TRIP).
+    const fullFooter = slot._innerHTML.slice(slot._innerHTML.indexOf('atf-launch-btn'));
+    t.assert(fullFooter.indexOf('⚠️') !== -1 && fullFooter.indexOf('🚀') === -1,
+      'full: review state swaps the CTA icon to ⚠️');
+
+    // Weather confirmed (or gear confirmed) → ready: no review class, green
+    // base, 🚀 icon (matches the AT deploy button's ready/emerald state).
+    sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    t.assert(slot._innerHTML.indexOf('atf-launch-btn--review') === -1,
+      'compact: one confirm done → no review class (ready-green)');
+    t.assert(slot._innerHTML.indexOf('🚀 START TRIP') !== -1 && slot._innerHTML.indexOf('⚠️') === -1,
+      'compact: ready state keeps the green 🚀 START TRIP');
+
+    // Both confirmed → also ready (no review).
+    sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
+    t.assert(slot._innerHTML.indexOf('atf-launch-btn--review') === -1,
+      'compact: both confirmed → no review class');
   });
 
   // User request: once the trip is LIVE the trail-step CTA becomes
@@ -493,6 +661,93 @@ async function runTests() {
       'demo mode: Demo badge deep-links to the API-key config');
     t.assert(html.indexOf('> Strategy</span>') === -1,
       'demo mode: Strategy badge NOT shown (demo badge wins)');
+  });
+
+  // User request: the footer Emergency SOS button shows the profile's
+  // emergency contact (same td_user_profile source as atHydrateHeroSos) —
+  // or a warning + setup shortcut when unset. The shortcut opens the
+  // Emergency Contact setup right panel (ProfilePanel mounted with
+  // section:'emergency', which auto-opens the name/phone subpanel).
+  await tester.group('Emergency SOS button shows the contact / warning and shortcuts to setup', (t) => {
+    function makeSosButton() {
+      return {
+        _handler: null,
+        addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+        fire() { if (this._handler) this._handler(); },
+      };
+    }
+    function mountWithSos(sb, slot) {
+      slot._els['#atf-sos-btn'] = makeSosButton();
+      sb.sandbox.window.mountActiveTripFull(slot, {});
+      return slot._els['#atf-sos-btn'];
+    }
+
+    // Contact set → dialog shows name + phone with a sanitized tel: call
+    // link; Edit contact routes to the profile panel section:'emergency'.
+    const dialogs = [];
+    const mounts = [];
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }),
+        'td_user_profile': JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+      },
+    });
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogs.push(opts); };
+    sb.sandbox.window.globalRightInspector = {
+      mountPanel: function (id, props) { mounts.push({ id: id, props: props }); return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const sosBtn = mountWithSos(sb, slot);
+    t.assert(typeof sosBtn._handler === 'function', 'SOS button is wired on mount');
+    sosBtn.fire();
+    t.assert(dialogs.length === 1, 'SOS click opens the shared confirm dialog when a contact is set');
+    const d = dialogs[0];
+    t.assert(d.title.indexOf('Emergency SOS') !== -1, 'dialog title mentions Emergency SOS');
+    t.assert(d.messageHtml.indexOf('Maria') !== -1 && d.messageHtml.indexOf('+34 600 123 456') !== -1,
+      'dialog shows the contact name + phone');
+    t.assert(d.messageHtml.indexOf('href="tel:+34600123456"') !== -1,
+      'phone renders as a sanitized tel: call link');
+    t.assert(typeof d.onConfirm === 'function', 'dialog carries the edit/setup onConfirm');
+    d.onConfirm();
+    t.assert(mounts.length === 1 && mounts[0].id === 'profile'
+      && mounts[0].props && mounts[0].props.section === 'emergency',
+      'Edit contact routes to the profile panel with section:emergency');
+
+    // No contact → warning dialog + Set up now shortcut to the same panel.
+    const dialogs2 = [];
+    const mounts2 = [];
+    const sb2 = buildSandbox({ storage: {} });
+    sb2.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogs2.push(opts); };
+    sb2.sandbox.window.globalRightInspector = {
+      mountPanel: function (id, props) { mounts2.push({ id: id, props: props }); return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    const sosBtn2 = mountWithSos(sb2, slot2);
+    sosBtn2.fire();
+    t.assert(dialogs2.length === 1, 'unset contact opens a dialog too');
+    const d2 = dialogs2[0];
+    t.assert(d2.type === 'warning' && d2.title.indexOf('No emergency contact') !== -1,
+      'unset contact shows the warning dialog');
+    t.assert(d2.confirmLabel.indexOf('Set up now') !== -1, 'warning offers the Set up now shortcut');
+    d2.onConfirm();
+    t.assert(mounts2.length === 1 && mounts2[0].id === 'profile'
+      && mounts2[0].props && mounts2[0].props.section === 'emergency',
+      'Set up now routes to the profile panel with section:emergency');
+
+    // No dialog helper → graceful toast fallback (contact still shown).
+    const toasts = [];
+    const sb3 = buildSandbox({
+      storage: { 'td_user_profile': JSON.stringify({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '911' }) },
+    });
+    sb3.sandbox.window.globalShowToast = function (msg, type) { toasts.push({ msg: msg, type: type }); };
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    const sosBtn3 = mountWithSos(sb3, slot3);
+    sosBtn3.fire();
+    t.assert(toasts.length === 1 && toasts[0].msg.indexOf('Maria') !== -1 && toasts[0].msg.indexOf('911') !== -1,
+      'no dialog helper → toast fallback still shows the contact');
   });
 
   return tester.report();

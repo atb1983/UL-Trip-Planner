@@ -25,6 +25,10 @@
 // invalidates confirmation) so the sidebar's Pack All / Unpack All buttons
 // mutate the SAME pack state the Gear Pack widget reads.
 import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } from '/js/widgets/GearPackCore.mjs';
+// Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
+// Summary modal renders) — the weight card's Summary button opens its own
+// modal with this shared markup so both surfaces never drift.
+import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
 
   'use strict';
 
@@ -166,8 +170,18 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // The currently ghost-packed NOT-IN-CLOSET items (name + weight + category)
+  // — captured by _ghostWarnHtml and listed in the View-all summary modal so
+  // the banner stays one clean line (user request).
+  var _gwGhostDetails = [];
+  var _gwGhostOv = null; // live ghost-summary modal ref (teleported to <body>)
+  var _gwSummaryOv = null; // live packed-items summary modal ref (teleported to <body>)
+
   // Warning banner for ghost-packed items (packed but not in the closet yet).
   // Returns '' when nothing is ghost-packed so the card renders unchanged.
+  // Purple = the app's NOT-IN-CLOSET identity color (user request); the
+  // inline name list moved behind the View-all button so the banner reads
+  // "N packed items not in your gear closet yet. [View all]".
   function _ghostWarnHtml(items, packed) {
     var ghostMap = _getGhostPacked();
     var ghosts = [];
@@ -189,16 +203,123 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       if (real[gk]) continue;
       ghosts.push(gk);
     }
+    _gwGhostDetails = [];
     if (!ghosts.length) return '';
-    var names = ghosts.slice(0, 3).map(function (n) { return '<strong>' + _esc(n) + '</strong>'; }).join(', ');
-    var more = ghosts.length > 3 ? ' +' + (ghosts.length - 3) + ' more' : '';
-    return '<div class="gw-ghost-warn" role="status">' +
+    for (var gi = 0; gi < ghosts.length; gi++) {
+      var gmeta = ghostMap[ghosts[gi]] || {};
+      var gItem = null;
+      for (var fi = 0; fi < items.length; fi++) {
+        var fit = items[fi];
+        if (fit && (fit.name || fit.item || '') === ghosts[gi]) { gItem = fit; break; }
+      }
+      _gwGhostDetails.push({
+        name: ghosts[gi],
+        wt: gItem && gItem.weight != null ? Number(gItem.weight) : (Number(gmeta.wt) || 0),
+        cat: (gItem && gItem.category) || gmeta.cat || ''
+      });
+    }
+    return '<div class="gw-ghost-warn">' +
       '<span class="gw-ghost-ico" aria-hidden="true">&#9888;&#65039;</span>' +
-      '<span class="gw-ghost-txt">' +
-        '<strong>' + ghosts.length + ' packed item' + (ghosts.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong> ' +
-        names + more + ' — packed for speed; add ' + (ghosts.length > 1 ? 'them' : 'it') + ' to your closet when you get a chance.' +
-      '</span>' +
+      '<span class="gw-ghost-txt" role="status"><strong>' + ghosts.length + ' packed item' + (ghosts.length > 1 ? 's' : '') + ' not in your gear closet yet.</strong></span>' +
+      '<button type="button" class="gw-ghost-view" data-gw-ghost-view>View all</button>' +
     '</div>';
+  }
+
+  // View-all summary modal (user request): every ghost-packed NOT-IN-CLOSET
+  // item with its weight + category. Teleported to <body> because the AT card's
+  // backdrop-filter is a containing block (same pattern as the Gear Pack's
+  // overlays); closed via ✕, backdrop click, or Escape, and removed on unmount.
+  function _openGhostSummary() {
+    _closeGhostSummary();
+    if (!_gwGhostDetails.length) return;
+    try {
+      if (typeof document === 'undefined' || !document.createElement || !document.body) return;
+      var rows = _gwGhostDetails.map(function (g) {
+        return '<li class="gw-ghost-item">' +
+          '<span class="gw-ghost-item-name">' + _esc(g.name) + '</span>' +
+          (g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
+          '<span class="gw-ghost-item-wt">' + (g.wt ? _fmtWt(g.wt) : '--') + '</span>' +
+        '</li>';
+      }).join('');
+      var ov = document.createElement('div');
+      ov.className = 'gw-ghost-overlay';
+      ov.setAttribute('data-gw-ghost-overlay', '');
+      ov.innerHTML =
+        '<div class="gw-ghost-modal" role="dialog" aria-modal="true" aria-labelledby="gw-ghost-title">' +
+          '<div class="gw-ghost-head"><strong id="gw-ghost-title">Not in your gear closet</strong>' +
+            '<button type="button" class="gw-ghost-close" data-gw-ghost-close aria-label="Close">&#10005;</button></div>' +
+          '<p class="gw-ghost-sub">These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.</p>' +
+          '<ul class="gw-ghost-list">' + rows + '</ul>' +
+        '</div>';
+      document.body.appendChild(ov);
+      _gwGhostOv = ov;
+      ov.addEventListener('click', function (e) {
+        if (!e) return;
+        var t = e.target;
+        if (t === ov || (t && t.closest && t.closest('[data-gw-ghost-close]'))) _closeGhostSummary();
+      });
+      ov.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') _closeGhostSummary();
+      });
+      var closeBtn = ov.querySelector('[data-gw-ghost-close]');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    } catch (_) { /* modal is best-effort — the banner itself never blocks */ }
+  }
+
+  function _closeGhostSummary() {
+    if (_gwGhostOv && _gwGhostOv.parentNode) {
+      try { _gwGhostOv.parentNode.removeChild(_gwGhostOv); } catch (_) {}
+    }
+    _gwGhostOv = null;
+  }
+
+  // 🎒 Packed Items Summary (user: "summary button doesn't work") — the old
+  // handler fell through a chain of globals that exist nowhere, so the click
+  // did nothing. Now it opens a viewport modal built from the SHARED
+  // _buildPackSummaryHtml (the same markup the Gear Pack's own summary
+  // shows), teleported to <body> like the ghost modal. Closed via ✕,
+  // backdrop click, or Escape.
+  function _openPackSummary(items, packed) {
+    _closePackSummary();
+    try {
+      if (typeof document === 'undefined' || !document.createElement || !document.body) return;
+      // The shared builder keys rows by _name (the pack's checklist shape) —
+      // the weight card's items use name/item, so stamp the key first.
+      var stamped = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it) continue;
+        stamped.push(it._name ? it : Object.assign({}, it, { _name: it.name || it.item || '' }));
+      }
+      var ov = document.createElement('div');
+      ov.className = 'gw-summary-overlay';
+      ov.setAttribute('data-gw-summary-overlay', '');
+      ov.innerHTML =
+        '<div class="gw-summary-modal" role="dialog" aria-modal="true" aria-labelledby="gw-summary-title">' +
+          '<div class="gw-summary-head"><strong id="gw-summary-title">&#127754; Packed Items Summary</strong>' +
+            '<button type="button" class="gw-summary-close" data-gw-summary-close aria-label="Close">&#10005;</button></div>' +
+          _buildPackSummaryHtml(stamped, packed) +
+        '</div>';
+      document.body.appendChild(ov);
+      _gwSummaryOv = ov;
+      ov.addEventListener('click', function (e) {
+        if (!e) return;
+        var t = e.target;
+        if (t === ov || (t && t.closest && t.closest('[data-gw-summary-close]'))) _closePackSummary();
+      });
+      ov.addEventListener('keydown', function (e) {
+        if (e && e.key === 'Escape') _closePackSummary();
+      });
+      var closeBtn = ov.querySelector('[data-gw-summary-close]');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    } catch (_) { /* summary is best-effort — the card itself never blocks */ }
+  }
+
+  function _closePackSummary() {
+    if (_gwSummaryOv && _gwSummaryOv.parentNode) {
+      try { _gwSummaryOv.parentNode.removeChild(_gwSummaryOv); } catch (_) {}
+    }
+    _gwSummaryOv = null;
   }
 
   function mountGearWeightWidget(slotEl, props) {
@@ -262,17 +383,12 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
     var celebrate = (_prevUnder === false && nowUnder && !emptyPack);
     _prevUnder = nowUnder;
 
-    // Head status badge (mockup sw-head right side): DIALED UL cyan when
-    // under, OVER UL amber when heavy, PACK EMPTY muted when nothing packed.
-    var statusTxt = emptyPack ? 'PACK EMPTY' : (over ? 'OVER UL' : 'DIALED UL');
-    var statusCls = emptyPack ? ' empty' : (over ? ' over' : ' dialed');
-
-    // BPW hero display (mockup bpw-hero-display): dialed flag + big number +
-    // target note. The flag + green note only show for a genuinely dialed
-    // pack; over / empty states carry their own amber treatments.
-    var flagHtml = (!emptyPack && !over)
-      ? '<span class="gw-bpw-flag">&#9889; SUB-4.5KG</span>'
-      : '';
+    // BPW hero display (mockup bpw-hero-display): big number + ONE
+    // target-delta note. The head status badge, the dialed flag and the
+    // dialed tip were removed as duplication — the note below is the single
+    // statement of the 4.5 kg UL state (user audit: the companion repeated
+    // the dialed/under-target message many times). The empty state is
+    // carried by the progress row + tip instead.
     var noteHtml;
     if (emptyPack) {
       noteHtml = '';
@@ -297,7 +413,6 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
-        '<span class="gw-status' + statusCls + '">' + statusTxt + '</span>' +
       '</div>' +
 
       // Ghost-packed warning (user request): items packed directly from a
@@ -306,7 +421,6 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
 
       // Base Pack Weight hero display (mockup bpw-hero-display).
       '<div class="gw-bpw-hero' + (celebrate ? ' celebrate' : '') + '">' +
-        flagHtml +
         '<div class="gw-bpw-num-group">' +
           '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
@@ -364,12 +478,16 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
         }
       }
       if (heaviest && heaviest.wt >= 400) {
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over UL target (+ ' + _fmtKg(delta) + ').</strong> Heaviest carry: <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
+        // The over/under state + delta live in the hero note — the tip is
+        // pure advice, no restating the target (dedup audit).
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Heaviest carry:</strong> <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
       } else {
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over UL target (+ ' + _fmtKg(delta) + ').</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over the UL target:</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
       }
     } else {
-      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--accent,#06b6d4);">UL Dialed (' + _fmtKg(carryWt) + ' BPW):</strong> ' + _fmtKg(Math.abs(delta)) + ' under the 4.5 kg threshold. High mobility secured.</span></div>';
+      // Dialed: the hero note already states the delta — no tip needed
+      // (removed the repeating "UL Dialed … under the 4.5 kg threshold").
+      tipHtml = '';
     }
     html += tipHtml;
 
@@ -384,16 +502,10 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
     try {
       var summaryBtn = slotEl.querySelector('[data-gw-summary]');
       if (summaryBtn && summaryBtn.addEventListener) {
-        summaryBtn.addEventListener('click', function () {
-          if (typeof window.globalOpenPackSummaryModal === 'function') {
-            window.globalOpenPackSummaryModal();
-          } else if (typeof window.globalShowPackSummary === 'function') {
-            window.globalShowPackSummary();
-          } else {
-            var ev = new CustomEvent('td:pack-summary');
-            window.dispatchEvent(ev);
-          }
-        });
+        // Fix (user: "summary button doesn't work"): the old chain called
+        // globals that don't exist anywhere — open the shared summary modal
+        // directly (the pack's canonical _buildPackSummaryHtml).
+        summaryBtn.addEventListener('click', function () { _openPackSummary(items, packed); });
       }
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
@@ -432,6 +544,13 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
           _refreshSideAndPack();
         });
       }
+      // Ghost warning View-all → NOT-IN-CLOSET summary modal (user request):
+      // the banner keeps one clean line; the button lists every packed item
+      // that only exists as a ghost.
+      var ghostViewBtn = slotEl.querySelector('[data-gw-ghost-view]');
+      if (ghostViewBtn && ghostViewBtn.addEventListener) {
+        ghostViewBtn.addEventListener('click', function () { _openGhostSummary(); });
+      }
     } catch (_) {}
 
     if (celebrate && window.globalShowToast) {
@@ -464,6 +583,10 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
   }
 
   function unmountGearWeightWidget(slotEl) {
+    // The View-all + Packed Items modals are teleported to <body> — detach
+    // them explicitly so no orphaned overlay survives the card wipe.
+    _closeGhostSummary();
+    _closePackSummary();
     if (slotEl) slotEl.innerHTML = '';
   }
 
@@ -484,18 +607,10 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; } ' +
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(6,182,212,0.65)); } ' +
-      // Head status badge (mockup sw-head right side): mono badge that flips
-      // DIALED UL (cyan) / OVER UL (amber) / PACK EMPTY (muted) with state.
-      '.gw-status { font-family:ui-monospace,monospace; font-weight:800; font-size:10px; letter-spacing:0.5px; padding:3px 9px; border-radius:6px; transition:all 0.25s ease; } ' +
-      '.gw-status.dialed { color:#34d399; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.4); box-shadow:0 0 10px rgba(16,185,129,0.2); } ' +
-      '.gw-status.over { color:#fbbf24; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.4); box-shadow:0 0 10px rgba(245,158,11,0.2); } ' +
-      '.gw-status.empty { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); } ' +
-      '.gw-card:hover .gw-status { transform:scale(1.05); } ' +
       // BPW hero display (mockup bpw-hero-display).
       '.gw-bpw-hero { position:relative; display:flex; align-items:center; gap:14px; padding:14px 16px; margin-top:4px; background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(16,185,129,0.07)); border:1px solid rgba(6,182,212,0.25); border-radius:14px; transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
       '.gw-bpw-hero:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.5); box-shadow:0 0 22px rgba(6,182,212,0.22); } ' +
       '.gw-bpw-hero.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
-      '.gw-bpw-flag { position:absolute; top:8px; right:10px; font-size:8.5px; font-weight:850; font-family:ui-monospace,monospace; letter-spacing:0.4px; padding:2px 7px; border-radius:4px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.4); color:#34d399; } ' +
       '.gw-bpw-num-group { display:flex; flex-direction:column; min-width:0; flex:1; } ' +
       '.gw-bpw-label { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-bpw-value { display:flex; align-items:baseline; gap:4px; margin-top:2px; } ' +
@@ -504,7 +619,6 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
       '.gw-note-under { color:#34d399; font-weight:700; } ' +
       '.gw-note-over { color:#fbbf24; font-weight:700; } ' +
-      '.gw-note-warn { color:#fbbf24; font-weight:700; } ' +
       // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
       '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +
@@ -522,7 +636,10 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-wbar-fill.consumable { background:linear-gradient(90deg,#f59e0b,#d97706); } ' +
       '.gw-wbar:hover .gw-wbar-fill { filter:brightness(1.25); } ' +
       // Pack progress card + Actions + Confirm CTA (unified card).
-      '.gw-progress-card { margin-top:14px; background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.2s ease,box-shadow 0.2s ease; box-shadow:0 6px 20px rgba(0,0,0,0.3); } ' +
+      // Lighter surface (user: "gw-progress-card is too dark") — the old
+      // black 0.38 overlay sank into the card; a soft light gradient reads
+      // as a raised sub-card like the hero/tip surfaces.
+      '.gw-progress-card { margin-top:14px; background:linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.03)); border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.2s ease,box-shadow 0.2s ease; box-shadow:0 6px 20px rgba(0,0,0,0.3); } ' +
       '.gw-progress-card:hover { border-color:rgba(6,182,212,0.3); box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 16px rgba(6,182,212,0.1); } ' +
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
       '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Outfit,sans-serif); } ' +
@@ -544,12 +661,59 @@ import { _getGhostPacked, _readConfirmState, _persistConfirm, _writeChecklist } 
       '.gw-tip:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.45); box-shadow:0 4px 16px rgba(6,182,212,0.18); } ' +
       '.gw-tip.gw-tip-warn { background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.05)); border:1px solid rgba(245,158,11,0.45); box-shadow:0 0 14px rgba(245,158,11,0.15); } ' +
       '.gw-tip.gw-tip-warn:hover { border-color:rgba(245,158,11,0.7); box-shadow:0 4px 18px rgba(245,158,11,0.25); } ' +
-      '.gw-ghost-warn { margin-top:10px; padding:9px 12px; border-radius:10px; background:rgba(245,158,11,0.09); border:1px solid rgba(245,158,11,0.32); font-size:10.5px; line-height:1.5; display:flex; gap:9px; align-items:flex-start; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
-      '.gw-ghost-warn:hover { background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.55); } ' +
+      // Ghost warning — purple = the app's NOT-IN-CLOSET identity color
+      // (same palette as the pack's gp-item-missing rows / badges), with the
+      // View-all button keeping the banner to one clean line.
+      '.gw-ghost-warn { margin-top:10px; padding:9px 12px; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.35); font-size:10.5px; line-height:1.5; display:flex; gap:9px; align-items:center; color:var(--text-secondary,#94a3b8); transition:background 0.2s ease,border-color 0.2s ease; } ' +
+      '.gw-ghost-warn:hover { background:rgba(168,85,247,0.14); border-color:rgba(168,85,247,0.6); } ' +
       '.gw-ghost-ico { font-size:13px; flex-shrink:0; line-height:1.3; } ' +
-      '.gw-ghost-txt strong { color:var(--warning,#f59e0b); font-weight:800; } ' +
+      '.gw-ghost-txt { flex:1; min-width:0; } ' +
+      '.gw-ghost-txt strong { color:#c084fc; font-weight:800; } ' +
+      // width:auto + margin:0 + flex-shrink:0 neutralize the legacy unscoped
+      // `button { width:100%; margin-top:25px; padding:20px; font-size:20px }`
+      // from _forms.css (same reset as .gw-pack-btn / .gw-confirm-btn).
+      '.gw-ghost-view { flex-shrink:0; font-family:inherit; font-size:9.5px; font-weight:800; letter-spacing:0.4px; padding:5px 10px; border-radius:99px; border:1px solid rgba(168,85,247,0.45); background:rgba(168,85,247,0.14); color:#d8b4fe; cursor:pointer; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.gw-ghost-view:hover { background:rgba(168,85,247,0.24); border-color:rgba(168,85,247,0.75); color:#e9d5ff; } ' +
+      '.gw-ghost-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
+      '.gw-ghost-modal { width:min(380px,100%); max-height:78vh; overflow-y:auto; background:#0f1629; border:1px solid rgba(168,85,247,0.4); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
+      '.gw-ghost-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
+      '.gw-ghost-head strong { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e9d5ff; text-transform:uppercase; } ' +
+      '.gw-ghost-close { margin:0; padding:0; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-family:inherit; line-height:1; } ' +
+      '.gw-ghost-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
+      '.gw-ghost-sub { margin:0 0 10px; font-size:10px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
+      '.gw-ghost-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; } ' +
+      '.gw-ghost-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; background:rgba(168,85,247,0.07); border:1px solid rgba(168,85,247,0.22); } ' +
+      '.gw-ghost-item-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:750; color:var(--text-primary,#f8fafc); } ' +
+      '.gw-ghost-item-cat { flex-shrink:0; font-size:8.5px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase; color:#c084fc; } ' +
+      '.gw-ghost-item-wt { flex-shrink:0; font-family:Outfit,monospace; font-size:11px; font-weight:800; color:var(--text-secondary,#94a3b8); } ' +
+      // Packed Items Summary modal (the weight card's 🎒 Summary button).
+      // Content comes from the SHARED _buildPackSummaryHtml (gp-sm-* classes)
+      // — the scoped styles below keep it rendering standalone, matching the
+      // Gear Pack's summary values.
+      '.gw-summary-overlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:20px; background:rgba(7,10,19,0.6); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } ' +
+      '.gw-summary-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(96,165,250,0.35); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
+      '.gw-summary-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; } ' +
+      '.gw-summary-head strong { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; letter-spacing:0.5px; color:#e0f2fe; text-transform:uppercase; } ' +
+      '.gw-summary-close { margin:0; padding:0; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#9aa7bd; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-family:inherit; line-height:1; } ' +
+      '.gw-summary-close:hover { background:rgba(231,76,60,0.2); border-color:rgba(231,76,60,0.4); color:#ff7675; } ' +
+      '.gw-summary-modal .gp-sm-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:14px; } ' +
+      '.gw-summary-modal .gp-sm-metric { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:8px 6px; text-align:center; } ' +
+      '.gw-summary-modal .gp-sm-metric .lbl { display:block; font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary,#64748b); } ' +
+      '.gw-summary-modal .gp-sm-metric .val { display:block; font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); margin-top:2px; font-family:Outfit,sans-serif; } ' +
+      '.gw-summary-modal .gp-sm-cat { margin-bottom:12px; } ' +
+      '.gw-summary-modal .gp-sm-cat-head { display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); margin-bottom:6px; } ' +
+      '.gw-summary-modal .gp-sm-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:6px; } ' +
+      '.gw-summary-modal .gp-sm-row .nm { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; font-weight:600; color:var(--text-primary,#f8fafc); } ' +
+      '.gw-summary-modal .gp-sm-row .nm .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gw-summary-modal .gp-sm-row .right { display:flex; align-items:center; gap:8px; flex:0 0 auto; } ' +
+      '.gw-summary-modal .gp-sm-row .wt { font-size:11px; font-weight:700; font-family:Outfit,sans-serif; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
+      '.gw-summary-modal .gp-sm-role { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; padding:2px 5px; border-radius:4px; } ' +
+      '.gw-summary-modal .gp-sm-role.role-worn { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.35); } ' +
+      '.gw-summary-modal .gp-sm-role.role-packed { background:rgba(96,165,250,0.12); color:#93c5fd; border:1px solid rgba(96,165,250,0.35); } ' +
+      '.gw-summary-modal .gp-sm-role.role-consumable { background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); } ' +
+      '.gw-summary-modal .gp-sm-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '@keyframes scaleCelebrate { 0% { transform:scale(1); } 30% { transform:scale(1.03); } 60% { transform:scale(0.98); } 100% { transform:scale(1); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-bpw-flag,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-status,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-card::after,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip,.gw-ghost-warn{transition:none!important}.gw-card::after{transform:none}.gw-bpw-hero.celebrate{animation:none!important}} ';
 
     document.head.appendChild(style);
   }

@@ -4,8 +4,8 @@
     display: flex;
     gap: 5px;
     flex-wrap: wrap;
-    margin-top: 6px;
-    margin-bottom: 2px;
+    margin-top: 4px;
+    margin-bottom: 1px;
   }
 
   .pref-dep-chip {
@@ -4058,11 +4058,11 @@
           position: relative;
           background: linear-gradient(135deg, rgba(6, 182, 212, 0.04) 0%, rgba(15, 23, 42, 0.6) 100%);
           border: 1px solid rgba(6, 182, 212, 0.18);
-          padding: 16px;
+          padding: 12px;
           border-radius: 14px;
           display: flex;
           flex-direction: column;
-          gap: 8px;
+          gap: 6px;
           box-shadow: 0 4px 20px rgba(0,0,0,0.28);
           backdrop-filter: blur(10px);
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -4099,12 +4099,12 @@
           transform: translateY(0);
         }
         .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }
-        .pref-tile-icon { font-size: 20px; padding: 6px 8px; background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 8px; flex-shrink: 0; line-height: 1; box-shadow: 0 2px 8px rgba(6, 182, 212, 0.15); }
-        .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .pref-tile-icon { font-size: 17px; padding: 4px 7px; background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 8px; flex-shrink: 0; line-height: 1; box-shadow: 0 2px 8px rgba(6, 182, 212, 0.15); }
+        .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .pref-tile-name { font-family: 'Sora', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
-        .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
+        .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.35; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
         .pref-demo-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #fcd34d; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); border-radius: 999px; padding: 2px 6px; white-space: nowrap; }
         /* Bottom action row (status text + Configure) — pinned to the tile
@@ -4115,7 +4115,7 @@
           flex-wrap: wrap;
           gap: 8px;
           margin-top: auto;
-          min-height: 26px;
+          min-height: 22px;
         }
         .pref-tile-actions .pref-tile-footer { margin-top: 0; }
         /* iOS-style chevron nav rows: the whole tile opens its right-panel
@@ -4618,7 +4618,7 @@
           .pref-card-grid { grid-template-columns: 1fr; }
           .pref-plugin-category > .pref-card-grid {
             grid-template-columns: 1fr;
-            grid-auto-rows: minmax(228px, auto);
+            grid-auto-rows: minmax(132px, auto);
           }
           .pref-card-grid--2col {
             grid-template-columns: 1fr;
@@ -4745,8 +4745,11 @@
            tight 4px column gutter so the condensed drawer stays
            scannable; wrapped rows get an 8px gap so stacked chips don't
            collide. */
-        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 8px; padding: 0; }
-        .pref-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
+        /* Compact pass (user request): 8px → 4px row gap so the stacked
+           chips read as one tight block — chip min-height stays 44px for
+           the touch-target contract. */
+        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding: 0; }
+        .pref-chip { margin: 0; display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
         .pref-chip:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: #67e8f9; transform: translateY(-1px); }
         .pref-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-chip-icon { flex-shrink: 0; font-size: 13px; line-height: 1; }
@@ -5122,7 +5125,9 @@
           text-overflow: ellipsis;
         }
         .pref-condensed-jumphint {
-          margin: 12px 0 2px;
+          /* Compact pass (user request): 12px → 8px top margin trims the
+             dead space above the quick-jump card. */
+          margin: 8px 0 2px;
           color: var(--text-tertiary, #64748b);
           font-size: 10px;
           font-weight: 800;
@@ -5130,13 +5135,15 @@
           text-transform: uppercase;
         }
         .pref-condensed-nav-card {
-          padding: 10px;
+          /* Compact pass (user request): 10px → 6px padding trims the card
+             shell without touching the 44px chip touch targets inside. */
+          padding: 6px;
           border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
           border-radius: var(--radius, 14px);
           background: rgba(15,23,42,0.4);
           backdrop-filter: blur(8px);
         }
-        .pref-condensed .pref-quick-jump-track { row-gap: 8px; }
+        .pref-condensed .pref-quick-jump-track { row-gap: 4px; }
         .pref-condensed-expand {
           width: 100%;
           margin: 6px 0 0;
@@ -5276,13 +5283,13 @@
            three-column categories beside them. */
         .pref-plugin-category > .pref-card-grid {
           grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-          grid-auto-rows: minmax(228px, auto);
+          grid-auto-rows: minmax(132px, auto);
           align-items: stretch;
         }
         .pref-plugin-category > .pref-card-grid > .pref-tile {
           width: 100%;
           height: auto;
-          min-height: 228px;
+          min-height: 132px;
           box-sizing: border-box;
         }
 
@@ -5446,7 +5453,7 @@
         /* ── Button hover utilities (Phase 157) ─────────────────────────── */
         .pref-btn--warning {
           background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3);
-          color: #f59e0b; padding: 3px 8px; border-radius: var(--radius-sm, 8px);
+          color: #f59e0b; padding: 2px 8px; border-radius: var(--radius-sm, 8px);
           cursor: pointer; font-size: 10px; font-weight: 700;
           transition: background 0.2s;
         }
@@ -6041,7 +6048,7 @@
         .pref-root [hidden] { display: none !important; }
         .pref-nowrap { white-space: nowrap; }
         .pref-plugin-key-status {
-          margin-top: 6px;
+          margin-top: 4px;
           font-size: 10px;
           font-weight: 700;
         }

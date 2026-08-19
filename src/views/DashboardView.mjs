@@ -400,14 +400,15 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-journal" data-widget="Journal" class="grid-span-2" data-widget-cat="trips" data-widget-tint="cyan"></div>
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-pack-weight" data-widget="PackWeightSummary" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <!-- TODO-item: Gear Pack on the dashboard — the weather-driven pack
-           widget that previously only existed on the Active Trip. Slot +
-           surface declared in fixtures/plugin-surfaces.json5 (gearManager). -->
-      <div id="slot-gearpack" data-widget="GearPack" class="grid-span-2" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
+           ONLY — neither is declared on the dashboard grid (the AT mounts
+           them in slot-gearpack-at / at-insp-pack-weight with trip
+           context). -->
       <div id="slot-elevation" data-widget="ElevationProfile" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
-      <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
+      <!-- User request: Trip Insights & Warnings is an Active-Trip widget
+           ONLY — no dashboard slot (the AT mounts it in slot-insights-at
+           with its trip context). -->
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
@@ -434,7 +435,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history', 'slot-journal',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-elevation', 'slot-hydration',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-support', 'slot-sponsor',
@@ -462,7 +463,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-near-events': 'celestial',
   'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearManager',
-  'slot-pack-weight': 'gearManager',
   'slot-hydration': 'weather',
   'slot-elevation': null,
 };
@@ -482,11 +482,9 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
   'Achievements': 'achievements',
-  'Insights': 'insights',
   'Map': 'map',
   'Pitch': 'pitch',
   'GearCloset': 'gearManager',
-  'PackWeightSummary': 'gearManager',
   'ElevationProfile': 'map',
   'HydrationTracker': 'weather',
 };
@@ -507,8 +505,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Journal': 'slot-journal',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
-  'GearPack': 'slot-gearpack',
-  'Insights': 'slot-insights',
   'MissionTips': 'slot-mission-tips',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
@@ -517,7 +513,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'NearEvents': 'slot-near-events',
   'Pitch': 'slot-pitch',
   'GearCloset': 'slot-gear-closet',
-  'PackWeightSummary': 'slot-pack-weight',
   'ElevationProfile': 'slot-elevation',
   'HydrationTracker': 'slot-hydration',
 };
@@ -626,8 +621,9 @@ function _registerDashboardProfiles() {
   var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
 
   // Scenario 1b: Trip Active in Progress
-  // User request: Trip Score is an Active-Trip widget, not a dashboard one.
-  var profile_active = ['TripPrep', 'Forecast', 'Insights', 'GearPack'];
+  // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
+  // Active-Trip widgets, not dashboard ones.
+  var profile_active = ['TripPrep', 'Forecast'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
   var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
@@ -855,7 +851,7 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
-    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast', 'slot-insights', 'slot-gearpack'],
+    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast'],
     'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
 
@@ -865,7 +861,7 @@ function globalArrangeDashboardWidgets() {
       'slot-lunar-phase', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
-      'slot-pack-weight', 'slot-gear-closet', 'slot-pitch', 'slot-map',
+      'slot-gear-closet', 'slot-pitch', 'slot-map',
       'slot-skyline', 'slot-near-events', 'slot-elevation', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
@@ -878,15 +874,13 @@ function globalArrangeDashboardWidgets() {
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
       'slot-journal', 'slot-history', 'slot-stats',
-      'slot-trip-prep', 'slot-pitch', 'slot-elevation', 'slot-gearpack',
-      'slot-pack-weight', 'slot-insights'
+      'slot-trip-prep', 'slot-pitch', 'slot-elevation'
     ],
     'at-dashboard-active': [
       'slot-journal', 'slot-history', 'slot-inspiration'
     ],
     'at-dashboard-returning': [
-      'slot-journal', 'slot-trip-prep', 'slot-pitch', 'slot-gearpack',
-      'slot-pack-weight', 'slot-insights'
+      'slot-journal', 'slot-trip-prep', 'slot-pitch'
     ]
   };
 

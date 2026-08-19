@@ -119,7 +119,10 @@ present(widgetsPanelSource, 'var _SLOT_TO_WIDGET_NAME = {', 'WidgetsPanel restor
 present(widgetsPanelSource, "'slot-stats': 'LifetimeStats',", 'canonical map resolves stats→LifetimeStats (not naive Stats)');
 present(widgetsPanelSource, "'slot-history': 'TripHistory',", 'canonical map resolves history→TripHistory');
 present(widgetsPanelSource, "'slot-map': 'DashboardMap',", 'canonical map resolves map→DashboardMap');
-present(widgetsPanelSource, "'slot-pack-weight': 'PackWeightSummary',", 'canonical map resolves pack-weight→PackWeightSummary');
+// User requests: Gear Pack AND Pack Weight are Active-Trip widgets only —
+// the dashboard gallery must NOT resolve them (no dashboard slot exists).
+absent(widgetsPanelSource, "'slot-pack-weight': 'PackWeightSummary',", 'canonical map no longer resolves pack-weight (Active-Trip-only)');
+absent(widgetsPanelSource, "'slot-gearpack'", 'dashboard gallery has no slot-gearpack preview mount');
 present(widgetsPanelSource, "'slot-elevation': 'ElevationProfile',", 'canonical map resolves elevation→ElevationProfile');
 present(widgetsPanelSource, "'slot-hydration': 'HydrationTracker',", 'canonical map resolves hydration→HydrationTracker');
 present(widgetsPanelSource, 'var _WIDGET_DUMMY_PROPS = {', 'WidgetsPanel restores the dummy-props seed map');

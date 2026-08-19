@@ -121,11 +121,19 @@
         + '</button>';
     }).join('');
 
+    // Compact header row (user request): the label and the big value share
+    // ONE row — label left, value right — instead of two stacked rows
+    // (label + 27px hero readout) that left the popover feeling tall and
+    // empty. The value keeps the gradient + id contract (tdist-display-val
+    // is still read by tests + the designer), just smaller (20px) and
+    // inline with the label.
     return '<div class="tdist-root" id="' + id('root') + '">'
-      + '<div class="tdist-label">' + label + '</div>'
-      + '<div class="tdist-display" aria-live="polite">'
-        + '<span class="tdist-value" id="' + id('display-val') + '">' + parseFloat(displayVal.toFixed(1)) + '</span>'
-        + '<span class="tdist-unit" id="' + id('display-unit') + '">' + unit + '</span>'
+      + '<div class="tdist-head">'
+        + '<div class="tdist-label">' + label + '</div>'
+        + '<div class="tdist-display" aria-live="polite">'
+          + '<span class="tdist-value" id="' + id('display-val') + '">' + parseFloat(displayVal.toFixed(1)) + '</span>'
+          + '<span class="tdist-unit" id="' + id('display-unit') + '">' + unit + '</span>'
+        + '</div>'
       + '</div>'
       + '<input type="range" class="tdist-slider" id="' + id('range') + '" min="' + minKm + '" max="' + DEFAULT_MAX_KM + '" step="1" value="' + Math.max(minKm, Math.round(displayVal)) + '" aria-label="Distance slider">'
       + '<div class="tdist-presets" role="group" aria-label="Quick distance">' + presets + '</div>'

@@ -250,7 +250,8 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       var catPacked = 0;
       var reqUnpacked = 0;
       for (var cii = 0; cii < items.length; cii++) {
-        if (packed[items[cii]._name] === true) catPacked++;
+        // Derived AUTO hydration rows are always packed.
+        if (packed[items[cii]._name] === true || items[cii]._derivedHydration === true) catPacked++;
         else if (items[cii]._badge === 'must' || items[cii]._must === true) reqUnpacked++;
       }
       // Required-but-unentered: missing mandatory recommendations for this
@@ -424,7 +425,10 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
       for (var i3 = 0; i3 < items.length; i3++) {
         var g = items[i3];
         if (!g || !g._name) continue;
-        var isPacked = packed[g._name] === true;
+        // Derived AUTO hydration rows (Water/Food/Electrolytes) are always
+        // packed and carry their own cyan AUTO badge — computed from the
+        // HydrationScenario service, never user-toggled.
+        var isPacked = packed[g._name] === true || g._derivedHydration === true;
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -433,12 +437,18 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
         // badge + its row tint are suppressed there.
         var badgeHtml = '';
         var tierCls = '';
+        if (g._derivedHydration) {
+          badgeHtml = '<span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan \u2014 follows the side card, not user-toggled">AUTO</span>';
+          tierCls = ' gp-item-auto';
+        }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the
         // purple NOT-IN-CLOSET badge + tint — the item is still not in the
         // closet, and packing it must NOT flip it to RECOMMENDED (user: "if
         // something is not in closet and we pack it, don't change the badge
         // to recommended"). The badge tooltip repeats the reason.
-        if (g._ghost) {
+        // The AUTO-derived branch is exclusive: derived rows never fall
+        // through to the ghost/must/auto chain (their _badge is 'auto').
+        else if (g._ghost) {
           // Ghost-packed essential recommendations carry BOTH badges: the red
           // REQUIRED (when the packed row was a requirement) + the purple NOT
           // IN CLOSET identity (user request). The tint stays purple (missing).
@@ -489,7 +499,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
         var gCatClr = _catColor(gCatKey);
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '">' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + '>' +
           '<span class="gp-layer-strip gp-ls-' + lyr.cls + '" style="background:' + lyr.color + ';"></span>' +
           '<span class="gp-thumb">' + (g.photo ? '<img src="' + _esc(g.photo) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:4px;" />' : thumb) + '</span>' +
           '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="">' +
@@ -561,46 +571,48 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
 
       // Render the canonical subcategory sections in taxonomy order. Missing
       // rows render before owned rows inside each section (the pack's
-      // recommendation-first flow), and EMPTY subcategories render a slim
-      // "nothing here — + Add" row so a manual-mode user sees every slot the
-      // trip's category offers and can create gear for any of them (user
-      // request: "show the same categories and subcategories even if they are
-      // empty"). Rows that matched no canonical sub (legacy/uncategorized)
-      // stay flat below the sections, exactly as before.
+      // recommendation-first flow), and the "+ Add gear" chip row renders at
+      // the BOTTOM of EVERY group (user request: always shown) so a
+      // manual-mode user sees every slot the trip's category offers and can
+      // add gear to any of them — filled subs keep their chip too, because
+      // you can always add more gear to a slot. Rows that matched no
+      // canonical sub (legacy/uncategorized) stay flat below the sections,
+      // exactly as before.
       if (canonSubs.length) {
-        // Non-empty subs render as sections (header + rows). Empty subs are
-        // NOT stacked sections (user: "everything pushed downwards… with
-        // duplicates"): they collapse into ONE compact horizontal chip row at
-        // the bottom of the category — each chip is the "+ Add gear to this
-        // sub" affordance itself, so there is no duplicate header+row pair
-        // and no vertical waste. The chip row only appears when at least one
-        // sub is empty.
-        var emptyChips = '';
+        // Non-empty subs render as sections (header + rows). They are NOT
+        // stacked with duplicate sub-header rows (user: "we don't need the
+        // gp-sub-h"): every row already carries its subcategory caption, so
+        // the header was duplicate chrome pushing the list down. The section
+        // wrapper (dashed separator) still groups the rows. Empty subs
+        // collapse into the ONE compact horizontal chip row at the bottom of
+        // the category — each chip is the "+ Add gear to this sub"
+        // affordance itself, so there is no duplicate header+row pair and no
+        // vertical waste.
+        var addChips = '';
         for (var ss = 0; ss < canonSubs.length; ss++) {
           var sLabel = canonSubs[ss];
           var bucket = subBuckets[sLabel];
-          var sCount = bucket ? (bucket.missingN || 0) + (bucket.itemsN || 0) : 0;
           if (bucket && (bucket.missing || bucket.items)) {
-            // No sub-header row (user: "we don't need the gp-sub-h"): every
-            // row already carries its subcategory caption, so the header was
-            // duplicate chrome pushing the list down. The section wrapper
-            // (dashed separator) still groups the rows.
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
               bucket.missing + bucket.items +
             '</div>';
-          } else {
-            emptyChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
           }
+          // EVERY canonical sub gets a chip in the always-present bottom row
+          // (user request) — filled or empty, the row is the group's
+          // persistent "+ Add gear" bar.
+          addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="Add gear to ' + _esc(sLabel) + '" aria-label="Add gear to ' + _esc(sLabel) + '">&#10010; ' + _esc(sLabel) + '</button>';
         }
-        if (emptyChips) {
-          // The row is ALSO a jump-to-quick-add target (user: tapping the
-          // empty-sub row should scroll to and focus the quick add from gear
-          // closet — the row sits at the bottom of a long category, so
-          // tapping it brings the search bar into view). Chips inside still
-          // open the create dialog; tapping the row background jumps to the
-          // search input.
-          html += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + emptyChips + '</div>';
-        }
+        // The row is ALSO a jump-to-quick-add target (user: tapping the
+        // empty-sub row should scroll to and focus the quick add from gear
+        // closet — the row sits at the bottom of a long category, so
+        // tapping it brings the search bar into view). Chips inside still
+        // open the create dialog; tapping the row background jumps to the
+        // search input.
+        // Appended to flatRows so the chip bar is the LAST element of the
+        // group — sections first, then any legacy/uncategorized flat rows,
+        // THEN the always-present "+ Add gear" row (user request: "always
+        // shown at the bottom of the group").
+        flatRows += '<div class="gp-sub-empty-row" data-gp-qa-jump>' + addChips + '</div>';
       }
       html += flatRows;
       html += '</div></div>';

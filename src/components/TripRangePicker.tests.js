@@ -168,7 +168,12 @@ function buildSandbox(html) {
           const openTag = this._html.substring(tagStart, tagEnd + 1);
           if (openTag.indexOf('data-row="' + rowAttr + '"') === -1) continue;
         }
-        const key = '__q_' + cm.index;
+        // Shared cache key with querySelectorAll ('__node_') so both return
+        // the SAME node instance for a given element — production code wires
+        // presets via querySelectorAll but highlights the Custom chip via
+        // querySelector, and the mock must mirror that one-element-one-node
+        // reality or active-state assertions split across two instances.
+        const key = '__node_' + cm.index;
         if (this._cache[key]) return this._cache[key];
         const tagStart = this._html.lastIndexOf('<', cm.index);
         const tagEnd = this._html.indexOf('>', cm.index);
@@ -379,6 +384,82 @@ async function runTests() {
     // (h) destroy cleans up.
     api.destroy();
     t.assert(true, 'destroy runs without throwing');
+  });
+
+  // Regression (user report): only ONE preset may stay highlighted per row
+  // — clicking Custom (or dragging a handle) used to ADD .active to the
+  // Custom chip without clearing the row's previously active preset, so
+  // Now + Custom were highlighted together. selectCustomBothRows now clears
+  // the whole row first, and the custom click still flips BOTH rows.
+  await tester.group('single-select contract: custom click + handle drag clear the row', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    sb.doc._html = w.globalGetTripRangePickerHtml({ prefix: 'rg', label: 'Start & End' });
+    const api = w.globalInitTripRangePicker('rg', {}, {});
+
+    const startBtns = () => sb.doc.querySelectorAll('#rg-root .trng-preset[data-row="start"]');
+    const durBtns = () => sb.doc.querySelectorAll('#rg-root .trng-preset[data-row="duration"]');
+    const activeOf = (btns) => btns.filter((n) => n.classList.contains('active'));
+
+    // (a) Initial markup: Now + Day trip active (one per row).
+    t.assert(activeOf(startBtns()).length === 1
+      && activeOf(startBtns())[0].getAttribute('data-key') === 'now',
+      'fresh mount: exactly ONE start preset active (Now)');
+    t.assert(activeOf(durBtns()).length === 1
+      && activeOf(durBtns())[0].getAttribute('data-key') === 'daytrip',
+      'fresh mount: exactly ONE duration preset active (Day trip)');
+
+    // (b) Click a start preset (Today) → row collapses to exactly one.
+    const today = startBtns().filter((n) => n.getAttribute('data-key') === 'today')[0];
+    today._clickHandlers.click[0]({});
+    t.assert(activeOf(startBtns()).length === 1
+      && activeOf(startBtns())[0].getAttribute('data-key') === 'today',
+      'start preset click: exactly ONE start active (Today), Now cleared');
+
+    // (c) Click the start row's Custom → ONLY Custom highlighted in the
+    //     start row (Today cleared), and the duration row flips to Custom
+    //     too (single-select contract, custom range = custom start + end).
+    //     NOTE: the sandbox caches querySelector and querySelectorAll nodes
+    //     separately, and bind() wires the querySelectorAll instances — so
+    //     fetch the Custom chip via querySelectorAll + filter.
+    const startCustom = startBtns().filter((n) => n.classList.contains('trng-custom'))[0];
+    t.assert(startCustom && typeof startCustom._clickHandlers.click[0] === 'function',
+      'start Custom chip is wired');
+    startCustom._clickHandlers.click[0]({});
+    const actS = activeOf(startBtns());
+    t.assert(actS.length === 1 && actS[0].classList.contains('trng-custom'),
+      'custom click: exactly ONE start active and it is Custom (got ' + actS.length + ' start actives)');
+    t.assert(!today.classList.contains('active') && today.getAttribute('aria-pressed') === 'false',
+      'custom click: Today chip cleared (no Now+Custom double highlight)');
+    const actD = activeOf(durBtns());
+    t.assert(actD.length === 1 && actD[0].classList.contains('trng-custom'),
+      'custom click flips the duration row to Custom too (got ' + actD.length + ' duration actives)');
+
+    // (d) Click a normal duration preset (Weekend) → duration row is exactly
+    //     one again (Custom cleared), start row keeps its Custom.
+    const weekend = durBtns().filter((n) => n.getAttribute('data-key') === 'weekend')[0];
+    weekend._clickHandlers.click[0]({});
+    t.assert(activeOf(durBtns()).length === 1
+      && activeOf(durBtns())[0].getAttribute('data-key') === 'weekend',
+      'duration preset click: exactly ONE duration active (Weekend), Custom cleared');
+    t.assert(activeOf(startBtns()).length === 1
+      && activeOf(startBtns())[0].classList.contains('trng-custom'),
+      'duration preset click: start row still exactly ONE (Custom untouched)');
+
+    // (e) Handle keyboard step (a custom edit) flips BOTH rows to Custom
+    //     and clears every previous preset.
+    const sHandle = sb.doc.getElementById('rg-handle-start');
+    sHandle._clickHandlers.keydown[0]({ key: 'ArrowRight', shiftKey: false, preventDefault() {} });
+    t.assert(activeOf(startBtns()).length === 1
+      && activeOf(startBtns())[0].classList.contains('trng-custom'),
+      'handle step: start row exactly ONE active and it is Custom');
+    t.assert(activeOf(durBtns()).length === 1
+      && activeOf(durBtns())[0].classList.contains('trng-custom'),
+      'handle step: duration row exactly ONE active and it is Custom');
+
+    api.destroy();
   });
 
   return tester.report();

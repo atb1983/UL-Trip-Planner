@@ -159,6 +159,21 @@ function createMockElement(tagName) {
       if (child) { child.parentElement = this; this.children.push(child); }
       return child;
     },
+    prepend(child) {
+      // Real DOM semantics: insert at the front (the SVG backdrop layer is
+      // prepended to body by ColorTintPanel's _applyAllVisualSettings).
+      if (child) { child.parentElement = this; this.children.unshift(child); }
+      return child;
+    },
+    remove() {
+      // Real DOM semantics: detach from the parent. Used e.g. by the tint
+      // click handler's check-mark removal (ColorTintPanel).
+      if (this.parentElement && this.parentElement.children) {
+        const idx = this.parentElement.children.indexOf(this);
+        if (idx !== -1) this.parentElement.children.splice(idx, 1);
+      }
+      this.parentElement = null;
+    },
     scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
   };
 
@@ -275,6 +290,18 @@ function buildPanelSandbox(mockWindow) {
     createElement: (tag) => createMockElement(tag),
     head: { appendChild: () => {} },
     body: createMockElement('body'),
+    // ColorTintPanel's mount applies visual settings to document.documentElement
+    // (data-color-tint / data-backdrop / data-render-mode attrs + the --bg
+    // custom-property override), so the mock root needs real-DOM semantics.
+    documentElement: (() => {
+      const el = createMockElement('html');
+      el.style = {
+        _props: {},
+        setProperty(k, v) { this._props[k] = v; },
+        removeProperty(k) { delete this._props[k]; },
+      };
+      return el;
+    })(),
     getElementById: () => null,
     addEventListener: () => {},
   };
@@ -2235,6 +2262,79 @@ async function runTests() {
       'emergency edit subpanel has name + phone inputs and a save button');
     t.assert(src.indexOf("querySelector('#profile-emergency-edit-btn')") !== -1,
       'Edit button is wired in mount');
+
+    // Stuck-"Saving…" fix (user report): the subpanel close prefers
+    // closeSubPanel() (dismisses the stacked overlay — never strands a
+    // disabled Saving… CTA on a zombie overlay over a cleared sheet), and
+    // the synchronous save restores the CTA if close/re-render throws.
+    t.assert(src.indexOf('closeSubPanel') !== -1 && src.indexOf('.closeSubPanel()') !== -1,
+      '_closeSubPanel prefers closeSubPanel() over closing the whole inspector');
+    t.assert(src.indexOf('saveBtn.disabled = false') !== -1 && src.indexOf('Saving…') !== -1,
+      'emergency save restores the Save CTA if close/re-render fails');
+    t.assert(src.indexOf('{ section: undefined }') !== -1,
+      'emergency save re-mount strips section:emergency so the setup subpanel never re-opens');
+
+    // SOS setup shortcut (user request): mounting the profile panel with
+    // section:'emergency' auto-opens the Emergency Contact subpanel so the
+    // Active Trip SOS button can deep-link straight to the setup form.
+    t.assert(src.indexOf("props.section === 'emergency'") !== -1,
+      'mount auto-opens the Emergency Contact subpanel for section:emergency');
+  });
+
+  // ─── ProfilePanel weight (user request) ────────────────────────────
+  // Edit profile lets the user set their body weight via the canonical
+  // TripWeightPicker ('kg' system — display follows the kg/lb unit pref —
+  // body range 35–200 kg, no pack presets, no inline footer: the panel's
+  // own Save commits). The value persists in td_user_profile.weight (kg)
+  // and the full view shows it formatted in the Account section.
+  await tester.group('ProfilePanel: weight field uses the canonical weight picker + persists', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+
+    // The edit subpanel mounts the canonical picker and reads its value.
+    t.assert(src.indexOf('globalGetTripWeightPickerHtml') !== -1
+      && src.indexOf("globalInitTripWeightPicker('prof-edit-weight'") !== -1,
+      'edit subpanel renders + initializes the canonical weight picker');
+    t.assert(/hidePresets: true/.test(src) && /min: 35/.test(src) && /max: 200/.test(src),
+      'picker is body-weight scoped (no pack presets, 35–200 kg)');
+    t.assert(src.indexOf('avatarUrl: newAvatar, weight: weightKg') !== -1
+      && src.indexOf("weightApi.getValue()") !== -1,
+      'save reads the picker value (getValue) and persists it as weight');
+    t.assert(src.indexOf('prof-edit-weight-fallback') !== -1
+      && src.indexOf('globalDestroyTripWeightPicker') !== -1,
+      'a number-input fallback exists and the picker instance is destroyed on save');
+
+    // Full view: default 68 kg rendered in the Account section.
+    const store = {};
+    const profileWin = loadPanel('ProfilePanel.mjs', {
+      localStorage: {
+        getItem: (k) => store[k] !== undefined ? store[k] : null,
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+    });
+    let html = profileWin.ProfilePanel.getContent({});
+    t.assert(html.indexOf('>68 kg<') !== -1,
+      'Account section shows the default 68 kg weight');
+
+    // Seeded weight renders.
+    store['td_user_profile'] = JSON.stringify({ name: 'Alex', weight: 75 });
+    html = profileWin.ProfilePanel.getContent({});
+    t.assert(html.indexOf('>75 kg<') !== -1,
+      'Account section shows the stored weight (75 kg)');
+
+    // kg/lb preference honored when the picker is loaded (oz pref → lb).
+    const store2 = { 'pref_unit': 'oz' };
+    const lbWin = loadPanel('ProfilePanel.mjs', {
+      localStorage: {
+        getItem: (k) => store2[k] !== undefined ? store2[k] : null,
+        setItem: (k, v) => { store2[k] = String(v); },
+        removeItem: (k) => { delete store2[k]; },
+      },
+    }, ['../components/TripWeightPicker.mjs']);
+    store2['td_user_profile'] = JSON.stringify({ name: 'Alex', weight: 75 });
+    const lbHtml = lbWin.ProfilePanel.getContent({});
+    t.assert(lbHtml.indexOf('>165.3 lb<') !== -1,
+      'Account section shows the weight in lb when the unit preference is oz');
   });
 
   // ─── ProfilePanel legacy-surface removal (PR-N) ────────────────────
@@ -2803,48 +2903,6 @@ async function runTests() {
     t.assert(cssSrc.indexOf('.gc-hero-stats span {') !== -1 && cssSrc.indexOf('justify-content: center') !== -1
       && cssSrc.indexOf('line-height: normal') !== -1 && cssSrc.indexOf('vertical-align: middle') !== -1,
       'hero stat pills center their emoji + value children');
-  });
-
-  // ── GearClosetPanel secondary ("also fits") category ───────────────────
-  // An item can be cross-listed in ONE extra main category (user request):
-  // it stays grouped under its primary category (no duplicated row) but the
-  // search haystack + the item detail surface the secondary, so the
-  // cross-listing is visible and searchable (a pants item found by 'sleep').
-  await tester.group('GearClosetPanel: secondary category is searchable + shown in the item detail', (t) => {
-    let captured = null;
-    const gcWin = loadPanel('GearClosetPanel.mjs', {
-      cachedGearItems: [
-        { id: '1', name: 'Hiking Pants', weight: 350, category: 'Clothing 🧥', subcategory: ['Clothing 🧥>Bottoms'],
-          secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms' },
-      ],
-      globalRightInspector: { openSubPanel: function (id, opts) { captured = { id: id, opts: opts }; } },
-    });
-    const gcObj = gcWin.GearClosetPanel;
-    const slotEl = gcWin.document.createElement('div');
-    gcWin.document.body.appendChild(slotEl);
-    gcObj.mount(slotEl);
-
-    // Search haystack: the secondary category + sub are indexed. The '>'
-    // separator is HTML-escaped (&gt;) inside data-search, mirroring every
-    // other attribute value in the builder.
-    const html = slotEl._innerHTML;
-    t.assert(/data-search="[^"]*hiking pants[^"]*"/.test(html) && html.indexOf('sleep 🛌&gt;bottoms') !== -1,
-      'search haystack includes the secondary category + sub (pants found by sleep)');
-
-    // Group-by keeps the item under its PRIMARY category only (no dup row).
-    t.assert(html.indexOf('data-cat="Clothing 🧥"') !== -1 && html.indexOf('data-cat="Sleep 🛌"') === -1,
-      'item is grouped under its primary category only (no duplicated row)');
-
-    // Item detail: the "Also fits" spec card surfaces the secondary.
-    captured = null;
-    const card = slotEl.querySelector('.gc-card') || slotEl.querySelector('.gc-table-row');
-    if (card) card.dispatchEvent({ type: 'click', target: card });
-    t.assert(captured && captured.id === 'gear-detail', 'card click opens the gear-detail subpanel');
-    const bodyHtml = (captured && captured.opts && captured.opts.props && captured.opts.props.html) || '';
-    t.assert(bodyHtml.indexOf('sp-detail-spec--secondary') !== -1
-      && bodyHtml.indexOf('Also fits') !== -1
-      && bodyHtml.indexOf('Sleep') !== -1 && bodyHtml.indexOf('Bottoms') !== -1,
-      'item detail renders the purple Also-fits spec card with the secondary category + sub');
   });
 
   // Tags are searchable in the Gear Closet search. The card body only
@@ -3744,6 +3802,134 @@ async function runTests() {
     t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'empty state has no Load Defaults button');
   });
 
+  // ─── GearClosetPanel switch to Gear Optimizer (user request) ──────
+  // The full panel exposes a ⚖️ Optimizer switch: clicking it closes the
+  // Gear Closet full panel and mounts the Gear Optimizer full (mountPanel
+  // unmounts the current panel; opts.fullscreen keeps the sheet full).
+  // designingContext is passed only when the shell is actually designing.
+  await tester.group('GearClosetPanel: Optimizer switch closes the closet full panel and opens the optimizer full', (t) => {
+    const mounted = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      globalRightInspector: {
+        mountPanel: function (panelId, props, opts) { mounted.push({ panelId: panelId, props: props, opts: opts }); }
+      },
+      globalShellMode: { currentMode: 'dashboard' },
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const html = slotEl.innerHTML;
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const fullHtml = html.slice(fullStart);
+    t.assert((fullHtml.match(/gc-open-optimizer/g) || []).length === 1,
+      'hero renders exactly one Optimizer switch (got ' + (fullHtml.match(/gc-open-optimizer/g) || []).length + ')');
+    t.assert(fullHtml.indexOf('⚖️ Optimizer') !== -1, 'switch is labelled ⚖️ Optimizer');
+    // The condensed digest must NOT show the switch (it is a full-panel affordance).
+    const condHtml = html.slice(0, fullStart);
+    t.assert(condHtml.indexOf('gc-open-optimizer') === -1, 'condensed view has no optimizer switch');
+
+    const btn = slotEl.querySelector('.gc-open-optimizer');
+    t.assert(btn !== null, 'switch button renders in the slot');
+    if (btn) btn.dispatchEvent({ type: 'click' });
+    t.assert(mounted.length === 1 && mounted[0].panelId === 'gear-optimizer',
+      'click mounts the gear-optimizer panel (closes the closet full panel)');
+    if (!mounted.length) return;
+    t.assert(mounted[0].opts && mounted[0].opts.fullscreen === true,
+      'optimizer opens in fullscreen so the switch stays full → full');
+    t.assert(!mounted[0].props || !mounted[0].props.designingContext,
+      'dashboard mode passes no designingContext');
+
+    // Designing mode → the switch mirrors the rail tab open ({ designingContext: true }).
+    const designingMounted = [];
+    const desWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      globalRightInspector: {
+        mountPanel: function (panelId, props, opts) { designingMounted.push({ panelId: panelId, props: props, opts: opts }); }
+      },
+      globalShellMode: { currentMode: 'designing' },
+    });
+    const desSlot = desWin.document.createElement('div');
+    desWin.document.body.appendChild(desSlot);
+    desWin.GearClosetPanel.mount(desSlot);
+    const desBtn = desSlot.querySelector('.gc-open-optimizer');
+    if (desBtn) desBtn.dispatchEvent({ type: 'click' });
+    t.assert(designingMounted.length === 1 && designingMounted[0].props && designingMounted[0].props.designingContext === true,
+      'designing mode passes designingContext:true');
+
+    // Empty closet: the switch also renders in the empty-state actions so
+    // the optimizer stays reachable before any item is added.
+    const emptyWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [],
+      globalRightInspector: { mountPanel: function () {} },
+    });
+    const emptySlot = emptyWin.document.createElement('div');
+    emptyWin.document.body.appendChild(emptySlot);
+    emptyWin.GearClosetPanel.mount(emptySlot);
+    const emptyHtml = emptySlot.innerHTML;
+    const eFull = emptyHtml.slice(emptyHtml.indexOf('class="sheet-full-only'));
+    t.assert((eFull.match(/gc-open-optimizer/g) || []).length === 1,
+      'empty state also offers the optimizer switch (got ' + (eFull.match(/gc-open-optimizer/g) || []).length + ')');
+  });
+
+  // ─── GearOptimizerPanel switch to Gear Closet (user request) ──────
+  // Reciprocal of the closet's ⚖️ Optimizer switch: the optimizer's full
+  // panel exposes a 📦 Closet switch that closes it and mounts the Gear
+  // Closet full (mountPanel unmounts the current panel; opts.fullscreen
+  // keeps the sheet full). designingContext only when actually designing.
+  await tester.group('GearOptimizerPanel: Closet switch closes the optimizer full panel and opens the closet full', (t) => {
+    const ls = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+    const base = (extra) => Object.assign({
+      localStorage: ls(),
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    }, extra || {});
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+
+    // Dashboard mode → no designingContext.
+    const mounted = [];
+    const win = loadPanel('GearOptimizerPanel.mjs', base({
+      globalRightInspector: {
+        mountPanel: function (panelId, props, opts) { mounted.push({ panelId: panelId, props: props, opts: opts }); }
+      },
+      globalShellMode: { currentMode: 'dashboard' },
+    }));
+    const slot = mount(win);
+    const btn = slot.querySelector('#gop-closet-switch');
+    t.assert(btn !== null, 'full view renders the 📦 Closet switch');
+    if (btn) btn.dispatchEvent(evt('click', { target: btn }));
+    t.assert(mounted.length === 1 && mounted[0].panelId === 'gear-closet',
+      'click mounts the gear-closet panel (closes the optimizer full panel)');
+    if (!mounted.length) return;
+    t.assert(mounted[0].opts && mounted[0].opts.fullscreen === true,
+      'closet opens in fullscreen so the switch stays full → full');
+    t.assert(!mounted[0].props || !mounted[0].props.designingContext,
+      'dashboard mode passes no designingContext');
+
+    // Designing mode → the switch mirrors the rail tab open ({ designingContext: true }).
+    const designingMounted = [];
+    const desWin = loadPanel('GearOptimizerPanel.mjs', base({
+      globalRightInspector: {
+        mountPanel: function (panelId, props, opts) { designingMounted.push({ panelId: panelId, props: props, opts: opts }); }
+      },
+      globalShellMode: { currentMode: 'designing' },
+    }));
+    const desSlot = mount(desWin);
+    const desBtn = desSlot.querySelector('#gop-closet-switch');
+    if (desBtn) desBtn.dispatchEvent(evt('click', { target: desBtn }));
+    t.assert(designingMounted.length === 1 && designingMounted[0].props && designingMounted[0].props.designingContext === true,
+      'designing mode passes designingContext:true');
+  });
+
   // ─── GearClosetPanel condensed empty state (2026-08) ──────────────
   // The empty digest also stays read-only: no add/import buttons, and the
   // canonical open-full CTA remains so the user can reach the full panel.
@@ -3963,6 +4149,412 @@ async function runTests() {
       'Space Invaders animated 8-bit backdrop is defined in BACKDROP_SECTIONS and BACKDROP_MODES');
     t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
+  });
+
+  // User request: each backdrop/render-mode pill carries its OWN mini live
+  // preview inside the pill, so the dedicated "Atmosphere Live Preview" /
+  // "Render Mode Live Preview" single-preview card is gone. The Custom
+  // Canvas (none) pill's preview reflects the user's chosen background
+  // color at mount AND when a new color is picked.
+  await tester.group('ColorTintPanel: pills carry per-pill mini previews, no live-preview card', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    t.assert(tintMjs.indexOf('_updateSinglePreview') === -1 && tintMjs.indexOf('tint-single-preview') === -1,
+      'the single live-preview card helper and element are removed from the panel source');
+
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k === 'pref_backdrop_custom_color' ? '#123456' : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+
+    // Backdrop tab: every pill has a mini preview; the Custom Canvas pill
+    // shows the seeded custom background color; no preview card remains.
+    slotEl.setAttribute('data-active-subtab', 'backdrop');
+    win.ColorTintPanel.mount(slotEl);
+    const bdPills = slotEl.querySelectorAll('[data-backdrop-id]');
+    t.assert(bdPills.length === 8, 'all 8 backdrop pills render');
+    t.assert(slotEl.querySelectorAll('.tint-pill-preview').length === 8,
+      'every backdrop pill carries its own mini preview');
+    const nonePill = slotEl.querySelector('[data-backdrop-id="none"]');
+    const nonePrev = nonePill ? nonePill.querySelector('.tint-pill-preview') : null;
+    t.assert(nonePrev && nonePrev.getAttribute('style') && nonePrev.getAttribute('style').indexOf('#123456') !== -1,
+      'Custom Canvas pill preview shows the seeded custom background color');
+    t.assert(slotEl.innerHTML.indexOf('tint-single-preview') === -1
+      && slotEl.innerHTML.indexOf('Atmosphere Live Preview') === -1,
+      'the Atmosphere Live Preview card markup is gone');
+
+    // Selecting a background color updates the Custom Canvas pill preview
+    // (the old code updated the removed preview card instead).
+    const swatch = slotEl.querySelector('[data-bg-color="#000000"]');
+    t.assert(swatch, 'a background preset swatch renders');
+    swatch.dispatchEvent({ type: 'click', target: swatch, stopPropagation: function () {} });
+    t.assert(nonePrev.style.background === '#000000',
+      'picking a preset color updates the Custom Canvas pill preview');
+    t.assert(slotEl.innerHTML.indexOf('tint-single-preview') === -1,
+      'the color change does not resurrect the old preview card');
+
+    // Render tab: every pill has a mini preview; no Render Mode card.
+    slotEl.setAttribute('data-active-subtab', 'render');
+    win.ColorTintPanel.mount(slotEl);
+    const rdPills = slotEl.querySelectorAll('[data-render-id]');
+    t.assert(rdPills.length === 6, 'all 6 render-mode pills render');
+    t.assert(slotEl.querySelectorAll('.tint-pill-preview').length === 6,
+      'every render-mode pill carries its own mini preview');
+    t.assert(slotEl.innerHTML.indexOf('tint-single-preview') === -1
+      && slotEl.innerHTML.indexOf('Render Mode Live Preview') === -1,
+      'the Render Mode Live Preview card markup is gone');
+  });
+
+  await tester.group('ColorTintPanel: backdrop + render pills mark their defaults like the tint cards', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+
+    // Backdrop tab: ONLY the Custom Canvas (none) pill carries DEFAULT.
+    slotEl.setAttribute('data-active-subtab', 'backdrop');
+    win.ColorTintPanel.mount(slotEl);
+    const bdPills = slotEl.querySelectorAll('[data-backdrop-id]');
+    t.assert(bdPills.length === 8, 'all 8 backdrop pills render');
+    bdPills.forEach((pill) => {
+      const id = pill.getAttribute('data-backdrop-id');
+      const hasBadge = pill.querySelector('.tint-badge-default') !== null;
+      if (id === 'none') t.assert(hasBadge, 'the Custom Canvas (none) pill is marked DEFAULT');
+      else t.assert(!hasBadge, `the ${id} backdrop pill carries no DEFAULT badge`);
+    });
+
+    // Render tab: ONLY the Standard Glass pill carries DEFAULT.
+    slotEl.setAttribute('data-active-subtab', 'render');
+    win.ColorTintPanel.mount(slotEl);
+    const rdPills = slotEl.querySelectorAll('[data-render-id]');
+    t.assert(rdPills.length === 6, 'all 6 render-mode pills render');
+    rdPills.forEach((pill) => {
+      const id = pill.getAttribute('data-render-id');
+      const hasBadge = pill.querySelector('.tint-badge-default') !== null;
+      if (id === 'standard') t.assert(hasBadge, 'the Standard Glass pill is marked DEFAULT');
+      else t.assert(!hasBadge, `the ${id} render pill carries no DEFAULT badge`);
+    });
+
+    // The tint cards badge the default too, and the pills have a positioning
+    // context so the absolute badge anchors inside the pill (not the row).
+    const tintHtml = win.ColorTintPanel.getContent();
+    t.assert(tintHtml.indexOf('tint-badge-default') !== -1,
+      'tint cards still carry the DEFAULT badge');
+    t.assert(tintMjs.indexOf('isDefault: true') !== -1
+      && tintMjs.indexOf("b.isDefault ? '<span class=\"tint-badge-default\">DEFAULT</span>' : ''") !== -1
+      && tintMjs.indexOf("r.isDefault ? '<span class=\"tint-badge-default\">DEFAULT</span>' : ''") !== -1,
+      'backdrop + render pill builders render the DEFAULT badge from isDefault');
+    t.assert(tintCss.indexOf('.tint-pill-btn { position: relative') !== -1,
+      '.tint-pill-btn has a positioning context so the badge anchors in-pill');
+  });
+
+  // User request: a light canvas (light custom color, or a TOD day sky) must
+  // NOT wash out the surfaces placed over the bg — topbar/footer/rail/widget
+  // cards/inspector sheets/menus get near-opaque dark glass via a scoped
+  // html[data-bg-tone="light"] override that shadows --bg back to navy on the
+  // chrome containers (the html/body/#shell canvas paint keeps the light
+  // value), and the TOD renderer syncs the attribute at sunrise/sunset.
+  await tester.group('ColorTintPanel: light canvas re-darkens surfaces over the bg', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const todSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'TimeOfDayBackdrop.html'), 'utf8');
+
+    // Tone detection: light hex → light, dark hex / no color → dark, TOD
+    // reads the renderer's data-is-day stamp.
+    t.assert(tintMjs.indexOf('_isLightHexColor') !== -1
+      && tintMjs.indexOf("doc.setAttribute('data-bg-tone', tone)") !== -1,
+      'the panel computes a data-bg-tone attribute (light/dark)');
+    t.assert(/data-bg-tone["']?,\s*tone/.test(tintMjs),
+      'the tone is written to the document root');
+    t.assert(tintMjs.indexOf("todWrap.getAttribute('data-is-day') === 'true'") !== -1,
+      'TOD mode reads the renderer data-is-day stamp for the tone');
+
+    // TOD renderer keeps the tone in sync on boot + hourly re-renders.
+    t.assert(todSrc.indexOf("document.documentElement.setAttribute('data-bg-tone'") !== -1
+      && todSrc.indexOf("isDay ? 'light' : 'dark'") !== -1,
+      'the TOD renderer syncs data-bg-tone from data-is-day (sunrise/sunset flip)');
+
+    // CSS: containers get the dark-navy shadow, chrome bars + widget cards +
+    // inspector sheets get near-opaque dark glass.
+    t.assert(tintCss.indexOf('html[data-bg-tone="light"] #shell-topbar') !== -1
+      && tintCss.indexOf('html[data-bg-tone="light"] #shell-footer') !== -1
+      && tintCss.indexOf('html[data-bg-tone="light"] #shell-canvas') !== -1
+      && tintCss.indexOf('html[data-bg-tone="light"] .shared-modal-overlay') !== -1,
+      'the light-tone override shadows --bg on the chrome containers (topbar/footer/canvas/modals)');
+    t.assert(tintCss.indexOf('--bg: #0b0f19') !== -1,
+      'the shadow value is the dark navy base');
+    t.assert(tintCss.indexOf('html[data-bg-tone="light"] .widget {') !== -1
+      && tintCss.indexOf('--widget-card-bg: linear-gradient(160deg, rgba(22, 32, 56, 0.96)') !== -1,
+      'widget cards re-derive --widget-card-bg near-opaque while keeping the tint wash');
+    t.assert(tintCss.indexOf('html[data-bg-tone="light"] #shell-inspector .rail-sheet-panel') !== -1
+      && tintCss.indexOf('rgba(7, 10, 19, 0.92)') !== -1,
+      'inspector sheets bump to near-opaque dark glass over a light canvas');
+
+    // Runtime: the module auto-applies at load from localStorage, so a
+    // seeded light custom canvas color stamps data-bg-tone="light" on the
+    // document root; dark color / pattern backdrop stamp "dark".
+    const makeStore = (color, mode) => ({
+      pref_backdrop_custom_color: color,
+      pref_backdrop_mode: mode,
+    });
+    const toneWin = (store) => loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const lightWin = toneWin(makeStore('#cbd5e1', 'none'));
+    t.assert(lightWin.document.documentElement.getAttribute('data-bg-tone') === 'light',
+      'a light custom canvas color stamps data-bg-tone="light" at load');
+    const darkWin = toneWin(makeStore('#0b0f19', 'none'));
+    t.assert(darkWin.document.documentElement.getAttribute('data-bg-tone') === 'dark',
+      'a dark custom canvas color stamps data-bg-tone="dark" at load');
+    const patWin = toneWin(makeStore('', 'stars'));
+    t.assert(patWin.document.documentElement.getAttribute('data-bg-tone') === 'dark',
+      'a pattern backdrop (dark theme) stamps data-bg-tone="dark" at load');
+  });
+
+  // User request: the canvas background presets split into a DARK row + a
+  // LIGHT row (lighter elements too), and the custom picker/hex/reset row
+  // moved OUT of the permanent inline row into a popover toggled by the
+  // 🎨 Custom button in the picker header.
+  await tester.group('ColorTintPanel: dark+light preset rows, custom color popover', (t) => {
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    t.assert(tintCss.includes('.tint-bg-popover') && tintCss.includes('.tint-bg-popover[hidden]'),
+      'popover styles (incl. the [hidden] rule) are defined');
+    t.assert(tintCss.includes('.tint-bg-tone-label') && tintCss.includes('.tint-bg-swatch-btn--light'),
+      'tone-row label + light-swatch modifier styles are defined');
+
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    slotEl.setAttribute('data-active-subtab', 'backdrop');
+    win.ColorTintPanel.mount(slotEl);
+
+    // Two labeled tone rows: 10 dark + 10 light swatches.
+    t.assert(slotEl.querySelectorAll('.tint-bg-tone-row').length === 2,
+      'presets render in two tone rows');
+    t.assert(slotEl.innerHTML.indexOf('Dark tones') !== -1 && slotEl.innerHTML.indexOf('Light tones') !== -1,
+      'tone rows carry Dark/Light labels');
+    let darkCount = 0;
+    let lightCount = 0;
+    slotEl.querySelectorAll('[data-bg-color]').forEach((s) => {
+      if (s.classList.contains('tint-bg-swatch-btn--light')) lightCount += 1;
+      else darkCount += 1;
+    });
+    t.assert(darkCount === 10 && lightCount === 10, '10 dark + 10 light preset swatches render');
+    // Palette balance (user request): the first pass clustered every dark
+    // at near-black and every light at near-white, so swatches previewed
+    // almost identically. The rebalance lifts the darks and pulls the
+    // lights toward mid-tone so each swatch is visibly distinct.
+    const paletteHtml = slotEl.innerHTML;
+    t.assert(paletteHtml.indexOf('data-bg-color="#1e293b"') !== -1 && paletteHtml.indexOf('data-bg-color="#cbd5e1"') !== -1,
+      'rebalanced palette includes clearly-visible slate tones in both rows');
+    t.assert(paletteHtml.indexOf('data-bg-color="#07150c"') === -1 && paletteHtml.indexOf('data-bg-color="#fef3c7"') === -1,
+      'the old near-black / near-white cluster colors are gone');
+    // Taller pills with a bigger preview (user request: easier to see/read).
+    t.assert(tintCss.indexOf('min-height: 112px') !== -1 && tintCss.indexOf('height: 42px') !== -1,
+      'backdrop/render pills are taller with a bigger preview thumbnail');
+    const lightSwatch = slotEl.querySelector('[data-bg-color="#cbd5e1"]');
+    t.assert(lightSwatch && lightSwatch.classList.contains('tint-bg-swatch-btn--light'),
+      'a light preset renders with the --light modifier');
+
+    // Custom row lives in a popover, hidden by default, toggled by the icon.
+    const popover = slotEl.querySelector('#tint-bg-custom-popover');
+    const toggle = slotEl.querySelector('#tint-custom-bg-toggle');
+    t.assert(popover !== null && popover.hasAttribute('hidden'), 'custom popover starts hidden');
+    t.assert(popover.querySelector('.tint-bg-custom-row') !== null,
+      'the custom picker/hex/reset row lives INSIDE the popover');
+    t.assert(slotEl.querySelectorAll('.tint-bg-custom-row').length === 1,
+      'exactly one custom row exists (no inline duplicate outside the popover)');
+    t.assert(toggle !== null && toggle.getAttribute('aria-expanded') === 'false',
+      'the 🎨 Custom toggle starts collapsed');
+
+    const clickEvt = (target) => ({ type: 'click', target, stopPropagation: function () {} });
+    toggle.dispatchEvent(clickEvt(toggle));
+    t.assert(!popover.hasAttribute('hidden'), 'clicking the toggle opens the popover');
+    t.assert(toggle.getAttribute('aria-expanded') === 'true', 'toggle reports aria-expanded=true when open');
+
+    // Picking a color commits + auto-closes, and syncs every preview surface.
+    lightSwatch.dispatchEvent(clickEvt(lightSwatch));
+    t.assert(popover.hasAttribute('hidden'), 'picking a color auto-closes the popover');
+    t.assert(toggle.getAttribute('aria-expanded') === 'false', 'toggle returns to collapsed after picking');
+    const toggleSwatch = toggle.querySelector('.tint-bg-custom-swatch');
+    t.assert(toggleSwatch && toggleSwatch.style.background === '#cbd5e1',
+      'the toggle mini swatch reflects the chosen light color');
+    t.assert(slotEl.querySelector('#tint-bg-hex-preview') === null
+      && slotEl.innerHTML.indexOf('tint-bg-hex-preview') === -1,
+      'the header hex preview readout is gone (color lives on the toggle swatch)');
+    const nonePill = slotEl.querySelector('[data-backdrop-id="none"]');
+    const nonePrev = nonePill ? nonePill.querySelector('.tint-pill-preview') : null;
+    t.assert(nonePrev && nonePrev.style.background === '#cbd5e1',
+      'the Custom Canvas pill preview reflects the chosen light color');
+
+    // Reopen + Escape closes again.
+    toggle.dispatchEvent(clickEvt(toggle));
+    t.assert(!popover.hasAttribute('hidden'), 'toggle reopens the popover');
+    toggle.dispatchEvent({ type: 'keydown', key: 'Escape', target: toggle, stopPropagation: function () {} });
+    t.assert(popover.hasAttribute('hidden'), 'Escape on the toggle closes the popover');
+  });
+
+  await tester.group('ColorTintPanel: tint cards carry the tint + pattern backdrops show through the inspector', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    slotEl.setAttribute('data-active-subtab', 'tint');
+    win.ColorTintPanel.mount(slotEl);
+
+    // The whole tint card takes the tint color (user request) so each button
+    // previews the ACTUAL tinted surface — the tint is the card's background.
+    const tintBtns = slotEl.querySelectorAll('.tint-btn');
+    t.assert(tintBtns.length === 17, 'all 17 tint cards render');
+    const forestBtn = slotEl.querySelector('[data-tint-id="forest"]');
+    t.assert(forestBtn !== null && forestBtn.getAttribute('style') && forestBtn.getAttribute('style').indexOf('--ct-forest') !== -1,
+      'the tint card background IS the tint color (var reference), not a neutral swatch');
+    const swatch = forestBtn ? forestBtn.querySelector('.tint-swatch') : null;
+    t.assert(swatch !== null, 'the card keeps its inner swatch tile for the active ring/check');
+    t.assert(tintCss.indexOf('tint-btn:hover') !== -1 && tintCss.indexOf('.tint-swatch-check') !== -1,
+      'card-level hover + active check styles remain');
+
+    // Pattern backdrops stay visible behind the inspector (user request): the
+    // sheet's --glass-strong (0.75 alpha) + 20px blur swallowed fine-grained
+    // backdrops behind #shell-inspector while the solid `none` color read
+    // through. A scoped override lightens the glass for pattern modes only.
+    t.assert(tintCss.indexOf('html[data-backdrop]:not([data-backdrop="none"]):not([data-backdrop="tod"]) #shell-inspector .rail-sheet-panel') !== -1
+      && tintCss.indexOf('#shell-inspector .insp-subpanel-panel') !== -1,
+      'inspector sheet + sub-panel get a lighter glass when a pattern backdrop is active');
+    t.assert(tintCss.indexOf('rgba(7, 10, 19, 0.5)') !== -1 && tintCss.indexOf('blur(8px)') !== -1,
+      'the pattern-mode override uses the lighter glass base + gentler blur');
+    t.assert(tintMjs.indexOf('data-backdrop') !== -1 && tintCss.indexOf('html[data-backdrop="invaders"]') !== -1,
+      'backdrop modes still set the data-backdrop attribute consumed by the override');
+  });
+
+  await tester.group('ColorTintPanel: combined top preview composites tint + backdrop + render', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    // In-memory localStorage so _comboPreviewHtml's re-reads reflect clicks
+    // (the no-op stub would make the preview re-render as defaults).
+    const store = {};
+    const win = loadPanel('ColorTintPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+    });
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    slotEl.setAttribute('data-active-subtab', 'tint');
+    win.ColorTintPanel.mount(slotEl);
+
+    // The combined preview lives at the top of the panel on EVERY tab, with
+    // defaults: Deep Navy tint card over the default custom canvas color,
+    // Standard Glass treatment.
+    const wrap = slotEl.querySelector('#tint-combo-wrap');
+    t.assert(wrap !== null, 'combined preview wrapper renders at the top of the panel');
+    const preview = wrap.querySelector('.tint-combo-preview');
+    t.assert(preview !== null && preview.getAttribute('data-combo-render') === 'standard',
+      'preview root reports the default render mode (standard)');
+    const stage = preview.querySelector('.tint-combo-stage');
+    t.assert(stage !== null && stage.getAttribute('style') && stage.getAttribute('style').indexOf('#0b0f19') !== -1,
+      'stage shows the default custom canvas color for the none backdrop');
+    const comboCard = preview.querySelector('.tint-combo-card');
+    t.assert(comboCard !== null && comboCard.getAttribute('style') && comboCard.getAttribute('style').indexOf('var(--bg') !== -1,
+      'the mini app card is tinted with the default Deep Navy tint');
+    t.assert(comboCard.querySelector('.tint-combo-card-title') !== null
+      && comboCard.querySelector('.tint-combo-card-btn') !== null,
+      'the mini app card carries a skeleton title + CTA');
+    const captionItems = preview.querySelectorAll('.tint-combo-caption-item');
+    t.assert(captionItems.length === 3, 'caption shows exactly three labeled selections');
+    const captionText = captionItems.map((c) => c.textContent).join('|');
+    t.assert(captionText.indexOf('Deep Navy') !== -1
+      && captionText.indexOf('Custom Canvas') !== -1
+      && captionText.indexOf('Standard Glass') !== -1,
+      'caption labels the current tint + backdrop + render');
+
+    const clickEvt = (target) => ({ type: 'click', target, stopPropagation: function () {} });
+
+    // Switching the TINT re-tints the mini card + updates the caption. The
+    // preview wrapper re-renders in place, so re-query after each click.
+    const forestBtn = slotEl.querySelector('[data-tint-id="forest"]');
+    forestBtn.dispatchEvent(clickEvt(forestBtn));
+    const cardAfterTint = slotEl.querySelector('.tint-combo-card');
+    t.assert(cardAfterTint !== null && cardAfterTint.getAttribute('style').indexOf('--ct-forest') !== -1,
+      'picking a tint re-tints the combined mini card');
+    const captionAfterTint = slotEl.querySelectorAll('.tint-combo-caption-item');
+    const captionTextAfterTint = captionAfterTint.map((c) => c.textContent).join('|');
+    t.assert(captionTextAfterTint.indexOf('Forest') !== -1 && captionTextAfterTint.indexOf('Deep Navy') === -1,
+      'caption reflects the new tint label');
+
+    // Switching the BACKDROP (on its own tab — the pills only render there)
+    // swaps the stage background + caption while keeping tint + render.
+    const backdropTabBtn = slotEl.querySelector('[data-subtab="backdrop"]');
+    backdropTabBtn.dispatchEvent(clickEvt(backdropTabBtn));
+    const starsBtn = slotEl.querySelector('[data-backdrop-id="stars"]');
+    starsBtn.dispatchEvent(clickEvt(starsBtn));
+    const previewAfterBackdrop = slotEl.querySelector('.tint-combo-preview');
+    const stageAfterBackdrop = previewAfterBackdrop.querySelector('.tint-combo-stage');
+    const cardAfterBackdrop = previewAfterBackdrop.querySelector('.tint-combo-card');
+    t.assert(previewAfterBackdrop.getAttribute('data-combo-render') === 'standard',
+      'render mode is preserved when the backdrop changes');
+    t.assert(cardAfterBackdrop.getAttribute('style').indexOf('--ct-forest') !== -1,
+      'tint is preserved when the backdrop changes');
+    t.assert(stageAfterBackdrop.getAttribute('style').indexOf('radial-gradient') !== -1,
+      'stage swaps to the stars backdrop style');
+    const captionAfterBackdrop = slotEl.querySelectorAll('.tint-combo-caption-item');
+    const captionTextAfterBackdrop = captionAfterBackdrop.map((c) => c.textContent).join('|');
+    t.assert(captionTextAfterBackdrop.indexOf('8-Bit Starfield') !== -1 && captionTextAfterBackdrop.indexOf('Custom Canvas') === -1,
+      'caption reflects the new backdrop label');
+
+    // Switching the RENDER mode (on its own tab) applies its treatment +
+    // updates the caption.
+    const renderTabBtn = slotEl.querySelector('[data-subtab="render"]');
+    renderTabBtn.dispatchEvent(clickEvt(renderTabBtn));
+    const crtBtn = slotEl.querySelector('[data-render-id="crt-green"]');
+    crtBtn.dispatchEvent(clickEvt(crtBtn));
+    const previewAfterRender = slotEl.querySelector('.tint-combo-preview');
+    t.assert(previewAfterRender.getAttribute('data-combo-render') === 'crt-green',
+      'render mode change updates the data-combo-render attribute');
+    const captionAfterRender = slotEl.querySelectorAll('.tint-combo-caption-item');
+    const captionTextAfterRender = captionAfterRender.map((c) => c.textContent).join('|');
+    t.assert(captionTextAfterRender.indexOf('CRT Matrix Green') !== -1 && captionTextAfterRender.indexOf('Standard Glass') === -1,
+      'caption reflects the new render label');
+
+    // CSS: the composite + render-treatment rules exist (incl. the CRT
+    // scanline overlay and the pixel square-corner mirror).
+    t.assert(tintCss.indexOf('.tint-combo-preview') !== -1 && tintCss.indexOf('.tint-combo-stage') !== -1
+      && tintCss.indexOf('.tint-combo-caption') !== -1,
+      'combined preview styles are defined');
+    t.assert(tintCss.indexOf('[data-combo-render="crt-green"] .tint-combo-stage::after') !== -1
+      && tintCss.indexOf('[data-combo-render="pixel"] .tint-combo-card') !== -1
+      && tintCss.indexOf('[data-combo-render="monochrome"] .tint-combo-stage') !== -1,
+      'render-mode treatments mirror pixel/CRT/monochrome looks');
   });
 
   // ─── HistoryPanel condensed/full separation ───────────────────────
@@ -4804,6 +5396,8 @@ async function runTests() {
       t.assert(html.indexOf('sheet-condensed') !== -1 && html.indexOf('gop-open-full') !== -1
         && html.indexOf('gop-condensed') !== -1,
         'condensed view ships the new wrapper + open-full CTA');
+      t.assert(html.indexOf('Open Gear Optimizer ⛶') !== -1,
+        'condensed open-full CTA is labelled Open Gear Optimizer (not the old "Open Full Matrix")');
       t.assert(html.indexOf('gop-cond-cat') !== -1 && (html.match(/gop-cond-cat/g) || []).length >= 7,
         'condensed view renders all category chips');
       t.assert(html.indexOf('gop-cond-next') !== -1 && html.indexOf('gop-heat-seg') !== -1,
@@ -5055,55 +5649,6 @@ async function runTests() {
       const tPop = tableSlot.querySelector('.gop-chip-pop');
       t.assert(tPop.querySelector('[data-pop-action="swap"]') === null,
         'Full Matrix (table) popover removes the Swap action');
-    }
-  });
-
-  // ── Secondary ("also fits") category in the matrix ────────────────────
-  // An item with a secondaryCategory (user request — e.g. hiking pants you
-  // also sleep in) is eligible in BOTH matrix columns: its primary category
-  // column (layer from the primary sub) AND the secondary column (layer
-  // from the secondary sub token). Same name-keyed chip id in both so
-  // picking it in either column marks the same physical item.
-  await tester.group('GearOptimizerPanel: secondary-category items appear in both matrix columns', async (t) => {
-    const ls = (extra) => {
-      const map = Object.assign({ 'td_gop_view': 'table' }, extra || {});
-      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
-    };
-    const base = {
-      localStorage: ls(),
-      cachedGearItems: [
-        // Primary Clothing > Bottoms; ALSO fits Sleep > Bottoms.
-        { name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'any',
-          secondaryCategory: 'Sleep 🛌', secondarySubcategory: 'Sleep 🛌>Bottoms' },
-      ],
-      globalShowToast() {},
-      globalShowConfirmDialogV2() {},
-      globalShowAddGearModalWithPrefilledItem() {},
-      API: null,
-    };
-    // Primary column: the pants land in Clothing > bottom.
-    {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_cat': 'Clothing' }) }));
-      const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('data-chip-id="1" data-chip-layer="bottom"') !== -1,
-        'secondary item lands in its PRIMARY column (Clothing > Bottom)');
-    }
-    // Secondary column: the SAME item also lands in Sleep > bottom.
-    {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_cat': 'Sleep' }) }));
-      const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('data-chip-id="1" data-chip-layer="bottom"') !== -1,
-        'secondary item ALSO lands in its SECONDARY column (Sleep > Bottom)');
-    }
-    // Control: without the secondary, the Sleep column shows no pants chip.
-    {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
-        localStorage: ls({ 'td_gop_cat': 'Sleep' }),
-        cachedGearItems: [{ name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'any' }],
-      }));
-      const html = win.GearOptimizerPanel.getContent({});
-      t.assert(html.indexOf('data-chip-id="1"') === -1,
-        'without a secondary category the Sleep column shows no pants chip');
     }
   });
 
@@ -5981,6 +6526,122 @@ async function runTests() {
       const actBadges = slot.querySelectorAll('.gop-act-badge');
       const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
       t.assert(hasPerActBadge, 'Clothing: per-activity rows still render (control)');
+    }
+  });
+
+  // ── Cross-category reuse: Clothing → Sleep (user request) ─────────────
+  // You sleep in your hiking clothes: a Sleep layer with no direct item is
+  // filled by matching Clothing body-wear as a 🛌 sleep reuse chip. Curated
+  // pair map (Bottoms→Bottoms, Active/Camp→Top, Accessories→Accessories); a
+  // rain shell is never a sleep top; a real Sleep item wins (gap-only);
+  // never in Manual mode; the pack summary packs the item ONCE (no double
+  // weight).
+  await tester.group('GearOptimizerPanel: Clothing body-wear fills Sleep gaps as 🛌 sleep reuse', async (t) => {
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const ls = (extra) => {
+      const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Sleep' }, extra || {});
+      return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
+    };
+    const PANTS = { name: 'Hiking Pants', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'hiking' };
+    const SHIRT = { name: 'Base Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'hiking' };
+    const SHELL = { name: 'Rain Shell', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'any', bestForActivity: 'hiking' };
+    const base = (extra) => Object.assign({
+      localStorage: ls(),
+      cachedGearItems: [PANTS, SHIRT, SHELL],
+      globalShowToast() {},
+      globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {},
+      API: null,
+    }, extra || {});
+    const mount = (win) => {
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot;
+    };
+    const allText = (el) => {
+      if (!el) return '';
+      let out = (el.textContent || '');
+      for (const c of el.children) out += ' ' + allText(c);
+      return out;
+    };
+
+    // 1. Recommended + Sleep, no Sleep items → the pants + base shirt show
+    //    as 🛌 sleep reuse chips (Bottom + Top cells); the shell never does.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('🛌 sleep') !== -1,
+        'cross-category reuse chips carry the 🛌 sleep badge');
+      t.assert(html.indexOf('wear these to sleep') !== -1 && html.indexOf('no Sleep > Bottom') !== -1,
+        'the Sleep > Bottom cell offers the hiking pants (tooltip explains the reuse)');
+      t.assert(html.indexOf('Hiking Pants') !== -1 && html.indexOf('Base Shirt') !== -1,
+        'both Bottoms + Top body-wear appear in the Sleep matrix');
+      t.assert(html.indexOf('Rain Shell · no Sleep') === -1,
+        'a rain shell is never offered as a sleep top (curated pair map)');
+    }
+
+    // 1b. Accessories → Sleep Accessories: the curated map covers acc → acc
+    //    too (a neck buff is offered as sleep insulation, same as the tops).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'recommended' }),
+        cachedGearItems: [PANTS, SHIRT, SHELL,
+          { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'any', bestForActivity: 'hiking' }],
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('Merino Buff · no Sleep > Accessories') !== -1,
+        'clothing accessories fill the Sleep > Accessories gap as reusable');
+    }
+
+    // 2. Gap-only: owning a real Sleep > Bottoms item suppresses the pants
+    //    in the Sleep reuse surface. (The pants legitimately still appear in
+    //    the anatomy preview + pack summary as CLOTHING — see tests 3/5 — so
+    //    the assertion targets the reuse tooltip, not the whole HTML.)
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'recommended' }),
+        cachedGearItems: [PANTS, SHIRT, SHELL,
+          { name: 'Sleep Bottoms', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bottoms', bestForTemp: 'any', bestForActivity: 'any' }],
+      }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('Sleep Bottoms') !== -1,
+        'the real Sleep > Bottoms item renders');
+      t.assert(html.indexOf('Hiking Pants · no Sleep > Bottom') === -1 && html.indexOf('no Sleep > Bottom') === -1,
+        'a real Sleep > Bottoms item wins — the pants are no longer cross-offered into the Sleep Bottom cells');
+    }
+
+    // 3. Manual mode: closet-only — no sleep reuse chips (the anatomy
+    //    preview may still show clothing names; only the reuse surface must
+    //    be absent).
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'manual' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('🛌 sleep') === -1 && html.indexOf('no Sleep >') === -1,
+        'Manual mode shows only what is in the closet — no cross-category reuse');
+    }
+
+    // 4. Ultralight: the lightest cross-category pick fills the gap (sleep
+    //    in your hiking pants) with the explanatory title.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'ultralight' }) }));
+      const html = win.GearOptimizerPanel.getContent({});
+      t.assert(html.indexOf('Hiking Pants') !== -1 && html.indexOf('sleep in these') !== -1,
+        'ultralight picks the lightest cross-category sleep reuse (title explains)');
+    }
+
+    // 5. Pack summary packs the cross-reused item ONCE (no double weight):
+    //    the pants are packed as a Clothing hit; the Sleep section must not
+    //    list them again.
+    {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls({ 'td_gop_mode': 'recommended' }) }));
+      const slot = mount(win);
+      slot.querySelector('[data-preset-temp="25"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-preset-temp="25"]') }));
+      slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
+      const modal = slot.querySelector('#pack-summary-modal');
+      t.assert(modal !== null && !modal.hasAttribute('hidden'), 'pack summary opens');
+      const body = allText(modal);
+      t.assert((body.match(/Hiking Pants/g) || []).length === 1,
+        'cross-reused pants appear exactly ONCE in the pack summary (got ' + (body.match(/Hiking Pants/g) || []).length + ')');
     }
   });
 

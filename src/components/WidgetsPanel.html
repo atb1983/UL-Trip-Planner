@@ -1890,10 +1890,12 @@
       // preview. Kept in the map for catalogue completeness.
       'slot-gear-checklist': 'GearChecklist',
       'slot-gear-closet': 'GearCloset',
-      'slot-pack-weight': 'PackWeightSummary',
+      // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
+      // only — no dashboard slot, so no preview mount entries here.
       'slot-elevation': 'ElevationProfile',
       'slot-hydration': 'HydrationTracker',
-      'slot-insights': 'Insights',
+      // User request: Trip Insights & Warnings is an Active-Trip widget
+      // only — no dashboard slot, so no preview mount entry here.
       'slot-mission-tips': 'MissionTips',
       'slot-support': 'Support',
       'slot-sponsor': 'Sponsor',
@@ -1918,7 +1920,6 @@
       'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
       'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
-      'slot-pack-weight': { items: [{ name: 'Tent', weight: 1200, type: 'carry' }, { name: 'Bag', weight: 900, type: 'carry' }, { name: 'Stove', weight: 300, type: 'consumable' }] },
       'slot-mission-tips': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
       'slot-support': { data: { title: 'Support Trip Dialed' } },
       'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
@@ -1928,7 +1929,6 @@
       'slot-pitch': { data: { name: 'Bighorn Plateau', elevation: 10400, distance: 58, difficulty: 'Moderate' } },
       'slot-elevation': { data: { gain: 850, loss: 620, distance: 18.5, name: 'PCT Section J' } },
       'slot-hydration': { draft: { waterTarget: 3, electrolytes: 2, calories: 2200 } },
-      'slot-insights': { data: { warnings: ['High UV index midday'], advisories: ['Carry extra water'] } },
       'slot-saved-routes': { routes: [{ name: 'PCT Section J', distance: 42, elevation: 1200 }] },
     };
 

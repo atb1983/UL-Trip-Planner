@@ -113,13 +113,24 @@
   // pack mutation funnels through here, so any change after "Gear checklist
   // confirmed" forces a re-confirmation (user request): clearing
   // packedComplete brings the widget's confirm bar back and re-enables the
-  // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string
-  // (the undo-restore path stores the checklist verbatim).
+  // AT gear-step CTA / stepper badge. Accepts an object or a raw JSON string.
   function _writeChecklist(state) {
     try {
       window.localStorage.setItem('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state));
     } catch (_) {}
     _invalidateGearConfirmation();
+    // User request: the Active Trip footer gear-confirm CTA (X/N) must track
+    // the live checklist even BEFORE the gear step is confirmed. The
+    // invalidation above only re-syncs the AT chrome when a confirmation was
+    // already set, so plain pack/unpack left the CTA stale. Re-hydrate the
+    // deploy row here on EVERY checklist mutation (lightweight: deploy row
+    // only, no pack re-mount — the caller re-mounts its own surface).
+    try {
+      if (typeof window.atHydrateDeployBtn === 'function') {
+        var _c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
+        if (_c) { try { window.atHydrateDeployBtn(_c); } catch (_) {} }
+      }
+    } catch (_) {}
   }
 
   function _invalidateGearConfirmation() {

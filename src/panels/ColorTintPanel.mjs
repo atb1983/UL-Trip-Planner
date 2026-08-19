@@ -53,7 +53,7 @@ var BACKDROP_SECTIONS = [
     title: '☀️ Solar & Astronomy (Special)',
     desc: 'Real-time astronomical sun & sky cycle synced to your clock',
     items: [
-      { id: 'tod', label: 'Dynamic ToD', icon: '🌤️', desc: 'Live solar sky cycle', badge: 'SPECIAL' }
+      { id: 'tod', label: 'Dynamic Time of Day', icon: '🌤️', desc: 'Live solar sky cycle', badge: 'SPECIAL' }
     ]
   },
   {
@@ -79,8 +79,8 @@ var BACKDROP_SECTIONS = [
 ];
 
 var BACKDROP_MODES = [
-  { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background' },
-  { id: 'tod',      label: 'Dynamic ToD',      icon: '🌤️', desc: 'Live solar sky cycle' },
+  { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background', isDefault: true },
+  { id: 'tod',      label: 'Dynamic Time of Day', icon: '🌤️', desc: 'Live solar sky cycle' },
   { id: 'invaders', label: 'Space Invaders',   icon: '👾', desc: '8-Bit arcade alien formation' },
   { id: 'stars',    label: '8-Bit Starfield',  icon: '⭐', desc: 'Twinkling retro night sky' },
   { id: 'cyber',    label: 'Cyber Grid',       icon: '🌐', desc: 'Futuristic neon grid' },
@@ -90,7 +90,7 @@ var BACKDROP_MODES = [
 ];
 
 var RENDER_MODES = [
-  { id: 'standard',   label: 'Standard Glass',   icon: '✨', desc: 'Modern glassmorphism' },
+  { id: 'standard',   label: 'Standard Glass',   icon: '✨', desc: 'Modern glassmorphism', isDefault: true },
   { id: 'pixel',      label: 'Pixel Art 8-Bit',  icon: '👾', desc: 'Chunky 8-bit styling' },
   { id: 'monochrome', label: 'Noir Film',        icon: '🎬', desc: 'High contrast B&W' },
   { id: 'sepia',      label: 'Sepia Map',        icon: '📜', desc: 'Warm vintage tone' },
@@ -136,17 +136,40 @@ var RENDER_MODE_PREVIEWS = {
   }
 };
 
-var BACKDROP_BG_PRESETS = [
+// Canvas background presets split into a DARK row + a LIGHT row (user
+// request: lighter elements too). Both rows share the same picker contract
+// (data-bg-color swatches); light swatches carry a --light modifier so the
+// active ✓ stays legible on pale backgrounds.
+// Palette balance (user request): the first pass clustered every dark
+// preset at near-black and every light preset at near-white, so the
+// swatches within each row previewed almost identically ("too dark" /
+// "too light, they almost seem the same"). The non-black darks were
+// lifted to clearly visible tones and the lights were pulled down to
+// mid-lights so each swatch previews distinctly.
+var BACKDROP_BG_PRESETS_DARK = [
   { color: '#0b0f19', label: 'Deep Navy (Default)' },
   { color: '#050508', label: 'Pure Obsidian' },
   { color: '#000000', label: 'True Black' },
-  { color: '#0f172a', label: 'Slate Charcoal' },
-  { color: '#07150c', label: 'Dark Pine' },
-  { color: '#0e0918', label: 'Midnight Purple' },
-  { color: '#18080f', label: 'Deep Wine' },
-  { color: '#15120f', label: 'Warm Espresso' },
-  { color: '#04111f', label: 'Ocean Depths' },
-  { color: '#141414', label: 'Graphite' }
+  { color: '#1e293b', label: 'Slate Charcoal' },
+  { color: '#1a2e1e', label: 'Dark Pine' },
+  { color: '#241a33', label: 'Midnight Purple' },
+  { color: '#34141f', label: 'Deep Wine' },
+  { color: '#2e2317', label: 'Warm Espresso' },
+  { color: '#0f2a44', label: 'Ocean Depths' },
+  { color: '#2a2a2a', label: 'Graphite' }
+];
+
+var BACKDROP_BG_PRESETS_LIGHT = [
+  { color: '#e8edf2', label: 'Cloud White' },
+  { color: '#cbd5e1', label: 'Slate Mist' },
+  { color: '#b8b2ae', label: 'Stone Fog' },
+  { color: '#ddd5c9', label: 'Warm Parchment' },
+  { color: '#f2dfae', label: 'Soft Sand' },
+  { color: '#bfe3f5', label: 'Sky Frost' },
+  { color: '#c3ecd4', label: 'Pale Moss' },
+  { color: '#e6d3f5', label: 'Lilac Haze' },
+  { color: '#f4c9cf', label: 'Rose Quartz' },
+  { color: '#e0e0df', label: 'Pearl' }
 ];
 
 function _tintGetCurrent() {
@@ -247,6 +270,25 @@ function _buildSpaceInvadersGameHtml() {
     + '</div>';
 }
 
+/** Relative luminance (WCAG) of a #rrggbb hex — used to decide whether the
+    active canvas reads as a LIGHT background (white text over it needs the
+    dark-glass surface treatment). Threshold 0.3 cleanly separates the light
+    presets (#b8b2ae ≈ 0.45) from the dark ones (#2a2a2a ≈ 0.03). */
+function _isLightHexColor(hex) {
+  var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return false;
+  var n = parseInt(m[1], 16);
+  var r = (n >> 16) & 255;
+  var g = (n >> 8) & 255;
+  var b = n & 255;
+  var lin = function (c) {
+    c /= 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return lum > 0.3;
+}
+
 function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor) {
   customBgColor = customBgColor || _backdropGetCustomColor();
   try {
@@ -277,6 +319,21 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor
   if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
     window.globalRenderTimeOfDayBackdrop(new Date().getHours(), backdropMode === 'tod');
   }
+
+  // Light-canvas detection (user request): when the active canvas is a light
+  // tone — a light custom color, or a TOD day sky (the renderer above just
+  // stamped data-is-day) — mark html[data-bg-tone="light"] so scoped CSS in
+  // ColorTintPanel.css can re-darken every surface placed over the bg
+  // (topbar, footer, rail, widget cards, inspector sheets, menus, dialogs).
+  // Everything else (pattern backdrops, dark colors, TOD night) stays dark.
+  var tone = 'dark';
+  if (backdropMode === 'none' && customBgColor && _isLightHexColor(customBgColor)) {
+    tone = 'light';
+  } else if (backdropMode === 'tod') {
+    var todWrap = document.getElementById('tod-backdrop');
+    if (todWrap && todWrap.getAttribute('data-is-day') === 'true') tone = 'light';
+  }
+  doc.setAttribute('data-bg-tone', tone);
 
   // Handle SVG Backdrops (topo, stars, cyber, invaders)
   var existingBg = document.getElementById('td-svg-backdrop-container');
@@ -320,9 +377,13 @@ function _tintBuildHtml(activeSubTab) {
     var swatches = COLOR_TINTS.map(function (t) {
       var active = t.id === currentTint;
       var badgeHtml = t.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      // The whole card takes the tint color (user request) so each button
+      // previews the ACTUAL tinted surface — the tint is the card's
+      // background, not a tiny swatch. The inner swatch becomes a neutral
+      // icon tile (the active ring + ✓ still live there).
       return ''
-        + '<button type="button" class="tint-btn" data-tint-id="' + t.id + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
-        + '<span class="tint-swatch" style="background: ' + t.color + ';' + (active ? ' box-shadow: 0 0 0 3px var(--accent, #06b6d4), 0 0 16px rgba(6,182,212,0.3);' : '') + '">'
+        + '<button type="button" class="tint-btn" data-tint-id="' + t.id + '" aria-pressed="' + (active ? 'true' : 'false') + '" style="background: ' + t.color + ';">'
+        + '<span class="tint-swatch">'
         + '<span class="tint-swatch-icon">' + t.icon + '</span>'
         + (active ? '<span class="tint-swatch-check">✓</span>' : '')
         + '</span>'
@@ -340,19 +401,42 @@ function _tintBuildHtml(activeSubTab) {
       + '</div>';
   } else if (activeSubTab === 'backdrop') {
     var currentCustomBg = _backdropGetCustomColor();
-    var bgSwatches = BACKDROP_BG_PRESETS.map(function (preset) {
+    // Two preset tone rows (user request): row 1 dark, row 2 light. Light
+    // swatches get a --light modifier so the active ✓ stays legible.
+    function _bgSwatchHtml(preset, light) {
       var isActive = preset.color.toLowerCase() === currentCustomBg.toLowerCase();
-      return '<button type="button" class="tint-bg-swatch-btn' + (isActive ? ' active' : '') + '" data-bg-color="' + preset.color + '" title="' + preset.label + '" style="background: ' + preset.color + ';">'
+      return '<button type="button" class="tint-bg-swatch-btn' + (light ? ' tint-bg-swatch-btn--light' : '') + (isActive ? ' active' : '') + '" data-bg-color="' + preset.color + '" title="' + preset.label + '" style="background: ' + preset.color + ';">'
         + (isActive ? '<span class="tint-bg-check">✓</span>' : '')
         + '</button>';
-    }).join('');
+    }
+    var darkSwatches = BACKDROP_BG_PRESETS_DARK.map(function (p) { return _bgSwatchHtml(p, false); }).join('');
+    var lightSwatches = BACKDROP_BG_PRESETS_LIGHT.map(function (p) { return _bgSwatchHtml(p, true); }).join('');
 
+    // The custom color controls (picker + hex + reset) live in a popover
+    // toggled by the 🎨 icon in the header (user request) instead of a
+    // permanent inline row.
     var bgColorPickerSection = '<div class="tint-bg-picker-section" id="tint-bg-picker-section">'
       + '<div class="tint-bg-picker-header">'
       + '<span class="tint-bg-picker-title">Canvas Background Color</span>'
-      + '<span class="tint-bg-picker-subtitle" id="tint-bg-hex-preview" style="font-size:10px;color:var(--text-secondary,#94a3b8);font-family:monospace;">' + currentCustomBg + '</span>'
+      // The hex readout was removed from the header (user request) — the
+      // current color is visible on the toggle's mini swatch + the Custom
+      // Canvas pill preview, so the extra monospace text is noise.
+      + '<span class="tint-bg-picker-actions">'
+      + '<button type="button" class="tint-bg-custom-toggle" id="tint-custom-bg-toggle" aria-expanded="false" aria-haspopup="dialog" title="Pick a custom background color">'
+      + '<span class="tint-bg-custom-swatch" style="background: ' + currentCustomBg + ';"></span>'
+      + '🎨 Custom'
+      + '</button>'
+      + '</span>'
       + '</div>'
-      + '<div class="tint-bg-presets-grid">' + bgSwatches + '</div>'
+      + '<div class="tint-bg-tone-row">'
+      + '<span class="tint-bg-tone-label">Dark tones</span>'
+      + '<div class="tint-bg-presets-grid">' + darkSwatches + '</div>'
+      + '</div>'
+      + '<div class="tint-bg-tone-row">'
+      + '<span class="tint-bg-tone-label">Light tones</span>'
+      + '<div class="tint-bg-presets-grid">' + lightSwatches + '</div>'
+      + '</div>'
+      + '<div class="tint-bg-popover" id="tint-bg-custom-popover" hidden>'
       + '<div class="tint-bg-custom-row">'
       + '<div class="tint-bg-color-wrapper" title="Pick custom color" style="background: ' + currentCustomBg + ';">'
       + '<input type="color" class="tint-bg-color-input" id="tint-custom-bg-input" value="' + currentCustomBg + '" aria-label="Pick background color" />'
@@ -360,28 +444,31 @@ function _tintBuildHtml(activeSubTab) {
       + '<input type="text" class="tint-bg-hex-input" id="tint-custom-bg-hex" value="' + currentCustomBg + '" placeholder="#0b0f19" maxlength="7" spellcheck="false" aria-label="Hex color code" />'
       + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background">Reset</button>'
       + '</div>'
+      + '</div>'
       + '</div>';
 
     // Flat pill row of EVERY backdrop mode — mirrors the Render Mode tab
     // (user request: simplify the Backdrop tab without losing features).
     // The old grouped-section layout (BACKDROP_SECTIONS) is retired from
     // rendering; BACKDROP_SECTIONS stays as the data catalogue.
+    // Each pill carries its OWN mini live preview (user request) so the
+    // dedicated Atmosphere Live Preview card is unnecessary. 'none' shows
+    // the user's chosen custom canvas color; the rest reuse the same
+    // preview style data the old card used (border stripped so the pill
+    // thumb border + active ring stay consistent).
     var backdropPills = BACKDROP_MODES.map(function (b) {
       var active = b.id === currentBackdrop;
+      var badgeHtml = b.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      var pillPrevStyle = (b.id === 'none')
+        ? 'background: ' + currentCustomBg + ';'
+        : (BACKDROP_MODE_PREVIEWS[b.id] || BACKDROP_MODE_PREVIEWS.none).style.replace(/border:[^;]+;/g, '');
       return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
+        + badgeHtml
+        + '<span class="tint-pill-preview" style="' + pillPrevStyle + '" aria-hidden="true"></span>'
         + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + '</span>'
         + '<span class="tint-pill-desc">' + b.desc + '</span>'
         + '</button>';
     }).join('');
-
-    var initialBackdropPrev = (currentBackdrop === 'none')
-      ? { style: 'background: ' + currentCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🎨 Canvas Background Color</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Clean Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Solid canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + currentCustomBg + '</code></div>' }
-      : (BACKDROP_MODE_PREVIEWS[currentBackdrop] || BACKDROP_MODE_PREVIEWS.none);
-
-    var backdropPreviewCard = '<div class="tod-buckets"><div class="tod-buckets-title">Atmosphere Live Preview</div>'
-      + '<div class="tint-single-preview" id="tint-single-preview" style="' + initialBackdropPrev.style + '">'
-      + initialBackdropPrev.html
-      + '</div></div>';
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
@@ -390,37 +477,116 @@ function _tintBuildHtml(activeSubTab) {
       // Custom canvas color picker — only relevant for the Custom Canvas
       // (none) mode; the click handler toggles its visibility.
       + bgColorPickerSection
-      + backdropPreviewCard
       + '</div>';
   } else if (activeSubTab === 'render') {
+    // Each pill carries its own mini live preview (user request) so the
+    // dedicated Render Mode Live Preview card is unnecessary. Border is
+    // stripped so the pill thumb border + active ring stay consistent.
     var renderPills = RENDER_MODES.map(function (r) {
       var active = r.id === currentRender;
+      var badgeHtml = r.isDefault ? '<span class="tint-badge-default">DEFAULT</span>' : '';
+      var pillPrevStyle = (RENDER_MODE_PREVIEWS[r.id] || RENDER_MODE_PREVIEWS.standard).style.replace(/border:[^;]+;/g, '');
       return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-render-id="' + r.id + '">'
+        + badgeHtml
+        + '<span class="tint-pill-preview" style="' + pillPrevStyle + '" aria-hidden="true"></span>'
         + '<span class="tint-pill-title">' + r.icon + ' ' + r.label + '</span>'
         + '<span class="tint-pill-desc">' + r.desc + '</span>'
         + '</button>';
     }).join('');
 
-    var initialRenderPrev = RENDER_MODE_PREVIEWS[currentRender] || RENDER_MODE_PREVIEWS.standard;
-    var renderPreviewCard = '<div class="tod-buckets"><div class="tod-buckets-title">Render Mode Live Preview</div>'
-      + '<div class="tint-single-preview" id="tint-single-preview" style="' + initialRenderPrev.style + '">'
-      + initialRenderPrev.html
-      + '</div></div>';
-
     bodyContent = ''
       + '<div class="tint-subtab-view">'
       + '<div class="tint-intro">Select global visual engine rendering mode and filter effects.</div>'
       + '<div class="tint-pills-row">' + renderPills + '</div>'
-      + renderPreviewCard
       + '</div>';
   }
 
   return ''
     + '<div class="tint-panel">'
+    // Combined live preview (user request): at the top of the panel, on
+    // every tab, a mini app surface composited from the CURRENT color tint
+    // (card background) + selected backdrop (stage background) + selected
+    // render mode (treatment via data-combo-render). The wrapper survives
+    // tab re-mounts so _updateComboPreview can swap its innerHTML in place.
+    + '<div class="tint-combo-wrap" id="tint-combo-wrap">' + _comboPreviewHtml() + '</div>'
     + subnavTabs
     + bodyContent
     + '</div>';
 }
+
+// ── Combined live preview (color tint + backdrop + render mode) ────────
+// Reuses the same preview data the pills use (BACKDROP_MODE_PREVIEWS
+// styles for the stage backdrop), so the combined view always matches the
+// per-pill mini previews. The tint card is a skeleton app surface so you
+// see how the actual tinted card looks over the selected backdrop.
+function _comboPreviewHtml() {
+  var tint = _tintGetCurrent();
+  var backdrop = _backdropGetCurrent();
+  var render = _renderGetCurrent();
+  var customBg = _backdropGetCustomColor();
+
+  var tintDef = null;
+  for (var i = 0; i < COLOR_TINTS.length; i += 1) {
+    if (COLOR_TINTS[i].id === tint) { tintDef = COLOR_TINTS[i]; break; }
+  }
+  var tintColor = tintDef ? tintDef.color : 'var(--bg, #0b0f19)';
+  var tintLabel = tintDef ? tintDef.label : tint;
+
+  var backdropDef = null;
+  for (var j = 0; j < BACKDROP_MODES.length; j += 1) {
+    if (BACKDROP_MODES[j].id === backdrop) { backdropDef = BACKDROP_MODES[j]; break; }
+  }
+  var backdropLabel = backdropDef ? backdropDef.label : backdrop;
+  // Stage backdrop: the pill preview style (border + color stripped — the
+  // frame and text colors belong to the pills; here the tint card + caption
+  // own the foreground). Custom Canvas uses the user's chosen color.
+  var stageStyle = (backdrop === 'none')
+    ? 'background: ' + customBg + ';'
+    : ((BACKDROP_MODE_PREVIEWS[backdrop] || BACKDROP_MODE_PREVIEWS.none).style
+        .replace(/border:[^;]+;/g, '')
+        .replace(/color:[^;]+;/g, ''));
+
+  var renderDef = null;
+  for (var k = 0; k < RENDER_MODES.length; k += 1) {
+    if (RENDER_MODES[k].id === render) { renderDef = RENDER_MODES[k]; break; }
+  }
+  var renderLabel = renderDef ? renderDef.label : render;
+
+  return ''
+    + '<div class="tint-combo-preview" data-combo-render="' + render + '">'
+    + '<div class="tint-combo-stage" style="' + stageStyle + '">'
+    + '<div class="tint-combo-card" style="background: ' + tintColor + ';">'
+    + '<div class="tint-combo-card-head">'
+    + '<span class="tint-combo-card-title">🏔️ Sierra Trail</span>'
+    + '<span class="tint-combo-card-chip">4.8 kg · 12 km</span>'
+    + '</div>'
+    + '<div class="tint-combo-card-lines">'
+    + '<span class="tint-combo-line" style="width:82%;"></span>'
+    + '<span class="tint-combo-line" style="width:64%;"></span>'
+    + '<span class="tint-combo-line tint-combo-line-accent" style="width:71%;"></span>'
+    + '</div>'
+    + '<div class="tint-combo-card-btn">⚡ OPTIMIZE</div>'
+    + '</div>'
+    + '</div>'
+    + '<div class="tint-combo-caption">'
+    + '<span class="tint-combo-caption-item">🖼️ ' + tintLabel + '</span>'
+    + '<span class="tint-combo-caption-sep">·</span>'
+    + '<span class="tint-combo-caption-item">🌤️ ' + backdropLabel + '</span>'
+    + '<span class="tint-combo-caption-sep">·</span>'
+    + '<span class="tint-combo-caption-item">🖥️ ' + renderLabel + '</span>'
+    + '</div>'
+    + '</div>';
+}
+
+function _updateComboPreview(slotEl) {
+  var wrap = slotEl.querySelector('#tint-combo-wrap');
+  if (wrap) wrap.innerHTML = _comboPreviewHtml();
+}
+
+// The custom-color popover's open state, owned by the most recent mount.
+// Document-level dismiss listeners wire once per slot (data-bg-popover-wired)
+// and read this — no window global, no listener growth across remounts.
+var _activeBgPopover = null;
 
 function colorTintPanelMount(slotEl) {
   if (!slotEl) return;
@@ -447,6 +613,7 @@ function colorTintPanelMount(slotEl) {
       var curRender = _renderGetCurrent();
       var curCustomBg = _backdropGetCustomColor();
       _applyAllVisualSettings(tintId, curBackdrop, curRender, curCustomBg);
+      _updateComboPreview(slotEl);
 
       slotEl.querySelectorAll('[data-tint-id]').forEach(function (b) {
         b.setAttribute('aria-pressed', 'false');
@@ -469,20 +636,61 @@ function colorTintPanelMount(slotEl) {
     });
   });
 
-  // Helper to update the single preview card
-  function _updateSinglePreview(prevData) {
-    var prevEl = slotEl.querySelector('#tint-single-preview');
-    if (!prevEl || !prevData) return;
-    prevEl.setAttribute('style', prevData.style);
-    prevEl.innerHTML = prevData.html;
-  }
-
   // Wire Custom Background Color Controls
   var bgSection = slotEl.querySelector('#tint-bg-picker-section');
   var colorInput = slotEl.querySelector('#tint-custom-bg-input');
   var hexInput = slotEl.querySelector('#tint-custom-bg-hex');
-  var hexPreview = slotEl.querySelector('#tint-bg-hex-preview');
   var resetBtn = slotEl.querySelector('#tint-custom-bg-reset');
+  var customToggle = slotEl.querySelector('#tint-custom-bg-toggle');
+  var customPopover = slotEl.querySelector('#tint-bg-custom-popover');
+
+  function _setPopoverOpen(open) {
+    // Attribute-based toggle (setAttribute/removeAttribute) so the hidden
+    // state reflects in both the real DOM and the sandbox DOM.
+    if (customPopover) {
+      if (open) customPopover.removeAttribute('hidden');
+      else customPopover.setAttribute('hidden', '');
+    }
+    if (customToggle) {
+      customToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      customToggle.classList.toggle('active', open);
+    }
+  }
+
+  _activeBgPopover = {
+    popover: customPopover,
+    toggle: customToggle,
+    close: function () { _setPopoverOpen(false); }
+  };
+
+  if (customToggle && customPopover) {
+    customToggle.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      _setPopoverOpen(customPopover.hasAttribute('hidden'));
+    });
+    customToggle.addEventListener('keydown', function (e) {
+      if (e && e.key === 'Escape' && !customPopover.hasAttribute('hidden')) _setPopoverOpen(false);
+    });
+  }
+
+  // Outside-click / Escape dismiss, wired ONCE per slot (the slot survives
+  // tab re-mounts; innerHTML does not). The handlers read the module-level
+  // _activeBgPopover so they always target the current popover instance.
+  if (!slotEl.getAttribute('data-bg-popover-wired')) {
+    slotEl.setAttribute('data-bg-popover-wired', '1');
+    document.addEventListener('click', function (e) {
+      var api = _activeBgPopover;
+      if (!api || !api.popover || api.popover.hidden) return;
+      if (e && e.target && e.target.closest) {
+        if (e.target.closest('#tint-bg-custom-popover')) return;
+        if (e.target.closest('#tint-custom-bg-toggle')) return;
+      }
+      api.close();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e && e.key === 'Escape' && _activeBgPopover) _activeBgPopover.close();
+    });
+  }
 
   function _applyBgColor(newColor) {
     if (!newColor || !newColor.startsWith('#')) return;
@@ -492,9 +700,13 @@ function colorTintPanelMount(slotEl) {
 
     if (colorInput) colorInput.value = newColor;
     if (hexInput) hexInput.value = newColor;
-    if (hexPreview) hexPreview.textContent = newColor;
     var colorWrapper = slotEl.querySelector('.tint-bg-color-wrapper');
     if (colorWrapper) colorWrapper.style.background = newColor;
+    var toggleSwatch = slotEl.querySelector('.tint-bg-custom-swatch');
+    if (toggleSwatch) toggleSwatch.style.background = newColor;
+
+    // Picking a color is a commit — close the popover.
+    _setPopoverOpen(false);
 
     // Update preset swatches
     slotEl.querySelectorAll('[data-bg-color]').forEach(function (swatch) {
@@ -504,12 +716,16 @@ function colorTintPanelMount(slotEl) {
       swatch.innerHTML = isAct ? '<span class="tint-bg-check">✓</span>' : '';
     });
 
-    // Update preview if in none mode
-    var prevEl = slotEl.querySelector('#tint-single-preview');
-    if (prevEl && _backdropGetCurrent() === 'none') {
-      prevEl.setAttribute('style', 'background: ' + newColor + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;');
-      prevEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + newColor + '</code></div>';
+    // Keep the Custom Canvas pill's mini preview in sync with the new color.
+    var nonePill = slotEl.querySelector('[data-backdrop-id="none"]');
+    if (nonePill) {
+      var nonePrev = nonePill.querySelector('.tint-pill-preview');
+      if (nonePrev) nonePrev.style.background = newColor;
     }
+
+    // The combined top preview shows the chosen canvas color on the stage
+    // (only matters when the Custom Canvas backdrop is active).
+    _updateComboPreview(slotEl);
   }
 
   slotEl.querySelectorAll('[data-bg-color]').forEach(function (swatch) {
@@ -540,7 +756,7 @@ function colorTintPanelMount(slotEl) {
     });
   }
 
-  // Wire Backdrop Clicks & Hover
+  // Wire Backdrop Clicks
   slotEl.querySelectorAll('[data-backdrop-id]').forEach(function (btn) {
     var bId = btn.getAttribute('data-backdrop-id');
     btn.addEventListener('click', function () {
@@ -548,6 +764,7 @@ function colorTintPanelMount(slotEl) {
       var curRender = _renderGetCurrent();
       var curCustomBg = _backdropGetCustomColor();
       _applyAllVisualSettings(curTint, bId, curRender, curCustomBg);
+      _updateComboPreview(slotEl);
 
       slotEl.querySelectorAll('[data-backdrop-id]').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
@@ -555,47 +772,10 @@ function colorTintPanelMount(slotEl) {
       if (bgSection) {
         bgSection.style.display = (bId === 'none') ? 'block' : 'none';
       }
-
-      if (bId === 'none') {
-        _updateSinglePreview({
-          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
-          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
-        });
-      } else {
-        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
-      }
-    });
-
-    btn.addEventListener('mouseenter', function () {
-      if (bId === 'none') {
-        var curCustomBg = _backdropGetCustomColor();
-        _updateSinglePreview({
-          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
-          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
-        });
-      } else {
-        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
-      }
     });
   });
 
-  var backdropPillsRow = slotEl.querySelector('.tint-pills-row');
-  if (backdropPillsRow && activeTab === 'backdrop') {
-    backdropPillsRow.addEventListener('mouseleave', function () {
-      var curB = _backdropGetCurrent();
-      if (curB === 'none') {
-        var curCustomBg = _backdropGetCustomColor();
-        _updateSinglePreview({
-          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
-          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
-        });
-      } else {
-        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[curB]);
-      }
-    });
-  }
-
-  // Wire Render Mode Clicks & Hover
+  // Wire Render Mode Clicks
   slotEl.querySelectorAll('[data-render-id]').forEach(function (btn) {
     var rId = btn.getAttribute('data-render-id');
     btn.addEventListener('click', function () {
@@ -603,23 +783,12 @@ function colorTintPanelMount(slotEl) {
       var curBackdrop = _backdropGetCurrent();
       var curCustomBg = _backdropGetCustomColor();
       _applyAllVisualSettings(curTint, curBackdrop, rId, curCustomBg);
+      _updateComboPreview(slotEl);
 
       slotEl.querySelectorAll('[data-render-id]').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
-      _updateSinglePreview(RENDER_MODE_PREVIEWS[rId]);
-    });
-
-    btn.addEventListener('mouseenter', function () {
-      _updateSinglePreview(RENDER_MODE_PREVIEWS[rId]);
     });
   });
-
-  if (backdropPillsRow && activeTab === 'render') {
-    backdropPillsRow.addEventListener('mouseleave', function () {
-      var curR = _renderGetCurrent();
-      _updateSinglePreview(RENDER_MODE_PREVIEWS[curR]);
-    });
-  }
 }
 
 function colorTintPanelUnmount() { /* no-op */ }

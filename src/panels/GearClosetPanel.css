@@ -604,15 +604,6 @@
 .gc-type-worn { color: var(--accent-purple, #a78bfa); background: color-mix(in srgb, var(--accent-purple, #a78bfa) 8%, transparent); }
 .gc-type-cons { color: var(--warning, #f59e0b); background: color-mix(in srgb, var(--warning, #f59e0b) 8%, transparent); }
 
-/* ── Detail: secondary ("also fits") spec card ────────────────────── */
-.sp-detail-spec--secondary {
-  background: color-mix(in srgb, var(--accent-purple, #a78bfa) 7%, transparent) !important;
-  border-color: color-mix(in srgb, var(--accent-purple, #a78bfa) 30%, transparent) !important;
-}
-.sp-detail-spec--secondary .sp-spec-value {
-  color: var(--accent-purple, #c4b5fd) !important;
-}
-
 /* ── GROUP-BY headers (grid + table) ─────────────────────────────── */
 .gc-group-hdr {
   grid-column: 1 / -1;

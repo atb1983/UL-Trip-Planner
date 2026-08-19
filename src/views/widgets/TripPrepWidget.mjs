@@ -23,8 +23,12 @@
   // Mirrors the InspirationWidget.mjs / NearEventsWidget.mjs pattern: a single
   // CSS string injected into the slot's `<style>` tag so the widget is portable.
   var TP_CSS = ''
-    // Widget chrome — subtle indigo+cyan+green wash on a glass base.
-    + '.tp-widget-shell{background:linear-gradient(135deg,rgba(99,102,241,0.10) 0%,rgba(6,182,212,0.06) 50%,rgba(16,185,129,0.04) 100%),var(--glass,#0f172a);border:1px solid rgba(99,102,241,0.22)}'
+    // Widget chrome — NORMALIZED (user request): the card background rides
+    // the shared .widget / --widget-card-bg contract like every other widget
+    // (base 160deg gradient + the slot's data-widget-tint wash), so the bg
+    // color + opacity match the rest of the dashboard. Only the indigo
+    // border accent remains as TripPrep identity.
+    + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
     // Progress card — thin indigo top accent line via ::before.
     + '.tp-progress-card{position:relative;overflow:hidden;background:rgba(255,255,255,0.025);padding:11px 13px;border-radius:var(--radius,#12px);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:12px}'
     + '.tp-progress-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent,#06b6d4),transparent);opacity:.65}'

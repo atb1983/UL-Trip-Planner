@@ -136,6 +136,20 @@ async function runTests() {
       'unmount invalidates in-flight requests');
   });
 
+  await tester.group('card background rides the shared widget contract (normalized)', (t) => {
+    // User request: all widget cards must share the same bg color + opacity.
+    // The shared .widget / --widget-card-bg system (src/styles/styles/_widgets.css)
+    // is the single source; the old bespoke 0.4-alpha base here was far more
+    // transparent than every other card (0.72/0.82) and washed out over a
+    // light canvas.
+    t.assert(!/^\.insp-widget\{[^}]*background:/m.test(source),
+      '.insp-widget no longer sets its own card background (rides --widget-card-bg)');
+    t.assert(!/rgba\(15, 23, 42, 0\.4\)/.test(source),
+      'the old bespoke 0.4-alpha card base is gone');
+    t.assert(/\.insp-widget\{border-color:rgba\(167,139,250,0\.3\);display:flex;flex-direction:column\}/.test(source),
+      'the purple border accent + flex column identity are preserved');
+  });
+
   await tester.group('mount does not flash synchronous preview content', (t) => {
     const { sandbox, callbacks } = buildSandbox();
     const slot = buildSlot();

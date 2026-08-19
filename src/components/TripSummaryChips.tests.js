@@ -164,6 +164,24 @@ tester.group('Group 3 — shared display formatters', function () {
   const start = TSC.formatStart('2026-08-14T06:00');
   tester.assert(start.indexOf('Aug') !== -1 && start.indexOf('14') !== -1, 'start date formats month + day');
   tester.assertEq(TSC.formatStart(''), '', 'no start → empty');
+  // formatStartBadge — pretty Day + Time for the trip-name heroes. Use a
+  // future date (10 days out) so the day always takes the weekday branch
+  // (never the flaky Today/Tomorrow relative label).
+  const future = new Date(Date.now() + 10 * 86400000);
+  future.setHours(6, 30, 0, 0);
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+  const iso = future.getFullYear() + '-' + pad2(future.getMonth() + 1) + '-' + pad2(future.getDate()) +
+    'T' + pad2(future.getHours()) + ':' + pad2(future.getMinutes());
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const badge = TSC.formatStartBadge(iso);
+  tester.assertEq(badge.day, wd + ', ' + months[future.getMonth()] + ' ' + future.getDate(), 'badge day reads weekday + short date');
+  tester.assertEq(badge.time, '6:30 AM', 'badge time is a friendly 12-hour clock');
+  const pm = TSC.formatStartBadge('2026-08-14T18:45');
+  tester.assertEq(pm.time, '6:45 PM', 'afternoon time shows PM');
+  tester.assertEq(TSC.formatStartBadge(''), null, 'empty start → null');
+  tester.assertEq(TSC.formatStartBadge(null), null, 'null start → null');
+  tester.assertEq(TSC.formatStartBadge('not-a-date'), null, 'malformed start → null');
 });
 
 // ─── Group 4: syncChips hydration ────────────────────────────────────────────
@@ -215,6 +233,7 @@ tester.group('Group 6 — window.TripSummaryChips API surface', function () {
   tester.assert(typeof TSC.syncChips === 'function', 'syncChips exposed');
   tester.assert(typeof TSC.formatLocation === 'function', 'formatLocation exposed');
   tester.assert(typeof TSC.formatDuration === 'function', 'formatDuration exposed');
+  tester.assert(typeof TSC.formatStartBadge === 'function', 'formatStartBadge exposed');
   tester.assert(Array.isArray(TSC.CHIP_ORDER), 'CHIP_ORDER exposed as array');
   tester.assert(typeof TSC.CHIP_TEMPLATE === 'string' && TSC.CHIP_TEMPLATE.length > 0, 'CHIP_TEMPLATE exposed');
 });

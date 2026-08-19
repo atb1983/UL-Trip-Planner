@@ -186,6 +186,17 @@ async function runTests() {
       'unmount function attached to window.unmountTripPrepWidget');
   });
 
+  await tester.group('card background rides the shared widget contract (normalized)', (t) => {
+    // User request: all widget cards must share the same bg color + opacity.
+    // The shared .widget / --widget-card-bg system (src/styles/styles/_widgets.css)
+    // is the single source; the old bespoke var(--glass) shell made TripPrep
+    // render a solid (opaque) card while every other card is translucent glass.
+    t.assert(!/\.tp-widget-shell\{[^}]*background:/.test(mjsSrc),
+      '.tp-widget-shell no longer sets its own card background (rides --widget-card-bg)');
+    t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
+      'the indigo border accent is preserved as TripPrep identity');
+  });
+
   await tester.group('mount with draft populates packing progress, countdown, trailhead', (t) => {
     const i18n = minimalI18nDict();
     // Provide a gear checklist with 3 packed out of 5 items

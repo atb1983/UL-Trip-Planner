@@ -71,6 +71,10 @@ var AT_ACTIVE_TRIP_KEYS = [
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
 // atWireOverviewToggles on every deployed-mode mount.
 var AT_OV_COLLAPSE_KEY = 'td_at_ov_section_collapse';
+// Gear Pack Companion side-card collapse persistence (user request):
+// {category, hydration} booleans for the Category Distribution + Hydration
+// & Nutrition Planner cards; applied + wired by atWireSideCardCollapse.
+var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
@@ -170,6 +174,7 @@ var AT_OV_SCORE_MARKUP =
       '</div>';
 
 var atHeroTimerInterval = null;
+var atHeroNowInterval = null;
 
 // AT-8: completed-trip CTA morph — a few seconds after a trip completes the
 // celebratory "EXPEDITION COMPLETED ✓" flips to "RETURN TO DASHBOARD" (the
@@ -197,7 +202,27 @@ var AT_HERO_TEMPLATE = `
   <div class="ha-row1">
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
     <div class="ha-title-stack">
-      <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
+      <!-- Day + Time badge beside the trip name (Trip Designer hero reuse —
+           same TripSummaryChips.formatStartBadge formatter + draft.startDate).
+           Hidden until a start is set. -->
+      <div class="ha-title-row">
+        <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
+        <div class="at-hero-start" id="at-hero-start" hidden>
+          <span class="at-hero-start-ico" aria-hidden="true">🚀</span>
+          <span class="at-hero-start-day" data-bind="at-hero-start-day">—</span>
+          <span class="at-hero-start-sep" aria-hidden="true">·</span>
+          <span class="at-hero-start-time" data-bind="at-hero-start-time">—</span>
+        </div>
+        <!-- Live now-clock (user request): right now's date + time INCLUDING
+             seconds, ticking every second via atStartHeroNowClock. Always
+             visible — it's the current time, not the planned start. -->
+        <div class="at-hero-now" id="at-hero-now" aria-label="Current date and time">
+          <span class="at-hero-now-ico" aria-hidden="true">🕒</span>
+          <span class="at-hero-now-day" data-bind="at-hero-now-day">—</span>
+          <span class="at-hero-now-sep" aria-hidden="true">·</span>
+          <span class="at-hero-now-time" data-bind="at-hero-now-time">—:—:—</span>
+        </div>
+      </div>
     </div>
     <div class="ha-spacer"></div>
   </div>
@@ -252,7 +277,9 @@ var AT_HERO_TEMPLATE = `
        still drive them. Empty stats are hidden entirely (no "--" badges). -->
   <div class="ha-row2" id="at-hero-chips">
     ${AT_TRIP_CHIPS_MARKUP}
-    <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
+    <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
+         user request: two badges must not share the same icon). -->
+    <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
     <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
     <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
@@ -614,7 +641,7 @@ var AT_CANVAS_TEMPLATE =
       // routing (atRoutePanelToSideInspector).
       '<div class="at-side-panel at-side-gear" id="at-side-gear-panel" style="display:none;">' +
         '<div class="at-side-head">' +
-          '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack</div>' +
+          '<div class="at-side-title"><span class="emoji">🎒</span> Gear Pack Companion</div>' +
         '</div>' +
         // User request: the dedicated progress-wrap host card was removed —
         // the GearPackWidget keeps its progress bar + Pack Summary / Clear
@@ -622,8 +649,19 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
-        '<div class="at-side-card" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
+        '<div class="at-side-card at-side-collapsible" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
+          '<button type="button" class="at-side-collapse-btn" data-at-collapse="category" aria-expanded="true" aria-controls="at-side-category-content" aria-label="Collapse Category Distribution" title="Collapse">▾</button>' +
           '<div id="at-side-category-content"></div>' +
+        '</div>' +
+        // Hydration & Nutrition card (user request): mirrors the planner
+        // widget and is the single source of truth for the pack's derived
+        // Water/Food/Electrolytes rows — hovering it highlights those rows
+        // in the checklist (td:hydration-hover, handled by GearPackWidget).
+        // Both cards are collapsible (user request) — the chevron toggles
+        // .collapsed and the widget head stays as the collapsed header.
+        '<div class="at-side-card at-side-collapsible" id="at-side-gear-hydration" style="border-top:3px solid #38bdf8;">' +
+          '<button type="button" class="at-side-collapse-btn" data-at-collapse="hydration" aria-expanded="true" aria-controls="at-side-hydration-content" aria-label="Collapse Hydration &amp; Nutrition Planner" title="Collapse">▾</button>' +
+          '<div id="at-side-hydration-content"></div>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -650,6 +688,22 @@ function atReadTripDraft() {
         // Require at least origin + activity + startDate for a usable draft.
         if (parsed.origin && parsed.activity && parsed.startDate) return parsed;
       }
+    }
+  } catch (_) { /* malformed JSON — fall through */ }
+  return null;
+}
+
+// Lenient draft read for the countdown surfaces: returns the raw draft
+// (or null) WITHOUT the origin+activity gate, so a trip whose startDate is
+// set but whose origin/activity are missing (e.g. coordinates-only origin)
+// still gets its "Starts in" countdown — the timer only needs startDate.
+function atReadRawTripDraft() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
     }
   } catch (_) { /* malformed JSON — fall through */ }
   return null;
@@ -697,9 +751,20 @@ function atFormatLocation(value, fallback) {
     var lat = parseFloat(coordMatch[1]);
     var lon = parseFloat(coordMatch[2]);
     if (!isNaN(lat) && !isNaN(lon)) {
-      // Try to resolve to a home location name when available
-      var homeName = _resolveHomeLocationName();
-      if (homeName) return homeName;
+      // User request: coordinates that ARE the user's stored home location
+      // display as "My location" — but ONLY when they actually match the
+      // home coords (within the 2-decimal display precision). Never label a
+      // foreign coordinate pair with the home name. tdResolveHomeLocation
+      // is the designer's top-level resolver (same module-block scope in
+      // the shell); guarded here for the standalone fallback path (tests,
+      // designer absent).
+      if (typeof tdResolveHomeLocation === 'function') {
+        var home = tdResolveHomeLocation();
+        if (home && typeof home.lat === 'number' && typeof home.lon === 'number'
+            && Math.abs(home.lat - lat) < 0.005 && Math.abs(home.lon - lon) < 0.005) {
+          return 'My location';
+        }
+      }
       return lat.toFixed(2) + ', ' + lon.toFixed(2);
     }
   }
@@ -1377,6 +1442,83 @@ function atGearPackCounts() {
   return { packed: 0, unpacked: 0 };
 }
 
+// Packed/total count for the confirm-gear CTA label — mirrors the Gear
+// Weight card's gw-confirm-btn dialed count exactly (totalList ∪ owned
+// closet ∪ ghost-packed, deduped by normalized name) so the footer CTA
+// says the same thing as the widget's confirm button (user request).
+function atGearPackedRatio() {
+  try {
+    var normName = function (n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var items = [];
+    if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList) && window.lastApiResult.totalList.length > 0) {
+      items = window.lastApiResult.totalList.slice();
+    }
+    // Owned closet union — the same resolution GearWeightWidget._getItems
+    // uses, so the count matches the Weight Breakdown card.
+    var closet = [];
+    try {
+      if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
+        var all = window.GearRepository.getAll();
+        if (Array.isArray(all) && all.length > 0) closet = all.slice();
+      }
+    } catch (_) {}
+    if (!closet.length) {
+      try {
+        var rawCloset = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('td_all_gear'));
+        if (rawCloset) closet = JSON.parse(rawCloset);
+      } catch (_) {}
+    }
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var nm = items[i] && (items[i].name || items[i].item || items[i]._name || '');
+      if (nm) seen[normName(nm)] = 1;
+    }
+    for (var ci = 0; ci < closet.length; ci++) {
+      var key = closet[ci] && (closet[ci].name || closet[ci].item || '');
+      var nKey = normName(key);
+      if (!nKey || seen[nKey]) continue;
+      seen[nKey] = 1;
+      items.push(closet[ci]);
+    }
+    // Ghost-packed NOT-IN-CLOSET items (td_gear_packed_missing) are injected
+    // the same way the weight card does, so a ghost-only pack counts.
+    try {
+      var ghostRaw = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (ghostRaw) {
+        var ghostMap = JSON.parse(ghostRaw) || {};
+        for (var gk in ghostMap) {
+          if (!Object.prototype.hasOwnProperty.call(ghostMap, gk) || !ghostMap[gk]) continue;
+          var gKey = normName(gk);
+          if (!gKey || seen[gKey]) continue;
+          seen[gKey] = 1;
+          var gd = ghostMap[gk];
+          items.push({ name: gk, item: gk, weight: (gd && Number(gd.wt)) || 0, _ghost: true });
+        }
+      }
+    } catch (_) {}
+    // Packed checklist (heal legacy arrays the same way the widget does).
+    var packed = {};
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      if (raw !== null && raw !== undefined) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (var pli = 0; pli < parsed.length; pli++) { if (parsed[pli]) packed[parsed[pli]] = true; }
+        } else if (parsed && typeof parsed === 'object') {
+          packed = parsed;
+        }
+      }
+    } catch (_) {}
+    var packedCount = 0;
+    for (var pi = 0; pi < items.length; pi++) {
+      var name = items[pi] && (items[pi].name || items[pi].item || items[pi]._name || '');
+      if (name && packed[name] === true) packedCount++;
+    }
+    return { packed: packedCount, total: items.length };
+  } catch (_) {}
+  return { packed: 0, total: 0 };
+}
+
 
 // ─── P4.4 Trends helper ────────────────────────────────
 //
@@ -1629,6 +1771,19 @@ function atWireCanvasHead(canvas) {
     designerBtn.setAttribute('data-wired-head', '');
     designerBtn.addEventListener('click', function () {
       try {
+        // Live-trip lock (user request): once the trip has STARTED the
+        // itinerary is frozen — the designer must not be reopened to edit
+        // a deployed trip. Checked at click time (not just at mount) so a
+        // mid-session deploy can never be bypassed via a stale badge.
+        var cs = tdTripConfirmState || atLoadConfirmState();
+        if (cs && cs.tripState === 'active') {
+          if (typeof window.globalShowToast === 'function') {
+            try {
+              window.globalShowToast('\uD83D\uDD12 Trip has started — the itinerary is locked. Finish or discard the trip to plan a new one.', 'warning');
+            } catch (_) {}
+          }
+          return;
+        }
         if (typeof window !== 'undefined') { window.__tdEditActivePending = true; }
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('designing');
@@ -1636,6 +1791,11 @@ function atWireCanvasHead(canvas) {
       } catch (_) { /* defensive — never break nav on shellMode absence */ }
     });
   }
+  // Sync the designer badge's locked state (label + aria-disabled) against
+  // the CURRENT trip state — called at mount AND from globalUpdateTripUI so
+  // a mid-session deploy (pre-deploy → active) locks the badge without a
+  // canvas re-mount. Re-applying on every UI sync is idempotent.
+  atSyncCanvasHeadLock(canvas);
   // ⚙️ Customize — reuses the dashboard's globalOpenDashboardCustomize
   // popover (generalized to resolve the ov-* grids in deployed mode).
   var custBtn = canvas.querySelector('#at-btn-customize');
@@ -1650,6 +1810,38 @@ function atWireCanvasHead(canvas) {
       } catch (_) { /* defensive */ }
     });
   }
+}
+
+// Sync the ← Trip Designer badge to the CURRENT trip state (user request:
+// a started trip locks the designer). When tripState is 'active' the badge
+// becomes disabled (aria-disabled, .at-qa-btn--locked, 🔒 label + tooltip)
+// so the edit path is visibly closed; otherwise it returns to the normal
+// edit badge. Idempotent — safe to call on every UI sync.
+function atSyncCanvasHeadLock(canvas) {
+  if (!canvas) return;
+  var designerBtn = canvas.querySelector('#at-btn-back-designer');
+  if (!designerBtn) return;
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var locked = !!(cs && cs.tripState === 'active');
+  try {
+    if (locked) {
+      designerBtn.setAttribute('aria-disabled', 'true');
+      if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
+        designerBtn.classList.add('at-qa-btn--locked');
+      }
+      designerBtn.textContent = '\uD83D\uDD12 Trip started';
+      designerBtn.title = 'Trip has started — the itinerary is locked';
+      designerBtn.setAttribute('aria-label', 'Trip has started — editing is locked');
+    } else {
+      designerBtn.removeAttribute('aria-disabled');
+      if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
+        designerBtn.classList.remove('at-qa-btn--locked');
+      }
+      designerBtn.textContent = '\u2190 Trip Designer';
+      designerBtn.title = '';
+      designerBtn.setAttribute('aria-label', 'Back to Trip Designer');
+    }
+  } catch (_) { /* badge may be missing attrs in test stubs */ }
 }
 
 // ── AT customize: apply persisted widget visibility + order ──────────
@@ -3159,8 +3351,10 @@ function atHydrateDeployBtn(canvas) {
       }
     }
   } else {
-    // pre-deploy: START TRIP (DEPART ON TRAIL) — amber like the mockup.
-    btn.classList.add('pre-deploy', 'amber');
+    // pre-deploy: START TRIP (DEPART ON TRAIL). User request: with NO
+    // warnings the CTA is GREEN (emerald — go); the amber/orange review
+    // tint only appears while pre-flight warnings are outstanding.
+    btn.classList.add('pre-deploy');
     // User request: the ⚠️ review warning only appears while the user
     // hasn't completed ANY pre-flight confirm (both weather + gear
     // unconfirmed). Once either confirm is done, remaining steps are
@@ -3168,12 +3362,12 @@ function atHydrateDeployBtn(canvas) {
     // title tooltip explains exactly what's still incomplete.
     var showWarning = incompleteSteps.length > 0 && !wxConfirmed && !gearDone;
     if (showWarning) {
-      btn.classList.add('review');
+      btn.classList.add('review', 'amber');
       if (iconEl) iconEl.textContent = '\u26A0\uFE0F';
       btn.setAttribute('aria-label', 'Start trip with ' + incompleteSteps.length + ' incomplete step' + (incompleteSteps.length > 1 ? 's' : ''));
       btn.setAttribute('title', 'Before starting: ' + incompleteSteps.join('; '));
     } else {
-      btn.classList.add('ready');
+      btn.classList.add('ready', 'emerald');
       if (iconEl) iconEl.textContent = '\uD83D\uDE80';
       btn.setAttribute('aria-label', 'Start the trip');
       btn.setAttribute('title', 'Start the trip');
@@ -3246,23 +3440,21 @@ function atHydrateDeployBtn(canvas) {
       }
     }
   }
-  // Gear CTA: warn (⚠️ + amber tint + tooltip) when nothing is packed yet.
-  // Confirming is still allowed — the warning just nudges the user to mark
-  // items in the checklist first. Confirming via the gear panel's
-  // .gp-confirm-wrap button (globalFinishPacking) hides the CTA entirely,
-  // so the warning clears with it.
+  // Gear CTA: label + icon mirror the Gear Weight card's gw-confirm-btn
+  // dialed state (user request) — "Confirm gear packed (X/N)" with a ✓
+  // when items are packed, ⚠️ + amber tint + tooltip when 0/N (nothing
+  // packed yet). Confirming is still allowed — the warning just nudges the
+  // user to mark items in the checklist first, and the click handler asks
+  // for explicit confirmation before proceeding with 0 items.
   if (showGearCta && gearCta) {
-    var gearEmpty = atGearNothingPacked();
+    var gearRatio = atGearPackedRatio();
+    var gearEmpty = gearRatio.packed === 0;
     if (typeof gearCta.querySelector === 'function') {
       var gearIco = gearCta.querySelector('.cta-ico');
       var gearLbl = gearCta.querySelector('.cta-label');
-      if (gearIco) gearIco.textContent = gearEmpty ? '⚠️' : '🎒';
-      // Mockup v2: "CONFIRM GEAR PACK (4.18 KG)" — the real base pack
-      // weight when anything is packed (via atComputeBpwG), plain label
-      // when the pack is empty (no weight suffix).
+      if (gearIco) gearIco.textContent = gearEmpty ? '⚠️' : '✅';
       if (gearLbl) {
-        var bpwG = atComputeBpwG();
-        gearLbl.textContent = 'CONFIRM GEAR PACK' + (bpwG > 0 ? ' (' + (bpwG / 1000).toFixed(2) + ' KG)' : '');
+        gearLbl.textContent = 'Confirm gear packed (' + gearRatio.packed + '/' + gearRatio.total + ')';
       }
     }
     if (gearCta.classList && typeof gearCta.classList.remove === 'function') {
@@ -3323,13 +3515,26 @@ function atHydrateDeployBtn(canvas) {
     // step 2 of the visible roadmap (weather → start), never step 3.
     hintText = (gearOn ? 'Step 3 of ' : 'Step 2 of ') + stepTotal + ': Weather & gear locked! Tap to deploy live GPS tracking.';
   }
+  // User request: after the user REVIEWS (confirms) the conditions, the
+  // warning counter + hazards label + 🚩 icon must NOT disappear while they
+  // are still on the WEATHER step (step 1) — the advisories are still on
+  // the route. The counter belongs to step 1 ONLY: once the user advances
+  // to the gear step (step 2), the hint shows the plain step guidance and
+  // never carries the "advisories on route" prefix.
+  if (totalWarn > 0 && wxConfirmed && currentStep === 'weather' && state !== 'complete') {
+    hintIco = '🚩';
+    var wxWarnPin = atWeatherWarningCounts();
+    hintText = wxWarnPin.high + ' HIGH \u00b7 ' + wxWarnPin.med + ' MED advisories on route \u2014 ' + hintText;
+  }
   atSetBind(canvas, 'at-footer-hint', hintText);
   atSetBind(canvas, 'at-footer-hint-ico', hintIco);
-  // Review Warnings button visibility: only while unconfirmed weather
-  // advisories exist; hidden in every other step state. Severity color
-  // (user request): RED pill when HIGH advisories exist, YELLOW when only
-  // MED — mirrors the confirm-weather CTA's warn-red/warn-amber classes.
-  var showWarnBtn = !wxConfirmed && totalWarn > 0;
+  // Review Warnings button visibility: like the advisory counter, it belongs
+  // to the WEATHER step (step 1) only — shown while the user is on that
+  // step with advisories (reviewed or not), hidden on later steps, once the
+  // trip is live or complete. Severity color (user request): RED pill when
+  // HIGH advisories exist, YELLOW when only MED — mirrors the
+  // confirm-weather CTA's warn-red/warn-amber classes.
+  var showWarnBtn = totalWarn > 0 && state === 'pre-deploy' && currentStep === 'weather';
   if (warnBtn) {
     if (showWarnBtn) {
       if (warnBtn.style) warnBtn.style.display = '';
@@ -3388,11 +3593,19 @@ function atWireDeployBtn(canvas) {
       // Active → finish trip (require confirmation).
       atCompleteTrip(canvas);
     } else if (state === 'complete') {
-      // Complete → go back to the Dashboard
-      if (typeof window.globalSwitchShellMode === 'function') {
-        try { window.globalSwitchShellMode('dashboard'); } catch (_) {}
-      } else if (typeof window.globalChangeStep === 'function') {
-        try { window.globalChangeStep(0); } catch (_) {}
+      // Complete → go back to the Dashboard. Uses the SAME canonical
+      // navigation as globalDiscardActiveTrip / globalArchiveTrip:
+      // globalReturnToDashboard syncs legacy extras + flips the shell mode
+      // (DashboardView's onChange listener re-mounts the canvas). The old
+      // globalSwitchShellMode reference was never defined and fell through
+      // to legacy globalChangeStep(0), which only toggles retired
+      // .setup-step DOM and never touched the shell canvas (user report:
+      // "return to dashboard CTA doesn't work").
+      if (typeof window.globalReturnToDashboard === 'function') {
+        try { window.globalReturnToDashboard(); } catch (_) {}
+      } else if (typeof window.globalShellMode !== 'undefined' &&
+                 typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('dashboard'); } catch (_) {}
       }
     } else {
       // Pre-deploy → start the trip. The incomplete-steps warning dialog
@@ -3469,13 +3682,29 @@ function atWireDeployBtn(canvas) {
   if (gearCta && typeof gearCta.getAttribute === 'function' && gearCta.getAttribute('data-wired-gear-cta') === null) {
     gearCta.setAttribute('data-wired-gear-cta', '');
     gearCta.addEventListener('click', function () {
-      if (typeof window.globalFinishPacking === 'function') {
-        try { window.globalFinishPacking(); } catch (_) {}
+      // User request: with 0 items packed, ask for explicit confirmation
+      // before proceeding — the CTA is amber/warned, so a tap must confirm
+      // the user really wants to confirm the gear step with an empty pack.
+      var gearRatio = atGearPackedRatio();
+      var proceed = function () {
+        if (typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        }
+        // Immediately swap back to deploy button.
+        gearCta.style.display = 'none';
+        if (btn && btn.style) btn.style.display = '';
+        atHydrateDeployBtn(canvas);
+      };
+      if (gearRatio.packed === 0 && typeof window.globalShowDeleteConfirmModal === 'function') {
+        window.globalShowDeleteConfirmModal({
+          title: 'Proceed with 0 items?',
+          message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
+          confirmLabel: 'Proceed with 0 items',
+          onConfirm: proceed,
+        });
+        return;
       }
-      // Immediately swap back to deploy button.
-      gearCta.style.display = 'none';
-      if (btn && btn.style) btn.style.display = '';
-      atHydrateDeployBtn(canvas);
+      proceed();
     });
   }
 }
@@ -3689,7 +3918,7 @@ function atHydrateTimerCard(canvas, draft) {
   if (!canvas) return;
   var card = canvas.querySelector('#ov-timer-card');
   if (!card) return;
-  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = atReadTripDraft() || atReadRawTripDraft();
   if (!draft) draft = {};
   // ── Timer display ────────────────────────────────────────────
   // Timestamps come from window OR localStorage — after a reload the
@@ -4180,7 +4409,11 @@ function atFormatHeroTimer(secs) {
 function atHydrateHeroTimer(canvas) {
   if (!canvas) return;
   var state = atDeriveTripState();
-  var draft = atReadTripDraft() || {};
+  // Lenient draft read: the countdown only needs startDate. The strict
+  // atReadTripDraft gate (origin + activity + startDate) would hide the
+  // "Starts in" countdown for trips whose origin/activity aren't set, so
+  // fall back to the raw draft — user request (countdown to trip start).
+  var draft = atReadTripDraft() || atReadRawTripDraft() || {};
   var timerText = '--:--:--';
   var subText = 'Not started yet';
   // Timestamps come from window OR localStorage — after a reload the
@@ -4338,11 +4571,19 @@ function atWireHeroWarnTeaser(canvas) {
   function handleWarnClick() {
     // Expand the Advisory card if collapsed.
     try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
-    // Scroll to insights section.
-    var advisoryPanel = canvas.querySelector('#slot-insights-at');
-    if (advisoryPanel && typeof advisoryPanel.scrollIntoView === 'function') {
-      try { advisoryPanel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-    }
+    // Scroll to the Insights widget + flash it — severity-colored pulse
+    // (user request: red for HIGH, orange for MED), owned by
+    // globalScrollToInsights.
+    try {
+      if (typeof window.globalScrollToInsights === 'function') {
+        window.globalScrollToInsights();
+      } else {
+        var advisoryPanel = canvas.querySelector('#slot-insights-at');
+        if (advisoryPanel && typeof advisoryPanel.scrollIntoView === 'function') {
+          try { advisoryPanel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
   warnEl.addEventListener('click', handleWarnClick);
   warnEl.addEventListener('keydown', function (ev) {
@@ -4367,7 +4608,11 @@ function atWireFooterWarnBtn(canvas) {
     try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
     try {
       if (typeof window.globalScrollToInsights === 'function') {
-        window.globalScrollToInsights();
+        // Severity-colored pulse (user request): RED for HIGH advisories,
+        // ORANGE for MED-only — matches the button's warn-red/warn-amber.
+        var sev = 'med';
+        try { var counts = atWeatherWarningCounts(); if (counts.high > 0) sev = 'high'; } catch (_) {}
+        window.globalScrollToInsights(sev);
       } else {
         var target = canvas.querySelector('#slot-insights-at') || canvas.querySelector('#ov-insights-card');
         if (target && typeof target.scrollIntoView === 'function') {
@@ -4850,24 +5095,33 @@ function atHydrateHeaderFromDraft(canvas) {
     if (raw) draft = JSON.parse(raw);
   } catch (_) {}
   const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
-  if (draft && draft.origin) {
-    // Hero title: prefer the user's trip name (the designer seeds a generic
-    // 'Outing' placeholder that is NOT a real name). Fall back to the
-    // friendly origin → destination — atFormatLocation shortens/resolves
-    // raw pasted coordinates so they never leak into the title.
+  if (titleEl && draft) {
+    // Hero title (user request: the trip name must live at at-trip-title):
+    // prefer the user's trip name FIRST — independent of whether the
+    // draft carries an origin — then fall back to the friendly
+    // origin → destination (atFormatLocation shortens/resolves raw pasted
+    // coordinates so they never leak into the title). The designer seeds
+    // generic 'Outing' / 'My Adventure' placeholders that are NOT real
+    // names, so they are excluded. The improved designer autofill bakes
+    // the destination into the name ("Scenic Hike to Summit Ridge"), so
+    // the "→ destination" suffix is appended only when the name does NOT
+    // already name the destination — never "... to Summit Ridge → Summit
+    // Ridge".
     var tripName = String(draft.tripName || '').trim();
     var toLoc = (draft.destinationName || draft.destination || '');
     if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
     var heroTitle = '';
-    if (tripName && tripName !== 'Outing') {
-      heroTitle = toLoc ? (tripName + ' → ' + toLoc) : tripName;
-    } else {
+    if (tripName && tripName !== 'Outing' && tripName !== 'My Adventure') {
+      var toSeg = toLoc ? String(toLoc).split(/[,:;–—]/)[0].trim().toLowerCase() : '';
+      var nameHasDest = !!toSeg && tripName.toLowerCase().indexOf(toSeg) !== -1;
+      heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
+    } else if (draft.origin) {
       var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
       heroTitle = toLoc ? (fromLoc + ' → ' + toLoc) : (fromLoc + ' · Active Trip');
+    } else {
+      heroTitle = 'Trip Active';
     }
-    if (titleEl) titleEl.textContent = heroTitle || 'Trip Active';
-  } else {
-    if (titleEl) titleEl.textContent = 'Trip Active';
+    titleEl.textContent = heroTitle || 'Trip Active';
   }
   // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
   // crew · start · duration, hydrated via the shared TripSummaryChips
@@ -4911,6 +5165,29 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateHeroBpw(canvas);
   // Emergency SOS chip: the profile's emergency contact — hidden when unset.
   atHydrateHeroSos(canvas);
+  // Day + Time badge beside the trip name (Trip Designer hero reuse — the
+  // same formatStartBadge formatter + draft.startDate the designer badge
+  // uses). Hidden when the start is unset or the shared component is absent.
+  var atStartBadge = canvas.querySelector('[data-bind="at-hero-start"]');
+  var atStartDay = canvas.querySelector('[data-bind="at-hero-start-day"]');
+  var atStartTime = canvas.querySelector('[data-bind="at-hero-start-time"]');
+  if (atStartBadge && atStartDay && atStartTime) {
+    var atStartParts = (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function')
+      ? window.TripSummaryChips.formatStartBadge(draft && draft.startDate)
+      : atHeroStartParts(draft && draft.startDate);
+    if (atStartParts) {
+      atStartDay.textContent = atStartParts.day;
+      atStartTime.textContent = atStartParts.time;
+      atStartBadge.hidden = false;
+    } else {
+      atStartBadge.hidden = true;
+    }
+  }
+  // Live now-clock (user request): right now's date + time INCLUDING
+  // seconds, next to the trip-start badge. Always visible and ticking every
+  // second while the hero is mounted (atStartHeroNowClock self-clears when
+  // the canvas leaves #shell-canvas, so a stale clock can never tick).
+  atStartHeroNowClock(canvas);
 }
 
 // ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────
@@ -5348,6 +5625,88 @@ function atFormatDate(value) {
   } catch (_) { return value; }
 }
 
+// Day + Time badge parts for the hero (Trip Designer hero reuse — the same
+// TripSummaryChips.formatStartBadge surface). Local fallback for sandbox /
+// broken-include edges; returns { day, time } or null.
+function atHeroStartParts(value) {
+  if (!value) return null;
+  try {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return null;
+    const now = new Date();
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((dStart - dayStart) / 86400000);
+    let day;
+    if (diffDays === 0) day = 'Today';
+    else if (diffDays === 1) day = 'Tomorrow';
+    else {
+      const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+    }
+    const h = d.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+  } catch (_) { return null; }
+}
+
+// Live now-clock parts (user request): right now's date + time INCLUDING
+// seconds. Day = weekday + short date; time = friendly 12-hour clock with
+// seconds — the hero badge ticks every second via atStartHeroNowClock.
+function atHeroNowParts(d) {
+  try {
+    if (!d || isNaN(d.getTime())) return null;
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+    const h = d.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    const time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
+    return { day: day, time: time };
+  } catch (_) { return null; }
+}
+function atRefreshHeroNow(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  const dayEl = canvas.querySelector('[data-bind="at-hero-now-day"]');
+  const timeEl = canvas.querySelector('[data-bind="at-hero-now-time"]');
+  if (!dayEl || !timeEl) return;
+  const parts = atHeroNowParts(new Date());
+  if (!parts) return;
+  dayEl.textContent = parts.day;
+  timeEl.textContent = parts.time;
+}
+function atClearHeroNowInterval() {
+  if (atHeroNowInterval) {
+    try { clearInterval(atHeroNowInterval); } catch (_) {}
+    atHeroNowInterval = null;
+  }
+}
+// Starts the per-second tick for the live now-clock. Idempotent (clears any
+// previous interval). The tick guard mirrors the hero-timer pattern: it
+// self-clears as soon as the canvas leaves #shell-canvas, so a torn-down
+// view (or a test sandbox whose document can't confirm containment) never
+// leaks a ticking clock.
+function atStartHeroNowClock(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  if (typeof setInterval !== 'function' || typeof document === 'undefined') {
+    atRefreshHeroNow(canvas);
+    return;
+  }
+  atRefreshHeroNow(canvas);
+  atClearHeroNowInterval();
+  atHeroNowInterval = setInterval(function () {
+    try {
+      const c = document.getElementById('shell-canvas');
+      if (c && typeof c.contains === 'function' && c.contains(canvas)) atRefreshHeroNow(canvas);
+      else atClearHeroNowInterval();
+    } catch (_) { atClearHeroNowInterval(); }
+  }, 1000);
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -5403,6 +5762,9 @@ function globalQuickAddNote(text, mood) {
 // the inspector, and unmounts WidgetRegistry slots so no
 // orphaned DOM nodes or event handlers persist.
 function globalUnmountActiveTripView() {
+  // Stop the live now-clock tick (user request: no stray interval may fire
+  // against a torn-down view).
+  atClearHeroNowInterval();
   // Remove the document click listener for the more-menu leak fix.
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
@@ -5783,15 +6145,40 @@ function globalOpenBriefingDetail(cardId) {
 // AT-194: Supporting stub functions for mockup compatibility
 // These functions are used by the mockup and provide behavior for AT
 
-// Scroll to the Insights card (trip insights/warnings section)
-function globalScrollToInsights() {
-  var insightsCard = document.getElementById('ov-insights-card');
-  if (insightsCard) {
-    insightsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    insightsCard.style.transition = 'box-shadow 0.3s ease';
-    insightsCard.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.5)';
-    // User request: keep the highlight visible for a few seconds (~2s).
-    setTimeout(function () { insightsCard.style.boxShadow = ''; }, 2000);
+// Scroll to the Trip Insights & Warnings widget + flash it for a few
+// seconds (user request: severity-colored pulsing ring — ORANGE for MED,
+// RED for HIGH). The widget lives in #slot-insights-at (mounted widget
+// card); #ov-insights-card is the legacy pre-widget fallback. Severity is
+// derived from the live advisory counts when not passed explicitly.
+function globalScrollToInsights(severity) {
+  if (!severity) {
+    try {
+      var wc = atWeatherWarningCounts();
+      severity = wc.high > 0 ? 'high' : 'med';
+    } catch (_) { severity = 'med'; }
+  }
+  var slot = document.getElementById('slot-insights-at');
+  var target = slot || document.getElementById('ov-insights-card');
+  if (!target) return;
+  if (typeof target.scrollIntoView === 'function') {
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+  }
+  var card = (typeof target.querySelector === 'function' && target.querySelector('.widget'))
+    ? target.querySelector('.widget') : target;
+  if (card && card.classList && typeof card.classList.add === 'function') {
+    card.classList.remove('at-insights-flash', 'at-insights-flash--high');
+    card.classList.add('at-insights-flash');
+    if (severity === 'high') card.classList.add('at-insights-flash--high');
+    setTimeout(function () {
+      if (card.classList) card.classList.remove('at-insights-flash', 'at-insights-flash--high');
+    }, 2800);
+  } else if (card && card.style) {
+    // Legacy card fallback (no classList) — brief static severity ring.
+    card.style.transition = 'box-shadow 0.3s ease';
+    card.style.boxShadow = severity === 'high'
+      ? '0 0 0 2px rgba(239, 68, 68, 0.55)'
+      : '0 0 0 2px rgba(245, 158, 11, 0.55)';
+    setTimeout(function () { card.style.boxShadow = ''; }, 2800);
   }
 }
 
@@ -6205,6 +6592,12 @@ function globalUpdateTripUI(canvas) {
   // Deploy button.
   atHydrateDeployBtn(canvas);
 
+  // ← Trip Designer badge lock (user request): a started trip freezes the
+  // designer — sync the badge's locked state on every UI sync so a
+  // mid-session deploy (pre-deploy → active) closes the edit path without
+  // waiting for a canvas re-mount. Idempotent.
+  try { atSyncCanvasHeadLock(canvas); } catch (_) {}
+
   // Stepper.
   atHydrateStepper(canvas);
 
@@ -6397,12 +6790,80 @@ function _atAppendPanelPluginCredit(target, panelName) {
   host.appendChild(credit);
 }
 
+// Gear Pack Companion side-card collapse (user request): the Category
+// Distribution + Hydration & Nutrition Planner cards collapse to their
+// widget head (the title row stays as the collapsed header) via the
+// top-right chevron. Mirrors the overview-section pattern
+// (atWireOverviewToggles): toggles .collapsed on the card, keeps
+// aria-expanded + aria-label in sync, persists under a namespaced key.
+// Idempotent — safe on every panel reveal (restores persisted state,
+// binds each chevron once). Native <button> = Enter/Space for free.
+function atWireSideCardCollapse() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  var collapsed = { category: false, hydration: false };
+  try {
+    if (window.localStorage) {
+      var raw = window.localStorage.getItem(AT_SIDE_GEAR_COLLAPSE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          collapsed.category = !!parsed.category;
+          collapsed.hydration = !!parsed.hydration;
+        }
+      }
+    }
+  } catch (_) { /* best-effort */ }
+  var cards = [
+    { key: 'category', cardId: 'at-side-gear-category', label: 'Category Distribution' },
+    { key: 'hydration', cardId: 'at-side-gear-hydration', label: 'Hydration & Nutrition Planner' }
+  ];
+  for (var i = 0; i < cards.length; i++) {
+    var cfg = cards[i];
+    var card = document.getElementById(cfg.cardId);
+    var btn = card && typeof card.querySelector === 'function'
+      ? card.querySelector('[data-at-collapse="' + cfg.key + '"]')
+      : null;
+    if (!card || !btn || typeof btn.setAttribute !== 'function') continue;
+    if (collapsed[cfg.key]) {
+      if (typeof card.classList.add === 'function') card.classList.add('collapsed');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', 'Expand ' + cfg.label);
+    } else {
+      if (typeof card.classList.remove === 'function') card.classList.remove('collapsed');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-label', 'Collapse ' + cfg.label);
+    }
+    if (btn.__tdSideCollapseWired) continue;
+    btn.__tdSideCollapseWired = true;
+    btn.addEventListener('click', function (cardRef, btnRef, keyRef, labelRef) {
+      return function () {
+        var wasCollapsed = typeof cardRef.classList.contains === 'function' && cardRef.classList.contains('collapsed');
+        var nowCollapsed = !wasCollapsed;
+        if (nowCollapsed) {
+          if (typeof cardRef.classList.add === 'function') cardRef.classList.add('collapsed');
+        } else {
+          if (typeof cardRef.classList.remove === 'function') cardRef.classList.remove('collapsed');
+        }
+        btnRef.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+        btnRef.setAttribute('aria-label', (nowCollapsed ? 'Expand ' : 'Collapse ') + labelRef);
+        collapsed[keyRef] = nowCollapsed;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(AT_SIDE_GEAR_COLLAPSE_KEY, JSON.stringify(collapsed));
+          }
+        } catch (_) { /* best-effort */ }
+      };
+    }(card, btn, cfg.key, cfg.label));
+  }
+}
+
 // Mount the gear weight/category widgets into the Gear Pack right panel
 // (idempotent — safe to call on every reveal; skips already-populated
 // slots so rapid tab-switching doesn't reset widget state). Extracted so
 // both the AT mount (gearPackVisible) and the gear-checklist tab routing
 // share it.
 function atMountGearSideWidgets() {
+  try { atWireSideCardCollapse(); } catch (_) {}
   try {
     var gwSlot = document.getElementById('at-side-weight-content');
     if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
@@ -6414,6 +6875,35 @@ function atMountGearSideWidgets() {
     if (gcSlot && typeof window.mountGearCategoryWidget === 'function') {
       window.mountGearCategoryWidget(gcSlot);
     }
+  } catch (_) {}
+  try {
+    var ghSlot = document.getElementById('at-side-hydration-content');
+    if (ghSlot && typeof window.mountHydrationTrackerFull === 'function') {
+      window.mountHydrationTrackerFull(ghSlot);
+    }
+    atWireHydrationHover();
+  } catch (_) {}
+}
+
+// Hovering the Hydration & Nutrition side card highlights the Gear Pack's
+// derived Water/Food/Electrolytes rows (the pack listens for td:hydration-hover
+// and toggles its .gp-hyd-sync highlight). Hover is chosen over click so the
+// user can scan the checklist while keeping the mouse on the card.
+function atWireHydrationHover() {
+  try {
+    var card = document.getElementById('at-side-gear-hydration');
+    if (!card) return;
+    if (card.__tdHydHoverBound) return;
+    card.__tdHydHoverBound = true;
+    var emit = function (on) {
+      try {
+        if (typeof window.CustomEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('td:hydration-hover', { detail: { active: on } }));
+        }
+      } catch (_) { /* best-effort */ }
+    };
+    card.addEventListener('mouseenter', function () { emit(true); });
+    card.addEventListener('mouseleave', function () { emit(false); });
   } catch (_) {}
 }
 
@@ -6790,11 +7280,18 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeroWeather = atHydrateHeroWeather;
   window.atInit = atInit;
   window.atFormatDate = atFormatDate;
+  window.atFormatLocation = atFormatLocation;
+  window.atHeroStartParts = atHeroStartParts;
+  window.atHeroNowParts = atHeroNowParts;
+  window.atRefreshHeroNow = atRefreshHeroNow;
+  window.atStartHeroNowClock = atStartHeroNowClock;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atHydrateHeroSos = atHydrateHeroSos;
   window.atWireCanvasHead = atWireCanvasHead;
+  window.atSyncCanvasHeadLock = atSyncCanvasHeadLock;
   window.atWireOverviewToggles = atWireOverviewToggles;
+  window.atWireSideCardCollapse = atWireSideCardCollapse;
   window.atWireHeaderMore = atWireHeaderMore;
   window.AT_OV_COLLAPSE_KEY = AT_OV_COLLAPSE_KEY;
   window.globalArrangeActiveTripWidgets = globalArrangeActiveTripWidgets;
@@ -6824,6 +7321,7 @@ if (typeof window !== 'undefined') {
   window.atDerivePitches = atDerivePitches;
   window.atSetBind = atSetBind;
   window.atReadTripDraft = atReadTripDraft;
+  window.atReadRawTripDraft = atReadRawTripDraft;
   window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
   window.atLoadConfirmState = atLoadConfirmState;

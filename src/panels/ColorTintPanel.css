@@ -12,7 +12,7 @@
 .tint-badge-default { position: absolute; top: 4px; right: 4px; font-size: 7px; font-weight: 800; padding: 1px 4px; background: rgba(6,182,212,0.25); color: #22d3ee; border-radius: 3px; margin: 0; letter-spacing: 0.3px; border: 1px solid rgba(6,182,212,0.5); z-index: 2; line-height: 1.2; }
 .tint-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .tint-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; aspect-ratio: 1 / 1; margin: 0 !important; margin-top: 0 !important; padding: 8px 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; cursor: pointer; transition: all 0.2s ease; text-align: center; color: var(--text-primary, #f8fafc); font-family: inherit; box-sizing: border-box; overflow: hidden; }
-.tint-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); transform: translateY(-1px); }
+.tint-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); transform: translateY(-1px); filter: brightness(1.12); }
 .tint-btn[aria-pressed="true"] { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.35); }
 .tint-btn--tod { border-color: rgba(245,158,11,0.3); background: rgba(245,158,11,0.04); }
 .tint-btn--tod:hover { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.08); }
@@ -24,12 +24,72 @@
 .tint-label { font-size: 11px; font-weight: 700; text-align: center; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 100%; }
 .tint-desc { font-size: 9px; color: var(--text-secondary, #94a3b8); display: none; }
 
+/* Taller, more readable pills (user request): the preview thumbnail is
+   bigger and the title/desc text scales up so each mode is easier to see
+   and read at a glance. */
 .tint-pills-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-bottom: 12px; }
-.tint-pill-btn { width: 100%; min-height: 76px; margin: 0 !important; margin-top: 0 !important; padding: 10px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: var(--text-primary, #f8fafc); cursor: pointer; text-align: center; transition: all 0.2s ease; font-family: inherit; box-sizing: border-box; }
+.tint-pill-btn { position: relative; width: 100%; min-height: 112px; margin: 0 !important; margin-top: 0 !important; padding: 12px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: var(--text-primary, #f8fafc); cursor: pointer; text-align: center; transition: all 0.2s ease; font-family: inherit; box-sizing: border-box; }
 .tint-pill-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); transform: translateY(-1px); }
 .tint-pill-btn.active { background: rgba(6,182,212,0.12); border-color: var(--accent, #06b6d4); color: var(--accent, #06b6d4); font-weight: 700; box-shadow: 0 0 12px rgba(6,182,212,0.2); }
-.tint-pill-title { font-size: 11px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 4px; line-height: 1.3; max-width: 100%; }
-.tint-pill-desc { font-size: 9.5px; color: var(--text-secondary, #94a3b8); font-weight: 400; line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tint-pill-title { font-size: 12px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 4px; line-height: 1.3; max-width: 100%; }
+.tint-pill-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 400; line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Per-pill mini live preview (user request): each backdrop/render pill
+   carries its own thumbnail so the dedicated preview card is gone. The
+   inline style from the preview data drives the background; this CSS owns
+   the frame, size, and active ring. */
+.tint-pill-preview { width: 100%; height: 42px; flex-shrink: 0; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.tint-pill-btn:hover .tint-pill-preview { border-color: rgba(255,255,255,0.3); }
+.tint-pill-btn.active .tint-pill-preview { border-color: var(--accent, #06b6d4); box-shadow: 0 0 8px rgba(6,182,212,0.35); }
+
+/* Combined live preview (user request): at the top of the panel on every
+   tab — the CURRENT color tint (mini card background) over the selected
+   backdrop (stage background) with the selected render mode applied via
+   data-combo-render. The stage reuses the same preview styles as the
+   pills so it always matches them. */
+.tint-combo-wrap { margin-bottom: 14px; }
+.tint-combo-preview { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 6px 18px rgba(0,0,0,0.35); background: #0b0f19; }
+.tint-combo-stage { position: relative; min-height: 108px; padding: 14px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.tint-combo-card { width: 100%; max-width: 230px; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 4px 12px rgba(0,0,0,0.45); color: var(--text-primary, #f8fafc); box-sizing: border-box; }
+.tint-combo-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tint-combo-card-title { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tint-combo-card-chip { font-size: 8.5px; font-weight: 700; padding: 2px 6px; background: rgba(6,182,212,0.22); color: var(--accent, #06b6d4); border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+.tint-combo-card-lines { display: flex; flex-direction: column; gap: 5px; }
+.tint-combo-line { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.16); }
+.tint-combo-line-accent { background: rgba(6,182,212,0.4); }
+.tint-combo-card-btn { align-self: flex-start; font-size: 9px; font-weight: 800; padding: 4px 10px; background: var(--accent, #06b6d4); color: #0b1021; border-radius: 6px; letter-spacing: 0.3px; }
+.tint-combo-caption { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 8px; background: rgba(0,0,0,0.4); border-top: 1px solid rgba(255,255,255,0.08); }
+.tint-combo-caption-item { font-size: 9.5px; font-weight: 600; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+.tint-combo-caption-sep { font-size: 9.5px; color: var(--text-tertiary, #64748b); }
+
+/* Render-mode treatments on the combined preview — mirrors the real
+   html[data-render-mode] overrides so the preview shows the actual look:
+   pixel gets square corners + hard shadow + pixel font; monochrome/sepia/
+   retro apply their root filters to the stage; CRT greens the text and
+   adds scanlines; retro adds its warm vignette. */
+.tint-combo-preview[data-combo-render="pixel"] { border-radius: 0; box-shadow: 4px 4px 0 #000; border-color: var(--accent, #06b6d4); }
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-card,
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-card-btn,
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-line,
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-card-chip { border-radius: 0; }
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-card { box-shadow: 3px 3px 0 #000; }
+.tint-combo-preview[data-combo-render="pixel"] .tint-combo-caption { border-top-color: #000; }
+.tint-combo-preview[data-combo-render="pixel"] { font-family: 'Pixelify Sans', 'Press Start 2P', monospace; }
+.tint-combo-preview[data-combo-render="monochrome"] .tint-combo-stage { filter: grayscale(100%) contrast(115%); }
+.tint-combo-preview[data-combo-render="sepia"] .tint-combo-stage { filter: sepia(80%) hue-rotate(-15deg) contrast(110%); }
+.tint-combo-preview[data-combo-render="sepia"],
+.tint-combo-preview[data-combo-render="retro"] { font-family: Georgia, serif; }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-card { color: #33ff33; border-color: rgba(51,255,51,0.45); }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-card-chip { background: rgba(51,255,51,0.2); color: #33ff33; }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-line { background: rgba(51,255,51,0.35); }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-line-accent { background: rgba(51,255,51,0.6); }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-card-btn { background: #33ff33; color: #000; }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-caption { color: #33ff33; }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-caption-item { color: #33ff33; }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-caption-sep { color: rgba(51,255,51,0.6); }
+.tint-combo-preview[data-combo-render="crt-green"] .tint-combo-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%); background-size: 100% 4px; }
+.tint-combo-preview[data-combo-render="retro"] .tint-combo-stage { filter: sepia(35%) hue-rotate(-8deg) saturate(120%) contrast(105%); }
+.tint-combo-preview[data-combo-render="retro"] .tint-combo-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(60,30,10,0.3) 100%); }
 
 .tod-buckets { margin-bottom: 12px; padding: 10px 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
 .tod-buckets-title { font-size: 10px; font-weight: 700; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
@@ -47,20 +107,44 @@
 .tint-single-preview-title { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; }
 .tint-single-preview-desc { font-size: 10.5px; opacity: 0.85; line-height: 1.35; font-weight: 400; }
 
-.tint-bg-picker-section { margin-top: 10px; margin-bottom: 2px; padding: 10px 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
-.tint-bg-picker-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.tint-bg-picker-title { font-size: 10px; font-weight: 700; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.6px; }
-.tint-bg-presets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.tint-bg-picker-section { position: relative; margin-top: 10px; margin-bottom: 2px; padding: 10px 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
+/* Header: the title takes the remaining width (wrapping internally on
+   narrow slots) while the actions stay pinned right and share the title's
+   vertical center line (user request: no more pushed-down actions). */
+.tint-bg-picker-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tint-bg-picker-title { flex: 1; min-width: 0; font-size: 10px; font-weight: 700; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.6px; }
+.tint-bg-picker-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tint-bg-custom-toggle { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; line-height: 1; padding: 0 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 7px; color: var(--text-secondary, #94a3b8); font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; white-space: nowrap; }
+.tint-bg-custom-toggle:hover { background: rgba(255,255,255,0.12); color: #ffffff; }
+.tint-bg-custom-toggle.active { border-color: var(--accent, #06b6d4); color: var(--accent, #06b6d4); background: rgba(6,182,212,0.1); }
+.tint-bg-custom-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); flex-shrink: 0; }
+/* Each tone row is a single line: label on the left, swatches on the right,
+   vertically centered (user request). The grid takes the remaining width. */
+.tint-bg-tone-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tint-bg-tone-row:last-child { margin-bottom: 0; }
+.tint-bg-tone-label { flex-shrink: 0; min-width: 58px; font-size: 9px; font-weight: 700; color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.2; }
+.tint-bg-presets-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 6px; }
 .tint-bg-swatch-btn { position: relative; width: 100%; aspect-ratio: 1 / 1; min-height: 28px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); cursor: pointer; padding: 0; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; display: flex; align-items: center; justify-content: center; }
 .tint-bg-swatch-btn:hover { transform: scale(1.1); border-color: rgba(255,255,255,0.4); z-index: 2; }
 .tint-bg-swatch-btn.active { border-color: var(--accent, #06b6d4); box-shadow: 0 0 0 2px var(--accent, #06b6d4), 0 0 8px rgba(6,182,212,0.4); }
 .tint-bg-swatch-btn .tint-bg-check { font-size: 10px; font-weight: 900; color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+/* Light presets: darker frame + a dark ✓ so the active state stays legible. */
+.tint-bg-swatch-btn--light { border-color: rgba(0,0,0,0.28); }
+.tint-bg-swatch-btn--light:hover { border-color: rgba(0,0,0,0.55); }
+.tint-bg-swatch-btn--light .tint-bg-check { color: #0f172a; text-shadow: none; }
+/* Popover row: every control shares an exact 28px border-box height so the
+   swatch, hex input, and Reset button sit on one vertical center line
+   (user request). */
 .tint-bg-custom-row { display: flex; align-items: center; gap: 8px; }
-.tint-bg-color-wrapper { position: relative; width: 28px; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0; cursor: pointer; }
+/* Custom color popover (user request): the picker/hex/reset row lives here,
+   toggled by the 🎨 Custom button instead of a permanent inline row. */
+.tint-bg-popover { position: absolute; top: calc(100% + 8px); left: 12px; right: 12px; z-index: 50; padding: 10px 12px; background: rgba(9,13,24,0.98); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); box-sizing: border-box; }
+.tint-bg-popover[hidden] { display: none; }
+.tint-bg-color-wrapper { position: relative; width: 28px; height: 28px; box-sizing: border-box; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0; cursor: pointer; }
 .tint-bg-color-input { position: absolute; top: -6px; left: -6px; width: 40px; height: 40px; padding: 0; border: none; background: transparent; cursor: pointer; }
 .tint-bg-hex-input { flex: 1; min-width: 70px; height: 28px; padding: 2px 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: var(--text-primary, #f8fafc); font-family: monospace; font-size: 11px; box-sizing: border-box; }
 .tint-bg-hex-input:focus { outline: none; border-color: var(--accent, #06b6d4); box-shadow: 0 0 0 1px var(--accent, #06b6d4); }
-.tint-bg-reset-btn { height: 28px; padding: 0 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: var(--text-secondary, #94a3b8); font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+.tint-bg-reset-btn { height: 28px; box-sizing: border-box; padding: 0 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: var(--text-secondary, #94a3b8); font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
 .tint-bg-reset-btn:hover { background: rgba(255,255,255,0.12); color: #ffffff; }
 
 .tint-btn:focus-visible, .tint-pill-btn:focus-visible, .tint-bg-swatch-btn:focus-visible, .tint-bg-reset-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
@@ -225,6 +309,78 @@ html[data-render-mode="retro"] body::before {
   z-index: 0;
   pointer-events: none;
   opacity: 0.85;
+}
+
+/* Inspector glass lets pattern backdrops show through (user request): the
+   sheet's default --glass-strong (0.75 alpha) + blur(20px) swallowed the
+   fine-grained backdrops (stars/cyber/topo/…) behind #shell-inspector while
+   the solid `none` color still read through it. When a pattern backdrop is
+   active, drop the sheet to a lighter tint + gentler blur so the backdrop
+   stays visible behind the right panel. The source-of-truth base rule in
+   Shell.html is untouched — this is a scoped override for pattern modes. */
+html[data-backdrop]:not([data-backdrop="none"]):not([data-backdrop="tod"]) #shell-inspector .rail-sheet-panel,
+html[data-backdrop]:not([data-backdrop="none"]):not([data-backdrop="tod"]) #shell-inspector .insp-subpanel-panel {
+  background:
+    radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent) 0%, transparent 55%),
+    radial-gradient(circle at 88% 88%, color-mix(in srgb, var(--accent-purple, #a78bfa) 9%, transparent) 0%, transparent 60%),
+    radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--accent-blue, var(--accent)) 8%, transparent) 0%, transparent 70%),
+    rgba(7, 10, 19, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Light-canvas readability (user request): when the active canvas is a
+   LIGHT tone — a light custom color, or a TOD day sky — every surface
+   placed OVER the bg (topbar, footer, rail, widget cards, inspector
+   sheets, menus, dialogs) must hold its dark glass so the white text
+   stays readable. The base chrome derives its surfaces from --bg via
+   color-mix, which on a light canvas washes out to white-on-white.
+   Shadow --bg back to the dark navy on the chrome/panel containers only
+   (the html/body/#shell canvas paint keeps the light value), then bump
+   the chrome bars + widget cards to near-opaque dark. Inert when the
+   canvas is dark (no data-bg-tone attribute or ="dark"). */
+html[data-bg-tone="light"] #shell-topbar,
+html[data-bg-tone="light"] #shell-footer,
+html[data-bg-tone="light"] #shell-rail,
+html[data-bg-tone="light"] #shell-inspector,
+html[data-bg-tone="light"] #shell-canvas,
+html[data-bg-tone="light"] .shared-modal-overlay,
+html[data-bg-tone="light"] .rail-ctx-menu,
+html[data-bg-tone="light"] .footer-net-popover {
+  --bg: #0b0f19;
+}
+
+/* The 50%/20% --bg glass gradients become too transparent over a bright
+   canvas — force near-opaque dark navy so topbar/footer text stays
+   readable (pre-color-mix fallback + color-mix source both dark). */
+html[data-bg-tone="light"] #shell-topbar {
+  background: linear-gradient(180deg, rgba(11, 15, 25, 0.92) 0%, rgba(11, 15, 25, 0.78) 100%) !important;
+}
+html[data-bg-tone="light"] #shell-footer {
+  background: linear-gradient(0deg, rgba(11, 15, 25, 0.92) 0%, rgba(11, 15, 25, 0.78) 100%) !important;
+}
+
+/* Widget cards: the base 0.72/0.82 alpha gradient + blur(16px) lets a
+   bright canvas wash the card out. Re-derive --widget-card-bg with a
+   near-opaque base while keeping each tint's accent wash (via
+   --widget-accent) so tinted cards keep their identity. */
+html[data-bg-tone="light"] .widget {
+  --widget-card-bg: linear-gradient(160deg, rgba(22, 32, 56, 0.96) 0%, rgba(10, 18, 36, 0.98) 100%), color-mix(in srgb, var(--widget-accent, rgba(6, 182, 212, 0.6)) 18%, transparent);
+}
+
+/* Inspector sheets + sub-panels: the default --glass-strong (0.75 alpha +
+   blur 20px) lets a bright canvas bleed through. Bump to near-opaque dark
+   so panel text stays readable over a light canvas (mirror the accent
+   washes from Shell.html so the sheet keeps its ambient identity). */
+html[data-bg-tone="light"] #shell-inspector .rail-sheet-panel,
+html[data-bg-tone="light"] #shell-inspector .insp-subpanel-panel {
+  background:
+    radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent) 0%, transparent 55%),
+    radial-gradient(circle at 88% 88%, color-mix(in srgb, var(--accent-purple, #a78bfa) 12%, transparent) 0%, transparent 60%),
+    radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--accent-blue, var(--accent)) 10%, transparent) 0%, transparent 70%),
+    rgba(7, 10, 19, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-backdrop="invaders"] #shell,

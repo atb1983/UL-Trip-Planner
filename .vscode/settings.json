@@ -1,6 +1,7 @@
 {
     "geminicodeassist.project": "trip-planner-496505",
     "npm.enableScriptExplorer": true,
+    "git.path": "/opt/homebrew/bin/git",
     "npm.autoDetect": "on",
     "npm.scriptExplorerAction": "open",
     "npm.scriptCodeLens": true,

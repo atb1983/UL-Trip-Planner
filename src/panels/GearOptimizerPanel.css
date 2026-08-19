@@ -181,6 +181,21 @@
 .gop-note-dismiss:hover { background: rgba(244,63,94,0.14); color: var(--gop-red); }
 .gop-note-dismiss:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 
+/* 📦 Closet switch (user request — reciprocal of the Gear Closet's ⚖️
+   Optimizer switch): closes the optimizer full panel and opens the Gear
+   Closet full. Compact button matching the ⋯ overflow-btn geometry. */
+.gop-closet-switch {
+  height: 38px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--gop-border-strong);
+  background: var(--gop-bg-surface); color: var(--text-secondary, #9aa7b8);
+  font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px; font-family: inherit;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: all 0.14s; white-space: nowrap;
+  margin: 0; /* reset legacy unscoped button width/margin leaks */
+}
+.gop-closet-switch:hover { border-color: var(--accent, #22d3ee); color: var(--text-primary, #f8fafc); background: var(--gop-cyan-soft); }
+.gop-closet-switch:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+
 /* ⋯ overflow menu (canonical popover) */
 .gop-overflow-wrap { position: relative; flex-shrink: 0; align-self: center; }
 .gop-overflow-btn {
@@ -705,13 +720,18 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-chip-pop {
   position: fixed; z-index: 1200; width: 290px; max-width: min(290px, calc(100vw - 24px));
   /* Fully opaque (user request: the item-detail popover must be 100% opaque
-     — a semi-transparent tint + backdrop blur let card content bleed through). */
-  background: #0f172a;
+     — a semi-transparent tint + backdrop blur let card content bleed through).
+     !important + no backdrop-filter so no theme tint or later stylesheet can
+     fade it, matching the pack popover's hardening. */
+  background: #0f172a !important;
+  opacity: 1 !important;
   border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
   padding: 13px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   display: none;
 }
-.gop-chip-pop.gop-open { display: block; animation: gopChipPopIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
+.gop-chip-pop.gop-open { display: block; background: #0f172a !important; opacity: 1 !important; animation: gopChipPopIn 0.15s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes gopChipPopIn { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 /* Touch: on narrow viewports the popover becomes a bottom action sheet. */
 @media (max-width: 639px) {

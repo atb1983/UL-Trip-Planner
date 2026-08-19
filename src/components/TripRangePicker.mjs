@@ -269,8 +269,18 @@
     }
 
     function selectCustomBothRows() {
+      // Single-select contract per row (user report): only ONE preset may
+      // stay highlighted in each row. Clear every preset in the row FIRST
+      // (the previously active Now/Today/Tomorrow/Quick/… chip included),
+      // then mark that row's Custom chip — so Now + Custom can never be
+      // highlighted together, and a handle drag flips both rows to Custom.
       var rows = ['start', 'duration'];
       for (var r = 0; r < rows.length; r++) {
+        var rowBtns = document.querySelectorAll('#' + prefix + '-root .trng-preset[data-row="' + rows[r] + '"]');
+        for (var i = 0; i < rowBtns.length; i++) {
+          rowBtns[i].classList.remove('active');
+          rowBtns[i].setAttribute('aria-pressed', 'false');
+        }
         var btn = document.querySelector('#' + prefix + '-root .trng-custom[data-row="' + rows[r] + '"]');
         if (btn) {
           btn.classList.add('active');

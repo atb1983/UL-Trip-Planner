@@ -590,6 +590,111 @@ tester.group('Group 4-F — generic Outing placeholder is not used as the hero t
   tester.assertContains(h.writesByBinding['stat:intensity'] || '', 'Mod', 'intensity badge capitalized from designer value');
 });
 
+// ─── Group 4-F2: the trip name shows at at-trip-title even without an origin ─
+// User request: "Trip Name doesn't show on the active trip hero — put it at
+// the at-trip-title." The title must prefer draft.tripName FIRST, so a named
+// trip renders its name even when origin data is missing (previously the
+// whole title block was gated on draft.origin → 'Trip Active').
+
+tester.group('Group 4-F2 — trip name shows at at-trip-title even without origin', function () {
+  const h = makeHydrationTrackerSandbox({
+    tripName: 'Sierra Loop',
+    destinationName: 'Summit Ridge',
+    activity: 'hike',
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title, 'Sierra Loop', 'named trip shows its name at at-trip-title even with no origin');
+  tester.assertContains(title, 'Summit Ridge', 'destination still rides along after the name');
+  tester.assert(title.indexOf('Trip Active') === -1, 'no fallback placeholder when a real name exists');
+});
+
+// ─── Group 4-F3: the improved autofill bakes the destination into the
+// official name — the hero must NOT append it again (no "... to Summit
+// Ridge → Summit Ridge"). Also the 'My Adventure' placeholder is excluded
+// like 'Outing' (user request: the official name shows at at-trip-title).
+
+tester.group('Group 4-F3 — official name shown without destination duplication; My Adventure excluded', function () {
+  // Autofilled official name already names the destination → name alone.
+  const h1 = makeHydrationTrackerSandbox({
+    tripName: 'Scenic Hike to Summit Ridge',
+    destinationName: 'Summit Ridge, CA',
+    origin: 'Yosemite',
+    activity: 'hike',
+  });
+  h1.sandbox.window.atHydrateHeaderFromDraft(h1.canvas);
+  const title1 = h1.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title1, 'Scenic Hike to Summit Ridge', 'official name is the hero title');
+  tester.assert(title1.indexOf('→') === -1,
+    'no destination suffix when the name already names it (got: ' + title1 + ')');
+
+  // Name does NOT name the destination → the suffix still rides along.
+  const h2 = makeHydrationTrackerSandbox({
+    tripName: 'Summer Sierra Trek',
+    destinationName: 'Lone Pine',
+    origin: 'Yosemite',
+  });
+  h2.sandbox.window.atHydrateHeaderFromDraft(h2.canvas);
+  const title2 = h2.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title2, 'Summer Sierra Trek → Lone Pine',
+    'destination suffix kept when the name does not name it');
+
+  // 'My Adventure' placeholder excluded like 'Outing' → friendly fallback.
+  const h3 = makeHydrationTrackerSandbox({
+    tripName: 'My Adventure',
+    originName: 'Villanueva de los Infantes',
+    origin: '38.9840,-3.9298',
+  });
+  h3.sandbox.window.atHydrateHeaderFromDraft(h3.canvas);
+  const title3 = h3.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assert(title3.indexOf('My Adventure') === -1, 'My Adventure placeholder is not the title');
+  tester.assertContains(title3, 'Villanueva de los Infantes', 'falls back to the friendly origin');
+});
+
+// ─── Group 4-G: hero Day + Time badge (Trip Designer hero reuse) ────────────
+// The badge beside the trip name shows the trip start as a friendly day +
+// time (same TripSummaryChips.formatStartBadge surface the designer uses).
+
+tester.group('Group 4-G — hero Day + Time badge hydrates beside the trip name', function () {
+  // Future start (10 days out, 6:30 AM) → deterministic weekday branch
+  // (never the flaky Today/Tomorrow relative label).
+  const future = new Date(Date.now() + 10 * 86400000);
+  future.setHours(6, 30, 0, 0);
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+  const iso = future.getFullYear() + '-' + pad2(future.getMonth() + 1) + '-' + pad2(future.getDate())
+    + 'T' + pad2(future.getHours()) + ':' + pad2(future.getMinutes());
+  const h = makeHydrationTrackerSandbox({
+    origin: 'Mt. Whitney, CA',
+    activity: 'Hiking',
+    startDate: iso,
+    durationDays: 2,
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const w = h.writesByBinding;
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  tester.assertContains(w['[data-bind="at-hero-start-day"]'] || '',
+    wd + ', ' + months[future.getMonth()] + ' ' + future.getDate(),
+    'badge day written beside the trip name');
+  tester.assertContains(w['[data-bind="at-hero-start-time"]'] || '', '6:30 AM',
+    'badge time written beside the trip name');
+  // Live now-clock (user request): right now's date + time INCLUDING
+  // seconds is written beside the name on every header hydrate — the
+  // current time, independent of the planned start.
+  tester.assert(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}/.test(w['[data-bind="at-hero-now-day"]'] || ''),
+    'now-clock writes today\'s weekday + date (got "' + (w['[data-bind="at-hero-now-day"]'] || '') + '")');
+  tester.assert(/\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(w['[data-bind="at-hero-now-time"]'] || ''),
+    'now-clock time INCLUDES seconds (got "' + (w['[data-bind="at-hero-now-time"]'] || '') + '")');
+  // No startDate → trip-start badge stays hidden, nothing written — but the
+  // now-clock still ticks (it has no start gate).
+  const h2 = makeHydrationTrackerSandbox({ origin: 'Mt. Whitney, CA', activity: 'Hiking' });
+  h2.sandbox.window.atHydrateHeaderFromDraft(h2.canvas);
+  tester.assert(!h2.writesByBinding['[data-bind="at-hero-start-day"]'],
+    'no start → badge day untouched (badge stays hidden)');
+  tester.assert(/\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(h2.writesByBinding['[data-bind="at-hero-now-time"]'] || ''),
+    'no start → now-clock still writes the current time (no start gate)');
+});
+
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
 // The hero weather element is now the rich block (condition icon + hi/lo
 // temps + one-line summary + warning chips). Assert the template structure
@@ -846,6 +951,18 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'score widget flash animation exists in the AT styles');
   tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]*?\.at-score-flash \{[\s\S]*?animation: none;/.test(cssSrc2),
     'score widget flash respects prefers-reduced-motion');
+  // User request: the Review Warnings button scrolls to the Insights
+  // widget and flashes it with a severity-colored PULSING border for a few
+  // seconds — orange for MED, red for HIGH (mirrors warn-amber/warn-red).
+  tester.assert(/document\.getElementById\('slot-insights-at'\)/.test(mjsSrc)
+    && /at-insights-flash/.test(mjsSrc),
+    'globalScrollToInsights targets the mounted Insights slot + flash class');
+  tester.assert(/\.at-insights-flash \{[\s\S]*?animation: at-insights-flash 0\.9s ease-out 3;/.test(cssSrc2)
+    && /@keyframes at-insights-flash/.test(cssSrc2)
+    && /@keyframes at-insights-flash-red/.test(cssSrc2),
+    'insights flash pulse animation exists (orange base + red high) in the AT styles');
+  tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]*?\.at-insights-flash \{[\s\S]*?animation: none;/.test(cssSrc2),
+    'insights flash respects prefers-reduced-motion');
 });
 
 // ─── Group 4-D: hero wx-main demo / API-key badge strategy ────────────
@@ -1112,6 +1229,34 @@ tester.group('Group 6 — atFormatDate formats datetime-local strings', function
   tester.assertEq(sandbox.window.atFormatDate(null), '', 'null returns empty');
   tester.assertEq(sandbox.window.atFormatDate('2026-08-14'), 'Aug 14, ', 'date-only drops the time part');
   tester.assertEq(sandbox.window.atFormatDate('not a date'), 'not a date', 'malformed input returned verbatim');
+});
+
+// ─── Group 6b: atFormatLocation fallback — home coords render as My location ─
+// The runtime path delegates to window.tdFormatLocation (designer canonical),
+// covered by the designer test group. This group locks the STANDALONE
+// fallback that runs when the designer bridge is absent (tests, edge cases):
+// coordinates matching the stored home location display as "My location"
+// (never a foreign place name), foreign coords keep the 2-decimal label.
+tester.group('Group 6b — atFormatLocation fallback resolves home coords to My location', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const fmt = sandbox.window.atFormatLocation;
+  // The AT sandbox doesn't load the designer module, so inject the home
+  // resolver at the same module-block scope the shell would provide.
+  sandbox.tdResolveHomeLocation = function () {
+    return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
+  };
+  tester.assertEq(fmt('38.9840, -3.9306'), 'My location',
+    'home coords (within display precision) render as My location');
+  tester.assertEq(fmt('38.9839, -3.9306'), 'My location',
+    'exact home coords render as My location');
+  tester.assertEq(fmt('41.3874, 2.1686'), '41.39, 2.17',
+    'foreign coords keep the 2-decimal label');
+  tester.assertEq(fmt('Barcelona'), 'Barcelona', 'named location passes through');
+  tester.assertEq(fmt('', '—'), '—', 'empty value uses the fallback');
+  // No home resolver in scope → coords keep the label (never throws).
+  delete sandbox.tdResolveHomeLocation;
+  tester.assertEq(fmt('38.9840, -3.9306'), '38.98, -3.93',
+    'no home resolver: coords keep the 2-decimal label');
 });
 
 // ─── Group 7: at init is idempotent ─────────────────────────────────────────
@@ -1740,6 +1885,144 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
     '← Trip Designer sets __tdEditActivePending before flipping (edit flow)');
 });
 
+// ─── Group 14-C: started trip locks the ← Trip Designer badge ────────────
+// User request: once the trip has STARTED (tripState 'active') the designer
+// is locked — clicking the canvas-head badge must NOT flip to 'designing'
+// and must NOT set __tdEditActivePending. The badge is also visually
+// disabled (aria-disabled + .at-qa-btn--locked + 🔒 label) via
+// atSyncCanvasHeadLock, which runs at mount AND from globalUpdateTripUI so
+// a mid-session deploy locks it without a canvas re-mount.
+tester.group('Group 14-C — started trip locks the ← Trip Designer badge', function () {
+  function makeDesignerBtn() {
+    const btn = {
+      _wired: null,
+      _ariaDisabled: null,
+      _lockedCls: false,
+      textContent: '← Trip Designer',
+      title: '',
+      _classes: {},
+      getAttribute: function (n) {
+        if (n === 'data-wired-head') return this._wired;
+        if (n === 'aria-disabled') return this._ariaDisabled;
+        return null;
+      },
+      setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; if (n === 'aria-disabled') this._ariaDisabled = v; },
+      removeAttribute: function (n) { if (n === 'aria-disabled') this._ariaDisabled = null; },
+      addEventListener: function (type, fn) { if (type === 'click') btn._click = fn; },
+      classList: {
+        add: function (c) { if (c === 'at-qa-btn--locked') btn._lockedCls = true; },
+        remove: function (c) { if (c === 'at-qa-btn--locked') btn._lockedCls = false; },
+      },
+    };
+    return btn;
+  }
+
+  // Active trip → click is BLOCKED: no mode flip, no edit flag, toast shown.
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const modeCalls = [];
+  const toasts = [];
+  sandboxWindow.globalShellMode = {
+    currentMode: 'deployed',
+    set: function (m) { modeCalls.push(m); this.currentMode = m; },
+    onChange: function () { return function () {}; },
+    check: function () { return 'deployed'; },
+  };
+  sandboxWindow.globalShowToast = function (msg) { toasts.push(msg); };
+  sandboxWindow.__lsStore['td_active_trip_confirm_state'] = JSON.stringify({
+    weatherConfirmed: true, packedComplete: true, tripState: 'active',
+  });
+  const btn = makeDesignerBtn();
+  const doc = makeDefaultDocumentStub();
+  const origQs = doc.querySelector;
+  doc.querySelector = function (sel) {
+    if (sel === '#at-btn-back-designer') return btn;
+    return origQs.call(doc, sel);
+  };
+  sandboxWindow.__document__ = doc;
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atWireCanvasHead({ querySelector: doc.querySelector });
+  // Click-time guard (independent of the visual sync): the active state is
+  // checked inside the handler itself.
+  delete sandboxWindow.__tdEditActivePending;
+  btn._click();
+  tester.assertEq(modeCalls.length, 0, 'started trip: ← Trip Designer does NOT flip to designing');
+  tester.assert(sandboxWindow.__tdEditActivePending !== true,
+    'started trip: __tdEditActivePending NOT set (no edit handoff)');
+  tester.assert(toasts.length === 1 && toasts[0].indexOf('locked') !== -1,
+    'started trip: warning toast explains the itinerary is locked');
+  // Visual lock applied at mount sync: aria-disabled + locked class + 🔒 label.
+  tester.assert(btn._ariaDisabled === 'true', 'atSyncCanvasHeadLock sets aria-disabled on the started-trip badge');
+  tester.assert(btn._lockedCls === true, 'atSyncCanvasHeadLock adds .at-qa-btn--locked');
+  tester.assert(btn.textContent.indexOf('Trip started') !== -1, 'badge label reads 🔒 Trip started when locked');
+
+  // Pre-deploy trip → badge UNLOCKED: normal edit label, no aria-disabled,
+  // click still flips.
+  const sb2w = makeDefaultSandboxWindow();
+  const modeCalls2 = [];
+  sb2w.globalShellMode = {
+    currentMode: 'deployed',
+    set: function (m) { modeCalls2.push(m); this.currentMode = m; },
+    onChange: function () { return function () {}; },
+    check: function () { return 'deployed'; },
+  };
+  sb2w.__lsStore['td_active_trip_confirm_state'] = JSON.stringify({
+    weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy',
+  });
+  const btn2 = makeDesignerBtn();
+  const doc2 = makeDefaultDocumentStub();
+  const origQs2 = doc2.querySelector;
+  doc2.querySelector = function (sel) {
+    if (sel === '#at-btn-back-designer') return btn2;
+    return origQs2.call(doc2, sel);
+  };
+  sb2w.__document__ = doc2;
+  const sb2 = runOrchestratorInSandbox(sb2w);
+  sb2.window.atWireCanvasHead({ querySelector: doc2.querySelector });
+  tester.assert(btn2._ariaDisabled !== 'true', 'pre-deploy badge is NOT aria-disabled');
+  tester.assert(btn2._lockedCls !== true, 'pre-deploy badge has NO locked class');
+  tester.assert(btn2.textContent.indexOf('Trip Designer') !== -1 && btn2.textContent.indexOf('Trip started') === -1,
+    'pre-deploy badge keeps the ← Trip Designer label');
+  delete sb2w.__tdEditActivePending;
+  btn2._click();
+  tester.assertEq(modeCalls2[modeCalls2.length - 1], 'designing', 'pre-deploy badge still flips to designing');
+  tester.assert(sb2w.__tdEditActivePending === true, 'pre-deploy badge still sets __tdEditActivePending');
+
+  // Mid-session deploy (globalUpdateTripUI runs after the trip starts): the
+  // badge lock must apply WITHOUT a canvas re-mount — pre-deploy badge turns
+  // locked when the confirm state flips to active.
+  const btn3 = makeDesignerBtn();
+  const doc3 = makeDefaultDocumentStub();
+  const origQs3 = doc3.querySelector;
+  doc3.querySelector = function (sel) {
+    if (sel === '#at-btn-back-designer') return btn3;
+    if (sel === '#at-btn-back-dashboard') return { getAttribute: function () { return null; }, addEventListener: function () {} };
+    return origQs3.call(doc3, sel);
+  };
+  const sb3w = makeDefaultSandboxWindow();
+  sb3w.globalShellMode = {
+    currentMode: 'deployed',
+    set: function () {},
+    onChange: function () { return function () {}; },
+    check: function () { return 'deployed'; },
+  };
+  sb3w.__lsStore['td_active_trip_confirm_state'] = JSON.stringify({
+    weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy',
+  });
+  sb3w.__document__ = doc3;
+  const sb3 = runOrchestratorInSandbox(sb3w);
+  // NOTE: the module's confirm state is the context-global (sb3.tdTripConfirmState),
+  // not window.tdTripConfirmState — mirror the real mid-session deploy where
+  // globalDeployMission mutates the module var + persists before the UI sync.
+  sb3.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' };
+  sb3.window.atSyncCanvasHeadLock({ querySelector: doc3.querySelector });
+  tester.assert(btn3._lockedCls !== true, 'pre-deploy state: atSyncCanvasHeadLock leaves the badge unlocked');
+  sb3.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sb3.window.atSyncCanvasHeadLock({ querySelector: doc3.querySelector });
+  tester.assert(btn3._ariaDisabled === 'true', 'mid-session deploy: atSyncCanvasHeadLock locks the badge');
+  tester.assert(btn3._lockedCls === true, 'mid-session deploy: locked class applied without a re-mount');
+  tester.assert(btn3.textContent.indexOf('Trip started') !== -1, 'mid-session deploy: badge label swaps to 🔒 Trip started');
+});
+
 tester.group('Group 15 — every widget slot carries id + data-widget (hide-key source of truth)', function () {
   const sandbox = runOrchestratorInSandbox();
   const ct = sandbox.window.AT_CANVAS_TEMPLATE;
@@ -2235,7 +2518,14 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
       _classes: classes,
       _attrs: {},
       classList: {
-        add: function (c) { classes.indexOf(c) === -1 && classes.push(c); },
+        // classList.add accepts MULTIPLE classes (real DOM semantics) —
+        // the deploy button now passes 'review', 'amber' / 'ready',
+        // 'emerald' together, so the mock must record every argument.
+        add: function () {
+          for (var ai = 0; ai < arguments.length; ai++) {
+            if (classes.indexOf(arguments[ai]) === -1) classes.push(arguments[ai]);
+          }
+        },
         remove: function () {},
         contains: function (c) { return classes.indexOf(c) !== -1; },
       },
@@ -2292,6 +2582,10 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
   const r0 = run({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
   tester.assert(r0.btn.classList.contains('review'),
     'both confirms outstanding → deploy button carries the review warning');
+  // User request: START TRIP with warnings stays AMBER (review tint); the
+  // green emerald is reserved for the no-warnings ready state.
+  tester.assert(r0.btn.classList.contains('amber') && !r0.btn.classList.contains('emerald'),
+    'review state keeps the amber warning tint (no emerald)');
   tester.assert(!!r0.btn._attrs['title'] && /Weather forecast not confirmed/.test(r0.btn._attrs['title']),
     'warning tooltip lists the incomplete steps (got "' + r0.btn._attrs['title'] + '")');
 
@@ -2324,6 +2618,9 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
   const r1 = run({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   tester.assert(!r1.btn.classList.contains('review') && r1.btn.classList.contains('ready'),
     'weather confirmed → deploy button is ready (no alarm)');
+  // User request: ready (no warnings) → GREEN emerald.
+  tester.assert(r1.btn.classList.contains('emerald') && !r1.btn.classList.contains('amber'),
+    'ready state is emerald green (no amber)');
 
   // Gear confirmed, weather not → NO warning.
   const r2 = run({ weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
@@ -2334,6 +2631,8 @@ tester.group('Group 24-B2 — deploy warning hides once weather or gear is confi
   const r3 = run({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
   tester.assert(!r3.btn.classList.contains('review') && r3.btn.classList.contains('ready'),
     'both confirmed → deploy button is ready');
+  tester.assert(r3.btn.classList.contains('emerald') && !r3.btn.classList.contains('amber'),
+    'both confirmed → deploy button is emerald green');
   tester.assert(/Start the trip/.test(r3.btn._attrs['title'] || ''),
     'ready tooltip says Start the trip');
 });
@@ -3035,7 +3334,29 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // Step 2: weather confirmed, gear not.
   h = runHint('pre-deploy', { confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
   tester.assert(/Step 2 of 6/.test(h.hint || ''), 'gear unconfirmed → Step 2 of 6 hint (got "' + h.hint + '")');
-  tester.assert(h.warnBtn._hidden === true, 'weather confirmed → Review Warnings button hidden');
+  tester.assert(h.warnBtn._hidden === true, 'weather confirmed, no advisories → Review Warnings button hidden');
+
+  // User request follow-up: the advisory counter belongs to the WEATHER
+  // step (step 1) ONLY — after the user REVIEWS (confirms) the conditions
+  // and advances to the gear step (step 2), the hint shows the plain step
+  // guidance WITHOUT the "advisories on route" counter (no 🚩 icon, no
+  // Review Warnings button on later steps).
+  h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
+  tester.assert(/Step 2 of 6/.test(h.hint || '') && h.hint.indexOf('advisories on route') === -1,
+    'confirmed + advisory → step 2 shows the plain gear hint, NO counter prefix (got "' + h.hint + '")');
+  tester.assert(h.ico === '👉', 'step 2 → neutral icon (counter belongs to step 1 only)');
+  tester.assert(h.warnBtn._hidden === true, 'step 2 → Review Warnings button hidden (step-1 only)');
+
+  // But while the user is STILL on the weather step (step 1) after
+  // reviewing (stepper back-click), the counter + hazards + 🚩 icon must
+  // NOT disappear — the user request that started this.
+  sandbox.tdStepFocusOverride = 'weather';
+  h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
+  tester.assert(/0 HIGH · 1 MED advisories on route/.test(h.hint || ''),
+    'still on step 1 after reviewing → hint keeps the HIGH·MED counter pinned (got "' + h.hint + '")');
+  tester.assert(h.ico === '🚩', 'still on step 1 after reviewing → hint keeps the 🚩 hazards icon');
+  tester.assert(h.warnBtn._hidden === false, 'still on step 1 after reviewing → Review Warnings button stays visible');
+  sandbox.tdStepFocusOverride = null;
 
   // Step 3: both confirmed, not started.
   h = runHint('pre-deploy', { confirmState: { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' } });
@@ -3703,9 +4024,11 @@ tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes th
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   const panels = [];
-  let scrollCalls = 0;
+  // Severity is captured: MED (orange) with no HIGH advisories, RED when
+  // HIGH advisories exist (user request: severity-colored pulse).
+  const scrollCalls = [];
   sandbox.window.globalShowPanel = function (p) { panels.push(p); };
-  sandbox.window.globalScrollToInsights = function () { scrollCalls++; };
+  sandbox.window.globalScrollToInsights = function (sev) { scrollCalls.push(sev); };
   const btn = {
     _attrs: {}, _handlers: {},
     getAttribute: function (k) { return this._attrs[k] || null; },
@@ -3722,15 +4045,82 @@ tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes th
   btn._handlers.click();
   tester.assert(panels.indexOf('advisory') !== -1,
     'Review Warnings click opens the advisory panel (got ' + JSON.stringify(panels) + ')');
-  tester.assert(scrollCalls === 1,
-    'Review Warnings click scrolls + flashes the Insights widget');
+  tester.assert(scrollCalls.length === 1 && scrollCalls[0] === 'med',
+    'click scrolls + flashes with MED/orange severity (no HIGH advisories)');
   // Keyboard: Enter triggers the same action.
   btn._handlers.keydown({ key: 'Enter', preventDefault: function () {} });
-  tester.assert(scrollCalls === 2, 'Enter on the button scrolls + flashes too');
+  tester.assert(scrollCalls.length === 2 && scrollCalls[1] === 'med',
+    'Enter on the button scrolls + flashes too (MED severity)');
   // Double-wire guard: re-wiring must not stack a second handler.
   sandbox.window.atWireFooterWarnBtn(canvas);
   btn._handlers.click();
-  tester.assert(scrollCalls === 3, 're-wire is a no-op (guard) — scroll count ' + scrollCalls);
+  tester.assert(scrollCalls.length === 3, 're-wire is a no-op (guard) — scroll count ' + scrollCalls.length);
+  // HIGH advisories present → the flash gets the RED severity.
+  sandbox.atWeatherWarningCounts = function () { return { high: 2, med: 1 }; };
+  btn._handlers.click();
+  tester.assert(scrollCalls.length === 4 && scrollCalls[3] === 'high',
+    'HIGH advisories → red severity passed to the flash');
+});
+
+// ─── Group 24-D6b: the flash itself — pulses the mounted Insights WIDGET
+// card with a severity-colored ring (orange MED / red HIGH), cleared after
+// a few seconds. Mirrors the score-ring flash pattern (#slot → .widget).
+tester.group('Group 24-D6b — Insights flash pulses the widget card by severity', function () {
+  function makeSlot() {
+    const cardCls = {};
+    const card = {
+      classList: {
+        contains: function (c) { return !!cardCls[c]; },
+        add: function () { for (var i = 0; i < arguments.length; i++) cardCls[arguments[i]] = true; },
+        remove: function () { for (var i = 0; i < arguments.length; i++) delete cardCls[arguments[i]]; },
+      },
+    };
+    const slot = {
+      _scrolled: 0,
+      scrollIntoView: function () { slot._scrolled++; },
+      querySelector: function (sel) { return sel === '.widget' ? card : null; },
+    };
+    return { slot: slot, card: card, cardCls: cardCls };
+  }
+
+  // MED severity → orange pulse class without the red modifier.
+  const timers = [];
+  const s1 = makeSlot();
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return id === 'slot-insights-at' ? s1.slot : null; },
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; };
+  sandbox.globalScrollToInsights('med');
+  tester.assert(s1.slot._scrolled === 1,
+    'scrolls to the mounted Insights widget slot');
+  tester.assert(s1.cardCls['at-insights-flash'] === true && s1.cardCls['at-insights-flash--high'] === undefined,
+    'MED → orange pulse class without the red modifier');
+  tester.assert(timers.length === 1 && timers[0].ms === 2800,
+    'flash auto-clears after ~2.8s');
+
+  // HIGH severity → red modifier rides along.
+  sandbox.globalScrollToInsights('high');
+  tester.assert(s1.cardCls['at-insights-flash'] === true && s1.cardCls['at-insights-flash--high'] === true,
+    'HIGH → red pulse modifier class');
+
+  // Timers fire → both flash classes removed.
+  timers[0].fn(); timers[1].fn();
+  tester.assert(s1.cardCls['at-insights-flash'] === undefined && s1.cardCls['at-insights-flash--high'] === undefined,
+    'flash classes removed after the timer fires');
+
+  // Severity auto-derived from live advisory counts when not passed.
+  const s2 = makeSlot();
+  const sandboxWindow2 = makeDefaultSandboxWindow();
+  sandboxWindow2.__document__ = {
+    getElementById: function (id) { return id === 'slot-insights-at' ? s2.slot : null; },
+  };
+  const sandbox2 = runOrchestratorInSandbox(sandboxWindow2);
+  sandbox2.atWeatherWarningCounts = function () { return { high: 1, med: 0 }; };
+  sandbox2.globalScrollToInsights();
+  tester.assert(s2.cardCls['at-insights-flash--high'] === true,
+    'severity auto-derived from HIGH advisory counts when omitted');
 });
 
 // ─── Group 24-D4: completed trip — summary green, start never locked ─────
@@ -3881,6 +4271,83 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
     'a fresh complete re-arms the celebratory label (morph state reset, got "' + attrs.label + '")');
   tester.assert(typeof capturedTimer === 'function', 'fresh complete re-arms the morph timer');
+});
+
+// ─── Group 24-D4c: RETURN TO DASHBOARD click actually navigates ─────────
+// Regression (user report: "active trip return to dashboard CTA doesn't
+// work"): the complete-state deploy click referenced a never-defined
+// window.globalSwitchShellMode and fell through to legacy
+// globalChangeStep(0), which only toggles retired .setup-step DOM and never
+// touched the shell canvas. It must use the same canonical navigation as
+// globalDiscardActiveTrip / globalArchiveTrip — globalReturnToDashboard()
+// (which flips the shell mode so DashboardView re-mounts), falling back to
+// globalShellMode.set('dashboard').
+tester.group('Group 24-D4c — RETURN TO DASHBOARD click navigates via the canonical shell path', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atClearActiveTripState();
+  const COMPLETE_CS = { weatherConfirmed: true, packedComplete: true, tripState: 'complete' };
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(COMPLETE_CS));
+  sandbox.window.tdTripConfirmState = COMPLETE_CS;
+  sandbox.window.atDeriveTripState = function () { return 'complete'; };
+  sandbox.window.atLoadConfirmState = function () { return COMPLETE_CS; };
+
+  const modeCalls = [];
+  sandbox.window.globalShellMode = {
+    set: function (m) { modeCalls.push(m); },
+    check: function () { return 'deployed'; },
+  };
+  let returnCalls = 0;
+  sandbox.window.globalReturnToDashboard = function () { returnCalls += 1; };
+  // The legacy fallback must NOT be reached — capture it so we can assert.
+  let legacyStepCalls = 0;
+  sandbox.window.globalChangeStep = function () { legacyStepCalls += 1; };
+
+  const clicks = [];
+  const btn = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-deploy') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') clicks.push(fn); },
+  };
+  const canvas = { querySelector: function (sel) { if (sel === '#at-deploy-btn') return btn; return null; } };
+  sandbox.window.atWireDeployBtn(canvas);
+  tester.assert(clicks.length >= 1, 'complete-state deploy click handler attached');
+  clicks[0]();
+  tester.assert(returnCalls === 1, 'clicking RETURN TO DASHBOARD calls globalReturnToDashboard (got ' + returnCalls + ')');
+  tester.assert(modeCalls.length === 0, 'globalReturnToDashboard owns the mode flip — direct set() not double-fired');
+  tester.assert(legacyStepCalls === 0, 'legacy globalChangeStep(0) fallback is never reached');
+
+  // Fallback path: when globalReturnToDashboard is absent, the handler must
+  // still flip the shell mode directly (the path globalDiscardActiveTrip
+  // uses) — NOT the legacy step API.
+  const sandbox2Window = makeDefaultSandboxWindow();
+  const sandbox2 = runOrchestratorInSandbox(sandbox2Window);
+  sandbox2.window.atClearActiveTripState();
+  sandbox2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(COMPLETE_CS));
+  sandbox2.window.tdTripConfirmState = COMPLETE_CS;
+  sandbox2.window.atDeriveTripState = function () { return 'complete'; };
+  sandbox2.window.atLoadConfirmState = function () { return COMPLETE_CS; };
+  const modeCalls2 = [];
+  sandbox2.window.globalShellMode = {
+    set: function (m) { modeCalls2.push(m); },
+    check: function () { return 'deployed'; },
+  };
+  delete sandbox2.window.globalReturnToDashboard;
+  let legacyStepCalls2 = 0;
+  sandbox2.window.globalChangeStep = function () { legacyStepCalls2 += 1; };
+  const clicks2 = [];
+  const btn2 = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-deploy') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') clicks2.push(fn); },
+  };
+  sandbox2.window.atWireDeployBtn({ querySelector: function (sel) { if (sel === '#at-deploy-btn') return btn2; return null; } });
+  clicks2[0]();
+  tester.assertEq(modeCalls2[modeCalls2.length - 1], 'dashboard',
+    'no globalReturnToDashboard: handler flips globalShellMode to dashboard directly');
+  tester.assert(legacyStepCalls2 === 0, 'legacy globalChangeStep fallback never reached without globalReturnToDashboard either');
 });
 
 // ─── Group 24-D5: skipped prep steps — orange tint + Skipped badge ───────
@@ -5474,9 +5941,10 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     querySelector: function (sel) { return sel === '.cta-ico' ? wxIcoEl : null; },
   };
   // Gear CTA mock — display + warning state (classList tint classes, a
-  // queryable icon slot, and the title tooltip) + wiring hooks.
+  // queryable icon + label slot, and the title tooltip) + wiring hooks.
   const gearClicks = [];
   const gearIcoEl = { textContent: '🎒' };
+  const gearLblEl = { textContent: 'CONFIRM GEAR PACK' };
   const gearCta = {
     style: { display: 'none' },
     _classes: {},
@@ -5486,7 +5954,11 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
       remove: function () { for (var i = 0; i < arguments.length; i++) delete gearCta._classes[arguments[i]]; },
       contains: function (c) { return !!gearCta._classes[c]; },
     },
-    querySelector: function (sel) { return sel === '.cta-ico' ? gearIcoEl : null; },
+    querySelector: function (sel) {
+      if (sel === '.cta-ico') return gearIcoEl;
+      if (sel === '.cta-label') return gearLblEl;
+      return null;
+    },
     setAttribute: function (n, v) { if (n === 'title') gearCta._title = v; },
     getAttribute: function () { return null; },
     addEventListener: function (type, fn) { if (type === 'click') gearClicks.push(fn); },
@@ -5564,18 +6036,26 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     && wxCta._classes['warn-amber'] !== true,
     'no warnings → CTA shows ✅ without tint (got "' + wxIcoEl.textContent + '")');
 
-  // Gear CTA warning: nothing packed → ⚠️ + amber tint + tooltip.
+  // Gear CTA warning: nothing packed → ⚠️ + amber tint + tooltip, and the
+  // label mirrors the Gear Weight card's confirm button (user request):
+  // "Confirm gear packed (0/N)" — same wording as gw-confirm-btn dialed.
   sandbox.window.localStorage.removeItem('td_gear_checklist');
   clickStep('gear');
   tester.assert(gearIcoEl.textContent === '⚠️' && gearCta._classes['warn-amber'] === true
     && /No gear items packed/.test(gearCta._title),
     'nothing packed → gear CTA shows ⚠️ with amber tint + tooltip (got "' + gearIcoEl.textContent + '")');
-  // Items packed → 🎒, no warning.
+  tester.assert(gearLblEl.textContent === 'Confirm gear packed (0/0)',
+    'nothing packed → gear CTA label mirrors gw-confirm-btn dialed (got "' + gearLblEl.textContent + '")');
+  // Items packed → ✅ (dialed), no warning — label shows the X/N count
+  // (the count needs the trip's gear list, same as the weight card).
+  sandbox.window.lastApiResult = { totalList: [{ _name: 'Sleeping bag', weight: 500 }], packedItems: {} };
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Sleeping bag': true }));
   clickStep('gear');
-  tester.assert(gearIcoEl.textContent === '🎒' && gearCta._classes['warn-amber'] !== true
+  tester.assert(gearIcoEl.textContent === '✅' && gearCta._classes['warn-amber'] !== true
     && gearCta._title === 'Confirm gear packing',
-    'items packed → gear CTA shows 🎒 without warning (got "' + gearIcoEl.textContent + '")');
+    'items packed → gear CTA shows ✅ without warning (got "' + gearIcoEl.textContent + '")');
+  tester.assert(gearLblEl.textContent === 'Confirm gear packed (1/1)',
+    'items packed → gear CTA label carries the X/N count (got "' + gearLblEl.textContent + '")');
 
   // STALE checklist keys (left over from a previous trip) must NOT suppress
   // the warning — only the CURRENT trip's items count (mirrors
@@ -5587,11 +6067,15 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   tester.assert(gearIcoEl.textContent === '⚠️' && gearCta._classes['warn-amber'] === true
     && /No gear items packed/.test(gearCta._title),
     'stale checklist keys from a previous trip do NOT suppress the warning (got "' + gearIcoEl.textContent + '")');
-  // Same-trip item packed → warning clears.
+  tester.assert(gearLblEl.textContent === 'Confirm gear packed (0/1)',
+    'stale checklist → label shows the real 0/N count (got "' + gearLblEl.textContent + '")');
+  // Same-trip item packed → warning clears, ✅ + X/N label.
   sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true }));
   clickStep('gear');
-  tester.assert(gearIcoEl.textContent === '🎒' && gearCta._classes['warn-amber'] !== true,
+  tester.assert(gearIcoEl.textContent === '✅' && gearCta._classes['warn-amber'] !== true,
     'current-trip item packed → warning clears (got "' + gearIcoEl.textContent + '")');
+  tester.assert(gearLblEl.textContent === 'Confirm gear packed (1/1)',
+    'current-trip item packed → label shows 1/1 (got "' + gearLblEl.textContent + '")');
 
   // Gear already packed: no gear CTA on the gear step (deploy button shows).
   sandbox.window.atClearActiveTripState(); // also wipes the confirm key — re-seed below
@@ -5628,6 +6112,112 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   tester.assert(packedLog.length === 1, 'gear CTA tap calls globalFinishPacking');
   tester.assert(gearCta.style.display === 'none' && deployBtn.style.display === '',
     'after confirming (gp-confirm-wrap path) the gear CTA + its warning are gone');
+});
+
+// ─── Group 24-D10: gear CTA with 0 items asks for confirmation ──
+// User request: when 0/N items are packed, the confirm-gear CTA is orange
+// (warn-amber) and tapping it must ask the user whether they really want
+// to proceed with 0 items — globalFinishPacking only runs after confirming.
+tester.group('Group 24-D10 — 0/N gear CTA requires explicit confirmation', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atClearActiveTripState();
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+  sandbox.window.lastApiResult = { totalList: [{ _name: 'Tent', weight: 1000 }], packedItems: {} };
+  sandbox.window.localStorage.removeItem('td_gear_checklist');
+
+  const gearClicks = [];
+  const gearIcoEl = { textContent: '🎒' };
+  const gearLblEl = { textContent: 'CONFIRM GEAR PACK' };
+  const gearCta = {
+    style: { display: 'none' },
+    _classes: {},
+    _title: 'Confirm gear packing',
+    classList: {
+      add: function (c) { gearCta._classes[c] = true; },
+      remove: function () { for (var i = 0; i < arguments.length; i++) delete gearCta._classes[arguments[i]]; },
+      contains: function (c) { return !!gearCta._classes[c]; },
+    },
+    querySelector: function (sel) {
+      if (sel === '.cta-ico') return gearIcoEl;
+      if (sel === '.cta-label') return gearLblEl;
+      return null;
+    },
+    setAttribute: function (n, v) { if (n === 'title') gearCta._title = v; },
+    getAttribute: function () { return null; },
+    addEventListener: function (type, fn) { if (type === 'click') gearClicks.push(fn); },
+  };
+  const btn = {
+    style: { display: 'none' },
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    getAttribute: function () { return null; },
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) {} };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+    addEventListener: function () {},
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-confirm-gear-cta') return gearCta;
+      if (sel === '#at-deploy-btn') return btn;
+      return null;
+    },
+  };
+  sandbox.window.atWireDeployBtn(canvas);
+  tester.assert(gearClicks.length >= 1, 'gear CTA click handler attached');
+
+  let confirmOpts = null;
+  let packedLog = 0;
+  sandbox.window.globalShowDeleteConfirmModal = function (opts) { confirmOpts = opts; };
+  sandbox.window.globalFinishPacking = function () {
+    packedLog++;
+    // The real globalFinishPacking persists packedComplete — re-hydration
+    // then hides the gear CTA and restores the deploy button.
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  };
+
+  // 0/N → tap opens the confirmation modal; packing does NOT run yet.
+  gearClicks[gearClicks.length - 1]();
+  tester.assert(confirmOpts !== null && /0 items/.test(confirmOpts.title),
+    '0/N tap opens the proceed-with-0-items confirmation modal');
+  tester.assert(packedLog === 0, 'confirmation pending → globalFinishPacking NOT called');
+  tester.assert(gearCta.style.display === 'none', 'CTA still visible while the modal is open');
+
+  // Confirming the modal runs the packing + CTA swap.
+  confirmOpts.onConfirm();
+  tester.assert(packedLog === 1, 'confirming the modal calls globalFinishPacking');
+  tester.assert(gearCta.style.display === 'none' && btn.style.display === '',
+    'after confirming the modal the CTA hides and the deploy button returns');
+
+  // Items packed → tap proceeds directly, no modal.
+  confirmOpts = null;
+  sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true }));
+  const gearClicks2 = [];
+  const gearCta2 = {
+    style: { display: 'none' }, _classes: {},
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    querySelector: function (sel) { return sel === '.cta-ico' ? { textContent: '✅' } : (sel === '.cta-label' ? { textContent: '' } : null); },
+    setAttribute: function () {}, getAttribute: function () { return null; },
+    addEventListener: function (type, fn) { if (type === 'click') gearClicks2.push(fn); },
+  };
+  const canvas2 = {
+    querySelector: function (sel) {
+      if (sel === '#at-confirm-gear-cta') return gearCta2;
+      if (sel === '#at-deploy-btn') return btn;
+      return null;
+    },
+  };
+  sandbox.window.atWireDeployBtn(canvas2);
+  gearClicks2[0]();
+  tester.assert(confirmOpts === null && packedLog === 2,
+    'items packed → tap proceeds directly without the confirmation modal');
 });
 
 // ─── Group 33-C4: advisories surface on the weather step STATE line ──
@@ -5711,12 +6301,14 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   const ct = sandboxTpl.window.AT_CANVAS_TEMPLATE;
   tester.assertContains(ct, 'id="at-side-gear-panel"', 'gear panel wrapper exists');
   tester.assertContains(ct, 'at-side-panel at-side-gear', 'gear panel carries the .at-side-gear token class');
-  tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack', 'gear panel has a 🎒 Gear Pack head');
+  tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack Companion', 'gear panel has a 🎒 Gear Pack Companion head');
   const gp = ct.indexOf('at-side-gear-panel');
   const wIdx = ct.indexOf('id="at-side-gear-weight"');
   const cIdx = ct.indexOf('id="at-side-gear-category"');
-  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && wIdx < cIdx,
-    'weight/category are wrapped inside the gear panel in order');
+  const hIdx = ct.indexOf('id="at-side-gear-hydration"');
+  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && hIdx > cIdx && wIdx < cIdx,
+    'weight/category/hydration are wrapped inside the gear panel in order');
+  tester.assertContains(ct, 'at-side-hydration-content', 'hydration card carries its widget content slot');
   // User request: the dedicated progress-host card was removed — the panel
   // now carries only the weight + category breakdown cards (the pack
   // progress stays in the widget card).
@@ -5744,6 +6336,8 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   const mounts = [];
   sandboxWindow.mountGearWeightWidget = function () { mounts.push('weight'); };
   sandboxWindow.mountGearCategoryWidget = function () { mounts.push('category'); };
+  sandboxWindow.mountHydrationTrackerFull = function () { mounts.push('hydration'); };
+  const hydCard = { style: { display: '' }, addEventListener: function () {} };
   const inspector = {
     innerHTML: '',
     querySelector: function () { return null; },
@@ -5755,8 +6349,9 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
     getElementById: function (id) {
       if (id === 'at-canvas-inspector') return inspector;
       if (id === 'at-side-gear-panel') return gearPanel;
+      if (id === 'at-side-gear-hydration') return hydCard;
       if (id === 'td-canvas-map-card') return mapCard;
-      if (id === 'at-side-weight-content' || id === 'at-side-category-content') return { innerHTML: '' };
+      if (id === 'at-side-weight-content' || id === 'at-side-category-content' || id === 'at-side-hydration-content') return { innerHTML: '' };
       if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
       return null;
     },
@@ -5773,14 +6368,121 @@ tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from
   tester.assert(gearPanel.style.display === '', 'gear-checklist: gear panel revealed');
   tester.assert(briefPanel.style.display === 'none', 'gear-checklist: briefing panel hidden while gear is active');
   tester.assert(mapCard.style.display === 'none', 'gear-checklist: Trip Map Preview hidden while gear panel is active');
-  tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('category') !== -1,
-    'gear-checklist: weight + category widgets mounted on reveal');
+  tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('category') !== -1 && mounts.indexOf('hydration') !== -1,
+    'gear-checklist: weight + category + hydration widgets mounted on reveal');
 
   sandbox.window.globalShowPanel('weather');
   tester.assert(gearPanel.style.display === 'none', 'other panel: gear panel hidden again');
   tester.assert(briefPanel.style.display === '', 'other panel: briefing panel restored');
   tester.assert(mapCard.style.display === '', 'other panel: Trip Map Preview restored');
   tester.assert(mapCard._invalidated >= 1, 'other panel: leaflet map invalidated on restore (tiles re-sized)');
+});
+
+// ─── Group 33-D2: Gear Pack Companion side cards collapse/expand ─────
+// User request: Category Distribution + Hydration & Nutrition Planner
+// collapse to their widget head via the top-right chevron (the weight card
+// stays static). Mirrors the overview pattern: .collapsed on the card,
+// aria-expanded + aria-label in sync, persisted under a namespaced key.
+
+tester.group('Group 33-D2 — Category + Hydration side cards collapse to their widget head', function () {
+  // Template: the two collapsible cards carry the chevron buttons with
+  // aria-controls pointing at their widget content slots; weight stays plain.
+  const sandboxTpl = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const ct = sandboxTpl.window.AT_CANVAS_TEMPLATE;
+  tester.assertContains(ct, 'at-side-collapsible" id="at-side-gear-category"', 'category card carries the .at-side-collapsible token');
+  tester.assertContains(ct, 'at-side-collapsible" id="at-side-gear-hydration"', 'hydration card carries the .at-side-collapsible token');
+  tester.assertContains(ct, 'data-at-collapse="category"', 'category chevron button present');
+  tester.assertContains(ct, 'data-at-collapse="hydration"', 'hydration chevron button present');
+  tester.assertContains(ct, 'aria-controls="at-side-category-content"', 'category chevron controls its content slot');
+  tester.assertContains(ct, 'aria-controls="at-side-hydration-content"', 'hydration chevron controls its content slot');
+  tester.assert(ct.indexOf('data-at-collapse="weight"') === -1,
+    'weight card is NOT collapsible (scope: category + hydration only)');
+
+  // Functional: restore persisted state, toggle via chevron click, persist
+  // the new state, keep aria-expanded + aria-label in sync, and never bind
+  // a chevron twice.
+  function buildCollapseHarness(persisted) {
+    const win = makeDefaultSandboxWindow();
+    if (persisted) win.localStorage.setItem('td_at_side_gear_collapse', JSON.stringify(persisted));
+    const els = {};
+    function makeCard(cardId, btnKey) {
+      if (els[cardId]) return els[cardId];
+      const btn = {
+        _aria: 'true',
+        _label: '',
+        _clicks: [],
+        setAttribute: function (n, v) { if (n === 'aria-expanded') this._aria = v; if (n === 'aria-label') this._label = v; },
+        getAttribute: function (n) { return n === 'aria-expanded' ? this._aria : null; },
+        addEventListener: function (ev, fn) { if (ev === 'click') this._clicks.push(fn); },
+      };
+      const card = {
+        _klass: '',
+        classList: {
+          contains: function (c) { return card._klass.split(/\s+/).indexOf(c) !== -1; },
+          add: function (c) { if (card.classList.contains(c)) return; card._klass = (card._klass + ' ' + c).trim(); },
+          remove: function (c) { card._klass = card._klass.split(/\s+/).filter(function (x) { return x !== c; }).join(' '); },
+        },
+        querySelector: function (sel) { return sel === '[data-at-collapse="' + btnKey + '"]' ? btn : null; },
+      };
+      els[cardId] = card;
+      els[cardId + '>btn'] = btn;
+      return card;
+    }
+    win.__document__ = {
+      getElementById: function (id) {
+        if (id === 'at-side-gear-category') return makeCard(id, 'category');
+        if (id === 'at-side-gear-hydration') return makeCard(id, 'hydration');
+        return null;
+      },
+    };
+    const sandbox = runOrchestratorInSandbox(win);
+    // The els map is populated lazily by document.getElementById calls made
+    // during sandbox eval + wiring, so access the stubs through it AFTER
+    // atWireSideCardCollapse() runs — not captured at harness-return time.
+    return { sandbox: sandbox, els: els };
+  }
+
+  // Default mount: both cards expanded, chevrons labelled Collapse.
+  const h1 = buildCollapseHarness(null);
+  h1.sandbox.window.atWireSideCardCollapse();
+  const h1Cat = h1.els['at-side-gear-category'];
+  const h1CatBtn = h1.els['at-side-gear-category>btn'];
+  const h1HydBtn = h1.els['at-side-gear-hydration>btn'];
+  tester.assert(h1Cat && !h1Cat.classList.contains('collapsed'),
+    'default mount: both cards expanded');
+  tester.assert(h1CatBtn._aria === 'true' && h1HydBtn._aria === 'true',
+    'default mount: chevrons aria-expanded=true');
+  tester.assert(h1CatBtn._label.indexOf('Collapse') === 0, 'default mount: chevron says Collapse …');
+
+  // Restore: persisted collapsed category restores on (re)mount.
+  const h2 = buildCollapseHarness({ category: true, hydration: false });
+  h2.sandbox.window.atWireSideCardCollapse();
+  const h2Cat = h2.els['at-side-gear-category'];
+  const h2CatBtn = h2.els['at-side-gear-category>btn'];
+  const h2Hyd = h2.els['at-side-gear-hydration'];
+  const h2HydBtn = h2.els['at-side-gear-hydration>btn'];
+  tester.assert(h2Cat.classList.contains('collapsed'), 'restore: persisted collapsed category stays collapsed');
+  tester.assert(!h2Hyd.classList.contains('collapsed'), 'restore: expanded hydration stays expanded');
+  tester.assert(h2CatBtn._aria === 'false' && h2CatBtn._label.indexOf('Expand') === 0,
+    'restore: category chevron flips to Expand + aria-expanded=false');
+
+  // Toggle: clicking the category chevron expands it and persists.
+  h2CatBtn._clicks[0]();
+  tester.assert(!h2Cat.classList.contains('collapsed'), 'click: collapsed category expands');
+  tester.assert(h2CatBtn._aria === 'true', 'click: category aria-expanded=true after expand');
+  tester.assert(h2.sandbox.window.localStorage.getItem('td_at_side_gear_collapse').indexOf('"category":false') !== -1,
+    'click: expanded state persisted');
+  // Toggle: clicking hydration collapses it.
+  h2HydBtn._clicks[0]();
+  tester.assert(h2Hyd.classList.contains('collapsed'), 'click: hydration collapses');
+  tester.assert(h2HydBtn._aria === 'false', 'click: hydration aria-expanded=false after collapse');
+  tester.assert(h2.sandbox.window.localStorage.getItem('td_at_side_gear_collapse').indexOf('"hydration":true') !== -1,
+    'click: collapsed state persisted');
+
+  // Double-wire guard: a second wire pass never binds a second click handler.
+  h2.sandbox.window.atWireSideCardCollapse();
+  tester.assert(h2CatBtn._clicks.length === 1 && h2HydBtn._clicks.length === 1,
+    're-wire: chevrons are bound exactly once');
 });
 
 // ─── Group 34: atUpdateCanvasTools (filter pills — dashboard parity) ──
@@ -6985,6 +7687,37 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
     'pre-deploy countdown >24h shows the days format (got "' + binds3['at-hero-timer'] + '")');
   tester.assert(String(binds3['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
     'pre-deploy countdown sublabel reads Starts in (got "' + binds3['at-hero-timer-sub'] + '")');
+
+  // User request: the pre-deploy countdown must ALSO work when the draft
+  // lacks origin/activity (e.g. coordinates-only origin) — the timer only
+  // needs startDate, so the strict atReadTripDraft gate must not hide it.
+  const binds3b = {};
+  const lenientCanvas = {
+    querySelector: function (sel) {
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds3b[m[1]] = v; } };
+      if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+      return null;
+    },
+  };
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  // No origin, no activity — only startDate + intensity, like a draft whose
+  // strict atReadTripDraft gate fails.
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sb.atHydrateHeroTimer(lenientCanvas);
+  tester.assert(/^\d{2}:\d{2}:\d{2}$/.test(binds3b['at-hero-timer'] || ''),
+    'pre-deploy countdown works from startDate alone, without origin/activity (got "' + binds3b['at-hero-timer'] + '")');
+  tester.assert(String(binds3b['at-hero-timer-sub'] || '').toLowerCase().indexOf('starts') !== -1,
+    'lenient countdown sublabel still reads Starts in (got "' + binds3b['at-hero-timer-sub'] + '")');
+  // The lenient read must not leak into other branches: a live trip with a
+  // deploy timestamp still shows the countup, and complete still shows total.
+  tester.assert(sb.window.atReadRawTripDraft && sb.window.atReadTripDraft() === null &&
+    !!sb.window.atReadRawTripDraft().startDate,
+    'strict gate still returns null for the origin-less draft while the lenient read returns it');
 
   // Item 22: LIVE trip WITHOUT a deploy timestamp (resumed/legacy trip with
   // confirm state only) must not read "Not started yet" beside the "Live on

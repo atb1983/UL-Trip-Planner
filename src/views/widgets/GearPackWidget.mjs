@@ -21,7 +21,7 @@
  *
  * Decomposition (PR): pure logic + data access + closet-drift moved to
  * GearPackCore.mjs; pure HTML builders moved to GearPackRender.mjs. This file
- * keeps the mount/event wiring, the swap drawer, undo, weight picker, mobile
+ * keeps the mount/event wiring, the swap drawer, weight picker, mobile
  * bar, styles and the window-bridge attachment. The ESM imports below are
  * real in the shell module block; test sandboxes strip them and inject the
  * core/render sources so the same names resolve (MapWidget pattern).
@@ -29,8 +29,63 @@
 
 import { GP_LAYER_SUB, LAYERS, WORN_LAYER_CLS, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOfItem, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _isCategoryAllowed, _isPluginEnabled, _layer, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _setGhostPacked, _setWeightOverrides, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _writeChecklist, _wtType, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts } from '/js/widgets/GearPackCore.mjs';
 import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryHtml, _buildQuickAddBar, _buildWeightOptimizerStrip, _getGearShortcutsHtml } from '/js/widgets/GearPackRender.mjs';
+// Single source of truth for the hydration scenario (AGENTS.md §8 services):
+// the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
+// Hydration & Nutrition planner runs, so checklist and card never drift.
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 
   'use strict';
+
+  // Derived AUTO hydration rows (Water/Food/Electrolytes) — injected at mount
+  // from the shared HydrationScenario service and NEVER persisted to the
+  // checklist (the toggle / pack-all / worn handlers skip _derivedHydration
+  // names). Reset on every mount from the live scenario.
+  var _derivedHydrationNames = {};
+
+  // Hydration sync bridge — the pack listens for the planner's canonical
+  // scenario announcements (td:hydration-changed → re-derive the AUTO rows)
+  // and the side card's hover (td:hydration-hover → highlight the rows).
+  // Bound once per load (like _gpDetailDocWired); the current slot/props are
+  // refreshed on every mount so the handlers always target the live pack.
+  var _gpHydDocWired = false;
+  var _gpHydSlot = null;
+  var _gpHydProps = null;
+  // The planner's latest announced result — the planner keeps its scenario
+  // in memory (it does NOT write back to the trip draft), so the pack must
+  // derive its rows from this announcement, not from re-reading the draft.
+  var _gpHydLastResult = null;
+  function _gpHydOnChange(e) {
+    if (e && e.detail && e.detail.result) _gpHydLastResult = e.detail.result;
+    var slot = _gpHydSlot;
+    if (!slot) return;
+    try {
+      if (typeof document !== 'undefined' && document.body && typeof document.body.contains === 'function' && !document.body.contains(slot)) return;
+    } catch (_) {}
+    try { mountGearPackWidget(slot, _gpHydProps || {}); } catch (_) {}
+  }
+  function _gpHydOnHover(e) {
+    var slot = _gpHydSlot;
+    if (!slot || !slot.querySelectorAll) return;
+    var rows = slot.querySelectorAll('[data-gp-derived-hydration]');
+    var on = !!(e && e.detail && e.detail.active);
+    for (var i = 0; i < rows.length; i++) {
+      try { rows[i].classList.toggle('gp-hyd-sync', on); } catch (_) {}
+    }
+  }
+
+  // i18n lookup for widget strings (inline flat-key dict, EN/ES — AGENTS.md
+  // §5.5). Falls back to the English string when the key or locale is absent.
+  function _tGp(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') {
+        var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+        return entry[locale] || entry.en || fallback || key;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
 
   // Module-scope state for forecast fold
   // Weather banner fold — canonical collapsible head (label + rule + right
@@ -176,81 +231,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
 
-  var _undoTimer = null;
-  function _createUndoSnapshot() {
-    var snap = {
-      checklist: null,
-      worn: null,
-      ghost: null,
-      totalList: null
-    };
-    try { snap.checklist = window.localStorage.getItem('td_gear_checklist'); } catch (_) {}
-    try { snap.worn = window.localStorage.getItem('td_gear_worn_state'); } catch (_) {}
-    try { snap.ghost = window.localStorage.getItem('td_gear_packed_missing'); } catch (_) {}
-    try {
-      if (window.lastApiResult && Array.isArray(window.lastApiResult.totalList)) {
-        snap.totalList = JSON.stringify(window.lastApiResult.totalList);
-      }
-    } catch (_) {}
-    return snap;
-  }
-
-  function _restorePackSnapshot(snap) {
-    if (!snap) return;
-    try {
-      if (snap.checklist != null) _writeChecklist(snap.checklist);
-      else {
-        window.localStorage.removeItem('td_gear_checklist');
-        _invalidateGearConfirmation();
-      }
-    } catch (_) {}
-    try {
-      if (snap.worn != null) window.localStorage.setItem('td_gear_worn_state', snap.worn);
-      else window.localStorage.removeItem('td_gear_worn_state');
-    } catch (_) {}
-    try {
-      if (snap.ghost != null) window.localStorage.setItem('td_gear_packed_missing', snap.ghost);
-      else window.localStorage.removeItem('td_gear_packed_missing');
-    } catch (_) {}
-    try {
-      if (snap.totalList != null && window.lastApiResult) {
-        window.lastApiResult.totalList = JSON.parse(snap.totalList);
-      }
-    } catch (_) {}
-  }
-
-  function _triggerUndoToast(actionTitle, actionDesc, prevSnapshot, slotEl, props) {
-    if (typeof document === 'undefined' || !document.body) return;
-    var existing = document.getElementById('gp-undo-toast');
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-    if (_undoTimer) { clearTimeout(_undoTimer); _undoTimer = null; }
-
-    var toast = document.createElement('div');
-    toast.id = 'gp-undo-toast';
-    toast.className = 'gp-undo-toast';
-    toast.innerHTML =
-      '<div class="gp-undo-msg"><strong>' + _esc(actionTitle) + '</strong> <span>' + _esc(actionDesc) + '</span></div>' +
-      '<button type="button" class="gp-undo-btn">Undo</button>';
-
-    var undoBtn = toast.querySelector('.gp-undo-btn');
-    if (undoBtn) {
-      undoBtn.onclick = function () {
-        if (toast.parentNode) toast.parentNode.removeChild(toast);
-        if (_undoTimer) { clearTimeout(_undoTimer); _undoTimer = null; }
-        _restorePackSnapshot(prevSnapshot);
-        mountGearPackWidget(slotEl, props);
-        _refreshSideWidgets();
-        if (window.globalShowToast) window.globalShowToast('\u21A9 Action undone', 'Restored previous gear pack state.');
-      };
-    }
-
-    document.body.appendChild(toast);
-    _undoTimer = setTimeout(function () {
-      if (toast.parentNode) toast.parentNode.removeChild(toast);
-      _undoTimer = null;
-    }, 3000);
-  }
-
   // Shared add-to-pack helper for the quick-add results (single source of
   // truth for adding closet gear to the pack). seedItems = the mount's
   // currently displayed pack (the old quick-add seeded totalList with it);
@@ -258,7 +238,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   // the WHOLE closet when totalList is missing.
   function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub) {
     if (!name) return;
-    var prevSnap = _createUndoSnapshot();
     // Close the drawer BEFORE re-mounting: mount wipes slotEl.innerHTML,
     // destroying the overlay + the focused trigger element, which would turn
     // the post-mount close/focus-restore into no-ops on detached nodes.
@@ -296,7 +275,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
     if (window.globalShowToast) window.globalShowToast('\u2713 Added to Pack', name + ' (' + _fmtWt(Number(wt) || 0) + ')');
-    _triggerUndoToast('\u2795 Added: ' + name, _fmtWt(Number(wt) || 0) + ' to ' + _catLabel(cat), prevSnap, slotEl, props);
   }
 
   // Speed path: pack a NOT-IN-CLOSET recommendation directly. The item is
@@ -306,7 +284,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   // forced — the user isn't stuck waiting on a dialog.
   function _addGhostItemToPack(slotEl, props, name, cat, wt, seedItems, sub) {
     if (!name) return;
-    var prevSnap = _createUndoSnapshot();
     _closeSwapDrawer(slotEl);
     try {
       if (!window.lastApiResult) window.lastApiResult = {};
@@ -349,7 +326,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    _triggerUndoToast('\u2795 Packed Ghost: ' + name, _fmtWt(Number(wt) || 0) + ' (' + _catLabel(cat) + ')', prevSnap, slotEl, props);
     // User: "packing something that doesn't exist — the user should know."
     // A NOT-IN-CLOSET pack is a placeholder, so surface a WARNING toast (not
     // the success-styled one) that names the item and points to Add to
@@ -680,7 +656,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   //   · ultralight  — ONE lightest pick per layer; suggestions fill required
   //                   layers with nothing owned (optimizer ultralight).
   function _applyPackStrategy(slotEl, props, stratKey, allItems, filtered, missingItems, wxCtx) {
-    var prevSnap = _createUndoSnapshot();
     var gk = _gk();
     var fitBand = null;
     var fitAct = 'any';
@@ -699,10 +674,36 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       return;
     }
 
-    var state = _getPackedState();
+    // Auto modes REBUILD the pack from the closet (replace, not accumulate):
+    // the optimizer contract is "one lightest pick per layer" / "trip-rated
+    // gear", so switching recommended → ultralight must actually swap heavy
+    // picks out — otherwise the delta toast below would never report a
+    // saving and the modes would only ever add weight. Manual is untouched
+    // (closet only, no auto-adjustments).
+    var state = {};
     var worn = _getWornState();
-    var ghostMap = _getGhostPacked();
+    var ghostMap = {};
     var packedLayers = {};
+
+    // Total packed weight BEFORE the switch (closet weights + ghost typical
+    // weights) — the delta toast reports exactly how much the new mode saves
+    // or adds vs the pack as it stood.
+    var weightByName = {};
+    for (var wbi = 0; wbi < (allItems || []).length; wbi++) {
+      var wbIt = allItems[wbi];
+      if (wbIt && (wbIt._name || wbIt.name)) weightByName[wbIt._name || wbIt.name] = Number(wbIt.weight || 0);
+    }
+    function _packedTotalWt(sMap, wByName, gMap) {
+      var total = 0;
+      for (var nk in sMap) {
+        if (!Object.prototype.hasOwnProperty.call(sMap, nk) || !sMap[nk]) continue;
+        var wv = (wByName && wByName[nk] != null) ? (Number(wByName[nk]) || 0)
+          : (gMap && gMap[nk] ? (Number(gMap[nk].wt) || 0) : 0);
+        total += wv;
+      }
+      return total;
+    }
+    var beforeWt = _packedTotalWt(_getPackedState(), weightByName, _getGhostPacked());
 
     // Same best-for matcher the optimizer uses at the trip's band × activity.
     function fitsTrip(it) {
@@ -778,16 +779,27 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     try { window.localStorage.setItem('td_gear_worn_state', JSON.stringify(worn)); } catch (_) {}
     _setGhostPacked(ghostMap);
 
-    if (stratKey === 'recommended') {
-      if (window.globalShowToast) window.globalShowToast('\u2728 Recommended', 'Trip-rated gear packed \u2014 suggestions added for missing layers.');
+    // Delta toast: how much weight the mode switch saved (lighter) or added
+    // (heavier) vs the pack before the switch — the reason to compare modes.
+    var afterWt = _packedTotalWt(state, weightByName, ghostMap);
+    var delta = afterWt - beforeWt;
+    var dMsg;
+    if (delta < 0) {
+      dMsg = _tGp('widget.gearPack.strategyDeltaSave', 'You save {wt} \u2014 pack now weighs {total}.')
+        .replace('{wt}', _fmtWt(-delta)).replace('{total}', _fmtWt(afterWt));
+    } else if (delta > 0) {
+      dMsg = _tGp('widget.gearPack.strategyDeltaAdd', 'You add {wt} \u2014 pack now weighs {total}.')
+        .replace('{wt}', _fmtWt(delta)).replace('{total}', _fmtWt(afterWt));
     } else {
-      if (window.globalShowToast) window.globalShowToast('\uD83E\uDEB6 Ultralight', 'One lightest pick per layer.');
+      dMsg = _tGp('widget.gearPack.strategyDeltaSame', 'No weight change \u2014 pack now weighs {total}.')
+        .replace('{total}', _fmtWt(afterWt));
+    }
+    if (window.globalShowToast) {
+      window.globalShowToast(stratKey === 'recommended' ? '\u2728 Recommended' : '\uD83E\uDEB6 Ultralight', dMsg);
     }
     _capturePackSnapshot();
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    _triggerUndoToast(stratKey === 'recommended' ? '\u2728 Recommended pack' : '\uD83E\uDEB6 Ultralight pack',
-      stratKey === 'recommended' ? 'Trip-rated gear + suggestions' : 'One lightest pick per layer', prevSnap, slotEl, props);
   }
 
   function _findDriftOverlay(slotEl) {
@@ -958,7 +970,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     var newWt = Number(optBtn.getAttribute('data-gp-swap-wt') || 0);
     var isTempWarn = optBtn.getAttribute('data-gp-temp-warn') === '1';
     if (!newName) return;
-    var prevSnap = _createUndoSnapshot();
     var srcName = src._name || src.name || '';
     var wasPacked = false;
     var srcMissing = false;
@@ -1035,7 +1046,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         window.globalShowToast('\u26A0 Temperature Warning', newName + ' is rated for warmer temps than the trip low.');
       }, 500);
     }
-    _triggerUndoToast('\uD83D\uDD04 Swapped: ' + newName, 'Replaced ' + srcName, prevSnap, slotEl, props);
     // Offer to sync the packed weight to the new item's CLOSET weight when a
     // stale pack override was in play (user review: swapping should not keep
     // the old override — the packed weight should match the closet).
@@ -1619,10 +1629,38 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   // hoverX (clientX of the mouseover) anchors a HOVER-open popover near the
   // pointer instead of the row's right edge where the ⋯ button sits (user:
   // the popover appeared at the ⋯ button, not at the cursor).
-  // Item 29: keep the card's popover-elevation class in sync with whether any
-  // detail popover is currently open. While open the card gets overflow:visible
-  // + z-index:6 (see CSS) so the popover is never clipped or painted behind
-  // the widgets/cards below; the class is dropped as soon as all close.
+  // Item 29: keep EVERY shell that could clip or stacking-context the pack in
+  // sync with whether any detail popover is currently open — the card itself
+  // (.at-card widget gp-card), the Edit-Pack modal's scroll containers
+  // (.gp-em-body / .gp-em-main) and the full-panel body
+  // (.at-insp-gear-pack-body). While open those shells get overflow:visible
+  // + z-index:60 (see CSS) so the popover is never clipped or painted behind
+  // the widgets/cards below (user: "gear pack item details popover shows
+  // behind other elements / is not fully opaque" — the clip made the lower
+  // half render through the shell's translucent background); the classes are
+  // dropped as soon as all close.
+  function _gpPopShells(cardEl) {
+    var shells = [];
+    if (!cardEl || !cardEl.classList) return shells;
+    var node = cardEl;
+    var guard = 0;
+    while (node && guard < 12) {
+      guard++;
+      if (node.classList && typeof node.classList.contains === 'function' && (
+          node.classList.contains('gp-card') ||
+          node.classList.contains('widget') ||
+          node.classList.contains('at-card') ||
+          node.classList.contains('gp-em-main') ||
+          node.classList.contains('gp-em-body') ||
+          node.classList.contains('at-insp-gear-pack-body'))) {
+        shells.push(node);
+      }
+      if (typeof document === 'undefined' || node === document.body ||
+          node === document.documentElement || node === document) break;
+      node = node.parentNode || null;
+    }
+    return shells;
+  }
   function _syncGpPopCardClass(slotEl) {
     if (!slotEl || !slotEl.querySelector) return;
     var card = slotEl.querySelector('.gp-card, .at-card');
@@ -1632,8 +1670,14 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     for (var p = 0; p < pops.length; p++) {
       if (pops[p] && !pops[p].hidden) { anyOpen = true; break; }
     }
-    if (anyOpen) card.classList.add('gp-pop-open');
-    else card.classList.remove('gp-pop-open');
+    var shells = _gpPopShells(card);
+    for (var s = 0; s < shells.length; s++) {
+      if (!shells[s] || !shells[s].classList) continue;
+      try {
+        if (anyOpen) shells[s].classList.add('gp-pop-open');
+        else shells[s].classList.remove('gp-pop-open');
+      } catch (_) {}
+    }
   }
 
   function _openRowDetailPop(slotEl, rowEl, byHover, hoverX) {
@@ -1731,7 +1775,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         if (typeof document !== 'undefined' && document.querySelectorAll) {
           var cards = document.querySelectorAll('.gp-card');
           for (var c = 0; c < cards.length; c++) {
-            if (cards[c] && cards[c].classList) cards[c].classList.remove('gp-pop-open');
+            var shells = _gpPopShells(cards[c]);
+            for (var sc = 0; sc < shells.length; sc++) {
+              if (shells[sc] && shells[sc].classList) {
+                try { shells[sc].classList.remove('gp-pop-open'); } catch (_) {}
+              }
+            }
           }
         }
       }
@@ -1931,6 +1980,36 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       if (!_isCategoryAllowed(mck, draft)) continue;
       if (!categorized[mck]) categorized[mck] = [];
     }
+
+    // Derived AUTO rows (user request: Hydration & Nutrition ↔ Kitchen sync):
+    // Water Carry / Food Rations / Electrolyte Tabs computed from the shared
+    // HydrationScenario service (same calc as the planner). Always-packed
+    // consumables, re-derived on td:hydration-changed, and never written to
+    // persisted checklist storage (handlers skip _derivedHydration items).
+    _derivedHydrationNames = {};
+    try {
+      var _hydRows = deriveHydrationRows(_gpHydLastResult || calculateScenario(readTripDraftScenario()));
+      for (var hri = 0; hri < _hydRows.length; hri++) {
+        var hr = _hydRows[hri];
+        hr._name = hr.name;
+        // Bucket ALL derived rows under the Cook group's 'Food' canonical sub
+        // so they share ONE section (same indentation as Food Rations — user:
+        // "the first one is the correct one"). Without it they fell through to
+        // flatRows (no section padding) because their accessory layer matched
+        // no Cook canonical sub. Only _rowSub reads this field — the row's own
+        // strip/caption/weight still come from _layer() / _subCaption().
+        hr._layer = LAYERS.food;
+        var hcat = _catOfItem(hr);
+        if (!_isCategoryAllowed(hcat, draft)) continue;
+        if (!categorized[hcat]) categorized[hcat] = [];
+        var hdup = false;
+        for (var hdi = 0; hdi < categorized[hcat].length; hdi++) {
+          if (categorized[hcat][hdi]._derivedHydration && categorized[hcat][hdi]._hydKey === hr._hydKey) { hdup = true; break; }
+        }
+        if (!hdup) categorized[hcat].push(hr);
+        _derivedHydrationNames[hr.name] = true;
+      }
+    } catch (_) { /* scenario math is best-effort — the pack renders without it */ }
 
     var mustCount = 0, autoCount = 0;
     for (var bi = 0; bi < filtered.length; bi++) {
@@ -2562,6 +2641,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       if (wornBtn) {
         e.stopPropagation();
         var wName = wornBtn.getAttribute('data-gp-worn');
+        // Derived AUTO rows are fixed Consumed — the Counts-As cycle must not
+        // persist a type change on a computed row.
+        if (wName && _derivedHydrationNames[wName]) {
+          mountGearPackWidget(slotEl, props);
+          return;
+        }
         if (wName) {
           var wState = _getWornState();
           var curType = wState[wName] === true ? 'worn' : 'carry';
@@ -2639,6 +2724,17 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
               break;
             }
           }
+        }
+        // Derived AUTO rows (Water/Food/Electrolytes) are computed, not
+        // user-toggled: never persist them, and surface why the click didn't
+        // move the checkbox (the re-mount keeps them packed).
+        if (_derivedHydrationNames[itemName]) {
+          if (window.globalShowToast) {
+            window.globalShowToast('\uD83D\uDCA7 ' + _tGp('widget.gearPack.hydrationAutoLockTitle', 'Auto-calculated'),
+              _tGp('widget.gearPack.hydrationAutoLockBody', 'Water, food and electrolytes follow your Hydration & Nutrition plan — adjust it in the side card.'));
+          }
+          mountGearPackWidget(slotEl, props);
+          return;
         }
         var state = _getPackedState();
         state[itemName] = !(state[itemName] === true);
@@ -2739,14 +2835,16 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           }
           if (pAnyUnpacked) {
             for (var pi3 = 0; pi3 < pItems.length; pi3++) {
-              if (pItems[pi3] && pItems[pi3]._name) {
+              // Derived AUTO rows are always packed — skip them so Pack all
+              // never writes them into persisted storage.
+              if (pItems[pi3] && pItems[pi3]._name && !pItems[pi3]._derivedHydration) {
                 pState[pItems[pi3]._name] = true;
                 if (pItems[pi3].packed !== undefined) pItems[pi3].packed = true;
               }
             }
           } else {
             for (var pi4 = 0; pi4 < pItems.length; pi4++) {
-              if (pItems[pi4] && pItems[pi4]._name) {
+              if (pItems[pi4] && pItems[pi4]._name && !pItems[pi4]._derivedHydration) {
                 delete pState[pItems[pi4]._name];
                 if (pItems[pi4].packed !== undefined) pItems[pi4].packed = false;
               }
@@ -3351,6 +3449,15 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       _gpDetailDocWired = true;
       document.addEventListener('mouseout', _gpDetailDocMouseout);
     }
+    // Hydration sync bridge — refresh the current slot/props for the
+    // once-bound document listeners, and bind them on first mount.
+    _gpHydSlot = slotEl;
+    _gpHydProps = props;
+    if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
+      _gpHydDocWired = true;
+      document.addEventListener('td:hydration-changed', _gpHydOnChange);
+      document.addEventListener('td:hydration-hover', _gpHydOnHover);
+    }
     var progressHost = _resolveProgressHost(props);
     if (progressHost && !progressHost.__gpClickWired && progressHost.addEventListener) {
       progressHost.__gpClickWired = true;
@@ -3934,7 +4041,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-layer-strip.gp-ls-accessory ~ .gp-info .gp-sub { color:#7dd3fc; } ' +
       '.gp-layer-strip.gp-ls-cook ~ .gp-info .gp-sub { color:#f472b6; } ' +
       '.gp-layer-strip.gp-ls-companion ~ .gp-info .gp-sub { color:#5eead4; } ' +
-      '.gp-worn-toggle { width:58px; font-size:8.5px; font-weight:850; letter-spacing:0.4px; padding:3px 7px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
+      // User request: "🍵 Consumed" must stay on ONE row — the fixed 58px
+      // width wrapped the longest label (Consumed) onto two lines. The pill
+      // keeps a 58px MIN width (so Carry/Worn rows still align with the
+      // weight column) but grows to its natural one-line width, and
+      // white-space:nowrap forbids any wrap.
+      '.gp-worn-toggle { min-width:58px; width:auto; white-space:nowrap; font-size:8.5px; font-weight:850; letter-spacing:0.4px; padding:3px 7px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
       '.gp-worn-toggle--carry { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.3); color:#67e8f9; } ' +
@@ -3949,11 +4061,18 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } ' +
       '.gp-item .row-more:hover, .gp-item .gp-row-more:hover { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.30); } ' +
       '.gp-item.popover-open .row-more, .gp-item.popover-open .gp-row-more { opacity:1; background:rgba(6,182,212,0.16); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.4); } ' +
-      '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { width:50px; } .gp-weight { width:42px; } .row-more, .gp-row-more { width:24px; height:24px; } } ' +
+      '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } .row-more, .gp-row-more { width:24px; height:24px; } } ' +
       '.gp-item-must { background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.3); border-radius:10px; } ' +
       '.gp-item-must:hover { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.55); } ' +
       '.gp-item-rec { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.3); border-radius:10px; } ' +
       '.gp-item-rec:hover { background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.55); } ' +
+      // Derived AUTO hydration rows — sky-blue tint + dashed border so they
+      // read as computed (not user gear), plus the hover-sync highlight the
+      // Hydration & Nutrition side card triggers (td:hydration-hover).
+      '.gp-item-auto { background:rgba(56,189,248,0.07); border:1px dashed rgba(56,189,248,0.45); border-radius:10px; } ' +
+      '.gp-item-auto:hover { background:rgba(56,189,248,0.13); border-color:rgba(56,189,248,0.7); } ' +
+      '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
+      '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
       '.gp-item-missing { background:rgba(168,85,247,0.07); border:1px dashed rgba(168,85,247,0.4); border-radius:10px; } ' +
@@ -3975,17 +4094,26 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-card { position:relative; } ' +
       // Item 29: the shell's .at-card clips descendants (overflow:hidden) and
       // its backdrop-filter creates a stacking context, so a row detail
-      // popover can end up hidden behind the widgets/cards below this one.
-      // While a popover is open we lift ONLY this card (overflow visible +
-      // z-index above the following cards) so the popover paints on top;
-      // the class is removed as soon as every popover closes.
-      '.gp-card.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      // popover can end up hidden behind the widgets/cards below this one —
+      // and the Edit-Pack modal (.gp-em-body/.gp-em-main) + full-panel body
+      // clip it the same way. While a popover is open we lift EVERY shell
+      // that got .gp-pop-open from _gpPopShells (the card itself, the modal
+      // scroll containers, the full-panel body — overflow visible + z-index
+      // above the following cards) so the popover paints on top; the class
+      // is removed as soon as every popover closes.
+      '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .gp-em-body.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
       // Position + open trigger for the pack's row popover. The dialog BODY
       // (dh-* / gp-badge / dla rules) is shared with the Gear Optimizer via
       // window.GearItemDetail.css() — appended at the end of this string — so
       // both surfaces render the identical dialog (user request).
-      '.gp-detail-pop, .detail-hover { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:260px; max-width:min(260px,calc(100vw - 24px)); background:#131d2f !important; border:1px solid rgba(255,255,255,0.22); border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.08); z-index:1000; opacity:1 !important; } ' +
-      '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover { display:block !important; } ' +
+      // The item detail must be 100% OPAQUE (user request — "make the item
+      // detail fully opaque!"). Solid background + full opacity + NO
+      // backdrop-filter on the popover itself, with a solid (non-alpha)
+      // border so nothing reads through the edges. The open-state rule
+      // re-asserts the same at higher specificity, so no theme tint, later
+      // injected stylesheet, or ancestor compositing can ever fade it.
+      '.gp-detail-pop, .detail-hover, .gid-pop { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:260px; max-width:min(260px,calc(100vw - 24px)); background:#131d2f !important; opacity:1 !important; border:1px solid #2a3a5c; border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9); z-index:1000; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
+      '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover, .gp-item.popover-open .gid-pop { display:block !important; background:#131d2f !important; opacity:1 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       '.gp-qa-actions-multi { display:flex; gap:4px; align-items:center; } ' +
       '.gp-qa-btn-swap { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.35); color:var(--warning,#fbbf24); } ' +
       '.gp-qa-btn-swap:hover { background:rgba(245,158,11,0.28); color:#fff; } ' +
@@ -4033,12 +4161,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
-      '.gp-undo-toast { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; align-items:center; gap:12px; padding:10px 16px; background:#0f172a; border:1px solid rgba(6,182,212,0.4); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,0.75); color:#f8fafc; font-family:inherit; font-size:12px; } ' +
-      '.gp-undo-msg { display:flex; flex-direction:column; gap:2px; } ' +
-      '.gp-undo-msg strong { color:var(--accent,#06b6d4); font-size:12px; } ' +
-      '.gp-undo-msg span { color:#94a3b8; font-size:11px; } ' +
-      '.gp-undo-btn { margin:0; padding:4px 10px; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.35); border-radius:6px; color:var(--accent,#06b6d4); font-weight:800; font-size:11px; cursor:pointer; transition:all 0.15s; } ' +
-      '.gp-undo-btn:hover { background:rgba(6,182,212,0.3); color:#fff; } ' +
       // Shared gear-item detail popover styles (GearItemDetail.mjs) — the
       // same dialog the Gear Optimizer renders on cell hover.
       (window.GearItemDetail && typeof window.GearItemDetail.css === 'function' ? window.GearItemDetail.css() : '');

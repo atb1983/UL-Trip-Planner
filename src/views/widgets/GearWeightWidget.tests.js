@@ -59,6 +59,10 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'u
 // state, checklist writes); the sandbox injects the stripped source so the
 // widget's import resolves in tests.
 const coreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// GearPackRender.mjs — the weight card's 🎒 Summary button opens its modal
+// with the SAME canonical _buildPackSummaryHtml the Gear Pack uses, so the
+// sandbox must inject the render source too (it imports core, stripped).
+const renderSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackRender.mjs'), 'utf8');
 
 function buildMockSlot(opts) {
   opts = opts || {};
@@ -118,6 +122,8 @@ function buildSandbox(opts) {
   // Inject the canonical GearPackCore source before the widget so the
   // widget's `import { _getGhostPacked, ... }` resolves in the sandbox.
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort in tests */ }
+  // GearPackRender (canonical _buildPackSummaryHtml for the Summary modal).
+  try { vm.runInContext(stripEsm(renderSrc), sb); } catch (e) { /* best-effort in tests */ }
   return { sandbox: sb, storage: storage, writes: writes };
 }
 
@@ -143,12 +149,24 @@ async function runTests() {
     t.assert(/gw-ghost-warn/.test(mjsSrc), 'ghost warning banner CSS/markup exists');
     // Mockup v2 anatomy (user request: match the sidebar mockup).
     t.assert(/gw-bpw-hero/.test(mjsSrc), 'renders the BPW hero display (bpw-hero-display)');
-    t.assert(/gw-bpw-flag/.test(mjsSrc), 'renders the dialed flag (bpw-dialed-flag)');
+    // Dedup audit (user): the ⚡ SUB-4.5KG flag, the DIALED UL/OVER UL/PACK
+    // EMPTY head badge and the dialed tip repeated the 4.5 kg UL state — the
+    // hero target-delta note is the single statement now.
+    t.assert(!/SUB-4\.5KG/.test(mjsSrc) && !/\.gw-status/.test(mjsSrc) && !/\.gw-bpw-flag/.test(mjsSrc),
+      'the duplicated SUB-4.5KG flag / status badge CSS is gone');
+    t.assert(/gw-note-under/.test(mjsSrc) && /gw-note-over/.test(mjsSrc),
+      'the hero target-delta notes remain (single state statement)');
     t.assert(/gw-wbars/.test(mjsSrc), 'renders the 3-segment weight bars stack');
     t.assert(/gw-progress-card/.test(mjsSrc), 'renders the pack progress card');
     t.assert(/data-gw-pack-all/.test(mjsSrc) && /data-gw-unpack-all/.test(mjsSrc),
       'Pack All / Unpack All buttons are wired');
     t.assert(/data-gw-confirm/.test(mjsSrc), 'Confirm CTA is wired');
+    // Summary button (user: "summary button doesn't work") — the old chain
+    // called non-existent globals; it now opens the shared pack summary.
+    t.assert(/import \{[^}]*_buildPackSummaryHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'imports the canonical _buildPackSummaryHtml from GearPackRender');
+    t.assert(!/globalOpenPackSummaryModal/.test(mjsSrc) && !/globalShowPackSummary/.test(mjsSrc) && !/td:pack-summary/.test(mjsSrc),
+      'the dead global-open summary chain is gone');
     // Reskin (user request): hover-reactive styles + reduced-motion guard.
     t.assert(/\.gw-bpw-hero:hover/.test(mjsSrc) && /\.gw-card:hover/.test(mjsSrc) && /\.gw-wbar:hover/.test(mjsSrc),
       'hero, card and weight bars are reactive to hover');
@@ -185,9 +203,12 @@ async function runTests() {
     t.assert(html.indexOf('>1.20</span><span class="gw-bpw-unit">kg</span>') !== -1,
       'BPW hero shows 1.20 kg (1200 g carry only)');
     t.assert(html.indexOf('gw-bpw-num') !== -1, 'renders the big BPW number');
-    t.assert(html.indexOf('DIALED UL') !== -1, 'head status badge reads DIALED UL when under target');
-    t.assert(html.indexOf('gw-bpw-flag') !== -1, 'dialed flag renders when under target');
-    t.assert(html.indexOf('SUB-4.5KG') !== -1, 'flag text = SUB-4.5KG');
+    t.assert(html.indexOf('DIALED UL') === -1 && html.indexOf('SUB-4.5KG') === -1 && html.indexOf('gw-bpw-flag') === -1,
+      'no duplicated dialed badge / ⚡ SUB-4.5KG flag');
+    t.assert(html.indexOf('under 4.5kg UL Target') !== -1,
+      'hero note is the single under-target statement (with the delta)');
+    t.assert(html.indexOf('UL Dialed') === -1 && html.indexOf('High mobility secured') === -1,
+      'the repeating dialed tip is gone (hero note already says it)');
     // 3 segment weight bars.
     t.assert(html.indexOf('Packable Base') !== -1, 'renders the Packable Base bar');
     t.assert(html.indexOf('Worn &amp; Carried') !== -1, 'renders the Worn & Carried bar');
@@ -208,9 +229,10 @@ async function runTests() {
 
   await tester.group('empty pack warns in amber (sync with the confirm CTA warn-empty)', (t) => {
     // Nothing packed → the SAME warning state as the Gear Pack's confirm bar
-    // (gp-confirm-wrap.warn-empty, packedCount === 0): the status badge reads
-    // PACK EMPTY, the progress bar is 0%, the Confirm CTA flips to the amber
-    // warning state, and the hero note + tip carry the amber treatment.
+    // (gp-confirm-wrap.warn-empty, packedCount === 0): the progress bar is
+    // 0%, the Confirm CTA flips to the amber warning state, and the tip
+    // carries the amber treatment. The PACK EMPTY head badge was removed in
+    // the dedup audit (progress + tip carry the empty state).
     const sb = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
       storage: {}, // nothing packed
@@ -219,7 +241,8 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearWeightWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('PACK EMPTY') !== -1, 'empty pack → head badge reads PACK EMPTY');
+    t.assert(html.indexOf('PACK EMPTY') === -1,
+      'empty pack → no PACK EMPTY badge (dedup — progress row + tip carry it)');
     t.assert(html.indexOf('gw-note-warn') === -1, 'empty pack → no gw-note-warn rendered');
     t.assert(html.indexOf('0 of 1 Packed (0%)') !== -1, 'empty pack → progress 0 of 1 Packed (0%)');
     t.assert(html.indexOf('Confirm gear packed (0/1)') !== -1, 'empty pack → Confirm CTA says Confirm gear packed (0/1)');
@@ -241,6 +264,7 @@ async function runTests() {
     sb2.sandbox.window.mountGearWeightWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('PACK EMPTY') === -1 && slot2._innerHTML.indexOf('Pack is empty') === -1,
       'packed item → no amber empty warning');
+
     t.assert(slot2._innerHTML.indexOf('1 of 1 Packed (100%)') !== -1,
       'packed item → progress 1 of 1');
   });
@@ -286,8 +310,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
     const slot2 = buildMockSlot();
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('PACK EMPTY') !== -1,
-      'nothing packed (even with a closet) → still warns PACK EMPTY');
+    t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
+      'nothing packed (even with a closet) → still warns via progress row + amber tip (badge removed in dedup audit)');
   });
 
   await tester.group('ghost-only pack computes weight and is not flagged empty (no lastApiResult)', (t) => {
@@ -347,8 +371,90 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('gw-ghost-warn') !== -1, 'warning banner rendered');
     t.assert(html.indexOf('1 packed item') !== -1, 'counts exactly one ghost item');
-    t.assert(html.indexOf('Active Baselayer / Sun Hoody') !== -1, 'names the ghost item');
+    t.assert(html.indexOf('Active Baselayer / Sun Hoody') === -1,
+      'banner stays clean — the ghost name is no longer listed inline');
     t.assert(html.indexOf('not in your gear closet yet') !== -1, 'explains the warning');
+    t.assert(html.indexOf('data-gw-ghost-view') !== -1, 'banner has a View-all button');
+  });
+
+  await tester.group('ghost warning: purple color + View-all summary modal', (t) => {
+    // The NOT-IN-CLOSET identity color is the app's purple (#a855f7) — the
+    // same palette as the pack's gp-item-missing rows — NOT the amber warning
+    // (user request: "this should be purple").
+    t.assert(/\.gw-ghost-warn\s*\{[^}]*rgba\(168,85,247/.test(mjsSrc),
+      'banner uses the purple NOT-IN-CLOSET color');
+    t.assert(/\.gw-ghost-txt strong\s*\{[^}]*#c084fc/.test(mjsSrc),
+      'banner text highlight uses a light purple');
+    t.assert(/data-gw-ghost-view/.test(mjsSrc), 'View-all button markup exists');
+    t.assert(/\.gw-ghost-overlay\s*\{[^}]*position:fixed/.test(mjsSrc),
+      'summary modal styles exist (fixed overlay)');
+
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
+      },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Active Baselayer / Sun Hoody': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Active Baselayer / Sun Hoody': { cat: 'Clothing', wt: 150 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({ wire: true });
+    sb.sandbox.window.mountGearWeightWidget(slot);
+
+    // View-all → summary modal teleported to <body> (the AT card's
+    // backdrop-filter is a containing block, so the overlay can't stay
+    // in-card). Rich document stub so the modal can mount + close.
+    const ov = {
+      _html: '', _handlers: {}, _parent: null,
+      className: '',
+      set innerHTML(v) { this._html = String(v); },
+      get innerHTML() { return this._html; },
+      setAttribute() {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      querySelector() { return null; },
+      focus() {},
+      get parentNode() { return this._parent; },
+      set parentNode(v) { this._parent = v; },
+    };
+    const bodyNode = {
+      _children: [],
+      appendChild(node) { this._children.push(node); node.parentNode = this; },
+      removeChild(node) { const i = this._children.indexOf(node); if (i !== -1) this._children.splice(i, 1); node.parentNode = null; },
+    };
+    sb.sandbox.document.createElement = function () { return ov; };
+    sb.sandbox.document.body = bodyNode;
+
+    const viewBtn = slot._handlers['[data-gw-ghost-view]'];
+    t.assert(viewBtn && typeof viewBtn._handlers.click === 'function', 'View-all button wired');
+    viewBtn._handlers.click();
+    t.assert(bodyNode._children.length === 1, 'summary modal mounts on <body>');
+    t.assert(ov.innerHTML.indexOf('Active Baselayer / Sun Hoody') !== -1, 'modal lists the ghost item');
+    t.assert(ov.innerHTML.indexOf('Clothing') !== -1, 'modal shows the ghost category');
+    t.assert(ov.innerHTML.indexOf('150 g') !== -1, 'modal shows the ghost weight');
+    t.assert(ov.innerHTML.indexOf('packed for speed') !== -1, 'modal explains packed-for-speed');
+
+    // Backdrop click closes the modal (and removes it from <body>).
+    ov._handlers.click({ target: ov });
+    t.assert(bodyNode._children.length === 0, 'backdrop click closes the summary modal');
+
+    // Unmount also cleans up any open modal.
+    const sb2 = buildSandbox({
+      lastApiResult: { totalList: [] },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Bivy': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Bivy': { cat: 'Shelter', wt: 310 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot({ wire: true });
+    sb2.sandbox.window.mountGearWeightWidget(slot2);
+    sb2.sandbox.document.createElement = function () { return ov; };
+    sb2.sandbox.document.body = bodyNode;
+    slot2._handlers['[data-gw-ghost-view]']._handlers.click();
+    t.assert(bodyNode._children.length === 1, 'second mount opens its own modal (precondition)');
+    sb2.sandbox.window.unmountGearWeightWidget(slot2);
+    t.assert(bodyNode._children.length === 0, 'unmount removes the teleported modal');
   });
 
   await tester.group('ghost warning respects checklist + real rows', (t) => {
@@ -403,6 +509,72 @@ async function runTests() {
       'ghost row in totalList with _ghost:true still triggers the warning');
   });
 
+  await tester.group('Summary button opens the shared packed-items summary modal (fix)', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Tent', weight: 1200, weightType: 'carry' },
+          { name: 'Jacket', weight: 400, weightType: 'worn' },
+          { name: 'Fuel', weight: 300, weightType: 'consumable' },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true, Jacket: true, Fuel: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({ wire: true });
+    sb.sandbox.window.mountGearWeightWidget(slot);
+
+    // Rich document stub so the modal can mount + close (same as the ghost
+    // summary modal tests).
+    const ov = {
+      _html: '', _handlers: {}, _parent: null,
+      className: '',
+      set innerHTML(v) { this._html = String(v); },
+      get innerHTML() { return this._html; },
+      setAttribute() {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      querySelector() { return null; },
+      focus() {},
+      get parentNode() { return this._parent; },
+      set parentNode(v) { this._parent = v; },
+    };
+    const bodyNode = {
+      _children: [],
+      appendChild(node) { this._children.push(node); node.parentNode = this; },
+      removeChild(node) { const i = this._children.indexOf(node); if (i !== -1) this._children.splice(i, 1); node.parentNode = null; },
+    };
+    sb.sandbox.document.createElement = function () { return ov; };
+    sb.sandbox.document.body = bodyNode;
+
+    const summaryBtn = slot._handlers['[data-gw-summary]'];
+    t.assert(summaryBtn && typeof summaryBtn._handlers.click === 'function', 'Summary button wired');
+    summaryBtn._handlers.click();
+    t.assert(bodyNode._children.length === 1, 'summary modal mounts on <body>');
+    t.assert(ov.innerHTML.indexOf('Packed Items Summary') !== -1, 'modal header = Packed Items Summary');
+    t.assert(ov.innerHTML.indexOf('In Bag') !== -1 && ov.innerHTML.indexOf('Worn') !== -1
+      && ov.innerHTML.indexOf('Consumed') !== -1 && ov.innerHTML.indexOf('Total') !== -1,
+      'modal shows the shared weight metrics (In Bag / Worn / Consumed / Total)');
+    t.assert(ov.innerHTML.indexOf('Tent') !== -1 && ov.innerHTML.indexOf('Jacket') !== -1 && ov.innerHTML.indexOf('Fuel') !== -1,
+      'modal lists the packed items');
+    t.assert(ov.innerHTML.indexOf('1.20') !== -1, 'modal shows the carry weight (1.20 kg)');
+
+    // Backdrop click closes the modal.
+    ov._handlers.click({ target: ov });
+    t.assert(bodyNode._children.length === 0, 'backdrop click closes the summary modal');
+
+    // Empty pack → the shared builder's empty note.
+    const sbEmpty = buildSandbox({ lastApiResult: { totalList: [] }, storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sbEmpty.sandbox);
+    const slotEmpty = buildMockSlot({ wire: true });
+    sbEmpty.sandbox.window.mountGearWeightWidget(slotEmpty);
+    sbEmpty.sandbox.document.createElement = function () { return ov; };
+    sbEmpty.sandbox.document.body = bodyNode;
+    slotEmpty._handlers['[data-gw-summary]']._handlers.click();
+    t.assert(ov.innerHTML.indexOf('Nothing packed yet') !== -1,
+      'empty pack → summary modal shows the shared empty note');
+    ov._handlers.click({ target: ov });
+  });
+
   await tester.group('BPW crossing under 4.5 kg celebrates the hero number (mockup scaleCelebrate)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
@@ -417,8 +589,8 @@ async function runTests() {
 
     // 1. First render is OVER the target — no celebration.
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('OVER UL') !== -1,
-      'over-target pack renders the OVER UL status badge');
+    t.assert(slot._innerHTML.indexOf('over 4.5kg UL Target') !== -1,
+      'over-target pack shows the over-delta note (single state statement)');
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'no celebration while still over target');
 
@@ -427,8 +599,8 @@ async function runTests() {
     sb.sandbox.window.mountGearWeightWidget(slot);
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') !== -1,
       'crossing under 4.5 kg adds the celebrate class to the hero');
-    t.assert(slot._innerHTML.indexOf('DIALED UL') !== -1,
-      'under-target pack renders the DIALED UL badge');
+    t.assert(slot._innerHTML.indexOf('under 4.5kg UL Target') !== -1,
+      'under-target pack shows the under-delta note (single state statement)');
     t.assert(toasts.length === 1 && toasts[0].title.indexOf('under 4.5 kg') !== -1,
       'crossing fires the Dialed toast exactly once');
 
@@ -454,16 +626,16 @@ async function runTests() {
 
     // 1. Heavy pack → over target.
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('OVER UL') !== -1,
-      'heavy pack renders the over-target badge');
+    t.assert(slot._innerHTML.indexOf('over 4.5kg UL Target') !== -1,
+      'heavy pack shows the over-delta note (single state statement)');
 
     // 2. User clears the pack (checklist empty) → 0 g carries, which reads as
     //    "under" — but an empty pack must NOT celebrate (audit catch: the
     //    old over→under check fired Dialed! on an empty pack).
     storage['td_gear_checklist'] = JSON.stringify({});
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('PACK EMPTY') !== -1,
-      'cleared pack renders the empty state');
+    t.assert(slot._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1,
+      'cleared pack renders the empty progress state');
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'empty pack after over does NOT celebrate the hero');
     t.assert(toasts.length === 0,
