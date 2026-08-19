@@ -482,9 +482,13 @@ function _brMount(slotEl) {
       if (typeof window.globalConfirmWeather === 'function') {
         try { window.globalConfirmWeather(); } catch (_) {}
       }
-      btn.innerHTML = '<span>✓</span> <span>Weather Confirmed</span>';
-      btn.style.background = 'rgba(16, 185, 129, 0.2)';
-      btn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      // Parity with the AT deploy-row CTA (#at-confirm-weather-cta): after
+      // confirming, the CTA disappears instead of morphing into a pill in
+      // place — the panel shows its confirmed state on the next refresh
+      // (isConfirmed hides the CTA entirely).
+      var wrap = btn.closest ? btn.closest('.br-confirm-wrap') : null;
+      if (wrap) { wrap.style.display = 'none'; }
+      else { btn.style.display = 'none'; }
     });
   }
 }

@@ -1653,7 +1653,15 @@ function globalMountFooter(container) {
   var _isMac = (typeof navigator === 'undefined') || !(/(Win|Linux|X11)/i.test(navigator.platform || ''));
   var _mod = _isMac ? '⌘' : 'Ctrl+';
 
+  // The kbd shortcut hints are desktop-only affordances (user request):
+  // window.tripdialedDesktop is exposed by desktop/preload.js, so in a
+  // plain browser there is no kbd footer and no shortcuts row.
+  function _isDesktop() {
+    try { return typeof window !== 'undefined' && !!window.tripdialedDesktop; } catch (_) { return false; }
+  }
+
   function shortcutsHtml(mode) {
+    if (!_isDesktop()) return '';
     if (mode === 'designing') {
       return `
         <span class="footer-shortcuts" id="footer-shortcuts">

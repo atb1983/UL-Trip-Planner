@@ -182,11 +182,11 @@
     + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
     + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
     + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
-    + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
+    + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;line-height:1;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
     + '.wam-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-1px}'
     + '.wam-item[disabled]{opacity:0.4;cursor:not-allowed}'
-    + '.wam-item-ico{font-size:13px;line-height:1;flex-shrink:0}';
+    + '.wam-item-ico{display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;width:18px;height:18px;text-align:center;flex-shrink:0}';
 
   // Track whether WAM CSS has been injected (once per page load).
   var _wamCssInjected = false;

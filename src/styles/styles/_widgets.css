@@ -1366,10 +1366,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    /* margin: 0 neutralizes the legacy unscoped `button { margin-top: 25px }`
+       leak from _forms.css — without it every menu item is pushed 25px down,
+       stretching the menu vertically (same pattern as _buttons.css). */
+    margin: 0;
     padding: 8px 10px;
     border-radius: 6px;
     font-size: var(--widget-font-sm);
     font-weight: 600;
+    line-height: 1;
     color: var(--text-secondary, #94a3b8);
     background: transparent;
     border: none;
@@ -1397,9 +1402,13 @@
 }
 
 .wam-item-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: var(--widget-font-md);
     line-height: 1;
     width: 18px;
+    height: 18px;
     text-align: center;
     flex-shrink: 0;
 }

@@ -1869,7 +1869,14 @@ async function runTests() {
     };
     const sb = buildSandbox({
       document: buildMockDocument(containers),
-      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+      window: Object.assign(buildMockWindow({ search: '?shell=new', localStorageState: {} }), {
+        // Desktop shell bridge (desktop/preload.js). The footer kbd
+        // shortcuts are desktop-only (user request): in a browser there is
+        // no shortcuts row. Tests mount with the bridge present to assert
+        // the shortcut markup (and a browser-mode sandbox below asserts the
+        // row is hidden without it).
+        tripdialedDesktop: { platform: 'darwin' },
+      }),
     });
     vm.runInContext(combined, sb);
     const { globalShellRegistry, globalMountShell } = sb;
@@ -1968,10 +1975,12 @@ async function runTests() {
     t.assert(footerHtml.includes('footer-mode-pulse'), 'footer has mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
     t.assert(footerHtml.includes('local-dev'), 'footer shows local-dev build version');
-    // P2.10: footer keyboard shortcuts.
-    t.assert(footerHtml.includes('footer-shortcuts'), 'footer has shortcuts zone');
-    t.assert(footerHtml.includes('⌘N'), 'footer shows ⌘N New Trip shortcut');
-    t.assert(footerHtml.includes('⌘D'), 'footer shows ⌘D Trip Designer shortcut');
+    // P2.10: footer keyboard shortcuts — desktop-only affordance (user
+    // request). The sandbox mounts with window.tripdialedDesktop (Electron
+    // shell), so the shortcuts row renders here.
+    t.assert(footerHtml.includes('footer-shortcuts'), 'footer has shortcuts zone in the desktop shell');
+    t.assert(footerHtml.includes('⌘N'), 'footer shows ⌘N New Trip shortcut in the desktop shell');
+    t.assert(footerHtml.includes('⌘D'), 'footer shows ⌘D Trip Designer shortcut in the desktop shell');
     // Report issue/feature button — right-side footer chrome that opens the
     // existing FEEDBACK & BUG REPORTS modal.
     t.assert(footerHtml.includes('footer-report'), 'footer has Report issue/feature button');
@@ -1987,6 +1996,24 @@ async function runTests() {
     t.assert(!topbarHtml.includes('READY TO PLAN'), 'topbar no longer shows the mode label');
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
     t.assert(footerHtml.includes('footer-mode-pulse-label'), 'footer mode-pulse has the label span (pulse dot removed in 5e0b711)');
+
+    // Browser mode (no window.tripdialedDesktop): the kbd shortcuts row is
+    // hidden entirely — desktop-only affordance (user request). Remount the
+    // footer in a bridge-less sandbox and assert no footer-shortcuts markup.
+    {
+      const browserContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const browserSb = buildSandbox({
+        document: buildMockDocument(browserContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+      });
+      vm.runInContext(combined, browserSb);
+      browserSb.globalMountFooter(browserContainers['shell-footer']);
+      const browserFooterHtml = browserContainers['shell-footer']._innerHTML;
+      t.assert(!browserFooterHtml.includes('footer-shortcuts'),
+        'browser mode hides the kbd shortcuts row (desktop-only)');
+      t.assert(!browserFooterHtml.includes('⌘N'), 'browser mode has no ⌘N shortcut hint');
+      t.assert(browserFooterHtml.includes('footer-mode-pulse'), 'browser mode still renders the footer chrome');
+    }
   });
 
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──

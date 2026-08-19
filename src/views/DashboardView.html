@@ -241,6 +241,30 @@
     display: inline;
   }
 
+  /* Active-trip telemetry capsule (user request): the dashboard hero mirrors
+     the Active Trip hero's live capsule (weather + trip timer) while a trip
+     is in progress. The base chrome (.ha-telemetry-capsule) is owned by
+     ActiveTripView.html (loaded app-wide via index-shell.html); these
+     dashboard-scoped rules only adapt its layout to the hero card's flex
+     rail — no grid-column/row here (the dashboard hero is a flex row, not
+     the AT 3-col grid). Hidden by default; the hero swap JS unhides it. */
+  .dashboard-hero-card .ha-telemetry-capsule {
+    grid-column: auto;
+    grid-row: auto;
+    flex: 0 0 auto;
+  }
+  .dashboard-hero-card .ha-telemetry-capsule[hidden] {
+    display: none !important;
+  }
+  @media (max-width: 1180px) {
+    .dashboard-hero-card {
+      flex-wrap: wrap;
+    }
+    .dashboard-hero-card .dashboard-hero-greeting {
+      flex-basis: 100%;
+    }
+  }
+
   /* "START here" attention (plan state, no active trip): the primary Plan
      New Trip CTA glows amber for a few seconds after the hero renders —
      same pattern as the Trip Designer's Quick Presets gate hint. JS adds
@@ -1429,7 +1453,7 @@
     'dashboard.hero.chip.level': { en: 'Scout', es: 'Explorador' },
     'dashboard.hero.chip.home': { en: 'Home base set', es: 'Base definida' },
     'dashboard.hero.chip.sunrise': { en: 'Sunrise', es: 'Amanecer' },
-    'dashboard.hero.action.resume': { en: 'Resume Trip', es: 'Reanudar viaje' },
+    'dashboard.hero.action.resume': { en: 'RESUME TRIP', es: 'Reanudar viaje' },
     'dashboard.hero.action.import': { en: '📥 Import CSV', es: '📥 Importar CSV' },
     'dashboard.hero.action.plan': { en: '🚀 PLAN NEW TRIP', es: '🚀 PLANEAR NUEVO VIAJE' },
     'dashboard.hero.action.planNext': { en: '📋 PLAN NEXT TRIP', es: '📋 PLANEAR PRÓXIMO VIAJE' },
