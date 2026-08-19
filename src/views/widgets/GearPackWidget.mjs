@@ -155,6 +155,8 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   var _gpSummaryOvHome = null; // original parent (the card) — restore target on close
   var _gpDriftOv = null;     // live drift-dialog ref (teleported to <body> while open)
   var _gpDriftOvHome = null; // original parent (the card) — restore target on close
+  var _gpEditModalEl = null; // live full-screen Edit Pack modal ref (mounted on <body>)
+  var _gpEditModalMainEl = null; // the modal's main canvas (checklist slot) — cleanup target
   // Gear Picker (V3 mockup parity) state — reset on every open.
   var _gpQuery = '';
   var _gpChipSub = true;
@@ -1365,7 +1367,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
           '<span class="gp-summary-brand-ico">🎒</span>' +
           '<div>' +
             '<h3 class="gp-summary-title">Gear Pack</h3>' +
-            '<span class="gp-summary-subtitle">' + (confirmState.packedComplete ? 'Packed &amp; Finalized' : 'Pack Summary') + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="gp-summary-actions">' +
@@ -1420,7 +1421,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     for (var eb = 0; eb < editBtns.length; eb++) {
       editBtns[eb].addEventListener('click', function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        mountGearPackWidget(slotEl, Object.assign({}, props, { forceEdit: true, mode: 'checklist' }));
+        _openEditPackModal(slotEl, props);
       });
     }
 
@@ -1459,6 +1460,146 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     return host || null;
   }
 
+  // ── Full-screen "Edit Pack" modal (user request) ─────────────────────────
+  // Clicking Edit Pack on the summary card opens a viewport modal mounted on
+  // <body>: the pack checklist in the main canvas, the Gear Pack companion
+  // (weight + category breakdown) mounted to the right, and a sticky "Update
+  // Pack" footer. Toggles persist LIVE (the checklist writes straight to the
+  // shared pack state), so closing / Update Pack simply re-mounts the source
+  // slot with the original props — the card resolves back to the summary when
+  // the pack is still confirmed, or to the checklist when an edit invalidated
+  // the confirmation.
+  var _gpEditModalEscHandler = null;
+  var _gpEditModalCssInjected = false;
+
+  function _injectGpEditModalCss() {
+    if (_gpEditModalCssInjected || typeof document === 'undefined' || !document.head) return;
+    _gpEditModalCssInjected = true;
+    var style = document.createElement('style');
+    style.id = 'gp-edit-modal-styles';
+    style.textContent =
+      '.gp-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:gp-em-in 0.18s ease;}@keyframes gp-em-in{from{opacity:0}to{opacity:1}} ' +
+      '.gp-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
+      '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+      '.gp-em-ico{font-size:20px;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
+      '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+      '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
+      '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
+      '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+      '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
+      '.gp-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
+      '.gp-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
+      '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
+      '.gp-em-foot{display:flex;align-items:center;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+      '.gp-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+      '.gp-em-update{margin:0;width:auto;flex:0 0 auto;border:none;background:linear-gradient(135deg,#06b6d4,#0ea5e9);color:#04121a;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:13px;letter-spacing:0.5px;text-transform:uppercase;border-radius:12px;padding:12px 22px;cursor:pointer;box-shadow:0 8px 24px rgba(6,182,212,0.35);transition:transform 0.18s ease,box-shadow 0.18s ease,filter 0.18s ease;} ' +
+      '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 12px 32px rgba(6,182,212,0.5);filter:brightness(1.05);} ' +
+      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;overflow:auto;}.gp-em-side{overflow:visible;}.gp-em-head-note{display:none;}} ';
+    try { document.head.appendChild(style); } catch (_) {}
+  }
+
+  // Re-mount the modal's companion cards (weight + category breakdown) so
+  // they reflect the latest checklist state after a toggle inside the modal.
+  function _refreshEditModalCompanion(ov) {
+    if (!ov) return;
+    var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
+    if (wEl && typeof window.mountGearWeightWidget === 'function') {
+      try { wEl.innerHTML = ''; window.mountGearWeightWidget(wEl); } catch (_) {}
+    }
+    var cEl = ov.querySelector ? ov.querySelector('[data-gp-em-category]') : null;
+    if (cEl && typeof window.mountGearCategoryWidget === 'function') {
+      try { cEl.innerHTML = ''; window.mountGearCategoryWidget(cEl); } catch (_) {}
+    }
+  }
+
+  function _closeEditPackModal(slotEl, props, restoreFocus) {
+    if (!_gpEditModalEl) return;
+    // Clean up the modal checklist's body-level mobile bar before the modal
+    // is removed (it belongs to the modal main canvas).
+    if (_gpEditModalMainEl) {
+      try { _removeMobileBar(_gpEditModalMainEl); } catch (_) {}
+    }
+    _gpEditModalMainEl = null;
+    try { document.body.removeChild(_gpEditModalEl); } catch (_) {}
+    _gpEditModalEl = null;
+    if (_gpEditModalEscHandler && typeof document !== 'undefined') {
+      try { document.removeEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
+    }
+    _gpEditModalEscHandler = null;
+    // Edits were already persisted live — re-mounting the source slot with
+    // the original props resolves to the summary (still confirmed) or back
+    // to the checklist (edits invalidated the confirmation).
+    if (slotEl && window.mountGearPackWidget) {
+      try { window.mountGearPackWidget(slotEl, props); } catch (_) {}
+    }
+    if (restoreFocus && restoreFocus.focus) { try { restoreFocus.focus(); } catch (_) {} }
+  }
+
+  function _openEditPackModal(slotEl, props) {
+    if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+    if (_gpEditModalEl) return; // already open
+    _injectGpEditModalCss();
+    var ov = document.createElement('div');
+    ov.className = 'gp-em';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', 'Edit Pack');
+    ov.innerHTML =
+      '<div class="gp-em-head">' +
+        '<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">🎒</span> Edit Pack</div>' +
+        '<div class="gp-em-head-note">Toggles save to your pack instantly.</div>' +
+        '<button type="button" class="gp-em-close" data-gp-em-close aria-label="Close edit pack">✕</button>' +
+      '</div>' +
+      '<div class="gp-em-body">' +
+        '<div class="gp-em-main" data-gp-em-main></div>' +
+        '<aside class="gp-em-side" aria-label="Pack breakdown">' +
+          '<div class="gp-em-side-card" data-gp-em-weight></div>' +
+          '<div class="gp-em-side-card" data-gp-em-category></div>' +
+        '</aside>' +
+      '</div>' +
+      '<footer class="gp-em-foot">' +
+        '<span class="gp-em-hint">Changes save as you toggle items.</span>' +
+        '<button type="button" class="gp-em-update" data-gp-em-update>✓ Update Pack</button>' +
+      '</footer>';
+    try { document.body.appendChild(ov); } catch (_) { return; }
+    _gpEditModalEl = ov;
+
+    var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
+    _gpEditModalMainEl = mainEl || null;
+    if (mainEl && window.mountGearPackWidget) {
+      try {
+        window.mountGearPackWidget(mainEl, Object.assign({}, props, {
+          forceEdit: true,
+          mode: 'checklist'
+        }));
+      } catch (_) {}
+    }
+    _refreshEditModalCompanion(ov);
+
+    // Delegated on the main canvas (survives the checklist's innerHTML
+    // re-renders): any interaction re-syncs the companion cards.
+    if (mainEl && mainEl.addEventListener) {
+      mainEl.addEventListener('click', function() { _refreshEditModalCompanion(ov); });
+    }
+
+    var closeBtn = ov.querySelector ? ov.querySelector('[data-gp-em-close]') : null;
+    if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    var restoreFocus = closeBtn;
+
+    ov.addEventListener('click', function(e) {
+      if (!e || !e.target) return;
+      if (e.target.closest && e.target.closest('[data-gp-em-close]')) { e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); return; }
+      if (e.target.classList && e.target.classList.contains('gp-em')) { _closeEditPackModal(slotEl, props, restoreFocus); return; }
+      if (e.target.closest && e.target.closest('[data-gp-em-update]')) { e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); return; }
+    });
+
+    _gpEditModalEscHandler = function(e) {
+      if (!_gpEditModalEl || !e) return;
+      if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); _closeEditPackModal(slotEl, props, restoreFocus); }
+    };
+    try { document.addEventListener('keydown', _gpEditModalEscHandler, true); } catch (_) {}
+  }
+
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.
   // Shared by the ⋯ click and the .gp-info hover (user: hovering the row
   // info shows the same item details as the ⋯ button). byHover marks the
@@ -1467,6 +1608,23 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
   // hoverX (clientX of the mouseover) anchors a HOVER-open popover near the
   // pointer instead of the row's right edge where the ⋯ button sits (user:
   // the popover appeared at the ⋯ button, not at the cursor).
+  // Item 29: keep the card's popover-elevation class in sync with whether any
+  // detail popover is currently open. While open the card gets overflow:visible
+  // + z-index:6 (see CSS) so the popover is never clipped or painted behind
+  // the widgets/cards below; the class is dropped as soon as all close.
+  function _syncGpPopCardClass(slotEl) {
+    if (!slotEl || !slotEl.querySelector) return;
+    var card = slotEl.querySelector('.gp-card, .at-card');
+    if (!card || !card.classList) return;
+    var anyOpen = false;
+    var pops = card.querySelectorAll ? card.querySelectorAll('.gp-detail-pop') : [];
+    for (var p = 0; p < pops.length; p++) {
+      if (pops[p] && !pops[p].hidden) { anyOpen = true; break; }
+    }
+    if (anyOpen) card.classList.add('gp-pop-open');
+    else card.classList.remove('gp-pop-open');
+  }
+
   function _openRowDetailPop(slotEl, rowEl, byHover, hoverX) {
     if (!slotEl || !rowEl) return false;
     var pop = rowEl.querySelector ? rowEl.querySelector('.gp-detail-pop') : null;
@@ -1514,6 +1672,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       } catch (_) {}
       pop.hidden = false;
       if (rowEl.classList) rowEl.classList.add('popover-open');
+      _syncGpPopCardClass(slotEl);
     }
     return wasOpen;
   }
@@ -1532,6 +1691,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
     }
     _gpPopByHover = false;
     clearTimeout(_gpPopHideTimer);
+    _syncGpPopCardClass(slotEl);
   }
 
   // Document-level mouseout: closes a HOVER-open detail popover 180ms after
@@ -1556,6 +1716,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         var rows = document.querySelectorAll('.popover-open');
         for (var j = 0; j < rows.length; j++) {
           if (rows[j] && rows[j].classList) rows[j].classList.remove('popover-open');
+        }
+        if (typeof document !== 'undefined' && document.querySelectorAll) {
+          var cards = document.querySelectorAll('.gp-card');
+          for (var c = 0; c < cards.length; c++) {
+            if (cards[c] && cards[c].classList) cards[c].classList.remove('gp-pop-open');
+          }
         }
       }
     }, 180);
@@ -1789,6 +1955,43 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       if ((wornState[itw._name] === true) || itwType === 'worn') continue;
       carryWt += Number(itw.weight || 0);
     }
+    // Activity badge and subtitle profile chips (Mockup V2 Parity). Computed
+    // BEFORE the body build — the profile chips render inside the weather
+    // banner's "Trail Weather Triggers" body (integrated with the trigger
+    // pills), and the activity badge goes in the card header title.
+    var actKey = _tripActivityKey(draft);
+    var actBadge = '';
+    if (actKey && actKey !== 'any') {
+      var actLabel = actKey.charAt(0).toUpperCase() + actKey.slice(1);
+      actBadge = ' <span class="activity-badge alpine">&#129495; ' + _esc(actLabel) + '</span>';
+    }
+    if (draft && (draft.nights > 0 || draft.durationDays > 1)) {
+      actBadge += ' <span class="activity-badge sub-activity">&#9978; ' + _esc(_nightsTxt(draft)) + '</span>';
+    }
+
+    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
+    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
+    var tempProfileText = '&#127777;&#65039; Profile: 10°C–14°C';
+    if (tempLow != null && tempHigh != null) {
+      var bandDesc = tempLow <= 0 ? 'Freezing Cold' : tempLow <= 5 ? 'Alpine Low' : tempLow <= 12 ? 'Shoulder Season' : 'Mild Summer';
+      tempProfileText = '&#127777;&#65039; Profile: ' + tempLow + '°C–' + tempHigh + '°C ' + bandDesc;
+    } else if (tempHigh != null) {
+      tempProfileText = '&#127777;&#65039; Profile: ' + tempHigh + '°C ' + (tempHigh >= 20 ? 'Mild Summer' : 'Moderate');
+    } else if (!hasWeather) {
+      tempProfileText = '&#127777;&#65039; Profile: Manual (No Weather)';
+    }
+
+    var isWindAlert = wxCtx && (parseFloat(wxCtx.wind) >= 20 || (draft && Number(draft.windMax) >= 20));
+    var isRainAlert = wxCtx && (parseFloat(wxCtx.rain) >= 20 || parseFloat(wxCtx.precip) >= 20 || (draft && Number(draft.precipChance) >= 20));
+    var isOvernight = draft && (draft.nights > 0 || draft.durationDays > 1 || _isOvernightTrip(draft, allItems));
+
+    var profileChipsHtml = '<div class="gp-subtitle" id="profileChipsContainer">' +
+      '<span class="profile-chip active-temp" id="chipProfileRange">' + tempProfileText + '</span>' +
+      '<span class="profile-chip active-wind" id="chipProfileWind"' + (isWindAlert ? '' : ' style="display: none;"') + '>&#128168; Wind Alert (+Windbreaker)</span>' +
+      '<span class="profile-chip active-rain" id="chipProfileRain"' + (isRainAlert ? '' : ' style="display: none;"') + '>&#127783; Rain Trigger (+2.5L Shell)</span>' +
+      (isOvernight ? '<span class="profile-chip" id="chipProfileBivy">&#9978; Overnight Bivouac' + (tempLow != null ? ' (' + tempLow + '°C Safe)' : '') + '</span>' : '') +
+      '</div>';
+
     // Build HTML
     var body = '';
 
@@ -1799,7 +2002,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         '<div class="strategy-segment gp-strategy-segment">' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual" title="Manual mode: unchecks all items for custom selection & shows trail weather triggers">📋 Manual</button>' +
           '<button type="button" class="strat-btn' + (currentStrategy === 'recommended' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="recommended"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for recommendations"') + '>✨ Recommended</button>' +
-          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>⚡ Auto-Pack Ultralight</button>' +
+          '<button type="button" class="strat-btn' + (currentStrategy === 'ultralight' ? ' active' : '') + (hasWeather ? '' : ' disabled') + '" data-gp-strategy="ultralight"' + (hasWeather ? '' : ' disabled="disabled" aria-disabled="true" style="opacity:0.4; cursor:not-allowed;" title="Weather data required for ultralight mode"') + '>&#129693; Ultralight</button>' +
         '</div>' +
       '</div>' +
       (currentStrategy !== 'manual' && hasWeather ? '<button type="button" class="opt-action-btn gp-auto-pack-btn" data-gp-action="auto-pack-all" style="font-size:10.5px; padding:5px 10px;">⚡ Auto-Pack Active Rules</button>' : '') +
@@ -1820,6 +2023,10 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '</div>';
     body += '<div class="gp-wx-body" id="gp-wx-body">';
     body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing);
+    // Profile chips + trail weather triggers live in the SAME banner (user
+    // request): the profile chips (range / wind alert / rain trigger / bivy)
+    // and the trigger pills are one integrated "Trail Weather Triggers" row.
+    body += profileChipsHtml;
     body += _triggerStrip(wxCtx, draft, hasWeather);
     body += '</div>';
     body += '</div>';
@@ -1851,40 +2058,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
     }
 
-    // Activity badge and subtitle profile chips (Mockup V2 Parity)
-    var actKey = _tripActivityKey(draft);
-    var actBadge = '';
-    if (actKey && actKey !== 'any') {
-      var actLabel = actKey.charAt(0).toUpperCase() + actKey.slice(1);
-      actBadge = ' <span class="activity-badge alpine">&#129495; ' + _esc(actLabel) + '</span>';
-    }
-    if (draft && (draft.nights > 0 || draft.durationDays > 1)) {
-      actBadge += ' <span class="activity-badge sub-activity">&#9978; ' + _esc(_nightsTxt(draft)) + '</span>';
-    }
-
-    var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
-    var tempHigh = wxCtx && wxCtx.tempHigh != null ? wxCtx.tempHigh : null;
-    var tempProfileText = '&#127777;&#65039; Profile: 10°C–14°C Alpine Low';
-    if (tempLow != null && tempHigh != null) {
-      var bandDesc = tempLow <= 0 ? 'Freezing Cold' : tempLow <= 5 ? 'Alpine Low' : tempLow <= 12 ? 'Shoulder Season' : 'Mild Summer';
-      tempProfileText = '&#127777;&#65039; Profile: ' + tempLow + '°C–' + tempHigh + '°C ' + bandDesc;
-    } else if (tempHigh != null) {
-      tempProfileText = '&#127777;&#65039; Profile: ' + tempHigh + '°C ' + (tempHigh >= 20 ? 'Mild Summer' : 'Moderate');
-    } else if (!hasWeather) {
-      tempProfileText = '&#127777;&#65039; Profile: Manual (No Weather)';
-    }
-
-    var isWindAlert = wxCtx && (parseFloat(wxCtx.wind) >= 20 || (draft && Number(draft.windMax) >= 20));
-    var isRainAlert = wxCtx && (parseFloat(wxCtx.rain) >= 20 || parseFloat(wxCtx.precip) >= 20 || (draft && Number(draft.precipChance) >= 20));
-    var isOvernight = draft && (draft.nights > 0 || draft.durationDays > 1 || _isOvernightTrip(draft, allItems));
-
-    var profileChipsHtml = '<div class="gp-subtitle" id="profileChipsContainer">' +
-      '<span class="profile-chip active-temp" id="chipProfileRange">' + tempProfileText + '</span>' +
-      '<span class="profile-chip active-wind" id="chipProfileWind"' + (isWindAlert ? '' : ' style="display: none;"') + '>&#128168; Wind Alert (+Windbreaker)</span>' +
-      '<span class="profile-chip active-rain" id="chipProfileRain"' + (isRainAlert ? '' : ' style="display: none;"') + '>&#127783; Rain Trigger (+2.5L Shell)</span>' +
-      (isOvernight ? '<span class="profile-chip" id="chipProfileBivy">&#9978; Overnight Bivouac' + (tempLow != null ? ' (' + tempLow + '°C Safe)' : '') + '</span>' : '') +
-      '</div>';
-
     // Card wrapper (gp-card = widget-scoped hook so injected position:relative
     // never overrides the shell's .at-card for other consumers). currentStrategy
     // was resolved early (above) so manual mode gates missing-detection.
@@ -1892,13 +2065,12 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack' + actBadge + '</h3>' +
-          profileChipsHtml +
         '</div>' +
         '<div class="gp-main-actions">' +
           // Canonical Demo data / DEMO badge — top-right of the widget, next to the
           // strategy menu, when the weather key is missing or weather is disabled.
           _weatherDemoBadge() +
-          '<div class="gp-strategy-wrap strategy-wrap">' +
+          '<div class="gp-strategy-wrap">' +
             '<button type="button" class="gp-action-btn strategy-trigger gp-strategy-trigger" data-gp-strategy-btn="1" title="Pack strategy" aria-label="Pack strategy"><span class="s-ico">✨</span> Strategy</button>' +
             '<div class="strategy-menu gp-strategy-menu" hidden data-gp-strategy-menu="1">' +
               '<button type="button" class="strategy-item' + (currentStrategy === 'manual' ? ' active' : '') + '" data-gp-strategy="manual">' +
@@ -2013,6 +2185,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         // ownership so a stale mouseout timer can't act later.
         _gpPopByHover = false;
         clearTimeout(_gpPopHideTimer);
+        _syncGpPopCardClass(slotEl);
       }
 
       // Weight cell → open the inline weight picker (V3 parity)
@@ -2551,27 +2724,50 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         return;
       }
 
-      // Pack-all button — ONLY the group-header button (.gp-pack-btn). The
-      // missing/owned-match rows ALSO carry data-gp-pack-cat (rowPackAttr,
-      // used by the group query to count missing items per category); exclude
-      // them here so clicking a row doesn't trigger the whole-group pack.
+      // Pack-all / Unpack-all button — ONLY the group-header button
+      // (.gp-pack-btn). The missing/owned-match rows ALSO carry
+      // data-gp-pack-cat (rowPackAttr, used by the group query to count
+      // missing items per category); exclude them here so clicking a row
+      // doesn't trigger the whole-group pack. The button LABEL toggles
+      // between "Pack all" and "Unpack all" (item 31): when every row in the
+      // category is already packed, clicking it must UNPACK the category,
+      // not no-op by repacking everything.
       var packCatBtn = e.target.closest('.gp-pack-btn[data-gp-pack-cat]');
       if (packCatBtn) {
         var packCat = packCatBtn.getAttribute('data-gp-pack-cat');
         if (packCat) {
           var pState = _getPackedState();
           var pItems = categorized[packCat] || [];
+          var pAnyUnpacked = false;
           for (var pi2 = 0; pi2 < pItems.length; pi2++) {
-            if (pItems[pi2] && pItems[pi2]._name) {
-              pState[pItems[pi2]._name] = true;
-              if (pItems[pi2].packed !== undefined) pItems[pi2].packed = true;
+            if (pItems[pi2] && pItems[pi2]._name && !(pState[pItems[pi2]._name] === true)) {
+              pAnyUnpacked = true;
+              break;
+            }
+          }
+          if (pAnyUnpacked) {
+            for (var pi3 = 0; pi3 < pItems.length; pi3++) {
+              if (pItems[pi3] && pItems[pi3]._name) {
+                pState[pItems[pi3]._name] = true;
+                if (pItems[pi3].packed !== undefined) pItems[pi3].packed = true;
+              }
+            }
+          } else {
+            for (var pi4 = 0; pi4 < pItems.length; pi4++) {
+              if (pItems[pi4] && pItems[pi4]._name) {
+                delete pState[pItems[pi4]._name];
+                if (pItems[pi4].packed !== undefined) pItems[pi4].packed = false;
+              }
             }
           }
           _writeChecklist(pState);
           _capturePackSnapshot();
           mountGearPackWidget(slotEl, props);
           _refreshSideWidgets();
-          if (window.globalShowToast) window.globalShowToast('\u2713 Category packed', 'All ' + _catLabel(packCat) + ' items marked packed.');
+          if (window.globalShowToast) {
+            window.globalShowToast(pAnyUnpacked ? '\u2713 Category packed' : '\uD83D\uDD04 Category unpacked',
+              pAnyUnpacked ? 'All ' + _catLabel(packCat) + ' items marked packed.' : 'All ' + _catLabel(packCat) + ' items unmarked.');
+          }
         }
         return;
       }
@@ -2860,6 +3056,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
         // ✕ close of a hover-open popover: drop hover ownership + timer.
         _gpPopByHover = false;
         clearTimeout(_gpPopHideTimer);
+        _syncGpPopCardClass(slotEl);
         return;
       }
 
@@ -3338,11 +3535,16 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.opt-icon { font-size:20px; flex-shrink:0; } ' +
       '.opt-title { font-size:12px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px; } ' +
       '.opt-desc { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; line-height:1.4; } ' +
-      '.opt-action-btn { background:rgba(168,85,247,0.25); border:1px solid rgba(168,85,247,0.5); color:#e9d5ff; font-size:11px; font-weight:800; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; flex-shrink:0; font-family:inherit; } ' +
+      // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
+      // `button { width:100%; margin-top:25px }` / `input, select, button {
+      // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
+      // _forms.css — otherwise the optimizer CTA stretches full-width and gets
+      // pushed down (same pattern as the .gp-action-btn reset above).
+      '.opt-action-btn { background:rgba(168,85,247,0.25); border:1px solid rgba(168,85,247,0.5); color:#e9d5ff; font-size:11px; font-weight:800; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; flex-shrink:0; font-family:inherit; width:auto; margin:0; flex:0 0 auto; } ' +
       '.opt-action-btn:hover { background:var(--purple,#a855f7); color:#fff; box-shadow:0 0 12px rgba(168,85,247,0.4); } ' +
       '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; overflow-x:auto; } ' +
       '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:3px; overflow-x:auto; } ' +
-      '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
       '.cat-tab .tab-count { font-size:9.5px; font-family:JetBrains Mono,monospace; opacity:0.8; background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:4px; } ' +
@@ -3552,7 +3754,6 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-summary-head-brand { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-brand-ico { font-size:18px; } ' +
       '.gp-summary-title { font-size:14px; font-weight:800; color:#f8fafc; margin:0; } ' +
-      '.gp-summary-subtitle { font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
       // Compact 2x2 metrics: the read-only summary is designed for a normal
       // 1-column slot (the AT focus grid marks the gearpack slot span-2 only
       // while interactive — the summary mount removes it), so four-across
@@ -3575,7 +3776,7 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       // GlobalCore.html — one source of truth with every other widget). The
       // gp-wx-demo-link class is still used by the no-weather amber banner.
       '.gp-wx-demo-link { margin-left:auto; white-space:nowrap; } ' +
-      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:8px 12px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; cursor:pointer; } ' +
+      '.gp-wx-ctx--nw { display:flex; align-items:center; gap:8px; padding:8px 12px 14px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; color:#f1c40f; cursor:pointer; } ' +
       '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
@@ -3603,7 +3804,13 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-group:hover { border-color:rgba(255,255,255,0.12); box-shadow:0 8px 24px rgba(0,0,0,0.35); } ' +
       '.gp-group:last-child { margin-bottom:0; } ' +
       '.gp-strategy-segment { display:inline-flex; align-items:center; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:2px; gap:2px; } ' +
-      '.strat-btn { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:700; font-family:inherit; padding:4px 9px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:5px; transition:all 0.15s ease; } ' +
+      // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
+      // the legacy unscoped `button { width:100%; margin-top:25px }` /
+      // `input, select, button { width:100%; margin-top:10px; padding:20px;
+      // font-size:20px }` from _forms.css — otherwise the strategy buttons
+      // stretch full-width and get pushed down inside the segment (same
+      // pattern as the .gp-action-btn reset above).
+      '.strat-btn { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:10.5px; font-weight:700; font-family:inherit; padding:4px 9px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:5px; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; white-space:nowrap; } ' +
       '.strat-btn:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.strat-btn.active { background:rgba(6,182,212,0.18); color:#38bdf8; border:1px solid rgba(6,182,212,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
       '.strat-btn.disabled { opacity:0.4; cursor:not-allowed; pointer-events:none; } ' +
@@ -3719,6 +3926,13 @@ import { _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryH
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +
+      // Item 29: the shell's .at-card clips descendants (overflow:hidden) and
+      // its backdrop-filter creates a stacking context, so a row detail
+      // popover can end up hidden behind the widgets/cards below this one.
+      // While a popover is open we lift ONLY this card (overflow visible +
+      // z-index above the following cards) so the popover paints on top;
+      // the class is removed as soon as every popover closes.
+      '.gp-card.gp-pop-open { overflow: visible !important; z-index: 6; } ' +
       // Position + open trigger for the pack's row popover. The dialog BODY
       // (dh-* / gp-badge / dla rules) is shared with the Gear Optimizer via
       // window.GearItemDetail.css() — appended at the end of this string — so

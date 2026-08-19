@@ -240,6 +240,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 Social Share Card</button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 Export PDF</button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑 Discard Trip</button>
@@ -303,19 +304,28 @@ var AT_HERO_TEMPLATE = `
       </span>
       <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
+    <div class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
+      <span class="ha-step-stack">
+        <span class="ha-step-stack-row">
+          <span class="ha-si">🥾</span>
+          <span class="ha-sl">4. On Trail</span>
+        </span>
+        <span class="ha-ss" data-bind="rm-step-state-ontrail">Pending</span>
+      </span>
+    </div>
     <div class="ha-step" id="rm-step-journal" data-rm-step="trail">
       <span class="ha-step-stack">
         <span class="ha-step-stack-row">
           <span class="ha-si">📓</span>
-          <span class="ha-sl">4. Journal</span>
+          <span class="ha-sl">5. Journal</span>
         </span>
-        <span class="ha-ss" data-bind="rm-step-state-trail">On Trail</span>
+        <span class="ha-ss" data-bind="rm-step-state-trail">Locked</span>
       </span>
     </div>
     <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
       <span class="ha-si">📊</span>
       <span class="ha-step-col">
-        <span class="ha-sl">5. Summary</span>
+        <span class="ha-sl">6. Summary</span>
         <span class="ha-ss" data-bind="rm-step-state-summary">Final</span>
       </span>
     </div>
@@ -342,7 +352,7 @@ var AT_HERO_TEMPLATE = `
   <div class="hero-footer" id="at-hero-footer">
     <div class="hf-hint" id="at-footer-hint">
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
-      <span class="hint-txt" data-bind="at-footer-hint">Step 1 of 5: Review alpine conditions &amp; hazards before confirming weather.</span>
+       <span class="hint-txt" data-bind="at-footer-hint">Step 1 of 6: Review alpine conditions &amp; hazards before confirming weather.</span>
       <!-- Warning action (user request): shown only while unconfirmed weather
            advisories exist — the hint text carries the red/yellow (HIGH/MED)
            breakdown, and this button opens + scrolls to the Trip Insights &
@@ -1701,6 +1711,13 @@ function globalArrangeActiveTripWidgets() {
         slot.style.display = 'none';
         continue;
       }
+      // On-Trail Water Radar renders on the in-app Map — it is map-plugin
+      // owned, so hide it alongside the map card when the plugin is off
+      // (the widget cannot show without an inmap surface).
+      if (id === 'slot-water-radar-at' && !atMapPluginEnabled()) {
+        slot.style.display = 'none';
+        continue;
+      }
       if (vis[id] === false) slot.style.display = 'none';
       else if (vis[id] === true) slot.style.display = '';
     }
@@ -1756,9 +1773,13 @@ var AT_STEP_FOCUS_SLOTS = {
   'weather': ['slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
-  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
-  'trail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-journal-at'],
+  'gear': ['slot-gearpack-at', 'slot-hydration-at'],
+  // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
+  // On Trail step; on every other step it drops to the "everything else"
+  // secondary grid (see AT_STEP_SECONDARY_SLOTS).
+  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
+  'ontrail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-journal-at'],
+  'trail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-journal-at'],
   'summary': ['slot-debrief-at', 'slot-score-at', 'slot-today-at']
 };
 
@@ -1771,16 +1792,22 @@ var AT_STEP_SECONDARY_SLOTS = {
   'gear': [
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at'
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at'
+  ],
+  'ontrail': [
+    'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'summary': [
@@ -1796,6 +1823,7 @@ var AT_STEP_HIDDEN_SLOTS = {
   'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
   'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-today-at', 'slot-timer-at', 'slot-waypoint-at'],
   'start': ['slot-journal-at', 'slot-debrief-at'],
+  'ontrail': ['slot-debrief-at'],
   'trail': ['slot-debrief-at'],
   'summary': ['slot-timer-at']
 };
@@ -1805,6 +1833,7 @@ var AT_STEP_PANEL_DEFAULTS = {
   'weather': 'briefing',
   'gear': 'gear-checklist',
   'start': 'activetrip',
+  'ontrail': 'activetrip',
   'trail': 'journal',
   'summary': 'summary'
 };
@@ -1831,21 +1860,24 @@ function atIsGearStep() {
   return !!(cs && cs.tripState === 'pre-deploy' && cs.weatherConfirmed && !cs.packedComplete);
 }
 
-// Resolve the active step identifier (weather / gear / start / trail / summary).
+// Resolve the active step identifier (weather / gear / start / ontrail / trail / summary).
 function atResolveActiveStep(step) {
   if (step) return step;
   if (tdStepFocusOverride) return tdStepFocusOverride;
   var cs = tdTripConfirmState || atLoadConfirmState();
   if (cs) {
     if (cs.tripState === 'complete' || cs.isComplete) return 'summary';
-    // User request: a resumed LIVE trip lands on the Trail & Depart step
-    // (the chip labeled "Trail") — the right panel opens the dedicated
+    // User request: a resumed LIVE trip lands on the On Trail step (the chip
+    // labeled "On Trail") once deployed — the right panel opens the dedicated
     // at-side-activetrip-panel and the 🚀 Active sidebar tab is selected.
-    // The Journal chip stays available (unlocked) but is not the current
-    // step. EXCEPTION: once the user taps LOG MY TRIP (persisted
-    // tdTrailLaunched) the Journal step is current — a reload must resume
-    // there, not silently revert to Trail.
-    if (cs.tripState === 'active' || cs.isLive) return tdTrailLaunched ? 'trail' : 'start';
+    // EXCEPTION: once the user taps LOG MY TRIP (persisted tdTrailLaunched) the
+    // Journal step is current — a reload must resume there, not silently
+    // revert to On Trail. With the Journal plugin disabled there is no On
+    // Trail / Journal distinction, so a live trip stays on the Start step.
+    if (cs.tripState === 'active' || cs.isLive) {
+      if (tdTrailLaunched) return 'trail';
+      return atIsPluginEnabled('journal') ? 'ontrail' : 'start';
+    }
     if (cs.weatherConfirmed && cs.packedComplete) return 'start';
     // Gear Manager plugin off → the gear step is skipped: weather-confirmed
     // advances straight to the start step (mirrors the stepper's hidden
@@ -2268,6 +2300,56 @@ function atShareActiveTrip() {
 }
 
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
+// Social Share Card (item 14): renders the app-styled adventure card from the
+// active trip's draft + last API result via the generateSocialShareHtml RPC
+// (JournalService), then shows it in the shared modal inside a sandboxed
+// iframe — the same flow the Journal's social-card preview uses.
+function atShowSocialShareCard() {
+  var draft = atReadTripDraft() || {};
+  var lastResult = (typeof window !== 'undefined' && window.lastApiResult) || null;
+  if (typeof window !== 'undefined' && typeof window.globalShowModalLoading === 'function') {
+    try { window.globalShowModalLoading('\U0001F4F2 SOCIAL CARD', 'Baking your adventure card...'); } catch (_) {}
+  }
+  if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+    window.API.rpc('generateSocialShareHtml', draft, lastResult)
+      .then(function (html) {
+        if (typeof window !== 'undefined' && typeof window.globalCloseTopmostModal === 'function') {
+          try { window.globalCloseTopmostModal(); } catch (_) {}
+        }
+        if (html) {
+          var escaped = String(html).replace(/[&<>"]/g, function (ch) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch];
+          });
+          if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+            window.globalShowSharedModal({
+              id: 'at-social-share-card',
+              icon: '\U0001F4F2',
+              title: 'SOCIAL CARD PREVIEW',
+              fullscreen: true,
+              bodyHtml: '<iframe srcdoc="' + escaped + '" allow="popups" style="border:0; width:100%; height:80vh; min-height:600px; background:transparent; border-radius:8px;"></iframe>'
+            });
+          } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            try { window.globalShowToast('Social card not available'); } catch (_) {}
+          }
+        } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('Social card could not be generated'); } catch (_) {}
+        }
+      })
+      .catch(function () {
+        if (typeof window !== 'undefined' && typeof window.globalCloseTopmostModal === 'function') {
+          try { window.globalCloseTopmostModal(); } catch (_) {}
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('Social card could not be generated'); } catch (_) {}
+        }
+      });
+  } else {
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('Social card not available'); } catch (_) {}
+    }
+  }
+}
+
 var _atMoreDocHandler = null;
 function atWireHeaderMore(canvas) {
   if (!canvas) return;
@@ -2310,6 +2392,10 @@ function atWireHeaderMore(canvas) {
       if (action === 'share') {
         try {
           atShareActiveTrip();
+        } catch (_) {}
+      } else if (action === 'social-share') {
+        try {
+          atShowSocialShareCard();
         } catch (_) {}
       } else if (action === 'export-pdf') {
         try {
@@ -2452,8 +2538,18 @@ function atHydrateStepper(canvas) {
     // Gear Manager off → the gear step is skipped entirely, so the start
     // step is ready/active as soon as weather is confirmed (gearDone is
     // never set without the plugin — treat the step as satisfied).
-    { key: 'start',   afford: 'Trail & Depart (click to view live navigation & launch)', confirmed: state === 'complete' || (state === 'active' && tdTrailLaunched), state: (state === 'complete' || state === 'active') ? 'On Trail \u2713' : ((wxConfirmed && (gearDone || !gearOn)) ? 'Ready to Start' : 'Pending'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'done' : 'active') : ((wxConfirmed && (gearDone || !gearOn) && state === 'pre-deploy') ? 'active' : '')) },
-    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', confirmed: state === 'complete', state: state === 'complete' ? jrnDoneText : (state === 'active' ? (tdTrailLaunched ? jrnDoneText : 'Ready to Log') : 'On Trail'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
+    // Start Trip: the launch action. Once the trip is deployed (active) or
+    // complete it is done (✓) — the separate On Trail step then carries the
+    // live "On Trail" state (user request: starting and being on-trail are
+    // now two distinct steps, not the same chip).
+    { key: 'start',   afford: 'Start Trip (click to launch live tracking & depart on trail)', confirmed: state === 'complete' || state === 'active', state: (state === 'complete' || state === 'active') ? 'Departed \u2713' : ((wxConfirmed && (gearDone || !gearOn)) ? 'Ready to Start' : 'Pending'), cls: (state === 'complete' || state === 'active') ? 'done' : ((wxConfirmed && (gearDone || !gearOn) && state === 'pre-deploy') ? 'active' : '') },
+    // On Trail: the live phase — active the moment the trip is deployed and
+    // the user is on trail (before LOG MY TRIP). Marked done (✓) once the
+    // user taps LOG MY TRIP and moves to the Journal step.
+    { key: 'ontrail', afford: 'On Trail — live navigation, waypoints & field tracking (click to view)', confirmed: state === 'complete' || (state === 'active' && tdTrailLaunched), state: (state === 'complete' || (state === 'active' && tdTrailLaunched)) ? 'On Trail \u2713' : (state === 'active' ? 'On Trail' : 'Pending'), cls: (state === 'complete' || (state === 'active' && tdTrailLaunched)) ? 'done' : (state === 'active' ? 'active' : 'locked') },
+    // Journal: the field-log step (click to log notes & finish). Locked until
+    // the trip is live; becomes the current step once LOG MY TRIP is tapped.
+    { key: 'trail',   afford: 'Journal & Field Log (click to log notes & finish trip)', confirmed: state === 'complete', state: state === 'complete' ? jrnDoneText : (state === 'active' ? (tdTrailLaunched ? jrnDoneText : 'Ready to Log') : 'Locked'), cls: state === 'complete' ? 'done' : (state === 'active' ? (tdTrailLaunched ? 'active' : '') : 'locked') },
     // Completed summary: green ✓ done like every other completed step
     // (user request: rm-step-summary completed shows green, not the amber
     // active treatment).
@@ -2462,11 +2558,16 @@ function atHydrateStepper(canvas) {
   // User request: the step numbers are DYNAMIC — hidden steps (journal /
   // gear plugin off) are skipped so the roadmap never shows a gap
   // (summary renumbers to the visible count).
-  // Canonical order: weather → [gear] → start → [trail] → summary.
+  // Canonical order: weather → [gear] → start → [ontrail] → [trail] → summary.
   var stepVisibleKeys = ['weather', 'start', 'summary'];
   if (gearOn) stepVisibleKeys.splice(stepVisibleKeys.indexOf('start'), 0, 'gear');
-  if (journalOn) stepVisibleKeys.splice(stepVisibleKeys.indexOf('start') + 1, 0, 'trail');
-  var stepNames = { weather: 'Conditions', gear: 'Gear Pack', start: 'Start Trip', trail: 'Journal', summary: 'Summary' };
+  if (journalOn) {
+    // The On Trail + Journal steps are a paired pair gated by the Journal
+    // plugin: both appear together (start → On Trail → Journal → summary).
+    stepVisibleKeys.splice(stepVisibleKeys.indexOf('start') + 1, 0, 'ontrail');
+    stepVisibleKeys.splice(stepVisibleKeys.indexOf('ontrail') + 1, 0, 'trail');
+  }
+  var stepNames = { weather: 'Conditions', gear: 'Gear Pack', start: 'Start Trip', ontrail: 'On Trail', trail: 'Journal', summary: 'Summary' };
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
@@ -2475,7 +2576,7 @@ function atHydrateStepper(canvas) {
       // all step hydration for them (state line, classes, ✓ pop) so a
       // disabled plugin leaves zero footprint in the roadmap (same for
       // the journal trail step and the gear step).
-      if ((s.key === 'trail' && !journalOn) || (s.key === 'gear' && !gearOn)) {
+      if (((s.key === 'trail' || s.key === 'ontrail') && !journalOn) || (s.key === 'gear' && !gearOn)) {
         rm.style.display = 'none';
         continue;
       }
@@ -2564,7 +2665,7 @@ function atHydrateStepper(canvas) {
       // Hidden steps (plugin off) must never drive the rail highlight —
       // with the gear step skipped the highlight lands on the VISIBLE
       // current step (start), not the hidden chip's rail tab.
-      if ((_st.key === 'gear' && !gearOn) || (_st.key === 'trail' && !journalOn)) continue;
+      if ((_st.key === 'gear' && !gearOn) || ((_st.key === 'trail' || _st.key === 'ontrail') && !journalOn)) continue;
       if (_st.cls === 'active') { activeStepKey = _st.key; break; }
     }
     if (activeStepKey) atSyncRailHighlight(activeStepKey);
@@ -2635,6 +2736,9 @@ function atHydrateStepper(canvas) {
     // #rm-step-weather-warn 🚩 chip was removed as a duplicate warning
     // (user request: one warning per step, carried by the state line).
   }
+  // Item 19: persist the tapped-step underline across hydrates (the loop
+  // above rebuilds rm.className, wiping the .rm-step-tapped class).
+  try { atApplyStepperTapHighlight(canvas); } catch (_) {}
 }
 
 // ── Mission stepper: wire rm-step click handlers ────────────────────
@@ -2643,7 +2747,7 @@ function atHydrateStepper(canvas) {
 // the step's right panel. Programmatic step advances (weather confirm →
 // gear, gear confirm → depart) must do the same so the rail + inspector
 // never drift from the canonical step machine (user request).
-var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'active', trail: 'journal', summary: 'summary' };
+  var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'active', ontrail: 'active', trail: 'journal', summary: 'summary' };
 
 // Highlight the rail tab for a step: aria-selected + roving tabindex. The
 // visual rail highlight keys on [aria-selected="true"] (Rail.html CSS), which
@@ -2651,6 +2755,26 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
 // mirror it explicitly or the tab stays dim (rail-active class alone is
 // invisible to the CSS). Shared by atSyncStepChrome (chip/confirm advances)
 // and atHydrateStepper (state-machine advances + mounts).
+// Item 19: tapped-step highlight. A stepper-chip click sets
+// tdStepFocusOverride (the session layout the user is viewing) but gave the
+// chip no visual feedback. This marks the tapped chip with .rm-step-tapped
+// (a subtle accent underline) so the user can always see which step they
+// "are on"; it is distinct from the state machine's strong .active
+// "you are here" chip. Re-applied at the end of atHydrateStepper because the
+// chip className is rebuilt (wiping extra classes) on every hydrate.
+function atApplyStepperTapHighlight(canvas) {
+  if (!canvas || !canvas.querySelectorAll) return;
+  var chips = canvas.querySelectorAll('.ha-step[data-rm-step]');
+  for (var i = 0; i < chips.length; i++) {
+    var isTapped = !!tdStepFocusOverride &&
+      chips[i].getAttribute('data-rm-step') === tdStepFocusOverride;
+    if (chips[i].classList) {
+      if (isTapped) chips[i].classList.add('rm-step-tapped');
+      else chips[i].classList.remove('rm-step-tapped');
+    }
+  }
+}
+
 function atSyncRailHighlight(step) {
   if (!step) return;
   var railTabId = AT_STEP_TO_TAB[step] || step;
@@ -2677,12 +2801,12 @@ function atSyncStepChrome(step) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('briefing');
     } else if (step === 'gear') {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
-    } else if (step === 'start') {
-      // Trail & Depart step: route through globalShowPanel so the DEDICATED
-      // at-side-activetrip-panel shows (user request). 'activetrip' is NOT a
-      // registered InspectorSlot panel — globalRightInspector.mountPanel
-      // would silently no-op, so globalShowPanel (→ atRoutePanelToSide-
-      // Inspector → at-side-activetrip-panel) is the canonical path.
+    } else if (step === 'start' || step === 'ontrail') {
+      // Start Trip / On Trail steps: route through globalShowPanel so the
+      // DEDICATED at-side-activetrip-panel shows (user request). 'activetrip'
+      // is NOT a registered InspectorSlot panel — globalRightInspector.
+      // mountPanel would silently no-op, so globalShowPanel (→ atRoutePanel-
+      // ToSideInspector → at-side-activetrip-panel) is the canonical path.
       if (typeof window.globalShowPanel === 'function') {
         window.globalShowPanel('activetrip');
       } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
@@ -2731,7 +2855,7 @@ function atWireStepper(canvas) {
   // hover back onto the stepper via .rm-hover-mirror). Uses the rail's
   // canonical step→tab map; falls back to a local map when the shell
   // global is unavailable (test sandboxes).
-  var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'active', trail: 'journal', summary: 'summary' };
+var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'active', ontrail: 'active', trail: 'journal', summary: 'summary' };
   function atRailTabIdForStep(stepKey) {
     if (stepKey === 'start') stepKey = 'depart';
     if (typeof window !== 'undefined' && typeof window.deployedRailTabForStep === 'function') {
@@ -2805,9 +2929,12 @@ function atWireStepper(canvas) {
     try {
       // Session layout override for the clicked step.
       if (step === 'weather' || step === 'gear' || step === 'start' ||
-          step === 'trail' || step === 'summary') {
+          step === 'ontrail' || step === 'trail' || step === 'summary') {
         tdStepFocusOverride = step;
         try { atApplyStepWidgetLayout(canvas, step); } catch (_) {}
+        // Item 19: visually mark the tapped chip so the user knows which
+        // step they are viewing (subtle accent underline).
+        try { atApplyStepperTapHighlight(canvas); } catch (_) {}
         // Re-sync the deploy row: the weather-confirm CTA appears when the
         // user navigates to the weather step (unconfirmed, pre-deploy) and
         // hides again on any other step. Without this the CTA stays in the
@@ -2874,13 +3001,15 @@ function atHydrateDeployBtn(canvas) {
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var gearDone = !!(cs && cs.packedComplete);
   // User request: with the Journal plugin disabled the trip has FOUR
-  // roadmap steps (no journal) — step hints say "Step N of 4" and the
-  // live state goes straight to FINISH TRIP (never LOG MY TRIP). Same
-  // for the Gear Manager plugin: disabled → the gear step is skipped and
-  // the count drops accordingly (weather + start + summary always count).
+  // roadmap steps (no On Trail / Journal) — step hints say "Step N of 4"
+  // and the live state goes straight to FINISH TRIP (never LOG MY TRIP).
+  // Same for the Gear Manager plugin: disabled → the gear step is skipped
+  // and the count drops accordingly (weather + start + summary always
+  // count). With the Journal plugin ON the roadmap adds TWO steps (On
+  // Trail + Journal), so the live count is 6 (or 5 with gear off).
   var journalOn = atIsPluginEnabled('journal');
   var gearOn = atIsPluginEnabled('gearManager');
-  var stepTotal = 3 + (journalOn ? 1 : 0) + (gearOn ? 1 : 0);
+  var stepTotal = 3 + (journalOn ? 2 : 0) + (gearOn ? 1 : 0);
   var incompleteSteps = atDeployWarningReasons();
   // Advisory count (high/med) — drives the weather CTA + footer warn button.
   var totalWarn = 0;
@@ -3075,9 +3204,10 @@ function atHydrateDeployBtn(canvas) {
   } else if (state === 'active') {
     if (journalOn) {
       // Dynamic numbering (user request): the roadmap count shrinks with
-      // each hidden step — with the Gear Manager plugin off the trail
-      // step is 3 of 4 (weather → start → journal → summary), never the
-      // fixed 4-of-5/5-of-5. On-trail = the journal (trail) step position.
+      // each hidden step — with the Gear Manager plugin off the On Trail
+      // step is 3 of 5 (weather → start → on-trail → journal → summary),
+      // never the fixed 4-of-6/5-of-6. On-trail = the ontrail step position
+      // (3 of 5 / 4 of 6), Journal = the trail step position (4 of 5 / 5 of 6).
       if (tdTrailLaunched) {
         hintText = 'Step ' + (gearOn ? 5 : 4) + ' of ' + stepTotal + ': Trail logged. Tap to finalize expedition and generate mission debrief.';
       } else {
@@ -3494,6 +3624,12 @@ function atHydrateTimerCard(canvas, draft) {
         subText = 'Elapsed since deployment';
       }
     } catch (_) {}
+  } else if (state === 'active') {
+    // Item 22: live trip but no deploy timestamp (resumed/legacy trip with
+    // confirm state only) — the counter must NOT read "Not started yet" next
+    // to the "Live on Trail" badge; label it live (countup starts when a
+    // deploy timestamp lands).
+    subText = 'Live on Trail';
   } else if (state === 'complete' && _completedRaw) {
     try {
       var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
@@ -3979,6 +4115,10 @@ function atHydrateHeroTimer(canvas) {
         subText = 'Started';
       }
     } catch (_) {}
+  } else if (state === 'active') {
+    // Item 22: live trip without a deploy timestamp must not read "Not
+    // started yet" beside the "Live on Trail" state badge.
+    subText = 'Live on Trail';
   } else if (state === 'complete' && _completedRaw) {
     try {
       var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
@@ -4854,10 +4994,37 @@ function atHydrateHeroWeather(canvas, draft) {
   }
   var warnEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-warn') : null;
   if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
-    // Chip markup is built from hard-coded strings only — no user input.
-    warnEl.innerHTML = chips.map(function (c) {
-      return '<span class="at-trip-wx-chip ' + c.severity + '" title="' + c.title + '" role="button" tabindex="0" data-wx-chip>' + c.icon + ' ' + c.label + '</span>';
-    }).join('');
+    // Item 21: once the weather step is REVIEWED (CONFIRM WEATHER BRIEFING
+    // sets weatherConfirmed), the hero warning display (icon + chips) is
+    // removed — the advisories were acknowledged, the block goes quiet.
+    var wxConfState = atLoadConfirmState();
+    if (wxConfState && wxConfState.weatherConfirmed) {
+      warnEl.innerHTML = '';
+      if (warnEl.style) warnEl.style.display = 'none';
+    } else {
+      if (warnEl.style) warnEl.style.display = '';
+      // Item 20: leading warning icon with a counter badge — a compact 🚨
+      // (any high) / ⚠️ (med-only) signal showing the advisory count, with
+      // a tooltip naming the advisories. Markup is hard-coded + advisory
+      // titles only (no user input). The per-warning chips follow so each
+      // advisory still gets its own label + tooltip.
+      var warnMarkup = '';
+      if (chips.length > 0) {
+        var hiCnt = 0;
+        for (var ci = 0; ci < chips.length; ci++) {
+          if (chips[ci].severity === 'high') hiCnt++;
+        }
+        var bellIco = hiCnt > 0 ? '🚨' : '⚠️';
+        var bellCls = hiCnt > 0 ? 'high' : 'med';
+        var advTitles = chips.map(function (c) { return c.title; }).join(' · ');
+        warnMarkup = '<span class="at-wx-warn-bell ' + bellCls + '" title="' + advTitles + '" role="button" tabindex="0" data-wx-warn-bell>' +
+          bellIco + '<b class="at-wx-warn-count">' + chips.length + '</b></span>';
+      }
+      // Chip markup is built from hard-coded strings only — no user input.
+      warnEl.innerHTML = warnMarkup + chips.map(function (c) {
+        return '<span class="at-trip-wx-chip ' + c.severity + '" title="' + c.title + '" role="button" tabindex="0" data-wx-chip>' + c.icon + ' ' + c.label + '</span>';
+      }).join('');
+    }
   }
   atWireHeroWeather(canvas);
 }

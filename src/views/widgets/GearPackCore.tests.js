@@ -159,6 +159,20 @@ async function runTests() {
       'running cap satisfies accessory at a warm band');
     t.assert(api._satisfiesLayer({ name: 'Neck Gaiter', category: 'Clothing' }, 'accessory', 5),
       'neck gaiter satisfies accessory at a warm band (lockstep with missing scan)');
+    // Item 25: a long-sleeve t-shirt and a sun hoody are ACTIVE garments —
+    // never insulation, never the accessory fallback; a down parka stays
+    // insulation. (This is the layer classifier the pack strip + label use.)
+    const tee = api._layer({ name: 'Long Sleeve T-Shirt', category: 'Clothing' });
+    const hoody = api._layer({ name: 'Sun Hoody', category: 'Clothing' });
+    const parka = api._layer({ name: 'Down Parka', category: 'Clothing' });
+    t.assert(tee && tee.cls === 'active',
+      'long sleeve t-shirt classifies as ACTIVE (got "' + (tee && tee.cls) + '")');
+    t.assert(hoody && hoody.cls === 'active',
+      'sun hoody classifies as ACTIVE (got "' + (hoody && hoody.cls) + '")');
+    t.assert(tee && tee.cls !== 'insulation' && hoody && hoody.cls !== 'insulation',
+      't-shirt / sun hoody are NOT insulation');
+    t.assert(parka && parka.cls === 'insulation',
+      'down parka still classifies as INSULATION (got "' + (parka && parka.cls) + '")');
   });
 
   await tester.group('_detectMissingMandatory: band-scaled, kit categories included', (t) => {

@@ -112,6 +112,107 @@ function buildMockSlot() {
   return slot;
 }
 
+/** Minimal DOM element mock for the full-screen Edit Pack modal tests:
+ *  innerHTML setter parses the known data-gp-em-* containers and the mounted
+ *  .at-card checklist, so querySelector + the card's fire() can drive the
+ *  modal exactly like the widget uses it. */
+function makeFakeEl(tag) {
+  const el = {
+    tag: tag || 'div',
+    _children: [],
+    _handlers: {},
+    _attrs: {},
+    _els: {},
+    _atCard: null,
+    _innerHTML: '',
+    _parentNode: null,
+    className: '',
+    style: {},
+    hidden: false,
+    _focused: false,
+    get parentNode() { return this._parentNode; },
+    set parentNode(v) { this._parentNode = v; },
+    get id() { return this._attrs.id || ''; },
+    set id(v) { this._attrs.id = String(v); },
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) {
+      this._innerHTML = String(v);
+      this._els = {};
+      this._atCard = null;
+      const html = this._innerHTML;
+      ['[data-gp-em-main]', '[data-gp-em-weight]', '[data-gp-em-category]',
+        '[data-gp-em-close]', '[data-gp-em-update]'].forEach((sel) => {
+        if (html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = makeFakeEl('div');
+      });
+      if (/class="[^"]*\bat-card\b/.test(html)) {
+        this._atCard = {
+          _handlers: {},
+          addEventListener(type, fn) { this._handlers[type] = fn; },
+          fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: null }); },
+          closest() { return null; },
+        };
+      }
+    },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+    removeAttribute(k) { delete this._attrs[k]; },
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    removeEventListener() {},
+    fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: this }); },
+    appendChild(c) { this._children.push(c); c.parentNode = this; },
+    removeChild(c) { const i = this._children.indexOf(c); if (i !== -1) this._children.splice(i, 1); c.parentNode = null; },
+    querySelector(sel) {
+      if (sel === '.at-card') return this._atCard;
+      if (Object.prototype.hasOwnProperty.call(this._els, sel)) return this._els[sel];
+      for (let i = 0; i < this._children.length; i++) {
+        if (this._children[i].querySelector) {
+          const hit = this._children[i].querySelector(sel);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (Object.prototype.hasOwnProperty.call(this._els, sel)) return [this._els[sel]];
+      const out = [];
+      for (let i = 0; i < this._children.length; i++) {
+        if (this._children[i].querySelectorAll) out.push(...this._children[i].querySelectorAll(sel));
+      }
+      return out;
+    },
+    focus() { this._focused = true; },
+    closest() { return null; },
+  };
+  return el;
+}
+
+/** Fake document for the Edit Pack modal tests: tracks <body> children
+ *  (appendChild/removeChild), captures the Escape keydown handler, and
+ *  creates fake elements from makeFakeEl. ids maps getElementById lookups
+ *  (e.g. shell-canvas for the AT chrome re-sync seam). */
+function buildModalDoc(ids) {
+  const bodyChildren = [];
+  const captured = { keydown: null };
+  const documentMock = {
+    body: {
+      children: bodyChildren,
+      appendChild(el) { bodyChildren.push(el); el.parentNode = this; },
+      removeChild(el) {
+        const i = bodyChildren.indexOf(el);
+        if (i !== -1) bodyChildren.splice(i, 1);
+        el.parentNode = null;
+      },
+    },
+    head: { appendChild() {} },
+    createElement(tag) { return makeFakeEl(tag); },
+    getElementById(id) { return (ids && Object.prototype.hasOwnProperty.call(ids, id)) ? ids[id] : null; },
+    addEventListener(type, fn) { if (type === 'keydown') captured.keydown = fn; },
+    removeEventListener(type, fn) { if (type === 'keydown' && captured.keydown === fn) captured.keydown = null; },
+  };
+  return { document: documentMock, bodyChildren: bodyChildren, getKeydownHandler: () => captured.keydown };
+}
+
 // Gear Picker (V3 mockup parity) swap-drawer mock: mirrors the drawer's
 // querySelector API so tests can drive open → pick row → Replace.
 function buildSwapOverlayMock() {
@@ -630,11 +731,14 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') === -1,
       'no confirm bar when packing is already confirmed');
     // User request: on the 3rd step (packing confirmed) the card renders as
-    // the read-only summary — Packed & Finalized, ✏️ Edit Pack escape.
+    // the read-only summary — ✏️ Edit Pack escape. The subtitle line was
+    // removed on user request (the summary head is title + Edit Pack only).
     t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
       'confirmed AT mount renders the summary card');
-    t.assert(slot._innerHTML.indexOf('Packed &amp; Finalized') !== -1,
-      'summary head shows Packed & Finalized');
+    t.assert(slot._innerHTML.indexOf('gp-summary-subtitle') === -1,
+      'summary head no longer carries the subtitle span');
+    t.assert(slot._innerHTML.indexOf('Packed &amp; Finalized') === -1,
+      'subtitle text removed with the subtitle span');
     t.assert(slot._innerHTML.indexOf('data-gp-action="edit-pack"') !== -1,
       'summary keeps the Edit Pack escape');
     // Dashboard slot id (no showConfirm) stays interactive even when packed.
@@ -651,7 +755,8 @@ async function runTests() {
     // confirm bar comes back — the AT stepper/deploy CTA follow the same
     // key, so they demand re-confirmation too.
     // Realistic flow: confirmed AT mount renders the SUMMARY card, so the
-    // user first hits ✏️ Edit Pack (forceEdit → interactive), then toggles.
+    // user first hits ✏️ Edit Pack → the full-screen Edit Pack modal
+    // (interactive checklist in the main canvas, companion to the right).
     const sb = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -663,7 +768,8 @@ async function runTests() {
     // globalUpdateTripUI (the widget looks up #shell-canvas on document).
     const tripUICalls = [];
     sb.sandbox.window.globalUpdateTripUI = function () { tripUICalls.push('update'); };
-    sb.sandbox.document.getElementById = function (id) { return id === 'shell-canvas' ? { id: 'shell-canvas' } : null; };
+    const md = buildModalDoc({ 'shell-canvas': { id: 'shell-canvas' } });
+    sb.sandbox.document = md.document;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     // Summary mount queries the Edit Pack buttons directly (not delegated).
@@ -678,15 +784,24 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1 && slot._innerHTML.indexOf('gp-confirm-wrap') === -1,
       'confirmed state renders the summary card before the change');
 
-    // Edit Pack → interactive checklist (forceEdit bypasses the summary).
+    // Edit Pack → the modal mounts on <body>; the slot keeps the summary
+    // while the interactive checklist lives in the modal's main canvas.
     editPackHandler({ stopPropagation: function () {} });
-    t.assert(slot._innerHTML.indexOf('gp-summary-card') === -1 && slot._innerHTML.indexOf('data-gp-cb') !== -1,
-      'Edit Pack re-opens the interactive checklist');
+    t.assert(md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'Edit Pack mounts the full-screen modal on document.body');
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    t.assert(mainEl && mainEl._innerHTML.indexOf('data-gp-cb') !== -1,
+      'modal main canvas mounts the interactive checklist');
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'the source slot stays on the summary while the modal is open');
 
-    // Unpack one item (checkbox toggle → the canonical pack mutation).
+    // Unpack one item in the MODAL checklist (checkbox toggle → the
+    // canonical pack mutation).
     const itemEl = { getAttribute: function (n) { return n === 'data-gp-item' ? 'Puffy Jacket' : null; } };
     const cbEl = { closest: function (sel) { return sel === '[data-gp-item]' ? itemEl : null; } };
-    slot._card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } } });
+    const card = mainEl.querySelector('.at-card');
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } } });
 
     const cs = JSON.parse(sb.storage['td_active_trip_confirm_state']);
     t.assert(cs && cs.packedComplete === false,
@@ -694,10 +809,118 @@ async function runTests() {
     const checklist = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(checklist && checklist['Puffy Jacket'] === false,
       'the pack change itself persisted');
-    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
-      'confirm bar returns after the change (interactive re-render)');
     t.assert(tripUICalls.length === 1,
       'invalidation re-syncs the AT chrome via globalUpdateTripUI');
+
+    // Update Pack → modal closes and the slot re-mounts: with the pack
+    // changed, the slot now resolves to the interactive checklist and the
+    // confirm bar is back.
+    ov.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-em-update]' ? {} : null; } },
+      stopPropagation: function () {},
+    });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
+      'Update Pack closes the modal');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
+      'confirm bar returns after the change (slot re-mounts interactive)');
+  });
+
+  await tester.group('Edit Pack modal: weight + category companion mount in the right column', (t) => {
+    // User request: the Edit Pack modal shows the Gear Pack companion (the
+    // same weight + category breakdown cards as the AT side panel) mounted
+    // to the right of the main checklist canvas.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    const weightCalls = [];
+    const categoryCalls = [];
+    sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
+    sb.sandbox.window.mountGearCategoryWidget = function (el) { categoryCalls.push(el); el.innerHTML = '<div class="gc-card">Categories</div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let editPackHandler = null;
+    slot.querySelectorAll = function (sel) {
+      if (sel === '[data-gp-action="edit-pack"]') {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
+      }
+      return [];
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    editPackHandler({ stopPropagation: function () {} });
+
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    t.assert(ov.querySelector('[data-gp-em-weight]') && weightCalls.length === 1,
+      'weight companion widget mounted into the right column');
+    t.assert(ov.querySelector('[data-gp-em-category]') && categoryCalls.length === 1,
+      'category companion widget mounted into the right column');
+    t.assert(weightCalls[0] === ov.querySelector('[data-gp-em-weight]'),
+      'weight companion received the modal-side element (not the AT slot)');
+
+    // A toggle in the modal re-syncs the companion cards (delegated on the
+    // main canvas).
+    const mainEl = ov.querySelector('[data-gp-em-main]');
+    mainEl.fire('click', { target: { closest: () => null } });
+    t.assert(weightCalls.length === 2 && categoryCalls.length === 2,
+      'modal interaction re-mounts the companion cards');
+  });
+
+  await tester.group('Edit Pack modal: Update Pack / close / Escape all re-mount the slot', (t) => {
+    // All three exit paths re-mount the source slot so it reflects the
+    // (live-persisted) pack state; Escape is captured at document level.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let editPackHandler = null;
+    slot.querySelectorAll = function (sel) {
+      if (sel === '[data-gp-action="edit-pack"]') {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') editPackHandler = fn; } }];
+      }
+      return [];
+    };
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+
+    // Escape path.
+    editPackHandler({ stopPropagation: function () {} });
+    t.assert(md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1), 'modal open before Escape');
+    const escHandler = md.getKeydownHandler();
+    t.assert(typeof escHandler === 'function', 'Escape keydown handler is captured at document level');
+    escHandler({ key: 'Escape', stopPropagation: function () {} });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1), 'Escape closes the modal');
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'slot re-mounted as summary after Escape (pack unchanged)');
+
+    // Close (✕) path.
+    editPackHandler({ stopPropagation: function () {} });
+    let ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    ov.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-em-close]' ? {} : null; } },
+      stopPropagation: function () {},
+    });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1), '✕ close button closes the modal');
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'slot re-mounted as summary after close');
+
+    // Backdrop click path.
+    editPackHandler({ stopPropagation: function () {} });
+    ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    ov.fire('click', {
+      target: { classList: { contains: (c) => c === 'gp-em' }, closest: () => null },
+    });
+    t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1), 'backdrop click closes the modal');
+    t.assert(slot._innerHTML.indexOf('gp-summary-card') !== -1,
+      'slot re-mounted as summary after backdrop click');
   });
 
   await tester.group('Rec 4: confirm click routes through globalFinishPacking', (t) => {
@@ -1526,6 +1749,47 @@ async function runTests() {
     const glovesIn = after.indexOf('data-gp-sub="Gloves"') !== -1 || after.indexOf('data-gp-add-sub="Gloves"') !== -1;
     t.assert(socksIn && glovesIn,
       'every subcategory renders (section when it has rows, chip when empty)');
+  });
+
+  await tester.group('item 31: group header Pack all / Unpack all button toggles the category', (t) => {
+    // User report: the group-header button shows "📦 Unpack all" when every
+    // row is packed, but clicking it REPACKED everything (no visible change),
+    // so "unpack all buttons don't work". The button now toggles: pack all
+    // when anything is unpacked, unpack all when the category is fully packed.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const toasts = [];
+    sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, message: opts && opts.message }); };
+    const card = slot._card;
+    const packBtn = { getAttribute(a) { return a === 'data-gp-pack-cat' ? 'Clothing' : null; } };
+    const clickTarget = {
+      closest(sel) { return sel === '.gp-pack-btn[data-gp-pack-cat]' ? packBtn : null; },
+    };
+
+    // 1. Nothing packed yet → the button packs the whole category.
+    card.fire('click', { target: clickTarget });
+    let checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Puffy Jacket'] === true && checklist['Rain Shell'] === true,
+      'Pack all marks every item in the category');
+    t.assert(toasts[0] && toasts[0].title === '\u2713 Category packed',
+      'Pack all toasts "Category packed"');
+
+    // 2. Everything packed → the button now says "Unpack all"; clicking it
+    //    must UNPACK the whole category (regression: it used to repack all).
+    card.fire('click', { target: clickTarget });
+    checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Puffy Jacket'] !== true && checklist['Rain Shell'] !== true,
+      'Unpack all clears every item in the category (was a repack no-op)');
+    t.assert(toasts[1] && toasts[1].title === '\uD83D\uDD04 Category unpacked',
+      'Unpack all toasts "Category unpacked"');
   });
 
   await tester.group('Kit-category NOT-IN-CLOSET row checkbox ghosts into its OWN category (not Clothing)', (t) => {
@@ -3096,6 +3360,49 @@ async function runTests() {
     t.assert(popMock.hidden === false, 'second click keeps it open (re-assert current row)');
   });
 
+  await tester.group('item 29: open detail popover elevates the card, close drops it', (t) => {
+    // The shell's .at-card clips (overflow:hidden) + stacking-contexts the
+    // popover, so while a popover is open the card gets .gp-pop-open
+    // (overflow:visible + z-index lift). Verify add on open, remove on close.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const popMock = { hidden: true };
+    const itemRow = {
+      classList: { add() {}, remove() {} },
+      querySelector(sel) { return sel === '.gp-detail-pop' ? popMock : null; },
+    };
+    const card = slot._card;
+    let cardKlass = 'at-card widget gp-card';
+    card.classList = {
+      add(c) { cardKlass = cardKlass.split(/\s+/).concat(c).join(' '); },
+      remove(c) { cardKlass = cardKlass.split(/\s+/).filter((k) => k !== c).join(' '); },
+      contains(c) { return cardKlass.split(/\s+/).indexOf(c) !== -1; },
+    };
+    card.querySelectorAll = (sel) => (sel === '.gp-detail-pop' && !popMock.hidden) ? [popMock] : [];
+    const origQs = slot.querySelector.bind(slot);
+    slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const detBtn = { closest(sel) { return sel === '[data-gp-item]' ? itemRow : null; } };
+    const detTarget = { closest(sel) { return sel === '[data-gp-detail]' ? detBtn : null; } };
+    card.fire('click', { target: detTarget });
+    t.assert(popMock.hidden === false, 'popover opens on detail click');
+    t.assert(card.classList.contains('gp-pop-open'),
+      'open popover adds gp-pop-open to the card (so the popover is not clipped/stacked behind the widgets below)');
+    const closeBtn = {
+      closest(sel) {
+        if (sel === '[data-gp-detail-close]') return closeBtn;
+        if (sel === '.gp-detail-pop') return popMock;
+        if (sel === '.gp-item') return itemRow;
+        return null;
+      },
+    };
+    card.fire('click', { target: closeBtn });
+    t.assert(popMock.hidden === true, '✕ close hides the popover');
+    t.assert(!card.classList.contains('gp-pop-open'),
+      '✕ close drops gp-pop-open (card elevation released)');
+  });
+
   await tester.group('V3 parity: detail popover ✕ close drops the row open state (regression)', (t) => {
     // The ✕ close must remove the row's .popover-open class — the popup is
     // shown via `.gp-item.popover-open .gp-detail-pop { display:block
@@ -3274,7 +3581,7 @@ async function runTests() {
 
   await tester.group('REQUIRED items explain WHY in the item details (user)', (t) => {
     // A sub-zero draft turns the owned Down Parka into a REQUIRED (rules tagger:
-    // 'down' + low <= 0°C). Its detail popover must carry the reason line,
+    // 'down' at or below 0°C). Its detail popover must carry the reason line,
     // not just the red badge (user: "if an item is a must we need to add to
     // the item details the reason").
     const sb = buildSandbox({
@@ -4872,6 +5179,17 @@ async function runTests() {
       'renders #chipProfileRain when rain is high');
     t.assert(slot._innerHTML.indexOf('id="chipProfileBivy"') !== -1 && slot._innerHTML.indexOf('Overnight Bivouac') !== -1,
       'renders #chipProfileBivy when trip is overnight');
+
+    // Profile chips are INTEGRATED with the trail weather triggers: they render
+    // inside the weather banner body (#gp-wx-body), directly before the trigger
+    // strip, not as a separate header subtitle row.
+    var wxBodyIdx = slot._innerHTML.indexOf('id="gp-wx-body"');
+    var chipsIdx = slot._innerHTML.indexOf('id="profileChipsContainer"');
+    var stripIdx = slot._innerHTML.indexOf('gp-fc-strip');
+    t.assert(wxBodyIdx !== -1 && chipsIdx > wxBodyIdx && chipsIdx < stripIdx,
+      'profile chips render INSIDE #gp-wx-body, before the trigger strip (integrated Trail Weather Triggers row)');
+    t.assert(chipsIdx > slot._innerHTML.indexOf('gp-main-title'),
+      'profile chips render after the card header title (no longer a header subtitle row)');
 
     // Weight optimizer strip assertions
     t.assert(slot._innerHTML.indexOf('id="weightOptimizerStrip"') !== -1,

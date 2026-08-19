@@ -359,7 +359,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
           // same path as clicking the row or its CTA button.
           '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + (mSubTxt ? ' <span class="subcat-badge" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.12) + ';border:1px solid ' + _hexA(m._layer && m._layer.color, 0.3) + ';font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:2px;display:inline-block;">' + (LAYER_ICOS[m._layer && m._layer.cls] || '📦') + '</span>' : '') + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle' + (mIsWorn ? ' is-worn' : '') + ' gp-worn-hint" title="' + (mIsWorn ? 'Worn on body' : (_wtType(match || m) === 'consumable' ? 'Counts as consumed' : 'Carried in pack')) + '" aria-hidden="true">' + (mIsWorn ? '&#128085; Worn' : (_wtType(match || m) === 'consumable' ? '&#127861; Consumed' : '&#127890; Carry')) + '</span>' +
@@ -488,7 +488,7 @@ import { WORN_LAYER_CLS, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _d
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + (subTxt ? ' <span class="subcat-badge" style="color:' + _esc(lyr.color) + ';background:' + _hexA(lyr.color, 0.12) + ';border:1px solid ' + _hexA(lyr.color, 0.3) + ';font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:2px;display:inline-block;">' + (LAYER_ICOS[lyr.cls] || '📦') + '</span>' : '') + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +

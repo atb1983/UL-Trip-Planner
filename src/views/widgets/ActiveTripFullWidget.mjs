@@ -63,6 +63,41 @@ function _pluginEnabled(id) {
   return true;
 }
 
+// Item 24: Daylight & Departure Window status badge. When live solar data is
+// missing the solar hero no longer falls back to a bare "no data" line — it
+// shows the canonical gold "Demo data" badge (weather key missing → demo
+// mode, deep-links to the API-key config, same strategy as atWeatherDemoBadge
+// in ActiveTripView) or, when the data is genuinely unavailable (plugin off /
+// no service), a gold "Strategy" badge conveying the standard daylight plan
+// so the Departure Window stays informative.
+function _solarStatusBadge() {
+  try {
+    if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+        typeof window.PluginKeyAvailability.computeStatus === 'function') {
+      var st = window.PluginKeyAvailability.computeStatus('weather');
+      if (st && (st.available === false || st.demo === true)) {
+        var onClickAttr = '';
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+          } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
+              typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+          } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
+          }
+        } catch (_) {}
+        return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+          ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
+          '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+      }
+    }
+  } catch (_) {}
+  return '<span class="plugin-demo-badge" role="status"' +
+    ' title="No live solar data — plan for the standard daylight strategy: start ~1h after sunrise, target camp ~2h before sunset.">' +
+    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#128202;</span> Strategy</span>';
+}
+
 // ── Real-data helpers (user request: the panel must not show dummy data) ──
 // All values are derived from the app's live sources: the trip draft, the
 // applied route (draft.routeId → SavedRoutesPanel), the weather service
@@ -570,7 +605,7 @@ function mountActiveTripFull(slotEl, props) {
                     '<span>' + _esc(sunsetT) + ' Sunset</span>' +
                   '</div>' +
                 '</div>'
-              : '<div class="atf-solar-unavail" style="font-size:11px; color:#94a3b8; line-height:1.5;">☀️ Weather data unavailable — enable the Detailed Forecast plugin (or add an API key) to see solar times.</div>') +
+              : '<div class="atf-solar-unavail">' + _solarStatusBadge() + '</div>') +
             '<div class="atf-adv-grid">' +
               '<div class="atf-adv-card depart">' +
                 '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
@@ -593,7 +628,11 @@ function mountActiveTripFull(slotEl, props) {
             '</div>' +
           '</div>' +
 
-          // Route Map Mini Preview Card (real route / neutral empty state)
+          // Route Map Mini Preview Card (real route / neutral empty state).
+          // Item 23: hidden entirely when the In-App Map plugin is disabled —
+          // the static SVG preview is map-plugin-owned surface (same gate as
+          // the Route & Waypoints tab + the ActiveTripView Trip Map card).
+          (tabRouteOn ? (
           '<div class="atf-card" style="--atf-acc:#06b6d4;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🌍</span> Route Map &amp; Leg 1 Itinerary</span>' +
@@ -622,7 +661,8 @@ function mountActiveTripFull(slotEl, props) {
             (routeWps.length === 0
               ? '<div style="font-size:10.5px; color:#94a3b8; margin-top:6px; line-height:1.5;">No saved route applied — add waypoints in the Trip Designer to see the full itinerary here.</div>'
               : '') +
-          '</div>' +
+          '</div>'
+          ) : '') +
 
         '</div>' +
 

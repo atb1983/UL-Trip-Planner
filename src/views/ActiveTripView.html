@@ -4259,6 +4259,59 @@
     transform: translateY(-1px);
   }
 
+  /* Item 20: compact warning icon + counter badge (leading the warning-chip
+     row in the hero weather block). 🚨 for any high advisory, ⚠️ for
+     med-only; the badge carries the total advisory count. Hidden entirely
+     once the weather step is Reviewed (item 21). */
+  .at-wx-warn-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  .at-wx-warn-bell.high {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+  }
+
+  .at-wx-warn-bell.med {
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.5);
+  }
+
+  .at-wx-warn-bell:hover {
+    transform: translateY(-1px);
+  }
+
+  .at-wx-warn-bell .at-wx-warn-count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 15px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(10, 14, 24, 0.9);
+  }
+
+  .at-wx-warn-bell.med .at-wx-warn-count {
+    background: #f59e0b;
+  }
+
   /* ── Trip header: ⋯ more menu ───────────────────────────────────── */
   .at-trip-more {
     position: relative;
@@ -5390,6 +5443,24 @@
     background: var(--accent, #06b6d4);
     box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 60%, transparent);
   }
+  /* Item 19: tapped-step highlight — a subtle accent underline marking the
+     step chip the user is currently VIEWING (session layout override), as a
+     lighter complement to the strong .active "you are here" chip. When the
+     tapped chip is also the state-machine current step, .active wins. */
+  .ha-step.rm-step-tapped {
+    background: rgba(6,182,212,0.06);
+  }
+  .ha-step.rm-step-tapped:not(.active)::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 55%, transparent);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+  }
   .ha-step[data-rm-step="weather"].active {
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent) 0%,
@@ -5458,6 +5529,20 @@
   .ha-step[data-rm-step="trail"].active .ha-sl {
     color: color-mix(in srgb, #a78bfa 70%, #fff);
     text-shadow: 0 0 10px color-mix(in srgb, #a78bfa 45%, transparent);
+  }
+  /* On Trail chip — live phase after deploy, before LOG MY TRIP. Distinct
+     teal wash so it reads separately from the Start (green done) and Journal
+     (purple active) chips (user request: start + on-trail are two steps). */
+  .ha-step[data-rm-step="ontrail"].active {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #14b8a6 22%, transparent) 0%,
+      color-mix(in srgb, #14b8a6 7%, transparent) 100%);
+    border-color: color-mix(in srgb, #14b8a6 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, #14b8a6 26%, transparent);
+  }
+  .ha-step[data-rm-step="ontrail"].active .ha-sl {
+    color: color-mix(in srgb, #14b8a6 70%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, #14b8a6 45%, transparent);
   }
   .ha-step[data-rm-step="summary"].active {
     background: linear-gradient(180deg,

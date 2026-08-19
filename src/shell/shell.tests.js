@@ -3977,6 +3977,32 @@ async function runTests() {
 
   });
 
+  // ─── 25. Item 25: sun-hoody / long-sleeve icons are NOT parka ──────────
+  // globalGetGearIcon is the single source of truth for gear icons. A "Sun
+  // Hoody" (space spelling) previously fell through to the parka branch (the
+  // sun line only knew "sunhoody"), so the active-layer garment rendered with
+  // a 🧥 parka glyph. Regression: sun hoodies → ☀️, long-sleeve tees → 👕,
+  // and genuine parkas keep 🧥.
+  await tester.group('item 25: sun hoody / long sleeve t-shirt icons are not parka', (t) => {
+    const uiRenderersSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'utils', 'UiRenderers.html'), 'utf8');
+    const scriptSrc = uiRenderersSrc.replace(/<\/?script>/g, '').trim();
+    const win = { console: console };
+    const sb = { console: console, window: win, document: {} };
+    win.window = win;
+    vm.createContext(sb);
+    vm.runInContext(scriptSrc, sb);
+    const icon = win.globalGetGearIcon;
+    t.assert(typeof icon === 'function', 'globalGetGearIcon evaluates from UiRenderers.html');
+    t.assert(icon('Sun Hoody') === '☀️',
+      'Sun Hoody gets the sun icon, not the parka (got "' + icon('Sun Hoody') + '")');
+    t.assert(icon('Sun Hoodie') === '☀️' && icon('Sun Hoody Long Sleeve') === '☀️',
+      'sun hoodie spellings keep the sun icon');
+    t.assert(icon('Long Sleeve T-Shirt') === '👕',
+      'long sleeve t-shirt gets the t-shirt icon (got "' + icon('Long Sleeve T-Shirt') + '")');
+    t.assert(icon('Down Parka') === '🧥',
+      'a real down parka still gets the parka icon (got "' + icon('Down Parka') + '")');
+  });
+
   // ─── 26. Mobile shell: bottom tab bar CSS contract (mobile-app-plan Phase 1) ──
   await tester.group('mobile shell: bottom tab bar CSS contract (mobile-app-plan Phase 1)', (t) => {
     const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
