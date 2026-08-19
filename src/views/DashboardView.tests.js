@@ -855,6 +855,56 @@ async function runTests() {
       'START here badge stays hidden while an active trip is in progress');
   });
 
+  // User request: the dashboard hero mirrors the Active Trip hero's live
+  // telemetry capsule (weather + trip timer) while a trip is in progress.
+  // The capsule reuses the EXACT AT markup + IDs so the shared AT hydrators
+  // (window.atHydrateHeroWeather / atHydrateHeroTimer / atWireHeroWeather)
+  // can drive it scoped to the capsule element. Hidden with no active trip.
+  await tester.group('Hero telemetry capsule: shown + AT-hydrated with an active trip, hidden without', (t) => {
+    // Static: the hero template carries the capsule + AT contract IDs.
+    t.assert(/<div class="ha-telemetry-capsule" hidden>/.test(mjsSrc),
+      'hero template carries the capsule, hidden by default');
+    t.assert(/id="at-hero-weather"/.test(mjsSrc) && /id="at-hero-timer"/.test(mjsSrc),
+      'capsule reuses the AT IDs (at-hero-weather / at-hero-timer) so the shared hydrators work');
+    t.assert(/class="ha-telemetry-capsule" hidden[\s\S]*?dashboard-btn-resume-trip/.test(mjsSrc),
+      'capsule sits LEFT of the resume-trip button (user request)');
+    t.assert(/\.dashboard-hero-card \.ha-telemetry-capsule/.test(htmlSrc),
+      'dashboard CSS adapts the capsule to the hero flex rail');
+    t.assert(/\.dashboard-hero-card \.ha-telemetry-capsule\[hidden\]/.test(htmlSrc),
+      'dashboard CSS re-asserts [hidden] (capsule base sets display:flex)');
+
+    const runMount = (opts) => {
+      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+      const calls = { weather: 0, timer: 0, wire: 0 };
+      sb.sandbox.window.atHydrateHeroWeather = function () { calls.weather++; };
+      sb.sandbox.window.atHydrateHeroTimer = function () { calls.timer++; };
+      sb.sandbox.window.atWireHeroWeather = function () { calls.wire++; };
+      if (opts.draft) {
+        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(opts.draft));
+      }
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountDashboardView(sb.canvas);
+      return { sb, calls };
+    };
+
+    // No active trip → capsule hidden, no hydrator calls.
+    let ctx = runMount({ draft: null });
+    let capsule = ctx.sb.canvas.querySelector('.ha-telemetry-capsule');
+    t.assert(capsule !== null, 'capsule element is present in the hero');
+    t.assert(capsule.hidden === true, 'no active trip → capsule stays hidden');
+    t.assert(ctx.calls.weather === 0 && ctx.calls.timer === 0 && ctx.calls.wire === 0,
+      'no active trip → AT hydrators are not invoked');
+
+    // Active trip → capsule shown + hydrators invoked (scoped to the capsule).
+    ctx = runMount({ draft: { origin: 'PCT', activity: 'Hike', startDate: '2026-08-20T06:00' } });
+    capsule = ctx.sb.canvas.querySelector('.ha-telemetry-capsule');
+    t.assert(capsule !== null, 'capsule element is present in the hero (active trip)');
+    t.assert(capsule.hidden === false, 'active trip → capsule shown');
+    t.assert(ctx.calls.weather === 1, 'active trip → atHydrateHeroWeather called once');
+    t.assert(ctx.calls.timer === 1, 'active trip → atHydrateHeroTimer called once');
+    t.assert(ctx.calls.wire === 1, 'active trip → atWireHeroWeather called once (weather opens the briefing)');
+  });
+
   // Group 7d — Plan New Trip with an active trip must discard the FULL
   // canonical trip-state set (draft + confirm state + journal + legacy
   // mission flags + lastApiResult) — regression for the "previous trip

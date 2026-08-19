@@ -412,11 +412,11 @@
     }
     var onInput = function (event) {
       var target = event.target;
-      if (target.id === 'htfp-duration') scenario.duration = _clamp(_num(target.value, DEFAULTS.duration), 1, 12);
-      if (target.id === 'htfp-user-weight') scenario.userWeight = _clamp(_num(target.value, DEFAULTS.userWeight), 35, 200);
+      if (target.id === 'htfp-duration') scenario.duration = clamp(toNumber(target.value, DEFAULTS.duration), 1, 12);
+      if (target.id === 'htfp-user-weight') scenario.userWeight = clamp(toNumber(target.value, DEFAULTS.userWeight), 35, 200);
       if (target.hasAttribute('data-crew-weight')) {
         var crewId = target.getAttribute('data-crew-weight');
-        scenario.participants.forEach(function (member) { if (String(member.id) === String(crewId)) member.weight = _clamp(_num(target.value, member.weight), 1, 300); });
+        scenario.participants.forEach(function (member) { if (String(member.id) === String(crewId)) member.weight = clamp(toNumber(target.value, member.weight), 1, 300); });
       }
       if (target.hasAttribute('data-crew-id')) {
         var id = target.getAttribute('data-crew-id');

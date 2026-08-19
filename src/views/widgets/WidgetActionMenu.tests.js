@@ -344,6 +344,23 @@ async function runTests() {
       'the inspector path is tried BEFORE the Preferences fallback');
   });
 
+  // ─── 5b. Legacy button margin leak neutralized ────────────
+  // Regression: the unscoped `button { margin-top: 25px }` rule in
+  // _forms.css leaks onto every .wam-item menu button, pushing each item
+  // 25px down and stretching the menu vertically (user report: WAM menu
+  // "pushed downwards" on many widgets). Both the injected WAM_CSS and
+  // the shared _widgets.css must reset the margin.
+  await tester.group('WidgetActionMenu: .wam-item resets the legacy button margin leak', function (t) {
+    t.assert(/\.wam-item\{display:flex;align-items:center;gap:8px;width:100%;margin:0;/.test(MENU_SRC),
+      'injected WAM_CSS .wam-item carries margin:0 (no 25px gap between items)');
+    var widgetsCss = fs.readFileSync(
+      path.join(__dirname, '../../styles/styles/_widgets.css'),
+      'utf8'
+    );
+    t.assert(/\.wam-item \{[\s\S]*?margin: 0;/.test(widgetsCss),
+      '_widgets.css .wam-item carries margin: 0 (parity with the injected CSS)');
+  });
+
   // ─── 6. Persisted state restored on attach ──────────────
   await tester.group('WidgetActionMenu: persisted state restored on attach', function (t) {
     var sb = buildSandbox({

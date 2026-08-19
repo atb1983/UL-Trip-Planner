@@ -1,1 +1,25 @@
-⌘G Gear · ⌘J Journal · ⌘B Briefing · ⌘D Deploy dont show this if broweser 
+dashboard "Long days, big ambitions. Plan your next summit." show random and different sentences. maybe related to the app or achivements or past trips..
+
+dashboard´s hero badge when trip is active shoudl have the same hero badges as the ones we will see when we open teh active trip. currently we show way fewer
+
+
+- active trip 
+
+- trip active widghet should be on hte focus section in the step 3 (start trip) and 4 (on trail)
+  -if pressing id="at-footer-warn-btn" we need to show the Trip Insights & Warnings widget . border glows for a few seconds .
+ - id="at-confirm-weather-cta" and class="br-confirm-wrap" should look and do the exactly the same
+ - active trip - > stepper, don´t allow to skip steps forward tapping on the steper. next step is always locked unless we tap the hero CTA .ie. confirm weather or id="at-confirm-gear-cta" etc.
+ - gear pack - item detail popover seems transaprent, we need it to be 100% opaque and not to fall behind other elements 
+ - gear pack - show the class="row-more gp-row-more" on mobile (since the hover action won´t be available) but don´t show it on the normal browser
+- gear pack - can we improve the layout of <div class="gp-wx-banner gp-wx-banner--nw"><div . don´t be too verbose with the ⚠️
+Weather API key missing · Add your key for live forecasts and automated gear recommendations. Manual packing mode.
+- if class="gp-wx-banner gp-wx-banner--nw gp-wx-collapsed" we need to show all teh badge gp-fc-pill in very short version but at the class="lbl". so it is really collapsed. 
+- <div class="gwp-head"><span class="gwp-title">⚖️ Item Weight</span><button type="button" class="gwp-close" data-gp-weight-cancel="" aria-label="Close">✕</button></div> this should be shown in 1 line if it´s possible
+- step 2 gear . if the user tries to confirm the gear with no gear packed (0) we need to show a confirmation dialog
+- id="at-deploy-btn" and id="atf-launch-btn" should match
+- id="atf-sos-btn" shoudl be placed above the launch btn
+- gear pack widget if summary mode. the ... button shows teh popover but it shows offset. it shows at the bottom of the widget and class="gp-summary-head" is missing the horizontal line separator.
+- if start trip we need to scroll up all the way up the screen. 
+- <span class="trip-chip ha-stat sos-chip" data-stat="sos" data-wired-sos-chip="" role="button" tabindex="0"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos">SOS · test · +34 641540634</span></span> we need a short version of this .at least the badge one.
+
+

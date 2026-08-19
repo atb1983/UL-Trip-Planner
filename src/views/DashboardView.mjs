@@ -351,6 +351,29 @@ var HERO_TEMPLATE = `
           </span>
         </div>
       </div>
+      <!-- Telemetry capsule (user request): when an active trip is in
+           progress the dashboard hero mirrors the Active Trip hero's live
+           capsule (weather + trip timer). Reuses the EXACT Active Trip
+           markup + IDs so the shared AT hydrators (atHydrateHeroWeather /
+           atHydrateHeroTimer / atWireHeroWeather — ActiveTripView.mjs loads
+           before DashboardView.mjs in the shell) can drive it scoped to this
+           element. Hidden unless an active trip is present. Sits LEFT of the
+           resume-trip button (user request). -->
+      <div class="ha-telemetry-capsule" hidden>
+        <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+          <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
+          <div class="wx-main">
+            <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
+            <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+            <div class="wx-warn" id="at-hero-wx-warn"></div>
+          </div>
+        </div>
+        <div class="ha-telemetry-sep" aria-hidden="true"></div>
+        <span class="ha-timer-stack">
+          <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
+          <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
+        </span>
+      </div>
       <div class="dashboard-hero-actions">
         <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
@@ -363,6 +386,7 @@ var HERO_TEMPLATE = `
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
+      </div>
     </div>
   </div>
 </section>
@@ -2101,12 +2125,30 @@ function globalMountDashboardView(canvasEl, props) {
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
       if (subEl && hero.sub) subEl.textContent = hero.sub;
     } catch (_) { /* best-effort */ }
+    // Telemetry capsule (user request): the dashboard hero mirrors the Active
+    // Trip hero's live capsule (weather + timer) while a trip is in progress.
+    // Hydrated via the shared AT hydrators scoped to the capsule element —
+    // ActiveTripView.mjs loads before DashboardView.mjs in the shell, so its
+    // window.* hooks are available; each call is guarded so the dashboard
+    // never hard-depends on the AT module's include order.
+    const telemetryCapsule = heroRoot.querySelector('.ha-telemetry-capsule');
+    if (telemetryCapsule) {
+      telemetryCapsule.hidden = false;
+      try {
+        if (typeof window.atHydrateHeroWeather === 'function') window.atHydrateHeroWeather(telemetryCapsule, atDraft);
+        if (typeof window.atHydrateHeroTimer === 'function') window.atHydrateHeroTimer(telemetryCapsule);
+        if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(telemetryCapsule);
+      } catch (_) { /* capsule is cosmetic — never block the hero swap */ }
+    }
     if (distChip) distChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
     // Hide home chip during active trip (redundant with trip context).
     const homeChip = document.querySelector('.dashboard-home-chip');
     if (homeChip) homeChip.hidden = true;
   } else {
+    // No active trip — the telemetry capsule has no live data to show.
+    const telemetryCapsule = heroRoot.querySelector('.ha-telemetry-capsule');
+    if (telemetryCapsule) telemetryCapsule.hidden = true;
     if (isEl(tripChip)) tripChip.hidden = true;
     if (activeDurationChip) activeDurationChip.hidden = true;
     if (activeGearChip) activeGearChip.hidden = true;

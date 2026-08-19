@@ -437,6 +437,11 @@ function _injectActiveTripStyles() {
     '.atf-launch-btn.atf-launch-btn--review { background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid #fbbf24; box-shadow:0 0 20px rgba(245, 158, 11, 0.35); }' +
     '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; }' +
     '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
+    // Emergency SOS (user request): the footer SOS button is RED — the
+    // emergency affordance must read as danger at a glance, distinct from
+    // the neutral secondary sub-buttons.
+    '.atf-sub-btn#atf-sos-btn { background:rgba(239, 68, 68, 0.14); border:1px solid rgba(248, 113, 113, 0.45); color:#fecaca; }' +
+    '.atf-sub-btn#atf-sos-btn:hover { background:rgba(239, 68, 68, 0.24); border-color:#f87171; color:#fee2e2; }' +
 
     // Emergency SOS dialog body (rendered inside the shared gconfirm card —
     // styles are global like the rest of the widget's injected CSS)
@@ -1157,9 +1162,11 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
 
-  var sosBtn = slotEl.querySelector('#atf-sos-btn');
-  if (sosBtn) {
-    sosBtn.addEventListener('click', function () {
+  // Emergency SOS action — shared with the Active Trip hero chip (user
+    // request): the hero's `sos-chip` triggers the exact same dialog/flow as
+    // this footer button. Exposed on window as runEmergencySosAction so the
+    // classic include-pipeline hero (ActiveTripView.mjs) can trigger it.
+    var _runSosAction = function () {
       var contact = _readEmergencyContact();
       var showDialog = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
         ? window.globalShowConfirmDialogV2 : null;
@@ -1201,7 +1208,14 @@ function mountActiveTripFull(slotEl, props) {
           onConfirm: _openEmergencySetup
         });
       }
-    });
+    };
+    if (typeof window !== 'undefined') {
+      window.runEmergencySosAction = _runSosAction;
+    }
+
+  var sosBtn = slotEl.querySelector('#atf-sos-btn');
+  if (sosBtn) {
+    sosBtn.addEventListener('click', _runSosAction);
   }
 
   // Live status ticker (user request): the countdown (pre-deploy) / elapsed

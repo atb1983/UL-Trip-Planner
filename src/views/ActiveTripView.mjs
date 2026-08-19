@@ -328,7 +328,6 @@ var AT_HERO_TEMPLATE = `
         </span>
         <span class="ha-ss" data-bind="rm-step-state-start">Pending</span>
       </span>
-      <span class="ha-step-warn" id="rm-step-start-warn" hidden aria-hidden="true">⚠️</span>
     </div>
     <div class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
       <span class="ha-step-stack">
@@ -2901,30 +2900,20 @@ function atHydrateStepper(canvas) {
       }
     } catch (_) { /* animation pulse is cosmetic — never break hydrate */ }
   }
-  // DEPART step warning: show a warning chip under Depart when weather or
-  // gear is not yet confirmed in pre-deploy state. When the warning is
-  // shown it carries a title tooltip explaining exactly what's missing
-  // (user request), mirroring the deploy-button tooltip wording. The
-  // tooltip lives on the CHIP itself (hovering the step explains what's
-  // going on) — the tiny ⚠️ span alone was too easy to miss.
+  // DEPART step warning: the trail step's chip carries a title tooltip
+  // explaining exactly what's missing when weather or gear is not yet
+  // confirmed in pre-deploy state (user request), mirroring the deploy
+  // button wording. The old #rm-step-start-warn ⚠️ span was removed as a
+  // duplicate warning (user request: one warning per step, carried by the
+  // chip tooltip + state line). Gear Manager off → the gear step doesn't
+  // exist, so an unpacked (never-set) gear flag can't make the depart step
+  // look incomplete or list 'Gear list not packed' in the tooltip.
   if (state === 'pre-deploy') {
-    var startWarn = canvas.querySelector('#rm-step-start-warn');
     var startChip = canvas.querySelector('.ha-step[data-rm-step="start"]');
     var startWarnParts = [];
-    var startIncomplete = false;
-    if (startWarn) {
-      // Gear Manager off → the gear step doesn't exist, so an unpacked
-      // (never-set) gear flag can't make the depart step look incomplete
-      // or list 'Gear list not packed' in the tooltip.
-      startIncomplete = !wxConfirmed || (gearOn && !gearDone);
-      startWarn.hidden = !startIncomplete;
-      if (startWarn.setAttribute) {
-        startWarn.setAttribute('aria-hidden', startIncomplete ? 'false' : 'true');
-        if (!wxConfirmed) startWarnParts.push('Weather forecast not confirmed');
-        if (gearOn && !gearDone) startWarnParts.push('Gear list not packed');
-        startWarn.setAttribute('title', startIncomplete ? ('Before starting: ' + startWarnParts.join('; ')) : '');
-      }
-    }
+    var startIncomplete = !wxConfirmed || (gearOn && !gearDone);
+    if (!wxConfirmed) startWarnParts.push('Weather forecast not confirmed');
+    if (gearOn && !gearDone) startWarnParts.push('Gear list not packed');
     // Chip-level tooltip: when the trail step is flagged, hovering the
     // step itself explains what's missing (overrides the afford title
     // set in the step loop above; the loop re-applies the afford text
@@ -4824,6 +4813,9 @@ function globalActiveTripOnModeChange(mode) {
 
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
+  // Wire the hero SOS chip → the Active Trip widget's shared emergency flow
+  // (window.runEmergencySosAction). Guarded so mode transitions can't double-wire.
+  atWireHeroSosChip(canvas);
   // Hydrate the shared Trip Map Preview card (origin pin / loaded-route
   // polyline + details) from the draft + its routeId.
   atRefreshTripMapPreview(canvas);
@@ -5580,6 +5572,38 @@ function atHydrateHeroSos(canvas) {
     if (phone) text += ' \u00B7 ' + phone;
   }
   atHydrateHeroStat(canvas, 'sos', text);
+}
+
+// User request: the hero SOS chip (🚨 SOS · contact · phone) triggers the
+// EXACT same emergency flow as the Active Trip widget's #atf-sos-btn. The
+// shared action lives on window.runEmergencySosAction (set by
+// ActiveTripFullWidget); this wire promotes the static chip to a
+// keyboard-operable control (role=button + tabindex, Enter/Space) the same
+// way the score ring and warning teaser are promoted at mount.
+function atWireHeroSosChip(canvas) {
+  if (!canvas) return;
+  var sosChip = canvas.querySelector('.ha-stat[data-stat="sos"]');
+  if (!sosChip || typeof sosChip.getAttribute !== 'function' ||
+      sosChip.getAttribute('data-wired-sos-chip') !== null) return;
+  sosChip.setAttribute('data-wired-sos-chip', '');
+  sosChip.setAttribute('role', 'button');
+  sosChip.setAttribute('tabindex', '0');
+  function handleSosClick() {
+    if (typeof window !== 'undefined' && typeof window.runEmergencySosAction === 'function') {
+      window.runEmergencySosAction();
+    } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast('🚨 SOS — check your emergency contact in User Profile.', 'error');
+    }
+  }
+  if (typeof sosChip.addEventListener === 'function') {
+    sosChip.addEventListener('click', handleSosClick);
+    sosChip.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        handleSosClick();
+      }
+    });
+  }
 }
 
 // Hero BPW chip (mockup v2's highlighted 🎒 "BPW 4.18 kg (UL)" pill):
@@ -7288,6 +7312,7 @@ if (typeof window !== 'undefined') {
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atHydrateHeroSos = atHydrateHeroSos;
+  window.atWireHeroSosChip = atWireHeroSosChip;
   window.atWireCanvasHead = atWireCanvasHead;
   window.atSyncCanvasHeadLock = atSyncCanvasHeadLock;
   window.atWireOverviewToggles = atWireOverviewToggles;

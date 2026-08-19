@@ -3836,7 +3836,6 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     const labels = {};
     const writes = {};
     const chips = {};
-    const startWarn = { _attrs: {}, hidden: false, setAttribute: function (k, v) { this._attrs[k] = String(v); } };
     function makeStep(key) {
       const el = {
         style: {}, className: '', _attrs: {},
@@ -3855,7 +3854,6 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     const canvas = {
       querySelector: function (sel) {
         if (sel === '.ha-step.active') return null;
-        if (sel === '#rm-step-start-warn') return startWarn;
         const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
         if (m && steps[m[1]]) return steps[m[1]];
         if (sel.indexOf('[data-bind="rm-step-state-') === 0) return { set textContent(v) { writes[sel] = v; } };
@@ -3867,7 +3865,7 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
     sandbox.window.atHydrateStepper(canvas);
-    return { chips: chips, writes: writes, startWarn: startWarn };
+    return { chips: chips, writes: writes };
   }
 
   // Gear off + weather confirmed (pre-deploy): start chip active + ready,
@@ -3878,10 +3876,9 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     'gear off + wx confirmed: START chip is the active step (got "' + st.chips.start.className + '")');
   tester.assertEq(st.writes['[data-bind="rm-step-state-start"]'], 'Ready to Start',
     'gear off + wx confirmed: START chip reads Ready to Start (got "' + st.writes['[data-bind="rm-step-state-start"]'] + '")');
-  tester.assertEq(st.startWarn.hidden, true,
-    'gear off + wx confirmed: depart warning hidden (no gear step to warn about)');
-  tester.assert((st.startWarn._attrs['title'] || '') === '',
-    'gear off + wx confirmed: depart warning tooltip never lists gear');
+  tester.assert((st.chips.start._attrs['title'] || '').indexOf('Gear list not packed') === -1
+    && (st.chips.start._attrs['title'] || '').indexOf('Before starting:') === -1,
+    'gear off + wx confirmed: chip tooltip never lists gear (no gear step to warn about)');
   tester.assertEq(st.chips.gear.className, '', 'gear off: gear chip hidden (display:none)');
 
   // Control: gear ON + wx confirmed + gear NOT packed → start chip NOT
@@ -3890,10 +3887,8 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
   const stOn = runStepper(gOn, { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   tester.assert(stOn.chips.start.className.indexOf('active') === -1,
     'gear on + gear unconfirmed: START chip NOT active (gear is the step)');
-  tester.assertEq(stOn.startWarn.hidden, false,
-    'gear on + gear unconfirmed: depart warning shown');
-  tester.assert((stOn.startWarn._attrs['title'] || '').indexOf('Gear list not packed') !== -1,
-    'gear on + gear unconfirmed: depart warning lists gear (got "' + stOn.startWarn._attrs['title'] + '")');
+  tester.assert((stOn.chips.start._attrs['title'] || '').indexOf('Gear list not packed') !== -1,
+    'gear on + gear unconfirmed: START chip tooltip lists gear (got "' + stOn.chips.start._attrs['title'] + '")');
 });
 
 // ─── Group 24-D9: plugin toggles re-apply the AT canvas + rail ────────
@@ -4471,9 +4466,9 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
   tester.assert(steps.weather._attrs['title'] === 'Weather briefing (click to view)'
     && steps.weather._attrs['aria-label'] === 'Weather briefing (click to view)'
     && steps.gear._attrs['title'] === 'Gear list (click to view)'
-    && steps.start._attrs['title'] === 'Start Trip (click to launch live tracking & depart on trail)'
+    && steps.start._attrs['title'] === '⚠️ Before starting: Weather forecast not confirmed; Gear list not packed'
     && steps.ontrail._attrs['title'] === 'On Trail — live navigation, waypoints & field tracking (click to view)',
-    'steps carry the affordance title + aria-label (Rec 3)');
+    'steps carry the affordance title + aria-label (Rec 3; start chip carries the warning tooltip while pre-flight is incomplete)');
   // animationend (ha-step-attention) removes the class.
   activeStep._fireEnd('ha-step-attention');
   tester.assert(!activeStep.classList._cls['rm-attention'],
@@ -4507,20 +4502,17 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
     'fresh deployed canvas does NOT pulse the step');
 });
 
-// ─── Group 24-Cb: trail-step warning chip carries an explanatory tooltip ─
-// The Depart/Trail step chip (#rm-step-start-warn ⚠️) appears in pre-deploy
+// ─── Group 24-Cb: trail-step warning tooltip explains what is missing ──
+// The Depart/Trail step chip carries an explanatory tooltip in pre-deploy
 // while weather or gear is unconfirmed. User request: when the warning is
-// shown, hovering it must explain what's going on (title tooltip mirroring
-// the deploy-button wording); when nothing is missing, no tooltip remains.
-tester.group('Group 24-Cb — trail-step warning chip tooltip explains what is missing', function () {
+// active, hovering the step must explain what's going on (title tooltip
+// mirroring the deploy-button wording); when nothing is missing, no warning
+// tooltip remains and the chip falls back to the afford title. The old
+// #rm-step-start-warn ⚠️ span was removed as a duplicate warning (user
+// request) — the tooltip lives on the chip itself.
+tester.group('Group 24-Cb — trail-step warning tooltip explains what is missing', function () {
   function runHydrate(confirmState) {
     const sandboxWindow = makeDefaultSandboxWindow();
-    const warnEl = {
-      _hidden: false, _attrs: {},
-      set hidden(v) { this._hidden = v; },
-      get hidden() { return this._hidden; },
-      setAttribute: function (k, v) { this._attrs[k] = String(v); },
-    };
     const makeStepMock = function () {
       return {
         className: '', _badge: '', _attrs: {},
@@ -4532,7 +4524,6 @@ tester.group('Group 24-Cb — trail-step warning chip tooltip explains what is m
     const steps = { weather: makeStepMock(), gear: makeStepMock(), start: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
     const canvas = {
       querySelector: function (sel) {
-        if (sel === '#rm-step-start-warn') return warnEl;
         if (sel === '#rm-step-weather-warn') return null;
         if (sel === '.ha-step.active') return null;
         const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
@@ -4547,43 +4538,33 @@ tester.group('Group 24-Cb — trail-step warning chip tooltip explains what is m
       JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00' }));
     const sandbox = runOrchestratorInSandbox(sandboxWindow);
     sandbox.window.atHydrateStepper(canvas);
-    // Attach the start chip's captured title/aria-label so the assertions
-    // can read the chip-level tooltip (the ⚠️ span alone was too easy to
-    // miss — the tooltip lives on the chip itself).
-    warnEl._chipTitle = steps.start._attrs['title'];
-    warnEl._chipLabel = steps.start._attrs['aria-label'];
-    return warnEl;
+    // The tooltip lives on the CHIP itself (hovering the step explains
+    // what's going on — the tiny ⚠️ span was too easy to miss and is gone).
+    return {
+      chipTitle: steps.start._attrs['title'],
+      chipLabel: steps.start._attrs['aria-label'],
+    };
   }
 
-  // Both pre-flight steps unconfirmed → warning shown + tooltip names both.
+  // Both pre-flight steps unconfirmed → warning tooltip names both.
   const w1 = runHydrate({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
-  tester.assert(w1._hidden === false, 'trail warning shown when weather + gear are unconfirmed');
-  tester.assertEq(w1._attrs['title'], 'Before starting: Weather forecast not confirmed; Gear list not packed',
-    'trail warning tooltip lists both missing steps');
-  // User request: the tooltip lives on the CHIP itself (hovering the step
-  // explains what's going on) — the tiny ⚠️ span alone is too easy to miss.
-  tester.assertEq(w1._chipTitle, '⚠️ Before starting: Weather forecast not confirmed; Gear list not packed',
+  tester.assertEq(w1.chipTitle, '⚠️ Before starting: Weather forecast not confirmed; Gear list not packed',
     'trail CHIP carries the warning tooltip when flagged');
-  tester.assertEq(w1._chipLabel, '⚠️ Before starting: Weather forecast not confirmed; Gear list not packed',
+  tester.assertEq(w1.chipLabel, '⚠️ Before starting: Weather forecast not confirmed; Gear list not packed',
     'trail CHIP aria-label explains the warning too');
 
-  // Weather confirmed, gear still unpacked → warning shown + tooltip only gear.
+  // Weather confirmed, gear still unpacked → warning tooltip only gear.
   const w2 = runHydrate({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
-  tester.assert(w2._hidden === false, 'trail warning still shown when only gear is missing');
-  tester.assertEq(w2._attrs['title'], 'Before starting: Gear list not packed',
-    'trail warning tooltip names only the gear step');
-  tester.assertEq(w2._chipTitle, '⚠️ Before starting: Gear list not packed',
+  tester.assertEq(w2.chipTitle, '⚠️ Before starting: Gear list not packed',
     'trail CHIP tooltip narrows to the gear step only');
 
   // Both confirmed → no warning; the chip falls back to the afford title
-  // (no stale warning tooltip remains on either the span or the chip).
+  // (no stale warning tooltip remains on the chip).
   const w3 = runHydrate({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
-  tester.assert(w3._hidden === true, 'trail warning hidden once both pre-flight steps are done');
-  tester.assertEq(w3._attrs['title'], '', 'trail warning span tooltip cleared when nothing is missing');
-  tester.assert(w3._chipTitle.indexOf('Before starting:') === -1
-    && w3._chipTitle.indexOf('⚠️') === -1,
+  tester.assert(w3.chipTitle.indexOf('Before starting:') === -1
+    && w3.chipTitle.indexOf('⚠️') === -1,
     'trail CHIP falls back to the afford title (no stale warning tooltip)');
-  tester.assertEq(w3._chipLabel, 'Start Trip (click to launch live tracking & depart on trail)',
+  tester.assertEq(w3.chipLabel, 'Start Trip (click to launch live tracking & depart on trail)',
     'trail CHIP aria-label restores to the afford text once the warning clears');
 });
 
