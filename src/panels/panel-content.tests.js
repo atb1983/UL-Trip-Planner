@@ -6619,6 +6619,34 @@ async function runTests() {
       'Quick Risks section hidden when the insights plugin is disabled');
   });
 
+  // ─── BriefingPanel: opts.noConfirm renders the read-only locked-step ──
+  // surface (Active Trip locked-step tap → full briefing modal WITHOUT the
+  // Confirm Weather Briefing CTA, since the trip is already past this step).
+  await tester.group('BriefingPanel: getContent({noConfirm:true}) omits the confirm CTA', (t) => {
+    const makeWin = (lsState) => {
+      const store = Object.assign({}, lsState || {});
+      return {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        __tdDemoMode: false,
+      };
+    };
+    const win = loadPanel('BriefingPanel.mjs', makeWin({}), ['NotificationsConfigPanel.mjs']);
+    // Default surface (unconfirmed trip): the confirm CTA renders.
+    const htmlDefault = win.BriefingPanel.getContent();
+    t.assert(htmlDefault.indexOf('br-confirm-weather-btn') !== -1,
+      'default briefing surface carries the Confirm Weather Briefing CTA');
+    // Read-only surface: opts.noConfirm drops the CTA entirely.
+    const htmlReadonly = win.BriefingPanel.getContent({ noConfirm: true });
+    t.assert(htmlReadonly.indexOf('br-confirm-weather-btn') === -1,
+      'noConfirm surface omits the Confirm Weather Briefing CTA');
+    t.assert(htmlReadonly.indexOf('briefing-overview') !== -1 && htmlReadonly.length > 200,
+      'noConfirm surface still renders the full briefing content');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

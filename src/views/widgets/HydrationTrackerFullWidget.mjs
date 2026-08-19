@@ -40,14 +40,22 @@
   };
 
   var CSS = ''
-    + '.htfp{--htfp-blue:#38bdf8;--htfp-green:#34d399;--htfp-orange:#fbbf24;display:flex;flex-direction:column;gap:14px;padding:2px 0 18px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}'
-    + '.htfp-head{display:flex;align-items:center;gap:10px;padding:2px 2px 0;}'
-    + '.htfp-head-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(14,116,144,.18));border:1px solid rgba(56,189,248,.3);font-size:21px;box-shadow:0 8px 20px rgba(14,116,144,.14);}'
-    + '.htfp-head-copy{min-width:0;flex:1}.htfp-title{font:850 16px/1.1 Outfit,Inter,sans-serif;letter-spacing:-.2px}.htfp-subtitle{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.35;}'
+    // Compact top spacing (user request: "too much top padding, we waste a
+    // lot of space"): the header is compressed and the root carries only a
+    // small horizontal inset so the section blocks keep an even left/right
+    // gap without pushing the pills down.
+    + '.htfp{--htfp-blue:#38bdf8;--htfp-green:#34d399;--htfp-orange:#fbbf24;display:flex;flex-direction:column;gap:12px;padding:0 2px 16px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}'
+    + '.htfp-head{display:flex;align-items:center;gap:10px;padding:0 2px;}'
+    + '.htfp-head-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(14,116,144,.18));border:1px solid rgba(56,189,248,.3);font-size:17px;box-shadow:0 8px 20px rgba(14,116,144,.14);}'
+    + '.htfp-head-copy{min-width:0;flex:1}.htfp-title{font:850 14px/1.15 Outfit,Inter,sans-serif;letter-spacing:-.2px}.htfp-subtitle{margin-top:2px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.35;}'
     + '.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:12px;box-shadow:0 10px 26px rgba(0,0,0,.15);}'
     + '.htfp-section-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;}'
     + '.htfp-section-label strong{color:var(--text-secondary,#94a3b8);font-size:10px;letter-spacing:0;text-transform:none;}'
-    + '.htfp-controls{display:grid;gap:10px}.htfp-control{min-width:0}.htfp-control-label{display:block;margin-bottom:5px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:750;}'
+    // Collapse/expand toggle for the scenario controls (user request). The
+    // label row's right side becomes a chevron button; collapsed hides the
+    // controls grid so users can keep the results visible without the pills.
+    + '.htfp-label-right{display:flex;align-items:center;gap:6px}.htfp-collapse-btn{width:22px;height:22px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:9px;line-height:1;cursor:pointer;font-family:inherit;transition:transform .18s ease,background .15s ease,border-color .15s ease}.htfp-collapse-btn:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4);color:#bae6fd}.htfp-collapse-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-scenario.collapsed .htfp-collapse-btn{transform:rotate(180deg)}.htfp-scenario.collapsed .htfp-controls{display:none}'
+    + '.htfp-controls{display:grid;gap:12px}.htfp-control{min-width:0}.htfp-control-label{display:block;margin-bottom:5px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:750;}'
     + '.htfp-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.htfp-pill{min-height:44px;padding:6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:750 9px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;}.htfp-pill span{display:block;font-size:15px;margin-bottom:3px}.htfp-pill:hover{transform:translateY(-1px);color:var(--text-primary,#f8fafc);border-color:rgba(56,189,248,.4)}.htfp-pill.is-active{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#e0f2fe;box-shadow:0 0 0 1px rgba(56,189,248,.08) inset}.htfp-pill:focus-visible,.htfp-member input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Outfit,Inter,sans-serif;}'
     + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);}.htfp-member.is-off{opacity:.48}.htfp-member input[type=checkbox]{width:16px;height:16px;accent-color:var(--htfp-green);}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800}.htfp-member-type{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:5px 4px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
@@ -259,8 +267,11 @@
       }).join('');
     }
     return '<div class="htfp-scenario" aria-labelledby="htfp-scenario-title">' +
-      '<div class="htfp-section-label"><span id="htfp-scenario-title">' + _esc(_t('widget.hydration.tryScenario', '🎛️ Try a scenario')) + '</span><strong>' + _esc(_t('widget.hydration.updatesLive', 'Updates live')) + '</strong></div>' +
-      '<div class="htfp-controls">' +
+      '<div class="htfp-section-label"><span id="htfp-scenario-title">' + _esc(_t('widget.hydration.tryScenario', '🎛️ Try a scenario')) + '</span>' +
+        '<span class="htfp-label-right"><strong>' + _esc(_t('widget.hydration.updatesLive', 'Updates live')) + '</strong>' +
+        '<button type="button" class="htfp-collapse-btn" data-htfp-scenario-toggle="1" aria-expanded="true" aria-controls="htfp-scenario-controls" aria-label="' + _esc(_t('widget.hydration.collapseScenario', 'Collapse scenario controls')) + '">&#9650;</button></span>' +
+      '</div>' +
+      '<div class="htfp-controls" id="htfp-scenario-controls">' +
         '<div class="htfp-control"><label class="htfp-control-label">' + _esc(_t('widget.hydration.activity', 'Activity')) + '</label><div class="htfp-pills">' + pills(ACTIVITIES, scenario.activity, 'activity') + '</div></div>' +
         '<div class="htfp-control"><label class="htfp-control-label">' + _esc(_t('widget.hydration.intensity', 'Intensity')) + '</label><div class="htfp-pills">' + pills(INTENSITIES, scenario.intensity, 'intensity') + '</div></div>' +
         '<div class="htfp-control"><label class="htfp-control-label">' + _esc(_t('widget.hydration.conditions', 'Conditions')) + '</label><div class="htfp-pills">' + pills(TEMPERATURES, scenario.temperature, 'temperature') + '</div></div>' +
@@ -397,6 +408,19 @@
     }
 
     var onClick = function (event) {
+      // Scenario controls collapse/expand toggle (user request).
+      var collapseBtn = event.target.closest ? event.target.closest('[data-htfp-scenario-toggle]') : null;
+      if (collapseBtn) {
+        var scenarioBlock = collapseBtn.closest ? collapseBtn.closest('.htfp-scenario') : null;
+        if (scenarioBlock) {
+          var collapsed = scenarioBlock.classList.toggle('collapsed');
+          collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+          collapseBtn.setAttribute('aria-label', collapsed
+            ? _t('widget.hydration.expandScenario', 'Expand scenario controls')
+            : _t('widget.hydration.collapseScenario', 'Collapse scenario controls'));
+        }
+        return;
+      }
       var button = event.target.closest ? event.target.closest('[data-scenario-activity],[data-scenario-intensity],[data-scenario-temperature]') : null;
       if (!button) return;
       if (button.hasAttribute('data-scenario-activity')) scenario.activity = button.getAttribute('data-scenario-activity');
@@ -442,6 +466,13 @@
     window.HydrationScenarioCalculator = { calculate: calculateScenario, activities: ACTIVITIES, intensities: INTENSITIES, temperatures: TEMPERATURES };
     window.mountHydrationTrackerFull = mountHydrationTrackerFull;
     window.unmountHydrationTrackerFull = unmountHydrationTrackerFull;
+    // AT inspector panel shell (user request: the active trip uses the
+    // official hydration tracker; its full planner lives in the right
+    // inspector). The planner renders its OWN header chrome (`.htfp-head`),
+    // so the template is a plain panel card the widget mounts into — same
+    // boot contract as the other `window.*FullTemplate` inspector panels
+    // (ActiveTripView mounts each into its `at-insp-*` div at AT boot).
+    window.HydrationTrackerFullTemplate = '<div class="at-insp-panel" id="at-insp-hydration-tracker" role="region" aria-label="Hydration & Nutrition Planner"></div>';
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('HydrationTrackerFull', { mount: mountHydrationTrackerFull, unmount: unmountHydrationTrackerFull });
     }

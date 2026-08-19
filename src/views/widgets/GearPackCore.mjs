@@ -1861,7 +1861,6 @@
     var badgeLabel = 'Demo data';
     var badgeIcon = '&#9888;&#65039;'; // ⚠️
     var badgeKey = '';
-    var onClickAttr = '';
     var weatherEnabled = _isPluginEnabled('weather');
     var isApiKeyMissing = false;
 
@@ -1883,31 +1882,18 @@
     }
     if (!isDemo) return '';
 
-    try {
-      if (!weatherEnabled) {
-        if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-          onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'plugins\');"';
-        } else if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalRightInspector.mountPanel(\'preferences\', { section: \'sec-plugins\' });"';
-        }
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-      } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
-      } else {
-        var PKA2 = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-        if (PKA2 && typeof PKA2.getBadgeClickHandler === 'function') {
-          onClickAttr = ' onclick="' + String(PKA2.getBadgeClickHandler()).replace(/"/g, '&quot;') + '"';
-        }
-      }
-    } catch (_) {}
-
+    // The badge carries NO inline onclick: the widget's delegated click
+    // handler opens the shared demo dialog (window.DemoDataDialog.open) and
+    // its "Add API key" deep-links to the OpenWeather config — the same
+    // canonical surface every other demo-aware widget shows (user request:
+    // "gear pack demo badge doesn't show the demo dialog"). Keyboard
+    // operable: role=button + tabindex, Enter/Space handled by the widget.
     var title = !weatherEnabled
       ? 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.'
       : 'Weather API key required for live data — showing demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
 
-    return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
-      ' title="' + title + '">' +
+    return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
+      ' aria-label="Demo data — add API key" title="' + title + '">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">' + badgeIcon + '</span> ' + badgeLabel +
       '</span>';
   }
@@ -1915,34 +1901,27 @@
   function _weatherContext(ctx, mustCount, autoCount, missingItems, hasWeather, isManual, isPluginDisabled, isApiKeyMissing) {
     if (!ctx) return '';
     // When no live or draft weather is available / plugin disabled / key missing:
+    // CONDENSED single-line advisory (user request: "we already have the demo
+    // badge" in the header). The demo badge is the actionable entry point
+    // (opens the shared demo dialog → API-key deep link), so the banner no
+    // longer repeats a CTA button + long copy — it just states the mode.
     if (!hasWeather || isPluginDisabled || isApiKeyMissing) {
+      var nwTitle;
+      var nwText;
       if (isPluginDisabled || !_isPluginEnabled('weather')) {
-        return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
-          '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
-          '<div class="gp-wx-txt"><strong>Weather plugin disabled</strong> &middot; Enable the Weather &amp; Forecast plugin to get live conditions, temperature alerts, and automated gear recommendations. ' +
-          '<span class="gp-txt-missing">Packing is restricted to Manual mode.</span>' +
-          '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
-            '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="enable-weather-plugin">&#128268; Enable Weather Plugin &rarr;</button>' +
-          '</div></div>' +
-          '</div>';
-      }
-      if (isApiKeyMissing) {
-        return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
-          '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
-          '<div class="gp-wx-txt"><strong>Weather API key missing</strong> &middot; An OpenWeather API key is required to activate live forecast data and automated gear recommendations. ' +
-          '<span class="gp-txt-missing">Packing is restricted to Manual mode.</span>' +
-          '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
-            '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="add-weather-key">&#128273; Configure API Key &rarr;</button>' +
-          '</div></div>' +
-          '</div>';
+        nwTitle = 'Weather plugin disabled';
+        nwText = 'Enable the Weather &amp; Forecast plugin for live gear recommendations.';
+      } else if (isApiKeyMissing) {
+        nwTitle = 'Weather API key missing';
+        nwText = 'Add your key for live forecasts and automated gear recommendations.';
+      } else {
+        nwTitle = 'Weather data unavailable';
+        nwText = 'Forecast data is unavailable for this trip.';
       }
       return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
         '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
-        '<div class="gp-wx-txt"><strong>Weather data unavailable</strong> &middot; Forecast data is currently unavailable for this trip. ' +
-        '<span class="gp-txt-missing">Automated recommendations are paused; packing is in Manual mode.</span>' +
-        '<div class="gp-wx-manual-cta" style="margin-top:6px;">' +
-          '<button type="button" class="gp-wx-mode-btn gp-wx-enable-btn" data-gp-action="open-weather-settings">&#127752; Weather Settings &rarr;</button>' +
-        '</div></div>' +
+        '<div class="gp-wx-txt"><strong>' + nwTitle + '</strong> &middot; ' + nwText + ' ' +
+        '<span class="gp-txt-missing">Manual packing mode.</span></div>' +
         '</div>';
     }
     var tempLow = ctx.tempLow;

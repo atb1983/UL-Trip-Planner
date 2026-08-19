@@ -229,9 +229,13 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountAlpineConditionsWidget(slot);
 
-    t.assert(slot.innerHTML.includes('w-meta warning'), 'Renders the gold .w-meta.warning demo badge when weather key is missing');
+    // User request ("try to show the demo badge in line"): the demo state
+    // renders the canonical .plugin-demo-badge (gold capsule + ⚠️ icon, the
+    // same in-line badge the Gear Pack / AT hero use) instead of the
+    // .w-meta.warning pill.
+    t.assert(!slot.innerHTML.includes('w-meta warning'), 'No .w-meta.warning pill (replaced by the in-line plugin-demo-badge)');
+    t.assert(slot.innerHTML.includes('plugin-demo-badge') && slot.innerHTML.includes('plugin-demo-badge-icon'), 'Renders the canonical in-line .plugin-demo-badge (with icon) when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
-    t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No separate widget-actions plugin-demo-badge (Forecast canon: the meta badge IS the entry point)');
     t.assert(!slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge no longer uses the legacy demo-api-keys inline-onclick action');
     t.assert(!slot.innerHTML.includes('wt-demo-banner') && !slot.innerHTML.includes('DEMO MODE'), 'Legacy body demo banner removed');
     // The badge must sit in the header (.w-h), NOT in the body. lastIndexOf

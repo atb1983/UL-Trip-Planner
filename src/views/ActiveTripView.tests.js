@@ -862,8 +862,8 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     && /globalOpenWeatherApiKeyConfig/.test(mjsSrc)
     && /DemoDataDialog\.openApiKeyConfig\(\\'openweather\\'\)/.test(mjsSrc),
     'atWeatherDemoBadge detects the missing key via the canonical PKA seam and deep-links to the API-key config');
-  tester.assert(/\.ha-wx \.wx-demo \{[\s\S]*?margin-top: 4px;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'wx-demo badge row gets its own top spacing');
+  tester.assert(/\.at-hero #at-hero-wx-demo \{[^}]*?position: absolute;[^}]*?top: 12px;[^}]*?right: 14px;[^}]*?z-index: 6;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'hero wx-demo badge overlays at the top-right corner (absolute top-right)');
 
   function buildCanvas() {
     const writesByBinding = {};
@@ -1224,7 +1224,7 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   const sandbox = runOrchestratorInSandbox();
   const ct = sandbox.window.AT_CANVAS_TEMPLATE;
   tester.assert(typeof ct === 'string' && ct.length > 0, 'AT_CANVAS_TEMPLATE is a non-empty string');
-  ['Insights', 'Score', 'Today', 'Timer', 'Pitch', 'Hydration', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
+  ['Insights', 'Score', 'Today', 'Timer', 'Pitch', 'HydrationTracker', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
     tester.assertContains(ct, 'data-widget="' + name + '"', 'Focus grid has ' + name + ' slot');
   });
   tester.assertContains(ct, 'span-2', 'GearPack spans two columns');
@@ -1494,8 +1494,8 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   profileSandboxWindow.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
   runOrchestratorInSandbox(profileSandboxWindow);
   profileSandboxWindow.globalActiveTripOnModeChange('deployed');
-  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('Hydration') !== -1,
-    'at-pre-deploy profile includes Hydration (mounts on the conditions step)');
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('HydrationTracker') !== -1,
+    'at-pre-deploy profile includes HydrationTracker (official hydration widget, mounts on the conditions step)');
 });
 
 tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
@@ -1573,7 +1573,7 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   const secGrid = mkEl('div', 'ov-secondary-grid');
   const slotById = {};
   const SLOT_WIDGET_NAMES = {
-    'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'Hydration',
+    'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'HydrationTracker',
     'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
     'slot-score-at': 'Score', 'slot-today-at': 'Today', 'slot-pitch-at': 'Pitch',
     'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
@@ -1627,7 +1627,7 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   sb.window.atApplyStepWidgetLayout(canvas);
   tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
     'gear step: GearPack slot sits in the Focus grid before mount');
-  sb.window.WidgetRegistry.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'Hydration']);
+  sb.window.WidgetRegistry.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker']);
   sb.window.WidgetRegistry.mountProfile(canvas, 'at-pre-deploy', { showConfirm: true, compact: true });
   tester.assert(gearMountCalls.length === 1 && gearMountCalls[0].id === 'slot-gearpack-at'
     && gearMountCalls[0].props.showConfirm === true,
@@ -2661,8 +2661,9 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
   });
   tester.assert(typeof logEl._handler === 'function', 'log CTA click wired');
 
-  // Stepper BEFORE logging: live trip → Trail & Depart chip state reads
-  // "On Trail ✓" (current step), Journal chip reads "Ready to Log".
+  // Stepper BEFORE logging: live trip → the Trail & Depart (start) chip
+  // reads "Departed ✓", the separate On Trail chip is the current active
+  // step ("On Trail"), Journal chip reads "Ready to Log".
   const stateWrites = {};
   const makeStep = function () {
     return {
@@ -2672,7 +2673,7 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
       querySelector: function () { return null; },
     };
   };
-  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
+  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), ontrail: makeStep(), trail: makeStep(), summary: makeStep() };
   const stepperCanvas = {
     querySelector: function (sel) {
       if (sel === '.ha-step.active') return null;
@@ -2686,8 +2687,10 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
     querySelectorAll: function () { return []; },
   };
   sandbox.window.atHydrateStepper(stepperCanvas);
-  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'On Trail \u2713',
-    'live trip (before logging): Trail & Depart chip state reads On Trail ✓ (got "' + stateWrites['[data-bind="rm-step-state-start"]'] + '")');
+  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'Departed \u2713'
+    && stateWrites['[data-bind="rm-step-state-ontrail"]'] === 'On Trail'
+    && steps.ontrail.className.indexOf('active') !== -1,
+    'live trip (before logging): Trail & Depart reads Departed ✓, the On Trail chip is the active current step');
   tester.assert(stateWrites['[data-bind="rm-step-state-trail"]'] === 'Ready to Log'
     && steps.trail.className.indexOf('active') === -1,
     'live trip (before logging): Journal chip state reads Ready to Log and is NOT the current step');
@@ -2705,12 +2708,14 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
   tester.assertEq(sandbox.tdTrailLaunched, true,
     'LOG MY TRIP sets the trail-launched session flag');
 
-  // Re-hydrate after the tap: trail marked done (✓ confirmed), journal active.
+  // Re-hydrate after the tap: the On Trail step marked done (✓ confirmed),
+  // journal active. The Trail & Depart (start) chip stays Departed ✓.
   sandbox.window.atHydrateStepper(stepperCanvas);
-  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'On Trail \u2713',
-    'after LOG MY TRIP the Trail & Depart chip state reads On Trail ✓ (confirmed, got "' + stateWrites['[data-bind="rm-step-state-start"]'] + '")');
-  tester.assert(steps.start.className.indexOf('done') !== -1 && steps.start.className.indexOf('rm-confirmed') !== -1,
-    'after LOG MY TRIP the Trail chip carries the done (confirmed) class');
+  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'Departed \u2713'
+    && stateWrites['[data-bind="rm-step-state-ontrail"]'] === 'On Trail \u2713',
+    'after LOG MY TRIP: Trail & Depart reads Departed ✓ and the On Trail step reads On Trail ✓ (confirmed)');
+  tester.assert(steps.ontrail.className.indexOf('done') !== -1 && steps.ontrail.className.indexOf('rm-confirmed') !== -1,
+    'after LOG MY TRIP the On Trail chip carries the done (confirmed) class');
   tester.assert(stateWrites['[data-bind="rm-step-state-trail"]'] === '4 Entries \u2713' && steps.trail.className.indexOf('active') !== -1,
     'after LOG MY TRIP the Journal chip becomes the current (active) step with the logged state');
 
@@ -2787,9 +2792,107 @@ tester.group('Group 24-C — journal plugin disabled hides the Journal (trail) s
     'journal plugin on: Journal step state still hydrated');
 });
 
+// ─── Group 24-D4: stepper back-navigation lock + locked-step modals ──
+// User request: once the trip is past a prep step (Conditions / Gear
+// Pack), tapping the passed chip must NOT navigate back to that step's
+// layout — it opens the step's full widget in a modal instead (briefing
+// modal for Conditions, gear pack edit modal for Gear Pack). The Start
+// chip stays navigable; forward jumps stay allowed.
+tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  // Pre-deploy, weather confirmed, gear NOT packed → current step = gear.
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  tester.assertEq(sandbox.window.atIsStepBackLocked('weather'), true,
+    'on the gear step, Conditions is back-locked (cannot navigate back to step 1)');
+  tester.assertEq(sandbox.window.atIsStepBackLocked('gear'), false,
+    'on the gear step, Gear Pack is NOT back-locked (it is the current step)');
+  tester.assertEq(sandbox.window.atIsStepBackLocked('start'), false,
+    'start is never back-locked');
+
+  // Weather confirmed + gear packed → current = start → both prep steps locked.
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' };
+  tester.assertEq(sandbox.window.atIsStepBackLocked('weather'), true,
+    'on the start step, Conditions is back-locked');
+  tester.assertEq(sandbox.window.atIsStepBackLocked('gear'), true,
+    'on the start step, Gear Pack is back-locked');
+
+  // Live trip (journal on → current = ontrail): prep steps stay locked, start stays free.
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sandbox.tdTrailLaunched = false;
+  tester.assertEq(sandbox.window.atIsStepBackLocked('weather'), true,
+    'live trip: Conditions is back-locked');
+  tester.assertEq(sandbox.window.atIsStepBackLocked('gear'), true,
+    'live trip: Gear Pack is back-locked');
+  tester.assertEq(sandbox.window.atIsStepBackLocked('start'), false,
+    'live trip: start is NOT back-locked (never lock the launch step)');
+
+  // Locked weather → full Briefing panel modal, read-only (no confirm CTA),
+  // fullscreen + localMount so it paints above the AT canvas.
+  const modals = [];
+  sandbox.window.globalShowSharedModal = function (opts) { modals.push(opts); };
+  sandbox.window.BriefingPanel = {
+    getContent: function (opts) {
+      return '<div>briefing' + (opts && opts.noConfirm ? '-readonly' : '') + '</div>';
+    },
+  };
+  tester.assertEq(sandbox.window.atOpenLockedStepModal('weather'), true,
+    'locked weather opens a modal (returns true)');
+  tester.assertEq(modals.length, 1, 'one shared modal opened for the weather step');
+  tester.assert(modals[0].id === 'at-locked-step-briefing' && modals[0].localMount === true && modals[0].fullscreen === true,
+    'briefing modal is fullscreen + localMount (paints above the AT canvas)');
+  tester.assert(/briefing-readonly/.test(modals[0].bodyHtml) && modals[0].bodyHtml.indexOf('confirm') === -1,
+    'briefing modal body is read-only (no confirm CTA)');
+
+  // Locked gear → the gear pack edit modal (same surface as Edit Pack).
+  let gearOpened = 0;
+  sandbox.window.gearPackOpenEditModal = function () { gearOpened++; return true; };
+  tester.assertEq(sandbox.window.atOpenLockedStepModal('gear'), true,
+    'locked gear opens the gear pack modal (returns true)');
+  tester.assertEq(gearOpened, 1, 'gearPackOpenEditModal invoked exactly once');
+
+  // Non-prep steps have no modal surface → fall through to navigation.
+  tester.assertEq(sandbox.window.atOpenLockedStepModal('start'), false,
+    'non-locked steps have no modal surface (returns false)');
+
+  // Sidebar parity (user request): clicking the Conditions (briefing)
+  // sidebar button when that step is DONE or SKIPPED opens the full-panel
+  // modal instead of routing back; the Gear Pack (gear-checklist) button
+  // does the same once the trip is past the gear step. The current step's
+  // own button keeps routing normally.
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  modals.length = 0;
+  gearOpened = 0;
+  tester.assertEq(sandbox.atRoutePanelToSideInspector('briefing'), true,
+    'sidebar Conditions click on a done step → handled by the modal (returns true)');
+  tester.assertEq(modals.length, 1, 'sidebar Conditions click opens the briefing modal');
+  tester.assertEq(sandbox.atRoutePanelToSideInspector('gear-checklist'), false,
+    'sidebar Gear click while gear is the current step → normal routing (no modal)');
+  tester.assertEq(gearOpened, 0, 'no gear modal for the current step');
+
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sandbox.tdTrailLaunched = false;
+  // The previous non-locked sidebar call set a session override ('gear');
+  // clear it so the state machine (ontrail on a live trip) resolves the
+  // current step — same as a fresh live trip without a tapped-step layout.
+  sandbox.tdStepFocusOverride = null;
+  modals.length = 0;
+  gearOpened = 0;
+  tester.assertEq(sandbox.atRoutePanelToSideInspector('gear-checklist'), true,
+    'sidebar Gear click on a live trip → handled by the gear pack modal (returns true)');
+  tester.assertEq(gearOpened, 1, 'gear pack modal opened from the sidebar');
+
+  // Source pin: the stepper click handler routes back-locked steps to the
+  // modal INSTEAD of the layout override + panel navigation.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/if \(atIsStepBackLocked\(step\)\) \{[\s\S]*?atOpenLockedStepModal\(step\)/.test(src),
+    'stepper click routes back-locked steps to the modal instead of navigating');
+});
+
 // ─── Group 24-D5: Row-4 footer hint (mockup v2 .hf-hint) ───────────────
 // User request: the hero footer carries a one-line step-guidance hint
-// under the stepper ("Step 1 of 5: Review alpine conditions…") mirroring
+// under the stepper ("Step 1 of 6: Review alpine conditions…") mirroring
 // the mockup's .hero-footer / .hf-hint. atHydrateDeployBtn drives it from
 // the SAME state machine as the CTA so the hint never drifts from the
 // button; unconfirmed weather advisories swap the icon to 🚩 + alert copy.
@@ -2860,7 +2963,7 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
 
   // Step 1: pre-deploy, weather unconfirmed, no warnings.
   let h = runHint('pre-deploy');
-  tester.assert(/Step 1 of 5/.test(h.hint || ''), 'unconfirmed weather → Step 1 of 5 hint (got "' + h.hint + '")');
+  tester.assert(/Step 1 of 6/.test(h.hint || ''), 'unconfirmed weather → Step 1 of 6 hint (got "' + h.hint + '")');
   tester.assert(h.ico === '👉', 'neutral icon for the plain step-1 hint');
   tester.assert(h.warnBtn._hidden === true, 'no warnings → Review Warnings button hidden');
 
@@ -2876,21 +2979,21 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
 
   // Step 2: weather confirmed, gear not.
   h = runHint('pre-deploy', { confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(/Step 2 of 5/.test(h.hint || ''), 'gear unconfirmed → Step 2 of 5 hint (got "' + h.hint + '")');
+  tester.assert(/Step 2 of 6/.test(h.hint || ''), 'gear unconfirmed → Step 2 of 6 hint (got "' + h.hint + '")');
   tester.assert(h.warnBtn._hidden === true, 'weather confirmed → Review Warnings button hidden');
 
   // Step 3: both confirmed, not started.
   h = runHint('pre-deploy', { confirmState: { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' } });
-  tester.assert(/Step 3 of 5/.test(h.hint || ''), 'ready to depart → Step 3 of 5 hint (got "' + h.hint + '")');
+  tester.assert(/Step 3 of 6/.test(h.hint || ''), 'ready to depart → Step 3 of 6 hint (got "' + h.hint + '")');
 
   // Step 4: live trip, before LOG MY TRIP.
   h = runHint('active', { confirmState: { weatherConfirmed: true, packedComplete: true, tripState: 'active' } });
-  tester.assert(/Step 4 of 5/.test(h.hint || ''), 'live trip → Step 4 of 5 hint (got "' + h.hint + '")');
+  tester.assert(/Step 4 of 6/.test(h.hint || ''), 'live trip → Step 4 of 6 hint (got "' + h.hint + '")');
 
   // Step 5: trail logged (LOG MY TRIP), not finished.
   sandbox.tdTrailLaunched = true;
   h = runHint('active', { confirmState: { weatherConfirmed: true, packedComplete: true, tripState: 'active' } });
-  tester.assert(/Step 5 of 5/.test(h.hint || ''), 'trail logged → Step 5 of 5 hint (got "' + h.hint + '")');
+  tester.assert(/Step 5 of 6/.test(h.hint || ''), 'trail logged → Step 5 of 6 hint (got "' + h.hint + '")');
   sandbox.tdTrailLaunched = false;
 
   // Completed: celebration line + 🏆 icon. No draft key so the completed
@@ -2971,11 +3074,11 @@ tester.group('Group 24-D8 — Review Warnings button severity color (red HIGH / 
     'warn-amber CSS variant exists (yellow pill) in ActiveTripView.html');
 });
 
-tester.group('Group 24-D7 — journal plugin off: 4-step roadmap (no LOG MY TRIP, renumbered pills)', function () {
-  // User request: with the Journal plugin disabled the trip has FOUR steps
-  // — hints say "Step N of 4", the live state finishes directly (never
-  // "Log my trip in journal"), and the stepper pills renumber (summary
-  // becomes "4. Summary", no gap).
+tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core, no LOG MY TRIP, renumbered pills)', function () {
+  // User request: with the Journal plugin disabled the trip has FIVE steps
+  // (On Trail is a core step after Start Trip) — hints say "Step N of 5",
+  // the live state finishes directly (never "Log my trip in journal"),
+  // and the stepper pills renumber (summary becomes "5. Summary", no gap).
   const win = makeDefaultSandboxWindow();
   win.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
   const sandbox = runOrchestratorInSandbox(win);
@@ -3024,8 +3127,8 @@ tester.group('Group 24-D7 — journal plugin off: 4-step roadmap (no LOG MY TRIP
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(ctaDisplays.finish === '' && ctaDisplays.log === 'none',
     'journal off + live: FINISH TRIP CTA shows directly, LOG MY TRIP never appears');
-  tester.assert(/Step 4 of 4/.test(ctaDisplays.hint || ''),
-    'journal off + live: hint reads Step 4 of 4 (got "' + ctaDisplays.hint + '")');
+  tester.assert(/Step 5 of 5/.test(ctaDisplays.hint || ''),
+    'journal off + live: hint reads Step 5 of 5 — On Trail is the final core step (got "' + ctaDisplays.hint + '")');
 
   // ── Stepper pills: renumber without the journal chip ──
   const labels = {};
@@ -3040,7 +3143,7 @@ tester.group('Group 24-D7 — journal plugin off: 4-step roadmap (no LOG MY TRIP
       },
     };
   }
-  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), trail: makeStep('trail'), summary: makeStep('summary') };
+  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), ontrail: makeStep('ontrail'), trail: makeStep('trail'), summary: makeStep('summary') };
   const writes = {};
   const stepCanvas = {
     querySelector: function (sel) {
@@ -3056,7 +3159,8 @@ tester.group('Group 24-D7 — journal plugin off: 4-step roadmap (no LOG MY TRIP
   tester.assertEq(labels.weather, '1. Conditions', 'journal off: weather pill numbered 1. Conditions (got "' + labels.weather + '")');
   tester.assertEq(labels.gear, '2. Gear Pack', 'journal off: gear pill numbered 2. Gear Pack (got "' + labels.gear + '")');
   tester.assertEq(labels.start, '3. Start Trip', 'journal off: start pill numbered 3. Start Trip (got "' + labels.start + '")');
-  tester.assertEq(labels.summary, '4. Summary', 'journal off: summary pill numbered 4. Summary, no gap (got "' + labels.summary + '")');
+  tester.assertEq(labels.ontrail, '4. On Trail', 'journal off: On Trail pill numbered 4. On Trail, no gap (got "' + labels.ontrail + '")');
+  tester.assertEq(labels.summary, '5. Summary', 'journal off: summary pill numbered 5. Summary, no gap (got "' + labels.summary + '")');
   tester.assert(labels.trail === undefined, 'journal off: hidden journal pill receives no label');
 });
 
@@ -3114,8 +3218,8 @@ tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gea
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(ctaDisplays.gear === 'none',
     'gear off + weather confirmed: confirm-gear CTA NEVER appears (got "' + ctaDisplays.gear + '")');
-  tester.assert(/Step 2 of 4/.test(ctaDisplays.hint || ''),
-    'gear off + journal on: weather confirmed → hint reads Step 2 of 4 (start, gear skipped; got "' + ctaDisplays.hint + '")');
+  tester.assert(/Step 2 of 5/.test(ctaDisplays.hint || ''),
+    'gear off + journal on: weather confirmed → hint reads Step 2 of 5 (start, gear skipped; got "' + ctaDisplays.hint + '")');
   tester.assert(ctaDisplays.hint.indexOf('packed') === -1,
     'gear off: hint never asks to confirm the pack checklist');
 
@@ -3133,7 +3237,7 @@ tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gea
       },
     };
   }
-  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), trail: makeStep('trail'), summary: makeStep('summary') };
+  const steps = { weather: makeStep('weather'), gear: makeStep('gear'), start: makeStep('start'), ontrail: makeStep('ontrail'), trail: makeStep('trail'), summary: makeStep('summary') };
   // Track display:none on the gear step (the mock's style is a plain {}
   // — the code writes style.display directly).
   steps.gear.style = { set display(v) { displays.gear = v; }, get display() { return displays.gear; } };
@@ -3152,8 +3256,9 @@ tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gea
   tester.assert(displays.gear === 'none', 'gear off: gear chip is display:none (hidden from roadmap)');
   tester.assertEq(labels.weather, '1. Conditions', 'gear off: weather pill numbered 1. Conditions (got "' + labels.weather + '")');
   tester.assertEq(labels.start, '2. Start Trip', 'gear off: start pill numbered 2. Start Trip, no gap (got "' + labels.start + '")');
-  tester.assertEq(labels.trail, '3. Journal', 'gear off + journal on: journal pill numbered 3. Journal (got "' + labels.trail + '")');
-  tester.assertEq(labels.summary, '4. Summary', 'gear off: summary pill numbered 4. Summary (got "' + labels.summary + '")');
+  tester.assertEq(labels.ontrail, '3. On Trail', 'gear off: On Trail pill numbered 3. On Trail, no gap (got "' + labels.ontrail + '")');
+  tester.assertEq(labels.trail, '4. Journal', 'gear off + journal on: journal pill numbered 4. Journal (got "' + labels.trail + '")');
+  tester.assertEq(labels.summary, '5. Summary', 'gear off: summary pill numbered 5. Summary (got "' + labels.summary + '")');
   tester.assert(labels.gear === undefined, 'gear off: hidden gear pill receives no label');
 
   // ── Deploy warning reasons never list gear when the plugin is off ──
@@ -3274,10 +3379,12 @@ tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (w
 // ─── Group 24-D10: live hints + start step stay dynamic with plugins off ──
 // User request: the roadmap is DYNAMIC — the live-state step hints and the
 // start (depart) chip must track the visible step count, not hardcode the
-// all-plugins-on numbering. Gear off → on-trail is "Step 3 of 4" (weather
-// → start → journal → summary), never the fixed 4-of-5; the start chip
-// becomes active/ready as soon as weather is confirmed (no gear step to
-// wait on), and the depart warning never lists gear.
+// all-plugins-on numbering. On Trail is a CORE step after Start Trip, so
+// gear off → on-trail is "Step 3 of 5" (weather → start → on trail →
+// journal → summary), never the fixed 4-of-6; both plugins off → "Step 4
+// of 4". The start chip becomes active/ready as soon as weather is
+// confirmed (no gear step to wait on), and the depart warning never lists
+// gear.
 tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal off', function () {
   function makeSandbox(offIds) {
     const win = makeDefaultSandboxWindow();
@@ -3328,25 +3435,25 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
     return ctaDisplays.hint || '';
   }
 
-  // Live + journal ON + gear OFF → on-trail is step 3 of 4 (weather →
-  // start → journal → summary); trail-logged is step 4 of 4.
+  // Live + journal ON + gear OFF → on-trail is step 3 of 5 (weather →
+  // start → on trail → journal → summary); trail-logged is step 4 of 5.
   const gOffJOn = makeSandbox(['gearManager']);
-  tester.assert(/Step 3 of 4/.test(runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
-    'gear off + journal on + live: hint reads Step 3 of 4 (got "' + runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
-  tester.assert(/Step 4 of 4/.test(runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true)),
-    'gear off + journal on + trail logged: hint reads Step 4 of 4 (got "' + runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true) + '")');
+  tester.assert(/Step 3 of 5/.test(runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
+    'gear off + journal on + live: hint reads Step 3 of 5 (got "' + runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
+  tester.assert(/Step 4 of 5/.test(runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true)),
+    'gear off + journal on + trail logged: hint reads Step 4 of 5 (got "' + runHint(gOffJOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true) + '")');
 
-  // Live + journal OFF + gear OFF → only 3 steps; live = the final step.
+  // Live + journal OFF + gear OFF → only 4 steps (On Trail core); live = the final step.
   const bothOff = makeSandbox(['gearManager', 'journal']);
-  tester.assert(/Step 3 of 3/.test(runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
-    'gear + journal off + live: hint reads Step 3 of 3 (got "' + runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
+  tester.assert(/Step 4 of 4/.test(runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
+    'gear + journal off + live: hint reads Step 4 of 4 (got "' + runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
 
-  // All plugins on → the pinned 4-of-5 / 5-of-5 copy is unchanged.
+  // All plugins on → the pinned 4-of-6 / 5-of-6 copy (On Trail is core).
   const allOn = makeSandbox([]);
-  tester.assert(/Step 4 of 5/.test(runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
-    'all on + live: hint still reads Step 4 of 5 (got "' + runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
-  tester.assert(/Step 5 of 5/.test(runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true)),
-    'all on + trail logged: hint still reads Step 5 of 5 (got "' + runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true) + '")');
+  tester.assert(/Step 4 of 6/.test(runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' })),
+    'all on + live: hint still reads Step 4 of 6 (got "' + runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }) + '")');
+  tester.assert(/Step 5 of 6/.test(runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true)),
+    'all on + trail logged: hint still reads Step 5 of 6 (got "' + runHint(allOn, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true) + '")');
 
   // ── Stepper: gear off + weather confirmed → START chip is active + ready ──
   function runStepper(sandbox, confirmState) {
@@ -3597,7 +3704,7 @@ tester.group('Group 24-D4 — completed trip: summary done-green, start not lock
       querySelector: function () { return null; },
     };
   };
-  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
+  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), ontrail: makeStep(), trail: makeStep(), summary: makeStep() };
   sandbox.window.atHydrateStepper({
     querySelector: function (sel) {
       if (sel === '.ha-step.active') return null;
@@ -3614,10 +3721,14 @@ tester.group('Group 24-D4 — completed trip: summary done-green, start not lock
     && steps.summary.className.indexOf('done') !== -1
     && steps.summary.className.indexOf('active') === -1,
     'completed summary chip: Completed ✓ state with the GREEN done class (no amber active)');
-  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'On Trail \u2713'
+  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'Departed \u2713'
     && steps.start.className.indexOf('done') !== -1
     && steps.start.className.indexOf('locked') === -1,
-    'completed start chip: On Trail ✓ done — the Trail & Depart step is NEVER locked');
+    'completed start chip: Departed ✓ done — the Trail & Depart step is NEVER locked');
+  tester.assert(stateWrites['[data-bind="rm-step-state-ontrail"]'] === 'On Trail \u2713'
+    && steps.ontrail.className.indexOf('done') !== -1
+    && steps.ontrail.className.indexOf('locked') === -1,
+    'completed On Trail chip: On Trail ✓ done — the live phase is never locked either');
   // User request: the Summary rail tab is marked DONE when the summary step
   // is done — the stepper's rail sync push carries summary:'done' (the shell
   // maps it to rail-done on the tab).
@@ -3741,7 +3852,7 @@ tester.group('Group 24-D5 — skipped weather/gear steps read orange with a Skip
       querySelector: function () { return null; },
     };
   };
-  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), trail: makeStep(), summary: makeStep() };
+  const steps = { weather: makeStep(), gear: makeStep(), start: makeStep(), ontrail: makeStep(), trail: makeStep(), summary: makeStep() };
   sandbox.window.atHydrateStepper({
     querySelector: function (sel) {
       if (sel === '.ha-step.active') return null;
@@ -3761,9 +3872,10 @@ tester.group('Group 24-D5 — skipped weather/gear steps read orange with a Skip
   tester.assert(stateWrites['[data-bind="rm-step-state-gear"]'] === 'Skipped'
     && steps.gear.className.indexOf('skipped') !== -1,
     'skipped gear step: Skipped state with the orange skipped class');
-  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'On Trail \u2713'
-    && steps.start.className.indexOf('active') !== -1,
-    'trail step stays the current active step (On Trail ✓)');
+  tester.assert(stateWrites['[data-bind="rm-step-state-start"]'] === 'Departed \u2713'
+    && stateWrites['[data-bind="rm-step-state-ontrail"]'] === 'On Trail'
+    && steps.ontrail.className.indexOf('active') !== -1,
+    'On Trail step stays the current active step (skipped trip is still live)');
   // CSS contract: the orange skipped treatment exists.
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.ha-step\.skipped \{[^}]*#f59e0b/.test(cssSrc),
@@ -3808,6 +3920,7 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
     weather: makeStepMock(),
     gear:    makeStepMock(),
     start:   makeStepMock(),
+    ontrail: makeStepMock(),
     trail:   makeStepMock(),
     summary: makeStepMock(),
   };
@@ -3836,7 +3949,8 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
   tester.assert(steps.weather._attrs['title'] === 'Weather briefing (click to view)'
     && steps.weather._attrs['aria-label'] === 'Weather briefing (click to view)'
     && steps.gear._attrs['title'] === 'Gear list (click to view)'
-    && steps.start._attrs['title'] === 'Trail & Depart (click to view live navigation & launch)',
+    && steps.start._attrs['title'] === 'Start Trip (click to launch live tracking & depart on trail)'
+    && steps.ontrail._attrs['title'] === 'On Trail — live navigation, waypoints & field tracking (click to view)',
     'steps carry the affordance title + aria-label (Rec 3)');
   // animationend (ha-step-attention) removes the class.
   activeStep._fireEnd('ha-step-attention');
@@ -3947,7 +4061,7 @@ tester.group('Group 24-Cb — trail-step warning chip tooltip explains what is m
   tester.assert(w3._chipTitle.indexOf('Before starting:') === -1
     && w3._chipTitle.indexOf('⚠️') === -1,
     'trail CHIP falls back to the afford title (no stale warning tooltip)');
-  tester.assertEq(w3._chipLabel, 'Trail & Depart (click to view live navigation & launch)',
+  tester.assertEq(w3._chipLabel, 'Start Trip (click to launch live tracking & depart on trail)',
     'trail CHIP aria-label restores to the afford text once the warning clears');
 });
 
@@ -3988,6 +4102,7 @@ tester.group('Group 24-D — stepper hydrate syncs the deployed rail + mirrors h
     weather: makeStepMock(),
     gear:    makeStepMock(),
     start:   makeStepMock(),
+    ontrail: makeStepMock(),
     trail:   makeStepMock(),
     summary: makeStepMock(),
   };
@@ -4137,7 +4252,7 @@ tester.group('Group 24-E2 — resumed active trip highlights trail step + Active
       querySelector: function () { return null; },
     };
   };
-  const steps = { weather: makeStepMock(), gear: makeStepMock(), start: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
+  const steps = { weather: makeStepMock(), gear: makeStepMock(), start: makeStepMock(), ontrail: makeStepMock(), trail: makeStepMock(), summary: makeStepMock() };
   const canvas = {
     querySelector: function (sel) {
       if (sel === '.ha-step.active') return null;
@@ -4158,10 +4273,13 @@ tester.group('Group 24-E2 — resumed active trip highlights trail step + Active
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atHydrateStepper(canvas);
 
-  // Only the start chip (Trail & Depart, labeled "Trail") is the current
-  // step. The Journal chip is unlocked for logging but NOT highlighted.
-  tester.assert(steps.start.className.indexOf('active') !== -1,
-    'resumed active trip: Trail & Depart chip is the active/current step');
+  // Only the On Trail chip is the current step — the Trail & Depart (start)
+  // chip is done (Departed ✓) and the Journal chip is unlocked for logging
+  // but NOT highlighted.
+  tester.assert(steps.start.className.indexOf('done') !== -1,
+    'resumed active trip: Trail & Depart chip is done (Departed ✓)');
+  tester.assert(steps.ontrail.className.indexOf('active') !== -1,
+    'resumed active trip: On Trail chip is the active/current step');
   tester.assert(steps.trail.className.indexOf('active') === -1
     && steps.trail.className.indexOf('done') === -1,
     'resumed active trip: Journal chip is unlocked but NOT the current step');
@@ -4969,6 +5087,11 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'start tap still opens the activetrip panel regardless of confirm state');
   sandbox.window.localStorage.removeItem('td_active_trip_confirm_state');
   sandbox.window.atClearActiveTripState();
+  // Fresh trip → clear the stale session override from the earlier start
+  // tap so the canonical step machine (weather, unconfirmed) is current
+  // and the weather chip is navigable again (back-lock only applies to
+  // passed steps).
+  sandbox.tdStepFocusOverride = null;
 
   // Confirm-state advance clears the session override: after a weather
   // click (override='weather'), globalConfirmWeather resets it so the
@@ -6691,10 +6814,10 @@ tester.group('Group 39 — tdTrailLaunched persists: reload resumes on the Journ
   tester.assert(r1.shown.indexOf('activetrip') === -1,
     'reload of a logged live trip does NOT open the activetrip panel');
 
-  // Control: live trip WITHOUT the flag → Trail step + activetrip panel.
+  // Control: live trip WITHOUT the flag → On Trail step + activetrip panel.
   const r2 = makeReloadSandbox(false);
-  tester.assertEq(r2.sb.window.atResolveActiveStep(), 'start',
-    'reload without the flag still resolves the Trail step');
+  tester.assertEq(r2.sb.window.atResolveActiveStep(), 'ontrail',
+    'reload without the flag resolves the On Trail step');
   tester.assert(r2.shown.indexOf('activetrip') !== -1 && r2.shown.indexOf('journal') === -1,
     'reload without the flag opens the activetrip panel (got ' + JSON.stringify(r2.shown) + ')');
 
@@ -7066,7 +7189,7 @@ tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   }
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
-  const hydSlot = mkSlot('slot-hydration-at', 'Hydration');
+  const hydSlot = mkSlot('slot-hydration-at', 'HydrationTracker');
   focusGrid.appendChild(hydSlot);
 
   const sandboxWindow = makeDefaultSandboxWindow();

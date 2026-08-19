@@ -338,41 +338,62 @@ function generateSocialShareHtml(draft, lastApiResult) {
   if (duration) tags.push(duration);
   if (distance > 0) tags.push(Math.round(distance) + ' km');
   if (bpwG > 0) tags.push(bpwG <= 4500 ? 'UL Dialed' : (bpwG / 1000).toFixed(2) + ' kg');
+  // Reskin (polishing pass): tag chips now carry the app's cyan accent
+  // (inline-styled — the fragment renders inside a sandboxed iframe, so
+  // no external stylesheet is available; the old `sc-tag` class had no
+  // CSS anywhere and rendered as unstyled text).
   var tagsHtml = tags.map(function (t) {
-    return '<span class="sc-tag">' + _escHtml(t) + '</span>';
+    return '<span style="background:rgba(6,182,212,0.12);color:#67e8f9;padding:5px 11px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(6,182,212,0.28);">' + _escHtml(t) + '</span>';
   }).join('');
 
   var escTitle = _escHtml(title);
   var escLocation = _escHtml(location);
 
-  return '<div style="box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;border-radius:20px;overflow:hidden;background:#0b1220;border:1px solid rgba(255,255,255,0.09);box-shadow:0 24px 60px rgba(0,0,0,0.55);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:left;">' +
-    '<div style="height:190px;background:linear-gradient(135deg,#0ea5e9 0%,#3b82f6 55%,#1e40af 100%);position:relative;display:flex;align-items:flex-end;padding:18px 24px;">' +
+  // Reskin (polishing pass): mirrors the deployed app language — navy glass
+  // surface, cyan→blue→purple tri-color top bar (the Active Trip card
+  // accent), Outfit display type over the hero photo (fallback: tri-color
+  // gradient), glass stat chips with cyan labels, and a brand footer
+  // instead of the old #ULAdventurePlanner hashtag. All styles are inline
+  // because the fragment renders inside a sandboxed iframe.
+  var photoStyle = '';
+  if (draft.photoUrl) {
+    photoStyle = 'background-image:linear-gradient(rgba(10,16,30,0.25),rgba(10,16,30,0.72)),url(\'' + _escHtml(draft.photoUrl) + '\');background-size:cover;background-position:center;';
+  } else {
+    photoStyle = 'background:linear-gradient(135deg,#0e7490 0%,#1d4ed8 55%,#6d28d9 100%);';
+  }
+
+  return '<div style="box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;border-radius:20px;overflow:hidden;background:#0b1220;border:1px solid rgba(255,255,255,0.10);box-shadow:0 24px 60px rgba(0,0,0,0.55);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:left;">' +
+    '<div style="height:4px;background:linear-gradient(90deg,#06b6d4 0%,#3b82f6 55%,#8b5cf6 100%);"></div>' +
+    '<div style="height:190px;' + photoStyle + 'position:relative;display:flex;align-items:flex-end;padding:18px 24px;box-sizing:border-box;">' +
       '<div style="position:absolute;top:16px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;">' +
-        '<span style="font-family:Outfit,Inter,sans-serif;font-weight:800;letter-spacing:0.08em;font-size:11px;color:rgba(255,255,255,0.9);">TRIP DIALED</span>' +
-        '<span style="background:rgba(0,0,0,0.32);backdrop-filter:blur(6px);padding:4px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.22);color:' + scoreColor + ';">&#128737;&#65039; ' + score + '/100</span>' +
+        '<span style="font-family:Outfit,Inter,sans-serif;font-weight:800;letter-spacing:0.14em;font-size:11px;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.45);">TRIP DIALED</span>' +
+        '<span style="background:rgba(8,12,24,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.20);color:' + scoreColor + ';box-shadow:0 4px 14px rgba(0,0,0,0.35);">&#128737;&#65039; ' + score + '/100</span>' +
       '</div>' +
       '<div style="width:100%;">' +
-        '<div style="font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:22px;line-height:1.2;color:#ffffff;text-transform:uppercase;letter-spacing:0.5px;">' + escTitle + '</div>' +
-        '<div style="margin-top:6px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.82);">' + (escLocation ? '&#128205; ' + escLocation + ' &nbsp;&middot;&nbsp; ' : '') + _escHtml(date) + '</div>' +
+        '<div style="font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:23px;line-height:1.18;color:#ffffff;text-transform:uppercase;letter-spacing:0.6px;text-shadow:0 2px 10px rgba(0,0,0,0.5);">' + escTitle + '</div>' +
+        '<div style="margin-top:7px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.88);text-shadow:0 1px 6px rgba(0,0,0,0.45);">' + (escLocation ? '&#128205; ' + escLocation + ' &nbsp;&middot;&nbsp; ' : '') + _escHtml(date) + '</div>' +
       '</div>' +
     '</div>' +
     '<div style="padding:22px 24px;">' +
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px;">' +
-        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
-          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Distance</span>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;">' +
+        '<div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 8px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.14em;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;">Distance</span>' +
           '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#128207; ' + (distance > 0 ? _escHtml(Math.round(distance)) + 'km' : '--') + '</span>' +
         '</div>' +
-        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
-          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Pack Weight</span>' +
+        '<div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 8px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.14em;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;">Pack Weight</span>' +
           '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#9878;&#65039; ' + (bpwG > 0 ? weight + 'kg' : '--') + '</span>' +
         '</div>' +
-        '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px;text-align:center;">' +
-          '<span style="display:block;font-size:9px;letter-spacing:0.12em;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px;">Duration</span>' +
+        '<div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 8px;text-align:center;">' +
+          '<span style="display:block;font-size:9px;letter-spacing:0.14em;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;">Duration</span>' +
           '<span style="font-size:16px;font-weight:800;color:#f8fafc;">&#128197; ' + _escHtml(duration) + '</span>' +
         '</div>' +
       '</div>' +
       (tagsHtml ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + tagsHtml + '</div>' : '') +
-      '<div style="margin-top:18px;text-align:center;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(148,163,184,0.55);">#ULAdventurePlanner</div>' +
+      '<div style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center;gap:12px;">' +
+        '<span style="font-size:9px;letter-spacing:0.24em;text-transform:uppercase;color:rgba(148,163,184,0.75);font-weight:800;">TRIP DIALED</span>' +
+        '<span style="font-size:9px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(148,163,184,0.5);font-weight:700;">UL ADVENTURE PLANNER</span>' +
+      '</div>' +
     '</div>' +
   '</div>';
 }

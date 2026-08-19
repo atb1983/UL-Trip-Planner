@@ -134,10 +134,32 @@
 /**
  * Build the modal markup string. Pure function — no DOM side-effects.
  * @param {Object} opts
- * @param {string} opts.id           — REQUIRED. Stable DOM id used by
+ * @param {string} opts.id            — REQUIRED. Stable DOM id used by
  *                                    close/save-state helpers. Validated
  *                                    by _smcSanitizeId (regex: HTML5
  *                                    id-safe tokens, 1–64 chars).
+ * @param {boolean} [opts.localMount] — mount-time opt: when the app runs
+ *                                    inside an iframe (GAS HtmlService
+ *                                    host, preview wrapper), the default
+ *                                    cross-realm contract mounts the
+ *                                    overlay in `window.parent.document`
+ *                                    so it stacks above the app frame.
+ *                                    Callers that must stay INSIDE the
+ *                                    app frame (e.g. overlays whose
+ *                                    parent host paints above the
+ *                                    shared-modal tier) pass
+ *                                    localMount:true to mount in the
+ *                                    LOCAL document instead. Ignored by
+ *                                    globalRenderSharedModal (pure fn);
+ *                                    consumed by globalShowSharedModal,
+ *                                    globalCloseSharedModal,
+ *                                    globalCloseTopmostModal + the ESC
+ *                                    handler so mount, close-by-id,
+ *                                    topmost-close and Escape all
+ *                                    resolve the local overlay.
+ *                                    Default false preserves the legacy
+ *                                    cross-realm behaviour for the ~47
+ *                                    existing callers.
  * @param {string} [opts.icon]      — emoji/icon glyph in the leading slot.
  * @param {string} [opts.title]     — modal title text.
  * @param {string} opts.bodyHtml    — REQUIRED. Inner body content (raw
@@ -341,7 +363,15 @@ function escapeAttr(s) {
 function globalShowSharedModal(opts) {
   if (!opts || !opts.id) throw new Error('globalShowSharedModal: opts.id required');
   const id = String(opts.id).replace(/[^a-z0-9_\-]/gi, '');
-  const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+  // localMount opt (see globalRenderSharedModal docblock): mount the
+  // overlay in the LOCAL document so it stacks inside the app frame
+  // instead of the default cross-realm parent target. When the app runs
+  // in a same-origin parent-hosted iframe, the legacy parent-mount would
+  // paint the overlay BEHIND the app frame (the host page stacks the app
+  // iframe above the shared-modal tier) — localMount avoids that by
+  // keeping the overlay in the same document as the caller.
+  const localMount = !!opts.localMount;
+  const topDoc = localMount ? document : ((window.parent && window.parent.document) ? window.parent.document : document);
   // Phase 108 PR-N: panel flag — same semantics as the render fn
   // (see globalRenderSharedModal docblock above). `panel:true`
   // adds the .panel class, gates FocusTrap + autofocus off (panels
@@ -510,14 +540,21 @@ function globalShowSharedModal(opts) {
     // standard close in that case. The "no close" guarantee is best-
     // effort across realms; a same-origin mount is the contract.
     try {
-      const _td = (window.parent && window.parent.document) ? window.parent.document : document;
-      const _topOverlay = _td.getElementById(topId);
+      // Resolve the top overlay local-first so a localMount modal (mounted
+      // in the app frame's own document) is found even when the app runs
+      // inside a parent-hosted iframe. Falls back to the parent document.
+      const _localDoc = document;
+      const _parentDoc = (window.parent && window.parent.document) ? window.parent.document : null;
+      const _topOverlay = _localDoc.getElementById(topId) || (_parentDoc ? _parentDoc.getElementById(topId) : null);
       if (_topOverlay && _topOverlay.getAttribute('data-no-close') === 'true') return;
     } catch (_) { /* non-fatal — fall through to close */ }
     try { globalCloseSharedModal(topId); } catch (e) { console.warn('[shared-modal] esc close failed', e); }
   };
   if (!window.__sharedModalEscBound) {
-    topDoc.addEventListener('keydown', _sharedModalEscHandler);
+    // localMount modals live in the LOCAL document — register the ESC
+    // handler there so Escape closes them (a keydown inside an iframe
+    // does not bubble to the parent document).
+    (localMount ? document : topDoc).addEventListener('keydown', _sharedModalEscHandler);
     window.__sharedModalEscBound = true;
   }
   // LIVE PRUNE: delegate to _smcLivePruneStack (mount-path helper).
@@ -672,16 +709,28 @@ function _smcRefreshStackAffordances(overlay, liveStack, topDoc) {
  * @param {string} id
  */
 function globalCloseSharedModal(id) {
-  const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+  // Resolve the overlay local-first so localMount modals (mounted in the
+  // app frame's own document) close correctly when the app runs inside a
+  // parent-hosted iframe; falls back to the cross-realm parent document
+  // for the default callers. _smcLivePruneStack checks both documents,
+  // so a local overlay's stack id survives the prune.
+  const localDoc = document;
+  const parentDoc = (window.parent && window.parent.document) ? window.parent.document : null;
+  const topDoc = parentDoc || localDoc;
   let overlay = null;
-  if (id) overlay = topDoc.getElementById(String(id).replace(/[^a-z0-9_\-]/gi, ''));
+  if (id) {
+    const safeId = String(id).replace(/[^a-z0-9_\-]/gi, '');
+    try { overlay = localDoc.getElementById(safeId); } catch (_) { overlay = null; }
+    if (!overlay && parentDoc) { try { overlay = parentDoc.getElementById(safeId); } catch (_) { overlay = null; } }
+  }
   // Fallback: if the id resolves to nothing, close any open shared modal —
   // mirrors globalCloseWebAppModal's behaviour of "any modal closes".
   if (!overlay) {
     const stack = window.__sharedModalStack || [];
     if (stack.length === 0) return;
     const topId = stack[stack.length - 1];
-    overlay = topDoc.getElementById(topId);
+    try { overlay = localDoc.getElementById(topId); } catch (_) { overlay = null; }
+    if (!overlay && parentDoc) { try { overlay = parentDoc.getElementById(topId); } catch (_) { overlay = null; } }
     if (!overlay) {
       // Stale id on the stack — drop it so the next close doesn't loop.
       stack.pop();

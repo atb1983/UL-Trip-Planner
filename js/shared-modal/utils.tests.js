@@ -157,6 +157,32 @@ test('_smcLivePruneStack tolerates cross-origin getElementById throws', () => {
   assert.deepEqual(stack, ['will-throw']);
 });
 
+test('_smcLivePruneStack keeps ids found in EITHER document (localMount support)', () => {
+  // A localMount modal lives in the app frame's own document while
+  // the prune's topDoc is the cross-realm parent. The id must survive
+  // the prune (checked against both docs) so stack-top close + ESC
+  // still resolve it. `document` is a free-variable reference in the
+  // module, so we stub globalThis.document for the duration of the test.
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    getElementById: (id) => (id === 'local-overlay' ? { id } : null)
+  };
+  try {
+    globalThis.window.__sharedModalStack = ['local-overlay'];
+    // topDoc (parent) does NOT contain the overlay — only the local doc does.
+    const fakeTopDoc = { getElementById: () => null };
+    const stack = utils._smcLivePruneStack(fakeTopDoc);
+    assert.deepEqual(stack, ['local-overlay'], 'local-mounted overlay id must survive a parent-only prune');
+    // And the reverse: a parent-mounted overlay survives a local-only prune.
+    globalThis.document = { getElementById: () => null };
+    globalThis.window.__sharedModalStack = ['parent-overlay'];
+    const stack2 = utils._smcLivePruneStack({ getElementById: (id) => (id === 'parent-overlay' ? { id } : null) });
+    assert.deepEqual(stack2, ['parent-overlay'], 'parent-mounted overlay id must survive a local-only prune');
+  } finally {
+    globalThis.document = prevDocument;
+  }
+});
+
 // ─── _smcWrapServerHtmlInIframe ────────────────────────────────────
 test('_smcWrapServerHtmlInIframe returns empty on falsy input', () => {
   assert.equal(utils._smcWrapServerHtmlInIframe(''), '');

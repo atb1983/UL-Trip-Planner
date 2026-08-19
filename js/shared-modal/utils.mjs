@@ -107,9 +107,17 @@ function _smcSanitizeId(raw) {
 function _smcLivePruneStack(topDoc) {
   let stack = window.__sharedModalStack;
   if (!Array.isArray(stack)) stack = [];
+  // Keep an id when the overlay lives in EITHER document: localMount
+  // modals mount in the app frame's own document, default modals in the
+  // cross-realm parent document. Pruning against a single doc would
+  // drop the other class of ids and silently break stack-top close /
+  // ESC resolution for whichever one wasn't checked.
+  const localDoc = (typeof document !== 'undefined') ? document : null;
   for (let i = stack.length - 1; i >= 0; i--) {
     try {
-      if (!topDoc.getElementById(stack[i])) stack.splice(i, 1);
+      const inTop = topDoc && topDoc.getElementById(stack[i]);
+      const inLocal = localDoc && localDoc !== topDoc && localDoc.getElementById(stack[i]);
+      if (!inTop && !inLocal) stack.splice(i, 1);
     } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
   }
   window.__sharedModalStack = stack;

@@ -284,6 +284,30 @@ test('globalRenderSharedModal with opts.panel:false + fullscreen:true still emit
   assert.equal(html.includes('panel'), false, 'no panel class without opts.panel');
 });
 
+test('globalShowSharedModal supports the localMount opt (mount + resolve in the local document)', () => {
+  // The social-card preview runs inside the parent-hosted app iframe;
+  // the default cross-realm parent-mount paints the overlay BEHIND the
+  // app frame. localMount:true must mount + resolve in the LOCAL
+  // document instead. Source-level pins (jsdom-free — mount behaviour
+  // is deferred to the Phase 52 jsdom suite):
+  //   1. globalShowSharedModal caches opts.localMount and branches its
+  //      topDoc derivation on it.
+  //   2. The ESC handler resolves the top overlay local-first, then the
+  //      parent document.
+  //   3. globalCloseSharedModal resolves by id local-first, then parent.
+  const source = readFileSync(new URL('./core.mjs', import.meta.url), 'utf8');
+  assert.match(source, /const localMount = !!opts\.localMount;\s*\n\s*const topDoc = localMount \? document :/
+    , 'globalShowSharedModal must branch topDoc on the cached localMount flag');
+  assert.match(source, /\(localMount \? document : topDoc\)\.addEventListener\('keydown', _sharedModalEscHandler\)/,
+    'ESC handler must bind to the LOCAL document for localMount modals');
+  assert.match(source, /const _topOverlay = _localDoc\.getElementById\(topId\) \|\| \(_parentDoc \? _parentDoc\.getElementById\(topId\) : null\);/,
+    'ESC handler must resolve the top overlay local-first, then parent');
+  assert.match(source, /try \{ overlay = localDoc\.getElementById\(safeId\); \} catch \(_\) \{ overlay = null; \}/,
+    'globalCloseSharedModal must resolve by id in the local document first');
+  // localMount must be documented as mount-time only (render ignores it).
+  assert.match(source, /@param \{boolean\} \[opts\.localMount\]/, 'opts.localMount must be documented in the render-fn opts list');
+});
+
 test('globalShowSharedModal caches the fullscreen flag next to the toggle handler (ReferenceError regression)', () => {
   // Regression guard for `ReferenceError: fullscreen is not defined`
   // (runtime crash on the fullscreen-toggle click). The delegated

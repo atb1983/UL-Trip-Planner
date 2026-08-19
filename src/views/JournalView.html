@@ -541,11 +541,16 @@
           const escapedHtml = String(html).replace(/[&<>"]/g, function (c) {
             return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
           });
+          // localMount: the app runs inside a parent-hosted iframe, and
+          // the shared-modal default parent-mount paints BEHIND the app
+          // frame (the host stacks the app above the modal tier). Mount
+          // in the LOCAL document so the preview overlays the Journal.
           globalShowSharedModal({
             id: 'social-card-preview',
             icon: '📲',
             title: 'SOCIAL CARD PREVIEW',
             fullscreen: true,
+            localMount: true,
             bodyHtml: '<iframe srcdoc="' + escapedHtml + '" allow="popups" style="border:0; width:100%; height:80vh; min-height:600px; background:transparent; border-radius:8px;"></iframe>'
           });
         } else {
