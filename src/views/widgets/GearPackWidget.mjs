@@ -3049,19 +3049,40 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
       // UX audit Rec 4: Confirm Gear Packed
       if (e.target.closest('[data-gp-confirm]')) {
-        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
-          try { window.globalFinishPacking(); } catch (_) {}
-        } else {
-          _persistConfirm({ packedComplete: true });
-          try {
-            if (window.globalShowToast) {
-              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
-            }
-          } catch (_) {}
+        // User request: with 0 items packed, ask for explicit confirmation
+        // before proceeding (mirrors the AT deploy row's gear CTA guard).
+        var _gearConfirmProceed = function () {
+          if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+            try { window.globalFinishPacking(); } catch (_) {}
+          } else {
+            _persistConfirm({ packedComplete: true });
+            try {
+              if (window.globalShowToast) {
+                window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+              }
+            } catch (_) {}
+          }
+          // Baseline the pack for the closet-drift toasts on the next return.
+          _capturePackSnapshot();
+          mountGearPackWidget(slotEl, props);
+        };
+        var _gpPacked = _getPackedState();
+        var _gpPackedCount = 0;
+        try {
+          for (var _pk in _gpPacked) {
+            if (_gpPacked.hasOwnProperty(_pk) && _gpPacked[_pk] === true) _gpPackedCount++;
+          }
+        } catch (_) {}
+        if (_gpPackedCount === 0 && typeof window.globalShowDeleteConfirmModal === 'function') {
+          window.globalShowDeleteConfirmModal({
+            title: 'Proceed with 0 items?',
+            message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
+            confirmLabel: 'Proceed with 0 items',
+            onConfirm: _gearConfirmProceed,
+          });
+          return;
         }
-        // Baseline the pack for the closet-drift toasts on the next return.
-        _capturePackSnapshot();
-        mountGearPackWidget(slotEl, props);
+        _gearConfirmProceed();
         return;
       }
 
@@ -3718,7 +3739,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // .at-card backdrop-filter is a containing block, so in-card absolute
       // can't escape): a true viewport modal above the app shell.
       '.gp-summary-overlay { position:absolute; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:16px; background:rgba(0,0,0,0.5); border-radius:inherit; } ' +
-      '.gp-summary-overlay--modal { position:fixed; inset:0; z-index:9999; border-radius:0; padding:24px; background:rgba(0,0,0,0.55); backdrop-filter:blur(3px); } ' +
+      '.gp-summary-overlay--modal { position:fixed; inset:0; z-index:9999; border-radius:0; padding:24px; background:rgba(0,0,0,0.55); backdrop-filter:blur(3px); align-items:center; } ' +
       '.gp-summary-overlay[hidden] { display:none; } ' +
       '.gp-summary-modal { width:min(460px,100%); margin:auto; background:#0f1629; border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:18px; box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:82%; overflow-y:auto; } ' +
       '.gp-sm-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } ' +
@@ -3891,7 +3912,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-summary-edit-btn:hover { background:rgba(255,255,255,0.15); } ' +
       '.gp-summary-badge { font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px; white-space:nowrap; } ' +
       '.gp-summary-card { padding:14px; display:flex; flex-direction:column; gap:10px; } ' +
-      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; } ' +
+      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px; } ' +
       '.gp-summary-head-brand { display:flex; align-items:center; gap:8px; } ' +
       '.gp-summary-brand-ico { font-size:18px; } ' +
       '.gp-summary-title { font-size:14px; font-weight:800; color:#f8fafc; margin:0; } ' +
@@ -4057,8 +4078,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
       '.gp-weight { width:48px; font-family:var(--font-display,Outfit,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
-      '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:0.55; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
-      '.gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } ' +
+      '.row-more, .gp-row-more, .gp-ra { width:26px; height:26px; border-radius:7px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.10); color:var(--text-tertiary,#64748b); font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s; padding:0; margin:0; flex-shrink:0; } ' +
+      // User request: on touch devices (mobile) show the more button always;
+      // on desktop (hover-capable) hide it until the row is hovered.
+      '@media (hover: hover) and (pointer: fine) { .row-more, .gp-row-more { opacity:0; } .gp-item:hover .row-more, .gp-item:hover .gp-row-more, .gp-item .row-more:focus-visible, .gp-item .gp-row-more:focus-visible { opacity:1; color:var(--text-secondary,#94a3b8); border-color:rgba(255,255,255,0.22); } } ' +
+      '@media (hover: none), (pointer: coarse) { .row-more, .gp-row-more { opacity:1; } } ' +
       '.gp-item .row-more:hover, .gp-item .gp-row-more:hover { background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.30); } ' +
       '.gp-item.popover-open .row-more, .gp-item.popover-open .gp-row-more { opacity:1; background:rgba(6,182,212,0.16); color:var(--accent,#06b6d4); border-color:rgba(6,182,212,0.4); } ' +
       '@media (max-width:520px) { .gp-item { gap:6px; padding:7px 8px; } .gp-worn-toggle { min-width:50px; width:auto; } .gp-weight { width:42px; } .row-more, .gp-row-more { width:24px; height:24px; } } ' +
@@ -4102,16 +4126,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // above the following cards) so the popover paints on top; the class
       // is removed as soon as every popover closes.
       '.gp-card.gp-pop-open, .widget.gp-pop-open, .at-card.gp-pop-open, .gp-em-main.gp-pop-open, .gp-em-body.gp-pop-open, .at-insp-gear-pack-body.gp-pop-open { overflow: visible !important; z-index: 60; } ' +
+      // User request: isolation:isolate on popover-open items prevents the
+      // parent's backdrop-filter from creating a compositing context that
+      // makes the popover look transparent.
+      '.gp-item.popover-open { isolation: isolate; position: relative; z-index: 100; } ' +
       // Position + open trigger for the pack's row popover. The dialog BODY
       // (dh-* / gp-badge / dla rules) is shared with the Gear Optimizer via
       // window.GearItemDetail.css() — appended at the end of this string — so
       // both surfaces render the identical dialog (user request).
-      // The item detail must be 100% OPAQUE (user request — "make the item
-      // detail fully opaque!"). Solid background + full opacity + NO
-      // backdrop-filter on the popover itself, with a solid (non-alpha)
-      // border so nothing reads through the edges. The open-state rule
-      // re-asserts the same at higher specificity, so no theme tint, later
-      // injected stylesheet, or ancestor compositing can ever fade it.
+      // The item detail must be 100% OPAQUE (user request). Solid background
+      // + full opacity + NO backdrop-filter on the popover itself.
       '.gp-detail-pop, .detail-hover, .gid-pop { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:260px; max-width:min(260px,calc(100vw - 24px)); background:#131d2f !important; opacity:1 !important; border:1px solid #2a3a5c; border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9); z-index:1000; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover, .gp-item.popover-open .gid-pop { display:block !important; background:#131d2f !important; opacity:1 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       '.gp-qa-actions-multi { display:flex; gap:4px; align-items:center; } ' +
@@ -4131,8 +4155,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-weight-overlay { position:absolute; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,0.5); border-radius:inherit; } ' +
       '.gp-weight-overlay[hidden] { display:none; } ' +
       '.gp-weight-popover { width:min(300px, 100%); margin:auto; background:#131d2f; border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
-      '.gwp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; } ' +
-      '.gwp-title { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); } ' +
+      '.gwp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:nowrap; } ' +
+      '.gwp-title { font-family:Outfit,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); white-space:nowrap; } ' +
       '.gwp-close { background:none; border:none; color:var(--text-tertiary,#64748b); font-size:15px; cursor:pointer; padding:2px 6px; border-radius:6px; flex-shrink:0; font-family:inherit; line-height:1; } ' +
       '.gwp-close:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); } ' +
       '.gwp-display { text-align:center; margin-bottom:10px; } ' +

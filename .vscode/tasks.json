@@ -2,37 +2,6 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start Dev Server (Mongo + Vite + nodemon)",
-      "type": "npm",
-      "script": "dev:up",
-      "problemMatcher": [],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared",
-        "showReuseMessage": false,
-        "clear": false
-      },
-      "runOptions": {
-        "runOn": "folderOpen"
-      }
-    },
-    {
-      "label": "Stop MongoDB (Docker)",
-      "type": "npm",
-      "script": "dev:mongo:stop",
-      "problemMatcher": [],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared",
-        "showReuseMessage": false,
-        "clear": false
-      }
-    },
-    {
       "label": "Audit i18n Dict Parse",
       "type": "shell",
       "command": "node scripts/audit-i18n-dict-parse.mjs",
@@ -72,21 +41,46 @@
       "command": "freebuff",
       "problemMatcher": [],
       "presentation": {
-          "reveal": "always",
-          "panel": "new",
-          "focus": true
+        "reveal": "always",
+        "panel": "new",
+        "focus": true
       }
-  },
-  {
+    },
+    {
       "label": "Run OpenCode",
       "type": "shell",
       "command": "opencode",
       "problemMatcher": [],
       "presentation": {
-          "reveal": "always",
-          "panel": "new",
-          "focus": true
+        "reveal": "always",
+        "panel": "new",
+        "focus": true
       }
-  }
+    },
+    {
+      "label": "npm run dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "Kill Dev Server",
+      "type": "shell",
+      "command": "pkill -f 'npm run dev' || true",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "close": true
+      }
+    }
   ]
 }

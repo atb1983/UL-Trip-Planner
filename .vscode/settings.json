@@ -5,31 +5,39 @@
     "npm.autoDetect": "on",
     "npm.scriptExplorerAction": "open",
     "npm.scriptCodeLens": true,
+    "gradle.nestedProjects": false,
+    "files.exclude": {
+        "**/node_modules": true
+    },
+    "files.watcherExclude": {
+        "**/node_modules/**": true
+    },    
     "VsCodeTaskButtons.showCounter": false,
     "VsCodeTaskButtons.tasks": [
-        {
-            "label": "$(rocket) Start Dev",
-            "task": "Start Dev Server (Mongo + Vite + nodemon)",
-            "tooltip": "One command: MongoDB (Docker) + Vite watch + nodemon (npm run dev:up)",
-            "alignment": "right"
-        },
-        {
-            "label": "$(stop) Stop Mongo",
-            "task": "Stop MongoDB (Docker)",
-            "tooltip": "Stop the trip-mongo Docker container (npm run dev:mongo:stop)",
-            "alignment": "right"
-        },
-        {
-            "label": "$(sparkle) Freebuff",
-            "task": "Run Freebuff",
-            "tooltip": "Launch Freebuff AI Agent in terminal",
-            "alignment": "right"
-        },
-        {
-            "label": "$(terminal) OpenCode",
-            "task": "Run OpenCode",
-            "tooltip": "Launch OpenCode Agent in terminal",
-            "alignment": "right"
-        }
-    ]
+    {
+        "label": "$(sparkle) Freebuff",
+        "task": "Run Freebuff",
+        "tooltip": "Launch Freebuff AI Agent in terminal",
+        "alignment": "right"
+    },
+    {
+        "label": "$(terminal) OpenCode",
+        "task": "Run OpenCode",
+        "tooltip": "Launch OpenCode Agent in terminal",
+        "alignment": "right"
+    },
+    {
+        "label": "$(play) Dev",
+        "task": "npm run dev",
+        "tooltip": "Start development server (npm run dev)",
+        "alignment": "right"
+    },
+    {
+        "label": "$(stop) Kill Dev",
+        "task": "Kill Dev Server",
+        "tooltip": "Terminate the dev server terminal",
+        "alignment": "right"
+    }
+    ],
+    "java.configuration.updateBuildConfiguration": "automatic"
 }

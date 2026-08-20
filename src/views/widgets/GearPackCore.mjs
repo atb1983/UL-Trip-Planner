@@ -1937,19 +1937,19 @@
       var nwTitle;
       var nwText;
       if (isPluginDisabled || !_isPluginEnabled('weather')) {
-        nwTitle = 'Weather plugin disabled';
-        nwText = 'Enable the Weather &amp; Forecast plugin for live gear recommendations.';
+        nwTitle = 'Weather off';
+        nwText = 'Enable for live gear logic.';
       } else if (isApiKeyMissing) {
-        nwTitle = 'Weather API key missing';
-        nwText = 'Add your key for live forecasts and automated gear recommendations.';
+        nwTitle = 'No weather key';
+        nwText = 'Add key for live data.';
       } else {
-        nwTitle = 'Weather data unavailable';
-        nwText = 'Forecast data is unavailable for this trip.';
+        nwTitle = 'No forecast';
+        nwText = 'Data unavailable.';
       }
       return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
         '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
         '<div class="gp-wx-txt"><strong>' + nwTitle + '</strong> &middot; ' + nwText + ' ' +
-        '<span class="gp-txt-missing">Manual packing mode.</span></div>' +
+        '<span class="gp-txt-missing">Manual mode.</span></div>' +
         '</div>';
     }
     var tempLow = ctx.tempLow;

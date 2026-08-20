@@ -174,7 +174,6 @@ var AT_OV_SCORE_MARKUP =
       '</div>';
 
 var atHeroTimerInterval = null;
-var atHeroNowInterval = null;
 
 // AT-8: completed-trip CTA morph — a few seconds after a trip completes the
 // celebratory "EXPEDITION COMPLETED ✓" flips to "RETURN TO DASHBOARD" (the
@@ -213,15 +212,8 @@ var AT_HERO_TEMPLATE = `
           <span class="at-hero-start-sep" aria-hidden="true">·</span>
           <span class="at-hero-start-time" data-bind="at-hero-start-time">—</span>
         </div>
-        <!-- Live now-clock (user request): right now's date + time INCLUDING
-             seconds, ticking every second via atStartHeroNowClock. Always
-             visible — it's the current time, not the planned start. -->
-        <div class="at-hero-now" id="at-hero-now" aria-label="Current date and time">
-          <span class="at-hero-now-ico" aria-hidden="true">🕒</span>
-          <span class="at-hero-now-day" data-bind="at-hero-now-day">—</span>
-          <span class="at-hero-now-sep" aria-hidden="true">·</span>
-          <span class="at-hero-now-time" data-bind="at-hero-now-time">—:—:—</span>
-        </div>
+        <!-- Current date + time moved to the shell footer (#footer-datetime,
+             user request) — the hero keeps only the planned start badge. -->
       </div>
     </div>
     <div class="ha-spacer"></div>
@@ -367,6 +359,21 @@ var AT_HERO_TEMPLATE = `
     </div>
     <span class="warn-arrow" aria-hidden="true">Review Hazards →</span>
   </div>
+  <!-- Deprecated pre-deploy trip banner (user request): a trip that is still
+       in pre-deploy but whose planned start time has ALREADY PASSED is stale —
+       the weather briefing, gear recommendations, and countdown were computed
+       for a window that is gone. Show a warning with an "Update Trip" CTA that
+       reopens the Trip Designer so the user can shift the start date (and the
+       weather/gear logic recomputes). Hidden by default; shown/hidden by
+       atUpdateDeprecatedBanner, click/keyboard wired by atWireDeprecatedBanner. -->
+  <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
+    <span class="warn-ic" aria-hidden="true">⏰</span>
+    <div class="warn-body">
+      <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
+      <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
+    </div>
+    <span class="warn-arrow" aria-hidden="true">Update Trip →</span>
+  </div>
   <!-- Row 4: Action Execution Footer (mockup v2 .hero-footer) — step hint
        LEFT + single morphing CTA RIGHT (space-between). Five buttons share
        the same .btn-step-action chrome; atHydrateDeployBtn shows exactly
@@ -486,6 +493,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
+      <div id="slot-achievements-at" data-widget="Achievements" data-widget-cat="gear"></div>
       <div id="slot-journal-at" data-widget="Journal" data-widget-cat="trips" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
@@ -1154,7 +1162,80 @@ function atUpdateWarningTeaser(canvas, draft) {
   }
 }
 
-// ─── PR-AT.2: Rail tab switching ──────────────────────────────────────
+// ── Deprecated pre-deploy trip (user request) ─────────────────────────
+// A trip still in pre-deploy whose PLANNED START TIME has already passed is
+// stale ("deprecated"): the weather briefing, gear recommendations, and
+// countdown were computed for a window that is gone. This returns true when
+// the trip is pre-deploy AND the draft's startDate is in the past — the
+// deploy flow stays possible (the user may still start late) but the hero
+// surfaces a warning + Update Trip CTA so the stale data isn't mistaken for
+// fresh.
+function atPreDeployDeprecated() {
+  try {
+    var state = atDeriveTripState();
+    if (state !== 'pre-deploy') return false;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    if (!draft || !draft.startDate) return false;
+    var startMs = new Date(draft.startDate).getTime();
+    if (isNaN(startMs)) return false;
+    return startMs < Date.now();
+  } catch (_) { return false; }
+}
+
+// Show/hide the hero's deprecated-trip banner (#at-ov-hero-deprecated) and
+// fill its bindings. Hidden in every state except the stale pre-deploy trip.
+// Called from globalUpdateTripUI (and at mount); never throws.
+function atUpdateDeprecatedBanner(canvas) {
+  if (!canvas) return;
+  var warnEl = canvas.querySelector('#at-ov-hero-deprecated');
+  if (!warnEl) return;
+  try {
+    if (atPreDeployDeprecated()) {
+      if (warnEl.style) warnEl.style.display = 'flex';
+      if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
+      atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
+      atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
+    } else {
+      if (warnEl.style) warnEl.style.display = 'none';
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
+    }
+  } catch (_) {
+    if (warnEl.style) warnEl.style.display = 'none';
+    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
+  }
+}
+
+// Wire the deprecated-trip banner: click/keyboard reopens the Trip Designer
+// (the Update Trip action) — the same edit path as the ← Trip Designer
+// badge, so shifting the start date recomputes weather + gear logic.
+function atWireDeprecatedBanner(canvas) {
+  if (!canvas) return;
+  var warnEl = canvas.querySelector('#at-ov-hero-deprecated');
+  if (!warnEl || typeof warnEl.getAttribute !== 'function' ||
+      warnEl.getAttribute('data-wired-deprecated') !== null) return;
+  warnEl.setAttribute('data-wired-deprecated', '');
+  function goUpdateTrip() {
+    try {
+      // Pre-deploy-only path: the designer must open for EDIT (the badge's
+      // live-trip lock guards active trips, but this banner never shows
+      // outside pre-deploy anyway).
+      if (typeof window !== 'undefined') { window.__tdEditActivePending = true; }
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      }
+    } catch (_) { /* defensive — never break nav on shellMode absence */ }
+  }
+  warnEl.addEventListener('click', goUpdateTrip);
+  warnEl.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      goUpdateTrip();
+    }
+  });
+}
 
 
 
@@ -1957,7 +2038,7 @@ function globalArrangeActiveTripWidgets() {
 var AT_FOCUS_TEMPLATE_ORDER = [
   'slot-activetrip-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
+  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
@@ -1974,8 +2055,8 @@ var AT_STEP_FOCUS_SLOTS = {
   // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
   // On Trail step; on every other step it drops to the "everything else"
   // secondary grid (see AT_STEP_SECONDARY_SLOTS).
-  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
-  'ontrail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-journal-at'],
+  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
+  'ontrail': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-journal-at', 'slot-achievements-at'],
   'trail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-journal-at'],
   'summary': ['slot-debrief-at', 'slot-score-at', 'slot-today-at']
 };
@@ -1984,33 +2065,33 @@ var AT_STEP_FOCUS_SLOTS = {
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-water-radar-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at'
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at'
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
-    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at',
+    'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
-    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at',
+    'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
     'slot-advice-at', 'slot-mission-tips-at'
   ]
 };
@@ -3185,6 +3266,20 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
     var rm = ev.target.closest('.ha-step[data-rm-step]');
     if (!rm) return;
     var step = rm.getAttribute('data-rm-step');
+    // Forward-skip lock (user request): the next step is always locked
+    // unless the user completes the current step via the hero CTA. Tapping
+    // a step AHEAD of the current one is blocked with a toast.
+    var stepOrder = atStepOrderKeys();
+    var curStep = atResolveActiveStep();
+    var curIdx = stepOrder.indexOf(curStep);
+    var clickIdx = stepOrder.indexOf(step);
+    if (curIdx !== -1 && clickIdx !== -1 && clickIdx > curIdx) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('🔒 Step locked', 'Complete the current step first.'); } catch (_) {}
+      }
+      return;
+    }
     // Back-navigation lock (user request): once the trip is past a prep
     // step (Conditions / Gear Pack), tapping the passed chip must NOT
     // navigate back to that step's layout — it opens the step's full
@@ -3244,6 +3339,12 @@ function atDeployWarningReasons() {
   // Gear Manager off → no gear step exists, so 'Gear list not packed' is
   // never an incomplete-step reason (mirrors the hidden gear chip).
   if (gearOn && !gearDone) reasons.push('Gear list not packed');
+  // Deprecated pre-deploy trip (user request): the planned start time has
+  // already passed — the weather/gear logic was computed for a stale window,
+  // so the deploy confirm surfaces it alongside the other reasons.
+  if (atPreDeployDeprecated()) {
+    reasons.push('Trip start time has passed — weather and gear logic are stale');
+  }
   var totalWarn = 0;
   try {
     var advisories = atDeriveAdvisories(atReadTripDraft());
@@ -3949,9 +4050,18 @@ function atHydrateTimerCard(canvas, draft) {
     try {
       var startMs = new Date(draft.startDate).getTime();
       if (!isNaN(startMs)) {
-        var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
-        timerText = atFormatHeroTimer(diff);
-        subText = 'Starts in';
+        var diff = Math.floor((startMs - Date.now()) / 1000);
+        // User request: a pre-deploy trip whose planned start time has
+        // already passed is stale — show the warning sub instead of a
+        // meaningless clamped "Starts in 00:00:00" countdown (the hero
+        // banner #at-ov-hero-deprecated carries the Update Trip CTA).
+        if (diff < 0) {
+          timerText = '00:00:00';
+          subText = 'Start time passed';
+        } else {
+          timerText = atFormatHeroTimer(diff);
+          subText = 'Starts in';
+        }
       }
     } catch (_) {}
   }
@@ -4442,9 +4552,18 @@ function atHydrateHeroTimer(canvas) {
     try {
       var startMs = new Date(draft.startDate).getTime();
       if (!isNaN(startMs)) {
-        var diff = Math.max(0, Math.floor((startMs - Date.now()) / 1000));
-        timerText = atFormatHeroTimer(diff);
-        subText = 'Starts in';
+        var diff = Math.floor((startMs - Date.now()) / 1000);
+        // User request: a pre-deploy trip whose planned start time has
+        // already passed is stale — show the warning sub instead of a
+        // meaningless clamped "Starts in 00:00:00" countdown (the banner
+        // #at-ov-hero-deprecated carries the Update Trip CTA).
+        if (diff < 0) {
+          timerText = '00:00:00';
+          subText = 'Start time passed';
+        } else {
+          timerText = atFormatHeroTimer(diff);
+          subText = 'Starts in';
+        }
       }
     } catch (_) {}
   }
@@ -4835,6 +4954,8 @@ function globalActiveTripOnModeChange(mode) {
   atWireScoreRing(canvas);
   // AT-7: Wire the warning teaser → expand advisory + scroll.
   atWireHeroWarnTeaser(canvas);
+  // Deprecated pre-deploy trip (user request): wire the Update Trip banner.
+  atWireDeprecatedBanner(canvas);
   // Footer warning action (user request): Review Warnings button → Trip
   // Insights & Warnings + flash the widget.
   atWireFooterWarnBtn(canvas);
@@ -4852,15 +4973,15 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'Achievements'
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile', 'Achievements'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
-        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline'
+        'WaypointCheckIn', 'WaterRadar', 'AlpineConditions', 'WeatherTimeline', 'Achievements'
       ]);
     }
     // Mount only widgets for the current trip state profile. Falls back to
@@ -5175,11 +5296,6 @@ function atHydrateHeaderFromDraft(canvas) {
       atStartBadge.hidden = true;
     }
   }
-  // Live now-clock (user request): right now's date + time INCLUDING
-  // seconds, next to the trip-start badge. Always visible and ticking every
-  // second while the hero is mounted (atStartHeroNowClock self-clears when
-  // the canvas leaves #shell-canvas, so a stale clock can never tick).
-  atStartHeroNowClock(canvas);
 }
 
 // ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────
@@ -5569,7 +5685,8 @@ function atHydrateHeroSos(canvas) {
   if (name || phone) {
     text = 'SOS';
     if (name) text += ' \u00B7 ' + name;
-    if (phone) text += ' \u00B7 ' + phone;
+    // User request: short version — omit phone number from badge text.
+    // The phone is still available via the click handler / SOS dialog.
   }
   atHydrateHeroStat(canvas, 'sos', text);
 }
@@ -5677,59 +5794,8 @@ function atHeroStartParts(value) {
   } catch (_) { return null; }
 }
 
-// Live now-clock parts (user request): right now's date + time INCLUDING
-// seconds. Day = weekday + short date; time = friendly 12-hour clock with
-// seconds — the hero badge ticks every second via atStartHeroNowClock.
-function atHeroNowParts(d) {
-  try {
-    if (!d || isNaN(d.getTime())) return null;
-    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
-    const h = d.getHours();
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h % 12 || 12;
-    const time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
-    return { day: day, time: time };
-  } catch (_) { return null; }
-}
-function atRefreshHeroNow(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  const dayEl = canvas.querySelector('[data-bind="at-hero-now-day"]');
-  const timeEl = canvas.querySelector('[data-bind="at-hero-now-time"]');
-  if (!dayEl || !timeEl) return;
-  const parts = atHeroNowParts(new Date());
-  if (!parts) return;
-  dayEl.textContent = parts.day;
-  timeEl.textContent = parts.time;
-}
-function atClearHeroNowInterval() {
-  if (atHeroNowInterval) {
-    try { clearInterval(atHeroNowInterval); } catch (_) {}
-    atHeroNowInterval = null;
-  }
-}
-// Starts the per-second tick for the live now-clock. Idempotent (clears any
-// previous interval). The tick guard mirrors the hero-timer pattern: it
-// self-clears as soon as the canvas leaves #shell-canvas, so a torn-down
-// view (or a test sandbox whose document can't confirm containment) never
-// leaks a ticking clock.
-function atStartHeroNowClock(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  if (typeof setInterval !== 'function' || typeof document === 'undefined') {
-    atRefreshHeroNow(canvas);
-    return;
-  }
-  atRefreshHeroNow(canvas);
-  atClearHeroNowInterval();
-  atHeroNowInterval = setInterval(function () {
-    try {
-      const c = document.getElementById('shell-canvas');
-      if (c && typeof c.contains === 'function' && c.contains(canvas)) atRefreshHeroNow(canvas);
-      else atClearHeroNowInterval();
-    } catch (_) { atClearHeroNowInterval(); }
-  }, 1000);
-}
+// Live now-clock moved to the shell footer (#footer-datetime, user request):
+// the hero no longer carries a current-time badge — the footer pill owns it.
 
 function escapeHtml(str) {
   return String(str)
@@ -5786,9 +5852,6 @@ function globalQuickAddNote(text, mood) {
 // the inspector, and unmounts WidgetRegistry slots so no
 // orphaned DOM nodes or event handlers persist.
 function globalUnmountActiveTripView() {
-  // Stop the live now-clock tick (user request: no stray interval may fire
-  // against a torn-down view).
-  atClearHeroNowInterval();
   // Remove the document click listener for the more-menu leak fix.
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
@@ -6335,6 +6398,8 @@ function globalDeployMission() {
       if (typeof window.globalShowToast === 'function') {
         try { window.globalShowToast('\uD83C\uDFC1 Trip started', 'Your adventure is underway! Tap LOG MY TRIP to journal your progress.'); } catch (_) {}
       }
+      // User request: on start trip, scroll all the way up.
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     }
   };
   if (!tdTripConfirmState.weatherConfirmed || !tdTripConfirmState.packedComplete) {
@@ -6712,6 +6777,8 @@ function globalUpdateTripUI(canvas) {
 
   // Warning bar visibility + content (only show when advisories exist).
   atUpdateWarningTeaser(canvas);
+  // Deprecated pre-deploy trip (user request): stale start-time banner.
+  atUpdateDeprecatedBanner(canvas);
   // AT-37: Focus grid empty state. Show the empty-state message when
   // no focus widgets are visible (all hidden by profile or plugin overrides).
   var focusGrid = canvas.querySelector('#ov-focus-grid');
@@ -7306,9 +7373,6 @@ if (typeof window !== 'undefined') {
   window.atFormatDate = atFormatDate;
   window.atFormatLocation = atFormatLocation;
   window.atHeroStartParts = atHeroStartParts;
-  window.atHeroNowParts = atHeroNowParts;
-  window.atRefreshHeroNow = atRefreshHeroNow;
-  window.atStartHeroNowClock = atStartHeroNowClock;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atHydrateHeroSos = atHydrateHeroSos;
@@ -7366,6 +7430,10 @@ if (typeof window !== 'undefined') {
   window.atWireDeployBtn = atWireDeployBtn;
   window.atWireScoreRing = atWireScoreRing;
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
+  // Deprecated pre-deploy trip (user request): stale start-time warning.
+  window.atPreDeployDeprecated = atPreDeployDeprecated;
+  window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;
+  window.atWireDeprecatedBanner = atWireDeprecatedBanner;
   // Closet-drift toasts — exposed for tests + the AT mount hook.
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;

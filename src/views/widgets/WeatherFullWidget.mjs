@@ -412,7 +412,7 @@
   function _wfWindChill(tempC, windKmh) {
     var t = _wfNum(tempC, 10);
     var v = _wfNum(windKmh, 0);
-    // Standard metric wind-chill domain: T <= 10°C and wind >= 4.8 km/h.
+    // Standard metric wind-chill domain: T at or below 10°C and wind at least 4.8 km/h.
     if (t > 10 || v < 4.8) return t;
     return 13.12 + 0.6215 * t - 11.37 * Math.pow(v, 0.16) + 0.3965 * t * Math.pow(v, 0.16);
   }

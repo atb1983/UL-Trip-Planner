@@ -678,21 +678,18 @@ tester.group('Group 4-G — hero Day + Time badge hydrates beside the trip name'
     'badge day written beside the trip name');
   tester.assertContains(w['[data-bind="at-hero-start-time"]'] || '', '6:30 AM',
     'badge time written beside the trip name');
-  // Live now-clock (user request): right now's date + time INCLUDING
-  // seconds is written beside the name on every header hydrate — the
-  // current time, independent of the planned start.
-  tester.assert(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}/.test(w['[data-bind="at-hero-now-day"]'] || ''),
-    'now-clock writes today\'s weekday + date (got "' + (w['[data-bind="at-hero-now-day"]'] || '') + '")');
-  tester.assert(/\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(w['[data-bind="at-hero-now-time"]'] || ''),
-    'now-clock time INCLUDES seconds (got "' + (w['[data-bind="at-hero-now-time"]'] || '') + '")');
-  // No startDate → trip-start badge stays hidden, nothing written — but the
-  // now-clock still ticks (it has no start gate).
+  // The live now-clock moved to the shell footer (#footer-datetime, user
+  // request): the hero keeps ONLY the planned-start badge. No current-time
+  // bindings may be written from the header hydrate anymore.
+  tester.assert(!w['[data-bind="at-hero-now-day"]'] && !w['[data-bind="at-hero-now-time"]'],
+    'no now-clock bindings written from the header hydrate (moved to the footer pill)');
+  // No startDate → trip-start badge stays hidden, nothing written.
   const h2 = makeHydrationTrackerSandbox({ origin: 'Mt. Whitney, CA', activity: 'Hiking' });
   h2.sandbox.window.atHydrateHeaderFromDraft(h2.canvas);
   tester.assert(!h2.writesByBinding['[data-bind="at-hero-start-day"]'],
     'no start → badge day untouched (badge stays hidden)');
-  tester.assert(/\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(h2.writesByBinding['[data-bind="at-hero-now-time"]'] || ''),
-    'no start → now-clock still writes the current time (no start gate)');
+  tester.assert(!h2.writesByBinding['[data-bind="at-hero-now-time"]'],
+    'no start → no now-clock time written (footer pill owns the current time)');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
@@ -2649,7 +2646,7 @@ tester.group('Group 24-C — atDeployWarningReasons is the single warning source
     sandbox.window.atClearActiveTripState();
     sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
     sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: intensity || 'high', crew: 'solo', durationDays: 2 }));
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2099-08-14T06:00', intensity: intensity || 'high', crew: 'solo', durationDays: 2 }));
     sandbox.window.tdTripConfirmState = confirmState;
     return sandbox.window.atDeployWarningReasons();
   }
@@ -7731,6 +7728,82 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
   sb.atHydrateTimerCard(liveCardCanvas, {});
   tester.assert(String(binds5['ov-timer-sub'] || '').toLowerCase().indexOf('live on trail') !== -1,
     'timer card sublabel reads Live on Trail when live but no deploy timestamp (got "' + binds5['ov-timer-sub'] + '")');
+});
+
+// ─── Group 41-B: deprecated pre-deploy trip (stale start time) ────────
+// User request: a trip still in pre-deploy whose planned start time has
+// already passed must surface a warning (hero banner + timer sublabel +
+// deploy-confirm reason) with an Update Trip CTA that reopens the designer.
+tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start warning + Update Trip CTA', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_HERO_TEMPLATE || '';
+  tester.assert(tpl.indexOf('id="at-ov-hero-deprecated"') !== -1,
+    'hero template contains the deprecated-trip banner element');
+  tester.assert(tpl.indexOf('Update Trip') !== -1,
+    'deprecated banner carries the Update Trip CTA label');
+
+  // Fresh future start → not deprecated.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() + 7200000).toISOString(), intensity: 'low' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  tester.assert(sb.window.atPreDeployDeprecated() === false,
+    'future startDate → not deprecated');
+  const futWarn = {
+    style: {}, setAttribute: function () {}, removeAttribute: function () {},
+  };
+  const futCanvas = { querySelector: function (sel) {
+    if (sel === '#at-ov-hero-deprecated') return futWarn;
+    return null;
+  } };
+  sb.window.atUpdateDeprecatedBanner(futCanvas);
+  tester.assert(futWarn.style.display === 'none',
+    'deprecated banner hidden for a future-start pre-deploy trip');
+
+  // Past start → deprecated + banner shown + timer reads Start time passed.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() - 3600000).toISOString(), intensity: 'low' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  tester.assert(sb.window.atPreDeployDeprecated() === true,
+    'past startDate → deprecated');
+  const pastWarn = {
+    style: {}, setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
+    removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+  };
+  const pastCanvas = { querySelector: function (sel) {
+    const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+    if (m) return { set textContent(v) { bindsDep[m[1]] = v; } };
+    if (sel === '#at-ov-hero-deprecated') return pastWarn;
+    if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+    return null;
+  } };
+  const bindsDep = {};
+  sb.window.atUpdateDeprecatedBanner(pastCanvas);
+  tester.assert(pastWarn.style.display === 'flex' && pastWarn._hidden !== true,
+    'deprecated banner shown for a past-start pre-deploy trip');
+  tester.assert(String(bindsDep['at-dep-warn-title'] || '').indexOf('passed') !== -1,
+    'deprecated banner title mentions the passed start time');
+  sb.window.atHydrateHeroTimer(pastCanvas);
+  tester.assert(String(bindsDep['at-hero-timer-sub'] || '').toLowerCase().indexOf('start time passed') !== -1,
+    'hero timer sublabel reads Start time passed for a deprecated trip (got "' + bindsDep['at-hero-timer-sub'] + '")');
+
+  // Deploy-confirm reasons surface the stale-start warning.
+  tester.assert(sb.window.atDeployWarningReasons().some(function (r) {
+    return r.toLowerCase().indexOf('start time has passed') !== -1;
+  }), 'deploy confirm reasons include the stale-start warning');
+
+  // Active trip is never deprecated (deployed trips count their own timer).
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  tester.assert(sb.window.atPreDeployDeprecated() === false,
+    'active trip is never deprecated');
 });
 
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →

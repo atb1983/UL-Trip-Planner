@@ -6591,10 +6591,12 @@
     'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
     'designer.sticky.ready': { en: 'All set — launch your trip', es: 'Todo listo — lanza tu viaje' },
     // Post-create handoff toast (see createHandler in TripDesignerView.mjs).
-    // {activity}/{origin}/{days} are interpolated at call time. Contextual
+    // {activity}/{origin}/{duration} are interpolated at call time.
+    // {duration} is "3d" for day+ trips and "6h" for sub-day trips (the
+    // 0.1d / 0.25d raw draft values read badly in a sentence). Contextual
     // copy (handoff UX doc Task 2): confirms the save AND sets the next
     // step (weather review + gear packing) so the transition is reassuring.
-    'designer.deploy.toast': { en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {days}d', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — {activity} en {origin}, {days}d' },
+    'designer.deploy.toast': { en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — {activity} en {origin}, {duration}' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
     'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },

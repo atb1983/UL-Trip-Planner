@@ -103,6 +103,8 @@ function createMockElement(tag) {
       if (selector === '#wt-sh-rain') return this._shRain || (this._shRain = createMockElement('strong'));
       if (selector === '#wt-sh-gust') return this._shGust || (this._shGust = createMockElement('strong'));
       if (selector === '#wt-sh-status') return this._shStatus || (this._shStatus = createMockElement('span'));
+      if (selector === '#wt-curve-toggle') return this._curveToggle || (this._curveToggle = createMockElement('button'));
+      if (selector === '.wt-svg-temp-curve') return this._curveSvg || (this._curveSvg = createMockElement('svg'));
       return null;
     },
     querySelectorAll(selector) {
@@ -204,8 +206,42 @@ const tester = new SimpleTester();
     t.assert(hudDepart.textContent === '07:00 AM', 'Switched to Day 3: depart time updated to 07:00 AM');
   });
 
+  await tester.group('3.5 User-request: centered tabs, curve toggle, fixed scrub HUD', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot);
+
+    // Day selector bar is justified center.
+    t.assert(slot.innerHTML.includes('wt-day-selector-bar'), 'Day selector bar present');
+    const css = slot.innerHTML;
+    const barRuleIdx = css.indexOf('.wt-day-selector-bar{');
+    t.assert(barRuleIdx !== -1, 'Day selector bar CSS rule present');
+    t.assert(/\.wt-day-selector-bar\{[^}]*justify-content:center/.test(css),
+      'Day selector bar is justified center (user request)');
+
+    // Temp curve toggle renders and toggles the SVG visibility.
+    const toggle = slot.querySelector('#wt-curve-toggle');
+    t.assert(toggle != null, 'Temp curve toggle button rendered');
+    t.assert(slot.innerHTML.includes('aria-pressed="true"'), 'Toggle starts pressed in markup (curve visible)');
+    toggle.setAttribute('aria-pressed', 'true');
+    const curveSvg = slot.querySelector('.wt-svg-temp-curve');
+    toggle.trigger('click');
+    t.assert(toggle.getAttribute('aria-pressed') === 'false', 'Toggle unpressed after click');
+    t.assert(curveSvg.classList.contains('wt-curve-hidden'), 'Curve SVG gets wt-curve-hidden class when toggled off');
+    toggle.trigger('click');
+    t.assert(toggle.getAttribute('aria-pressed') === 'true', 'Toggle pressed again on second click');
+    t.assert(!curveSvg.classList.contains('wt-curve-hidden'), 'Curve SVG visible again after second click');
+
+    // Scrub HUD readouts have fixed min-widths (no jitter when values change).
+    t.assert(css.includes('.wt-scrub-hud .wt-sh-time{display:inline-block;min-width:120px;}'),
+      'Scrub HUD time readout has a fixed min-width (user request)');
+    t.assert(css.includes('.wt-scrub-hud .wt-sh-rain{display:inline-block;min-width:120px;}'),
+      'Scrub HUD rain readout has a fixed min-width');
+    t.assert(slot.innerHTML.includes('class="wt-sh-time"'), 'Time readout carries the wt-sh-time class');
+    t.assert(slot.innerHTML.includes('class="wt-sh-rain"'), 'Rain readout carries the wt-sh-rain class');
+  });
+
   await tester.group('4. Degraded / Demo Mode Gating (Forecast canon badge)', (t) => {
-    // Scenario A: PluginKeyAvailability says weather is demo (no validated
     // OpenWeather key) → the header .w-meta badge flips to the gold "Demo
     // data" pill (same position + styling as Forecast / Insights / Score).
     const { sandbox } = runSandbox({

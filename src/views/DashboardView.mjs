@@ -326,6 +326,21 @@ var HERO_TEMPLATE = `
             <span aria-hidden="true">🎒</span>
             <span data-bind="active-trip-gear"></span>
           </span>
+          <!-- Active-trip hero stat badges (user request): when a trip is
+               active the dashboard hero mirrors the Active Trip hero's extra
+               badges (day · intensity · distance · elevation · BPW · SOS).
+               They use the SAME .ha-stat / data-stat contract as the AT hero,
+               so the shared AT hydrators (atHydrateHeroStat / atHydrateHeroBpw
+               / atHydrateHeroSos) drive them scoped to the dashboard hero —
+               ActiveTripView.mjs loads before DashboardView.mjs in the shell.
+               All start hidden; the active-trip branch reveals the ones with
+               real values. -->
+          <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
+          <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+          <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+          <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+          <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+          <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
 
           <span class="trip-chip dashboard-chip dashboard-dist-chip">
             <span class="emoji" aria-hidden="true">🏔️</span>
@@ -2140,6 +2155,29 @@ function globalMountDashboardView(canvasEl, props) {
         if (typeof window.atWireHeroWeather === 'function') window.atWireHeroWeather(telemetryCapsule);
       } catch (_) { /* capsule is cosmetic — never block the hero swap */ }
     }
+    // Hero stat badges mirror (user request): hydrate the SAME .ha-stat
+    // badges the Active Trip hero shows (day · intensity · distance ·
+    // elevation · BPW · SOS) via the shared AT hydrators scoped to the
+    // dashboard hero root. Each call is guarded so the dashboard never
+    // hard-depends on the AT module's include order; badges with no value
+    // stay hidden (the AT hydrators hide empty stats).
+    try {
+      if (typeof window.atHydrateHeroStat === 'function') {
+        const dayNum = atDraft && atDraft.todayDay != null ? atDraft.todayDay : 1;
+        window.atHydrateHeroStat(heroRoot, 'day', 'Day ' + dayNum);
+        const intensityVal = atDraft && atDraft.intensity ? String(atDraft.intensity) : '';
+        window.atHydrateHeroStat(heroRoot, 'intensity', intensityVal
+          ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
+        window.atHydrateHeroStat(heroRoot, 'distance', atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0
+          ? String(atDraft.distance) + ' km' : '');
+        window.atHydrateHeroStat(heroRoot, 'elevation', '');
+      }
+      if (typeof window.atHydrateHeroBpw === 'function') window.atHydrateHeroBpw(heroRoot);
+      if (typeof window.atHydrateHeroSos === 'function') {
+        window.atHydrateHeroSos(heroRoot);
+        if (typeof window.atWireHeroSosChip === 'function') window.atWireHeroSosChip(heroRoot);
+      }
+    } catch (_) { /* badges are cosmetic — never block the hero swap */ }
     if (distChip) distChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
     // Hide home chip during active trip (redundant with trip context).

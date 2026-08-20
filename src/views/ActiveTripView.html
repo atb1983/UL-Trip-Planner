@@ -1945,6 +1945,27 @@
     flex-shrink: 0;
   }
 
+  /* Deprecated pre-deploy trip banner (user request): the trip's planned
+     start time passed without starting — amber "time expired" tint (distinct
+     from the red hazard teaser above) with the same glow + hover lift so the
+     two warnings read as siblings, not duplicates. */
+  .ov-hero-warn--deprecated {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.08));
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.22);
+  }
+
+  .ov-hero-warn--deprecated:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(245, 158, 11, 0.14));
+    border-color: #fbbf24;
+    box-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
+  }
+
+  .ov-hero-warn--deprecated .warn-arrow {
+    color: #fbbf24;
+  }
+
   /* ── AT-next: Mission stepper ────────────────────────────────────── */
   .ov-stepper {
     display: flex;

@@ -30,7 +30,7 @@ var WT_CSS = ''
   + '[data-widget-state="mini"] .wt-body{display:none!important;}'
   + '[data-widget-state="mini"] .wt-mini-preview{display:flex!important;}'
   + '.wt-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
-  + '.wt-day-selector-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;}'
+  + '.wt-day-selector-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;justify-content:center;}'
   // width:auto + margin:0 + flex:0 0 auto + box-sizing neutralize the
   // legacy unscoped `button { width:100%; margin-top:25px; padding:20px;
   // font-size:20px }` from _forms.css — otherwise the day tabs stretch
@@ -57,7 +57,11 @@ var WT_CSS = ''
   + '.wt-curve-dot{position:absolute;width:9px;height:9px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);z-index:4;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,0.8);transition:left 0.3s ease,top 0.3s ease;}'
   + '.wt-curve-dot.cold{background:#38bdf8;box-shadow:0 0 10px #38bdf8;}'
   + '.wt-curve-dot.hot{background:#f59e0b;box-shadow:0 0 10px #f59e0b;}'
-  + '.wt-svg-temp-curve{width:100%;height:85px;display:block;z-index:2;position:relative;}'
+  + '.wt-svg-temp-curve{width:100%;height:85px;display:block;z-index:2;position:relative;transition:opacity 0.15s ease;}'
+  + '.wt-svg-temp-curve.wt-curve-hidden{display:none!important;}'
+  + '.wt-curve-toggle-btn{position:absolute;top:4px;right:6px;z-index:5;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle,rgba(255,255,255,0.12));color:var(--text-secondary,#94a3b8);border-radius:99px;padding:2px 8px;font-size:9px;font-weight:800;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:4px;transition:all 0.15s ease;}'
+  + '.wt-curve-toggle-btn:hover{color:var(--text-primary,#f8fafc);border-color:var(--accent,#06b6d4);}'
+  + '.wt-curve-toggle-btn[aria-pressed="true"]{color:var(--accent,#06b6d4);border-color:var(--accent,#06b6d4);}'
   + '.wt-hourly-track-grid{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:6px;z-index:2;position:relative;}'
   + '.wt-hour-col{display:flex;flex-direction:column;align-items:center;gap:2px;height:65px;justify-content:flex-end;cursor:crosshair;padding:2px 0;border-radius:3px;transition:background 0.15s;}'
   + '.wt-hour-col:hover{background:rgba(255,255,255,0.08);}'
@@ -67,6 +71,13 @@ var WT_CSS = ''
   + '.wt-hour-lbl{font-size:8px;font-family:var(--font-mono,monospace);font-weight:700;color:var(--text-tertiary,#64748b);margin-top:2px;}'
   + '.wt-gust-dot{width:3px;height:3px;border-radius:50%;background:var(--warning,#f59e0b);margin-bottom:1px;}'
   + '.wt-scrub-hud{margin-top:8px;padding:6px 10px;border-radius:var(--radius-sm,6px);background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:10px;font-family:var(--font-mono,monospace);}'
+  // User request: the scrub HUD readouts must not jitter left/right as the
+  // hovered hour changes the values — give each readout a stable inline
+  // min-width so the column layout stays fixed while scrubbing.
+  + '.wt-scrub-hud .wt-sh-time{display:inline-block;min-width:120px;}'
+  + '.wt-scrub-hud .wt-sh-temp{display:inline-block;min-width:56px;}'
+  + '.wt-scrub-hud .wt-sh-rain{display:inline-block;min-width:120px;}'
+  + '.wt-scrub-hud .wt-sh-gust{display:inline-block;min-width:64px;}'
   + '@media (max-width:480px){.wt-weather-glance-hud{grid-template-columns:repeat(2,1fr);}}'
   + '@media (prefers-reduced-motion:reduce){.wt-hour-col,.wt-curve-dot,.wt-timeline-pin,.wt-rain-bar{transition:none!important;}}';
 
@@ -343,6 +354,7 @@ function _renderBody(multiDayData) {
     + '  <div class="wt-trek-window-band" id="wt-trek-band"><span class="wt-trek-band-label">🥾 Active Trekking Window</span></div>'
     + '  <div class="wt-timeline-pin depart" id="wt-pin-depart">🚀 ' + _esc(d1.departTime.split(' ')[0]) + ' Depart</div>'
     + '  <div class="wt-timeline-pin camp" id="wt-pin-camp">⛺ ' + _esc(d1.campTime.split(' ')[0]) + ' Camp</div>'
+    + '  <button type="button" class="wt-curve-toggle-btn" id="wt-curve-toggle" aria-pressed="true" aria-label="Toggle temperature curve">📈 Temp</button>'
     + '  <div class="wt-curve-dot cold" id="wt-dot-cold" style="left: ' + d1.dotColdPct + '%; top: ' + d1.dotColdTop + 'px;" title="Coldest Dawn Dip"></div>'
     + '  <div class="wt-curve-dot hot" id="wt-dot-hot" style="left: ' + d1.dotHotPct + '%; top: ' + d1.dotHotTop + 'px;" title="Hottest Peak"></div>'
     + '  <svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none">'
@@ -358,10 +370,10 @@ function _renderBody(multiDayData) {
     + '  </svg>'
     + '  <div class="wt-hourly-track-grid" id="wt-hourly-grid"></div>'
     + '  <div class="wt-scrub-hud" id="wt-scrub-hud">'
-    + '    <span>🕒 <strong>Hover Timeline:</strong> <span id="wt-sh-time">14:00 (Midday)</span></span>'
-    + '    <span>🌡️ <strong id="wt-sh-temp">21.4°C</strong></span>'
-    + '    <span>💧 Rain: <strong id="wt-sh-rain" style="color:#38bdf8;">80% (8.0 mm/h)</strong></span>'
-    + '    <span>💨 Gusts: <strong id="wt-sh-gust" style="color:var(--warning,#f59e0b);">48 km/h</strong></span>'
+    + '    <span class="wt-sh-time">🕒 <strong>Hover Timeline:</strong> <span id="wt-sh-time">14:00 (Midday)</span></span>'
+    + '    <span class="wt-sh-temp">🌡️ <strong id="wt-sh-temp">21.4°C</strong></span>'
+    + '    <span class="wt-sh-rain">💧 Rain: <strong id="wt-sh-rain" style="color:#38bdf8;">80% (8.0 mm/h)</strong></span>'
+    + '    <span class="wt-sh-gust">💨 Gusts: <strong id="wt-sh-gust" style="color:var(--warning,#f59e0b);">48 km/h</strong></span>'
     + '    <span id="wt-sh-status" class="card-badge cyan">ON TRAIL</span>'
     + '  </div>'
     + '</div>'
@@ -489,6 +501,22 @@ function mountWeatherTimelineWidget(slotEl, props) {
   // Forecast canon: the demo badge (header .w-meta.warning) is a button that
   // opens the shared demo dialog — wire it after the header renders.
   if (isDemo) _wireDemoBadge(slotEl);
+
+  // User request: the temperature curve toggle shows/hides the SVG wave over
+  // the hourly grid. The dots (cold/hot) and trek band stay — they sit above
+  // the grid regardless, so hiding only the curve declutters the stage.
+  var curveToggle = slotEl.querySelector('#wt-curve-toggle');
+  if (curveToggle && typeof curveToggle.addEventListener === 'function') {
+    curveToggle.addEventListener('click', function () {
+      var svgCurve = slotEl.querySelector('.wt-svg-temp-curve');
+      var pressed = curveToggle.getAttribute('aria-pressed') === 'true';
+      curveToggle.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+      if (svgCurve && typeof svgCurve.classList !== 'undefined' &&
+          typeof svgCurve.classList.toggle === 'function') {
+        svgCurve.classList.toggle('wt-curve-hidden', pressed);
+      }
+    });
+  }
 
   var tabBtns = slotEl.querySelectorAll('.wt-day-tab-btn');
   tabBtns.forEach(function (btn) {

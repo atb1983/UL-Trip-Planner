@@ -732,19 +732,19 @@ window.globalUpdateDashboardDynamicGreeting = function() {
   // page load or dashboard visit shows something fresh.
   const subtitles = [
     // Morning vibes (hour < 12)
-    ['Dawn breaks, trails beckon. Pack light, dream big.', 'Fresh trail — scout your next line today.', 'Early bird catches the best view from the summit.', 'Coffee in hand, peak in sight. Let\'s move.', 'The morning mist is lifting — and so should you.', 'Sunrise summit push? The air is crisp and the views are worth it.', 'Morning miles on the ridge — start strong, finish stronger.'],
+    ['Dawn breaks, trails beckon. Pack light, dream big.', 'Fresh trail — scout your next line today.', 'Early bird catches the best view from the summit.', 'Coffee in hand, peak in sight. Let\'s move.', 'The morning mist is lifting — and so should you.', 'Sunrise summit push? The air is crisp and the views are worth it.', 'Morning miles on the ridge — start strong, finish stronger.', 'First light on the col — the crux waits for no one.', 'Dew on the tent, fire in the legs. Time to move.', 'The best campsites are earned before noon.', 'Your base weight is dialed. Now earn the summit.', 'Grams saved, summits gained. Morning efficiency.'],
     // Afternoon (12-17)
-    ['Long days, big ambitions. Plan your next summit.', 'Sun\'s high, pack\'s light. Perfect hiking weather.', 'Midday miles turn into sunset stories.', 'Trail mix, sunscreen, and a summit to claim.', 'The ridge line is waiting — time to earn those views.', 'Afternoon light on the granite — catch it while it lasts.', 'High noon on the trail means the best views are ahead.'],
+    ['Long days, big ambitions. Plan your next summit.', 'Sun\'s high, pack\'s light. Perfect hiking weather.', 'Midday miles turn into sunset stories.', 'Trail mix, sunscreen, and a summit to claim.', 'The ridge line is waiting — time to earn those views.', 'Afternoon light on the granite — catch it while it lasts.', 'High noon on the trail means the best views are ahead.', 'Every gram you cut is a step you gain.', 'The topo says 2 hours. Your legs say 90 minutes.', 'Route planned, gear packed, mind ready. What are you waiting for?', 'Check your hydration plan — the trail rewards preparation.', 'That summit view? It\'s closer than it looks on the map.'],
     // Evening (17-20)
-    ['Golden hour on the trail — pure magic.', 'Sunset paints the peaks. Your adventure awaits.', 'Cool evening air carries the scent of pine.', 'Wrap up the day with a plan for tomorrow\'s climb.', 'Evening light, peak delight — scout your next route.', 'Dusk settles on the valley — tomorrow\'s route is calling.', 'The last light on the ridge is the one you remember.'],
+    ['Golden hour on the trail — pure magic.', 'Sunset paints the peaks. Your adventure awaits.', 'Cool evening air carries the scent of pine.', 'Wrap up the day with a plan for tomorrow\'s climb.', 'Evening light, peak delight — scout your next route.', 'Dusk settles on the valley — tomorrow\'s route is calling.', 'The last light on the ridge is the one you remember.', 'Debrief today, conquer tomorrow. The journal remembers.', 'Log your trail notes while the memories are sharp.', 'Review your gear — what worked, what stays home next time.', 'The alpenglow fades, but the route stays in your mind.'],
     // Night (20+)
-    ['Stars above, trails below. Dream of distant summits.', 'Night sky navigation — the ultimate orienteering.', 'Campfire planning for tomorrow\'s big push.', 'The mountains will still be there at first light.', 'Moonlit peaks call to the early riser.', 'Headlamp beams and star maps — the night shift is real.', 'Pitch dark, mind clear — the best routes are planned at night.'],
+    ['Stars above, trails below. Dream of distant summits.', 'Night sky navigation — the ultimate orienteering.', 'Campfire planning for tomorrow\'s big push.', 'The mountains will still be there at first light.', 'Moonlit peaks call to the early riser.', 'Headlamp beams and star maps — the night shift is real.', 'Pitch dark, mind clear — the best routes are planned at night.', 'Your lighterpack is set. Rest now, summit tomorrow.', 'Tonight\'s forecast shapes tomorrow\'s layers. Check your gear.', 'The stars are your ceiling — no better roof exists.', 'Plan the crux move now. Execute it at dawn.'],
     // Pre-dawn (0-5)
-    ['Alpine start? The early trails are the quietest.', 'Before sunrise is when legends set out.', 'Headlamp charged, boots ready. Let\'s go.', 'The world is still asleep — perfect time to move.', 'Pre-dawn precision: the trail rewards the early.', 'Dark trails, bright ambitions. Go before the world wakes.'],
+    ['Alpine start? The early trails are the quietest.', 'Before sunrise is when legends set out.', 'Headlamp charged, boots ready. Let\'s go.', 'The world is still asleep — perfect time to move.', 'Pre-dawn precision: the trail rewards the early.', 'Dark trails, bright ambitions. Go before the world wakes.', 'Silent switchbacks at 4 AM — this is where it counts.', 'The summit register won\'t sign itself.'],
     // Completed mission
-    ['Adventure logged, memories secured. Where to next?', 'Trip complete — your ultralight legacy grows.', 'Another peak conquered. The map never stops unfolding.', 'Well travelled, well packed. Time to plan the next one.', 'Your adventure is complete and secured.', 'Summit to summit, the journey continues. Plan the next.', 'Trail dust settled, camera full. What\'s the next objective?'],
+    ['Adventure logged, memories secured. Where to next?', 'Trip complete — your ultralight legacy grows.', 'Another peak conquered. The map never stops unfolding.', 'Well travelled, well packed. Time to plan the next one.', 'Your adventure is complete and secured.', 'Summit to summit, the journey continues. Plan the next.', 'Trail dust settled, camera full. What\'s the next objective?', 'One more peak for the journal. The range awaits.', 'Your lightest pack yet? Check the stats and find out.', 'Every trip teaches. Every summit rewards. What\'s next?'],
     // Pathfinder / high-experience variants
-    ['Seasoned trailfinder — new horizons are calling.', 'The path less travelled suits you well.', 'Every trail is a story. Make this one epic.', 'Ultralight spirit, heavyweight ambition.', 'Your next great adventure is just around the bend.', 'Miles in, more to go. The trail keeps teaching.', 'You\'ve earned the view — now chase the next one.']
+    ['Seasoned trailfinder — new horizons are calling.', 'The path less travelled suits you well.', 'Every trail is a story. Make this one epic.', 'Ultralight spirit, heavyweight ambition.', 'Your next great adventure is just around the bend.', 'Miles in, more to go. The trail keeps teaching.', 'You\'ve earned the view — now chase the next one.', 'Base weight under 5 kg? That\'s the ultralight way.', 'Your gear closet knows the drill. Trust the system.', 'The trail shaped you. Now shape the next route.', 'More trips, lighter packs, bigger summits. The cycle continues.']
   ];
 
   let bucket;
@@ -769,7 +769,14 @@ window.globalUpdateDashboardDynamicGreeting = function() {
     bucket = subtitles[6];
   }
 
-  const subtitle = bucket[Math.floor(Math.random() * bucket.length)];
+  // No-repeat: avoid showing the same sentence twice in a row
+  // by remembering the last index in sessionStorage.
+  let lastIdx = -1;
+  try { lastIdx = parseInt(sessionStorage.getItem('td_subtitle_last_idx') || '-1', 10); } catch (_) {}
+  let pick = Math.floor(Math.random() * bucket.length);
+  if (bucket.length > 1 && pick === lastIdx) pick = (pick + 1) % bucket.length;
+  try { sessionStorage.setItem('td_subtitle_last_idx', String(pick)); } catch (_) {}
+  const subtitle = bucket[pick];
 
   // Fade subtitle too, but with a slight stagger so the eye tracks
   // the title change first
