@@ -178,6 +178,61 @@ async function runTests() {
       'collapsed preview is a direct child of .widget (blank-mini regression)');
   });
 
+  await tester.group('collapsed mini preview shows the pace (L/h) plus water and calories', (t) => {
+    // Daily-heuristic mode: the label is just the intensity, so the mini must
+    // surface the per-hour pace explicitly (user request: most important info
+    // in the collapsed card).
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { intensity: 'high', activity: 'Hiking', crew: 'Solo' } });
+    const html = slot._innerHTML;
+    const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
+    // high + Hiking + Solo → (5.5 + 0.5) × 0.85 = 5.1 L; rate = 5.1/12 = 0.42 L/h.
+    t.assert(/5\.1 L · 0\.42 L\/h/.test(mini), 'mini headline shows water total + per-hour pace (5.1 L · 0.42 L/h)');
+    t.assert(/3,600 kcal/.test(mini), 'mini sub line shows the calorie total (3,600 kcal)');
+    t.assert(/High exertion/.test(mini), 'mini sub line keeps the intensity/context label');
+    t.assert(/est\. nutrition/.test(mini), 'heuristic mini still flags est. nutrition');
+  });
+
+  await tester.group('collapsed mini preview dedupes the pace in scenario mode', (t) => {
+    // Scenario mode: the activity label embeds the pace ("· 0.20 L/h") and the
+    // headline also shows it — the mini must not repeat it in the sub line.
+    const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
+    sb.sandbox.window.NUTRITION_CONFIG = {
+      intensity: { rates: {
+        low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
+        standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
+        aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
+      } },
+      environment: { tiers: [
+        { tempC: 35, envMult: 1.5, exclusive: false },
+        { tempC: 28, envMult: 1.3, exclusive: false },
+        { tempC: 25, envMult: 1.1, exclusive: true }
+      ] },
+      electrolyte: { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+      human: { restWater: 0.6, restCal: 1 },
+      dog: { restWater: 0.9, restCal: 1.6 },
+      consumables: { kcalPerKg: 4000 }
+    };
+    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      calculate: sb.sandbox.calculateScenario
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { origin: 'Sierra', activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
+    t.assert(/ L\/h/.test(mini), 'mini shows the pace');
+    // The scenario label embeds the pace; after dedupe only the headline
+    // should carry "L/h" (the sub label drops its trailing pace segment).
+    const paceMatches = mini.match(/[0-9]\.[0-9]{2} L\/h/g) || [];
+    t.assert(paceMatches.length === 1, 'pace appears exactly once in the mini (headline only)');
+    t.assert(/total/.test(mini), 'scenario mini flags the trip total');
+  });
+
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

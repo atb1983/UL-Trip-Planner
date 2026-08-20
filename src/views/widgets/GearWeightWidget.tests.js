@@ -79,10 +79,19 @@ function buildMockSlot(opts) {
   if (opts.wire) {
     slot.querySelector = function (sel) {
       if (!handlers[sel]) {
+        const _attrs = {};
+        const _classes = new Set();
         handlers[sel] = {
           _handlers: {},
           addEventListener(type, fn) { this._handlers[type] = fn; },
-          getAttribute() { return sel; },
+          getAttribute(k) { return Object.prototype.hasOwnProperty.call(_attrs, k) ? _attrs[k] : null; },
+          setAttribute(k, v) { _attrs[k] = String(v); },
+          classList: {
+            contains(c) { return _classes.has(c); },
+            toggle(c) { if (_classes.has(c)) { _classes.delete(c); return false; } _classes.add(c); return true; },
+            add(c) { _classes.add(c); },
+            remove(c) { _classes.delete(c); },
+          },
         };
       }
       return handlers[sel];
@@ -151,16 +160,22 @@ async function runTests() {
     t.assert(/gw-bpw-hero/.test(mjsSrc), 'renders the BPW hero display (bpw-hero-display)');
     // Dedup audit (user): the ⚡ SUB-4.5KG flag, the DIALED UL/OVER UL/PACK
     // EMPTY head badge and the dialed tip repeated the 4.5 kg UL state — the
-    // hero target-delta note is the single statement now.
+    // hero target-delta note is the single delta statement now. The UL badge
+    // (user request, #56) is a COMPACT goal pill with a how-to-reach tooltip,
+    // distinct from the removed duplicate chrome.
     t.assert(!/SUB-4\.5KG/.test(mjsSrc) && !/\.gw-status/.test(mjsSrc) && !/\.gw-bpw-flag/.test(mjsSrc),
       'the duplicated SUB-4.5KG flag / status badge CSS is gone');
     t.assert(/gw-note-under/.test(mjsSrc) && /gw-note-over/.test(mjsSrc),
       'the hero target-delta notes remain (single state statement)');
+    t.assert(/gw-bpw-badge/.test(mjsSrc) && /cursor:help/.test(mjsSrc),
+      'the UL goal badge with a how-to-reach tooltip exists in the hero');
     t.assert(/gw-wbars/.test(mjsSrc), 'renders the 3-segment weight bars stack');
     t.assert(/gw-progress-card/.test(mjsSrc), 'renders the pack progress card');
     t.assert(/data-gw-pack-all/.test(mjsSrc) && /data-gw-unpack-all/.test(mjsSrc),
       'Pack All / Unpack All buttons are wired');
     t.assert(/data-gw-confirm/.test(mjsSrc), 'Confirm CTA is wired');
+    t.assert(/\.gw-confirm-lbl \{[\s\S]*?text-transform:uppercase/.test(mjsSrc),
+      'confirm CTA label renders uppercase (user request)');
     // Summary button (user: "summary button doesn't work") — the old chain
     // called non-existent globals; it now opens the shared pack summary.
     t.assert(/import \{[^}]*_buildPackSummaryHtml[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
@@ -203,8 +218,12 @@ async function runTests() {
     t.assert(html.indexOf('>1.20</span><span class="gw-bpw-unit">kg</span>') !== -1,
       'BPW hero shows 1.20 kg (1200 g carry only)');
     t.assert(html.indexOf('gw-bpw-num') !== -1, 'renders the big BPW number');
-    t.assert(html.indexOf('DIALED UL') === -1 && html.indexOf('SUB-4.5KG') === -1 && html.indexOf('gw-bpw-flag') === -1,
-      'no duplicated dialed badge / ⚡ SUB-4.5KG flag');
+    t.assert(html.indexOf('SUB-4.5KG') === -1 && html.indexOf('gw-bpw-flag') === -1,
+      'no duplicated ⚡ SUB-4.5KG flag / legacy badge');
+    t.assert(html.indexOf('gw-bpw-badge') !== -1 && html.indexOf('UL') !== -1,
+      'packed pack → the UL goal badge renders in the hero');
+    t.assert(/title="(Reach the 4\.5 kg ultralight target|You hit the 4\.5 kg ultralight target)/.test(html),
+      'UL badge carries the how-to-reach tooltip');
     t.assert(html.indexOf('under 4.5kg UL Target') !== -1,
       'hero note is the single under-target statement (with the delta)');
     t.assert(html.indexOf('UL Dialed') === -1 && html.indexOf('High mobility secured') === -1,
@@ -253,6 +272,8 @@ async function runTests() {
       'empty pack → NO legacy gw-warn pill class on a value (user request)');
     t.assert(html.indexOf('DIALED UL') === -1 && html.indexOf('SUB-4.5KG') === -1,
       'empty pack → no misleading Dialed badge / flag');
+    t.assert(html.indexOf('gw-bpw-badge') === -1,
+      'empty pack → the UL goal badge is hidden (nothing to evaluate yet)');
 
     // Contrast: a packed item drops the warning (badge returns to under/over).
     const sb2 = buildSandbox({
@@ -312,6 +333,54 @@ async function runTests() {
     sbEmpty.sandbox.window.mountGearWeightWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('0 of 1 Packed (0%)') !== -1 && slot2._innerHTML.indexOf('gw-tip-warn') !== -1,
       'nothing packed (even with a closet) → still warns via progress row + amber tip (badge removed in dedup audit)');
+  });
+
+  await tester.group('ⓘ advice icon toggles the tip popover in the hero (user request)', (t) => {
+    // The optimization advice lives behind a small icon at the RIGHT of the
+    // hero — clicking toggles the tip popover below instead of a full-width
+    // text row.
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 6000, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({ wire: true });
+    sb.sandbox.window.mountGearWeightWidget(slot);
+
+    // Info button + popover present when there is advice to show (over target).
+    const infoBtn = slot._handlers['[data-gw-bpw-info]'];
+    const infoPop = slot._handlers['[data-gw-bpw-info-pop]'];
+    t.assert(infoBtn && typeof infoBtn._handlers.click === 'function',
+      'hero renders a wired ⓘ advice button');
+    t.assert(infoPop, 'tip popover exists behind the icon');
+    t.assert(infoBtn.getAttribute('aria-expanded') === null || infoBtn.getAttribute('aria-expanded') === 'false',
+      'popover starts collapsed (aria-expanded absent/false)');
+    t.assert(!infoPop.classList.contains('open'),
+      'popover starts hidden');
+
+    // Click → opens; click again → closes.
+    infoBtn._handlers.click();
+    t.assert(infoPop.classList.contains('open'), 'clicking the icon opens the tip popover');
+    t.assert(infoBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded flips to true when open');
+    infoBtn._handlers.click();
+    t.assert(!infoPop.classList.contains('open'), 'clicking again closes the popover');
+    t.assert(infoBtn.getAttribute('aria-expanded') === 'false', 'aria-expanded flips back to false');
+  });
+
+  await tester.group('dialed pack hides the ⓘ advice icon (no tip to show)', (t) => {
+    // Under the UL target → the hero note states the delta; no advice row,
+    // so no ⓘ affordance.
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 3000, weightType: 'carry' }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gw-bpw-info') === -1,
+      'dialed pack → no ⓘ advice icon (nothing to advise)');
+    t.assert(slot._innerHTML.indexOf('data-gw-bpw-info-pop') === -1,
+      'dialed pack → no tip popover markup');
   });
 
   await tester.group('ghost-only pack computes weight and is not flagged empty (no lastApiResult)', (t) => {
@@ -593,6 +662,11 @@ async function runTests() {
       'over-target pack shows the over-delta note (single state statement)');
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'no celebration while still over target');
+    t.assert(/gw-bpw-badge over/.test(slot._innerHTML)
+      && slot._innerHTML.indexOf('UL Target') !== -1,
+      'over-target pack shows the amber UL-goal badge');
+    t.assert(slot._innerHTML.indexOf('Reach the 4.5 kg ultralight target') !== -1,
+      'over-target badge tooltip explains how to reach the UL target');
 
     // 2. User packs/lights down to under the target → celebrate class + toast.
     sb.sandbox.window.lastApiResult.totalList[0].weight = 3000;
@@ -601,6 +675,9 @@ async function runTests() {
       'crossing under 4.5 kg adds the celebrate class to the hero');
     t.assert(slot._innerHTML.indexOf('under 4.5kg UL Target') !== -1,
       'under-target pack shows the under-delta note (single state statement)');
+    t.assert(/gw-bpw-badge[^>]*(?! over)[^>]*>/.test(slot._innerHTML)
+      && slot._innerHTML.indexOf('You hit the 4.5 kg ultralight target') !== -1,
+      'under-target badge flips to the emerald UL state with a keep-it tooltip');
     t.assert(toasts.length === 1 && toasts[0].title.indexOf('under 4.5 kg') !== -1,
       'crossing fires the Dialed toast exactly once');
 

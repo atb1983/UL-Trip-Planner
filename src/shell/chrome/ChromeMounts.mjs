@@ -1652,6 +1652,7 @@ function globalMountFooter(container) {
 
   var _isMac = (typeof navigator === 'undefined') || !(/(Win|Linux|X11)/i.test(navigator.platform || ''));
   var _mod = _isMac ? '⌘' : 'Ctrl+';
+  var _footerClockInterval = null;
 
   // The kbd shortcut hints are desktop-only affordances (user request):
   // window.tripdialedDesktop is exposed by desktop/preload.js, so in a
@@ -1842,7 +1843,6 @@ function globalMountFooter(container) {
       _footerClockInterval = setInterval(_refreshFooterClock, 1000);
     } catch (_) { /* best-effort */ }
   };
-  _startFooterClock();
   const _openNetPopover = function (dot) {
     try {
       if (!_isNetworkPluginEnabled()) return;
@@ -2093,8 +2093,12 @@ function globalMountFooter(container) {
 
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
+  _startFooterClock();
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
-    window.globalShellMode.onChange(render);
+    window.globalShellMode.onChange(function (mode) {
+      render(mode);
+      _refreshFooterClock();
+    });
   }
   // Expose a narrow refresh seam for the plugin manager. Preference toggles
   // update local state synchronously, so the footer must react in the same

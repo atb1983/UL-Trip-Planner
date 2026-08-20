@@ -92,6 +92,42 @@
     }
   }
 
+  /* Live current date + time pill (user request): the active-trip hero's
+     now-clock moved into the footer after the mode-pulse. Purple tint to
+     read as a sibling status chip, always ticking while in the deployed
+     mode (hidden in every other mode so the strip stays quiet). */
+  #shell-footer .footer-datetime {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 3px 12px !important;
+    border-radius: 12px !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.8px !important;
+    color: #c4b5fd !important;
+    background: rgba(139, 92, 246, 0.14) !important;
+    border: 1px solid rgba(139, 92, 246, 0.45) !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    font-family: var(--font-mono, monospace) !important;
+  }
+
+  #shell-footer .footer-datetime-ico {
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  #shell-footer .footer-datetime-sep {
+    color: rgba(196, 181, 253, 0.5);
+  }
+
+  @media (max-width: 760px) {
+    #shell-footer .footer-datetime {
+      display: none !important;
+    }
+  }
+
   /* Keyboard shortcut hints — P2.10 gap fix. Compact inline row
      matching the mockup's footer shortcut strip. */
   #shell-footer .footer-shortcuts {
