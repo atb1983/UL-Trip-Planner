@@ -1,3 +1,10 @@
-can you write down in a document the flow of the stepper ? and how it works with the hazards, gear. journal etc
-file:///Users/alex/Documents/UL%20Trip%20Planner/UL-Trip-Planner/proposal/active_trip_3phase_mockup.html
+Gear pack editable mode is not longer showing in the active trip . it  only shows teh gear pack summary version.  same thing happens with the journal widget.
+
+
+question, not action
+
+So now we have gear pack widget which has a not editable / summary version which is small. and it is perfect. but we also ahve teh  Gear pack editable widget with the gear pack companion only shows in a full panel. which is fine too.  this includes the dead weight version and the full panel summary version. 
+
+is it worth to split the gear pack widget in. gear pack widget + gear pack full widget (for side panels) and another gear pack full panel ?sid
+
 

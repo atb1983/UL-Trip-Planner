@@ -925,6 +925,13 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     && /\.ha-row1 \{[\s\S]*?grid-column: 1;/.test(cssSrc)
     && /\.ha-row2 \{[\s\S]*?grid-column: 1;/.test(cssSrc),
     'row 1 + chips stay in col 1; the score/menu cluster sits in col 3 spanning rows 1-2 (centered with the capsule)');
+  // Mockup parity: telemetry is a compact single-row pill — weather icon +
+  // hi/lo temperatures, separator, and timer context/value all stay inline.
+  tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?flex-wrap: nowrap;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \.ha-timer-stack \{[\s\S]*?flex-direction: row;/.test(cssSrc),
+    'telemetry capsule keeps weather and timer on one horizontal row');
+  tester.assert(/\.ha-telemetry-capsule \.ha-wx \.wx-desc,[\s\S]*?\.ha-telemetry-capsule \.ha-wx \.wx-warn \{[\s\S]*?display: none;/.test(cssSrc),
+    'telemetry row hides verbose weather detail and warning chips');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
@@ -7916,6 +7923,10 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
     globalUpdateTripUI: function () {},
     globalShowPanel: function () {},
     globalShowToast: function () {},
+    // The lifecycle fixture uses high-intensity conditions. Accept the
+    // explicit RED acknowledge-and-confirm action so the rest of the test
+    // can exercise packing, journaling, and archive behavior.
+    globalShowDeleteConfirmModal: function (opts) { if (opts && opts.onConfirm) opts.onConfirm(); },
   };
   const sb = runOrchestratorInSandbox(sbWindow);
 

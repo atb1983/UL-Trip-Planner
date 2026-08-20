@@ -86,7 +86,7 @@ function atLoadConfirmState() {
     var raw = window.localStorage && window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
     if (raw) return JSON.parse(raw);
   } catch (_) {}
-  return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  return { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
 }
 
 function atSaveConfirmState() {
@@ -218,12 +218,12 @@ var AT_HERO_TEMPLATE = `
     </div>
     <div class="ha-spacer"></div>
   </div>
-  <!-- Telemetry capsule (grid col 2 — spans rows 1+2 so it centers against
-       the combined block). Clicking the weather opens the briefing. -->
+  <!-- Compact telemetry capsule (grid col 2 — spans rows 1+2 so it centers
+       against the combined block). Weather + timer stay on one row like the
+       mockup; detailed warnings remain in the briefing surfaces. -->
   <div class="ha-telemetry-capsule">
-      <!-- Rich weather block (mockup .trip-weather port): condition icon +
-           hi/lo temps + summary line + warning chips. Hydrated by
-           atHydrateHeroWeather; click opens the weather briefing. -->
+      <!-- Compact weather block: condition icon + hi/lo temperatures.
+           Hydrated by atHydrateHeroWeather; click opens the briefing. -->
       <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
         <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
         <div class="wx-main">
@@ -289,70 +289,34 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
   </div>
   </div><!-- /.ha-top-grid -->
-  <!-- Row 3: Mockup v2 5-stage stepper deck — two-line pills (icon + label
-       over a step-state sub-line .ha-ss) in one continuous row (the ▶
-       separators were removed per user request so the steps read together).
-       The state texts match the mockup (Pending / Locked / Ready to Pack /
-       On Trail ✓ / Completed ✓ …) and are hydrated by atHydrateStepper.
-       Every pill carries exactly ONE sub-line — the state text — the gear
-       pill merges its packed counts into it (user request). -->
-  <div class="ha-roadmap" id="at-rm-stepper">
-    <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
-      <span class="ha-si" data-bind="rm-step-icon-weather">🌤️</span>
+  <!-- Compact three-phase roadmap. Gear and Journal remain available as
+       tools through the existing rail/panel surfaces; they are deliberately
+       not represented as mandatory nodes here. The explicit rails keep the
+       connectors centered against the milestone buttons at every width. -->
+  <div class="ha-roadmap" id="at-rm-stepper" role="group" aria-label="Trip roadmap">
+    <button type="button" class="ha-step" id="rm-step-weather" data-rm-step="weather">
+      <span class="ha-si" data-bind="rm-step-icon-weather" aria-hidden="true">🌤️</span>
       <span class="ha-step-col">
-        <span class="ha-sl">1. Conditions</span>
-        <!-- Step-state line is the SINGLE advisory surface (user request:
-             no duplicate ⚠️ chip — the line reads ⚠️ N Hazards while
-             planning and Reviewed ⚠️ ✓ once confirmed). -->
+        <span class="ha-sl">1. Brief</span>
         <span class="ha-ss" data-bind="rm-step-state-weather">Pending</span>
       </span>
-    </div>
-    <div class="ha-step" id="rm-step-gear" data-rm-step="gear">
-      <span class="ha-step-stack">
-        <span class="ha-step-stack-row">
-          <span class="ha-si">🎒</span>
-          <span class="ha-sl">2. Gear Pack</span>
-        </span>
-        <!-- Single label (user request): the packed/unpacked counts merge
-             into the state line — "Packed ✓ · 3 packed · 5 left" — so the
-             chip needs only the one state binding, no separate count. -->
-        <span class="ha-ss" data-bind="rm-step-state-gear">Locked</span>
-      </span>
-    </div>
-    <div class="ha-step" id="rm-step-start" data-rm-step="start">
-      <span class="ha-step-stack">
-        <span class="ha-step-stack-row">
-          <span class="ha-si">🧭</span>
-          <span class="ha-sl">3. Start Trip</span>
-        </span>
-        <span class="ha-ss" data-bind="rm-step-state-start">Pending</span>
-      </span>
-    </div>
-    <div class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
-      <span class="ha-step-stack">
-        <span class="ha-step-stack-row">
-          <span class="ha-si">🥾</span>
-          <span class="ha-sl">4. On Trail</span>
-        </span>
-        <span class="ha-ss" data-bind="rm-step-state-ontrail">Pending</span>
-      </span>
-    </div>
-    <div class="ha-step" id="rm-step-journal" data-rm-step="trail">
-      <span class="ha-step-stack">
-        <span class="ha-step-stack-row">
-          <span class="ha-si">📓</span>
-          <span class="ha-sl">5. Journal</span>
-        </span>
-        <span class="ha-ss" data-bind="rm-step-state-trail">Locked</span>
-      </span>
-    </div>
-    <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
-      <span class="ha-si">📊</span>
+    </button>
+    <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+    <button type="button" class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
+      <span class="ha-si" aria-hidden="true">🥾</span>
       <span class="ha-step-col">
-        <span class="ha-sl">6. Summary</span>
-        <span class="ha-ss" data-bind="rm-step-state-summary">Final</span>
+        <span class="ha-sl">2. On Trail</span>
+        <span class="ha-ss" data-bind="rm-step-state-ontrail">Locked</span>
       </span>
-    </div>
+    </button>
+    <span class="ha-road-track" id="track-2" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
+    <button type="button" class="ha-step" id="rm-step-summary" data-rm-step="summary">
+      <span class="ha-si" aria-hidden="true">🏁</span>
+      <span class="ha-step-col">
+        <span class="ha-sl">3. Wrap</span>
+        <span class="ha-ss" data-bind="rm-step-state-summary">Locked</span>
+      </span>
+    </button>
   </div>
   <!-- Hero warning teaser (AT-7): slim one-line pointer to the Insights
        card when high/med advisories exist. Hidden by default — shown by
@@ -391,7 +355,7 @@ var AT_HERO_TEMPLATE = `
   <div class="hero-footer" id="at-hero-footer">
     <div class="hf-hint" id="at-footer-hint">
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
-       <span class="hint-txt" data-bind="at-footer-hint">Step 1 of 6: Review alpine conditions &amp; hazards before confirming weather.</span>
+       <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
       <!-- Warning action (user request): shown only while unconfirmed weather
            advisories exist — the hint text carries the red/yellow (HIGH/MED)
            breakdown, and this button opens + scrolls to the Trip Insights &
@@ -927,6 +891,7 @@ function atDeriveTripState() {
     tdTripConfirmState.tripState = 'pre-deploy';
     tdTripConfirmState.weatherConfirmed = false;
     tdTripConfirmState.packedComplete = false;
+    tdTripConfirmState.hazardsAcknowledged = false;
     atSaveConfirmState();
     try {
       window.isMissionCompleted = false;
@@ -949,7 +914,7 @@ function atDeriveTripState() {
     var deployedAt = window.localStorage && window.localStorage.getItem('mission_deployed_at');
     if (isLocked || deployedAt) return 'active';
   } catch (_) {}
-  if (!tdTripConfirmState) tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  if (!tdTripConfirmState) tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
   tdTripConfirmState.tripState = 'pre-deploy';
   atSaveConfirmState();
   return 'pre-deploy';
@@ -2142,7 +2107,7 @@ function atIsGearStep() {
 }
 
 // Resolve the active step identifier (weather / gear / start / ontrail / trail / summary).
-function atResolveActiveStep(step) {
+function atResolveActiveStepLegacy(step) {
   if (step) return step;
   if (tdStepFocusOverride) return tdStepFocusOverride;
   var cs = tdTripConfirmState || atLoadConfirmState();
@@ -2168,6 +2133,23 @@ function atResolveActiveStep(step) {
     if (cs.weatherConfirmed) return atIsPluginEnabled('gearManager') ? 'gear' : 'start';
     return 'weather';
   }
+  return 'weather';
+}
+
+// Production three-phase resolver. Gear and Journal remain panel/tool surfaces;
+// they never become mandatory roadmap phases or start/finish gates.
+function atResolveActiveStep(step) {
+  if (step === 'brief' || step === 'weather') return 'weather';
+  if (step === 'ontrail' || step === 'trail' || step === 'start') return step === 'trail' ? 'trail' : 'ontrail';
+  if (step === 'wrap' || step === 'summary') return 'summary';
+  if (tdStepFocusOverride) {
+    if (tdStepFocusOverride === 'weather' || tdStepFocusOverride === 'ontrail' || tdStepFocusOverride === 'summary') {
+      return tdStepFocusOverride;
+    }
+  }
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  if (cs && (cs.tripState === 'complete' || cs.isComplete)) return 'summary';
+  if (cs && (cs.tripState === 'active' || cs.isLive)) return 'ontrail';
   return 'weather';
 }
 
@@ -2752,7 +2734,7 @@ function atWireHeaderMore(canvas) {
 var atPrevStepConfirmed = null;
 var atPrevStepCanvas = null;
 
-function atHydrateStepper(canvas) {
+function atHydrateStepperLegacy(canvas) {
   if (!canvas) return;
   // Reset the transition memory when a fresh canvas mounts (navigation
   // away and back) so already-confirmed steps never replay their pop.
@@ -3021,6 +3003,79 @@ function atHydrateStepper(canvas) {
   try { atApplyStepperTapHighlight(canvas); } catch (_) {}
 }
 
+// ── Production three-phase roadmap hydration ────────────────────────
+// The hero shows only the mandatory journey. The legacy six-node renderer
+// remains named above for compatibility with older isolated callers, but is
+// not used by the production mount.
+function atHydrateStepper(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var road = canvas.querySelector('#at-rm-stepper');
+  // Keep isolated legacy callers/tests safe while the mounted production
+  // template uses only the three-phase roadmap. A real canvas always has
+  // #at-rm-stepper; old callers provide only the former node mocks.
+  if (!road) {
+    var legacyProbe = canvas.querySelector('.ha-step[data-rm-step="start"]') || canvas.querySelector('#rm-step-start');
+    if (legacyProbe && typeof atHydrateStepperLegacy === 'function') {
+      atHydrateStepperLegacy(canvas);
+    }
+    return;
+  }
+  var state = atDeriveTripState();
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var activeKey = state === 'complete' ? 'summary' : (state === 'active' ? 'ontrail' : 'weather');
+  var redPending = atHazardsNeedAcknowledgement(cs);
+  var forecastPending = !(cs && cs.weatherConfirmed);
+  var phaseDefs = [
+    { key: 'weather', label: '1. Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
+      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? 'Confirm forecast' : 'Ready to start')) : 'Brief complete ✓',
+      cls: state === 'pre-deploy' ? 'active' : 'done' },
+    { key: 'ontrail', label: '2. On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
+      state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
+      cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
+    { key: 'summary', label: '3. Wrap', icon: '🏁', title: 'Wrap — review the trip, journal, and gear audit',
+      state: state === 'complete' ? 'Ready to review' : 'Locked',
+      cls: state === 'complete' ? 'active' : 'locked' }
+  ];
+  // The rails are real layout elements rather than pseudo-elements. This
+  // makes their vertical midpoint independent of the label height and keeps
+  // track-1/track-2 aligned with the milestone buttons on narrow screens.
+  var track1 = typeof road.querySelector === 'function' ? road.querySelector('#track-1') : null;
+  var track2 = typeof road.querySelector === 'function' ? road.querySelector('#track-2') : null;
+  var tripStarted = state === 'active' || state === 'complete';
+  var tripComplete = state === 'complete';
+  if (track1 && track1.classList) track1.classList.toggle('lit', tripStarted);
+  if (track2 && track2.classList) track2.classList.toggle('lit', tripComplete);
+  for (var i = 0; i < phaseDefs.length; i++) {
+    var def = phaseDefs[i];
+    var rm = canvas.querySelector('.ha-step[data-rm-step="' + def.key + '"]');
+    if (!rm) continue;
+    if (rm.style) rm.style.display = '';
+    if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-hidden');
+    rm.className = 'ha-step ' + def.cls;
+    rm.setAttribute('title', def.title);
+    rm.setAttribute('aria-label', def.title + '. ' + def.state);
+    rm.setAttribute('aria-disabled', def.key === activeKey ? 'false' : 'true');
+    if (def.key === activeKey) rm.setAttribute('aria-current', 'step');
+    else if (typeof rm.removeAttribute === 'function') rm.removeAttribute('aria-current');
+    var icon = rm.querySelector('.ha-si');
+    if (icon) icon.textContent = def.icon;
+    var label = rm.querySelector('.ha-sl');
+    if (label) label.textContent = def.label;
+    atSetBind(canvas, 'rm-step-state-' + def.key, def.state);
+    var chip = rm.querySelector('.ha-ss');
+    if (chip && def.cls !== 'active' && chip.classList && chip.classList.contains('rm-pop')) chip.classList.remove('rm-pop');
+    if (chip && def.cls === 'done' && atPrevStepConfirmed && !atPrevStepConfirmed[def.key] && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      chip.classList.add('rm-pop');
+    }
+  }
+  atPrevStepConfirmed = { weather: state !== 'pre-deploy', ontrail: state === 'complete', summary: false };
+  if (typeof window !== 'undefined' && typeof window.syncDeployedRailState === 'function') {
+    try { window.syncDeployedRailState({ briefing: phaseDefs[0].cls, active: phaseDefs[1].cls, summary: phaseDefs[2].cls }); } catch (_) {}
+  }
+  try { atSyncRailHighlight(activeKey); } catch (_) {}
+  try { atApplyStepperTapHighlight(canvas); } catch (_) {}
+}
+
 // ── Mission stepper: wire rm-step click handlers ────────────────────
 // ── Step chrome sync: rail tab highlight + right inspector panel ────
 // A stepper-chip click both selects the matching shell-rail tab and opens
@@ -3134,27 +3189,26 @@ function atSyncStepChrome(step) {
 
 // Canonical visible step order — mirrors atHydrateStepper's
 // stepVisibleKeys (weather → gear? → start → ontrail? → trail? → summary).
+function atStepOrderKeysLegacy() {
+  return ['weather', 'gear', 'start', 'ontrail', 'trail', 'summary'];
+}
+
 function atStepOrderKeys() {
-  var keys = ['weather', 'start', 'summary'];
-  if (atIsPluginEnabled('gearManager')) keys.splice(keys.indexOf('start'), 0, 'gear');
-  // On Trail is a core step after Start Trip — same rule as atHydrateStepper.
-  keys.splice(keys.indexOf('start') + 1, 0, 'ontrail');
-  if (atIsPluginEnabled('journal')) {
-    keys.splice(keys.indexOf('ontrail') + 1, 0, 'trail');
-  }
-  return keys;
+  return ['weather', 'ontrail', 'summary'];
 }
 
 // A prep step is back-locked when the CURRENT step sits after it in the
 // visible order (e.g. on the gear step, tapping Conditions is locked; on
 // the start step or later, tapping Conditions + Gear Pack are locked).
+function atIsStepBackLockedLegacy(stepKey) {
+  return stepKey === 'weather' || stepKey === 'gear';
+}
+
 function atIsStepBackLocked(stepKey) {
-  if (stepKey !== 'weather' && stepKey !== 'gear') return false;
   var keys = atStepOrderKeys();
   var curIdx = keys.indexOf(atResolveActiveStep());
   var stepIdx = keys.indexOf(stepKey);
-  if (curIdx === -1 || stepIdx === -1) return false;
-  return stepIdx < curIdx;
+  return curIdx !== -1 && stepIdx !== -1 && stepIdx < curIdx;
 }
 
 // Locked prep-step tap → full-widget modal:
@@ -3290,8 +3344,10 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
     if (atIsStepBackLocked(step)) {
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       try { if (atOpenLockedStepModal(step)) return; } catch (_) {}
-      // No modal surface available — fall through to the default
-      // navigation so the tap never dead-ends.
+      if (typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('🔒 Phase locked', 'The trip only moves forward. Use Gear or Journal tools to review details.'); } catch (_) {}
+      }
+      return;
     }
     try {
       // Session layout override for the clicked step.
@@ -3335,13 +3391,10 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
 function atDeployWarningReasons() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
-  var gearDone = !!(cs && cs.packedComplete);
-  var gearOn = atIsPluginEnabled('gearManager');
   var reasons = [];
-  if (!wxConfirmed) reasons.push('Weather forecast not confirmed');
-  // Gear Manager off → no gear step exists, so 'Gear list not packed' is
-  // never an incomplete-step reason (mirrors the hidden gear chip).
-  if (gearOn && !gearDone) reasons.push('Gear list not packed');
+  if (!wxConfirmed) reasons.push('Weather forecast not confirmed');    // Gear is a tool, not a phase gate. Its readiness is surfaced by the
+    // Gear widget and hero chip, but it never appears in start reasons.
+
   // Deprecated pre-deploy trip (user request): the planned start time has
   // already passed — the weather/gear logic was computed for a stale window,
   // so the deploy confirm surfaces it alongside the other reasons.
@@ -3363,7 +3416,7 @@ function atDeployWarningReasons() {
   return reasons;
 }
 
-function atHydrateDeployBtn(canvas) {
+function atHydrateDeployBtnLegacy(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
   if (!btn || typeof btn.querySelector !== 'function') return;
@@ -3647,11 +3700,118 @@ function atHydrateDeployBtn(canvas) {
   }
 }
 
+// Production CTA hydration for the three-phase flow. Gear readiness is
+// deliberately surfaced by the existing Gear widget, but never gates Start.
+function atHydrateDeployBtn(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var btn = canvas.querySelector('#at-deploy-btn');
+  if (!btn || typeof btn.querySelector !== 'function') return;
+  var state = atDeriveTripState();
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  var redPending = atHazardsNeedAcknowledgement(cs);
+  var wxCta = canvas.querySelector('#at-confirm-weather-cta');
+  var gearCta = canvas.querySelector('#at-confirm-gear-cta');
+  var logCta = canvas.querySelector('#at-log-trip-cta');
+  var finishCta = canvas.querySelector('#at-finish-trip-cta');
+  if (gearCta && gearCta.style) gearCta.style.display = 'none';
+  if (logCta && logCta.style) logCta.style.display = 'none';
+  if (wxCta && wxCta.style) wxCta.style.display = state === 'pre-deploy' && !wxConfirmed ? '' : 'none';
+  if (finishCta && finishCta.style) finishCta.style.display = state === 'active' ? '' : 'none';
+  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxConfirmed) || state === 'complete') ? '' : 'none';
+  if (btn.classList && typeof btn.classList.remove === 'function') {
+    btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
+  }
+  var label = btn.querySelector('.deploy-label');
+  var icon = btn.querySelector('.deploy-icon');
+  if (state === 'complete') {
+    btn.classList.add('complete', 'emerald');
+    if (label) label.textContent = atCompleteCtaMorphed ? 'RETURN TO DASHBOARD' : 'EXPEDITION COMPLETED ✓';
+    if (icon) icon.textContent = atCompleteCtaMorphed ? '🏠' : '✅';
+    btn.setAttribute('aria-label', atCompleteCtaMorphed ? 'Return to Dashboard' : 'Expedition complete — return to Dashboard');
+    if (!atCompleteCtaMorphed && !atCompleteCtaTimer && canvas.ownerDocument) {
+      var morphCanvas = canvas;
+      atCompleteCtaTimer = setTimeout(function () {
+        atCompleteCtaTimer = null;
+        atCompleteCtaMorphed = true;
+        try { atHydrateDeployBtn(morphCanvas); } catch (_) {}
+      }, 4000);
+    }
+  } else if (state === 'pre-deploy') {
+    btn.classList.add('pre-deploy', 'ready', 'emerald');
+    if (label) label.textContent = 'START TRIP (DEPART ON TRAIL)';
+    if (icon) icon.textContent = '🚀';
+    btn.setAttribute('aria-label', 'Start the trip');
+    btn.setAttribute('title', 'Start the trip');
+  } else {
+    btn.classList.add('active', 'emerald');
+    if (label) label.textContent = 'FINISH TRIP & VIEW WRAP';
+    if (icon) icon.textContent = '🏁';
+    btn.setAttribute('aria-label', 'Finish trip and view wrap');
+  }
+  if (wxCta && typeof wxCta.querySelector === 'function') {
+    var counts = atWeatherWarningCounts();
+    var wxLabel = wxCta.querySelector('.cta-label');
+    var wxIcon = wxCta.querySelector('.cta-ico');
+    if (redPending) {
+      if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONFIRM FORECAST';
+      if (wxIcon) wxIcon.textContent = '🚩';
+    } else {
+      if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONFIRM FORECAST' : 'CONFIRM FORECAST';
+      if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
+    }
+    if (wxCta.classList) {
+      wxCta.classList.remove('warn-red', 'warn-amber');
+      if (redPending || counts.high > 0) wxCta.classList.add('warn-red');
+      else if (counts.med > 0) wxCta.classList.add('warn-amber');
+    }
+    if (typeof wxCta.setAttribute === 'function') {
+      wxCta.setAttribute('aria-label', redPending ? 'Review serious hazards and confirm the forecast' : 'Confirm forecast');
+      wxCta.setAttribute('title', redPending ? 'Review the serious hazards and explicitly confirm the forecast in one action' : 'Confirm the current forecast');
+    }
+  }
+  var hint = canvas.querySelector('#at-footer-hint') || canvas.querySelector('[data-bind="at-footer-hint"]');
+  var hintIcon = canvas.querySelector('[data-bind="at-footer-hint-ico"]');
+  if (hint) {
+    var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
+      : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
+      : (redPending ? 'Serious hazards require review before you can confirm the forecast.'
+      : (wxConfirmed ? 'Forecast confirmed. Start when you are ready.' : 'Review conditions, then confirm the forecast.')));
+    var hintTarget = (typeof hint.querySelector === 'function')
+      ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
+      : hint;
+    if (hintTarget) hintTarget.textContent = hintText;
+  }
+  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : '👉');
+  var warnBtn = canvas.querySelector('#at-footer-warn-btn');
+  var showWarn = state === 'pre-deploy' && atWeatherWarningCounts().high + atWeatherWarningCounts().med > 0;
+  if (warnBtn) {
+    if (warnBtn.style) warnBtn.style.display = showWarn ? '' : 'none';
+    if (showWarn) {
+      if (typeof warnBtn.removeAttribute === 'function') warnBtn.removeAttribute('hidden');
+    } else if (typeof warnBtn.setAttribute === 'function') {
+      warnBtn.setAttribute('hidden', '');
+    }
+  }
+}
+
+function atHasJournalEntry() {
+  try {
+    var notes = atReadJournalNotes();
+    return Array.isArray(notes) && notes.length > 0;
+  } catch (_) { return false; }
+}
+
 // Finish the ACTIVE trip — shared by the deploy button's FINISH TRIP state
 // and the trail-done FINISH TRIP CTA (under the Journal chip). Confirms
 // through the shared modal, then archives via globalFinishMission and
 // routes to the summary/debrief.
 function atCompleteTrip(canvas) {
+  // Journal is a tool, not a gate. Give a single soft nudge, then continue
+  // through the normal finish confirmation so users are never stranded.
+  if (!atHasJournalEntry() && typeof window.globalShowToast === 'function') {
+    try { window.globalShowToast('📓 No journal entry yet', 'You can still wrap now; Journal remains available for your trip notes.'); } catch (_) {}
+  }
   var _completeTrip = function () {
     if (typeof window.globalFinishMission === 'function') {
       try { window.globalFinishMission(); } catch (_) {}
@@ -3755,17 +3915,18 @@ function atWireDeployBtn(canvas) {
     });
   }
 
-  // Wire the weather-confirm CTA in the deploy row.
+  // Wire the Brief CTA: RED hazards require a separate explicit review /
+  // acknowledgment; the next click is then the explicit forecast confirm.
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   if (wxCta && typeof wxCta.getAttribute === 'function' && wxCta.getAttribute('data-wired-wx-cta') === null) {
     wxCta.setAttribute('data-wired-wx-cta', '');
     wxCta.addEventListener('click', function () {
-      if (typeof window.globalConfirmWeather === 'function') {
+      var current = tdTripConfirmState || atLoadConfirmState();
+      if (atHazardsNeedAcknowledgement(current)) {
+        try { atReviewHazards(); } catch (_) {}
+      } else if (typeof window.globalConfirmWeather === 'function') {
         try { window.globalConfirmWeather(); } catch (_) {}
       }
-      // Immediately swap back to deploy button.
-      wxCta.style.display = 'none';
-      if (btn && btn.style) btn.style.display = '';
       atHydrateDeployBtn(canvas);
     });
   }
@@ -6178,7 +6339,7 @@ function atSyncMissionLockState(mode) {
 
 // AT-190: globalPrimaryAction() — replaces direct 'globalConfirmWeather' with unified action
 // This matches mockup: deploy-mission-btn onClick calls globalPrimaryAction()
-function globalPrimaryAction() {
+function globalPrimaryActionLegacy() {
   if (typeof window.globalShowToast !== 'function') return;
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = cs && cs.weatherConfirmed;
@@ -6217,6 +6378,67 @@ function globalPrimaryAction() {
     }
     return;
   }
+}
+
+function atHasRedHazards() {
+  try { return atWeatherWarningCounts().high > 0; } catch (_) { return false; }
+}
+
+function atHazardFingerprint() {
+  try { return atWeatherWarningTitles().join('|'); } catch (_) { return ''; }
+}
+
+function atHazardsNeedAcknowledgement(cs) {
+  var state = cs || tdTripConfirmState || atLoadConfirmState();
+  if (!atHasRedHazards()) return false;
+  if (!state || !state.hazardsAcknowledged) return true;
+  var current = atHazardFingerprint();
+  // Older acknowledgments may not have a fingerprint. Treat them as stale so
+  // a serious advisory can never be silently carried across the migration.
+  return !state.hazardFingerprint || !current || state.hazardFingerprint !== current;
+}
+
+function atReviewHazards() {
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  var titles = atWeatherWarningTitles();
+  var finishReview = function () {
+    cs.hazardsAcknowledged = true;
+    cs.hazardFingerprint = atHazardFingerprint();
+    // The label deliberately names both commitments. This removes one click
+    // from the RED departure path without silently inferring forecast consent.
+    cs.weatherConfirmed = true;
+    tdTripConfirmState = cs;
+    atSaveConfirmState();
+    var canvas = document.getElementById('shell-canvas');
+    if (canvas) { try { globalUpdateTripUI(canvas); } catch (_) {} }
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('✓ Hazards acknowledged · Forecast confirmed', 'You can start the trip when ready.'); } catch (_) {}
+    }
+  };
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Review serious hazards',
+      message: 'These conditions may affect your route. Review and acknowledge them before confirming the forecast.',
+      items: titles.slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; }),
+      confirmLabel: 'Acknowledge & Confirm Forecast',
+      onConfirm: finishReview
+    });
+    return;
+  }
+  if (typeof window.globalShowToast === 'function') {
+    try { window.globalShowToast('Review serious hazards before starting.'); } catch (_) {}
+  }
+}
+
+// The hero owns the phase transition; Gear and Journal remain tool surfaces.
+function globalPrimaryAction() {
+  var cs = tdTripConfirmState || atLoadConfirmState();
+  if (atHazardsNeedAcknowledgement(cs)) { atReviewHazards(); return; }
+  if (!cs.weatherConfirmed) {
+    if (typeof window.globalConfirmWeather === 'function') window.globalConfirmWeather();
+    return;
+  }
+  if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
 }
 
 // AT-191: globalOpenBriefing() — ported from mockup globalOpenBriefing(cardId)
@@ -6319,6 +6541,10 @@ function globalReopenMission() {
 // and updates the UI (badge, stepper, deploy button).
 function globalConfirmWeather() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
+  if (atHazardsNeedAcknowledgement(tdTripConfirmState)) {
+    atReviewHazards();
+    return;
+  }
   tdTripConfirmState.weatherConfirmed = true;
   atSaveConfirmState();
   // The confirm state advanced past the weather step — drop any session
@@ -6345,17 +6571,15 @@ function globalConfirmWeather() {
 function globalFinishPacking() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.packedComplete = true;
-  atSaveConfirmState();
-  // Packing finished — clear the session stepper-click layout override so
-  // the canonical (depart) layout re-applies on the next UI sync.
+  atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
+  // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;
+
   atSetTrailLaunched(false);
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
-    // Packing finished → the canonical step machine advances to the depart
-    // step; sync rail + right inspector like a chip click (active trip panel).
-    try { atSyncStepChrome(atResolveActiveStep()); } catch (_) {}
+    // Gear remains available as a tool; the phase roadmap stays unchanged.
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!'); } catch (_) {}
     }
@@ -6363,7 +6587,7 @@ function globalFinishPacking() {
 }
 
 // Deploy / activate the mission. Transitions pre-deploy → active.
-function globalDeployMission() {
+function globalDeployMissionLegacy() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   // User request: starting the trip with weather or gear NOT confirmed shows
   // a warning dialog — accepting AUTO-CONFIRMS both steps and then starts.
@@ -6443,6 +6667,40 @@ function globalDeployMission() {
     }
   }
   _doDeploy();
+}
+
+// Production start transition. It never auto-confirms Gear or Forecast:
+// Gear is a tool, while Forecast and serious hazards are explicit gates.
+function globalDeployMission() {
+  if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
+  if (tdTripConfirmState.tripState !== 'pre-deploy') return;
+  if (atHazardsNeedAcknowledgement(tdTripConfirmState)) { atReviewHazards(); return; }
+  if (!tdTripConfirmState.weatherConfirmed) {
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('Confirm the forecast before starting.'); } catch (_) {}
+    }
+    return;
+  }
+  tdTripConfirmState.tripState = 'active';
+  atSaveConfirmState();
+  try {
+    var deployStamp = String(Date.now());
+    window.mission_deployed_at = deployStamp;
+    window.localStorage.setItem('mission_deployed_at', deployStamp);
+    window.isMissionLocked = true;
+    window.localStorage.setItem('is_mission_locked', 'true');
+  } catch (_) {}
+  tdStepFocusOverride = null;
+  atSetTrailLaunched(false);
+  var canvas = document.getElementById('shell-canvas');
+  if (canvas) {
+    try { globalUpdateTripUI(canvas); } catch (_) {}
+    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip'); } catch (_) {}
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('🏁 Trip started', 'You are on trail. Gear and Journal remain available anytime.'); } catch (_) {}
+    }
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
+  }
 }
 
 // Archive the completed trip into BOTH history stores the UI reads:
@@ -6610,10 +6868,11 @@ function globalFinishMission() {
   var canvas = document.getElementById('shell-canvas');
   if (canvas) {
     window.globalUpdateTripUI(canvas);
-    // Switch to the debrief panel — journal plugin off → summary panel
-    // (the rail has no journal button either, user request).
+    // Wrap is the destination of the finish action. Journal remains an
+    // available tool inside the completed-trip surfaces, but it should not
+    // replace the summary/debrief panel as the primary post-finish view.
     if (typeof window.globalShowPanel === 'function') {
-      try { window.globalShowPanel(atIsPluginEnabled('journal') ? 'journal' : 'summary'); } catch (_) {}
+      try { window.globalShowPanel('summary'); } catch (_) {}
     }
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('\u2705 Trip complete', 'Great adventure! Your trip summary is ready below.'); } catch (_) {}
@@ -7046,7 +7305,7 @@ function atRoutePanelToSideInspector(panelName) {
   var journalPanel = document.getElementById('at-side-journal-panel');
   var mapCard = document.getElementById('td-canvas-map-card');
 
-  var TAB_TO_STEP = { 'briefing': 'weather', 'gear-checklist': 'gear', 'active': 'start', 'journal': 'trail', 'summary': 'summary', 'map': 'trail' };
+  var TAB_TO_STEP = { 'briefing': 'weather', 'gear-checklist': 'gear', 'active': 'ontrail', 'journal': 'trail', 'summary': 'summary', 'map': 'trail' };
   // Sidebar parity with the stepper back-lock (user request): clicking the
   // Conditions (briefing) or Gear Pack (gear-checklist) sidebar button when
   // that step is DONE or SKIPPED must not navigate back — show the step's
@@ -7447,6 +7706,9 @@ if (typeof window !== 'undefined') {
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atComputeTripScore = atComputeTripScore;
   window.atDeployWarningReasons = atDeployWarningReasons;
+  window.atHasRedHazards = atHasRedHazards;
+  window.atHazardsNeedAcknowledgement = atHazardsNeedAcknowledgement;
+  window.atReviewHazards = atReviewHazards;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;
   window.tdParseFeel = tdParseFeel;
