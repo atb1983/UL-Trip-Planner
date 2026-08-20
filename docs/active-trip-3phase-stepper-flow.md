@@ -1,484 +1,289 @@
 # Active Trip — Three-Phase Stepper Flow
 
-**Status:** Proposed UX contract  
-**Source:** `proposal/active_trip_3phase_mockup.html`  
-**Scope:** Active Trip journey, hazard handling, Gear checklist, Trip Journal, dead-weight audit, and wrap-up behavior
+**Status:** Production contract
+**Source of truth:** `src/views/ActiveTripView.mjs` and `src/views/ActiveTripView.html`
+**Visual reference:** `proposal/active_trip_3phase_mockup.html`
 
-> This document describes the three-phase flow represented by the current Active Trip mockup. It is intentionally different from older Active Trip documents that describe a five-step or plugin-dynamic roadmap. In this model, **Gear and Journal are tools, not steps**.
+This document defines the Active Trip hero journey. The hero stepper contains only the mandatory phases:
+
+```text
+Brief  ─────────  On Trail  ─────────  Wrap
+```
+
+**Gear** and **Journal** are existing tools, not phases. They remain available through the shell rail, hero/rail panel routing, Gear Pack widgets, and Journal widgets. Opening or using either tool never advances the roadmap.
 
 ---
 
 ## 1. Product model
 
-The stepper represents only the mandatory journey:
+The stepper answers one question: **where am I in the trip journey?** It does not represent every task available in the workspace.
 
-```text
-1. Brief  ───────  2. On Trail  ───────  3. Wrap
-```
-
-The user can open **Gear** or **Journal** from any phase through:
-
-- the top toolbar toggles;
-- the Gear and Journal chips in the trip hero;
-- the contextual secondary CTA for the current phase.
-
-Opening either tool does not advance, complete, or add a step to the journey.
-
-### Design principles
-
-1. **The stepper is a roadmap, not a set of tabs.** Numbered nodes are connected by a progress track. Completed phases display a checkmark; the active phase is highlighted; future phases are locked.
-2. **The journey is forward-only.** Once the trip is live, the user cannot return to Brief and deploy again. After the trail phase ends, the user moves to Wrap.
-3. **Forecast confirmation is explicit.** Viewing conditions or opening the hazard review does not confirm the forecast. The user must tap **Confirm Forecast**.
-4. **Red hazards are a safety gate.** Serious hazards must be reviewed and explicitly acknowledged before the trip can start.
-5. **Gear is a soft nudge, not a start gate.** Missing must-have gear is surfaced clearly, but it does not prevent starting.
-6. **Journal completion is a soft nudge, not a wrap gate.** If no trail notes exist, the user is invited to write one, but may skip it.
-7. **The same gear and journal state is visible everywhere.** Hero chips, overlays, the live trip, and the wrap summary are synchronized.
-
----
-
-## 2. Phase overview
-
-| Phase | Purpose | Entry condition | Primary action | Exit condition |
+| Phase | Purpose | Entry | Primary action | Exit |
 |---|---|---|---|---|
-| **Brief** | Review route conditions, hazards, and forecast | New trip / pre-deploy | Confirm Forecast, then Start Trip | Forecast confirmed and trip started |
-| **On Trail** | Record a live trip and monitor progress | Trip deployed | Finish Trip → Wrap | User finishes trip, with optional journal nudge |
-| **Wrap** | Review results, dead weight, and journal; export the log | Trip ended | Export Trip Log | Export completes; wrap remains viewable |
+| **Brief** | Review conditions, hazards, and forecast before departure | New trip / pre-deploy | Confirm Forecast, then Start Trip | Trip starts |
+| **On Trail** | Monitor the live trip and record field notes | Trip started | Finish Trip & View Wrap | Trip is completed |
+| **Wrap** | Review the trip, Gear/Journaling outcomes, and history export | Trip completed | Existing summary/export actions | Remains viewable |
 
-### Stepper visual states
+The production hero renders a compact roadmap with three milestone buttons and two explicit connector rails (`track-1` and `track-2`). The rails are centered by layout, not by a pseudo-element offset, and fill as the journey advances:
 
-- **Active:** Cyan node/ring, active label, current phase content visible.
-- **Done:** Filled green/cyan node with `✓`; progress track to the next phase is lit.
-- **Locked:** Muted node and state text; clicking it produces an explanatory toast.
-- **Danger:** Brief node receives a red treatment while serious hazards remain unacknowledged.
+- `0%`: Brief is active;
+- `50%`: Brief is complete and On Trail is active; `track-1` is lit;
+- `100%`: On Trail is complete and Wrap is active; both rails are lit.
 
-The hero status capsule also reflects the journey:
-
-| Trip state | Status capsule |
-|---|---|
-| Pre-deploy, forecast not confirmed | Getting ready |
-| Forecast confirmed, not deployed | Ready to go |
-| Deployed | On the trail; elapsed timer running |
-| Trip ended | Trip complete; total duration shown |
+The active phase has `aria-current="step"`. Completed and future phases expose `aria-disabled="true"` and cannot move the trip backward or forward out of order. The current phase remains the only highlighted “you are here” node. Locked controls remain interactive for an explanatory toast rather than using a native disabled state that would remove that feedback path.
 
 ---
 
-## 3. Phase 1 — Brief
+## 2. Canonical state
 
-### Goal
+The existing persisted confirmation state remains the storage boundary:
 
-Give the user enough information to make an informed go/no-go decision:
-
-- review forecast conditions for the route and trip window;
-- review serious hazards and moderate advisories;
-- explicitly confirm the forecast;
-- optionally review Gear without leaving the phase.
-
-### Initial state
-
-The Brief node is active. The inspector shows the conditions briefing, including:
-
-- daytime high and overnight low;
-- wind direction, expected wind, and gusts;
-- precipitation chance;
-- route-specific hazards and advisories;
-- the current weather/readiness badge.
-
-The CTA is determined in this order:
-
-1. If unacknowledged RED hazards exist: **Review & Acknowledge Hazards**.
-2. Otherwise, if the forecast has not been confirmed: **Confirm Forecast**.
-3. Otherwise: **Start Trip**.
-
-### Brief transition flow
-
-```text
-Open Brief
-   │
-   ├─ RED hazards present and unacknowledged
-   │      └─ Review hazards → acknowledge risks
-   │
-   ├─ Forecast not confirmed
-   │      └─ Confirm Forecast
-   │
-   └─ Forecast confirmed and RED hazards acknowledged/absent
-          └─ Start Trip → On Trail
+```js
+{
+  weatherConfirmed: boolean,
+  packedComplete: boolean,          // Gear status only; never a start gate
+  hazardsAcknowledged: boolean,
+  hazardFingerprint: string,        // advisory set reviewed by the user
+  tripState: 'pre-deploy' | 'active' | 'complete'
+}
 ```
 
-Reviewing conditions is not itself a transition. Only the explicit **Confirm Forecast** action changes `forecastConfirmed` to true.
+Additional existing state is retained for the existing tools and history integration:
 
-### Hazard shortcut
+- `td_active_trip_journal` — Journal data and notes;
+- `td_gear_checklist` and existing Gear Pack persistence — packed items and weight;
+- `mission_deployed_at` — live timer origin;
+- existing archive/history keys — completed trip history.
 
-When MED or RED hazards exist, the Brief footer shows **Review Hazards**. It opens the hazard dialog without changing the phase. The shortcut is hidden on On Trail and Wrap because hazard review is a pre-start concern in this flow.
+The hero derives its phase from `tripState`:
 
----
+```text
+pre-deploy → Brief
+active     → On Trail
+complete   → Wrap
+```
 
-## 4. Hazard behavior
-
-The mockup uses two hazard levels:
-
-- **RED:** Serious hazards that block starting until acknowledged.
-- **MED:** Advisories that warn and inform but never block starting.
-
-### RED hazard gate
-
-When one or more RED hazards exist and have not been acknowledged:
-
-- the Brief step is marked with a danger state;
-- the inspector displays prominent serious-hazard cards;
-- the footer explains that acknowledgment is required;
-- the primary CTA opens the hazard review dialog;
-- the user cannot reach **Start Trip**;
-- the dialog displays an acknowledgment checkbox;
-- **Acknowledge & Proceed** remains disabled until the checkbox is selected.
-
-After acknowledgment:
-
-- `briefAcked` becomes true;
-- the modal closes;
-- the hazard cards remain visible but are dimmed and marked **Reviewed & acknowledged**;
-- the next required action is **Confirm Forecast**;
-- acknowledgment is not required again during the same run.
-
-Acknowledgment means the user has reviewed and accepted the displayed risks. It does not remove the hazards or change the forecast.
-
-### MED advisory behavior
-
-When only MED advisories exist:
-
-- the advisories are shown in amber cards in the inspector;
-- the Brief state displays the advisory count;
-- the footer says that MED advisories warn but do not block;
-- **Review Hazards** opens an informational dialog;
-- no acknowledgment checkbox is shown;
-- the dialog can be closed with **Got it**;
-- the user can confirm the forecast and start without a separate acknowledgment.
-
-### No hazards
-
-When no RED or MED hazards exist:
-
-- no hazard shortcut is shown;
-- the user reviews the normal conditions briefing;
-- the next action is **Confirm Forecast**;
-- after confirmation, **Start Trip** appears.
-
-### Scenario changes and reset behavior
-
-Changing the demo scenario starts a fresh Brief flow. It resets:
-
-- RED hazard acknowledgment;
-- forecast confirmation;
-- deployment and trip completion state;
-- active step;
-- wrap nudge state;
-- timer state;
-- open overlays and dialogs.
-
-The normal Reset action performs the same state reset without changing the selected scenario.
+`weatherConfirmed` and hazard acknowledgment determine whether Brief can start the trip; they do not create additional numbered phases.
 
 ---
 
-## 5. Gear tool
+## 3. Brief flow
 
-### Role in the journey
+### 3.1 Initial Brief
 
-Gear is an always-available preparation and audit tool. It is deliberately **not** a fourth step and it never blocks **Start Trip**.
+On a new trip:
 
-The user can open Gear during Brief, On Trail, or Wrap. The full-screen panel can be closed with `Esc` or the close button, and its footer can switch directly to Journal.
+- Brief is active;
+- the existing Briefing/conditions panel remains the review surface;
+- the existing hero weather, score, warning, and advisory widgets remain hydrated;
+- the primary hero action is determined by the safety gates below;
+- Gear can be opened at any time to inspect or update the pack, but packing is optional.
 
-### Checklist behavior
+### 3.2 RED hazard gate
 
-Each gear item contains:
+A RED hazard is an existing advisory with `severity: 'high'`. If at least one RED hazard exists and has not been acknowledged for the current advisory set:
 
-- item name;
-- weight in grams;
-- `MUST` or `REC` classification;
-- packed/unchecked state.
+1. the Brief phase remains active and visibly flagged;
+2. the CTA reads **Review Hazards & Confirm Forecast**;
+3. the CTA opens the existing shared confirmation surface populated with the current serious-advisory titles;
+4. the user explicitly chooses **Acknowledge & Confirm Forecast**;
+5. the app stores `hazardsAcknowledged: true`, `hazardFingerprint`, and `weatherConfirmed: true`.
 
-Selecting an item toggles its packed state. The panel updates immediately:
+This is one deliberate action, not an implicit inference: the button label names both commitments. It reduces the RED departure path by one step while keeping forecast consent explicit. A changed serious-advisory set invalidates the previous fingerprint and requires another review. Acknowledgment does not remove the warning or start the trip.
 
-- packed item count;
-- base pack weight;
-- progress bar;
-- must-have readiness message;
-- hero Gear chip.
+### 3.3 MED advisories
 
-### Must-have items
+MED advisories warn but do not block departure:
 
-If one or more `MUST` items are unchecked:
+- they remain visible through the existing Insights/conditions surfaces;
+- the CTA may show an advisory review cue;
+- no acknowledgment checkbox or separate blocking step is required;
+- the user can confirm the forecast and start afterward.
 
-- the Gear panel shows an amber warning;
-- the Gear hero chip is amber and shows the packed count;
-- starting still proceeds immediately;
-- a non-blocking toast reminds the user to review Gear.
+### 3.4 Explicit forecast confirmation
 
-If every `MUST` item is packed:
+When no RED hazard requires the combined action, the CTA reads **Confirm Forecast** (with advisory context when relevant). The user must explicitly activate this action. Merely viewing the conditions panel does not set `weatherConfirmed`. In the RED path, the explicitly labeled **Acknowledge & Confirm Forecast** action is the forecast confirmation action; there is no second redundant confirmation click.
 
-- the Gear panel shows a ready message;
-- the Gear hero chip turns green;
-- the chip shows packed count, base pack weight, and a completion check.
+After confirmation:
 
-`REC` items remain optional and do not affect the start decision.
+- `weatherConfirmed` is persisted;
+- the Brief phase remains the current phase until the user starts;
+- **Start Trip** becomes available;
+- Gear readiness is still informational only.
 
-### Gear chip states
+### 3.5 Start Trip
 
-| Condition | Hero chip behavior |
-|---|---|
-| Must-have items missing | Amber: `Gear · N/N packed` |
-| All must-have items packed | Green: packed count + base weight + `✓` |
-| Gear panel open | Cyan open-state highlight takes precedence visually |
+**Start Trip** is available only when:
 
-### Live dead-weight audit
+```text
+RED hazards are absent or acknowledged
+AND forecast is explicitly confirmed
+```
 
-After the trip is deployed, every packed item can be marked:
+Starting:
 
-- `✓ used` — carried and used;
-- `✗ unused` — carried but not used.
+- sets `tripState: 'active'`;
+- stamps the live timer from the actual start action;
+- preserves the existing mission-lock/history compatibility state;
+- moves the roadmap to On Trail;
+- opens the existing Active Trip panel through `globalShowPanel('activetrip')`;
+- leaves Gear and Journal available;
+- shows a non-blocking reminder that both tools can be used at any time.
 
-The used/unused control appears only for packed items during the live trip. An item left unchecked cannot be counted as dead weight because it was not carried.
-
-Marking an item unused:
-
-- dims the item row;
-- adds its weight to the dead-weight total;
-- updates the live dead-weight message in the Gear panel;
-- updates the Wrap audit when the trip ends;
-- calculates the projected base weight if those items were left home next time.
-
-Only items explicitly marked `used: false` count as unused; packed items otherwise default to used for the demo.
+The start transition never auto-confirms the forecast, never auto-acknowledges hazards, and never marks Gear as packed. The only combined RED action is the explicit modal action described above.
 
 ---
 
-## 6. Phase 2 — On Trail
+## 4. Gear tool
 
-### Entry
+Gear is an always-available tool backed by the existing Gear Pack widgets and persistence. It is not a roadmap phase.
 
-The user reaches On Trail by selecting **Start Trip** after:
+The user can:
 
-1. RED hazards have been acknowledged or are absent; and
-2. the forecast has been explicitly confirmed.
+- open the existing Gear Pack panel from the rail or panel routing;
+- check and uncheck gear items;
+- inspect packed count and base pack weight;
+- review existing category, hydration, and weight companion cards;
+- update the pack before or during the live trip.
 
-Gear readiness is not an entry requirement.
+`packedComplete` may continue to be maintained by the existing Gear Pack confirm controls for widget state and historical compatibility. It **must not** be used as a prerequisite for `globalDeployMission()`.
 
-Starting the trip:
+The hero may show Gear readiness and weight, but the state is a nudge:
 
-- marks Brief done;
-- marks On Trail active;
-- sets `deployed` to true;
-- starts the elapsed timer;
-- permanently prevents returning to Brief;
-- shows the live trip status capsule;
-- displays a non-blocking gear reminder if must-have items remain unchecked.
+- missing must-have items do not disable Start Trip;
+- no automatic “packed” claim is made merely because the trip starts;
+- Gear remains available on On Trail and Wrap.
 
-### On-trail workspace
+Any existing live dead-weight tracking remains inside the Gear surfaces and feeds the existing wrap/debrief data. Only packed items can be treated as carried weight; an unchecked item cannot be dead weight.
 
-The inspector changes to live trip information, such as:
+---
 
-- elapsed time;
-- elevation gained;
-- distance completed and remaining;
-- current pace;
-- next camp or route milestone.
+## 5. On Trail flow
 
-Gear and Journal remain available from the toolbar and hero chips. The contextual secondary CTA becomes **Log a Journal Entry**.
+On Trail begins only after the explicit Brief gates pass and Start Trip is activated.
+
+The hero changes to:
+
+- Brief: completed;
+- On Trail: active, with the live timer and “In progress” state;
+- Wrap: locked;
+- route progress: 50%.
+
+The existing Active Trip panel and live widgets remain the content surfaces. The user can open Journal, Gear, map, hydration, waypoints, and other existing widgets without changing the phase.
 
 ### Finish behavior
 
-The primary CTA is **Finish Trip → Wrap**. Tapping it checks whether the user has recorded any Journal entry whose phase is `trail`.
+The hero action is **Finish Trip & View Wrap**. It uses the existing completion confirmation and archive path:
 
-- If at least one trail entry exists: the trip ends immediately.
-- If no trail entry exists: the trip remains On Trail and a soft journal nudge appears.
+- the trip is archived through `globalFinishMission()`;
+- `tripState` becomes `complete`;
+- the timer stops;
+- the roadmap advances to Wrap;
+- the existing summary/debrief panel becomes available.
 
-The journal nudge is intentionally skippable. It is not a gate.
-
----
-
-## 7. Journal tool
-
-### Role in the journey
-
-Journal is an always-available field log. It is not a numbered step and does not hard-block starting or finishing; finishing without a trail note produces a skippable nudge.
-
-The full-screen Journal panel can be opened during any phase. It provides:
-
-- a text area for a new entry;
-- a save action;
-- a reverse chronological list of previous entries;
-- timestamp and phase metadata for each entry.
-
-When an entry is saved, its phase is the current active step (`brief`, `trail`, or `wrap`). The Journal chip and Wrap statistics update immediately.
-
-### Journal chip states
-
-| Condition | Hero chip behavior |
-|---|---|
-| Live trip with zero trail entries | Amber: `Journal · No trail notes` |
-| Entries exist and no special nudge applies | Green: entry count + `✓` |
-| No entries before the trip | Neutral: `Journal · No notes yet` |
-| Journal panel open | Cyan open-state highlight takes precedence visually |
-
-Brief-phase entries count toward the total entry count, but they do not satisfy the On Trail finish nudge. The finish nudge specifically looks for at least one `trail` entry.
-
-### Wrap journal nudge
-
-If the user taps Finish Trip without a trail entry:
-
-1. the trip does not yet transition to Wrap;
-2. an inline nudge asks whether the user wants to record a quick note;
-3. **Log a Quick Note** opens the Journal panel;
-4. the user may save a trail entry or close/skip;
-5. **Skip & Wrap Anyway** completes the trip without a trail note.
-
-If the user saves a trail note from the nudge flow:
-
-- the Journal panel closes;
-- the nudge changes to **Trail note captured!**;
-- a short escaped preview of the note is shown;
-- **Now Wrap** becomes the primary action;
-- **Add Another** reopens Journal.
+Journal is a soft nudge only. If the existing active-trip Journal store has no entry, the app may show a non-blocking reminder that the trip can still be wrapped. It must not prevent completion.
 
 ---
 
-## 8. Phase 3 — Wrap
+## 6. Journal tool
 
-### Entry
+Journal remains an existing cross-phase field-log tool:
 
-Wrap begins when the user:
+- accessible from the shell rail and existing `globalShowPanel('journal')` route;
+- available during Brief, On Trail, and Wrap;
+- persisted through the existing Active Trip Journal boundary;
+- included by the existing archive/debrief flow when the trip completes.
 
-- finishes after having at least one trail note;
-- chooses **Skip & Wrap Anyway**; or
-- chooses **Now Wrap** after logging a note from the nudge.
-
-On transition:
-
-- `tripEnded` becomes true;
-- the elapsed timer stops;
-- On Trail becomes done;
-- Wrap becomes active;
-- the status capsule changes to Trip complete;
-- the total trip duration is shown.
-
-### Wrap inspector
-
-The Wrap inspector summarizes:
-
-- gear efficiency;
-- unused item count;
-- pacing adherence;
-- total Journal entries;
-- overall readiness/performance score;
-- dead-weight audit.
-
-The dead-weight audit displays either:
-
-- the total carried-but-unused weight, item names, and projected base weight without them; or
-- a positive no-dead-weight message when every packed item was marked used.
-
-Gear and Journal remain viewable in Wrap so the user can verify the audit and review the complete log before exporting.
-
-### Export
-
-The Wrap primary CTA is **Export Trip Log**. Export marks the Wrap action complete and shows a confirmation toast that the log was sent to History. The Wrap phase remains viewable for review.
+Writing a note does not alter the roadmap phase. The Journal tool may show its own entry count and metadata, but it must not appear as a numbered hero phase.
 
 ---
 
-## 9. State machine
+## 7. Wrap flow
 
-The mockup uses these core state values:
+Wrap begins after the existing finish/archive path completes:
 
-| State | Meaning |
-|---|---|
-| `briefAcked` | RED hazards have been acknowledged for this run, or no RED hazards are present |
-| `forecastConfirmed` | User explicitly tapped Confirm Forecast |
-| `deployed` | Trip is live and the user is On Trail |
-| `tripEnded` | User completed the live phase and entered Wrap |
-| `wrapped` | Trip log export action completed |
-| `activeStep` | Current visible phase: `brief`, `trail`, or `wrap` |
-| `nudgeVisible` | Finish was attempted with no trail note; journal nudge is visible |
-| `openPanel` | Currently open tool overlay: `gear` or `journal` |
+- `tripState: 'complete'`;
+- Brief is done;
+- On Trail is done;
+- Wrap is active;
+- route progress is 100%;
+- the existing summary/debrief and export/history actions remain the implementation surfaces.
 
-### Unlock rules
+Wrap should surface the existing:
 
-```text
-Brief:    available only while deployed is false
-On Trail: available while deployed is true and tripEnded is false
-Wrap:     available once tripEnded is true
-```
+- trip duration and route results;
+- performance/readiness summary;
+- Gear weight and dead-weight audit;
+- Journal entries and notes;
+- history/export actions.
 
-Navigation is guarded. A click on a locked future phase shows **Step locked — complete the current phase first**. A click on a completed/back-locked phase that is no longer viewable shows **Step already completed — the trip only moves forward**. Wrap remains viewable after export for review.
-
-The normal progression is therefore:
-
-```text
-Brief
-  ├─ confirm forecast
-  └─ start trip
-       ↓
-On Trail
-  ├─ finish with trail note
-  ├─ log note, then wrap
-  └─ skip journal nudge
-       ↓
-Wrap
-  └─ export trip log
-```
-
-### Tool overlay state is independent
-
-Opening or closing Gear/Journal must not change `activeStep`, `deployed`, `tripEnded`, or `wrapped`. Switching between the two tools is also independent of the stepper.
+Wrap remains viewable after export. Exporting does not reopen Brief or make the trip restartable.
 
 ---
 
-## 10. Interaction and accessibility requirements
+## 8. Navigation rules
 
-The flow should preserve the following interaction contracts from the mockup:
-
-- use native buttons and checkbox controls for stepper, tool, hazard, and checklist actions;
-- expose `aria-current="step"` on the active phase;
-- expose `aria-expanded` on Gear and Journal toggles;
-- expose `aria-pressed` on scenario, checklist, and used/unused controls;
-- keep the modal and full-screen tool panels keyboard navigable;
-- trap focus within an open modal or overlay;
-- restore focus to the control that opened the modal or overlay;
-- close modal/overlay surfaces with `Esc`;
-- announce toast and asynchronous status changes through a polite live region;
-- preserve visible focus rings and reduced-motion behavior;
-- escape user-entered Journal text before rendering it back into markup;
-- keep the full-screen tool panels readable on narrow screens.
-
----
-
-## 11. Implementation notes and non-goals
-
-### Source-of-truth boundaries
-
-This document is a behavioral contract for the proposal. If implemented in the application:
-
-- the canonical Active Trip state should be owned by the Active Trip view/store rather than ad hoc globals;
-- Gear should use the existing Gear Pack and GearKit contracts rather than a second checklist vocabulary;
-- Journal should use the existing active-trip journal persistence boundary and migration rules;
-- hazard severity should be derived from the application’s existing warning/conditions service;
-- generated files under `public/` must not be edited directly.
-
-### Non-goals of the three-phase stepper
-
-The stepper does not:
-
-- require the user to finish packing before starting;
-- automatically claim that the pack is complete;
-- turn Gear into a numbered phase;
-- turn Journal into a numbered phase;
-- require a Journal entry before starting;
-- require a Journal entry before wrapping;
-- remove or suppress serious hazards after acknowledgment;
-- allow the user to restart a live trip by navigating backward.
-
-### Migration note
-
-Older documents in `docs/` describe Weather → Gear → Depart → On Trail → Summary or plugin-dependent variants. Those documents should be treated as prior concepts when this three-phase contract is adopted. The intended replacement is:
+The journey is one-way:
 
 ```text
 Brief → On Trail → Wrap
 ```
 
-with Gear and Journal retained as cross-phase tools.
+- Future phases are locked until the current phase’s primary action completes.
+- Completed phases are back-locked in the hero roadmap so a user cannot restart or mutate an earlier phase from the stepper.
+- A blocked phase interaction produces an explanatory toast rather than silently changing content.
+- Gear and Journal remain independent navigation tools; using them does not count as backward phase navigation.
+- Existing read-only/detail panel routes may still be used by the shell where appropriate, but they do not mutate `tripState` or the hero phase.
+
+The phase resolver is intentionally separate from panel selection. A user may be viewing a Gear or Journal panel while the hero still correctly says Brief, On Trail, or Wrap.
+
+---
+
+## 9. Existing production seams used
+
+The implementation wires the hero to existing application seams instead of duplicating components:
+
+| Concern | Existing seam |
+|---|---|
+| Trip draft | `atReadTripDraft()` / `td_shell_designer_draft` |
+| Confirmation state | `atLoadConfirmState()` / `atSaveConfirmState()` |
+| Conditions and advisories | existing weather/advisory hydrators and `atWeatherWarningCounts()` |
+| RED acknowledgment | shared `globalShowDeleteConfirmModal()` surface, persisted in confirm state |
+| Gear | existing `GearPack`/weight/category/hydration widgets and `globalFinishPacking()` |
+| Journal | existing Journal widget/panel and `atReadJournalNotes()`/archive integration |
+| Start | `globalDeployMission()` |
+| Finish/archive | `atCompleteTrip()` → `globalFinishMission()` |
+| Panel routing | `globalShowPanel()` / `atRoutePanelToSideInspector()` |
+| Hero refresh | `globalUpdateTripUI()` |
+
+The middle workspace, inspector layout, widget registry, plugin gates, and generated `public/` output are not replaced by the stepper work.
+
+---
+
+## 10. Accessibility and interaction contract
+
+The hero roadmap must:
+
+- use the existing native interactive step controls;
+- expose `aria-current="step"` on the current phase;
+- expose `aria-disabled="true"` for locked/completed phase controls while retaining the explanatory interaction behavior;
+- preserve visible focus rings and keyboard Enter/Space behavior;
+- keep the route/progress fill as a visual enhancement, never the only state signal;
+- provide text states such as `Review hazards`, `Confirm forecast`, `In progress`, and `Ready to review`;
+- respect reduced-motion preferences for roadmap transitions and confirmation effects;
+- keep Gear and Journal reachable independently of the roadmap;
+- announce important status/toast changes through the existing application live-region/toast infrastructure.
+
+---
+
+## 11. Migration from the former six-node hero
+
+The former hero roadmap displayed Conditions, Gear Pack, Start Trip, On Trail, Journal, and Summary. Production now presents the simpler mandatory journey:
+
+```text
+Conditions + forecast confirmation → Brief
+Start Trip + live tracking        → On Trail
+Finish + existing debrief/export  → Wrap
+```
+
+Gear Pack and Journal were not removed. Their existing widgets, persistence, panel routes, and history behavior remain; only their representation as mandatory numbered phases and gates was removed.
