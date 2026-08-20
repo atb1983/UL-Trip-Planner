@@ -289,6 +289,55 @@
   background: rgba(255, 255, 255, 0.03);
 }
 
+/* ── Recommended Depart / Return (or Camp) row ─────────────────────────
+   User request: pair the recommended depart + return/camp with the start
+   conditions so the card carries time windows next to the temp boxes.
+   Two compact rows, mono digits, icon + label + value. Mirrors the
+   wt-glance-hud capsule chrome so the briefing card and the weather
+   timeline read consistently. */
+.br-cond-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.br-cond-time {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  color: var(--text-primary, #f8fafc);
+}
+.br-cond-time-ico {
+  font-size: 12px;
+  line-height: 1;
+}
+.br-cond-time-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #94a3b8);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-cond-time-val {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  letter-spacing: -0.2px;
+}
+@media (max-width: 380px) {
+  .br-cond-times { grid-template-columns: 1fr; }
+}
+
 /* ── Lunar & Celestial ───────────────────────────────────────────── */
 .br-lunar-row {
   display: flex;

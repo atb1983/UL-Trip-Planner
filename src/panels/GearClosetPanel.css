@@ -395,7 +395,7 @@
 }
 
 /* ── ANALYTICS GRID ────────────────────────────────────────────── */
-.gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 16px; }
+.gc-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 20px 16px; }
 .gc-analytics-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; transition: all 0.2s ease; }
 .gc-analytics-card:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
 .gc-analytics-donut-card { background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.85) 100%); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 18px; transition: all 0.2s ease; }
@@ -726,12 +726,6 @@
 .ov-popover .ov-divider { height: 1px; background: rgba(255,255,255,0.12); margin: 6px 8px; }
 .ov-popover .ov-action { width: 100%; text-align: left; font-size: 11px; font-weight: 700; padding: 8px 16px; border: none; background: none; color: var(--text-secondary, #cbd5e1); cursor: pointer; font-family: inherit; transition: all 0.15s; display: flex; align-items: center; gap: 8px; margin: 0; }
 .ov-popover .ov-action:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #ffffff); }
-.ov-popover .ov-toggle { width: 100%; display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; padding: 8px 16px; border: none; background: none; color: var(--text-secondary, #cbd5e1); cursor: pointer; font-family: inherit; transition: all 0.15s; margin: 0; }
-.ov-popover .ov-toggle:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #ffffff); }
-.ov-toggle-track { width: 32px; height: 18px; border-radius: 999px; background: rgba(255,255,255,0.12); display: inline-flex; align-items: center; padding: 2px; transition: all 0.2s; flex-shrink: 0; }
-.ov-toggle-track.on { background: var(--accent, #06b6d4); }
-.ov-toggle-knob { width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-.ov-toggle-track.on .ov-toggle-knob { transform: translateX(14px); }
 
 /* ── ADD/EDIT FORM ──────────────────────────────────────────────── */
 .sp-form { padding: 4px 0; }

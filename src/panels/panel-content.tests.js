@@ -2785,12 +2785,12 @@ async function runTests() {
       'desktop detection reads window.tripdialedDesktop');
   });
 
-  // ─── GearClosetPanel Group by actually groups ───────────────────────────
-  // The ⋯ toggle now emits one per-category header in the grid + table
-  // (default ON, persisted to td_gc_groupby). Toggling re-renders: OFF
-  // flattens the list, ON restores the headers (user request — the old
-  // toggle only flipped aria state and did nothing).
-  await tester.group('GearClosetPanel: Group by groups grid + table under category headers (default ON, persisted)', (t) => {
+  // ─── GearClosetPanel Group by always groups ────────────────────────────────
+  // The grid + table are always grouped by category (one header per
+  // category). The earlier ⋯ toggle was removed — group-by is the only
+  // supported browse shape now. Header order is count-desc and each
+  // header carries the per-category item count.
+  await tester.group('GearClosetPanel: grid + table always group under per-category headers', (t) => {
     const lsStore = {};
     const lsSpy = {
       getItem: (k) => (k in lsStore ? lsStore[k] : null),
@@ -2811,50 +2811,20 @@ async function runTests() {
     gcWin.document.body.appendChild(slotEl);
     gcObj.mount(slotEl);
 
-    // Default ON: one header per category in the grid + table.
     const gridHdrs = slotEl.querySelectorAll('.gc-group-hdr');
     const tableHdrs = slotEl.querySelectorAll('.gc-group-row');
-    t.assert(gridHdrs.length === 3, 'default render groups the grid under 3 category headers (got ' + gridHdrs.length + ')');
-    t.assert(tableHdrs.length === 3, 'default render groups the table under 3 category headers (got ' + tableHdrs.length + ')');
+    t.assert(gridHdrs.length === 3, 'grid renders 3 category headers (got ' + gridHdrs.length + ')');
+    t.assert(tableHdrs.length === 3, 'table renders 3 category headers (got ' + tableHdrs.length + ')');
     // Sleep (2 items) is the first header in count-desc order; the mock
     // DOM only matches simple selectors, so grab the first count pill.
     const groupCount = slotEl.querySelector('.gc-group-count');
     t.assert(groupCount && groupCount.textContent.indexOf('2') !== -1,
       'group headers carry the item count (Sleep has 2 items)');
 
-    // Toggle OFF → headers disappear, storage follows.
-    const toggleOff = slotEl.querySelector('.gc-ov-groupby');
-    toggleOff.dispatchEvent({ type: 'click' });
-    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 0 && slotEl.querySelectorAll('.gc-group-row').length === 0,
-      'toggling Group by OFF removes the headers');
-    t.assert(lsStore['td_gc_groupby'] === '0', 'Group by OFF persisted to td_gc_groupby=0');
-
-    // Toggle ON again → headers restored (re-render rebuilds them).
-    const toggleOn = slotEl.querySelector('.gc-ov-groupby');
-    toggleOn.dispatchEvent({ type: 'click' });
-    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 3 && slotEl.querySelectorAll('.gc-group-row').length === 3,
-      'toggling Group by back ON restores the headers');
-    t.assert(lsStore['td_gc_groupby'] === '1', 'Group by ON persisted to td_gc_groupby=1');
-
-    // Persisted '0' at mount → flat render with the toggle off.
-    const lsStore2 = { 'td_gc_groupby': '0' };
-    const lsSpy2 = {
-      getItem: (k) => (k in lsStore2 ? lsStore2[k] : null),
-      setItem: (k, v) => { lsStore2[k] = String(v); },
-      removeItem: (k) => { delete lsStore2[k]; },
-    };
-    const gcWin2 = loadPanel('GearClosetPanel.mjs', {
-      localStorage: lsSpy2,
-      cachedGearItems: [
-        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
-        { id: '2', name: 'Quilt', weight: 500, category: 'Sleep' },
-      ],
-    });
-    const slotEl2 = gcWin2.document.createElement('div');
-    gcWin2.document.body.appendChild(slotEl2);
-    gcWin2.GearClosetPanel.mount(slotEl2);
-    t.assert(slotEl2.querySelectorAll('.gc-group-hdr').length === 0,
-      'persisted td_gc_groupby=0 renders flat at mount');
+    // Stale td_gc_groupby=0 from a previous install must not change the
+    // new always-on behavior — the key is no longer read.
+    t.assert(slotEl.querySelectorAll('.gc-group-hdr').length === 3,
+      'stale td_gc_groupby=0 storage is ignored, headers still rendered');
   });
 
   // ─── GearClosetPanel table name-cell visual chip ────────────────────────

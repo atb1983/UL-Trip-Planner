@@ -15,10 +15,18 @@
   var CSS = ''
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     + '.ht-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}'
-    + '.ht-mini-ico{width:36px;height:36px;border-radius:50%;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}'
-    + '.ht-mini-body{flex:1;min-width:0}'
+    // Mini orb — mirrors the full .ht-water-orb at a smaller scale so the
+    // collapsed card still shows the water-fill visualization + calorie
+    // progress (the headline numbers alone hid two of the most useful
+    // at-a-glance signals when the widget was in mini mode).
+    + '.ht-mini-orb{position:relative;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.18),transparent 50%),rgba(96,165,250,0.18);border:1px solid rgba(96,165,250,0.42);flex-shrink:0;overflow:hidden;isolation:isolate}'
+    + '.ht-mini-orb-fill{position:absolute;left:-15%;right:-15%;bottom:-15%;border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.72),rgba(14,116,144,0.94));z-index:1;transition:height 0.35s cubic-bezier(0.22,1,0.36,1)}'
+    + '.ht-mini-orb-emoji{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:18px;line-height:1}'
+    + '.ht-mini-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}'
     + '.ht-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
+    + '.ht-mini-fuel-bar{height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden;margin-top:5px;border:1px solid rgba(255,255,255,0.05)}'
+    + '.ht-mini-fuel-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);transition:width 0.35s cubic-bezier(0.22,1,0.36,1)}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
@@ -289,10 +297,16 @@
         : ' · est. nutrition');
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
-      + '<div class="ht-mini-ico" aria-hidden="true">💧</div>'
+      + '<div class="ht-mini-orb" aria-hidden="true">'
+        + '<div class="ht-mini-orb-fill" style="height:' + waterPct + '%"></div>'
+        + '<span class="ht-mini-orb-emoji">💧</span>'
+      + '</div>'
       + '<div class="ht-mini-body">'
         + '<div class="ht-mini-name">' + miniName + '</div>'
         + '<div class="ht-mini-sub">' + miniSub + '</div>'
+        + '<div class="ht-mini-fuel-bar" aria-hidden="true">'
+          + '<div class="ht-mini-fuel-fill" style="width:' + fuelPct + '%"></div>'
+        + '</div>'
       + '</div>'
     + '</div>';
 

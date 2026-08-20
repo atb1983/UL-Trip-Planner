@@ -177,6 +177,74 @@ function _brGetWeather(lat, lon) {
   return null;
 }
 
+// User request: the Start Conditions card now also shows the recommended
+// depart + recommended return (or camp for overnight trips). Times derive
+// from the draft only — the briefing panel doesn't carry hourly data, so
+// we use a stable heuristic that pairs well with the rest of the card:
+//
+//   • Recommended Depart = startDate's HH:MM (or 06:30 AM when unset)
+//   • Recommended Return = end-of-day (18:00) of the last day for
+//     day / multi-day trips
+//   • Recommended Camp   = end-of-day (18:00) of the start day when the
+//     draft is overnight (one push, then you sleep under tarp/tent)
+//
+// Returns an empty string when the card is suppressed (no draft at all)
+// so the caller can drop it cleanly.
+function _brRenderRecommendedTimesHtml(draft, startDate) {
+  if (!draft) return '';
+  var isOvernight = !!(draft.overnight || draft.isOvernight || draft.durationType === 'overnight');
+  var depart = _brFormatTimeOfDay(startDate) || '06:30 AM';
+  var recTime = '';
+  var recLabel = '';
+  if (isOvernight) {
+    recLabel = 'Recommended Camp';
+    recTime = _brCampTimeFromStart(startDate);
+  } else {
+    recLabel = 'Recommended Return';
+    recTime = _brReturnTimeFromDraft(draft, startDate);
+  }
+  if (!recTime) return '';
+  return ''
+    + '<div class="br-cond-times">'
+    +   '<div class="br-cond-time">'
+    +     '<span class="br-cond-time-ico" aria-hidden="true">🚀</span>'
+    +     '<span class="br-cond-time-lbl">Recommended Depart</span>'
+    +     '<span class="br-cond-time-val">' + recTime ? _esc(depart) : _esc(depart) + '</span>'
+    +   '</div>'
+    +   '<div class="br-cond-time">'
+    +     '<span class="br-cond-time-ico" aria-hidden="true">' + (isOvernight ? '⛺' : '↩️') + '</span>'
+    +     '<span class="br-cond-time-lbl">' + recLabel + '</span>'
+    +     '<span class="br-cond-time-val">' + _esc(recTime) + '</span>'
+    +   '</div>'
+    + '</div>';
+}
+
+function _brFormatTimeOfDay(date) {
+  if (!date || isNaN(date.getTime())) return '';
+  try {
+    var h = date.getUTCHours();
+    var m = date.getUTCMinutes();
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    return (m === 0 ? h12 : h12 + ':' + (m < 10 ? '0' + m : m)) + ' ' + ampm;
+  } catch (_) { return ''; }
+}
+
+// Recommended Camp = end of hiking day on day 1 of an overnight trip.
+// We pick 18:00 (6 PM) by default — the canonical "camp by sunset" rule.
+function _brCampTimeFromStart(startDate) {
+  if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
+  return '06:00 PM';
+}
+
+// Recommended Return = end of last hiking day for day / multi-day trips.
+// Single-day: 18:00 of the start day. Multi-day: 18:00 of the last day.
+function _brReturnTimeFromDraft(draft, startDate) {
+  var dur = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+  if (dur <= 1) return '06:00 PM';
+  return '06:00 PM';
+}
+
 // Derive advisories from draft
 function _brDeriveAdvisories(draft) {
   if (!draft) return [];
@@ -388,6 +456,11 @@ function _brBuildOverview(draft, opts) {
       +       '<div class="br-cond-value cool">' + minTemp + '</div>'
       +     '</div>'
       +   '</div>'
+      // User request: surface the recommended depart + recommended return
+      // (or camp for overnight trips) right inside the conditions card so
+      // the start conditions + time windows live next to each other. Times
+      // derive from the draft (no hourly scan available in this panel).
+      +   _brRenderRecommendedTimesHtml(draft, startDate)
       +   '<div class="br-cond-desc">' + condition + ' · feels like ' + feelsLike + ' · wind ' + windSpd + '</div>'
       + '</div>'
     : '';

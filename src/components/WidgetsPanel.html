@@ -1881,7 +1881,9 @@
       'slot-stats': 'LifetimeStats',
       'slot-inspiration': 'Inspiration',
       'slot-tips': 'Tips',
-      'slot-trip-prep': 'TripPrep',
+      // User request: Trip Preparation is an Active-Trip widget ONLY — no
+      // dashboard slot, so no preview mount entry here (the AT mounts it
+      // in slot-trip-prep-at via its own profiles, not the customize panel).
       'slot-history': 'TripHistory',
       'slot-lunar-phase': 'LunarPhase',
       // slot-gear-checklist has NO registered widget (no GearChecklistWidget
@@ -1890,6 +1892,7 @@
       // preview. Kept in the map for catalogue completeness.
       'slot-gear-checklist': 'GearChecklist',
       'slot-gear-closet': 'GearCloset',
+      'slot-gear-optimizer': 'GearOptimizer',
       // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
       // only — no dashboard slot, so no preview mount entries here.
       // User request: Elevation Profile is an Active-Trip widget only —
@@ -1916,11 +1919,11 @@
       'slot-stats': { data: { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 } },
       'slot-inspiration': { data: { title: 'Pacific Crest Trail', subtitle: 'Section J — 180 km', image: null, distance: '180 km', difficulty: 'Moderate', description: 'A stunning section through the Sierra Nevada with alpine lakes and granite peaks.' } },
       'slot-tips': { data: { tips: ['Pack light, stay safe', 'Check weather before departure', 'Leave no trace'] } },
-      'slot-trip-prep': { data: { progress: 60, days: '3 / 5', gear: '12 kg' } },
       'slot-history': { items: [{ title: 'Sierra Nevada', date: '2026-07-10', distance: 35, elevation: 900, activity: 'Hiking' }, { title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
       'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
       'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
       'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
+      'slot-gear-optimizer': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
       'slot-mission-tips': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
       'slot-support': { data: { title: 'Support Trip Dialed' } },
       'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
@@ -2539,6 +2542,14 @@
           + '<div class="wg-pv-desc" style="margin-top:6px">Base weight: 2.4 kg</div>'
           + '</div>';
       },
+      'slot-gear-optimizer': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '20 0%,' + w.accent + '08 100%);border:1px solid ' + w.accent + '33">'
+          + '<div class="wg-pv-hero-stat"><span class="wg-pv-stat-num" style="color:' + w.accent + '">−1.2 kg</span><span class="wg-pv-stat-cap">going ultralight</span></div>'
+          + '<div class="wg-pv-progress" style="margin-top:6px"><span class="bar" style="background:' + w.accent + '20"><i style="width:38%;background:' + w.accent + '"></i></span></div>'
+          + '<div class="wg-pv-desc" style="margin-top:4px">See savings vs. recommended picks.</div>'
+          + '</div></div>';
+      },
       'slot-inspiration': function (w) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
@@ -2552,14 +2563,6 @@
           + '<div class="wg-pv-activity">'
           + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
           + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
-          + '</div></div>';
-      },
-      'slot-trip-prep': function (w) {
-        return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
-          + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
-          + '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
           + '</div></div>';
       },
       'floating-weather-widget': function (w) {

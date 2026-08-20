@@ -30,12 +30,14 @@ function tempCopy(sourcePath, mutate) {
   const baseline = auditWidgetPluginMappings();
   assert.equal(baseline.errors.length, 0, 'current widget catalogue maps cleanly to the plugin catalog: ' + baseline.errors.join('; '));
 
-  // ── Unknown pluginId → hard error (the Trip Prep bug class). ────────
+  // ── Unknown pluginId → hard error (the Support bug class). ────────
+  // slot-support is a system-plugin dashboard widget; flipping its
+  // pluginId to something undeclared must fail the audit.
   const unknownPlugin = tempCopy(CATALOGUE_PATH, (src) =>
-    src.replace("pluginId: 'system', desc: 'Pre-trip checklist", "pluginId: 'tripPrep', desc: 'Pre-trip checklist"));
+    src.replace("pluginId: 'system', desc: 'Support the Trip Dialed", "pluginId: 'support', desc: 'Support the Trip Dialed"));
   const unknownResult = auditWidgetPluginMappings({ cataloguePath: unknownPlugin });
   assert.ok(
-    unknownResult.errors.some((e) => e.includes('slot-trip-prep') && e.includes('unknown plugin')),
+    unknownResult.errors.some((e) => e.includes('slot-support') && e.includes('unknown plugin')),
     'unknown pluginId must fail the audit (' + unknownResult.errors.join('; ') + ')'
   );
 
@@ -58,11 +60,13 @@ function tempCopy(sourcePath, mutate) {
   );
 
   // ── Widget with no pluginId → hard error. ───────────────────────────
+  // slot-support is a system-plugin dashboard widget; dropping its
+  // pluginId must fail the audit.
   const noPluginId = tempCopy(CATALOGUE_PATH, (src) =>
-    src.replace("pluginId: 'system', desc: 'Pre-trip checklist", "desc: 'Pre-trip checklist"));
+    src.replace("pluginId: 'system', desc: 'Support the Trip Dialed", "desc: 'Support the Trip Dialed"));
   const noPluginIdResult = auditWidgetPluginMappings({ cataloguePath: noPluginId });
   assert.ok(
-    noPluginIdResult.errors.some((e) => e.includes('slot-trip-prep') && e.includes('no pluginId')),
+    noPluginIdResult.errors.some((e) => e.includes('slot-support') && e.includes('no pluginId')),
     'a catalogue widget without pluginId must fail the audit (' + noPluginIdResult.errors.join('; ') + ')'
   );
 

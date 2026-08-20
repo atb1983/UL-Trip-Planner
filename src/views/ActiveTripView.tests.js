@@ -1838,13 +1838,38 @@ tester.group('Group 13-C2c — atHydrateHeroJournaled hydrates the hero journal 
 // atHydrateHeroSos reads the emergency contact configured in the User
 // Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
 // drives the .ha-stat[data-stat="sos"] chip: hidden when no contact is
-// set, compact red "SOS" pill when configured (user request — the full
-// contact lives in the emergency dialog, not the chip).
+// set OR while the trip hasn't started yet (pre-deploy / deploy /
+// complete). Compact red "SOS" pill only while state === 'active' AND a
+// contact is configured (user request — the full contact lives in the
+// emergency dialog, not the chip; and the SOS CTA must not surface before
+// the user is actually on trail).
 tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip', function () {
-  function makeCtx(profile) {
+  function makeCtx(profile, tripState) {
     const sandboxWindow = makeDefaultSandboxWindow();
     if (profile) sandboxWindow.localStorage.setItem('td_user_profile', JSON.stringify(profile));
     const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    // Force the trip state the test wants to assert against. atDeriveTripState
+    // reads tdTripConfirmState first, so priming that slot determines the
+    // state gate. We also expose atDeriveTripState for the widget itself
+    // (the orchestrator installs it; tests may need to rebuild the module
+    // to bind a new value if they flip state mid-test).
+    if (tripState) {
+      // tdTripConfirmState is a MODULE-LOCAL `var` (top of ActiveTripView.mjs)
+      // — in a vm runInContext, top-level `var x` becomes a property of the
+      // sandbox object itself (NOT window). Prime it on the sandbox directly
+      // so atDeriveTripState() returns our value on its first call.
+      const primedState = tripState;
+      const primedConfirm = {
+        weatherConfirmed: primedState !== 'pre-deploy',
+        packedComplete: primedState !== 'pre-deploy',
+        hazardsAcknowledged: primedState !== 'pre-deploy',
+        hazardFingerprint: '',
+        tripState: primedState
+      };
+      sandbox.tdTripConfirmState = primedConfirm;
+      sandbox.window.atLoadConfirmState = function () { return primedConfirm; };
+      sandbox.window.atDeriveTripState = function () { return primedState; };
+    }
     const pill = {
       _hidden: true, _vl: '',
       setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
@@ -1865,28 +1890,51 @@ tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip',
     return { sandbox: sandbox, pill: pill, canvas: canvas };
   }
 
-  // No contact configured → chip hidden (no placeholder SOS pill).
-  let ctx = makeCtx(null);
+  // No contact configured → chip hidden (no placeholder SOS pill), regardless
+  // of trip state.
+  let ctx = makeCtx(null, 'active');
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
-  tester.assert(ctx.pill._hidden === true, 'no emergency contact → SOS chip hidden');
+  tester.assert(ctx.pill._hidden === true, 'no emergency contact + active trip → SOS chip hidden');
 
-  // Contact with name + phone → compact "SOS" pill (user request: the
-  // hero chip stays short; the full contact lives in the emergency dialog).
-  ctx = makeCtx({ name: 'Alex Hikes', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
+  // User request: chip only surfaces once the trip has STARTED. Even with a
+  // full emergency contact on file, pre-deploy / deploy / complete must
+  // leave the chip hidden so the hero doesn't show an emergency CTA the user
+  // can't act on yet.
+  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, 'pre-deploy');
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
-  tester.assert(ctx.pill._hidden === false, 'contact configured → SOS chip shown');
+  tester.assert(ctx.pill._hidden === true,
+    'pre-deploy + contact configured → SOS chip hidden (trip has not started yet)');
+
+  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, 'deploy');
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === true,
+    'deploy + contact configured → SOS chip hidden (trip has not started yet)');
+
+  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, 'complete');
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === true,
+    'complete + contact configured → SOS chip hidden (trip has finished, off-trail)');
+
+  // Active trip + contact with name + phone → compact "SOS" pill (user
+  // request: the hero chip stays short; the full contact lives in the
+  // emergency dialog).
+  ctx = makeCtx({ name: 'Alex Hikes', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, 'active');
+  ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === false, 'active trip + contact configured → SOS chip shown');
   tester.assert(ctx.pill._vl === 'SOS',
     'chip reads just SOS (got "' + ctx.pill._vl + '")');
 
-  // Phone-only contact → still compact SOS (no contact detail in the pill).
-  ctx = makeCtx({ name: 'Alex', emergencyPhone: '911' });
+  // Phone-only contact on active trip → still compact SOS.
+  ctx = makeCtx({ name: 'Alex', emergencyPhone: '911' }, 'active');
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === false, 'active trip + phone-only contact → SOS chip shown');
   tester.assert(ctx.pill._vl === 'SOS',
     'phone-only contact reads just SOS (got "' + ctx.pill._vl + '")');
 
-  // Name-only → compact SOS too.
-  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria' });
+  // Name-only on active trip → compact SOS too.
+  ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria' }, 'active');
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
+  tester.assert(ctx.pill._hidden === false, 'active trip + name-only contact → SOS chip shown');
   tester.assert(ctx.pill._vl === 'SOS',
     'name-only contact reads just SOS (got "' + ctx.pill._vl + '")');
 });
@@ -2401,7 +2449,7 @@ tester.group('Group 17-B — overview sections use the canonical hide/show toggl
   // Canonical chrome: .ov-section wrapper + aria-expanded, chevron, button role.
   tester.assertContains(ct, 'id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true"', 'focus head is the aria-expanded button control');
   tester.assertContains(ct, 'class="ov-chevron"', 'focus head has chevron affordance');
-  tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true"', 'secondary head is the aria-expanded button control');
+  tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="false"', 'secondary head defaults to aria-expanded=false (collapsed by default — user request)');
   tester.assertContains(sg, 'class="ov-chevron"', 'secondary head has chevron affordance');
   tester.assertContains(sg, 'class="ov-section"', 'secondary section has wrapper class');
   tester.assertContains(ct, 'class="ov-section"', 'focus section has wrapper class');
@@ -2461,9 +2509,18 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   };
 
   sandbox.window.atWireOverviewToggles(fakeCanvas);
-  // Default: both expanded.
+  // Default: focus expanded, secondary collapsed (no persisted state).
   tester.assertEq(heads.focus._aria, 'true', 'focus starts expanded');
-  tester.assertEq(heads.secondary._aria, 'true', 'secondary starts expanded');
+  tester.assertEq(heads.secondary._aria, 'false', 'secondary starts collapsed by default (no persisted state) — Everything Else mounts collapsed so the AT canvas opens to the primary widgets first');
+  tester.assert(sections.secondary.classList.contains('collapsed'), 'secondary gets the .collapsed class on first mount (new default)');
+
+  // Secondary starts collapsed → first click expands it (so we can later test the
+  // collapse path the original test was asserting on).
+  listeners['secondary:click']();
+  tester.assert(!sections.secondary.classList.contains('collapsed'), 'first click on secondary expands it (was collapsed by default)');
+  tester.assertEq(heads.secondary._aria, 'true', 'secondary aria-expanded synced to true on expand click');
+  const persisted0 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
+  tester.assert(persisted0 && persisted0.secondary === false && persisted0.focus === false, 'secondary expand persisted (focus stays at default)');
 
   // Click the focus head → collapse + aria-expanded=false + persisted.
   listeners['focus:click']();
@@ -2472,19 +2529,20 @@ tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restor
   // 6 slots, 2 visible → 2 hidden reported.
   tester.assertContains(heads.focus.title, '2 widget', 'title counts live visible slots (2 of 6 visible)');
   const persisted1 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
-  tester.assert(persisted1 && persisted1.focus === true && persisted1.secondary === false, 'collapse persisted per-section');
+  tester.assert(persisted1 && persisted1.focus === true && persisted1.secondary === false, 'focus collapse persisted per-section (secondary unchanged)');
 
   // Click again → re-expand.
   listeners['focus:click']();
   tester.assert(!sections.focus.classList.contains('collapsed'), 'second click re-expands');
   tester.assertEq(heads.focus._aria, 'true', 'aria-expanded back to true');
   const persisted2 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
-  tester.assert(persisted2 && persisted2.focus === false, 're-expand persisted');
+  tester.assert(persisted2 && persisted2.focus === false && persisted2.secondary === false, 're-expand persisted (secondary stays at its persisted value)');
 
-  // Secondary still independent (closure capture bug guard).
+  // Secondary still independent (closure capture bug guard) — after focus toggles,
+  // secondary is still in the state we left it (expanded after the first click).
   tester.assert(!sections.secondary.classList.contains('collapsed'), 'secondary unaffected by focus toggles (no closure leak)');
   listeners['secondary:click']();
-  tester.assert(sections.secondary.classList.contains('collapsed'), 'secondary collapses independently');
+  tester.assert(sections.secondary.classList.contains('collapsed'), 'secondary collapses independently (click toggles from expanded → collapsed)');
   tester.assertContains(heads.secondary.title, '2 widget', 'secondary title counts its own visible slots (2 of 4 visible)');
 
   // Keyboard: Enter on the head triggers the same click path (role=button).
@@ -5909,7 +5967,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const secGrid = mkGrid('ov-secondary-grid');
   // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
   // widgets present; GearPack last (span-2).
-  const slotIds = ['slot-activetrip-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const slotIds = ['slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
   const slots = {};
@@ -5970,8 +6028,8 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
     'depart step: Today/Pitch/Hydration/Score in Focus');
   // User request: the 3rd (depart) step puts the ActiveTrip widget FIRST in
   // Focus — the launch card is the step's primary surface.
-  tester.assert(focusIds.indexOf('slot-activetrip-at') !== -1 && focusIds.indexOf('slot-activetrip-at') === 0,
-    'depart step: ActiveTrip widget leads the Focus grid');
+  // (slot-activetrip-at was removed — ActiveTripFull is no longer in the
+  // Focus-grid matrix; it lives in the right-inspector 'activetrip' panel.)
 
   // WEATHER STEP (not confirmed): Weather, Insights, Score in Focus.
   setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
@@ -6021,7 +6079,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   }
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
-  const allIds = ['slot-activetrip-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  const allIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
     'slot-weather-at', 'slot-lunar-at',
@@ -6179,8 +6237,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'start tap opens the activetrip panel (got ' + JSON.stringify(panelLog) + ')');
   // User request: on the 3rd (start/depart) step the ActiveTrip widget is
   // in Focus AND the rail 'active' tab is highlighted (aria-selected).
-  tester.assert(focusIds().indexOf('slot-activetrip-at') !== -1,
-    'start step: ActiveTrip widget lands in the Focus grid');
+  // (slot-activetrip-at was removed from the start-step matrix — ActiveTripFull
+  // is no longer a Focus-grid slot; it lives in the right-inspector 'activetrip'
+  // panel and the rail Active tab is still the launch surface.)
   tester.assertEq(selectedRailTab(), 'active',
     'start step: rail Active tab is highlighted');
 
