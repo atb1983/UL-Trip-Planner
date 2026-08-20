@@ -1,10 +1,23 @@
-Gear pack editable mode is not longer showing in the active trip . it  only shows teh gear pack summary version.  same thing happens with the journal widget.
+
+Gear closet right panel (condesed version) issues
+- add some left and right padding gc-hero and gc-donut-card
+- gc-heavy-sect it is not showing the real icons or image of the items
+
+Gear closet full version
+  class="gc-analytics-donut-card" and gc-analytics-card" should have the same height and Y position. currrently this is not the case
+
+- item detail , remove the add to current trip or view in ooptimizer sp-detail-more-item
+- create item detail. autofill it fills the photo url , and it is ok but it doesn´t get you the first result´s png or jpg url, it gives you a generic google image search with any image. can you fix that? if that is not possible show a warning id="avatar-btn" 
+
+- id="footer-datetime" this should always work, not just when we move to the active trip
+
+- we say <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder" class="dashboard-greeting-afternoon">DEPARTS IN 2 DAYS · LEISURELY WALK TO CIUDAD REAL</h1> but then <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub" style="color: rgb(251, 146, 60);">Starts in</span>.  which makes teh 2 days not really true.
+
+- we got here an undefiend <div class="gw-bpw-hero"><span class="gw-bpw-badge" role="img" aria-label="At or under the 4.5 kg ultralight target" title="You hit the 4.5 kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">🥺 UL</span><div class="gw-bpw-num-group"><span class="gw-bpw-label">Base Pack Weight (BPW)</span><div class="gw-bpw-value"><span class="gw-bpw-num">0.00</span><span class="gw-bpw-unit">kg</span></div><div class="gw-bpw-note"><span class="gw-note-under">🎯 4500g under 4.5kg UL Target</span></div></div>undefined</div>
 
 
-question, not action
-
-So now we have gear pack widget which has a not editable / summary version which is small. and it is perfect. but we also ahve teh  Gear pack editable widget with the gear pack companion only shows in a full panel. which is fine too.  this includes the dead weight version and the full panel summary version. 
-
-is it worth to split the gear pack widget in. gear pack widget + gear pack full widget (for side panels) and another gear pack full panel ?sid
 
 
+- dashboard class="canvas-filters-bar" needs some top ad bottom padding
+
+active trip sidebar button .  after tapping on gear or journal, do not keep the button highlighted. only opens (only applicable to those elements or preferneces )

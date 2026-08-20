@@ -123,9 +123,12 @@ function buildActiveTripHero(draft, locale) {
     var hrs = Math.floor((ms % 86400000) / 3600000);
     var mins = Math.floor((ms % 3600000) / 60000);
     // Human-friendly departure countdown: days → hours+minutes → minutes → now.
+    // The day count is the FULL days remaining (floor), never rounded up —
+    // the Active Trip hero shows the exact "Starts in 1d 13:02:11" countdown,
+    // so a rounded-up "DEPARTS IN 2 DAYS" would contradict it (user request).
     var dep;
     if (days > 0) {
-      dep = (days + (hrs >= 12 ? 1 : 0)) + (locale === 'es' ? ' DÍAS' : ' DAYS');
+      dep = days + (locale === 'es' ? ' DÍAS' : ' DAYS');
     } else if (hrs > 0) {
       dep = hrs + 'H ' + mins + 'M';
     } else if (mins > 1) {
@@ -436,14 +439,19 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
 
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
-      <div id="slot-journal" data-widget="Journal" class="grid-span-2" data-widget-cat="trips" data-widget-tint="cyan"></div>
+      <!-- User request: Trip Journal is an Active-Trip widget ONLY — no
+           dashboard slot (the AT canvas mounts it in slot-journal-at as the
+           read-only recap once the trip finishes; the rail + hero 📓 chip
+           remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts
            them in slot-gearpack-at / at-insp-pack-weight with trip
            context). -->
-      <div id="slot-elevation" data-widget="ElevationProfile" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <!-- User request: Elevation Profile is an Active-Trip widget ONLY —
+           no dashboard slot (the AT mounts it in slot-elevation-at with
+           trip context). -->
       <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
       <!-- User request: Trip Insights & Warnings is an Active-Trip widget
            ONLY — no dashboard slot (the AT mounts it in slot-insights-at
@@ -473,8 +481,8 @@ var WIDGET_GRID_TEMPLATE = `
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips',
-  'slot-history', 'slot-journal',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-elevation', 'slot-hydration',
+  'slot-history',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-hydration',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-support', 'slot-sponsor',
@@ -494,7 +502,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
   'slot-history': 'history',
-  'slot-journal': 'journal',
   'slot-support': 'system',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'achievements',
@@ -503,7 +510,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearManager',
   'slot-hydration': 'weather',
-  'slot-elevation': null,
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -516,7 +522,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Inspiration': 'discovery',
   'Tips': 'tips',
   'TripHistory': 'history',
-  'Journal': 'journal',
   'Support': 'system',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
@@ -524,7 +529,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Map': 'map',
   'Pitch': 'pitch',
   'GearCloset': 'gearManager',
-  'ElevationProfile': 'map',
   'HydrationTracker': 'weather',
 };
 
@@ -541,7 +545,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'TripPrep': 'slot-trip-prep',
 
   'TripHistory': 'slot-history',
-  'Journal': 'slot-journal',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
   'MissionTips': 'slot-mission-tips',
@@ -552,7 +555,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'NearEvents': 'slot-near-events',
   'Pitch': 'slot-pitch',
   'GearCloset': 'slot-gear-closet',
-  'ElevationProfile': 'slot-elevation',
   'HydrationTracker': 'slot-hydration',
 };
 
@@ -901,7 +903,7 @@ function globalArrangeDashboardWidgets() {
     ],
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-pitch', 'slot-map',
-      'slot-skyline', 'slot-near-events', 'slot-elevation', 'slot-hydration',
+      'slot-skyline', 'slot-near-events', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
@@ -912,14 +914,14 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-journal', 'slot-history', 'slot-stats',
-      'slot-trip-prep', 'slot-pitch', 'slot-elevation'
+      'slot-history', 'slot-stats',
+      'slot-trip-prep', 'slot-pitch'
     ],
     'at-dashboard-active': [
-      'slot-journal', 'slot-history', 'slot-inspiration'
+      'slot-history', 'slot-inspiration'
     ],
     'at-dashboard-returning': [
-      'slot-journal', 'slot-trip-prep', 'slot-pitch'
+      'slot-trip-prep', 'slot-pitch'
     ]
   };
 
@@ -2439,8 +2441,10 @@ function globalMountDashboardView(canvasEl, props) {
           var keys = (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length)
             ? window.AT_ACTIVE_TRIP_KEYS
             : ['td_shell_designer_draft', 'td_active_trip_confirm_state',
-              'td_active_trip_journal', 'lastApiResult', 'is_mission_locked',
-              'is_mission_completed', 'mission_deployed_at'];
+              'td_active_trip_journal', 'td_active_trip_journal_notes',
+              'lastApiResult', 'is_mission_locked',
+              'is_mission_completed', 'mission_deployed_at',
+              'td_gear_checklist', 'td_gear_used_state', 'gear_checklist_state'];
           for (var ki = 0; ki < keys.length; ki++) {
             try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
           }

@@ -114,6 +114,8 @@ async function runTests() {
       'compact card chrome styled');
     t.assert(/atf-launch-btn/.test(mjsSrc),
       'compact card carries the launch CTA');
+    t.assert(mjsSrc.indexOf('id="atf-launch-btn"') === -1,
+      'launch CTA no longer carries the atf-launch-btn id (class-only, user request)');
     // User request: no dummy data. The panel must not hardcode mockup
     // values — fabricated gear, times, distances, or telemetry.
     ['9.35 kg', 'Montbell Plasma', 'Snoqualmie', 'Kendall Katwalk', 'Cascades Quad',
@@ -131,6 +133,19 @@ async function runTests() {
       'Share Plan button removed from the footer');
     t.assert(mjsSrc.indexOf('atf-sos-btn') !== -1,
       'Emergency SOS button stays in the footer');
+    // Reskin (user request: the side panel was too dark and didn't match
+    // the briefing chrome). The widget now uses the lighter slate family
+    // (rgba(26-30, 36-41, 58-59)) instead of the near-black fills, and the
+    // near-black markers (rgba(7,10,19), rgba(2,6,23), #0b1329) are gone.
+    t.assert(/\.atf-widget \{[^}]*background:rgba\(26, 36, 58, 0\.9\)/.test(mjsSrc),
+      'atf-widget base uses the lighter slate glass');
+    t.assert(/\.atf-solar-hero \{[^}]*rgba\(30, 41, 59, 0\.9\)/.test(mjsSrc),
+      'solar hero uses the lighter slate gradient');
+    t.assert(/\.atf-footer \{[^}]*rgba\(30, 41, 59, 0\.92\)/.test(mjsSrc),
+      'footer uses the lighter slate glass');
+    t.assert(mjsSrc.indexOf('rgba(7, 10, 19') === -1 && mjsSrc.indexOf('rgba(2, 6, 23') === -1
+      && mjsSrc.indexOf('#0b1329') === -1,
+      'near-black fills removed from the widget chrome');
   });
 
   await tester.group('compact mode renders the Focus card (head + go/no-go + launch CTA)', (t) => {
@@ -355,7 +370,7 @@ async function runTests() {
       addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
       fire() { if (this._handler) this._handler(); },
     };
-    slot._els['#atf-launch-btn'] = launchBtn;
+    slot._els['.atf-launch-btn'] = launchBtn;
     sb.sandbox.window.mountActiveTripFull(slot, { compact: true });
     // The second mount re-renders and re-queries; the mock returns the same
     // launchBtn (its handler gets overwritten with the same function).
@@ -444,7 +459,7 @@ async function runTests() {
       addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
       fire() { if (this._handler) this._handler(); },
     };
-    compactSlot._els['#atf-launch-btn'] = compactBtn;
+    compactSlot._els['.atf-launch-btn'] = compactBtn;
     sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
     t.assert(compactSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
       && compactSlot._innerHTML.indexOf('START TRIP') === -1,
@@ -460,7 +475,7 @@ async function runTests() {
       addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
       fire() { if (this._handler) this._handler(); },
     };
-    fullSlot._els['#atf-launch-btn'] = fullBtn;
+    fullSlot._els['.atf-launch-btn'] = fullBtn;
     sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
     t.assert(fullSlot._innerHTML.indexOf('LOG MY TRIP') !== -1
       && fullSlot._innerHTML.indexOf('START TRIP') === -1,
@@ -490,7 +505,7 @@ async function runTests() {
       addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
       fire() { if (this._handler) this._handler(); },
     };
-    compactSlot._els['#atf-launch-btn'] = compactBtn;
+    compactSlot._els['.atf-launch-btn'] = compactBtn;
     sb.sandbox.window.mountActiveTripFull(compactSlot, { compact: true, state: 'active' });
     t.assert(compactSlot._innerHTML.indexOf('FINISH TRIP') !== -1
       && compactSlot._innerHTML.indexOf('LOG MY TRIP') === -1,
@@ -506,7 +521,7 @@ async function runTests() {
       addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
       fire() { if (this._handler) this._handler(); },
     };
-    fullSlot._els['#atf-launch-btn'] = fullBtn;
+    fullSlot._els['.atf-launch-btn'] = fullBtn;
     sb.sandbox.window.mountActiveTripFull(fullSlot, { state: 'active' });
     t.assert(fullSlot._innerHTML.indexOf('FINISH TRIP') !== -1
       && fullSlot._innerHTML.indexOf('LOG MY TRIP') === -1,

@@ -542,6 +542,115 @@ async function runTests() {
     t.assert(slot.innerHTML === '', 'cleared on unmount');
   });
 
+  await tester.group('journalOpenEditModal: full-screen modal with editor main + Trip Journal Companion side', (t) => {
+    // Mirrors the Gear Pack edit modal (user request): tapping the Journal
+    // tool opens a full modal — the interactive journal editor in the main
+    // canvas (mountJournalWidget mode:edit) and the Trip Journal Companion
+    // on the right. Edits persist live; close/Esc/Done re-mount the source
+    // slot with the original props.
+    const bodyChildren = [];
+    const captured = { keydown: null, saved: [] };
+    const mkEl = () => ({
+      _handlers: {}, _els: {}, _html: '', _attrs: {}, _children: [], _parentNode: null,
+      className: '', style: {}, hidden: false, _focused: false,
+      get parentNode() { return this._parentNode; },
+      set parentNode(v) { this._parentNode = v; },
+      get id() { return this._attrs.id || ''; },
+      set id(v) { this._attrs.id = String(v); },
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v);
+        // Parse the known data-je-em-* containers so querySelector can drive
+        // the modal exactly like the widget uses it.
+        this._els = {};
+        ['[data-je-em-main]', '[data-je-em-side]', '[data-je-em-close]', '[data-je-em-done]'].forEach((sel) => {
+          if (this._html.indexOf(sel.slice(1, -1)) !== -1) this._els[sel] = mkEl();
+        });
+      },
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      classList: { add() {}, remove() {}, contains() { return false; } },
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      fire(type, ev) { if (this._handlers[type]) this._handlers[type](ev || { target: this, stopPropagation() {} }); },
+      appendChild(c) { this._children.push(c); c.parentNode = this; },
+      removeChild(c) { const i = this._children.indexOf(c); if (i !== -1) this._children.splice(i, 1); c.parentNode = null; },
+      querySelector(sel) { return Object.prototype.hasOwnProperty.call(this._els, sel) ? this._els[sel] : null; },
+      querySelectorAll() { return []; },
+      focus() { this._focused = true; },
+      closest() { return null; },
+    });
+    const doc = {
+      body: {
+        children: bodyChildren,
+        appendChild(el) { bodyChildren.push(el); el.parentNode = this; },
+        removeChild(el) { const i = bodyChildren.indexOf(el); if (i !== -1) bodyChildren.splice(i, 1); el.parentNode = null; },
+      },
+      head: { appendChild() {} },
+      createElement() { return mkEl(); },
+      getElementById(id) { return (id === 'at-canvas-inspector-journal') ? atSlot : null; },
+      addEventListener(type, fn) { if (type === 'keydown') captured.keydown = fn; },
+      removeEventListener(type, fn) { if (type === 'keydown' && captured.keydown === fn) captured.keydown = null; },
+    };
+    const atSlot = mkEl();
+    const editorCalls = [];
+    const sb = buildSandbox({});
+    sb.document = doc;
+    sb.window.addEventListener = function (type, fn) { if (type === 'journal:saved') captured.saved.push(fn); };
+    sb.window.removeEventListener = function (type, fn) {
+      if (type === 'journal:saved') { const i = captured.saved.indexOf(fn); if (i !== -1) captured.saved.splice(i, 1); }
+    };
+    // The editor lives in the sibling JournalWidget module; stub it so the
+    // modal's main canvas records the edit-mode mount.
+    sb.window.mountJournalWidget = function (mainEl, props) {
+      editorCalls.push(props);
+      mainEl.innerHTML = '<div class="jw-panel">editor</div>';
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    t.assert(typeof sb.window.journalOpenEditModal === 'function',
+      'journalOpenEditModal exposed on window (mirrors gearPackOpenEditModal)');
+    // AT route passes the PRE-MODAL props (the side-companion state); the
+    // modal forces edit mode for its own main canvas.
+    t.assert(sb.window.journalOpenEditModal(atSlot, {}) === true,
+      'returns true after opening the modal');
+    const ov = bodyChildren.find((el) => el.className.indexOf('je-em') !== -1);
+    t.assert(ov, 'the .je-em full-screen modal mounts on document.body');
+    const mainEl = ov.querySelector('[data-je-em-main]');
+    const sideEl = ov.querySelector('[data-je-em-side]');
+    t.assert(mainEl && mainEl.innerHTML.indexOf('jw-panel') !== -1,
+      'modal main canvas mounts the interactive journal editor');
+    t.assert(editorCalls.length === 1 && editorCalls[0].mode === 'edit',
+      'editor mounts in edit mode');
+    t.assert(sideEl && sideEl.innerHTML.indexOf('Trip Journal Companion') !== -1,
+      'modal right column mounts the Trip Journal Companion');
+
+    // journal:saved (dispatched by the editor after a write) re-mounts the
+    // companion so the synthesis reflects the edit.
+    t.assert(captured.saved.length === 1, 'modal listens for journal:saved');
+    captured.saved[0]();
+    t.assert(sideEl.innerHTML.indexOf('Trip Journal Companion') !== -1,
+      'companion re-mounts on journal:saved');
+
+    // Done button closes the modal and re-mounts the source slot (pre-modal
+    // state), exactly like the Gear Pack Update Pack close.
+    ov.fire('click', {
+      target: { closest: (sel) => (sel === '[data-je-em-done]' ? {} : null), stopPropagation() {} },
+      stopPropagation() {},
+    });
+    t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
+      'Done removes the modal');
+    t.assert(atSlot.innerHTML.indexOf('Trip Journal Companion') !== -1,
+      'close re-mounts the source slot with the companion');
+
+    // Escape closes a reopened modal.
+    sb.window.journalOpenEditModal(atSlot, {});
+    t.assert(bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
+      'modal reopens');
+    if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
+    t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
+      'Escape closes the modal');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 }

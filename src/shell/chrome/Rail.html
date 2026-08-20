@@ -551,6 +551,30 @@
   #shell-rail .rail-badge--purple { background: rgba(167, 139, 250, .16) !important; color: #eee7ff !important; border: 1px solid rgba(167, 139, 250, .3); }
   #shell-rail .rail-badge--cyan { background: color-mix(in srgb, var(--accent-blue, #3b82f6) 16%, transparent) !important; color: #dff5ff !important; border: 1px solid color-mix(in srgb, var(--accent-blue, #3b82f6) 30%, transparent); }
 
+  /* Optional Gear Pack status lives beside the label in expanded mode.
+     Compact mode keeps the color-coded state in the icon treatment/hero;
+     labels mode exposes the words so orange/green is never the only cue. */
+  #shell-rail .rail-pack-status {
+    display: none;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 3px 7px;
+    border: 1px solid rgba(245,158,11,0.38);
+    border-radius: 99px;
+    color: #fbbf24;
+    background: rgba(245,158,11,0.10);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.25px;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #shell.sidebar-labels #shell-rail .rail-pack-status { display: inline-flex; align-items: center; }
+  #shell-rail .rail-pack-status--partial,
+  #shell-rail .rail-pack-status--empty { color: #fbbf24; border-color: rgba(245,158,11,0.42); background: rgba(245,158,11,0.11); }
+  #shell-rail .rail-pack-status--complete { color: #6ee7b7; border-color: rgba(16,185,129,0.42); background: rgba(16,185,129,0.11); }
+
   /* Inactive but tab-capable — explicit lower contrast so SR-paired
      sighted users see the inactive rail consistently. */
   #shell-rail .rail-tab[aria-selected="false"] {

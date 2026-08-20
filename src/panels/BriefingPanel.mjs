@@ -332,11 +332,9 @@ function _brBuildOverview(draft, opts) {
   var confirmBtnHtml = '';
   if (!isConfirmed && !noConfirm) {
     confirmBtnHtml = ''
-      + '<div class="br-confirm-wrap" style="margin-top:14px;">'
-      +   '<button type="button" id="br-confirm-weather-btn" style="width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
-      +     '<span>✅</span> <span>Confirm Weather Briefing</span>'
-      +   '</button>'
-      + '</div>';
+      + '<button type="button" class="br-confirm-weather-btn" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
+      +   '<span>✅</span> <span>Confirm Weather Briefing</span>'
+      + '</button>';
   }
 
   var mapOn = _isPluginEnabled('map');
@@ -476,7 +474,7 @@ function _brMount(slotEl) {
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
 
-  var btn = slotEl.querySelector('#br-confirm-weather-btn');
+  var btn = slotEl.querySelector('.br-confirm-weather-btn');
   if (btn) {
     btn.addEventListener('click', function () {
       if (typeof window.globalConfirmWeather === 'function') {
@@ -486,9 +484,7 @@ function _brMount(slotEl) {
       // confirming, the CTA disappears instead of morphing into a pill in
       // place — the panel shows its confirmed state on the next refresh
       // (isConfirmed hides the CTA entirely).
-      var wrap = btn.closest ? btn.closest('.br-confirm-wrap') : null;
-      if (wrap) { wrap.style.display = 'none'; }
-      else { btn.style.display = 'none'; }
+      btn.style.display = 'none';
     });
   }
 }

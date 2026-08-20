@@ -3110,8 +3110,8 @@ async function runTests() {
       'item name relocated into the hero visual (sp-detail-hero-name)');
     t.assert(headActions.indexOf('data-gc-detail="export"') !== -1, 'overflow menu includes Export (single-item CSV)');
     t.assert(headActions.indexOf('data-gc-detail="delete"') !== -1, 'overflow menu includes Delete');
-    t.assert(headActions.indexOf('data-gc-detail="trip"') !== -1 && headActions.indexOf('data-gc-detail="optimizer"') !== -1,
-      'overflow menu includes Add to Current Trip + View in Optimizer');
+    t.assert(headActions.indexOf('data-gc-detail="trip"') === -1 && headActions.indexOf('data-gc-detail="optimizer"') === -1,
+      'overflow menu no longer includes Add to Current Trip / View in Optimizer (removed per user request)');
     // View in Optimizer must open the REGISTERED panel id ('gear-optimizer')
     // — the old 'optimizer' id matched no panel, so the action silently did
     // nothing. globalViewGearInOptimizerFromDetail is exported on window, so
@@ -7589,10 +7589,13 @@ async function runTests() {
       };
     };
     const win = loadPanel('BriefingPanel.mjs', makeWin({}), ['NotificationsConfigPanel.mjs']);
-    // Default surface (unconfirmed trip): the confirm CTA renders.
+    // Default surface (unconfirmed trip): the confirm CTA renders. It is
+    // identified by CLASS only — the id attribute was removed (user request).
     const htmlDefault = win.BriefingPanel.getContent();
-    t.assert(htmlDefault.indexOf('br-confirm-weather-btn') !== -1,
+    t.assert(htmlDefault.indexOf('class="br-confirm-weather-btn"') !== -1,
       'default briefing surface carries the Confirm Weather Briefing CTA');
+    t.assert(htmlDefault.indexOf('id="br-confirm-weather-btn"') === -1,
+      'confirm CTA no longer carries the br-confirm-weather-btn id');
     // Read-only surface: opts.noConfirm drops the CTA entirely.
     const htmlReadonly = win.BriefingPanel.getContent({ noConfirm: true });
     t.assert(htmlReadonly.indexOf('br-confirm-weather-btn') === -1,

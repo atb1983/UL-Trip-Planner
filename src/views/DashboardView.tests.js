@@ -2096,6 +2096,13 @@ async function runTests() {
     const gDays = heroFn(caseDays, 'en');
     t.assert(/DEPARTS IN 3 DAYS/.test(gDays.greeting), '3+ days out → "DEPARTS IN 3 DAYS" (got: ' + gDays.greeting + ')');
 
+    // User request: the day count is the FULL days remaining (floor), never
+    // rounded up — 1 day + 13 hours must read "1 DAY", not "2 DAYS", so it
+    // can't contradict the Active Trip hero's exact "Starts in" countdown.
+    const caseDayFloor = { startDate: new Date(FIXED_NOW + (1 * 86400000) + (13 * 3600000)).toISOString(), activity: 'Hike' };
+    const gDayFloor = heroFn(caseDayFloor, 'en');
+    t.assert(/DEPARTS IN 1 DAY/.test(gDayFloor.greeting), '1d+13h → "DEPARTS IN 1 DAY" (floor, not rounded up; got: ' + gDayFloor.greeting + ')');
+
     const caseHrMin = { startDate: new Date(FIXED_NOW + (2 * 3600000) + (15 * 60000)).toISOString(), activity: 'Hike' };
     const gHrMin = heroFn(caseHrMin, 'en');
     t.assert(/DEPARTS IN 2H 15M/.test(gHrMin.greeting), 'hours+minutes → "DEPARTS IN 2H 15M" (got: ' + gHrMin.greeting + ')');

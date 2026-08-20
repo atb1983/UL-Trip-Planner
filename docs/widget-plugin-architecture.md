@@ -228,7 +228,8 @@ Manual checklist:
      **locked**, not vanish — if it's missing entirely, keep going).
 2. **Is the slot declared in a plugin's `surfaces.widget`?** If not, the
    dashboard may still show it but the gallery/contract treat it as ambiguous
-   (see §11, `slot-elevation`).
+   (see §11 — the former `slot-elevation` ambiguity is resolved: Elevation
+   Profile is Active-Trip-only and has no dashboard surface).
 3. **Is the slot in `src/widgets/widget-catalogue.mjs`?** A surface without a
    catalogue entry = can't be toggled from the gallery.
 4. **Does the catalogue `pluginId` match the surface owner?** Mismatch → the
@@ -253,8 +254,10 @@ and `npm test`):
 | Missing `pluginId` / duplicate ids | catalogue hygiene |
 | Registry meta plugin | a `WidgetRegistry` meta `pluginId` (`src/views/widgets/WidgetCatalogue.mjs`) has no plugin — `_pluginUnavailable` fails closed and clears the slot on every surface |
 
-`slot-elevation` is the one allowlisted "unsurfaced" slot (see §11). Removing a
-widget or plugin requires updating both sources — the audit will tell you which.
+There are no allowlisted "unsurfaced" dashboard slots as of 2026-08: the former
+`slot-elevation` ambiguity was resolved by making Elevation Profile an
+Active-Trip-only widget (no dashboard catalogue entry). Removing a widget or
+plugin requires updating both sources — the audit will tell you which.
 
 ---
 
@@ -293,14 +296,16 @@ There is no one-time migration seeding `plugin_hydration` from a prior
 `plugin_nutrition` value: with no production users there is no prior state to
 preserve, so `plugin_hydration` defaults to enabled (2026-08).
 
-**Remaining ambiguity (deliberate, allowlisted):**
+**Resolved 2026-08 (was the only deliberate, allowlisted ambiguity):**
 
-- `slot-elevation` (Elevation Profile) is not declared in any plugin's
-  `surfaces.widget`. The dashboard treats it as always-on (no surface → no
-  gate), while the gallery gates it by the catalogue `pluginId: 'map'` (Pro).
-  Resolving this requires a product decision: declare it under the `map` plugin
-  in `plugin-surfaces.json5` (gallery and dashboard agree) or mark it
-  always-on. Until then it is tracked by the audit's allowlist.
+- `slot-elevation` (Elevation Profile) was not declared in any plugin's
+  `surfaces.widget` — the dashboard treated it as always-on while the gallery
+  gated it by `pluginId: 'map'` (Pro). Resolved by making Elevation Profile an
+  **Active-Trip-only** widget (user request): the dashboard slot, gallery
+  entry, and canonical visibility id were removed, the AT mounts it in
+  `slot-elevation-at` via its own profiles, and the audit allowlist is now
+  empty. The canonical registry meta keeps `pluginId: 'map'` so the AT canvas
+  still gates it by the Map plugin.
 
 ---
 

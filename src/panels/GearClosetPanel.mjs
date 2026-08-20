@@ -565,9 +565,19 @@
         for (var h = 0; h < heaviest.length; h++) {
           var hi = heaviest[h];
           var hpct = packWeight > 0 ? Math.round((hi.weight / packWeight) * 100) : 0;
+          // Real item visual (user request): same resolution chain as the
+          // card/table visuals — http(s) photo first, then subcategory icon,
+          // detected emoji, category emoji. The category glyph alone was not
+          // the item's own image.
+          var hImg = (typeof hi.imgUrl === 'string' && /^https?:\/\//i.test(hi.imgUrl)) ? hi.imgUrl : '';
+          var hVisual = hImg
+            ? '<img class="gc-heavy-ico-img" src=\'' + _escUrl(hImg) + '\' alt="" loading="lazy" />'
+            : (_subCatIcon(hi)
+              || (window.globalGetGearIcon ? window.globalGetGearIcon(hi.name || '', hi.category) : '')
+              || _catIcon(hi.category));
           html += '<div class="gc-heavy-row">'
             + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
-            + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + _catIcon(hi.category) + '</span>'
+            + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + hVisual + '</span>'
             + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
             + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || '') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
             + '</div></div>'
@@ -1758,9 +1768,6 @@
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit Item</button>'
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">📤 Export</button>'
-      + '<div class="sp-detail-more-divider" role="separator"></div>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
       + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>';
     // Header actions (user request): the ⋯ overflow button lives in the

@@ -49,7 +49,6 @@ const requiredGalleryWidgets = [
   // Hydration & Nutrition widget is owned by the `weather` plugin.
   { id: 'slot-hydration', pluginId: 'weather', label: 'Hydration & Nutrition' },
   { id: 'slot-saved-routes', pluginId: 'map', label: 'Routes' },
-  { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
 ];
 for (const widget of requiredGalleryWidgets) {
   const entryLine = widgetCatalogue.split('\n').find((line) =>
@@ -66,34 +65,35 @@ for (const widget of requiredGalleryWidgets) {
 present(widgetCatalogue, "id: 'slot-saved-routes'", 'Saved Routes gallery entry');
 present(widgetCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'Saved Routes owned by Map plugin');
 present(widgetCatalogue, "'weather': 'Weather'", 'Weather plugin label');
-// The canonical ESM metadata registry must carry the same Map ownership,
-// Pro gate, and compact-gallery priority as the legacy gallery catalogue.
-present(registryCatalogue, "WR.registerMeta('ElevationProfile'", 'canonical Elevation metadata');
-present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'canonical Elevation Map dependency and gallery priority');
-const elevationCatalogueLine = widgetCatalogue.split('\n').find((line) => line.includes("id: 'slot-elevation'"));
-const elevationRegistryStart = registryCatalogue.indexOf("WR.registerMeta('ElevationProfile'");
-const elevationRegistryBlock = elevationRegistryStart >= 0
-  ? registryCatalogue.slice(elevationRegistryStart, registryCatalogue.indexOf('\n  });', elevationRegistryStart))
-  : '';
-if (!elevationCatalogueLine || !elevationRegistryBlock ||
-    !elevationCatalogueLine.includes("pluginId: 'map'") ||
-    !elevationCatalogueLine.includes("tier: 'pro'") ||
-    !elevationCatalogueLine.includes('galleryFeatured: true') ||
-    !elevationRegistryBlock.includes("pluginId: 'map'") ||
-    !elevationRegistryBlock.includes("tier: 'pro'") ||
-    !elevationRegistryBlock.includes('galleryFeatured: true')) {
-  throw new Error('Elevation metadata parity drifted between the gallery catalogue and WidgetRegistry');
+// User request: Elevation Profile is an Active-Trip widget ONLY — its
+// dashboard surface was removed, so the gallery catalogue, the dashboard
+// grid, and the plugin widget surfaces must NOT declare a slot-elevation
+// dashboard slot (the AT mounts it in slot-elevation-at via its own
+// profiles). The canonical ESM metadata registry still carries the widget
+// so the AT canvas can mount it with its Map ownership + Pro gate.
+for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
+  absent(source, "slot: 'slot-elevation'", 'elevation dashboard widget surface');
+  absent(source, "id: 'slot-elevation'", 'elevation gallery/grid slot entry');
 }
+absent(dashboard, "'slot-elevation'", 'dashboard DW_ALL_SLOTS / plugin map / scenario lists');
+absent(dashboard, "'ElevationProfile': 'slot-elevation'", 'dashboard name→slot map');
+present(registryCatalogue, "WR.registerMeta('ElevationProfile'", 'canonical Elevation metadata (AT canvas mount)');
+present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'canonical Elevation Map dependency and gallery priority');
 
-// Trip Journal was promoted to the Pro tier (user request 2026-08): the
-// plugin surface, the gallery catalogue, and the canonical registry meta
-// must all agree so Basic users see the locked/badge treatment everywhere.
+// Trip Journal is Pro-tier (user request 2026-08): the plugin surface
+// carries the tier so the plugin gating stays Pro everywhere (rail, hero
+// 📓 chip, AT canvas widget). The journal is an Active-Trip widget ONLY —
+// its dashboard surface was removed, so the gallery catalogue, the
+// dashboard grid, and the plugin widget surfaces must NOT declare a
+// slot-journal dashboard slot (the AT mounts it in slot-journal-at).
 present(fixture, "id: 'journal',\n    tier: 'pro'", 'plugin-surfaces.json5: journal is Pro-tier');
 present(generatedCatalog, 'tier: "pro"', 'generated catalog carries pro tier');
-const journalCatalogueLine = widgetCatalogue.split('\n').find((line) => line.includes("id: 'slot-journal'"));
-if (!journalCatalogueLine || !journalCatalogueLine.includes("tier: 'pro'")) {
-  throw new Error('widget-catalogue.mjs: journal gallery entry must carry tier:\'pro\'');
+for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
+  absent(source, "slot: 'slot-journal'", 'journal dashboard widget surface');
+  absent(source, "id: 'slot-journal'", 'journal gallery/grid slot entry');
 }
+absent(dashboard, "'slot-journal'", 'dashboard DW_ALL_SLOTS / plugin map');
+absent(dashboard, "'Journal': 'slot-journal'", 'dashboard name→slot map');
 
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
@@ -123,7 +123,9 @@ present(widgetsPanelSource, "'slot-map': 'DashboardMap',", 'canonical map resolv
 // the dashboard gallery must NOT resolve them (no dashboard slot exists).
 absent(widgetsPanelSource, "'slot-pack-weight': 'PackWeightSummary',", 'canonical map no longer resolves pack-weight (Active-Trip-only)');
 absent(widgetsPanelSource, "'slot-gearpack'", 'dashboard gallery has no slot-gearpack preview mount');
-present(widgetsPanelSource, "'slot-elevation': 'ElevationProfile',", 'canonical map resolves elevation→ElevationProfile');
+// User request: Elevation Profile is Active-Trip-only — the gallery must
+// NOT resolve a preview mount for it (no dashboard slot exists).
+absent(widgetsPanelSource, "'slot-elevation': 'ElevationProfile',", 'canonical map no longer resolves elevation (Active-Trip-only)');
 present(widgetsPanelSource, "'slot-hydration': 'HydrationTracker',", 'canonical map resolves hydration→HydrationTracker');
 present(widgetsPanelSource, 'var _WIDGET_DUMMY_PROPS = {', 'WidgetsPanel restores the dummy-props seed map');
 present(widgetsPanelSource, 'function _resolveWidgetName(id)', 'slot-name resolution is centralized in _resolveWidgetName');
@@ -179,9 +181,11 @@ present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state'
 present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconciles the Widgets rail badge on render');
 
 // Runtime regression: the full renderer HIDES widgets whose owning plugin
-// is disabled (Map disabled → Elevation card is absent). Load the real
+// is disabled (Map disabled → Saved Routes card is absent). Load the real
 // catalogue source into the same VM before loading the renderer so this
 // catches catalogue/load-order regressions as well as the filter behavior.
+// Saved Routes is used as the Map-owned Pro probe — Elevation Profile is
+// Active-Trip-only and no longer lives in the dashboard gallery.
 {
   const catalogueExecutable = widgetCatalogue
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -192,11 +196,11 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   const rendererWindow = {
     _sharedPanel: { t: (_key, fallback) => fallback },
     __wg: {
-      loadVis: () => ({ 'slot-elevation': false }),
+      loadVis: () => ({ 'slot-saved-routes': false }),
       buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
       sortWidgets: (items) => items.slice(),
       galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
-      // Map is DISABLED → Elevation must be filtered out by the gallery.
+      // Map is DISABLED → Saved Routes must be filtered out by the gallery.
       enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.filter((item) => item.pluginId !== 'map'),
       isLocked: () => true,
       isPluginUnavailable: (w) => !!w && w.pluginId === 'map',
@@ -212,20 +216,21 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   const rendererSandbox = { window: rendererWindow, console };
   vm.createContext(rendererSandbox);
   vm.runInContext(catalogueExecutable, rendererSandbox);
-  const elevation = rendererWindow.__WIDGETS_CATALOGUE.find((item) => item.id === 'slot-elevation');
-  if (!elevation || elevation.pluginId !== 'map' || elevation.tier !== 'pro' || elevation.galleryFeatured !== true) {
-    throw new Error('real widget catalogue does not expose the expected Map-owned Elevation metadata');
+  const savedRoutes = rendererWindow.__WIDGETS_CATALOGUE.find((item) => item.id === 'slot-saved-routes');
+  if (!savedRoutes || savedRoutes.pluginId !== 'map' || savedRoutes.tier !== 'pro' || savedRoutes.galleryFeatured !== true) {
+    throw new Error('real widget catalogue does not expose the expected Map-owned Saved Routes metadata');
   }
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
-  if (container.innerHTML.includes('data-widget-id="slot-elevation"')) {
-    throw new Error('full widget gallery still shows the Map-disabled Elevation card');
+  if (container.innerHTML.includes('data-widget-id="slot-saved-routes"')) {
+    throw new Error('full widget gallery still shows the Map-disabled Saved Routes card');
   }
 }
 
-// Runtime regression: with Map ENABLED the Elevation card renders (Pro-tier
-// cards stay visible for basic users, marked locked rather than omitted).
+// Runtime regression: with Map ENABLED the Saved Routes card renders
+// (Pro-tier cards stay visible for basic users, marked locked rather than
+// omitted).
 {
   const catalogueExecutable = widgetCatalogue
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -236,7 +241,7 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   const rendererWindow = {
     _sharedPanel: { t: (_key, fallback) => fallback },
     __wg: {
-      loadVis: () => ({ 'slot-elevation': false }),
+      loadVis: () => ({ 'slot-saved-routes': false }),
       buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
       sortWidgets: (items) => items.slice(),
       galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
@@ -258,11 +263,11 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
-  if (!container.innerHTML.includes('data-widget-id="slot-elevation"')) {
-    throw new Error('full widget gallery omitted the Map-enabled Elevation card');
+  if (!container.innerHTML.includes('data-widget-id="slot-saved-routes"')) {
+    throw new Error('full widget gallery omitted the Map-enabled Saved Routes card');
   }
   if (!container.innerHTML.includes('wg-card--locked')) {
-    throw new Error('full widget gallery did not mark Pro-locked Elevation as locked');
+    throw new Error('full widget gallery did not mark Pro-locked Saved Routes as locked');
   }
 }
 

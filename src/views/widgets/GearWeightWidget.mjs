@@ -427,6 +427,54 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       ctaIco = '&#10003;'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
     }
 
+    // Dynamic optimization tip (user request): the advice lives behind a
+    // small ⓘ icon at the RIGHT of the hero — clicking reveals the tip in a
+    // popover below instead of a full-width text row. Computed BEFORE the
+    // template (a prior placement after it left infoBtnHtml undefined in the
+    // hero markup, rendering a literal "undefined" — user report).
+    var tipHtml = '';
+    if (emptyPack) {
+      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the 4.5 kg target.</span></div>';
+    } else if (carryWt === 0) {
+      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the 4.5 kg UL target.</span></div>';
+    } else if (over) {
+      // Find the heaviest carried item to suggest optimization
+      var heaviest = null;
+      for (var hi = 0; hi < items.length; hi++) {
+        var hItem = items[hi];
+        if (!hItem) continue;
+        var hName = hItem.name || hItem.item || '';
+        if (packed[hName] !== true) continue;
+        var hType = (hItem.weightType || hItem.markedAsWeightType || '').toString().toLowerCase();
+        if (hType === '1' || hType === 'worn' || (wornState[hName] === true) || hItem.isWorn === true) continue;
+        if (hType === '2' || hType === 'consumable' || hItem.isConsumable === true) continue;
+        var hWt = hItem.weight != null ? Number(hItem.weight) : 0;
+        if (!heaviest || hWt > heaviest.wt) {
+          heaviest = { name: hName, wt: hWt };
+        }
+      }
+      if (heaviest && heaviest.wt >= 400) {
+        // The over/under state + delta live in the hero note — the tip is
+        // pure advice, no restating the target (dedup audit).
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Heaviest carry:</strong> <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
+      } else {
+        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over the UL target:</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
+      }
+    } else {
+      // Dialed: the hero note already states the delta — no tip needed
+      // (removed the repeating "UL Dialed … under the 4.5 kg threshold").
+      tipHtml = '';
+    }
+
+    // The ⓘ affordance only exists when there is advice to show. The tip
+    // markup is wrapped in the popover (hidden by default; toggled on click).
+    var infoBtnHtml = tipHtml
+      ? '<button type="button" class="gw-bpw-info" data-gw-bpw-info aria-expanded="false" aria-label="Weight advice" title="Weight advice"><span aria-hidden="true">&#8505;&#65039;</span></button>'
+      : '';
+    var infoPopHtml = tipHtml
+      ? '<div class="gw-bpw-info-pop" data-gw-bpw-info-pop>' + tipHtml + '</div>'
+      : '';
+
     var html = '<div class="gw-card">' +
       '<div class="gw-head">' +
         '<span class="gw-title"><span class="gw-emoji">&#9878;</span>Weight Breakdown</span>' +
@@ -471,52 +519,6 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
           '<div class="gw-confirm-subtext">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
         '</div>' +
       '</div>';
-
-    // Dynamic optimization tip (user request): the advice lives behind a
-    // small ⓘ icon at the RIGHT of the hero — clicking reveals the tip in a
-    // popover below instead of a full-width text row.
-    var tipHtml = '';
-    if (emptyPack) {
-      tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the 4.5 kg target.</span></div>';
-    } else if (carryWt === 0) {
-      tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--text-secondary,#94a3b8);">Only worn / consumable gear packed.</strong> Add carry items to evaluate base weight against the 4.5 kg UL target.</span></div>';
-    } else if (over) {
-      // Find the heaviest carried item to suggest optimization
-      var heaviest = null;
-      for (var hi = 0; hi < items.length; hi++) {
-        var hItem = items[hi];
-        if (!hItem) continue;
-        var hName = hItem.name || hItem.item || '';
-        if (packed[hName] !== true) continue;
-        var hType = (hItem.weightType || hItem.markedAsWeightType || '').toString().toLowerCase();
-        if (hType === '1' || hType === 'worn' || (wornState[hName] === true) || hItem.isWorn === true) continue;
-        if (hType === '2' || hType === 'consumable' || hItem.isConsumable === true) continue;
-        var hWt = hItem.weight != null ? Number(hItem.weight) : 0;
-        if (!heaviest || hWt > heaviest.wt) {
-          heaviest = { name: hName, wt: hWt };
-        }
-      }
-      if (heaviest && heaviest.wt >= 400) {
-        // The over/under state + delta live in the hero note — the tip is
-        // pure advice, no restating the target (dedup audit).
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Heaviest carry:</strong> <em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.wt) + '). Swapping it can dial your BPW.</span></div>';
-      } else {
-        tipHtml = '<div class="gw-tip"><span>&#128161;</span><span><strong style="color:var(--warning,#f59e0b);">Over the UL target:</strong> Consider moving non-essential items or swapping to lighter alternatives.</span></div>';
-      }
-    } else {
-      // Dialed: the hero note already states the delta — no tip needed
-      // (removed the repeating "UL Dialed … under the 4.5 kg threshold").
-      tipHtml = '';
-    }
-
-    // The ⓘ affordance only exists when there is advice to show. The tip
-    // markup is wrapped in the popover (hidden by default; toggled on click).
-    var infoBtnHtml = tipHtml
-      ? '<button type="button" class="gw-bpw-info" data-gw-bpw-info aria-expanded="false" aria-label="Weight advice" title="Weight advice"><span aria-hidden="true">&#8505;&#65039;</span></button>'
-      : '';
-    var infoPopHtml = tipHtml
-      ? '<div class="gw-bpw-info-pop" data-gw-bpw-info-pop>' + tipHtml + '</div>'
-      : '';
 
     html += '</div>';
     html += infoPopHtml;

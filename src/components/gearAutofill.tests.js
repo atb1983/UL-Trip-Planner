@@ -468,6 +468,10 @@ async function run() {
     assert.equal(fields['edit-gear-img'].value, 'https://images.example.com/pants.jpg', 'hidden img mirrors the found photo');
     assert.equal(photoLookups.length, 1, 'photo lookup hits the server adapter exactly once');
     assert.ok(photoLookups[0].includes('/providers/image-search?q='), 'photo lookup goes through the server-owned adapter');
+    // User request: the query must not be DOUBLE-encoded (gear-detection's
+    // `query` is already URL-encoded — re-encoding made the server search
+    // Openverse for literal '%20' and return a generic first match).
+    assert.ok(!photoLookups[0].includes('%2520'), 'photo query is not double-encoded (single %20 on the wire)');
     assert.ok(!fields['popover-img-url'].value.includes('google.com'), 'no Google Images search link is stored');
     assert.ok(fields['popover-prod-url'].value.startsWith('https://www.google.com/search?q='), 'product link filled');
     assert.ok(toasts[0].msg.includes('Brand: Adidas'), 'toast lists the brand');
@@ -500,6 +504,33 @@ async function run() {
     assert.equal(fields['edit-gear-brand'], undefined, 'existing brand is never overwritten');
     assert.equal(fields['edit-gear-weight'], undefined, 'existing weight is never overwritten');
     assert.equal(fields['popover-img-url'].value, 'https://images.example.com/pants.jpg', 'empty photo field still receives the real first-match image');
+  }
+
+  {
+    // Photo lookup finds NO direct image (user request): the avatar button
+    // gets a visible warning state and a warning toast, so the user knows
+    // the photo didn't auto-fill and can paste a direct image URL manually.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    const fields = {};
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    window.API = { apiRequest: async () => ({ imageUrl: '' }) };
+    fakeDoc.getElementById = (id) => {
+      if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
+      if (id === 'categorySubRow' || id === 'edit-gear-subcategory') return null;
+      if (!fields[id]) fields[id] = makeFieldMock();
+      return fields[id];
+    };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    await window.globalAutoRecommendGearFields(true);
+
+    assert.equal(fields['popover-img-url'].value, '', 'no photo URL is stored when the lookup finds nothing');
+    const avatar = fields['avatar-btn'];
+    assert.ok(avatar && avatar.classList.contains('avatar-photo-warn'),
+      'avatar button carries the photo-miss warning class when no image is found');
+    assert.ok(toasts.some((t) => t.type === 'warning' && /No photo found/.test(t.msg)),
+      'a warning toast explains the photo miss and how to fix it');
   }
 
   // ── 9. Weight fine-tune range by category (user request) ───────────

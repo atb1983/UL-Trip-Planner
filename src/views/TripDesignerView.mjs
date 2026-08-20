@@ -890,20 +890,22 @@ var    TRIPDESIGNER_TEMPLATE =
             '</div>' +
           '</div>' +
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">🚀 CREATE TRIP & START PREP</button>' +
-          '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next step: weather review & gear packing checklist</div>' +
+          '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next step: brief the weather and confirm the forecast</div>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
         /* Pre-flight breadcrumbs: a compact 3-step indicator above the
            Trip Summary card so the user sees the forward path (Plan →
-           Weather & Pack → Depart) before clicking CREATE TRIP. Labels are
-           i18n'd; the strip is purely informational (aria-hidden
-           decorations, visible text for sighted users). */
+           Brief → Depart) before clicking CREATE TRIP. Step 2 reads Brief
+           (weather + forecast review) — gear packing is an optional tool,
+           not a numbered step (user request). Labels are i18n'd; the
+           strip is purely informational (aria-hidden decorations, visible
+           text for sighted users). */
         '<div class="td-prep-steps" id="td-prep-steps" aria-label="Trip preparation steps">' +
           '<span class="td-prep-step done"><span class="td-prep-num" aria-hidden="true">1</span><span class="td-prep-lbl" data-i18n="designer.steps.plan">Plan</span></span>' +
           '<span class="td-prep-arw" aria-hidden="true">→</span>' +
-          '<span class="td-prep-step active"><span class="td-prep-num" aria-hidden="true">2</span><span class="td-prep-lbl" data-i18n="designer.steps.prep">Weather &amp; Pack</span></span>' +
+          '<span class="td-prep-step active"><span class="td-prep-num" aria-hidden="true">2</span><span class="td-prep-lbl" data-i18n="designer.steps.prep">Brief</span></span>' +
           '<span class="td-prep-arw" aria-hidden="true">→</span>' +
           '<span class="td-prep-step"><span class="td-prep-num" aria-hidden="true">3</span><span class="td-prep-lbl" data-i18n="designer.steps.depart">Depart</span></span>' +
         '</div>' +
@@ -1123,6 +1125,11 @@ var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
 var DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
+// True while the designer is editing an EXISTING deployed trip (the
+// __tdEditActivePending handoff from ActiveTripView). A fresh CREATE
+// (including a Resume) clears the gear packed checklist so the new trip
+// starts unpacked; an edit/update preserves the pack the user already made.
+var tdEditModeActive = false;
 // P4.1 reviewer R5 (ActiveTripView Round-2): TripDesignerView is the
 // SOURCE OF TRUTH for the trip draft localStorage key. Pin the canonical
 // value on `window.__tdDesignerDraftKey` so ActiveTripView (and any
@@ -2730,6 +2737,9 @@ function globalMountTripDesignerView(canvasEl, props) {
       editActivePending = !!window.__tdEditActivePending;
       window.__tdEditActivePending = false;
     }
+    // Remember whether this mount is an edit of an existing trip so the
+    // create handler can clear the packed checklist only for fresh creates.
+    tdEditModeActive = editActivePending;
     if (!resumePending) {
       try { tdStateStore.reset(); } catch (_) {}
     }
@@ -3166,6 +3176,39 @@ function tdWireHeader(canvasEl) {
   var createHandler = function () {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state)) return; // disabled guard
+    // Past-start guard (user request): a trip can never be created OR
+    // updated with a start date/time before now. The quick-segment chips
+    // already clamp to now+5min (tdStartISOForSegment) and the range
+    // picker clamps on confirm (tdApplyInlineRange), but the edit-restore
+    // of a stale deployed draft (tdHydrateEditDraft) can carry a past
+    // startDate — this save-time guard is the single choke point so every
+    // input path hits the same rule. Blocking (not clamping) is
+    // deliberate: silently shifting the start time would hide the stale
+    // trip the deprecated banner warned about.
+    var startMs = Date.parse(state.startDate || '');
+    if (isNaN(startMs) || startMs < Date.now()) {
+      if (typeof window !== 'undefined' && window.globalShowToast &&
+          typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(tdResolveBadgeText('designer.when.pastStart',
+            '\u23F0 Pick a start date and time in the future — a trip can\'t start in the past.'), 'warning');
+        } catch (_) {}
+      }
+      return;
+    }
+    // Fresh-trip gear reset (user request): a NEW trip always starts
+    // unpacked — the checklist from a previous trip (leftover after a
+    // discard/finish that predates the teardown fix, or a dashboard-shared
+    // pack) must not reload into the new trip. An EDIT of an existing trip
+    // preserves the pack the user already made. The deployed-mount then
+    // seeds the empty checklist (key absent → fresh baseline).
+    if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {
+      try {
+        window.localStorage.removeItem('td_gear_checklist');
+        window.localStorage.removeItem('td_gear_used_state');
+        window.localStorage.removeItem('gear_checklist_state');
+      } catch (_) {}
+    }
     // Persist the trip so ActiveTripView can render it — the active-trip
     // view builds from this key (ActiveTripView AT_DRAFT_KEY). This is a
     // functional trip handoff, NOT the draft auto-save (which stays
@@ -5244,8 +5287,13 @@ function tdRefreshRangePillLabel(canvasEl) {
       + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
       + (endTime ? '<span class="td-rng-time">' + tdEscapeHtml(endTime) + '</span>' : '')
     + '</span>'
-    + (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : '')
-    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel) + '</span>' : '')
+    // User request: the duration + trip-type chips are combined into ONE
+    // green tinted chip — '⛺ Weekend Trip · 1.5d' — so the pill reads as a
+    // single at-a-glance segment instead of two separate tinted pills. The
+    // relative ⏳ chip stays separate.
+    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel)
+        + (durStr ? ' \u00B7 ' + tdEscapeHtml(durStr) : '') + '</span>'
+      : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
     + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '');
 }
 
@@ -5678,7 +5726,20 @@ function tdApplyInlineRange(canvasEl, range) {
   // values only.
   state.startSource = '';
   state.durationSource = '';
-  if (range.startDate) state.startDate = range.startDate;
+  if (range.startDate) {
+    // Past-start guard (user request): the range-picker timeline starts at
+    // today-midnight, so it can offer earlier-today starts. Clamp to the
+    // same now+5min floor the quick-start segments use (tdStartISOForSegment)
+    // so a confirmed range can never land in the past; the createHandler
+    // guard remains the hard save-time block for every other path.
+    var pickMs = Date.parse(range.startDate);
+    var minStartMs = Date.now() + 5 * 60 * 1000;
+    if (!isNaN(pickMs) && pickMs < minStartMs) {
+      state.startDate = tdFormatDateToISO(new Date(minStartMs));
+    } else {
+      state.startDate = range.startDate;
+    }
+  }
   if (typeof range.durationDays === 'number') {
     // Round to 2 decimals (e.g. 36h → 1.5d) and never below the min.
     state.durationDays = Math.max(DURATION_MIN, Math.round(range.durationDays * 100) / 100);

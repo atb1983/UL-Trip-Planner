@@ -481,6 +481,23 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
   if (editBtn && editBtn.addEventListener) {
     editBtn.addEventListener('click', function(e) {
       if (e && e.stopPropagation) e.stopPropagation();
+      // Active Trip canvas cards are summary-only. Their Edit action opens
+      // the existing full Journal editor instead of creating an inline
+      // second editor inside the canvas grid.
+      if (props.activeTripSummary && typeof window !== 'undefined' &&
+          typeof window.globalShowPanel === 'function') {
+        try {
+          window.globalShowPanel('journal', {
+            mode: 'edit',
+            tool: true,
+            activeDay: activeDayKey,
+            opener: editBtn,
+          });
+          return;
+        } catch (_) {}
+      }
+      // Preserve the standalone/dashboard widget's established inline edit
+      // behavior for surfaces that do not opt into Active Trip parity.
       _mountJournalSummaryEdit(slotEl, props, dict, state, activeDayKey, dayData);
     });
   }
