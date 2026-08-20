@@ -384,11 +384,16 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
     _prevUnder = nowUnder;
 
     // BPW hero display (mockup bpw-hero-display): big number + ONE
-    // target-delta note. The head status badge, the dialed flag and the
-    // dialed tip were removed as duplication — the note below is the single
-    // statement of the 4.5 kg UL state (user audit: the companion repeated
-    // the dialed/under-target message many times). The empty state is
-    // carried by the progress row + tip instead.
+    // target-delta note. The legacy head status badge, the SUB-4-5-KG flag
+    // and the dialed tip were removed as duplication — the note below is the
+    // single statement of the 4.5 kg UL state (user audit: the companion
+    // repeated the dialed/under-target message many times). The empty state
+    // is carried by the progress row + tip instead.
+    //
+    // User request (companion): a compact UL badge lives in the hero, with a
+    // tooltip that explains how to REACH the target. It complements — not
+    // duplicates — the delta note: the note states the delta, the badge
+    // states the UL goal and how to get there.
     var noteHtml;
     if (emptyPack) {
       noteHtml = '';
@@ -396,6 +401,18 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       noteHtml = '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over 4.5kg UL Target</span>';
     } else {
       noteHtml = '<span class="gw-note-under">&#127919; ' + Math.round(Math.abs(delta)) + 'g under 4.5kg UL Target</span>';
+    }
+
+    // UL goal badge (user request): shows the 4.5 kg ultralight status and
+    // carries a tooltip explaining how to reach it. Hidden on the empty pack
+    // (nothing to evaluate yet).
+    var ulBadgeHtml = '';
+    if (!emptyPack) {
+      if (over) {
+        ulBadgeHtml = '<span class="gw-bpw-badge over" role="img" aria-label="Over the 4.5 kg ultralight target" title="Reach the 4.5 kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.">&#127919; UL Target</span>';
+      } else {
+        ulBadgeHtml = '<span class="gw-bpw-badge" role="img" aria-label="At or under the 4.5 kg ultralight target" title="You hit the 4.5 kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.">&#129402; UL</span>';
+      }
     }
 
     // Confirm CTA state
@@ -421,14 +438,14 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
 
       // Base Pack Weight hero display (mockup bpw-hero-display).
       '<div class="gw-bpw-hero' + (celebrate ? ' celebrate' : '') + '">' +
+        ulBadgeHtml +
         '<div class="gw-bpw-num-group">' +
           '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
           '<div class="gw-bpw-note">' + noteHtml + '</div>' +
         '</div>' +
+        infoBtnHtml +
       '</div>' +
-
-      // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '<div class="gw-wbars">' +
         '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> Packable Base</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
         '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> Worn &amp; Carried</span><span class="gw-wbar-val">' + wornWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
@@ -455,7 +472,9 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
         '</div>' +
       '</div>';
 
-    // Dynamic optimization tip: re-evaluates specific pack composition
+    // Dynamic optimization tip (user request): the advice lives behind a
+    // small ⓘ icon at the RIGHT of the hero — clicking reveals the tip in a
+    // popover below instead of a full-width text row.
     var tipHtml = '';
     if (emptyPack) {
       tipHtml = '<div class="gw-tip gw-tip-warn"><span>&#9888;&#65039;</span><span>Select items in the checklist to calculate your Base Pack Weight against the 4.5 kg target.</span></div>';
@@ -489,9 +508,18 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       // (removed the repeating "UL Dialed … under the 4.5 kg threshold").
       tipHtml = '';
     }
-    html += tipHtml;
+
+    // The ⓘ affordance only exists when there is advice to show. The tip
+    // markup is wrapped in the popover (hidden by default; toggled on click).
+    var infoBtnHtml = tipHtml
+      ? '<button type="button" class="gw-bpw-info" data-gw-bpw-info aria-expanded="false" aria-label="Weight advice" title="Weight advice"><span aria-hidden="true">&#8505;&#65039;</span></button>'
+      : '';
+    var infoPopHtml = tipHtml
+      ? '<div class="gw-bpw-info-pop" data-gw-bpw-info-pop>' + tipHtml + '</div>'
+      : '';
 
     html += '</div>';
+    html += infoPopHtml;
 
     slotEl.innerHTML = html;
 
@@ -550,6 +578,17 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       var ghostViewBtn = slotEl.querySelector('[data-gw-ghost-view]');
       if (ghostViewBtn && ghostViewBtn.addEventListener) {
         ghostViewBtn.addEventListener('click', function () { _openGhostSummary(); });
+      }
+      // ⓘ advice toggle (user request): clicking the hero icon opens/closes
+      // the tip popover; aria-expanded tracks state for AT. One popover per
+      // card, and clicking the icon again (or re-render) closes it.
+      var infoBtn = slotEl.querySelector('[data-gw-bpw-info]');
+      var infoPop = slotEl.querySelector('[data-gw-bpw-info-pop]');
+      if (infoBtn && infoPop && infoBtn.addEventListener && infoPop.classList) {
+        infoBtn.addEventListener('click', function () {
+          var open = infoPop.classList.toggle('open');
+          infoBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
       }
     } catch (_) {}
 
@@ -619,6 +658,18 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
       '.gw-note-under { color:#34d399; font-weight:700; } ' +
       '.gw-note-over { color:#fbbf24; font-weight:700; } ' +
+      // ⓘ advice icon (user request): the optimization tip lives behind a
+      // small info icon at the RIGHT of the hero — clicking it reveals the
+      // tip in a popover below instead of a full-width text row.
+      '.gw-bpw-info { margin:0 0 0 auto; flex-shrink:0; align-self:center; width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); font-size:11px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; font-family:inherit; transition:all 0.15s ease; } ' +
+      '.gw-bpw-info:hover, .gw-bpw-info[aria-expanded="true"] { color:#fff; border-color:rgba(6,182,212,0.45); background:rgba(6,182,212,0.12); } ' +
+      '.gw-bpw-info-pop { display:none; margin-top:8px; } ' +
+      '.gw-bpw-info-pop.open { display:block; } ' +
+      // UL goal badge (user request): a compact status pill at the start of
+      // the hero row with a tooltip explaining how to reach the 4.5 kg target.
+      '.gw-bpw-badge { align-self:flex-start; flex-shrink:0; display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; } ' +
+      '.gw-bpw-badge.over { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; } ' +
+      '.gw-bpw-badge:not(.over) { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399; } ' +
       // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
       '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +
@@ -652,6 +703,10 @@ import { _buildPackSummaryHtml } from '/js/widgets/GearPackRender.mjs';
       '.gw-pp-fill.warn { background:linear-gradient(90deg,#f59e0b,#d97706); box-shadow:0 0 10px rgba(245,158,11,0.35); } ' +
       '.gw-confirm-wrap { margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:6px; } ' +
       '.gw-confirm-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0; padding:12px; border:none; border-radius:10px; font-family:var(--font-display,Outfit,sans-serif); font-size:13px; font-weight:850; letter-spacing:0.3px; color:#fff; cursor:pointer; transition:all 0.2s cubic-bezier(.16,1,.3,1); } ' +
+      // User request: the CTA label reads fully uppercase (like the other
+      // header/CTA chrome) — CSS transform keeps the persisted/source text
+      // intact while the label displays in caps.
+      '.gw-confirm-lbl { text-transform:uppercase; letter-spacing:0.6px; } ' +
       '.gw-confirm-btn.dialed { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 18px rgba(16,185,129,0.4); } ' +
       '.gw-confirm-btn.dialed:hover { background:linear-gradient(135deg,#34d399,#10b981); transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,185,129,0.5); } ' +
       '.gw-confirm-btn.warning { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 18px rgba(245,158,11,0.4); } ' +

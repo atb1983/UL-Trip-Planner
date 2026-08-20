@@ -342,6 +342,19 @@ async function runTests() {
     t.assert(!/globalShowPanel\('preferences', \{ section: pluginId \}\);[\s\S]*?globalRightInspector/.test(MENU_SRC)
       && /if \(panelId && window\.globalRightInspector/.test(MENU_SRC),
       'the inspector path is tried BEFORE the Preferences fallback');
+
+    // User request: the ⚙️ Settings item was indented differently from the
+    // other menu items — its emoji was inline text while every other item
+    // wraps the icon in the fixed-width .wam-item-ico span (18px), so the
+    // label column did not align. Every settings variant (en/es × enabled/
+    // disabled) must wrap the emoji in the same .wam-item-ico span.
+    var settingsVariants = (MENU_SRC.match(/wam-item-settings[\s\S]*?wam-item-ico[\s\S]*?⚙️[\s\S]*?<\/span>[\s\S]*?<\/button>/g) || []);
+    t.assert(settingsVariants.length === 4,
+      'all 4 settings variants (en/es × enabled/disabled) wrap the ⚙️ emoji in .wam-item-ico — got ' + settingsVariants.length);
+    var bareSettings = (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*Settings<\/button>/g) || []).length
+      + (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*Configuración<\/button>/g) || []).length;
+    t.assert(bareSettings === 0,
+      'no settings variant leaves the ⚙️ emoji as bare inline text');
   });
 
   // ─── 5b. Legacy button margin leak neutralized ────────────

@@ -976,8 +976,10 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     && /globalOpenWeatherApiKeyConfig/.test(mjsSrc)
     && /DemoDataDialog\.openApiKeyConfig\(\\'openweather\\'\)/.test(mjsSrc),
     'atWeatherDemoBadge detects the missing key via the canonical PKA seam and deep-links to the API-key config');
-  tester.assert(/\.at-hero #at-hero-wx-demo \{[^}]*?position: absolute;[^}]*?top: 12px;[^}]*?right: 14px;[^}]*?z-index: 6;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'hero wx-demo badge overlays at the top-right corner (absolute top-right)');
+  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \{[^}]*?display: inline-flex;[^}]*?flex-shrink: 0;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'hero wx-demo badge lives INSIDE the telemetry capsule (inline, next to weather + timer)');
+  tester.assert(!/\.at-hero #at-hero-wx-demo \{[^}]*?position: absolute;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
+    'hero wx-demo badge no longer overlays the hero corner (absolute removed)');
 
   function buildCanvas() {
     const writesByBinding = {};
@@ -3178,6 +3180,47 @@ tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals'
     'live trip: Gear Pack is back-locked');
   tester.assertEq(sandbox.window.atIsStepBackLocked('start'), false,
     'live trip: start is NOT back-locked (never lock the launch step)');
+
+  // Forward-skip lock (user request): on a prep step the steps AHEAD of the
+  // current one are locked — tapping them is blocked with a toast instead of
+  // navigating. Pre-deploy, weather unconfirmed → current = weather, so the
+  // gear/start/ontrail/summary chips must all be blocked.
+  const fwdToasts = [];
+  let fwdClickHandler = null;
+  const fwdStep = {
+    _listeners: {},
+    getAttribute: function (n) { return (n === 'data-wired-stepper' || n === 'data-wired-deploy') ? null : null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) { this._listeners[type] = fn; },
+  };
+  const fwdCanvas = {
+    querySelector: function (sel) { return sel === '#at-rm-stepper' ? fwdStep : null; },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+  };
+  sandbox.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  const prevToast = sandbox.window.globalShowToast;
+  sandbox.window.globalShowToast = function (msg) { fwdToasts.push(msg); };
+  sandbox.window.atWireStepper(fwdCanvas);
+  fwdClickHandler = fwdStep._listeners.click;
+  tester.assert(typeof fwdClickHandler === 'function',
+    'forward-skip lock: stepper click handler captured for the test');
+  ['gear', 'start', 'ontrail', 'trail', 'summary'].forEach(function (k) {
+    fwdClickHandler({ target: { closest: function () { return { getAttribute: function (n) { return n === 'data-rm-step' ? k : null; } }; } } });
+  });
+  tester.assertEq(fwdToasts.length, 5,
+    'forward-skip lock: all steps ahead of the current one fire the locked toast');
+  tester.assert(fwdToasts.every(function (m) { return /locked/i.test(m); }),
+    'forward-skip lock toasts carry the locked message');
+  // The current step itself (weather) is NOT forward-locked.
+  fwdClickHandler({ target: { closest: function () { return { getAttribute: function (n) { return n === 'data-rm-step' ? 'weather' : null; } }; } } });
+  tester.assertEq(fwdToasts.length, 5,
+    'forward-skip lock: tapping the current step does not fire the locked toast');
+  sandbox.window.globalShowToast = prevToast;
+  // The weather click above navigated and set a session step-focus override;
+  // clear it so the sidebar-parity assertions that follow resolve the
+  // canonical current step from the confirm state.
+  sandbox.tdStepFocusOverride = null;
 
   // Locked weather → full Briefing panel modal, read-only (no confirm CTA),
   // fullscreen + localMount so it paints above the AT canvas.
@@ -6373,8 +6416,17 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
   tester.assertContains(ct, 'data-at-collapse="hydration"', 'hydration chevron button present');
   tester.assertContains(ct, 'aria-controls="at-side-category-content"', 'category chevron controls its content slot');
   tester.assertContains(ct, 'aria-controls="at-side-hydration-content"', 'hydration chevron controls its content slot');
-  tester.assert(ct.indexOf('data-at-collapse="weight"') === -1,
-    'weight card is NOT collapsible (scope: category + hydration only)');
+  tester.assertContains(ct, 'data-at-collapse="weight"', 'weight card chevron present (user request: Weight Breakdown collapsible)');
+  tester.assertContains(ct, 'aria-controls="at-side-weight-content"', 'weight chevron controls its content slot');
+
+  // CSS contract (user report: "the chevron is pushed downwards"): the
+  // legacy unscoped `button { margin-top: 25px }` from _forms.css stacks
+  // onto the absolute `top:12px` and shoves the chevron down the card. The
+  // rule must carry an explicit margin:0 reset.
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const btnRule = /\.at-side-collapse-btn \{[\s\S]*?\}/.exec(cssSrc);
+  tester.assert(btnRule !== null && /margin: 0;/.test(btnRule[0]),
+    'at-side-collapse-btn resets margin so the _forms.css button margin cannot push it down');
 
   // Functional: restore persisted state, toggle via chevron click, persist
   // the new state, keep aria-expanded + aria-label in sync, and never bind
@@ -6410,6 +6462,7 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
       getElementById: function (id) {
         if (id === 'at-side-gear-category') return makeCard(id, 'category');
         if (id === 'at-side-gear-hydration') return makeCard(id, 'hydration');
+        if (id === 'at-side-gear-weight') return makeCard(id, 'weight');
         return null;
       },
     };
@@ -6426,9 +6479,10 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
   const h1Cat = h1.els['at-side-gear-category'];
   const h1CatBtn = h1.els['at-side-gear-category>btn'];
   const h1HydBtn = h1.els['at-side-gear-hydration>btn'];
+  const h1WtBtn = h1.els['at-side-gear-weight>btn'];
   tester.assert(h1Cat && !h1Cat.classList.contains('collapsed'),
     'default mount: both cards expanded');
-  tester.assert(h1CatBtn._aria === 'true' && h1HydBtn._aria === 'true',
+  tester.assert(h1CatBtn._aria === 'true' && h1HydBtn._aria === 'true' && h1WtBtn._aria === 'true',
     'default mount: chevrons aria-expanded=true');
   tester.assert(h1CatBtn._label.indexOf('Collapse') === 0, 'default mount: chevron says Collapse …');
 
@@ -6457,10 +6511,33 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
   tester.assert(h2.sandbox.window.localStorage.getItem('td_at_side_gear_collapse').indexOf('"hydration":true') !== -1,
     'click: collapsed state persisted');
 
+  // Toggle: the WEIGHT card collapses and persists like category/hydration
+  // (user request: Weight Breakdown collapsible).
+  const h3 = buildCollapseHarness(null);
+  h3.sandbox.window.atWireSideCardCollapse();
+  const h3Wt = h3.els['at-side-gear-weight'];
+  const h3WtBtn = h3.els['at-side-gear-weight>btn'];
+  tester.assert(h3Wt && !h3Wt.classList.contains('collapsed'),
+    'default mount: weight card expanded');
+  h3WtBtn._clicks[0]();
+  tester.assert(h3Wt.classList.contains('collapsed'), 'click: weight card collapses');
+  tester.assert(h3WtBtn._aria === 'false', 'click: weight aria-expanded=false after collapse');
+  tester.assert(h3.sandbox.window.localStorage.getItem('td_at_side_gear_collapse').indexOf('"weight":true') !== -1,
+    'click: weight collapsed state persisted');
+
   // Double-wire guard: a second wire pass never binds a second click handler.
   h2.sandbox.window.atWireSideCardCollapse();
   tester.assert(h2CatBtn._clicks.length === 1 && h2HydBtn._clicks.length === 1,
     're-wire: chevrons are bound exactly once');
+});
+
+// ─── Group 33-D3: Weight Breakdown collapsible CSS contract (user request) ──
+tester.group('Group 33-D3 — Weight Breakdown collapsible CSS contract', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-side-collapsible\.collapsed #at-side-weight-content \.gw-card > \*:not\(\.gw-head\)/.test(cssSrc),
+    'collapsed weight card hides every .gw-card child except .gw-head');
+  tester.assert(/#at-side-gear-weight \.gw-head \{[\s\S]*?padding-right: 26px;/.test(cssSrc),
+    'weight card head reserves the corner for the chevron');
 });
 
 // ─── Group 34: atUpdateCanvasTools (filter pills — dashboard parity) ──
@@ -6775,6 +6852,11 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
     'more-menu never uses absolute positioning');
   tester.assert(/\.at-trip-more-menu \{[^}]*position: fixed; z-index: 9999/.test(cssSrc),
     'more-menu is fixed with a high z-index');
+  // User request: the menu sub elements (at-trip-more-item buttons) were
+  // pushed downward by the legacy unscoped `button { margin-top: 25px }`
+  // leak — the reset lives on the item rule (same fix as .at-trip-more-btn).
+  tester.assert(/\.at-trip-more-item \{[\s\S]*?margin: 0;/.test(cssSrc),
+    'more-menu items reset the legacy button margin-top leak');
 });
 
 tester.group('Group 35-D — hero ⋯ menu: Discard Trip confirms through the shared dialog', function () {

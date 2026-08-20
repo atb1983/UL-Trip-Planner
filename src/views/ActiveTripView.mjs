@@ -240,6 +240,13 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">--</span>
         <span class="ha-timer" id="at-hero-timer" data-bind="at-hero-timer">--:--:--</span>
       </span>
+      <!-- Demo / API-key badge: hydrated by atHydrateHeroWeather with the
+           canonical plugin-demo-badge when the weather plugin has no
+           OpenWeather key (same strategy as the Gear Pack / Forecast cards —
+           click goes to the API-key configuration). Lives inside the
+           telemetry capsule next to the weather + timer cluster (user
+           request). -->
+      <div class="wx-demo" id="at-hero-wx-demo"></div>
   </div>
   <!-- Mission score + ⋯ menu (grid col 3, row 1 — stays top-right next to
        the capsule, which now spans the combined block). -->
@@ -429,13 +436,6 @@ var AT_HERO_TEMPLATE = `
       </button>
     </div>
   </div>
-  <!-- Demo / API-key badge: hydrated by atHydrateHeroWeather with the
-       canonical plugin-demo-badge when the weather plugin has no OpenWeather
-       key (same strategy as the Gear Pack / Forecast cards — click goes to
-       the API-key configuration). Overlay at the hero's top-right corner
-       (above the score/⋯ cluster, which is vertically centered), so it
-       floats over the hero instead of stretching the weather capsule. -->
-  <div class="wx-demo" id="at-hero-wx-demo"></div>
 </section>
 `;
 
@@ -653,7 +653,10 @@ var AT_CANVAS_TEMPLATE =
         // User request: the dedicated progress-wrap host card was removed —
         // the GearPackWidget keeps its progress bar + Pack Summary / Clear
         // packed INSIDE the widget card (the default, no progressHost prop).
-        '<div class="at-side-card" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
+        // Weight card is collapsible too (user request, #59) — same chevron
+        // pattern as category + hydration; collapsed keeps the .gw-head.
+        '<div class="at-side-card at-side-collapsible" id="at-side-gear-weight" style="border-top:3px solid var(--accent,#06b6d4);">' +
+          '<button type="button" class="at-side-collapse-btn" data-at-collapse="weight" aria-expanded="true" aria-controls="at-side-weight-content" aria-label="Collapse Weight Breakdown" title="Collapse">▾</button>' +
           '<div id="at-side-weight-content"></div>' +
         '</div>' +
         '<div class="at-side-card at-side-collapsible" id="at-side-gear-category" style="border-top:3px solid var(--warning,#f59e0b);">' +
@@ -5685,8 +5688,11 @@ function atHydrateHeroSos(canvas) {
   if (name || phone) {
     text = 'SOS';
     if (name) text += ' \u00B7 ' + name;
-    // User request: short version — omit phone number from badge text.
-    // The phone is still available via the click handler / SOS dialog.
+    // The SOS pill carries the full contact so the emergency info is
+    // visible at a glance on the hero row (name-only and phone-only
+    // contacts both render their part). The click handler still opens
+    // the shared emergency dialog with the complete contact.
+    if (phone) text += ' \u00B7 ' + phone;
   }
   atHydrateHeroStat(canvas, 'sos', text);
 }
@@ -6891,7 +6897,7 @@ function _atAppendPanelPluginCredit(target, panelName) {
 // binds each chevron once). Native <button> = Enter/Space for free.
 function atWireSideCardCollapse() {
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-  var collapsed = { category: false, hydration: false };
+  var collapsed = { category: false, hydration: false, weight: false };
   try {
     if (window.localStorage) {
       var raw = window.localStorage.getItem(AT_SIDE_GEAR_COLLAPSE_KEY);
@@ -6900,13 +6906,15 @@ function atWireSideCardCollapse() {
         if (parsed && typeof parsed === 'object') {
           collapsed.category = !!parsed.category;
           collapsed.hydration = !!parsed.hydration;
+          collapsed.weight = !!parsed.weight;
         }
       }
     }
   } catch (_) { /* best-effort */ }
   var cards = [
     { key: 'category', cardId: 'at-side-gear-category', label: 'Category Distribution' },
-    { key: 'hydration', cardId: 'at-side-gear-hydration', label: 'Hydration & Nutrition Planner' }
+    { key: 'hydration', cardId: 'at-side-gear-hydration', label: 'Hydration & Nutrition Planner' },
+    { key: 'weight', cardId: 'at-side-gear-weight', label: 'Weight Breakdown' }
   ];
   for (var i = 0; i < cards.length; i++) {
     var cfg = cards[i];

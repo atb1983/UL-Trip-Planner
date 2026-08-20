@@ -174,7 +174,9 @@
       for (var i = 0; i < pts.length; i++) {
         var p = pts[i];
         if (typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
-        var ptMarker = L.marker([p.lat, p.lon]).bindPopup(_esc(p.label || ('Point ' + (i + 1)))).addTo(_mapInstance);
+        var ptMarker = L.marker([p.lat, p.lon], {
+          icon: L.divIcon({ className: 'qmp-marker-pt', html: '📍', iconSize: [20, 20], iconAnchor: [10, 20] })
+        }).bindPopup(_esc(p.label || ('Point ' + (i + 1)))).addTo(_mapInstance);
         _markers.push(ptMarker);
       }
     }
@@ -253,7 +255,9 @@
     var L = window.L;
     if (!L || !_mapInstance) return;
     var name = 'Waypoint';
-    var marker = L.marker([_pendingWaypoint.lat, _pendingWaypoint.lon]).addTo(_mapInstance).bindPopup(name).openPopup();
+    var marker = L.marker([_pendingWaypoint.lat, _pendingWaypoint.lon], {
+      icon: L.divIcon({ className: 'qmp-marker-wp', html: '📍', iconSize: [20, 20], iconAnchor: [10, 20] })
+    }).addTo(_mapInstance).bindPopup(name).openPopup();
     _markers.push(marker);
     _toast(name + ' added at ' + _pendingWaypoint.lat.toFixed(4) + ', ' + _pendingWaypoint.lon.toFixed(4), 'success');
     _clearPendingMarker();

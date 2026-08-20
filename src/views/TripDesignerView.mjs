@@ -8586,6 +8586,13 @@ function tdInspRefreshWeight(inspRoot, state) {
 // origin coordinates are available. Falls back gracefully when Leaflet is
 // not loaded (async dependency). Caches the map instance on the container
 // element so repeated calls just update the marker + view.
+/** Origin pin uses an explicit divIcon (emoji pin) instead of Leaflet's
+ *  default marker-icon assets — those hit the CDN as 'distmarker-*' 404s
+ *  when the CSS background-image detection races the stylesheet load. */
+function tdLeafletOriginIcon(L) {
+  if (!L || typeof L.divIcon !== 'function') return undefined;
+  return L.divIcon({ className: 'td-leaflet-origin-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] });
+}
 /** Parse destination coords from state when set. Returns [lat, lon] or null. */
 function _resolveDestCoords(state) {
   if (!state || !state.destination || typeof state.destination !== 'string') return null;
@@ -8632,7 +8639,9 @@ function tdTryInitLeafletMap(rootEl, state) {
       if (mapContainer._leafletMarker) {
         mapContainer._leafletMarker.setLatLng([lat, lon]);
       } else {
-        mapContainer._leafletMarker = window.L.marker([lat, lon]).addTo(mapContainer._leafletMap);
+        mapContainer._leafletMarker = window.L.marker([lat, lon], {
+          icon: tdLeafletOriginIcon(window.L)
+        }).addTo(mapContainer._leafletMap);
       }
       // Update destination marker + polyline on existing map.
       var destCoords = _resolveDestCoords(state);
@@ -8671,7 +8680,9 @@ function tdTryInitLeafletMap(rootEl, state) {
     map.setView([lat, lon], 10);
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18
-    }).addTo(map);    var marker = window.L.marker([lat, lon]).addTo(map);
+    }).addTo(map);    var marker = window.L.marker([lat, lon], {
+      icon: tdLeafletOriginIcon(window.L)
+    }).addTo(map);
 
     // Draw route preview line when both origin and destination have coords.
     var destCoords = _resolveDestCoords(state);

@@ -110,8 +110,12 @@
 
   function buildMenuHTML(widgetName, pluginId) {
     var settingsItem = pluginId
-      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Settings</button>'
-      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Settings</button>';
+      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">' +
+          '<span class="wam-item-ico">⚙️</span> Settings' +
+        '</button>'
+      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">' +
+          '<span class="wam-item-ico">⚙️</span> Settings' +
+        '</button>';
 
     // Refresh is opt-in per widget: only render when a matching
     // `window.refresh{WidgetName}Widget` hook exists. Keeps widgets
@@ -141,8 +145,12 @@
 
   function buildMenuHTML_es(widgetName, pluginId) {
     var settingsItem = pluginId
-      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Configuración</button>'
-      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Configuración</button>';
+      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">' +
+          '<span class="wam-item-ico">⚙️</span> Configuración' +
+        '</button>'
+      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">' +
+          '<span class="wam-item-ico">⚙️</span> Configuración' +
+        '</button>';
 
     var hasRefreshHook = typeof window !== 'undefined'
       && typeof window['refresh' + widgetName + 'Widget'] === 'function';

@@ -301,6 +301,11 @@
   }
 
   .at-trip-more-item {
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — every menu item is a <button>, and without this
+       the leak shoves each item 25px down inside the popover (user
+       request: at-trip-more-menu sub elements were pushed downward). */
+    margin: 0;
     background: transparent;
     border: none;
     border-radius: 6px;
@@ -5287,38 +5292,6 @@
     color: #6ee7b7;
   }
 
-  /* Live now-clock (user request): current date + time INCLUDING seconds,
-     next to the trip-start badge. Violet glass so it reads as a distinct
-     surface from the green trip-start pill; seconds use tabular digits so
-     the ticking doesn't jitter the pill width. Always visible. */
-  .at-hero-now {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, rgba(167, 139, 250, 0.16), rgba(139, 92, 246, 0.08));
-    border: 1px solid rgba(167, 139, 250, 0.3);
-    box-shadow: inset 0 0 14px rgba(167, 139, 250, 0.12);
-    white-space: nowrap;
-    flex-shrink: 0; /* never crush the trip name — wrap below instead */
-  }
-  .at-hero-now-ico { font-size: 13px; line-height: 1; }
-  .at-hero-now-day {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 11.5px;
-    color: #f8fafc;
-    letter-spacing: -0.01em;
-  }
-  .at-hero-now-sep { color: rgba(255, 255, 255, 0.28); font-size: 10px; }
-  .at-hero-now-time {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: #c4b5fd;
-    font-variant-numeric: tabular-nums;
-  }
-
   /* Mockup v2 telemetry capsule (.telemetry-capsule): pill chrome for
      the offline chip + weather + timer cluster. */
   .ha-telemetry-capsule {
@@ -5417,13 +5390,13 @@
     white-space: nowrap;
   }
   .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
-  /* Demo / API-key badge (atWeatherDemoBadge): overlays the hero's
-     top-right corner — the score/⋯ cluster is vertically centered, so the
-     corner above it is free. The global plugin-demo-badge carries a
-     title-adjacent margin-left: 8px — neutralize it here (no adjacent
-     title in the overlay). */
-  .at-hero #at-hero-wx-demo { position: absolute; top: 12px; right: 14px; z-index: 6; }
-  .at-hero #at-hero-wx-demo .plugin-demo-badge { margin-left: 0; }
+  /* Demo / API-key badge (atWeatherDemoBadge): lives INSIDE the telemetry
+     capsule, right after the timer stack (user request), so it sits inline
+     with the weather + timer cluster instead of overlaying the hero's
+     corner. The global plugin-demo-badge carries a title-adjacent
+     margin-left: 8px — neutralize it here (no adjacent title). */
+  .ha-telemetry-capsule #at-hero-wx-demo { display: inline-flex; flex-shrink: 0; }
+  .ha-telemetry-capsule #at-hero-wx-demo .plugin-demo-badge { margin-left: 0; }
   .ha-wx .at-trip-wx-chip { font-family: 'Sora', 'Inter', sans-serif; }
 
   /* Chips */
@@ -6258,6 +6231,10 @@
     width: 22px;
     height: 22px;
     padding: 0;
+    /* Neutralize the legacy unscoped button margin from _forms.css — the
+       margin stacks onto the absolute top:12px and pushes the chevron 25px
+       down the card. */
+    margin: 0;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.04);
@@ -6277,12 +6254,15 @@
   }
   /* Collapsed: hide the widget body, keep its head row as the header. */
   .at-side-collapsible.collapsed #at-side-category-content .gc-card > *:not(.gc-head),
-  .at-side-collapsible.collapsed #at-side-hydration-content .htfp > *:not(.htfp-head) {
+  .at-side-collapsible.collapsed #at-side-hydration-content .htfp > *:not(.htfp-head),
+  .at-side-collapsible.collapsed #at-side-weight-content .gw-card > *:not(.gw-head) {
     display: none;
   }
   /* Reserve the corner for the chevron so the category total chip never
-     sits under it (the hydration head already leaves its right side free). */
-  #at-side-gear-category .gc-head {
+     sits under it (the hydration head already leaves its right side free;
+     the weight card's .gw-head does too). */
+  #at-side-gear-category .gc-head,
+  #at-side-gear-weight .gw-head {
     padding-right: 26px;
   }
   @media (prefers-reduced-motion: reduce) {

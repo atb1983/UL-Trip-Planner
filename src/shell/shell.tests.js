@@ -191,6 +191,26 @@ function buildMockContainer(id) {
           if (!m) return;
           container._innerHTML = container._innerHTML.replace(openRe, m[1] + v + m[2]);
         },
+        // Nested readouts inside a pill/id node (footer datetime pill):
+        // resolve .footer-datetime-day / .footer-datetime-time child spans
+        // so the runtime clock refresh can write into the sandbox DOM.
+        querySelector(sel) {
+          const clsRe = /^\.([A-Za-z0-9_-]+)$/.exec(sel || '');
+          if (!clsRe) return null;
+          const cls = clsRe[1];
+          const clsRe2 = new RegExp('class=["\'][^"\']*' + cls + '[^"\']*["\'][^>]*>([\\s\\S]*?)</span>');
+          const m2 = clsRe2.exec(container._innerHTML || '');
+          if (!m2) return null;
+          const matched = m2[0];
+          const originalText = m2[1];
+          return {
+            get textContent() { return originalText; },
+            set textContent(v) {
+              const open = matched.slice(0, matched.indexOf('>') + 1);
+              container._innerHTML = container._innerHTML.replace(clsRe2, open + v + '</span>');
+            },
+          };
+        },
         dataset: {
           get mode() {
             const r = /data-mode="([^"]*)"/.exec(container._innerHTML || '');
@@ -1997,6 +2017,17 @@ async function runTests() {
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
     t.assert(footerHtml.includes('footer-mode-pulse-label'), 'footer mode-pulse has the label span (pulse dot removed in 5e0b711)');
 
+    // Live current date + time pill (user request): the active-trip hero's
+    // now-clock moved into the footer after the mode-pulse. It renders ONLY
+    // in the deployed (trip-active) mode — in dashboard mode the pill is
+    // present but hidden so the chrome strip stays quiet.
+    t.assert(footerHtml.includes('footer-datetime'), 'footer renders the date+time pill element');
+    t.assert(footerHtml.includes('footer-datetime-ico'), 'footer datetime pill has the clock icon');
+    t.assert(footerHtml.includes('footer-datetime-day'), 'footer datetime pill has the day readout');
+    t.assert(footerHtml.includes('footer-datetime-time'), 'footer datetime pill has the time readout');
+    t.assert(footerHtml.includes('footer-datetime"') && footerHtml.includes('hidden=""'),
+      'dashboard mode hides the footer datetime pill (only trip-active shows it)');
+
     // Browser mode (no window.tripdialedDesktop): the kbd shortcuts row is
     // hidden entirely — desktop-only affordance (user request). Remount the
     // footer in a bridge-less sandbox and assert no footer-shortcuts markup.
@@ -2013,6 +2044,32 @@ async function runTests() {
         'browser mode hides the kbd shortcuts row (desktop-only)');
       t.assert(!browserFooterHtml.includes('⌘N'), 'browser mode has no ⌘N shortcut hint');
       t.assert(browserFooterHtml.includes('footer-mode-pulse'), 'browser mode still renders the footer chrome');
+    }
+
+    // Trip-active (deployed) mode: the footer datetime pill is VISIBLE (no
+    // hidden attr) and the per-second clock writes the day + time readouts.
+    // The interval ticks in the test sandbox via the injected setInterval,
+    // so assert the refresh helper ran by checking the DOM readouts.
+    {
+      const deployedContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const deployedSb = buildSandbox({
+        document: buildMockDocument(deployedContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+      });
+      vm.runInContext(combined, deployedSb);
+      if (deployedSb.globalShellMode && typeof deployedSb.globalShellMode.set === 'function') {
+        deployedSb.globalShellMode.set('deployed');
+      }
+      deployedSb.globalMountFooter(deployedContainers['shell-footer']);
+      const deployedFooterHtml = deployedContainers['shell-footer']._innerHTML;
+      const datetimePill = deployedContainers['shell-footer'].querySelector('#footer-datetime');
+      t.assert(deployedFooterHtml.includes('footer-datetime'),
+        'deployed mode renders the footer datetime pill');
+      t.assert(!(datetimePill && datetimePill.hasAttribute && datetimePill.hasAttribute('hidden')),
+        'deployed mode shows the datetime pill (no hidden attr)');
+      t.assert(datetimePill && datetimePill.querySelector('.footer-datetime-time')
+        && /\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(datetimePill.querySelector('.footer-datetime-time').textContent),
+        'deployed mode datetime pill writes the current time (HH:MM:SS AM/PM)');
     }
   });
 

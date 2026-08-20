@@ -269,13 +269,30 @@
       : Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
     var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
+    // Collapsed (mini) headline: the two numbers a hiker scans for at a
+    // glance — total water to carry and the per-hour pace. The calorie
+    // total + activity/context move to the sub line so the rate (L/h) is
+    // always visible, even in the daily-heuristic mode where the label
+    // would otherwise omit it.
+    var rateTxt = (Number(hData.rate) || 0).toFixed(2) + ' L/h';
+    var miniName = hData.water + ' L · ' + rateTxt;
+    var labelTxt = hData.label;
+    if (scen) {
+      // The scenario label embeds the pace ("· 0.20 L/h"); the headline
+      // already shows it, so drop it from the sub to avoid a duplicate.
+      labelTxt = String(labelTxt).replace(/ · \d+\.\d{2} L\/h$/, '');
+    }
+    var miniSub = nData.cals.toLocaleString() + ' kcal'
+      + ' · ' + _esc(labelTxt)
+      + (scen
+        ? ' · ' + _t('widget.hydration.compactTotal', 'total')
+        : ' · est. nutrition');
+
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-ico" aria-hidden="true">💧</div>'
       + '<div class="ht-mini-body">'
-        + '<div class="ht-mini-name">' + hData.water + ' L · ' + nData.cals.toLocaleString() + ' kcal</div>'
-        + '<div class="ht-mini-sub">' + _esc(hData.label) + (scen
-          ? ' · ' + _t('widget.hydration.compactTotal', 'total')
-          : ' · est. nutrition') + '</div>'
+        + '<div class="ht-mini-name">' + miniName + '</div>'
+        + '<div class="ht-mini-sub">' + miniSub + '</div>'
       + '</div>'
     + '</div>';
 

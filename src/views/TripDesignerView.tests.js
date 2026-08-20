@@ -6348,6 +6348,17 @@ async function runTests() {
     // origin renders tiles immediately.
     t.assert(/function tdTryInitLeafletMap\([\s\S]*?if \(!window\.L\) \{[\s\S]*?mapLeaflet\.ensureLeaflet\(\)[\s\S]*?\.then\(function \(\) \{ tdTryInitLeafletMap\(rootEl, tdGetState\(\)\); \}\)/.test(mjsSrc),
       'tdTryInitLeafletMap lazy-loads Leaflet (ensureLeaflet → retry) when window.L is absent');
+    // User-reported 404s: Leaflet's default marker-icon assets loaded as
+    // 'https://unpkg.com/leaflet@1.9.4/distmarker-*.png' when the CSS
+    // background-image detection raced the stylesheet load. The designer
+    // must never create a default-icon marker — origin pins use an explicit
+    // divIcon (like the destination pin) so no marker-icon request is made.
+    t.assert(/function tdLeafletOriginIcon\(L\)[\s\S]*?L\.divIcon\(\{ className: 'td-leaflet-origin-icon'[\s\S]*?html: '📍'/.test(mjsSrc),
+      'origin marker helper uses an explicit divIcon (no default Leaflet icon)');
+    t.assert(/window\.L\.marker\(\[lat, lon\], \{\s*icon: tdLeafletOriginIcon\(window\.L\)\s*\}\)/.test(mjsSrc),
+      'origin markers are created with the explicit divIcon (no default icon 404s)');
+    t.assert(!/window\.L\.marker\(\[lat, lon\]\)\.addTo/.test(mjsSrc),
+      'no default-icon Leaflet marker creation remains in the designer');
     t.assert(/if \(routeSvg\) routeSvg\.hidden = true;/.test(mapCardSrc),
       'shared module hides the SVG layer when the live Leaflet map renders');
     t.assert(/function tdTryInitCanvasRouteMap\(canvasEl, route\)/.test(mjsSrc)
