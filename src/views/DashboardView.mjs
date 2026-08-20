@@ -322,26 +322,26 @@ var HERO_TEMPLATE = `
                by default; the active-trip branch reveals only the chips with
                real values, and the no-trip branch hides the whole row. -->
           <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
-            <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
-            <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip highlight" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="crew" hidden data-i18n-title="dashboard.tooltip.tripCrew"><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
           </div>
           <!-- PR-N: dashboard status chips share the canonical .trip-chip
                pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
                so every chip row in the app reads the same way. The
                dashboard-* classes keep the status semantics + the .ok /
                .dot / .num modifier styling. -->
-          <span class="trip-chip dashboard-chip dashboard-trip-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-trip-chip" hidden data-i18n-title="dashboard.tooltip.activeTrip">
             <span class="dot"></span>
             <span data-bind="active-trip-chip">Active trip</span>
           </span>
-          <span class="trip-chip dashboard-chip dashboard-active-duration-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-active-duration-chip" hidden data-i18n-title="dashboard.tooltip.tripDuration">
             <span aria-hidden="true">⏱️</span>
             <span data-bind="active-trip-duration"></span>
           </span>
-          <span class="trip-chip dashboard-chip dashboard-active-gear-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-active-gear-chip" hidden data-i18n-title="dashboard.tooltip.gearStatus">
             <span aria-hidden="true">🎒</span>
             <span data-bind="active-trip-gear"></span>
           </span>
@@ -354,32 +354,31 @@ var HERO_TEMPLATE = `
                ActiveTripView.mjs loads before DashboardView.mjs in the shell.
                All start hidden; the active-trip branch reveals the ones with
                real values. -->
-          <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
-          <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-          <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
-          <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
-          <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-          <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
+          <span class="trip-chip ha-stat" data-stat="day" hidden data-i18n-title="dashboard.tooltip.statDay"><span class="trip-chip-ico" aria-hidden="true">🗓️</span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
+          <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+          <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+          <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+          <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+          <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
 
-          <span class="trip-chip dashboard-chip dashboard-dist-chip">
+          <span class="trip-chip dashboard-chip dashboard-dist-chip" data-i18n-title="dashboard.tooltip.totalKm">
             <span class="emoji" aria-hidden="true">🏔️</span>
             <span class="num" data-bind="total-km">0</span>
             <span data-i18n="dashboard.hero.chip.tracker"></span>
           </span>
-          <span class="trip-chip dashboard-chip dashboard-home-chip" hidden>
-            <span aria-hidden="true">📍</span>
+          <span class="trip-chip dashboard-chip dashboard-home-chip" hidden data-i18n-title="dashboard.tooltip.homeBase">
             <span data-bind="home-chip-text"></span>
           </span>
-          <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden data-i18n-title="dashboard.tooltip.lastTrip">
             <span aria-hidden="true">📜</span>
             <span data-bind="last-trip-text"></span>
           </span>
-          <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden data-i18n-title="dashboard.tooltip.completedTrips">
             <span aria-hidden="true">🏆</span>
             <span data-bind="completed-trips-text"></span>
           </span>
 
-          <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden data-i18n-title="dashboard.tooltip.newUser">
             <span aria-hidden="true">✨</span>
             <span data-i18n="dashboard.hero.chip.newuser"></span>
           </span>
@@ -1953,6 +1952,14 @@ function applyI18n(rootHtml, locale) {
       return '<span' + before + ' data-i18n="' + key + '"' + after + '>' + value + '</span>';
     }
   );
+  // [data-i18n-title="key"] → title="value" (keeps data-i18n-title for re-walk).
+  out = out.replace(
+    /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n-title="([^"]+)"([^>]*?)>/gi,
+    function (_match, tag, attrsBefore, key, attrsAfter) {
+      const value = (dict[key] && (dict[key][locale] || dict[key].en)) || '';
+      return '<' + tag + attrsBefore + ' data-i18n-title="' + key + '" title="' + value + '"' + attrsAfter + '>';
+    }
+  );
   return out;
 }
 
@@ -2234,20 +2241,7 @@ function globalMountDashboardView(canvasEl, props) {
         homeChipEl.hidden = false;
         const homeTextEl = homeChipEl.querySelector('[data-bind="home-chip-text"]');
         if (homeTextEl) {
-          // Determine a time-of-day emoji.
-          var homeEmoji = '📍';
-          try {
-            var coords = _readHomeCoords();
-            if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
-              var sun = _computeDaylight(coords.lat, coords.lon, new Date());
-              if (sun) {
-                if (sun.phase === 'day') homeEmoji = '☀️';
-                else if (sun.phase === 'pre-dawn') homeEmoji = '🌅';
-                else homeEmoji = '🌙';
-              }
-            }
-          } catch (_) {}
-          homeTextEl.textContent = homeEmoji + ' ' + homeName;
+          homeTextEl.textContent = '📍 ' + homeName;
         }
       } else {
         homeChipEl.hidden = true;

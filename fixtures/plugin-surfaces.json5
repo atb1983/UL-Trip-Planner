@@ -384,7 +384,7 @@
         { mode: 'dashboard',  tab: 'discovery',  label: 'Discovery' },
       ],
       widget: [
-        { slot: 'slot-inspiration', span: 2, tint: 'amber', label: 'Inspiration', focus: ['first-time', 'returning'] },
+        { slot: 'slot-inspiration', span: 1, tint: 'amber', label: 'Inspiration', focus: ['first-time', 'returning'] },
       ],
       active: [],
       designer: [],

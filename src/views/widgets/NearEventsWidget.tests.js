@@ -23,7 +23,11 @@ function buildMockSlot() {
         return {
           get innerHTML() { return self._innerHTML; },
           set innerHTML(v) { self._innerHTML = String(v); },
-          setAttribute() {}
+          setAttribute() {},
+          querySelectorAll(sel) {
+            if (sel === '.ne-card') return [];
+            return [];
+          }
         };
       }
       if (sel === '#ne-count' || sel === '#ne-empty') {
@@ -42,6 +46,9 @@ function buildMockSlot() {
     querySelectorAll(sel) {
       if (sel === '[data-bind="ne-count"]' || sel === '[data-bind="ne-first-event"]') {
         return [{ textContent: '' }];
+      }
+      if (sel === '.ne-card') {
+        return [];
       }
       return [];
     }

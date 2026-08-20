@@ -237,6 +237,7 @@
   background: rgba(255,255,255,0.03);
   display: flex; flex-direction: column; gap: 14px;
   flex: 1; min-height: 0; overflow-y: auto;
+  border-radius: var(--radius-sm, 8px);
 }
 .mp-sidebar.collapsed {
   width: 40px; min-width: 40px; max-width: 40px;
@@ -618,7 +619,11 @@
 }
 .mp-transport-item:active { transform: translateX(1px) scale(0.97); transition: all 0.06s ease; }
 
-/* ── Calculate Route button (always enabled, gray when no route) ── */
+/* ── Calculate Route button (disabled until 2 waypoints) ────────── */
+.mp-calc-route-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 
 
 /* ── Export Route button ──────────────────────────────────────────── */
@@ -831,9 +836,9 @@
 
 /* ── Create Trip button ─────────────────────────────────────────── */
 .mp-btn-primary {
-  height: 38px; padding: 0 18px; border-radius: var(--radius-sm, 8px);
+  height: 20px; padding: 0 14px; border-radius: var(--radius-sm, 8px);
   background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  border: none; color: #fff; font-weight: 800; font-size: 11px;
+  border: none; color: #fff; font-weight: 800; font-size: 10px;
   cursor: pointer; box-shadow: 0 4px 14px rgba(6,182,212,0.2);
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -845,8 +850,8 @@
 /* Save/Update Route is the panel's PRIMARY action — doubled height so it
    reads as the main CTA (user request). Applied in new-route + edit modes. */
 .mp-btn-primary--tall {
-  height: 64px;
-  font-size: 12.5px;
+  height: 36px;
+  font-size: 11px;
   border-radius: 10px;
   box-shadow: 0 6px 22px rgba(6,182,212,0.28);
 }

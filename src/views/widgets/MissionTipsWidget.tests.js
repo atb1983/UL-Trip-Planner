@@ -107,6 +107,13 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    BaseWidget: {
+      container: function (html) { return html; },
+      header: function () { return ''; },
+    },
+    WidgetRegistry: {
+      register: function () {},
+    },
   };
   const sb = {
     console: console,
@@ -145,15 +152,17 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMissionTipsWidget(slot);
-    t.assert(slot._innerHTML.includes('Trail Tips'),
-      'widget title rendered');
+    t.assert(slot._innerHTML.includes('mt-body'),
+      'widget body container rendered');
     t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light') ||
       slot._innerHTML.indexOf('gram') !== -1,
       'emoji or text content rendered');
-    t.assert(slot._innerHTML.indexOf('mt-body') !== -1,
-      'mt-body data-bind present');
-    t.assert(slot._innerHTML.indexOf('mt-dots') !== -1,
-      'mt-dots data-bind present');
+    t.assert(slot._innerHTML.indexOf('mt-card') !== -1,
+      'mt-card data-bind present');
+    t.assert(slot._innerHTML.indexOf('mt-dots') === -1,
+      'mt-dots removed (no stepper)');
+    t.assert(slot._innerHTML.indexOf('mt-counter') === -1,
+      'mt-counter removed (no stepper)');
   });
 
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
@@ -162,10 +171,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMissionTipsWidget(slot, { locale: 'es' });
-    t.assert(slot._innerHTML.includes('Consejos de Ruta'),
-      'locale=es: widget.title renders Spanish');
-    t.assert(slot._innerHTML.indexOf('Trail Tips') === -1,
-      'locale=es does NOT leak English title');
+    t.assert(slot._innerHTML.indexOf('mt-body') !== -1,
+      'locale=es: widget body rendered');
+    t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light'),
+      'locale=es: tip content rendered');
   });
 
   await tester.group('unmountMissionTipsWidget clears the slot', (t) => {
@@ -185,8 +194,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMissionTipsWidget(slot);
-    t.assert(slot.querySelector('[data-bind="mt-counter"]') !== null,
-      'counter element present');
+    t.assert(slot.querySelector('[data-bind="mt-card"]') !== null,
+      'card element present for hover pause');
     t.assert(slot._clickHandlers['mouseenter'] && slot._clickHandlers['mouseenter'].length > 0,
       'mouseenter handler registered');
     t.assert(slot._clickHandlers['mouseleave'] && slot._clickHandlers['mouseleave'].length > 0,

@@ -3,8 +3,8 @@
  * =====================================================
  * Visual featured inspiration card with:
  *   - Left visual tile (image or emoji in frosted glass)
- *   - Right content column (tag + title + description + CTA)
- *   - Two-column layout leveraging the grid-span-2 double width
+ *   - Content column (tag + title + description + chips + CTA)
+ *   - Single-column layout
  *
  * Mount contract:
  *   window.mountInspirationWidget(slotEl, props)
@@ -32,19 +32,16 @@
     // stay readable over bright photos (TODO: inspiration bg needs glass overlay).
     + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,19,0.18) 0%,rgba(7,10,19,0.62) 48%,rgba(7,10,19,0.96) 100%);pointer-events:none;z-index:0}'
     + '.insp-hero:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,0,0,0.45)}'
-    // Two-column wide layout: the dashboard grid gives this widget 2 spans,
-    // so the hero content spreads across the width instead of a thin stack.
-    // Col 1 = tag + title + fromTo, col 2 = chips + CTA (bottom-right).
-    + '.insp-content{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;column-gap:18px;row-gap:8px;flex:1;min-width:0;position:relative;z-index:1;margin-top:auto;align-items:start}'
-    + '.insp-tag{grid-column:1 / -1;justify-self:start}'
-    + '.insp-title-html{grid-column:1;grid-row:2}'
-    + '.inspiration-travel-pill{grid-column:1;grid-row:3;margin:0}'
-    // Fallback-data path uses .insp-title/.insp-sub instead of .insp-title-html
-    + '.insp-title{grid-column:1;grid-row:2;margin:0}'
-    + '.insp-sub{grid-column:1;grid-row:3;margin:0}'
-    + '.insp-chips{grid-column:2;grid-row:2;justify-self:end;align-self:start;margin-top:2px}'
-    + '.insp-cta-row{grid-column:2;grid-row:3;justify-self:end;align-self:end;display:flex;gap:8px;flex-wrap:wrap}'
-    + '@media (max-width:560px){.insp-content{grid-template-columns:1fr}.insp-chips,.insp-cta-row{grid-column:1;justify-self:start}}'
+     // Single-column layout: content stacks vertically in one column.
+     + '.insp-content{display:grid;grid-template-columns:1fr;gap:8px;flex:1;min-width:0;position:relative;z-index:1;margin-top:auto;align-items:start}'
+     + '.insp-tag{grid-column:1;justify-self:start}'
+     + '.insp-title-html{grid-column:1}'
+     + '.inspiration-travel-pill{grid-column:1;margin:0}'
+     // Fallback-data path uses .insp-title/.insp-sub instead of .insp-title-html
+     + '.insp-title{grid-column:1;margin:0}'
+     + '.insp-sub{grid-column:1;margin:0}'
+     + '.insp-chips{grid-column:1;margin-top:4px;margin-bottom:2px}'
+     + '.insp-cta-row{grid-column:1;display:flex;gap:8px;flex-wrap:wrap}'
     // Night-sky treatment for moon-themed ideas (full/new/quarter moon): a deep
     // indigo overlay + violet-tinted tag so the card reads as a stargazing moment.
     + '.insp-hero.insp-hero-night::after{background:linear-gradient(180deg,rgba(9,11,32,0.22) 0%,rgba(9,11,32,0.68) 50%,rgba(6,8,24,0.97) 100%)}'
@@ -550,8 +547,8 @@
     }
     chipsHtml += '</div>';
 
-    // Two-column wide layout: title/desc left, chips + CTA right. The CTA row
-    // is a wrapper (.insp-cta-row) so the grid places it bottom-right.
+    // Single-column layout: title/desc, chips, and CTA stack vertically.
+    // The CTA row is a wrapper (.insp-cta-row) for consistent spacing.
     hero.innerHTML =
       '<div class="insp-content">' +
         '<span class="insp-tag">' + tag + '</span>' +

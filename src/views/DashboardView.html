@@ -154,8 +154,7 @@
 
   .dashboard-hero-meta {
     display: flex;
-    gap: 6px;
-    /* D1: reduced from 12px → 8px */
+    gap: 4px;
     margin-top: 8px;
     flex-wrap: wrap;
   }
@@ -169,11 +168,24 @@
   .dashboard-trip-chips {
     display: flex;
     flex-basis: 100%;
-    gap: 6px;
+    gap: 4px;
     flex-wrap: wrap;
     margin-bottom: 4px;
   }
   .dashboard-trip-chips[hidden] { display: none; }
+
+  /* Compact chips in the dashboard hero meta so the second row fits
+     more pills without overflowing to a third line. Scoped to
+     .dashboard-hero-meta so the canonical .trip-chip chrome elsewhere
+     is untouched. */
+  .dashboard-hero-meta .trip-chip {
+    padding: 2px 7px;
+    font-size: 9.5px;
+    gap: 3px;
+  }
+  .dashboard-hero-meta .trip-chip .trip-chip-ico {
+    font-size: 10px;
+  }
 
   .dashboard-hero-actions {
     display: flex;
@@ -1465,7 +1477,7 @@
     },
     'dashboard.hero.chip.trips': { en: 'trips', es: 'viajes' },
     'dashboard.hero.chip.totalDist': { en: 'km total', es: 'km total' },
-    'dashboard.hero.chip.tracker': { en: 'Tracker online', es: 'Rastreador activo' },
+    'dashboard.hero.chip.tracker': { en: 'Km logged', es: 'Km registrados' },
     'dashboard.hero.chip.level': { en: 'Scout', es: 'Explorador' },
     'dashboard.hero.chip.home': { en: 'Home base set', es: 'Base definida' },
     'dashboard.hero.chip.sunrise': { en: 'Sunrise', es: 'Amanecer' },
@@ -1477,6 +1489,26 @@
       en: 'No trips yet — start with a preset or from scratch',
       es: 'Sin viajes aún — empieza con un plan predefinido o desde cero'
     },
+    // Phase 138 PR-N: hero chip tooltips.
+    'dashboard.tooltip.totalKm': { en: 'Total kilometers logged across all trips.', es: 'Kilómetros totales registrados en todos los viajes.' },
+    'dashboard.tooltip.activeTrip': { en: 'Currently active trip.', es: 'Viaje activo actualmente.' },
+    'dashboard.tooltip.tripDuration': { en: 'Duration of current trip.', es: 'Duración del viaje actual.' },
+    'dashboard.tooltip.gearStatus': { en: 'Gear status for current trip.', es: 'Estado del equipo para el viaje actual.' },
+    'dashboard.tooltip.homeBase': { en: 'Your saved home location.', es: 'Tu ubicación de casa guardada.' },
+    'dashboard.tooltip.lastTrip': { en: 'Your most recent trip.', es: 'Tu viaje más reciente.' },
+    'dashboard.tooltip.completedTrips': { en: 'Total completed trips.', es: 'Total de viajes completados.' },
+    'dashboard.tooltip.newUser': { en: 'Get started with your first trip.', es: 'Comienza con tu primer viaje.' },
+    'dashboard.tooltip.tripLocation': { en: 'Trip destination.', es: 'Destino del viaje.' },
+    'dashboard.tooltip.tripActivity': { en: 'Planned activity type.', es: 'Tipo de actividad planificada.' },
+    'dashboard.tooltip.tripCrew': { en: 'Number of people on the trip.', es: 'Número de personas en el viaje.' },
+    'dashboard.tooltip.tripStart': { en: 'Trip start date.', es: 'Fecha de inicio del viaje.' },
+    'dashboard.tooltip.tripDurationChip': { en: 'Trip duration.', es: 'Duración del viaje.' },
+    'dashboard.tooltip.statDay': { en: 'Current day of the trip.', es: 'Día actual del viaje.' },
+    'dashboard.tooltip.statIntensity': { en: 'Trip intensity level.', es: 'Nivel de intensidad del viaje.' },
+    'dashboard.tooltip.statDistance': { en: 'Distance covered so far.', es: 'Distancia recorrida hasta ahora.' },
+    'dashboard.tooltip.statElevation': { en: 'Elevation gain so far.', es: 'Ganancia de elevación hasta ahora.' },
+    'dashboard.tooltip.statBpw': { en: 'Base pack weight.', es: 'Peso base de la mochila.' },
+    'dashboard.tooltip.statSos': { en: 'Safety and emergency status.', es: 'Estado de seguridad y emergencias.' },
     'dashboard.hero.action.planFirst': { en: '🚀 PLAN YOUR FIRST TRIP', es: '🚀 PLANEAR TU PRIMER VIAJE' },
     'dashboard.hero.ctaHint.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'dashboard.hero.subquote.newuser': {

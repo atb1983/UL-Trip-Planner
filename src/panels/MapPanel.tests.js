@@ -370,9 +370,9 @@ async function runTests() {
   // Edit mode renames the CTA to "Update Route" (data-i18n + visible text).
   t.assert(/panel\.map\.updateRoute/.test(mpSrc) && /'💾 Update Route'/.test(mpSrc),
     'edit mode uses panel.map.updateRoute key + "Update Route" label');
-  // Save mode keeps "Save Route" with the tall (doubled-height) variant.
+  // Save mode keeps "Save Route" with the tall variant.
   t.assert(/mp-btn-primary--tall/.test(mpSrc),
-    'Save/Update CTA gets the tall (doubled-height) variant');
+    'Save/Update CTA gets the tall variant');
   // Secondary "Save & plan trip" action renders only in edit mode (the
   // template emits it inside the _editRouteId ternary, nowhere else).
   t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.savePlanTrip/.test(mpSrc),
@@ -407,8 +407,8 @@ async function runTests() {
     'elevation matching uses the lat/lon meter scaling (no fabricated values)');
 
   var mpCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
-  t.assert(/\.mp-btn-primary--tall \{[\s\S]*?height: 64px/.test(mpCss),
-    'tall CTA CSS doubles the height (64px)');
+  t.assert(/\.mp-btn-primary--tall \{[\s\S]*?height: 36px/.test(mpCss),
+    'tall CTA CSS has reduced height (36px)');
   // Canonical .ul-cta --ghost: the bespoke .mp-btn-secondary rules are
   // gone; the scoped id rule stretches it full-width, keeps the 40px
   // height, and adds the 8px breathing gap under the tall primary CTA

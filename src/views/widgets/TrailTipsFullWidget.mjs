@@ -1,5 +1,5 @@
 /**
- * MissionTipsFullWidget.mjs — Extended Mission Tips inspector panel.
+ * TrailTipsFullWidget.mjs — Extended Trail Tips inspector panel.
  * Visual reskin with clean card layout.
  */
 
@@ -14,9 +14,21 @@
     { icon: '🆘', title: 'Emergency Plan', desc: 'Share itinerary with a contact. Know the nearest evacuation points. Carry a personal locator beacon in remote areas.' },
     { icon: '📱', title: 'Communication', desc: 'Satellite messenger or inReach recommended for multi-day trips beyond cell coverage. Test device before departure.' },
     { icon: '🏕️', title: 'Campsite Selection', desc: 'Arrive 2h before dark to set up camp. Look for natural windbreaks, level ground, and avoid dry creek beds.' },
+    { icon: '🥾', title: 'Foot Care', desc: 'Prevent blisters with moleskin and proper boot fit. Air out feet at every break. Change socks if feet get damp.' },
+    { icon: '🧭', title: 'Navigation Backup', desc: 'Carry a compass and paper map even with GPS. Batteries die, screens crack, clouds block signals.' },
+    { icon: '🌡️', title: 'Layer Management', desc: 'Use the onion principle: base, mid, shell. Strip before you sweat, add before you freeze. Never camp wet.' },
+    { icon: '🐻', title: 'Wildlife Safety', desc: 'Store food in bear canisters or hung 10ft up. Make noise on blind corners. Give all animals plenty of space.' },
+    { icon: '🔥', title: 'Fire Safety', desc: 'Use established fire rings only. Drown fires until cold to touch. Never leave a campfire unattended.' },
+    { icon: '🌿', title: 'Leave No Trace', desc: 'Pack out all trash. Respect wildlife. Camp on durable surfaces. Stay on the trail. Leave rocks and plants where they are.' },
+    { icon: '💊', title: 'First Aid Kit', desc: 'Blister care, ibuprofen, antihistamines, and an emergency blanket. Know how to use everything in your kit before you go.' },
+    { icon: '⏱️', title: 'Pace Yourself', desc: 'Start slower than you think you need to. A sustainable pace prevents injury and keeps you hiking strong on day three.' },
+    { icon: '☀️', title: 'Sun Protection', desc: 'Apply sunscreen every 2 hours, even on cloudy days. Wear a wide-brim hat and UV-blocking sunglasses at high elevation.' },
+    { icon: '🌧️', title: 'Rain Strategy', desc: 'Pack a pack cover and keep critical items in dry bags. Ponchos work in a pinch but cause chafing on long hikes.' },
+    { icon: '🧤', title: 'Extreme Cold', desc: 'Keep a warm layer and mittens in your pack even in summer. Hypothermia can strike at surprisingly mild temperatures if you are wet or tired.' },
+    { icon: '🚰', title: 'Water Treatment', desc: 'Filter, UV, or chemical treatment all work. Carry a backup method. Giardia ruins trips — treat every questionable source.' },
   ];
 
-  function mountMissionTipsFull(slotEl, props) {
+  function mountTrailTipsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
 
@@ -47,18 +59,18 @@
     slotEl.innerHTML = html;
   }
 
-  function unmountMissionTipsFull(slotEl) {
+  function unmountTrailTipsFull(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.MissionTipsFullTemplate = null;
-    window.mountMissionTipsFull = mountMissionTipsFull;
-    window.unmountMissionTipsFull = unmountMissionTipsFull;
+    window.TrailTipsFullTemplate = null;
+    window.mountTrailTipsFull = mountTrailTipsFull;
+    window.unmountTrailTipsFull = unmountTrailTipsFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('MissionTipsFull', { mount: mountMissionTipsFull, unmount: unmountMissionTipsFull });
+      window.WidgetRegistry.register('TrailTipsFull', { mount: mountTrailTipsFull, unmount: unmountTrailTipsFull });
     }
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountMissionTipsFull, unmountMissionTipsFull };
+export { mountTrailTipsFull, unmountTrailTipsFull };
