@@ -312,6 +312,22 @@ var HERO_TEMPLATE = `
       </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard">Your dashboard will fill up as you plan trips and log adventures.</p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
+          <!-- User request: when a trip is active, the dashboard hero mirrors
+               the Active Trip hero's CANONICAL trip-summary chip row (location ·
+               activity · crew · start · duration) so both hero strips read the
+               SAME way (TripSummaryChips.mjs component). Hydrated via
+               TripSummaryChips.syncChips(draft) — the SAME function the Active
+               Trip hero calls — so every chip carries the same vocabulary, the
+               same canonical icons, and the same durationType styling. Hidden
+               by default; the active-trip branch reveals only the chips with
+               real values, and the no-trip branch hides the whole row. -->
+          <div class="dashboard-trip-chips" id="dashboard-trip-chips" hidden>
+            <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip highlight" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
+          </div>
           <!-- PR-N: dashboard status chips share the canonical .trip-chip
                pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
                so every chip row in the app reads the same way. The
@@ -436,7 +452,9 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
-      <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
+      <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
+           dashboard slot (the AT mounts it in slot-trip-prep-at / via the
+           TripPrepFull inspector panel with trip context). -->
 
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
       <!-- User request: Trip Journal is an Active-Trip widget ONLY — no
@@ -445,6 +463,7 @@ var WIDGET_GRID_TEMPLATE = `
            remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-gear-optimizer" data-widget="GearOptimizer" class="grid-span-1" data-widget-cat="gear" data-widget-tint="indigo"></div>
       <!-- User requests: Gear Pack AND Pack Weight are Active-Trip widgets
            ONLY — neither is declared on the dashboard grid (the AT mounts
            them in slot-gearpack-at / at-insp-pack-weight with trip
@@ -482,9 +501,8 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-hydration',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
   'slot-mission-tips',
-  'slot-trip-prep',
   'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-near-events', 'slot-pitch'];
 
@@ -542,11 +560,11 @@ var WIDGET_NAME_TO_SLOTID = {
   'LifetimeStats': 'slot-stats',
   'Inspiration': 'slot-inspiration',
   'Tips': 'slot-tips',
-  'TripPrep': 'slot-trip-prep',
 
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
+  'GearOptimizer': 'slot-gear-optimizer',
   'MissionTips': 'slot-mission-tips',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
@@ -664,7 +682,7 @@ function _registerDashboardProfiles() {
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
   // Active-Trip widgets, not dashboard ones.
-  var profile_active = ['TripPrep', 'Forecast'];
+  var profile_active = ['Forecast'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
   var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
@@ -892,13 +910,13 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_FOCUS_ORDER = {
     'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
-    'at-dashboard-active': ['slot-trip-prep', 'slot-forecast'],
+    'at-dashboard-active': ['slot-forecast', 'slot-gear-optimizer'],
     'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
-      'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
+      'slot-gear-closet', 'slot-gear-optimizer', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
@@ -907,7 +925,7 @@ function globalArrangeDashboardWidgets() {
       'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
-      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-achievements',
+      'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
       'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
@@ -915,13 +933,13 @@ function globalArrangeDashboardWidgets() {
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
       'slot-history', 'slot-stats',
-      'slot-trip-prep', 'slot-pitch'
+      'slot-pitch'
     ],
     'at-dashboard-active': [
-      'slot-history', 'slot-inspiration'
+      'slot-history', 'slot-inspiration', 'slot-gear-optimizer'
     ],
     'at-dashboard-returning': [
-      'slot-trip-prep', 'slot-pitch'
+      'slot-pitch'
     ]
   };
 
@@ -2131,6 +2149,43 @@ function globalMountDashboardView(canvasEl, props) {
         gearText.textContent = locale === 'es' ? 'Equipo listo' : 'Gear ready';
       }
     }
+    // Canonical TripSummaryChips mirror (user request): when a trip is active,
+    // hydrate the dashboard hero's trip-summary chip row with the SAME draft
+    // values the Active Trip hero shows (location · activity · crew · start ·
+    // duration). TripSummaryChips.syncChips is the canonical helper — the AT
+    // hero uses it too — so vocabulary, icons, and the durationType styling
+    // are guaranteed to stay in lock-step. The container is hidden until at
+    // least one chip surfaces, so the row never renders as empty pills.
+    try {
+      var tripChipsEl = heroRoot.querySelector('#dashboard-trip-chips');
+      if (tripChipsEl && window.TripSummaryChips && typeof window.TripSummaryChips.syncChips === 'function') {
+        // Build the values payload from the draft the AT hero is also using —
+        // exact same fields, exact same formatters, no custom re-derivation.
+        var tripChipValues = {
+          location: atDraft ? (atDraft.originName || atDraft.origin || '') : '',
+          activity: atDraft ? (atDraft.activity || '') : '',
+          customActivityName: atDraft ? (atDraft.customActivityName || '') : '',
+          crew: atDraft ? (atDraft.crew || '') : '',
+          startDate: atDraft ? (atDraft.startDate || '') : '',
+          durationDays: atDraft && typeof atDraft.durationDays === 'number' ? atDraft.durationDays : null,
+          activityIcon: atDraft ? (atDraft.activityIcon || '') : '',
+          durationType: atDraft ? (atDraft.durationType || '') : ''
+        };
+        window.TripSummaryChips.syncChips(tripChipsEl, tripChipValues);
+        // Reveal the row only if at least one chip was hydrated (syncChips
+        // toggles display on the container, but the wrapper also needs to
+        // un-hide so the row is visible at all).
+        var hasAnyChip = false;
+        try {
+          var inner = tripChipsEl.querySelectorAll('[data-chip]');
+          for (var ci = 0; ci < inner.length; ci++) {
+            if (inner[ci] && !inner[ci].hidden) { hasAnyChip = true; break; }
+          }
+        } catch (_) { /* defensive */ }
+        tripChipsEl.hidden = !hasAnyChip;
+      }
+    } catch (_) { /* cosmetic — never block the hero swap */ }
+
     // Replace the generic greeting with trip-aware hero.
     try {
       const hero = buildActiveTripHero(atDraft, locale);
@@ -2189,6 +2244,13 @@ function globalMountDashboardView(canvasEl, props) {
     // No active trip — the telemetry capsule has no live data to show.
     const telemetryCapsule = heroRoot.querySelector('.ha-telemetry-capsule');
     if (telemetryCapsule) telemetryCapsule.hidden = true;
+    // Canonical TripSummaryChips row mirrors the AT hero when a trip is
+    // active. Without a draft there's nothing to summarise, so hide the
+    // whole row (no placeholder pills).
+    try {
+      var tripChipsEl2 = heroRoot.querySelector('#dashboard-trip-chips');
+      if (tripChipsEl2) tripChipsEl2.hidden = true;
+    } catch (_) { /* best-effort */ }
     if (isEl(tripChip)) tripChip.hidden = true;
     if (activeDurationChip) activeDurationChip.hidden = true;
     if (activeGearChip) activeGearChip.hidden = true;

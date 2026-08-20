@@ -516,7 +516,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
            data-widget-cat drives the filter-bar pills (dashboard taxonomy:
            planning / weather / celestial / discovery / trips / gear /
            activity) — atUpdateCanvasTools counts + filters on it. -->
-      <div id="slot-activetrip-at" data-widget="ActiveTripFull" data-widget-cat="activity" class="span-2"></div>
       <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
@@ -545,7 +544,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
 // that don't fit in the Focus grid.
 var AT_SECONDARY_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-secondary-section">
-    <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
+    <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="false">
       <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
@@ -2138,7 +2137,7 @@ function globalArrangeActiveTripWidgets() {
 // Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
-  'slot-activetrip-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
@@ -2157,14 +2156,14 @@ var AT_STEP_FOCUS_SLOTS = {
   // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
   // On Trail step; on every other step it drops to the "everything else"
   // secondary grid (see AT_STEP_SECONDARY_SLOTS).
-  'start': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
+  'start': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-activetrip-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'ontrail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
   'trail': ['slot-gearpack-at', 'slot-waypoint-at'],
   // User request: on the finished Summary step the Trip Score widget is
   // demoted to Everything Else — the Debrief card owns the wrap recap and
@@ -4880,14 +4879,22 @@ function atWireScoreRing(canvas) {
 // the next mount simply starts fresh again.
 function atWireOverviewToggles(canvas) {
   if (!canvas || typeof window === 'undefined') return;
-  var collapsed = { focus: false, secondary: false };
+  // Default state — focus mounts EXPANDED (the trip's primary surface);
+  // the "Everything Else" secondary section mounts COLLAPSED so the AT
+  // canvas opens to the primary widgets first (user request). Returning
+  // users who explicitly expanded/collapsed a section keep their choice
+  // via localStorage['td_at_ov_section_collapse']; only explicit boolean
+  // overrides the default.
+  var collapsed = { focus: false, secondary: true };
   try {
     if (window.localStorage) {
       var raw = window.localStorage.getItem(AT_OV_COLLAPSE_KEY);
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          collapsed.secondary = !!parsed.secondary;
+          if (typeof parsed.secondary === 'boolean') {
+            collapsed.secondary = parsed.secondary;
+          }
           // collapsed.focus deliberately NOT restored — the focus grid
           // always mounts expanded (user request).
         }
@@ -6028,8 +6035,25 @@ function atComputeBpwG() {
 // panel (td_user_profile → emergencyName / emergencyPhone). Renders as a
 // red SOS pill on the hero chip row — visible at a glance on the active
 // trip card — and hides when no contact is set (no placeholder dashes).
+//
+// User request: the SOS chip only surfaces once the trip has started
+// (state === 'active'). Before departure — pre-deploy confirm, deploy
+// setup, or post-trip wrap — the chip stays hidden even when a contact
+// is configured, so the hero doesn't surface an emergency CTA the user
+// can't act on yet. The chip's click handler (atWireHeroSosChip) is still
+// wired so the moment state flips to 'active' the chip becomes both
+// visible AND keyboard-operable on the very next refresh.
 function atHydrateHeroSos(canvas) {
   if (!canvas) return;
+  // Gate on trip state — the SOS chip is only meaningful while the user
+  // is actually on trail. atDeriveTripState is the canonical seam; every
+  // other hero chip / hero CTA reads it the same way.
+  var tripState = 'pre-deploy';
+  try { tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : 'pre-deploy'; } catch (_) {}
+  if (tripState !== 'active') {
+    atHydrateHeroStat(canvas, 'sos', '');
+    return;
+  }
   var name = '';
   var phone = '';
   try {

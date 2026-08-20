@@ -1439,10 +1439,18 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // this block EVERY child would be hidden and the card would vanish
       // from the canvas (user report: gear pack missing on the active trip).
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
-        '<span class="mp-k">Packed</span>' +
-        '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalCount + '</span>' +
-        '<span class="mp-badge">' + _fmtWt(totalG) + '</span>' +
+        '<div class="mp-row">' +
+          '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
+          '<span class="mp-k">Packed</span>' +
+          '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalCount + '</span>' +
+          '<span class="mp-badge">' + _fmtWt(totalG) + '</span>' +
+        '</div>' +
+        '<div class="mp-row-detail">' +
+          '<span class="mp-sub">Base ' + _fmtWt(baseG) + ' · Worn ' + _fmtWt(wornG) + ' · Cons ' + _fmtWt(consG) + '</span>' +
+          '<div class="mp-bar" aria-hidden="true">' +
+            '<div class="mp-bar-fill" style="width:' + Math.min(100, Math.round((totalG / 4500) * 100)) + '%"></div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
 
       '<div class="gp-summary-metrics">' +
@@ -1561,6 +1569,13 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
       '.gp-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
       '.gp-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+      // User request: when EDIT PACK is selected, the foot swaps to the
+      // gw-progress-card (Pack All / Unpack All / Summary / Confirm) — the
+      // SAME markup the GearWeight card renders, so the two surfaces stay
+      // in lock-step. Override the flex layout so the card's nested children
+      // (top + track + actions + confirm) render naturally inside the foot.
+      '.gp-em-foot.gp-em-foot--edit-progress{display:block;padding:14px 22px;} ' +
+      '.gp-em-foot.gp-em-foot--edit-progress .gw-progress-card{margin:0;box-shadow:none;} ' +
       '.gp-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
       // Canonical GREEN confirm treatment (user request): matches the
       // widget's .gp-confirm-btn (emerald gradient, white Sora text, glow
@@ -1713,6 +1728,155 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       } catch (_) {}
     }
     _refreshEditModalCompanion(ov);
+    _renderEditModalFoot(ov, mode, slotEl, props);
+  }
+
+  // ── Edit Pack modal: foot swap (user request) ──────────────────────────
+  // When the EDIT PACK segment is selected, the foot swaps from the default
+  // hint + Update Pack button to the SAME gw-progress-card the GearWeight
+  // widget renders (Pack All / Unpack All / Summary / Confirm CTA). The
+  // markup is sourced from GearWeightWidget via window._gwBuildProgressCardHtml
+  // (exposed there) so the two surfaces can never drift; the button handlers
+  // route through the canonical GearPackCore seams (_writeChecklist /
+  // _persistConfirm / window.globalFinishPacking) and re-render the modal's
+  // main canvas so the checklist stays in sync with every toggle.
+  function _renderEditModalFoot(ov, mode, slotEl, props) {
+    if (!ov || !ov.querySelector) return;
+    var foot = ov.querySelector('.gp-em-foot');
+    if (!foot) return;
+    if (mode === 'edit') {
+      var args = _computeFootProgressCardArgs();
+      if (typeof window._gwBuildProgressCardHtml !== 'function') return;
+      try { foot.innerHTML = window._gwBuildProgressCardHtml(args); } catch (_) { return; }
+      if (foot.classList) foot.classList.add('gp-em-foot--edit-progress');
+      _wireEditModalFootButtons(foot, slotEl, props);
+    } else {
+      // Restore the default foot (hint + Update Pack button) for DEAD WEIGHT
+      // and SUMMARY modes — those views have their own actions inside the
+      // main canvas (audit toggles, summary stats) and don't need the
+      // progress card sitting underneath.
+      foot.innerHTML =
+        '<span class="gp-em-hint">Changes save as you toggle items.</span>' +
+        '<button type="button" class="gp-em-update" data-gp-em-update>' +
+          '<span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack' +
+        '</button>';
+      if (foot.classList) foot.classList.remove('gp-em-foot--edit-progress');
+    }
+  }
+
+  // Compute the {packedCount, totalCount, ctaIco/Lbl/Cls} args for the foot's
+  // progress card. Mirrors GearWeightWidget's logic so both surfaces compute
+  // the same numbers from the same source.
+  function _computeFootProgressCardArgs() {
+    var packed = _getPackedState();
+    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+      ? window.lastApiResult.totalList : [];
+    var packedCount = 0, totalCount = 0;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      var name = it.name || it.item || it._name || '';
+      if (!name) continue;
+      totalCount++;
+      if (packed[name] === true) packedCount++;
+    }
+    var confirmState = _readConfirmState();
+    var packedComplete = !!(confirmState && confirmState.packedComplete);
+    var emptyPack = packedCount === 0;
+    var ctaIco, ctaLbl, ctaCls;
+    if (packedComplete && packedCount > 0) {
+      ctaIco = '🔒'; ctaLbl = 'Gear Confirmed ✓'; ctaCls = ' dialed';
+    } else if (packedCount === 0) {
+      ctaIco = '⚠️'; ctaLbl = 'Confirm gear packed (0/' + totalCount + ')'; ctaCls = ' warning';
+    } else {
+      ctaIco = '✓'; ctaLbl = 'Confirm gear packed (' + packedCount + '/' + totalCount + ')'; ctaCls = ' dialed';
+    }
+    return { packedCount: packedCount, totalCount: totalCount, ctaIco: ctaIco, ctaLbl: ctaLbl, ctaCls: ctaCls };
+  }
+
+  // Wire the foot's progress-card buttons (Pack All / Unpack All / Summary /
+  // Confirm). Every mutation re-renders the modal's main canvas + companion
+  // so the checklist and weight cards stay in sync.
+  function _wireEditModalFootButtons(foot, slotEl, props) {
+    if (!foot || !foot.addEventListener) return;
+    foot.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (!t || !t.closest) return;
+      var btn = t.closest('[data-gw-pack-all]');
+      if (btn) {
+        e.stopPropagation();
+        var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+          ? window.lastApiResult.totalList : [];
+        var all = {};
+        for (var i = 0; i < list.length; i++) {
+          var name = list[i] && (list[i].name || list[i].item || list[i]._name || '');
+          if (name) all[name] = true;
+        }
+        try { _writeChecklist(all); } catch (_) {}
+        _refreshEditModalAfterMutation(slotEl, props);
+        if (window.globalShowToast) window.globalShowToast('✅ Pack All', 'All items packed.');
+        return;
+      }
+      btn = t.closest('[data-gw-unpack-all]');
+      if (btn) {
+        e.stopPropagation();
+        try { _writeChecklist({}); } catch (_) {}
+        _refreshEditModalAfterMutation(slotEl, props);
+        if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
+        return;
+      }
+      btn = t.closest('[data-gw-summary]');
+      if (btn) {
+        e.stopPropagation();
+        // Delegate to GearWeightWidget's shared summary modal builder (same
+        // overlay it shows from its own card) — keeps the summary UI in
+        // lock-step across both surfaces.
+        if (typeof window._gwOpenPackSummary === 'function') {
+          try {
+            var list2 = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+              ? window.lastApiResult.totalList : [];
+            var packed = _getPackedState();
+            window._gwOpenPackSummary(list2, packed);
+          } catch (_) {}
+        } else if (typeof window.mountGearWeightWidget !== 'function') {
+          if (window.globalShowToast) window.globalShowToast('🎒 Summary unavailable.', 'Open the Gear Weight card to view the summary.');
+        }
+        return;
+      }
+      btn = t.closest('[data-gw-confirm]');
+      if (btn) {
+        e.stopPropagation();
+        var args = _computeFootProgressCardArgs();
+        if (args.packedCount === 0) {
+          if (window.globalShowToast) window.globalShowToast('⚠️ Pack at least one item', 'Select gear items before confirming.');
+          return;
+        }
+        try { _persistConfirm({ packedComplete: true }); } catch (_) {}
+        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        }
+        if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
+        // Refresh the foot so the CTA flips to the "Gear Confirmed" state.
+        try { _renderEditModalFoot(_gpEditModalEl, _gpEditModalMode, slotEl, props); } catch (_) {}
+        return;
+      }
+    });
+  }
+
+  // Re-render the modal's main canvas (checklist) + companion (weight/category)
+  // + foot after any pack-state mutation so every surface stays in sync.
+  function _refreshEditModalAfterMutation(slotEl, props) {
+    try {
+      var ov = _gpEditModalEl;
+      if (!ov) return;
+      var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
+      if (mainEl && typeof window.mountGearPackWidget === 'function') {
+        try { window.mountGearPackWidget(mainEl, Object.assign({}, props, {
+          forceEdit: true, mode: 'checklist', readOnly: false, activeTripSummary: false
+        })); } catch (_) {}
+      }
+      try { _refreshEditModalCompanion(ov); } catch (_) {}
+      try { _renderEditModalFoot(ov, _gpEditModalMode, slotEl, props); } catch (_) {}
+    } catch (_) { /* best-effort */ }
   }
 
   function _closeEditPackModal(slotEl, props, restoreFocus) {
@@ -2403,11 +2567,19 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // Mini version (data-widget-state="mini") — compact stat row shown
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
-        '<span class="mp-k">Packed</span>' +
-        '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalItems + '</span>' +
-        (mustCount > 0 ? '<span class="mp-badge must">' + mustCount + ' required</span>' : '') +
-        (autoCount > 0 ? '<span class="mp-badge auto">' + autoCount + ' auto</span>' : '') +
+        '<div class="mp-row">' +
+          '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
+          '<span class="mp-k">Packed</span>' +
+          '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalItems + '</span>' +
+          '<span class="mp-badge">' + _fmtWt(carryWt) + '</span>' +
+          (mustCount > 0 ? '<span class="mp-badge must">' + mustCount + ' required</span>' : '') +
+          (autoCount > 0 ? '<span class="mp-badge auto">' + autoCount + ' auto</span>' : '') +
+        '</div>' +
+        '<div class="mp-row-detail">' +
+          '<div class="mp-bar" aria-hidden="true">' +
+            '<div class="mp-bar-fill" style="width:' + Math.min(100, Math.round((carryWt / 4500) * 100)) + '%"></div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
       body +
       // V3 parity: Gear Picker swap dialog — SHARED drawer
@@ -4446,6 +4618,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
+      // Enriched Gear Pack mini preview (collapsed state) — user request:
+      // make the at-a-glance card actually informative when collapsed. The
+      // shared .widget-mini-preview layout stays as a flex row, then we
+      // stack a composition breakdown + visual weight fill underneath.
+      '.gearpack-mini { flex-direction:column !important; align-items:stretch !important; gap:4px; padding:8px 0 4px !important; } ' +
+      '.gearpack-mini .mp-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; } ' +
+      '.gearpack-mini .mp-row-detail { display:flex; flex-direction:column; gap:3px; } ' +
+      '.gearpack-mini .mp-sub { font-size:9px; font-weight:700; color:var(--text-secondary,#94a3b8); line-height:1.3; } ' +
+      '.gearpack-mini .mp-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; border:1px solid rgba(255,255,255,0.05); } ' +
+      '.gearpack-mini .mp-bar-fill { height:100%; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.35s cubic-bezier(0.22,1,0.36,1); } ' +
       // Shared gear-item detail popover styles (GearItemDetail.mjs) — the
       // same dialog the Gear Optimizer renders on cell hover.
       (window.GearItemDetail && typeof window.GearItemDetail.css === 'function' ? window.GearItemDetail.css() : '');

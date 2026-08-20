@@ -1049,7 +1049,6 @@ async function runTests() {
     // from this; the welcome profile is the no-trips product default.
     sb.sandbox.window.WIDGET_FOCUS_MAP = {
       'slot-forecast': ['first-time', 'returning', 'active'],
-      'slot-trip-prep': ['active'],
       'slot-map': ['first-time', 'returning', 'active'],
       'slot-tips': ['first-time'],
       'slot-inspiration': ['first-time'],
@@ -1099,8 +1098,11 @@ async function runTests() {
       t.assert(returning.indexOf('Forecast') !== -1,
         'at-dashboard-returning includes Forecast (focus: returning)');
       // 'active' widgets mapped to active profile.
-      t.assert(active.indexOf('TripPrep') !== -1,
-        'at-dashboard-active includes TripPrep (focus: active)');
+      // User request: Trip Prep is no longer a dashboard widget — its
+      // dashboard focus slot was removed. The active profile now only
+      // shows what's actually mounted on the canvas (Forecast).
+      t.assert(active.indexOf('TripPrep') === -1,
+        'at-dashboard-active excludes TripPrep (dashboard surface removed)');
       // User requests: Trip Score AND Gear Pack are Active-Trip widgets —
       // neither belongs in the dashboard active profile.
       t.assert(active.indexOf('Score') === -1,

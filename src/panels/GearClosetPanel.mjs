@@ -494,13 +494,10 @@
     var catList = Object.keys(categories).sort(function (a, b) { return categories[b] - categories[a]; });
     var catByWeight = Object.keys(categoryWeight).sort(function (a, b) { return categoryWeight[b] - categoryWeight[a]; });
 
-    // Group-by state (default ON, persisted in td_gc_groupby — '1'/absent
-    // = grouped, '0' = flat). Computed once so the hero toggle aria state,
-    // the grid, and the table all agree.
-    var groupByOn = true;
-    try {
-      if (window.localStorage && window.localStorage.getItem('td_gc_groupby') === '0') groupByOn = false;
-    } catch (_) { }
+    // The grid + table are always grouped by category (per-category headers).
+    // The grid + table below are always grouped by category (per-category
+    // headers). The earlier .gc-ov-groupby toggle was removed — group-by
+    // is the only supported browse shape now.
 
     // ═══════════════════════════════════════════════════════════════
     // CONDENSED VIEW
@@ -649,9 +646,7 @@
         + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="true">📂 Category</button>'
         + '</div>'
         + '</div>'
-        + '<div class="ov-section">'
-        + '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="' + (groupByOn ? 'true' : 'false') + '"><span class="ov-toggle-track' + (groupByOn ? ' on' : '') + '"><span class="ov-toggle-knob"></span></span> Group by</button>'
-        + '</div>' + '<div class="ov-divider"></div>'
+        + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
         + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>' + '</div>'
@@ -720,24 +715,17 @@
         + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
         + '</div>';
 
-      // Group-by (default ON, persisted in td_gc_groupby): when enabled the
-      // grid and table are grouped under one header per category (same
+      // Grid + table are always grouped under one header per category (same
       // order as the chips — count desc). Cards/rows keep their global
       // data-idx so select/Edit/detail handlers work unchanged.
 
       // Grid cards (hidden by default when Card view is active)
       html += '<div id="gc-view-grid" class="gc-grid" style="display:none;">';
-      if (groupByOn) {
-        for (var gz = 0; gz < catList.length; gz++) {
-          var gzCat = catList[gz];
-          html += '<div class="gc-group-hdr" data-group="' + _esc(gzCat) + '">' + _catIcon(gzCat) + ' ' + _esc(gzCat) + '<span class="gc-group-count">' + (categories[gzCat] || 0) + '</span></div>';
-          for (var g = 0; g < items.length; g++) {
-            if (_catLabel(items[g].category || 'Other') !== gzCat) continue;
-            html += _gcCardHtml(items[g], g);
-          }
-        }
-      } else {
+      for (var gz = 0; gz < catList.length; gz++) {
+        var gzCat = catList[gz];
+        html += '<div class="gc-group-hdr" data-group="' + _esc(gzCat) + '">' + _catIcon(gzCat) + ' ' + _esc(gzCat) + '<span class="gc-group-count">' + (categories[gzCat] || 0) + '</span></div>';
         for (var g = 0; g < items.length; g++) {
+          if (_catLabel(items[g].category || 'Other') !== gzCat) continue;
           html += _gcCardHtml(items[g], g);
         }
       }
@@ -750,17 +738,11 @@
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
         + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
         + '</tr></thead><tbody>';
-      if (groupByOn) {
-        for (var mz = 0; mz < catList.length; mz++) {
-          var mzCat = catList[mz];
-          html += '<tr class="gc-group-row" data-group="' + _esc(mzCat) + '"><td colspan="7" class="gc-group-hdr-cell">' + _catIcon(mzCat) + ' ' + _esc(mzCat) + '<span class="gc-group-count">' + (categories[mzCat] || 0) + '</span></td></tr>';
-          for (var m = 0; m < items.length; m++) {
-            if (_catLabel(items[m].category || 'Other') !== mzCat) continue;
-            html += _gcTableRowHtml(items[m], m);
-          }
-        }
-      } else {
+      for (var mz = 0; mz < catList.length; mz++) {
+        var mzCat = catList[mz];
+        html += '<tr class="gc-group-row" data-group="' + _esc(mzCat) + '"><td colspan="7" class="gc-group-hdr-cell">' + _catIcon(mzCat) + ' ' + _esc(mzCat) + '<span class="gc-group-count">' + (categories[mzCat] || 0) + '</span></td></tr>';
         for (var m = 0; m < items.length; m++) {
+          if (_catLabel(items[m].category || 'Other') !== mzCat) continue;
           html += _gcTableRowHtml(items[m], m);
         }
       }
@@ -1147,31 +1129,6 @@
     _onAll('.gc-sort-name', function () { applySort('name'); });
     _onAll('.gc-sort-weight', function () { applySort('weight'); });
     _onAll('.gc-sort-cat', function () { applySort('cat'); });
-
-    // ── Group-by toggle (default ON) ─────────────────────────────
-    // Turning it off removes the per-category headers; turning it on adds
-    // them back. Re-render the panel (same pattern as HistoryPanel's group
-    // toggle), preserving the active search query.
-    var groupByBtn = slotEl.querySelector('.gc-ov-groupby');
-    if (groupByBtn) {
-      groupByBtn.addEventListener('click', function () {
-        var isOn = groupByBtn.getAttribute('aria-checked') === 'true';
-        groupByBtn.setAttribute('aria-checked', isOn ? 'false' : 'true');
-        var track = groupByBtn.querySelector('.ov-toggle-track');
-        if (track) track.classList.toggle('on', !isOn);
-        try { window.localStorage.setItem('td_gc_groupby', isOn ? '0' : '1'); } catch (_) { }
-        if (!slotEl.isConnected) return;
-        var searchVal = '';
-        var si = slotEl.querySelector('#gc-panel-search');
-        if (si) searchVal = si.value;
-        slotEl.innerHTML = _buildHtml();
-        _bindEvents(slotEl);
-        if (searchVal) {
-          var si2 = slotEl.querySelector('#gc-panel-search');
-          if (si2) { si2.value = searchVal; si2.dispatchEvent(new Event('input')); }
-        }
-      });
-    }
 
     // ── Add item button ─────────────────────────────────────────
     var addBtn = slotEl.querySelector('#gc-add-item-full');

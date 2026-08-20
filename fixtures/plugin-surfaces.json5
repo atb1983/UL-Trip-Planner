@@ -90,12 +90,18 @@
         { mode: 'dashboard', tab: 'widgets', label: 'Widgets' },
       ],
       widget: [
-        { slot: 'slot-support',   span: 1, tint: 'amber',  label: 'Support',         focus: [] },
-        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo', label: 'Trip Prep',        focus: ['active'] },
+        { slot: 'slot-support',         span: 1, tint: 'amber',  label: 'Support',         focus: [] },
+        // User request: Trip Preparation is an Active-Trip widget ONLY —
+        // no dashboard slot (the AT mounts it in slot-trip-prep-at via its
+        // own profiles; the TripPrepFull inspector panel handles the
+        // pre-trip checklist + packing summary).
         // User request: Trip Insights & Warnings is an Active-Trip widget
         // ONLY — no dashboard slot (the AT mounts it in slot-insights-at
         // with its trip context; the insights extension card keeps its rail
         // tab + notifications).
+        // Gear Optimizer lives under the gearManager plugin below (it reads
+        // the closet — when gearManager is off there's no closet to
+        // optimize). Focus restricts to returning + active scenarios only.
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -461,8 +467,9 @@
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
       ],
       widget: [
-        { slot: 'slot-gear-checklist', span: 1, tint: 'emerald', label: 'Gear Checklist', focus: [] },
-        { slot: 'slot-gear-closet',    span: 1, tint: 'purple',  label: 'Gear Closet',    focus: [] },
+        { slot: 'slot-gear-checklist',  span: 1, tint: 'emerald', label: 'Gear Checklist',  focus: [] },
+        { slot: 'slot-gear-closet',     span: 1, tint: 'purple',  label: 'Gear Closet',     focus: [] },
+        { slot: 'slot-gear-optimizer',  span: 1, tint: 'indigo',  label: 'Gear Optimizer',  focus: ['returning', 'active'] },
         // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
         // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /
         // at-insp-pack-weight), never on the dashboard grid.

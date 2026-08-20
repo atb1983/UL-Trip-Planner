@@ -57,9 +57,9 @@ function _getTripState() {
 
 // Plugin availability (canonical gate, mirrors atIsPluginEnabled in
 // ActiveTripView + the rail's _deployedPluginEnabled): the Gear Pack /
-// Route / Weather & Sun tabs are hidden when their owning plugin is
-// disabled — same parity as the stepper skipping the step and the rail
-// dropping the button (user request).
+// Route tabs are hidden when their owning plugin is disabled — same parity
+// as the stepper skipping the step and the rail dropping the button
+// (user request).
 function _pluginEnabled(id) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
@@ -359,7 +359,12 @@ function _injectActiveTripStyles() {
     
     // Tabs Bar
     '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(30, 41, 59, 0.55); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
-    '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; }' +
+    // margin:0 + width:auto neutralize the legacy unscoped `button {
+    // margin-top:25px }` / `input,select,button { width:100% }` from
+    // _forms.css — without it the tabs sit 25px below the bar's top edge
+    // (AGENTS.md §4.6: don't expand the legacy global-state surface, scope
+    // the override here). Same pattern as GearPackWidget.mjs opt-action-btn.
+    '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; margin:0; width:auto; }' +
     '.atf-tab:hover { background:rgba(255, 255, 255, 0.05); color:#fff; }' +
     '.atf-tab.active { background:rgba(16, 185, 129, 0.15); color:#6ee7b7; border-color:rgba(16, 185, 129, 0.35); box-shadow:0 2px 8px rgba(16, 185, 129, 0.15); }' +
     
@@ -374,7 +379,7 @@ function _injectActiveTripStyles() {
     '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, var(--atf-acc, #10b981) 0%, transparent 100%); opacity:0.8; }' +
     '.atf-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }' +
     '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
-    '.atf-card-action { font-size:10px; color:var(--atf-acc, #06b6d4); cursor:pointer; font-weight:700; white-space:nowrap; }' +
+    '.atf-card-action { font-size:10px; color:var(--atf-acc, #06b6d4); cursor:pointer; font-weight:700; white-space:nowrap; margin:0; width:auto; }' +
     '.atf-card-action:hover { text-decoration:underline; }' +
     '.atf-chip { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:7px; font-size:12px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); }' +
 
@@ -436,14 +441,14 @@ function _injectActiveTripStyles() {
     // User request: #atf-launch-btn matches #at-deploy-btn chrome.
     // Pre-deploy = amber gradient (same as .btn-step-action.amber).
     // Active state (LOG MY TRIP / FINISH) = emerald.
-    '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:#fff; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid rgba(251, 191, 36, 0.6); box-shadow:0 0 20px rgba(245, 158, 11, 0.3); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }' +
+    '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:#fff; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid rgba(251, 191, 36, 0.6); box-shadow:0 0 20px rgba(245, 158, 11, 0.3); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); margin:0; }' +
     '.atf-launch-btn:hover { filter:brightness(1.12); transform:translateY(-1.5px); }' +
     // Active trip state: LOG MY TRIP / FINISH TRIP uses emerald.
     '.atf-launch-btn.atf-launch-btn--active { background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:1px solid rgba(52, 211, 153, 0.6); box-shadow:0 0 20px rgba(16, 185, 129, 0.3); }' +
     // Review state (user request): START TRIP with outstanding pre-flight
     // warnings keeps amber but with a pulsing glow.
     '.atf-launch-btn.atf-launch-btn--review { background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid #fbbf24; box-shadow:0 0 20px rgba(245, 158, 11, 0.35); }' +
-    '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; }' +
+    '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; margin:0; width:auto; }' +
     '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
     // Emergency SOS (user request): the footer SOS button is RED — the
     // emergency affordance must read as danger at a glance, distinct from
@@ -504,7 +509,6 @@ function mountActiveTripFull(slotEl, props) {
   // base tab and always stays.
   var tabGearOn = _pluginEnabled('gearManager');
   var tabRouteOn = _pluginEnabled('map');
-  var tabSunOn = _pluginEnabled('weather');
   // User request: "don't show the log my trip if the journal is not
   // available". With the Trip Journal plugin off there is no journal surface
   // to open — the active-trip CTA becomes FINISH TRIP (summary), matching
@@ -728,7 +732,7 @@ function mountActiveTripFull(slotEl, props) {
             '<span class="atf-status-hero-sm">' + _esc(statusBig) + '</span>' +
             (statusSub ? '<span class="atf-status-sub-sm">' + _esc(statusSub) + '</span>' : '') +
           '</div>' +
-          '<div class="atf-card" style="--atf-acc:#10b981;">' +
+          (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
@@ -739,7 +743,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div class="atf-pillar" data-pillar="safety"><div class="atf-p-icon">👥</div><div class="atf-p-title">Safety</div><div class="atf-p-val">' + _esc(safetyVal) + '</div></div>' +
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
-          '</div>' +
+          '</div>' : '') +
         '</div>' +
         '<div class="atf-footer">' +
           '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
@@ -784,7 +788,6 @@ function mountActiveTripFull(slotEl, props) {
         '<button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button>' +
         (tabGearOn ? '<button type="button" class="atf-tab" data-atf-tab="gear">🎒 Gear Pack</button>' : '') +
         (tabRouteOn ? '<button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button>' : '') +
-        (tabSunOn ? '<button type="button" class="atf-tab" data-atf-tab="sun">🌤️ Weather &amp; Sun</button>' : '') +
       '</div>' +
 
       // Body Panes
@@ -800,7 +803,7 @@ function mountActiveTripFull(slotEl, props) {
           statusCardHtml +
 
           // Go / No-Go Radar (real values)
-          '<div class="atf-card" style="--atf-acc:#10b981;">' +
+          (state !== 'active' ? '<div class="atf-card" style="--atf-acc:#10b981;">' +
             '<div class="atf-card-head">' +
               '<span class="atf-card-title"><span class="atf-chip">🟢</span> Pre-Trail Go / No-Go</span>' +
               '<span class="atf-card-action" style="color:#10b981;">' + _esc(goAction) + '</span>' +
@@ -812,7 +815,7 @@ function mountActiveTripFull(slotEl, props) {
               '<div class="atf-pillar" data-pillar="prep"><div class="atf-p-icon">✅</div><div class="atf-p-title">Prep</div><div class="atf-p-val">' + _esc(prepVal) + '</div></div>' +
             '</div>' +
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
-          '</div>' +
+          '</div>' : '') +
 
           // Solar Horizon & Departure Window Hero (real sunrise/sunset)
           '<div class="atf-solar-hero">' +
@@ -939,18 +942,9 @@ function mountActiveTripFull(slotEl, props) {
           routeWpsHtml +
         '</div>' +
 
-        // TAB 4: WEATHER & SUN (real sunrise/sunset)
-        '<div class="atf-tab-pane" id="atf-pane-sun">' +
-          '<div class="atf-card" style="--atf-acc:#f59e0b;">' +
-            '<div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">☀️</span> Solar Cycle &amp; Horizon</span></div>' +
-            (hasSun
-              ? '<div style="display:flex; gap:8px;">' +
-                  '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌅 FIRST LIGHT</div><div style="font-size:17px; font-weight:850; color:#f59e0b;">' + _esc(sunriseT) + '</div></div>' +
-                  '<div style="flex:1; text-align:center; padding:10px 8px; border-radius:10px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.3);"><div style="font-size:8px; font-weight:800; color:#94a3b8;">🌇 LAST LIGHT</div><div style="font-size:17px; font-weight:850; color:#a855f7;">' + _esc(sunsetT) + '</div></div>' +
-                '</div>'
-              : '<div style="font-size:11px; color:#94a3b8; line-height:1.5;">Weather data unavailable — enable the Detailed Forecast plugin (or add an API key) to see solar times.</div>') +
-          '</div>' +
-        '</div>' +
+        // (TAB 4: WEATHER & SUN removed — the briefing pane still surfaces solar
+      //  cycle via the dawn/dusk time strip + daylight counter so users keep
+      //  sunrise/sunset visibility without the dedicated tab.)
 
       '</div>' +
 

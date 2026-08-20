@@ -19,7 +19,9 @@
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'discovery', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
       { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
-      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🌍', accent: '#6366f1', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Pre-trip checklist, packing summary, and route overview.' },
+      // User request: Trip Preparation is an Active-Trip widget ONLY —
+      // no dashboard slot, so no gallery entry here (the AT mounts it in
+      // slot-trip-prep-at via its own profiles, not the dashboard catalogue).
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
       // User request: Trip Journal is an Active-Trip widget ONLY — no
       // dashboard slot, so no gallery entry here (the AT mounts it in
@@ -31,6 +33,7 @@
       { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', galleryFeatured: true, desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
       { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Essential gear checklist with check/uncheck tracking.' },
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Your personal gear catalog and pack weight tracker.' },
+      { id: 'slot-gear-optimizer', label: 'Gear Optimizer', icon: '📐', accent: '#6366f1', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'See how much weight you could save by switching to recommended or ultralight gear.' },
       // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
       // ONLY — no dashboard slot, so no gallery entries here (the AT mounts
       // them in slot-gearpack-at / at-insp-pack-weight via its own profiles,
