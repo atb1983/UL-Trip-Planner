@@ -370,90 +370,139 @@
   }
 
   /* ── Roadmap stepper (3 mandatory phases) ──
-     A real roadmap: numbered nodes joined by a progress track that fills
-     as each phase completes (emerald→cyan). The deck uses a LIGHTER glass
-     surface instead of the old near-black slab so it reads as part of the
-     hero. Node states: locked = muted number, active = cyan ring + slow
-     glow pulse, done = filled emerald with ✓, danger = red ring. */
+     The route is the primary visual: milestone stations sit above a
+     continuous progress line, while numbers are secondary metadata. This
+     makes the component read as a journey rather than three numbered tabs. */
+  .roadmap-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 5px;
+  }
+  .roadmap-head-copy { display: flex; flex-direction: column; min-width: 0; }
+  .roadmap-kicker {
+    font-family: var(--font-display); font-size: 9px; font-weight: 900;
+    letter-spacing: 1.1px; text-transform: uppercase; color: var(--cyan-strong);
+  }
+  .roadmap-subtitle { display: none; }
+  .roadmap-progress-pill {
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    padding: 4px 8px; border-radius: 999px;
+    background: rgba(255,255,255,0.045); border: 1px solid var(--border-subtle);
+    color: var(--text-secondary); font-family: var(--font-display);
+    font-size: 9px; font-weight: 800;
+  }
+  .roadmap-progress-pill::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--cyan); box-shadow: 0 0 8px var(--cyan-glow);
+  }
+  #roadmap-progress { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  #roadmap-progress-copy { color: var(--cyan-strong); }
   .stepper-deck {
-    display: flex; align-items: center; gap: 0;
+    display: flex; align-items: flex-start; gap: 0;
     background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
     border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 12px 14px;
+    border-radius: 12px;
+    padding: 8px 12px 7px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-  }
-  .road-step {
-    flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px;
-    padding: 6px 8px; border-radius: 10px;
-    background: transparent; border: 1px solid transparent;
-    cursor: pointer; transition: all 0.18s; user-select: none;
-    color: var(--text-secondary); text-align: left; min-width: 0;
-  }
-  .road-step:hover { background: rgba(255,255,255,0.05); }
-  .road-step.locked { opacity: 0.6; cursor: not-allowed; }
-  .road-step.locked:hover { background: transparent; }
-  .road-node {
-    position: relative;
-    width: 32px; height: 32px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(255,255,255,0.06);
-    border: 2px solid rgba(255,255,255,0.16);
-    color: var(--text-muted);
-    font-family: var(--font-display); font-size: 13px; font-weight: 900;
-    flex-shrink: 0;
-    transition: all 0.25s ease;
-  }
-  .road-step.done .road-node {
-    background: linear-gradient(135deg, rgba(16,185,129,0.3), rgba(6,182,212,0.16));
-    border-color: var(--emerald);
-    color: var(--emerald-strong);
-    box-shadow: 0 0 14px rgba(16,185,129,0.35);
-  }
-  .road-step.done .road-num { display: none; }
-  .road-step.done .road-node::before { content: '✓'; }
-  .road-step.active .road-node {
-    background: linear-gradient(135deg, rgba(6,182,212,0.24), rgba(16,185,129,0.1));
-    border-color: var(--cyan);
-    color: var(--cyan-strong);
-    animation: road-node-pulse 2.2s ease-in-out infinite;
-  }
-  .road-step.danger .road-node {
-    background: rgba(239,68,68,0.16);
-    border-color: var(--red);
-    color: var(--red-strong);
-    box-shadow: 0 0 14px var(--red-glow);
-    animation: none;
-  }
-  .road-step.danger .road-num { animation: road-node-pulse 2.2s ease-in-out infinite; }
-  .road-track {
-    flex: 0 0 46px; height: 3px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 2px;
     overflow: hidden;
   }
-  .road-track::after {
-    content: ''; display: block; height: 100%; width: 0;
-    background: linear-gradient(90deg, var(--emerald), var(--cyan));
-    border-radius: 2px;
-    transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  .road-step {
+    flex: 1 1 0; min-width: 0; position: relative; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 0 4px 2px; border-radius: 8px;
+    background: transparent; border: 1px solid transparent;
+    cursor: pointer; transition: background 0.18s, transform 0.18s; user-select: none;
+    color: var(--text-secondary); text-align: center;
   }
-  .road-track.lit::after { width: 100%; }
+  .road-step:hover { background: rgba(255,255,255,0.05); transform: translateY(-1px); }
+  .road-step.locked { opacity: 0.56; cursor: not-allowed; }
+  .road-step.locked:hover { background: transparent; transform: none; }
+  .road-node {
+    position: relative; width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.18);
+    color: var(--text-secondary); flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+  .road-icon { font-size: 17px; line-height: 1; filter: saturate(0.7); }
+  .road-index {
+    position: absolute; right: -3px; bottom: -3px;
+    min-width: 14px; height: 14px; padding: 0 2px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 99px; background: var(--bg-page); border: 1px solid var(--border-bright);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 8px; font-weight: 800;
+  }
+  .road-step.done .road-node {
+    background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(6,182,212,0.2));
+    border-color: var(--emerald); color: var(--emerald-strong);
+    box-shadow: 0 0 16px rgba(16,185,129,0.38);
+  }
+  .road-step.done .road-icon { visibility: hidden; }
+  .road-step.done .road-index { display: none; }
+  .road-step.done .road-node::before {
+    content: '✓'; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 21px; font-weight: 900;
+  }
+  .road-step.active .road-node {
+    background: linear-gradient(135deg, rgba(6,182,212,0.3), rgba(16,185,129,0.12));
+    border-color: var(--cyan); color: var(--cyan-strong);
+    animation: road-node-pulse 2.2s ease-in-out infinite;
+  }
+  .road-step.active .road-icon { filter: saturate(1.2); }
+  .road-step.danger .road-node {
+    background: rgba(239,68,68,0.16); border-color: var(--red);
+    color: var(--red-strong); box-shadow: 0 0 16px var(--red-glow); animation: none;
+  }
+  .road-step.danger .road-index { color: var(--red-strong); border-color: rgba(239,68,68,0.55); }
+  .road-step.danger .road-icon { animation: road-danger-pulse 1.8s ease-in-out infinite; }
+  /* The active node's glow and state line carry the current-position cue;
+     hiding this optional label keeps the roadmap compact on short screens. */
+  .road-current { display: none; }
+  .road-current-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
+  .road-track {
+    flex: 0 1 72px; min-width: 18px; height: 36px; position: relative;
+    margin: 0 2px; overflow: visible;
+  }
+  .road-track::before,
+  .road-track::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 16px; height: 4px;
+    border-radius: 999px;
+  }
+  .road-track::before {
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.15) 0 8px, transparent 8px 13px);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.025);
+  }
+  .road-track::after {
+    right: 100%; background: linear-gradient(90deg, var(--emerald), var(--cyan));
+    box-shadow: 0 0 10px var(--cyan-glow);
+    transition: right 0.55s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .road-track.lit::after { right: 0; }
   @keyframes road-node-pulse {
     0%, 100% { box-shadow: 0 0 12px var(--cyan-glow); }
-    50% { box-shadow: 0 0 24px var(--cyan-glow); }
+    50% { box-shadow: 0 0 25px var(--cyan-glow); }
   }
-  .step-text-col { display: flex; flex-direction: column; gap: 1px; text-align: left; min-width: 0; }
+  @keyframes road-danger-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+  .step-text-col { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
   .step-label {
-    font-family: var(--font-display); font-size: 12px; font-weight: 800;
+    font-family: var(--font-display); font-size: 11px; font-weight: 850;
     color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.4px;
   }
+  .step-caption { display: none; }
   .road-step.done .step-label { color: var(--emerald-strong); }
   .road-step.active .step-label { color: var(--cyan-strong); }
-  .step-state { font-size: 9px; font-weight: 700; color: var(--text-muted); }
+  .step-state { font-size: 8.5px; font-weight: 700; color: var(--text-muted); }
   .road-step.done .step-state { color: var(--emerald-strong); }
   .road-step.active .step-state { color: #7dd3fc; }
   .road-step.danger .step-state { color: var(--red-strong); }
+  .roadmap-foot { display: none; }
+  .roadmap-foot-route { display: inline-flex; align-items: center; gap: 6px; }
+  .roadmap-foot-route::before { content: '⌁'; color: var(--cyan-strong); font-size: 16px; line-height: 0; }
+  #roadmap-progress-percent { color: var(--text-secondary); font-family: var(--font-mono); font-size: 9px; }
 
   /* ── Hero footer CTA ─────────────────────────── */
   .hero-footer {
@@ -964,10 +1013,18 @@
     .hh-title { font-size: 16px; }
     .telemetry-capsule { display: none; }
     .overlay-panel { width: 100%; }
-    .step-label { font-size: 10.5px; letter-spacing: 0.2px; }
-    .road-step { gap: 6px; padding: 4px; }
-    .road-node { width: 26px; height: 26px; font-size: 11px; }
-    .road-track { flex-basis: 18px; }
+    .roadmap-head { align-items: flex-start; }
+    .roadmap-subtitle { display: none; }
+    .roadmap-progress-pill { padding: 4px 7px; font-size: 8px; }
+    .stepper-deck { padding: 8px 6px 7px; }
+    .road-step { gap: 5px; padding: 0 2px 4px; }
+    .road-node { width: 32px; height: 32px; }
+    .road-icon { font-size: 15px; }
+    .road-index { min-width: 13px; height: 13px; font-size: 7px; }
+    .road-track { flex-basis: 20px; min-width: 8px; height: 32px; margin: 0; }
+    .road-track::before, .road-track::after { top: 14px; height: 3px; }
+    .step-label { font-size: 10px; letter-spacing: 0.2px; }
+    .step-state { font-size: 7.5px; }
     .hero-footer { flex-direction: column; align-items: stretch; }
     .hf-btn-group { justify-content: stretch; }
     .btn-step-action { justify-content: center; }
@@ -1062,32 +1119,52 @@
 
     <!-- Row 3: 3-phase roadmap — the MANDATORY journey only.
          Gear & Journal are tools (top bar + chips), never steps.
-         Numbered nodes joined by a progress track that fills as each
-         phase completes (road-track .lit). Node shows ✓ once done. -->
-    <div class="stepper-deck" role="group" aria-label="Trip progress">
+         Milestone icons sit on a continuous route; numbers are secondary
+         metadata and the active station says "You are here". -->
+    <div class="roadmap-head">
+      <div class="roadmap-head-copy">
+        <span class="roadmap-kicker">Trip roadmap</span>
+        <span class="roadmap-subtitle">One-way journey · three milestones</span>
+      </div>
+      <div class="roadmap-progress-pill" aria-live="polite">
+        <span id="roadmap-progress">0 / 3</span>
+        <span id="roadmap-progress-copy">Ready to begin</span>
+      </div>
+    </div>
+    <div class="stepper-deck" id="stepper-deck" role="group" aria-label="Trip roadmap: 0 of 3 phases complete">
       <button type="button" class="road-step active" id="step-brief" onclick="selectStep('brief')" aria-current="step">
-        <span class="road-node" aria-hidden="true"><span class="road-num">1</span></span>
+        <span class="road-node" aria-hidden="true"><span class="road-icon">📋</span><span class="road-index">01</span></span>
+        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">Brief</span>
+          <span class="step-caption">Plan &amp; confirm</span>
           <span class="step-state" id="state-brief">Review forecast</span>
         </span>
       </button>
       <span class="road-track" id="track-1" aria-hidden="true"></span>
       <button type="button" class="road-step locked" id="step-trail" onclick="selectStep('trail')">
-        <span class="road-node" aria-hidden="true"><span class="road-num">2</span></span>
+        <span class="road-node" aria-hidden="true"><span class="road-icon">🥾</span><span class="road-index">02</span></span>
+        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">On Trail</span>
+          <span class="step-caption">Track &amp; record</span>
           <span class="step-state" id="state-trail">Locked</span>
         </span>
       </button>
       <span class="road-track" id="track-2" aria-hidden="true"></span>
       <button type="button" class="road-step locked" id="step-wrap" onclick="selectStep('wrap')">
-        <span class="road-node" aria-hidden="true"><span class="road-num">3</span></span>
+        <span class="road-node" aria-hidden="true"><span class="road-icon">🏁</span><span class="road-index">03</span></span>
+        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">Wrap</span>
+          <span class="step-caption">Review &amp; export</span>
           <span class="step-state" id="state-wrap">Pending</span>
         </span>
       </button>
+    </div>
+    <div class="roadmap-foot">
+      <span class="roadmap-foot-route">Follow the route from conditions to memories</span>
+      <span id="roadmap-progress-percent">0% complete</span>
     </div>
 
     <!-- Row 4: footer CTA -->
@@ -1335,8 +1412,13 @@ function renderView() {
   steps.forEach(function (s) {
     const el = document.getElementById('step-' + s);
     el.classList.remove('active', 'done', 'locked', 'danger');
-    if (s === activeStep) { el.classList.add('active'); el.setAttribute('aria-current', 'step'); }
-    else { el.classList.add(doneMap[s] ? 'done' : 'locked'); el.removeAttribute('aria-current'); }
+    if (s === activeStep) {
+      el.classList.add(doneMap[s] ? 'done' : 'active');
+      el.setAttribute('aria-current', 'step');
+    } else {
+      el.classList.add(doneMap[s] ? 'done' : 'locked');
+      el.removeAttribute('aria-current');
+    }
   });
   if (activeStep === 'brief' && redUnacked()) {
     document.getElementById('step-brief').classList.add('danger');
@@ -1345,6 +1427,22 @@ function renderView() {
   // Roadmap progress track fills once the preceding phase is done.
   const tracks = [document.getElementById('track-1'), document.getElementById('track-2')];
   tracks.forEach(function (el, i) { el.classList.toggle('lit', !!doneMap[steps[i]]); });
+
+  // Roadmap summary: the route itself shows phase completion, while this
+  // small status pill gives the same information in words for quick scanning.
+  const completedCount = steps.filter(function (s) { return doneMap[s]; }).length;
+  const completedPercent = Math.round(completedCount / steps.length * 100);
+  const roadmapNames = { brief: 'Brief', trail: 'On Trail', wrap: 'Wrap' };
+  const roadmapProgress = document.getElementById('roadmap-progress');
+  const roadmapProgressCopy = document.getElementById('roadmap-progress-copy');
+  const roadmapProgressPercent = document.getElementById('roadmap-progress-percent');
+  const roadmapDeck = document.getElementById('stepper-deck');
+  if (roadmapProgress) roadmapProgress.textContent = completedCount + ' / ' + steps.length;
+  if (roadmapProgressCopy) roadmapProgressCopy.textContent = wrapped ? 'Trip archived' : roadmapNames[activeStep] + ' now';
+  if (roadmapProgressPercent) roadmapProgressPercent.textContent = completedPercent + '% complete';
+  if (roadmapDeck) {
+    roadmapDeck.setAttribute('aria-label', 'Trip roadmap: ' + completedCount + ' of ' + steps.length + ' phases complete. Current phase: ' + roadmapNames[activeStep] + '.');
+  }
 
   // Step state lines.
   const stateLabels = {
