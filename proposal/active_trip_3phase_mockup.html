@@ -318,6 +318,9 @@
   .ha-row2 {
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   }
+  .trip-tools {
+    display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto;
+  }
   .trip-chip {
     border-radius: 999px;
     background: rgba(255,255,255,0.04);
@@ -335,7 +338,7 @@
     color: var(--amber-strong);
   }
   .trip-chip.shortcut {
-    cursor: pointer;
+    cursor: pointer; min-width: 0; max-width: 220px;
     border-style: dashed;
     border-color: rgba(255,255,255,0.14);
     color: var(--text-muted);
@@ -345,6 +348,9 @@
     padding: 5px 11px;
     background: rgba(255,255,255,0.02);
     transition: all 0.2s ease;
+  }
+  .trip-chip.shortcut > span:last-child {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .trip-chip.shortcut:hover {
     background: rgba(255,255,255,0.07);
@@ -373,29 +379,6 @@
      The route is the primary visual: milestone stations sit above a
      continuous progress line, while numbers are secondary metadata. This
      makes the component read as a journey rather than three numbered tabs. */
-  .roadmap-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    margin-bottom: 5px;
-  }
-  .roadmap-head-copy { display: flex; flex-direction: column; min-width: 0; }
-  .roadmap-kicker {
-    font-family: var(--font-display); font-size: 9px; font-weight: 900;
-    letter-spacing: 1.1px; text-transform: uppercase; color: var(--cyan-strong);
-  }
-  .roadmap-subtitle { display: none; }
-  .roadmap-progress-pill {
-    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
-    padding: 4px 8px; border-radius: 999px;
-    background: rgba(255,255,255,0.045); border: 1px solid var(--border-subtle);
-    color: var(--text-secondary); font-family: var(--font-display);
-    font-size: 9px; font-weight: 800;
-  }
-  .roadmap-progress-pill::before {
-    content: ''; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--cyan); box-shadow: 0 0 8px var(--cyan-glow);
-  }
-  #roadmap-progress { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-  #roadmap-progress-copy { color: var(--cyan-strong); }
   .stepper-deck {
     display: flex; align-items: flex-start; gap: 0;
     background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
@@ -456,17 +439,14 @@
   }
   .road-step.danger .road-index { color: var(--red-strong); border-color: rgba(239,68,68,0.55); }
   .road-step.danger .road-icon { animation: road-danger-pulse 1.8s ease-in-out infinite; }
-  /* The active node's glow and state line carry the current-position cue;
-     hiding this optional label keeps the roadmap compact on short screens. */
-  .road-current { display: none; }
-  .road-current-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
+  /* The active node's glow and state line carry the current-position cue. */
   .road-track {
-    flex: 0 1 72px; min-width: 18px; height: 36px; position: relative;
-    margin: 0 2px; overflow: visible;
+    flex: 0 1 72px; min-width: 18px; height: 4px; position: relative;
+    align-self: flex-start; margin: 16px 2px 0; overflow: visible; z-index: 0;
   }
   .road-track::before,
   .road-track::after {
-    content: ''; position: absolute; left: 0; right: 0; top: 16px; height: 4px;
+    content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: 4px;
     border-radius: 999px;
   }
   .road-track::before {
@@ -499,11 +479,6 @@
   .road-step.done .step-state { color: var(--emerald-strong); }
   .road-step.active .step-state { color: #7dd3fc; }
   .road-step.danger .step-state { color: var(--red-strong); }
-  .roadmap-foot { display: none; }
-  .roadmap-foot-route { display: inline-flex; align-items: center; gap: 6px; }
-  .roadmap-foot-route::before { content: '⌁'; color: var(--cyan-strong); font-size: 16px; line-height: 0; }
-  #roadmap-progress-percent { color: var(--text-secondary); font-family: var(--font-mono); font-size: 9px; }
-
   /* ── Hero footer CTA ─────────────────────────── */
   .hero-footer {
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -760,6 +735,7 @@
     border-radius: 9px; padding: 8px 10px;
   }
   .ov-gear-ready.warn { color: var(--amber-strong); background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+  .ov-dw-scope { color: var(--text-muted); font-size: 10px; line-height: 1.35; padding: 0 2px; }
 
   /* Dead-weight audit (user request): packed-but-unused items. Rows carry a
      ✓ used / ✗ unused toggle once the trip is live; the audit bar/card
@@ -1013,16 +989,14 @@
     .hh-title { font-size: 16px; }
     .telemetry-capsule { display: none; }
     .overlay-panel { width: 100%; }
-    .roadmap-head { align-items: flex-start; }
-    .roadmap-subtitle { display: none; }
-    .roadmap-progress-pill { padding: 4px 7px; font-size: 8px; }
     .stepper-deck { padding: 8px 6px 7px; }
     .road-step { gap: 5px; padding: 0 2px 4px; }
     .road-node { width: 32px; height: 32px; }
     .road-icon { font-size: 15px; }
     .road-index { min-width: 13px; height: 13px; font-size: 7px; }
-    .road-track { flex-basis: 20px; min-width: 8px; height: 32px; margin: 0; }
-    .road-track::before, .road-track::after { top: 14px; height: 3px; }
+    .trip-tools { flex: 0 1 auto; justify-content: flex-end; margin-left: auto; }
+    .road-track { flex-basis: 20px; min-width: 8px; height: 3px; margin: 14px 0 0; }
+    .road-track::before, .road-track::after { left: 0; right: 0; top: 0; bottom: auto; height: 3px; }
     .step-label { font-size: 10px; letter-spacing: 0.2px; }
     .step-state { font-size: 7.5px; }
     .hero-footer { flex-direction: column; align-items: stretch; }
@@ -1066,7 +1040,7 @@
           <div class="hh-meta-line">
             <span class="status-capsule brief" id="status-capsule">
               <span class="pulse" aria-hidden="true"></span>
-              <span id="status-text">PLANNING &amp; PREP</span>
+              <span id="status-text">BRIEF</span>
             </span>
             <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Sierra Nevada · 54.2 km</span>
           </div>
@@ -1103,38 +1077,28 @@
       <span class="trip-chip"><span aria-hidden="true">⏱</span>4 Days</span>
       <span class="trip-chip"><span aria-hidden="true">📏</span>54.2 km</span>
       <span class="trip-chip"><span aria-hidden="true">⛰️</span>+2,480 m</span>
-      <span style="flex:1"></span>
       <!-- Stateful tool chips (user request): gear + journal show their live
            status at a glance (packed count · must-left / entries · missing
            trail note) and toggle their overlay on click. Amber = action
            needed, green = done. The sc-open highlight (cyan) marks the
            currently open overlay. -->
-      <button class="trip-chip shortcut" id="sc-gear" onclick="toggleOverlay('gear')" title="Open Gear Checklist" aria-expanded="false" aria-controls="gear-panel">
-        <span aria-hidden="true">🎒</span><span id="sc-gear-txt">Gear</span>
-      </button>
-      <button class="trip-chip shortcut" id="sc-journal" onclick="toggleOverlay('journal')" title="Open Trip Journal" aria-expanded="false" aria-controls="journal-panel">
-        <span aria-hidden="true">📓</span><span id="sc-journal-txt">Journal</span>
-      </button>
+      <div class="trip-tools" role="group" aria-label="Trip tools">
+        <button class="trip-chip shortcut" id="sc-gear" onclick="toggleOverlay('gear')" title="Open Gear Checklist" aria-expanded="false" aria-controls="gear-panel">
+          <span aria-hidden="true">🎒</span><span id="sc-gear-txt">Gear</span>
+        </button>
+        <button class="trip-chip shortcut" id="sc-journal" onclick="toggleOverlay('journal')" title="Open Trip Journal" aria-expanded="false" aria-controls="journal-panel">
+          <span aria-hidden="true">📓</span><span id="sc-journal-txt">Journal</span>
+        </button>
+      </div>
     </div>
 
     <!-- Row 3: 3-phase roadmap — the MANDATORY journey only.
          Gear & Journal are tools (top bar + chips), never steps.
          Milestone icons sit on a continuous route; numbers are secondary
-         metadata and the active station says "You are here". -->
-    <div class="roadmap-head">
-      <div class="roadmap-head-copy">
-        <span class="roadmap-kicker">Trip roadmap</span>
-        <span class="roadmap-subtitle">One-way journey · three milestones</span>
-      </div>
-      <div class="roadmap-progress-pill" aria-live="polite">
-        <span id="roadmap-progress">0 / 3</span>
-        <span id="roadmap-progress-copy">Ready to begin</span>
-      </div>
-    </div>
+         metadata and the active station is highlighted by its glow. -->
     <div class="stepper-deck" id="stepper-deck" role="group" aria-label="Trip roadmap: 0 of 3 phases complete">
       <button type="button" class="road-step active" id="step-brief" onclick="selectStep('brief')" aria-current="step">
         <span class="road-node" aria-hidden="true"><span class="road-icon">📋</span><span class="road-index">01</span></span>
-        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">Brief</span>
           <span class="step-caption">Plan &amp; confirm</span>
@@ -1142,9 +1106,8 @@
         </span>
       </button>
       <span class="road-track" id="track-1" aria-hidden="true"></span>
-      <button type="button" class="road-step locked" id="step-trail" onclick="selectStep('trail')">
+      <button type="button" class="road-step locked" id="step-trail" onclick="selectStep('trail')" aria-disabled="true">
         <span class="road-node" aria-hidden="true"><span class="road-icon">🥾</span><span class="road-index">02</span></span>
-        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">On Trail</span>
           <span class="step-caption">Track &amp; record</span>
@@ -1152,9 +1115,8 @@
         </span>
       </button>
       <span class="road-track" id="track-2" aria-hidden="true"></span>
-      <button type="button" class="road-step locked" id="step-wrap" onclick="selectStep('wrap')">
+      <button type="button" class="road-step locked" id="step-wrap" onclick="selectStep('wrap')" aria-disabled="true">
         <span class="road-node" aria-hidden="true"><span class="road-icon">🏁</span><span class="road-index">03</span></span>
-        <span class="road-current" aria-hidden="true"><span class="road-current-dot"></span>You are here</span>
         <span class="step-text-col">
           <span class="step-label">Wrap</span>
           <span class="step-caption">Review &amp; export</span>
@@ -1162,11 +1124,6 @@
         </span>
       </button>
     </div>
-    <div class="roadmap-foot">
-      <span class="roadmap-foot-route">Follow the route from conditions to memories</span>
-      <span id="roadmap-progress-percent">0% complete</span>
-    </div>
-
     <!-- Row 4: footer CTA -->
     <div class="hero-footer">
       <div class="hf-hint" id="footer-hint" aria-live="polite">
@@ -1287,6 +1244,7 @@ let tripEnded = false;    // End Trip confirmed → wrap step
 let wrapped = false;      // export action done
 let activeStep = 'brief'; // brief | trail | wrap
 let nudgeVisible = false; // wrap journal nudge
+let nudgeDismissed = false; // dismissed for this trail visit; re-evaluate on re-entry
 let openPanel = null;     // gear | journal
 let activeModal = null;   // hazard
 let lastFocused = null;
@@ -1411,6 +1369,7 @@ function renderView() {
 
   steps.forEach(function (s) {
     const el = document.getElementById('step-' + s);
+    const locked = !unlocked[s] && s !== activeStep;
     el.classList.remove('active', 'done', 'locked', 'danger');
     if (s === activeStep) {
       el.classList.add(doneMap[s] ? 'done' : 'active');
@@ -1419,6 +1378,8 @@ function renderView() {
       el.classList.add(doneMap[s] ? 'done' : 'locked');
       el.removeAttribute('aria-current');
     }
+    if (locked) el.setAttribute('aria-disabled', 'true');
+    else el.removeAttribute('aria-disabled');
   });
   if (activeStep === 'brief' && redUnacked()) {
     document.getElementById('step-brief').classList.add('danger');
@@ -1428,18 +1389,11 @@ function renderView() {
   const tracks = [document.getElementById('track-1'), document.getElementById('track-2')];
   tracks.forEach(function (el, i) { el.classList.toggle('lit', !!doneMap[steps[i]]); });
 
-  // Roadmap summary: the route itself shows phase completion, while this
-  // small status pill gives the same information in words for quick scanning.
+  // Roadmap summary: the route itself shows phase completion, while the
+  // accessible group label exposes the same progress in words.
   const completedCount = steps.filter(function (s) { return doneMap[s]; }).length;
-  const completedPercent = Math.round(completedCount / steps.length * 100);
   const roadmapNames = { brief: 'Brief', trail: 'On Trail', wrap: 'Wrap' };
-  const roadmapProgress = document.getElementById('roadmap-progress');
-  const roadmapProgressCopy = document.getElementById('roadmap-progress-copy');
-  const roadmapProgressPercent = document.getElementById('roadmap-progress-percent');
   const roadmapDeck = document.getElementById('stepper-deck');
-  if (roadmapProgress) roadmapProgress.textContent = completedCount + ' / ' + steps.length;
-  if (roadmapProgressCopy) roadmapProgressCopy.textContent = wrapped ? 'Trip archived' : roadmapNames[activeStep] + ' now';
-  if (roadmapProgressPercent) roadmapProgressPercent.textContent = completedPercent + '% complete';
   if (roadmapDeck) {
     roadmapDeck.setAttribute('aria-label', 'Trip roadmap: ' + completedCount + ' of ' + steps.length + ' phases complete. Current phase: ' + roadmapNames[activeStep] + '.');
   }
@@ -1468,10 +1422,10 @@ function renderView() {
     cap.classList.add('trail'); st.textContent = 'On the trail';
     ti.textContent = '⏱'; td.textContent = formatElapsed(deployTime);
   } else if (forecastConfirmed) {
-    cap.classList.add('pack'); st.textContent = 'Ready to go';
+    cap.classList.add('pack'); st.textContent = 'Brief · ready';
     ti.textContent = '⏳'; td.textContent = 'Starts in 14h';
   } else {
-    cap.classList.add('brief'); st.textContent = 'Getting ready';
+    cap.classList.add('brief'); st.textContent = 'Brief';
     ti.textContent = '⏳'; td.textContent = 'Starts in 14h';
   }
 
@@ -1493,8 +1447,14 @@ function renderView() {
   gearChip.className = 'trip-chip shortcut' +
     (uncheckedMust > 0 ? ' warn' : ' ready') + (openPanel === 'gear' ? ' sc-open' : '');
   gearChipTxt.textContent = uncheckedMust > 0
-    ? 'Gear · ' + packedCount + '/' + gearItems.length + ' packed'
-    : 'Gear · ' + packedCount + '/' + gearItems.length + ' packed · ' + kg.toFixed(2) + ' kg ✓';
+    ? 'Gear · ' + packedCount + '/' + gearItems.length + ' · ' + uncheckedMust + ' must'
+    : 'Gear · ' + packedCount + '/' + gearItems.length + ' · ' + kg.toFixed(2) + ' kg ✓';
+  gearChip.setAttribute('aria-label', uncheckedMust > 0
+    ? 'Open Gear Checklist. ' + packedCount + ' of ' + gearItems.length + ' packed; ' + uncheckedMust + ' must-have item' + (uncheckedMust === 1 ? '' : 's') + ' missing.'
+    : 'Open Gear Checklist. All must-have items packed; base weight ' + kg.toFixed(2) + ' kilograms.');
+  gearChip.title = uncheckedMust > 0
+    ? uncheckedMust + ' must-have item' + (uncheckedMust === 1 ? '' : 's') + ' missing — open Gear Checklist'
+    : 'Open Gear Checklist';
 
   // Journal: amber "Journal · No trail notes" nudge while live with zero
   // trail entries → green "Journal · N entries ✓" once entries exist →
@@ -1516,6 +1476,8 @@ function renderView() {
   }
   jrnChip.className = jrnCls + (openPanel === 'journal' ? ' sc-open' : '');
   jrnChipTxt.textContent = jrnLabel;
+  jrnChip.setAttribute('aria-label', 'Open Trip Journal. ' + jrnLabel.replace(' · ', ': '));
+  jrnChip.title = jrnLabel;
 
   // Wrap nudge visibility.
   document.getElementById('wrap-nudge').style.display = nudgeVisible ? 'flex' : 'none';
@@ -1566,7 +1528,7 @@ function renderView() {
   // MED-only amber. Click opens the hazards dialog via openHazardReview.
   const reviewBtn = document.getElementById('review-hazards-btn');
   const hasHazards = redHazards().length > 0 || medHazards().length > 0;
-  if (activeStep === 'brief' && !nudgeVisible && hasHazards) {
+  if (activeStep === 'brief' && !nudgeVisible && hasHazards && !redUnacked()) {
     reviewBtn.hidden = false;
     reviewBtn.className = 'hint-warn-btn' + (redHazards().length > 0 ? ' danger' : '');
   } else {
@@ -1597,17 +1559,17 @@ function renderView() {
     pLbl.textContent = '📤 Export Trip Log';
   }
   // Contextual secondary CTA — the "tool" affordance for the current phase.
-  // Brief: "Review Gear First" is a FIRST-TOUCH nudge — once the user has
-  // packed at least one item (engaged with gear), the button hides; the
-  // stateful gear chip already carries the packed state at a glance
-  // (user request). The trail/wrap secondaries stay available as tools.
+  // Brief: keep the Gear shortcut visible while any must-have item is
+  // missing, including after a user packs and later unpacks an item. Once
+  // all must-have items are packed, the stateful Gear chip carries the
+  // completion status at a glance and the extra CTA hides.
   const secCfg = {
     brief: { label: '🎒 Review Gear First', fn: function () { openOverlay('gear'); } },
     trail: { label: '📓 Log a Journal Entry', fn: function () { openOverlay('journal'); } },
     wrap:  { label: '📓 View Full Journal', fn: function () { openOverlay('journal'); } },
   };
   const secBtn = document.getElementById('secondary-cta');
-  const secVisible = !nudgeVisible && !(activeStep === 'brief' && packedCount > 0);
+  const secVisible = !nudgeVisible && !(activeStep === 'brief' && packedCount > 0 && uncheckedMust === 0);
   secBtn.style.display = secVisible ? '' : 'none';
   if (secVisible) {
     sLbl.textContent = secCfg[activeStep].label;
@@ -1718,7 +1680,12 @@ function renderInspector() {
 
 /* ─── Primary actions ──────────────── */
 function executePrimary() {
-  if (nudgeVisible) { nudgeVisible = false; renderView(); return; }
+  if (nudgeVisible) {
+    nudgeVisible = false;
+    nudgeDismissed = true;
+    renderView();
+    return;
+  }
   if (activeStep === 'brief') {
     if (redUnacked()) { openHazardReview(); return; }
     if (!forecastConfirmed) { confirmForecast(); return; }
@@ -1764,6 +1731,7 @@ function endTrip() {
   const trailEntries = journalEntries.filter(function (e) { return e.phase === 'trail'; });
   if (trailEntries.length === 0) {
     nudgeVisible = true;
+    nudgeDismissed = false;
     renderView();
     return;
   }
@@ -1772,6 +1740,7 @@ function endTrip() {
 
 function finishTrip(fromNudge) {
   nudgeVisible = false;
+  nudgeDismissed = false;
   tripEnded = true;
   activeStep = 'wrap';
   stopTimer();
@@ -1790,13 +1759,14 @@ function exportTrip() {
 // Nudge: open the journal overlay so the user can log before wrapping.
 function nudgeLog() { openOverlay('journal'); }
 
-/* ─── Hazard review / acknowledgment ── */
-// Opens the hazards dialog. Adapts to the hazards present:
-//  - RED + unacknowledged → the GATE: ack checkbox + "Acknowledge &
-//    Proceed" (starting stays locked until acknowledged).
-//  - MED-only, or RED already acknowledged → informational: NO checkbox
-//    (user request: the "I understand these risks" line is not needed when
-//    nothing gates starting), just "Got it" to close.
+/* ─── Hazard review / acknowledgment ──
+   Opens the hazards dialog. Adapts to the hazards present:
+   - RED + unacknowledged → the GATE: ack checkbox + "Acknowledge &
+     Confirm Forecast" (starting stays locked until acknowledged).
+   - MED-only, or RED already acknowledged → informational: NO checkbox
+     (the "I understand these risks" line is not needed when nothing gates
+     starting), just "Got it" to close.
+*/
 function openHazardReview() {
   const red = redHazards();
   const med = medHazards();
@@ -1828,17 +1798,19 @@ function openHazardReview() {
   if (needsAck) {
     if (modalEl) modalEl.className = 'modal danger';
     title.innerHTML = '<span aria-hidden="true">🚩</span> Serious hazards on route';
-    lead.innerHTML = 'These hazards are <strong style="color:var(--red-strong)">serious</strong> — you can\'t start until you review and acknowledge them. Conditions and gear recommendations were computed for this exact route and window.';
+    lead.innerHTML = 'These hazards are <strong style="color:var(--red-strong)">serious</strong> — review the risks and current forecast before departure. Check the box to acknowledge the risks and confirm that you accept the conditions for this trip.';
     ackRow.style.display = '';
     check.checked = false;
     ackBtn.disabled = true;
     ackBtn.className = 'modal-btn primary';
-    ackBtn.textContent = 'Acknowledge & Proceed';
+    ackBtn.textContent = 'Acknowledge & Confirm Forecast';
     closeBtn.textContent = 'Cancel';
   } else {
     if (modalEl) modalEl.className = 'modal';
     title.innerHTML = '<span aria-hidden="true">⚠️</span> Hazards on route';
-    lead.innerHTML = 'Review these hazards before starting. They inform your plan — no acknowledgment required.';
+    lead.innerHTML = red.length > 0
+      ? 'These hazards were already acknowledged for this trip. Review the current route risks; no further acknowledgment is required.'
+      : 'Review these advisories — they inform your plan but do not block departure. No acknowledgment is required.';
     ackRow.style.display = 'none';
     ackBtn.disabled = false;
     ackBtn.className = 'modal-btn emerald';
@@ -1849,12 +1821,15 @@ function openHazardReview() {
 }
 
 function acknowledgeHazards() {
-  if (redHazards().length > 0) {
-    // RED gate: acknowledging unlocks the start flow.
+  if (redHazards().length > 0 && !briefAcked) {
+    // RED gate: this explicit action acknowledges the risks AND confirms the
+    // current forecast. It removes one redundant click without silently
+    // treating acknowledgment as forecast confirmation.
     briefAcked = true;
+    forecastConfirmed = true;
     closeModal('hazard');
     renderView();
-    showToast('✅ Hazards acknowledged — next: confirm the forecast.');
+    showToast('✅ Hazards acknowledged and forecast confirmed — ready to start.');
   } else {
     // MED-only: informational review — "Got it" just closes.
     closeModal('hazard');
@@ -1864,6 +1839,7 @@ function acknowledgeHazards() {
 /* ─── Step navigation ─────────────── */
 function selectStep(step) {
   const unlocked = stepUnlockCondition();
+  const reentering = activeStep !== step;
   if (!unlocked[step]) {
     // Distinguish back-locked completed phases from future-locked ones so
     // the toast explains WHY (user request: a live trip must not return to
@@ -1873,8 +1849,14 @@ function selectStep(step) {
     else showToast('🔒 Step locked — complete the current phase first.');
     return;
   }
+  if (nudgeVisible && activeStep === step) nudgeDismissed = true;
   nudgeVisible = false;
   activeStep = step;
+  if (reentering && step === 'trail' && deployed && !tripEnded &&
+      !journalEntries.some(function (e) { return e.phase === 'trail'; }) && nudgeDismissed) {
+    nudgeVisible = true;
+    nudgeDismissed = false;
+  }
   renderView();
 }
 
@@ -1888,7 +1870,7 @@ function setScenario(next) {
   });
   // Scenario switch = fresh demo run.
   briefAcked = false; forecastConfirmed = false; deployed = false; tripEnded = false; wrapped = false;
-  activeStep = 'brief'; nudgeVisible = false;
+  activeStep = 'brief'; nudgeVisible = false; nudgeDismissed = false;
   closeOverlay(openPanel);
   closeModal(activeModal);
   stopTimer();
@@ -1898,7 +1880,7 @@ function setScenario(next) {
 
 function resetDemo() {
   briefAcked = false; forecastConfirmed = false; deployed = false; tripEnded = false; wrapped = false;
-  activeStep = 'brief'; nudgeVisible = false;
+  activeStep = 'brief'; nudgeVisible = false; nudgeDismissed = false;
   closeOverlay(openPanel);
   closeModal(activeModal);
   stopTimer();
@@ -1908,8 +1890,12 @@ function resetDemo() {
 
 /* ─── Overlay panels ─────────────── */
 function openOverlay(which) {
-  if (openPanel && openPanel !== which) closeOverlay(openPanel);
-  if (document.activeElement) lastFocused = document.activeElement;
+  const switchingPanels = openPanel && openPanel !== which;
+  if (switchingPanels) closeOverlay(openPanel, false);
+  // Preserve the original external opener while switching between panels;
+  // the tab inside the outgoing full-screen panel is not a valid restoration
+  // target once that panel closes.
+  if (!switchingPanels && document.activeElement) lastFocused = document.activeElement;
   openPanel = which;
   document.getElementById(which + '-panel').classList.add('open');
   document.getElementById(which + '-toggle-btn').classList.add('active');
@@ -1923,7 +1909,7 @@ function openOverlay(which) {
   if (closeBtn) closeBtn.focus();
 }
 
-function closeOverlay(which) {
+function closeOverlay(which, restoreFocus) {
   if (!which) return;
   document.getElementById(which + '-panel').classList.remove('open');
   const btn = document.getElementById(which + '-toggle-btn');
@@ -1931,7 +1917,7 @@ function closeOverlay(which) {
   const sc = document.getElementById('sc-' + which);
   if (sc) { sc.classList.remove('sc-open'); sc.setAttribute('aria-expanded', 'false'); }
   if (openPanel === which) openPanel = null;
-  if (lastFocused && lastFocused.focus) { lastFocused.focus(); lastFocused = null; }
+  if (restoreFocus !== false && lastFocused && lastFocused.focus) { lastFocused.focus(); lastFocused = null; }
 }
 
 function toggleOverlay(which) {
@@ -1939,7 +1925,10 @@ function toggleOverlay(which) {
   openOverlay(which);
 }
 
-function switchOverlay(which) { openOverlay(which); }
+function switchOverlay(which) {
+  if (openPanel === which) return;
+  openOverlay(which);
+}
 
 /* ─── Modals ──────────────────────── */
 function openModal(which) {
@@ -2016,6 +2005,7 @@ function renderGearPanel() {
   const readyLine = uncheckedMust > 0
     ? '<div class="ov-gear-ready warn">⚠️ ' + uncheckedMust + ' must-have item' + (uncheckedMust > 1 ? 's' : '') + ' unchecked — you can still start; this is a nudge, not a gate.</div>'
     : '<div class="ov-gear-ready">✓ All must-have items packed — ready to go.</div>';
+  const deadWeightScope = '<div class="ov-dw-scope">Only packed items can be marked as dead weight.</div>';
   // Dead-weight audit (user request): packed-but-unused items. Shown once
   // the trip is LIVE (and stays on the finished trip) — mid-trip you can
   // track it, and at wrap it feeds the audit card in the inspector.
@@ -2044,6 +2034,7 @@ function renderGearPanel() {
       </div>
     </div>
     ${readyLine}
+    ${deadWeightScope}
     ${deadLine}
     ${gearItems.map(function (g, i) {
       // The used/unused toggle appears only for PACKED items once the trip
@@ -2123,6 +2114,7 @@ function saveJournalEntry() {
   });
   ta.value = '';
   renderJournalPanel();
+  if (nudgeVisible && activeStep === 'trail') nudgeDismissed = false;
   renderView(); // keep the hero journal chip + capsule in sync with the new entry count
   showToast('📓 Entry logged to ' + activeStep + ' phase!');
 
