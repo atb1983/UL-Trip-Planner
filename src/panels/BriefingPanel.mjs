@@ -333,7 +333,7 @@ function _brBuildOverview(draft, opts) {
   if (!isConfirmed && !noConfirm) {
     confirmBtnHtml = ''
       + '<div class="br-confirm-wrap" style="margin-top:14px;">'
-      +   '<button type="button" id="br-confirm-weather-btn" style="width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#10b981 0%,#059669 100%);border:1px solid #34d399;box-shadow:0 4px 16px rgba(16,185,129,0.25);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
+      +   '<button type="button" id="br-confirm-weather-btn" style="width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
       +     '<span>✅</span> <span>Confirm Weather Briefing</span>'
       +   '</button>'
       + '</div>';

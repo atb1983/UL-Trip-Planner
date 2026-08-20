@@ -428,12 +428,15 @@ function _injectActiveTripStyles() {
 
     // Launch CTA Footer
     '.atf-footer { padding:14px 18px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
-    '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; color:#fff; background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:1px solid #34d399; box-shadow:0 4px 20px rgba(16, 185, 129, 0.25); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); letter-spacing:0.01em; }' +
+    // User request: #atf-launch-btn matches #at-deploy-btn chrome.
+    // Pre-deploy = amber gradient (same as .btn-step-action.amber).
+    // Active state (LOG MY TRIP / FINISH) = emerald.
+    '.atf-launch-btn { width:100%; padding:12px 16px; border-radius:10px; font-family:var(--font-display, "Sora", sans-serif); font-size:13.5px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:#fff; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid rgba(251, 191, 36, 0.6); box-shadow:0 0 20px rgba(245, 158, 11, 0.3); display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }' +
     '.atf-launch-btn:hover { filter:brightness(1.12); transform:translateY(-1.5px); }' +
+    // Active trip state: LOG MY TRIP / FINISH TRIP uses emerald.
+    '.atf-launch-btn.atf-launch-btn--active { background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:1px solid rgba(52, 211, 153, 0.6); box-shadow:0 0 20px rgba(16, 185, 129, 0.3); }' +
     // Review state (user request): START TRIP with outstanding pre-flight
-    // warnings is AMBER — mirrors the AT canvas deploy button's
-    // .btn-step-action.amber review tint. Ready (no warnings) keeps the
-    // green base above.
+    // warnings keeps amber but with a pulsing glow.
     '.atf-launch-btn.atf-launch-btn--review { background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid #fbbf24; box-shadow:0 0 20px rgba(245, 158, 11, 0.35); }' +
     '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; }' +
     '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
@@ -734,7 +737,7 @@ function mountActiveTripFull(slotEl, props) {
           '</div>' +
         '</div>' +
         '<div class="atf-footer">' +
-          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
             (state === 'active' ? (journalOn ? '📓 LOG MY TRIP' : '🏁 FINISH TRIP') : (launchReview ? '⚠️ START TRIP' : '🚀 START TRIP')) +
           '</button>' +
         '</div>' +
@@ -952,13 +955,13 @@ function mountActiveTripFull(slotEl, props) {
       // when the journal plugin is off (no journal surface to open);
       // complete → hidden (the trip is over).
       '<div class="atf-footer">' +
-        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
-          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
-          '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
-        '</button>' +
         '<div style="display:flex; gap:8px;">' +
           '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
         '</div>' +
+        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
+          '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
+        '</button>' +
       '</div>' +
 
     '</div>';
@@ -1255,7 +1258,7 @@ if (typeof window !== 'undefined') {
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('ActiveTripFull', {
-      name: 'Active Trip Companion',
+      name: 'Active Trip',
       category: 'trips',
       icon: '🚀',
       mount: mountActiveTripFull,

@@ -3066,7 +3066,7 @@
         if (baseSug && !CATS['Clothing'].items.some(i => i.name === baseSug.name)) plan.toAdd.push(baseSug);
       }
 
-      // 2. Insulation (Only if freezing/chilly <= 8°C)
+      // 2. Insulation (Only if freezing/chilly at or below 8°C)
       if (simTemp <= 8 && !hasMid) {
         let midSug;
         if (simTemp <= 2) {

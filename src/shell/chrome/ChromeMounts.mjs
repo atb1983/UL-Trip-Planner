@@ -1804,6 +1804,45 @@ function globalMountFooter(container) {
       if (dot) dot.setAttribute('aria-expanded', 'false');
     } catch (_) { /* best-effort */ }
   };
+  // Live footer clock (user request): the active-trip hero's now-clock moved
+  // to the shared footer so the chrome strip always shows the current date +
+  // time while the workspace is deployed (trip active). The pill only renders
+  // for the 'deployed' mode; the interval no-ops when the pill is absent so a
+  // torn-down/re-rendered footer never leaks a tick.
+  const _footerClockParts = function (d) {
+    try {
+      if (!d || isNaN(d.getTime())) return null;
+      const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
+      const h = d.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      const time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
+      return { day: day, time: time };
+    } catch (_) { return null; }
+  };
+  const _refreshFooterClock = function () {
+    try {
+      const pill = container ? container.querySelector('#footer-datetime') : null;
+      if (!pill || pill.hasAttribute && pill.hasAttribute('hidden')) return;
+      const parts = _footerClockParts(new Date());
+      if (!parts) return;
+      const dayEl = pill.querySelector('.footer-datetime-day');
+      const timeEl = pill.querySelector('.footer-datetime-time');
+      if (dayEl) dayEl.textContent = parts.day;
+      if (timeEl) timeEl.textContent = parts.time;
+    } catch (_) { /* best-effort */ }
+  };
+  const _startFooterClock = function () {
+    try {
+      if (typeof setInterval !== 'function') { _refreshFooterClock(); return; }
+      if (_footerClockInterval) { try { clearInterval(_footerClockInterval); } catch (_) {} _footerClockInterval = null; }
+      _refreshFooterClock();
+      _footerClockInterval = setInterval(_refreshFooterClock, 1000);
+    } catch (_) { /* best-effort */ }
+  };
+  _startFooterClock();
   const _openNetPopover = function (dot) {
     try {
       if (!_isNetworkPluginEnabled()) return;
@@ -1902,6 +1941,16 @@ function globalMountFooter(container) {
     container.innerHTML = `
       <div class="footer-inner">
         <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
+        <!-- Live current date + time pill (user request): the active-trip
+             hero's now-clock moved here so the chrome strip always shows the
+             clock while the workspace is in the deployed/trip-active mode.
+             Ticks every second via the footer clock interval. -->
+        <span id="footer-datetime" class="footer-datetime" role="status" aria-live="polite" aria-atomic="true" ${mode === 'deployed' ? '' : 'hidden=""'}>
+          <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
+          <span class="footer-datetime-day">—</span>
+          <span class="footer-datetime-sep" aria-hidden="true">·</span>
+          <span class="footer-datetime-time">--:--:--</span>
+        </span>
         ${shortcutsHtml(mode)}
         <span class="footer-right">
           <span class="footer-build-info">

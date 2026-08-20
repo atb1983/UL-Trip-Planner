@@ -1043,9 +1043,9 @@ async function runTests() {
   // resolved through the i18n dict so the copy is localizable (not hardcoded).
   await tester.group('audit fix: post-create toast announces the handoff', (t) => {
     t.assert(/designer\.deploy\.toast/.test(mjsSrc) &&
-      /\{activity\} in \{origin\}, \{days\}d/.test(mjsSrc),
+      /\{activity\} in \{origin\}, \{duration\}/.test(mjsSrc),
       'CREATE TRIP toast resolves the deploy.toast i18n key with interpolation');
-    t.assert(/designer\.deploy\.toast\': \{ en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — \{activity\} in \{origin\}, \{days\}d', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — \{activity\} en \{origin\}, \{days\}d' \}/.test(htmlSrc),
+    t.assert(/designer\.deploy\.toast\': \{ en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — \{activity\} in \{origin\}, \{duration\}', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — \{activity\} en \{origin\}, \{duration\}' \}/.test(htmlSrc),
       'deploy.toast has EN + ES entries in the i18n dict (contextual handoff copy)');
   });
 

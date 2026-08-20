@@ -3213,11 +3213,18 @@ function tdWireHeader(canvasEl) {
     if (typeof window !== 'undefined' && window.globalShowToast &&
         typeof window.globalShowToast === 'function') {
       try {
+        // Sub-day drafts store durationDays as a fraction of a day (0.1d /
+        // 0.25d) — render those as hours ("6h") instead of "0.1d" so the
+        // handoff toast reads naturally (user request).
+        var durNum = Number(state.durationDays);
+        var durLabel = (!isFinite(durNum) || durNum <= 0)
+          ? '1d'
+          : (durNum < 1 ? Math.max(1, Math.round(durNum * 24)) + 'h' : durNum + 'd');
         var deployMsg = tdResolveBadgeText('designer.deploy.toast',
-          'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {days}d')
+          'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}')
           .replace('{activity}', state.activity || 'Adventure')
           .replace('{origin}', tdOriginLabel(state) || state.origin || 'the wild')
-          .replace('{days}', String(state.durationDays));
+          .replace('{duration}', durLabel);
         window.globalShowToast(deployMsg, 'success');
       } catch (_) {}
       // Post-create handoff: the toast announces the trip is ready and the

@@ -65,9 +65,10 @@ const MOCKUP_MAP = {
     },
   },
   'active-trip': {
-    file: 'proposal/active_trip_workspace_mockup.html',
+    file: 'proposal/active_trip_hero_v2_mockup.html',
     views: ['src/views/ActiveTripView.html', 'src/views/ActiveTripView.mjs'],
     scope: 'at-',
+    skip: ['.at-hero-card', '.at-hero-card::before'],
     renames: {
       // Mockup uses bare names; real app uses at- prefix + scoped selectors
       '.insp-card': '.at-insp-panel',
