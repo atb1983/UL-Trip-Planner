@@ -121,10 +121,19 @@
     + '.ne-card.ne-card-featured:hover{border-color:rgba(167,139,250,0.58);box-shadow:inset 3px 0 0 rgba(167,139,250,0.95),0 9px 22px rgba(0,0,0,0.24)}'
     + '.ne-priority{display:inline-flex;align-items:center;gap:3px;width:max-content;margin-bottom:2px;padding:2px 5px;border-radius:999px;color:var(--accent-purple,#a78bfa);background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.25);font-size:7px;font-weight:850;letter-spacing:.55px;text-transform:uppercase;line-height:1}'
     + '.ne-card-featured .ne-title{color:var(--accent-purple,#a78bfa)}'
-    + '.ne-list{gap:7px}'
-    + '.ne-card{position:relative;gap:11px;padding:10px 11px;border-radius:var(--radius,12px);min-height:52px;background:linear-gradient(105deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018));box-shadow:inset 0 1px 0 rgba(255,255,255,0.035)}'
-    + '.ne-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(0,0,0,0.24),inset 0 1px 0 rgba(255,255,255,0.06)}'
-    + '.ne-card-main{display:flex;align-items:center;gap:11px;flex:1;min-width:0}'
+     + '.ne-list{gap:7px}'
+     + '.ne-card{position:relative;gap:11px;padding:10px 11px;border-radius:var(--radius,12px);min-height:52px;background:linear-gradient(105deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018));box-shadow:inset 0 1px 0 rgba(255,255,255,0.035);cursor:pointer;transition:background 0.18s ease,border-color 0.18s ease,transform 0.18s ease,box-shadow 0.18s ease,padding 0.18s ease}'
+     + '.ne-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(0,0,0,0.24),inset 0 1px 0 rgba(255,255,255,0.06)}'
+     + '.ne-card.expanded{min-height:auto;padding:12px 13px;background:linear-gradient(105deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03));box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 6px 18px rgba(0,0,0,0.22)}'
+     + '.ne-card.expanded .ne-tile{transform:scale(1.08);box-shadow:0 0 14px rgba(167,139,250,0.25)}'
+     + '.ne-card.expanded .ne-desc{white-space:normal;overflow:visible;text-overflow:clip;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.45;max-height:60px;opacity:1}'
+     + '.ne-card .ne-desc{transition:all 0.2s ease}'
+     + '.ne-card:not(.expanded) .ne-desc{max-height:14px;opacity:0.85}'
+     + '.ne-card .ne-expand-hint{font-size:8px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;margin-top:4px;opacity:0;transition:opacity 0.15s ease}'
+     + '.ne-card:hover .ne-expand-hint{opacity:1}'
+     + '.ne-card.expanded .ne-expand-hint::after{content:" (click to collapse)"}'
+     + '.ne-card:not(.expanded) .ne-expand-hint::after{content:" (click to expand)"}'
+     + '.ne-card-main{display:flex;align-items:center;gap:11px;flex:1;min-width:0}'
     + '.ne-card.ne-card-meteor{border-left:2px solid rgba(167,139,250,0.7)}'
     + '.ne-card.ne-card-eclipse{border-left:2px solid rgba(148,163,184,0.7)}'
     + '.ne-card.ne-card-moon{border-left:2px solid rgba(6,182,212,0.7)}'
@@ -452,6 +461,7 @@
           featuredBadge +
           '<div class="ne-title">' + _esc(title) + '</div>' +
           '<div class="ne-desc">' + _esc(event.desc || '') + '</div>' +
+          '<div class="ne-expand-hint" aria-hidden="true"></div>' +
         '</div>' +
       '</div>' +
       (urgencyLabel ? '<span class="ne-urgency ' + _esc(event.urgency) + '" aria-label="' + _esc(urgencyLabel) + '">' + _esc(urgencyLabel) + '</span>' : '') +
@@ -889,7 +899,48 @@
           }
           listEl.innerHTML = html;
           _wireCardThumbnails(listEl);
+          // Interactive: click-to-expand cards + hero medal parallax.
+          slotEl.__neListeners = slotEl.__neListeners || [];
+          var cards = listEl.querySelectorAll('.ne-card');
+          for (var ci = 0; ci < cards.length; ci++) {
+            (function (card) {
+              var handler = function () {
+                var isExpanded = card.classList.contains('expanded');
+                if (isExpanded) {
+                  card.classList.remove('expanded');
+                } else {
+                  var siblings = listEl.querySelectorAll('.ne-card.expanded');
+                  for (var si = 0; si < siblings.length; si++) siblings[si].classList.remove('expanded');
+                  card.classList.add('expanded');
+                }
+              };
+              card.addEventListener('click', handler);
+              slotEl.__neListeners.push({ el: card, type: 'click', fn: handler });
+            })(cards[ci]);
+          }
         }
+      }
+      // Hero medal parallax: subtle tilt toward the cursor inside the widget.
+      slotEl.__neListeners = slotEl.__neListeners || [];
+      var heroEl = slotEl.querySelector('.ne-hero');
+      if (heroEl) {
+        var moveHandler = function (e) {
+          var rect = heroEl.getBoundingClientRect();
+          var x = (e.clientX - rect.left) / rect.width - 0.5;
+          var y = (e.clientY - rect.top) / rect.height - 0.5;
+          var medal = heroEl.querySelector('.ne-medal');
+          if (medal) {
+            medal.style.transform = 'translate(' + (x * 8) + 'px,' + (y * 8) + 'px)';
+          }
+        };
+        var leaveHandler = function () {
+          var medal = heroEl.querySelector('.ne-medal');
+          if (medal) medal.style.transform = '';
+        };
+        heroEl.addEventListener('mousemove', moveHandler);
+        heroEl.addEventListener('mouseleave', leaveHandler);
+        slotEl.__neListeners.push({ el: heroEl, type: 'mousemove', fn: moveHandler });
+        slotEl.__neListeners.push({ el: heroEl, type: 'mouseleave', fn: leaveHandler });
       }
       // A full render pass completed — record location + locale so a
       // redundant boot re-arrange can skip re-rendering (see the guard
@@ -916,6 +967,16 @@
     // Clear the boot anti-flicker marker so a later mount of the SAME slot
     // re-renders (an empty slot must never be skipped as "already fresh").
     _neClearMounted(slotEl);
+    // Remove interactive listeners added during mount.
+    if (slotEl.__neListeners && Array.isArray(slotEl.__neListeners)) {
+      for (var i = 0; i < slotEl.__neListeners.length; i++) {
+        var entry = slotEl.__neListeners[i];
+        if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
+          entry.el.removeEventListener(entry.type, entry.fn);
+        }
+      }
+      slotEl.__neListeners = [];
+    }
     slotEl.innerHTML = '';
   }
 

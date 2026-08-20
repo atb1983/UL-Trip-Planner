@@ -2299,7 +2299,10 @@
       if (distEl) distEl.textContent = '--';
       if (elevEl) elevEl.textContent = '+-- m';
       if (durEl) durEl.textContent = '-- hrs';
-      if (calcBtn) calcBtn.classList.remove('has-route');
+      if (calcBtn) {
+        calcBtn.classList.remove('has-route');
+        calcBtn.disabled = true;
+      }
       // Hide route details when stats reset
       _routeFeature = null;
       _routeElevCoords = null;
@@ -2307,6 +2310,7 @@
       _hideTransportBadge();
       return;
     }
+    if (calcBtn) calcBtn.disabled = false;
     // Prefer cached ORS route data when available
     if (_routeFeature) {
       _updateStatsFromRoute(_routeFeature);

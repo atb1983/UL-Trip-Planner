@@ -1,0 +1,10 @@
+
+
+🔭Near Events widget , can we redo/reskin to make it more interactive and visual ? 
+- trip history widget show  the trip them in order of newest
+- Pitch guide widget don´t show it on teh dashboard. only on the active trip
+- Trail Tips widget we need to add a lof of tips, we only got 10.  full version shouldn´t be called Mission Tips Full but Trail Trips Full
+- class="sky-condensed-metrics" add some top and bottom padding
+- Skyline & Sun Curve widget can we make it a bit more interactive when the user hover over it ?
+
+- trip designer <span class="td-sec-chevron" aria-hidden="true">▾</span> this should be shown at the right margin (liek with the others chevrons)

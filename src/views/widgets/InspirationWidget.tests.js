@@ -124,8 +124,8 @@ async function runTests() {
       'CTA still writes the draft before flagging the prefill');
     t.assert(!/insp-settings-btn/.test(source),
       'legacy ⚙ header settings button removed (config opens from the tile Configure button)');
-    t.assert(/grid-template-columns:minmax\(0,1fr\) auto/.test(source),
-      'hero content uses the two-column wide layout for the grid-span-2 slot');
+    t.assert(/grid-template-columns:1fr/.test(source),
+      'hero content uses the single-column layout');
     t.assert(/function _buildLoadingMarkup\(\)/.test(source),
       'a dedicated loading shell exists');
     t.assert(/if \(canGenerate\) \{[\s\S]+?slotEl\.innerHTML = _buildLoadingMarkup\(\)/.test(source),

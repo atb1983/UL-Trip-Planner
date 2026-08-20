@@ -1697,10 +1697,10 @@
       "refreshMapWidget",
       "unmountMapWidget"
     ],
-    "src/views/widgets/MissionTipsFullWidget.mjs": [
-      "MissionTipsFullTemplate",
-      "mountMissionTipsFull",
-      "unmountMissionTipsFull"
+    "src/views/widgets/TrailTipsFullWidget.mjs": [
+      "TrailTipsFullTemplate",
+      "mountTrailTipsFull",
+      "unmountTrailTipsFull"
     ],
     "src/views/widgets/MissionTipsWidget.mjs": [
       "mountMissionTipsWidget",

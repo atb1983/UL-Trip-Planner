@@ -1,10 +1,10 @@
 /**
  * MissionTipsWidget.mjs — dashboard Trail Tips widget.
  * ===================================================
- * Visual rotating tips with clean card layout:
+ * Visual rotating tips carousel:
  *   - Big emoji + title + body text
- *   - Dot indicators
  *   - Auto-rotate with pause on hover
+ *   - Random order, no stepper or dots
  *
  * Mount contract:
  *   window.mountMissionTipsWidget(slotEl, props)
@@ -26,19 +26,33 @@
     { emoji: '🌙', title: 'Sleep Warm', body: 'A pad with R-value over 4.0 and a quilt rated 10F below expected temps.' },
     { emoji: '💉', title: 'First Aid Basics', body: 'Carry blister care, ibuprofen, antihistamines, and an emergency blanket.' },
     { emoji: '🌄', title: 'Start Early', body: 'Dawn is the best time to hike — cooler temps, better light, fewer bugs.' },
+    { emoji: '🧤', title: 'Extreme Cold', body: 'Keep a warm layer and mittens in your pack even in summer. Hypothermia can strike at surprisingly mild temperatures if you are wet or tired.' },
+    { emoji: '☀️', title: 'Sun Protection', body: 'Apply sunscreen every 2 hours, even on cloudy days. Wear a wide-brim hat and UV-blocking sunglasses at high elevation.' },
+    { emoji: '🌧️', title: 'Rain Strategy', body: 'Pack a pack cover and keep critical items in dry bags. Ponchos work in a pinch but cause chafing on long hikes.' },
+    { emoji: '🐻', title: 'Wildlife Safety', body: 'Store food in bear canisters or hung 10ft up. Make noise on blind corners. Give all animals plenty of space.' },
+    { emoji: '🔥', title: 'Fire Safety', body: 'Use established fire rings only. Drown fires until cold to touch. Never leave a campfire unattended.' },
+    { emoji: '🌿', title: 'Leave No Trace', body: 'Pack out all trash. Respect wildlife. Camp on durable surfaces. Stay on the trail. Leave rocks and plants where they are.' },
+    { emoji: '💊', title: 'First Aid Kit', body: 'Blister care, ibuprofen, antihistamines, and an emergency blanket. Know how to use everything in your kit before you go.' },
+    { emoji: '⏱️', title: 'Pace Yourself', body: 'Start slower than you think you need to. A sustainable pace prevents injury and keeps you hiking strong on day three.' },
+    { emoji: '🚰', title: 'Water Treatment', desc: 'Filter, UV, or chemical treatment all work. Carry a backup method. Giardia ruins trips — treat every questionable source.' },
+    { emoji: '📱', title: 'Communication', desc: 'Satellite messenger or inReach recommended for multi-day trips beyond cell coverage. Test device before departure.' },
+    { emoji: '🏕️', title: 'Campsite Selection', desc: 'Arrive 2h before dark to set up camp. Look for natural windbreaks, level ground, and avoid dry creek beds.' },
+    { emoji: '🆘', title: 'Emergency Plan', desc: 'Share itinerary with a contact. Know the nearest evacuation points. Carry a personal locator beacon in remote areas.' },
+    { emoji: '🎒', title: 'Gear Redundancy', desc: 'Carry backup light source, extra fire starter, and a repair kit for critical gear. Duct tape wraps on trekking poles save trips.' },
+    { emoji: '🍫', title: 'Nutrition Strategy', desc: 'Pack 2500-3500 cal/day for moderate exertion. Ready-to-eat meals save fuel. Electrolyte tabs in every water refill.' },
+    { emoji: '🌍', title: 'Route Navigation', desc: 'Download offline maps and GPX tracks before you lose signal. Mark waypoints for water sources and camp spots.' },
+    { emoji: '⛈️', title: 'Weather Windows', desc: 'Plan high-exposure sections for morning hours when winds are typically calmer. Afternoon thunderstorms are common in alpine terrain.' },
   ];
 
   var TEMPLATE =
     window.BaseWidget.container(
       window.BaseWidget.header('💡', 'Trail Tips', null, {
         titleId: 'mt-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="mt-counter">1 / 10</span>',
         i18nKey: 'widget.title.trailTips'
       }) +
       '<div class="widget-mini-preview">'+
         '<span data-bind="mt-mini-emoji" style="font-size:16px;line-height:1;flex-shrink:0;">🎒</span>'+
         '<span data-bind="mt-mini-title" style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pack Light</span>'+
-        '<span data-bind="mt-mini-num" style="margin-left:auto;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);">1/10</span>'+
       '</div>'+
       '<div class="mt-body" data-bind="mt-body" style="padding:2px 0 0;">'+
         '<div class="mt-card" data-bind="mt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
@@ -48,8 +62,7 @@
             '<div class="mt-body-text" data-bind="mt-body-text" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+
           '</div>'+
         '</div>'+
-      '</div>'+
-      '<div class="mt-dots" data-bind="mt-dots" style="display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;"></div>',
+      '</div>',
       null,
       { labelledBy: 'mt-widget-title' }
     );
@@ -103,12 +116,9 @@
     var emojiEl = slotEl.querySelector('[data-bind="mt-emoji"]');
     var titleEl = slotEl.querySelector('[data-bind="mt-title"]');
     var bodyEl = slotEl.querySelector('[data-bind="mt-body-text"]');
-    var dotsEl = slotEl.querySelector('[data-bind="mt-dots"]');
-    var counterEl = slotEl.querySelector('[data-bind="mt-counter"]');
     var cardEl = slotEl.querySelector('[data-bind="mt-card"]');
     var miniEmojiEl = slotEl.querySelector('[data-bind="mt-mini-emoji"]');
     var miniTitleEl = slotEl.querySelector('[data-bind="mt-mini-title"]');
-    var miniNumEl = slotEl.querySelector('[data-bind="mt-mini-num"]');
 
     function showTip(idx) {
       idx = ((idx % tips.length) + tips.length) % tips.length;
@@ -116,20 +126,9 @@
       var tip = tips[idx];
       if (emojiEl) emojiEl.textContent = tip.emoji;
       if (titleEl) titleEl.textContent = tip.title;
-      if (bodyEl) bodyEl.textContent = tip.body;
-      if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + tips.length;
+      if (bodyEl) bodyEl.textContent = tip.body || '';
       if (miniEmojiEl) miniEmojiEl.textContent = tip.emoji;
       if (miniTitleEl) miniTitleEl.textContent = tip.title;
-      if (miniNumEl) miniNumEl.textContent = (idx + 1) + '/' + tips.length;
-      if (dotsEl) {
-        var dotsHtml = '';
-        for (var d = 0; d < tips.length; d++) {
-          dotsHtml += '<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:' +
-            (d === idx ? 'var(--accent,#06b6d4)' : 'rgba(255,255,255,0.15)') +
-            ';transition:background 0.2s;"></span>';
-        }
-        dotsEl.innerHTML = dotsHtml;
-      }
     }
 
     function nextTip() {

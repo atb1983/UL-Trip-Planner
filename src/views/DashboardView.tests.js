@@ -669,8 +669,18 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { stats: testStats });
     t.assert(sb.canvas._innerHTML.includes('dashboard-hero-card'),
       'canvas innerHTML contains dashboard-hero-card chrome');
-    t.assert(sb.canvas._innerHTML.includes('Tracker online'),
+    t.assert(sb.canvas._innerHTML.includes('Km logged'),
       'locale=en: chip.tracker rendered');
+    t.assert(sb.canvas._innerHTML.includes('data-i18n-title="dashboard.tooltip.totalKm"'),
+      'locale=en: dist chip carries data-i18n-title tooltip hook');
+    t.assert(sb.canvas._innerHTML.includes('title="Total kilometers logged across all trips."'),
+      'locale=en: dist chip title resolved from data-i18n-title');
+    t.assert(sb.canvas._innerHTML.includes('data-i18n-title="dashboard.tooltip.activeTrip"'),
+      'locale=en: active-trip chip carries data-i18n-title tooltip hook');
+    t.assert(sb.canvas._innerHTML.includes('data-i18n-title="dashboard.tooltip.homeBase"'),
+      'locale=en: home chip carries data-i18n-title tooltip hook');
+    t.assert(sb.canvas._innerHTML.includes('data-i18n-title="dashboard.tooltip.statDay"'),
+      'locale=en: day stat chip carries data-i18n-title tooltip hook');
     t.assert(sb.canvas._innerHTML.includes('PLAN NEW TRIP'),
       'locale=en: action.plan rendered');
     t.assert(true, 'trips-count removed from dashboard hero (hero-details-row deleted)');
@@ -757,7 +767,7 @@ async function runTests() {
     const sb = buildSandbox({ dateHour: 8, locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'es' });
-    t.assert(sb.canvas._innerHTML.includes('Rastreador activo'),
+    t.assert(sb.canvas._innerHTML.includes('Km registrados'),
       'locale=es: chip.tracker renders Spanish');
     t.assert(sb.canvas._innerHTML.includes('PLANEAR NUEVO VIAJE'),
       'locale=es: action.plan renders Spanish');
@@ -2252,11 +2262,31 @@ function minimalI18nDict() {
     'dashboard.hero.greeting.afternoon': { en: 'GOOD AFTERNOON, SCOUT', es: 'BUENAS TARDES, SCOUT' },
     'dashboard.hero.greeting.evening':   { en: 'GOOD EVENING, SCOUT',   es: 'BUENAS NOCHES, SCOUT' },
     'dashboard.hero.subquote.standard':  { en: 'plan your next summit', es: 'planea tu próxima cima' },
-    'dashboard.hero.chip.tracker':       { en: 'Tracker online',        es: 'Rastreador activo' },
+    'dashboard.hero.chip.tracker':       { en: 'Km logged',        es: 'Km registrados' },
     'dashboard.hero.chip.trips':         { en: 'trips',                 es: 'viajes' },
     'dashboard.hero.chip.totalDist':     { en: 'km total',              es: 'km total' },
     'dashboard.hero.chip.level':         { en: 'Scout',                 es: 'Explorador' },
     'dashboard.hero.chip.home':          { en: 'Home base set',         es: 'Base definida' },
+    // Phase 138 PR-N: hero chip tooltips.
+    'dashboard.tooltip.totalKm':        { en: 'Total kilometers logged across all trips.', es: 'Kilómetros totales registrados en todos los viajes.' },
+    'dashboard.tooltip.activeTrip':     { en: 'Currently active trip.', es: 'Viaje activo actualmente.' },
+    'dashboard.tooltip.tripDuration':   { en: 'Duration of current trip.', es: 'Duración del viaje actual.' },
+    'dashboard.tooltip.gearStatus':     { en: 'Gear status for current trip.', es: 'Estado del equipo para el viaje actual.' },
+    'dashboard.tooltip.homeBase':       { en: 'Your saved home location.', es: 'Tu ubicación de casa guardada.' },
+    'dashboard.tooltip.lastTrip':       { en: 'Your most recent trip.', es: 'Tu viaje más reciente.' },
+    'dashboard.tooltip.completedTrips': { en: 'Total completed trips.', es: 'Total de viajes completados.' },
+    'dashboard.tooltip.newUser':        { en: 'Get started with your first trip.', es: 'Comienza con tu primer viaje.' },
+    'dashboard.tooltip.tripLocation':   { en: 'Trip destination.', es: 'Destino del viaje.' },
+    'dashboard.tooltip.tripActivity':   { en: 'Planned activity type.', es: 'Tipo de actividad planificada.' },
+    'dashboard.tooltip.tripCrew':       { en: 'Number of people on the trip.', es: 'Número de personas en el viaje.' },
+    'dashboard.tooltip.tripStart':      { en: 'Trip start date.', es: 'Fecha de inicio del viaje.' },
+    'dashboard.tooltip.tripDurationChip': { en: 'Trip duration.', es: 'Duración del viaje.' },
+    'dashboard.tooltip.statDay':        { en: 'Current day of the trip.', es: 'Día actual del viaje.' },
+    'dashboard.tooltip.statIntensity':  { en: 'Trip intensity level.', es: 'Nivel de intensidad del viaje.' },
+    'dashboard.tooltip.statDistance':   { en: 'Distance covered so far.', es: 'Distancia recorrida hasta ahora.' },
+    'dashboard.tooltip.statElevation':  { en: 'Elevation gain so far.', es: 'Ganancia de elevación hasta ahora.' },
+    'dashboard.tooltip.statBpw':        { en: 'Base pack weight.', es: 'Peso base de la mochila.' },
+    'dashboard.tooltip.statSos':        { en: 'Safety and emergency status.', es: 'Estado de seguridad y emergencias.' },
     'dashboard.hero.action.resume':      { en: 'Resume Draft',          es: 'Reanudar borrador' },
     'dashboard.hero.action.import':      { en: 'Import CSV',            es: 'Importar CSV' },
     'dashboard.hero.action.plan':        { en: 'PLAN NEW TRIP',         es: 'PLANEAR NUEVO VIAJE' },
