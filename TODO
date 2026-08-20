@@ -21,3 +21,10 @@ Gear closet full version
 - dashboard class="canvas-filters-bar" needs some top ad bottom padding
 
 active trip sidebar button .  after tapping on gear or journal, do not keep the button highlighted. only opens (only applicable to those elements or preferneces )
+br-cond-box hot can you make it look like class="wt-glance-capsule hottest"?  can you copy this and put it here ? br-cond-grid" remove teh old max and min
+
+class="br-card br-card--conditions br-clickable" incldue the recommended depart and recommended return (or camp if overnight)
+
+<button type="button" class="wt-curve-toggle-btn" id="wt-curve-toggle" aria-pressed="false" aria-label="Toggle temperature curve">📈 Temp</button> this ise pushed downwards see agents.md how to fix i
+
+active trip, canvas teh elements in everything else by default should be all collapsed (the widgets)

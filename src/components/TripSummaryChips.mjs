@@ -125,10 +125,27 @@
     return days + 'd';
   }
 
+  // Trip-type label + icon for the duration chip (mirrors the Trip
+  // Designer's tdDurationLabel / type icons so every surface reads the same
+  // vocabulary). When present, the duration chip renders the combined
+  // '⛺ Weekend Trip · 2d' green type chip instead of the plain '⏱ 2d' pill.
+  function formatDurationType(days) {
+    if (typeof days !== 'number' || days <= 0) return null;
+    if (days < 1) return { icon: '⚡', label: 'Quick Trip' };
+    if (days <= 1) return { icon: '🥾', label: 'Day Trip' };
+    if (days <= 2) return { icon: '⛺', label: 'Weekend Trip' };
+    if (days <= 4) return { icon: '🏔️', label: 'Multi-Day Trek' };
+    return { icon: '🧭', label: 'Extended Trek' };
+  }
+
   /** Build the ordered chip list for the present values.
    *  values: { location, activity, customActivityName, crew, startDate,
-   *            durationDays, activityIcon? }
-   *  Returns [{ key, icon, label }] in canonical order, present values only. */
+   *            durationDays, activityIcon?, durationType? }
+   *  When values.durationType is truthy the duration chip becomes the
+   *  combined trip-type + duration chip ('⛺ Weekend Trip · 2d', green) —
+   *  the same treatment the Trip Designer's When pill uses.
+   *  Returns [{ key, icon, label, typeClass? }] in canonical order, present
+   *  values only. */
   function buildChipList(values) {
     values = values || {};
     var out = [];
@@ -149,7 +166,17 @@
         if (start) item = { key: key, icon: '📅', label: start };
       } else if (key === 'duration') {
         var dur = formatDuration(values.durationDays);
-        if (dur) item = { key: key, icon: '⏱', label: dur };
+        if (dur && values.durationType) {
+          var type = formatDurationType(values.durationDays);
+          item = {
+            key: key,
+            icon: type ? type.icon : '⏱',
+            label: type ? type.label + ' · ' + dur : dur,
+            typeClass: true
+          };
+        } else if (dur) {
+          item = { key: key, icon: '⏱', label: dur };
+        }
       }
       if (item) out.push(item);
     }
@@ -193,6 +220,14 @@
         if (ico && ico.textContent !== undefined) ico.textContent = item.icon;
         var txt = chip.querySelector('.trip-chip-txt');
         if (txt && txt.textContent !== undefined) txt.textContent = item.label;
+        // Combined trip-type + duration chip (green): the duration chip
+        // carries the td-rng-type treatment, mirroring the designer's When
+        // pill. Removed when the type is absent so a re-sync back to a
+        // plain duration pill never leaves a stale class behind.
+        if (chip.classList) {
+          if (item.typeClass) chip.classList.add('td-rng-chip', 'td-rng-type');
+          else chip.classList.remove('td-rng-chip', 'td-rng-type');
+        }
         chip.hidden = false;
         visible++;
       } else {
@@ -214,6 +249,7 @@
     formatCrew: formatCrew,
     formatStart: formatStart,
     formatDuration: formatDuration,
+    formatDurationType: formatDurationType,
     formatStartBadge: formatStartBadge
   };
 })();

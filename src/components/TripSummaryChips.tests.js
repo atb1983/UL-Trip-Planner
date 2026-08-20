@@ -78,6 +78,12 @@ function makeChipNode(key) {
     hidden: true,
     _ico: '',
     _txt: '',
+    _classes: {},
+    classList: {
+      add: function () { for (let i = 0; i < arguments.length; i++) node._classes[arguments[i]] = true; },
+      remove: function () { for (let i = 0; i < arguments.length; i++) delete node._classes[arguments[i]]; },
+      contains: function (c) { return !!node._classes[c]; },
+    },
     querySelector: function (sel) {
       if (sel === '.trip-chip-ico') {
         return { set textContent(v) { node._ico = v; }, get textContent() { return node._ico; } };
@@ -153,6 +159,14 @@ tester.group('Group 3 — shared display formatters', function () {
   tester.assertEq(TSC.formatDuration(0.5), '12h', 'sub-day → Nh');
   tester.assertEq(TSC.formatDuration(0), '', 'zero duration → empty');
   tester.assertEq(TSC.formatDuration(undefined), '', 'missing duration → empty');
+  // Duration type labels mirror the Trip Designer vocabulary.
+  tester.assertEq(TSC.formatDurationType(0.5).label, 'Quick Trip', 'sub-day → Quick Trip');
+  tester.assertEq(TSC.formatDurationType(1).label, 'Day Trip', '1 day → Day Trip');
+  tester.assertEq(TSC.formatDurationType(2).label, 'Weekend Trip', '2 days → Weekend Trip');
+  tester.assertEq(TSC.formatDurationType(3).label, 'Multi-Day Trek', '3 days → Multi-Day Trek');
+  tester.assertEq(TSC.formatDurationType(6).label, 'Extended Trek', '6 days → Extended Trek');
+  tester.assertEq(TSC.formatDurationType(0), null, 'zero days → no type');
+  tester.assertEq(TSC.formatDurationType(undefined), null, 'missing days → no type');
   tester.assertEq(TSC.formatCrew('solo'), 'solo', 'single person → solo');
   tester.assertEq(TSC.formatCrew('solo,friend'), '2 people', 'two people → count');
   tester.assertEq(TSC.formatCrew(''), '', 'no crew → empty');
@@ -211,6 +225,41 @@ tester.group('Group 4 — syncChips hydrates chips in place + hides empty ones',
   const c3 = makeContainer();
   TSC.syncChips(c3.container, {});
   tester.assertEq(c3.container.style.display, 'none', 'row hidden when every chip is empty');
+});
+
+// ─── Group 4-B: combined trip-type duration chip ────────────────────────────
+// User request: the AT hero duration chip carries the trip type with the
+// designer's td-rng-type green treatment — '⛺ Weekend Trip · 2d' instead of
+// the plain '⏱ 2d' pill. Opt-in via values.durationType.
+
+tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)', function () {
+  const { container, chips } = makeContainer();
+  TSC.syncChips(container, {
+    location: 'Sierra',
+    activity: 'hike',
+    startDate: '2026-08-14T06:00',
+    durationDays: 2,
+    durationType: true,
+  });
+  tester.assertEq(chips['duration']._txt, 'Weekend Trip · 2d', 'duration chip combines type + length (got "' + chips['duration']._txt + '")');
+  tester.assertEq(chips['duration']._ico, '⛺', 'duration chip icon is the type icon (got "' + chips['duration']._ico + '")');
+  tester.assert(chips['duration'].classList.contains('td-rng-chip') && chips['duration'].classList.contains('td-rng-type'),
+    'duration chip carries the td-rng-chip td-rng-type classes');
+  // Sub-day trips keep the same combined treatment.
+  const c2 = makeContainer();
+  TSC.syncChips(c2.container, { durationDays: 0.5, durationType: true });
+  tester.assertEq(c2.chips['duration']._txt, 'Quick Trip · 12h', 'sub-day combined chip (got "' + c2.chips['duration']._txt + '")');
+  tester.assertEq(c2.chips['duration']._ico, '⚡', 'sub-day type icon');
+  // Without durationType the chip stays the plain duration pill.
+  const c3 = makeContainer();
+  TSC.syncChips(c3.container, { durationDays: 2 });
+  tester.assertEq(c3.chips['duration']._txt, '2d', 'no durationType → plain duration label');
+  tester.assert(!c3.chips['duration'].classList.contains('td-rng-type'),
+    'no durationType → no td-rng-type class');
+  // Re-sync from combined back to plain removes the stale classes.
+  TSC.syncChips(container, { durationDays: 2 });
+  tester.assert(!chips['duration'].classList.contains('td-rng-type'),
+    're-sync to plain duration removes the td-rng-type class');
 });
 
 // ─── Group 5: node reuse (in-place flash targets keep working) ───────────────
