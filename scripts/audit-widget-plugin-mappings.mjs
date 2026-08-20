@@ -52,8 +52,11 @@ const DOC_REF = 'docs/widget-plugin-architecture.md';
  * the gallery gates them by the catalogue pluginId). Adding a slot here
  * requires updating docs/widget-plugin-architecture.md — do not grow this
  * list casually; declaring real ownership in plugin-surfaces.json5 is the fix.
+ * (2026-08: the former slot-elevation allowlist entry was removed when the
+ * Elevation Profile widget became Active-Trip-only — it no longer has a
+ * dashboard catalogue entry, so no dashboard surface ambiguity remains.)
  */
-const KNOWN_UNSURFACED_SLOTS = new Set(['slot-elevation']);
+const KNOWN_UNSURFACED_SLOTS = new Set();
 
 /**
  * Parse fixtures/plugin-surfaces.json5 (JSON5: comments + trailing commas).

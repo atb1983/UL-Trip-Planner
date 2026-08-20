@@ -1807,9 +1807,10 @@ function globalMountFooter(container) {
   };
   // Live footer clock (user request): the active-trip hero's now-clock moved
   // to the shared footer so the chrome strip always shows the current date +
-  // time while the workspace is deployed (trip active). The pill only renders
-  // for the 'deployed' mode; the interval no-ops when the pill is absent so a
-  // torn-down/re-rendered footer never leaks a tick.
+  // time in EVERY mode (dashboard, deployed, designing) — not just when the
+  // workspace is deployed (user request: the pill must always work). The
+  // interval no-ops when the pill is absent so a torn-down/re-rendered
+  // footer never leaks a tick.
   const _footerClockParts = function (d) {
     try {
       if (!d || isNaN(d.getTime())) return null;
@@ -1826,7 +1827,7 @@ function globalMountFooter(container) {
   const _refreshFooterClock = function () {
     try {
       const pill = container ? container.querySelector('#footer-datetime') : null;
-      if (!pill || pill.hasAttribute && pill.hasAttribute('hidden')) return;
+      if (!pill) return;
       const parts = _footerClockParts(new Date());
       if (!parts) return;
       const dayEl = pill.querySelector('.footer-datetime-day');
@@ -1945,7 +1946,7 @@ function globalMountFooter(container) {
              hero's now-clock moved here so the chrome strip always shows the
              clock while the workspace is in the deployed/trip-active mode.
              Ticks every second via the footer clock interval. -->
-        <span id="footer-datetime" class="footer-datetime" role="status" aria-live="polite" aria-atomic="true" ${mode === 'deployed' ? '' : 'hidden=""'}>
+        <span id="footer-datetime" class="footer-datetime" role="status" aria-live="polite" aria-atomic="true">
           <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
           <span class="footer-datetime-day">—</span>
           <span class="footer-datetime-sep" aria-hidden="true">·</span>

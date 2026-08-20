@@ -345,15 +345,20 @@ function _injectActiveTripStyles() {
   _cssInjected = true;
 
   var css =
-    '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(7, 10, 19, 0.95); height:100%; }' +
-    '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(15, 23, 42, 0.6); backdrop-filter:blur(12px); }' +
+    // Reskinned surfaces (user request: the side panel was too dark and
+    // didn't match the .at-side-briefing chrome). Every dark near-black
+    // fill moves to the lighter slate family the briefing panel uses
+    // (rgba(26-30, 36-41, 58-59)) so the panel reads as slate glass with a
+    // faint chroma wash, never a black slab.
+    '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(26, 36, 58, 0.9); height:100%; }' +
+    '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(30, 41, 59, 0.65); backdrop-filter:blur(12px); }' +
     '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:14px; font-weight:800; color:#fff; display:flex; align-items:center; gap:8px; }' +
     '.atf-badge { display:inline-flex; align-items:center; gap:6px; color:var(--success, #10b981); border:1px solid rgba(16, 185, 129, 0.35); background:rgba(16, 185, 129, 0.12); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; }' +
     '.atf-badge .dot { width:6px; height:6px; border-radius:50%; background:var(--success, #10b981); box-shadow:0 0 8px var(--success, #10b981); animation:atfPulse 1.8s infinite ease-in-out; }' +
     '@keyframes atfPulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.85); } }' +
     
     // Tabs Bar
-    '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(2, 6, 23, 0.6); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
+    '.atf-tabs-bar { display:flex; padding:8px 12px; background:rgba(30, 41, 59, 0.55); border-bottom:1px solid rgba(255, 255, 255, 0.08); gap:4px; overflow-x:auto; }' +
     '.atf-tab { flex:1; padding:7px 6px; border-radius:8px; font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); background:transparent; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap; transition:all 0.15s ease; }' +
     '.atf-tab:hover { background:rgba(255, 255, 255, 0.05); color:#fff; }' +
     '.atf-tab.active { background:rgba(16, 185, 129, 0.15); color:#6ee7b7; border-color:rgba(16, 185, 129, 0.35); box-shadow:0 2px 8px rgba(16, 185, 129, 0.15); }' +
@@ -365,7 +370,7 @@ function _injectActiveTripStyles() {
     '@keyframes atfFade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }' +
     
     // Cards (.br-card styling)
-    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)), rgba(15, 23, 42, 0.66); border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; padding:12px 14px; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter:blur(12px); }' +
+    '.atf-card { position:relative; overflow:hidden; background:linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)), rgba(30, 41, 59, 0.6); border:1px solid rgba(255, 255, 255, 0.12); border-radius:14px; padding:12px 14px; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter:blur(12px); }' +
     '.atf-card::before { content:""; position:absolute; top:0; left:14px; right:14px; height:2px; border-radius:0 0 4px 4px; background:linear-gradient(90deg, var(--atf-acc, #10b981) 0%, transparent 100%); opacity:0.8; }' +
     '.atf-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }' +
     '.atf-card-title { display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; color:var(--text-secondary, #94a3b8); text-transform:uppercase; letter-spacing:0.8px; }' +
@@ -375,21 +380,21 @@ function _injectActiveTripStyles() {
 
     // Go/No-Go Pillars
     '.atf-gonogo-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
-    '.atf-pillar { background:rgba(0, 0, 0, 0.35); border:1px solid rgba(255, 255, 255, 0.05); border-radius:8px; padding:8px 4px; text-align:center; cursor:pointer; transition:all 0.15s ease; }' +
+    '.atf-pillar { background:rgba(15, 23, 42, 0.4); border:1px solid rgba(255, 255, 255, 0.05); border-radius:8px; padding:8px 4px; text-align:center; cursor:pointer; transition:all 0.15s ease; }' +
     '.atf-pillar:hover { border-color:rgba(16, 185, 129, 0.4); background:rgba(16, 185, 129, 0.08); transform:translateY(-1px); }' +
     '.atf-p-icon { font-size:14px; }' +
     '.atf-p-title { font-size:9px; font-weight:700; color:var(--text-secondary, #94a3b8); margin:2px 0 1px; }' +
     '.atf-p-val { font-size:10px; font-weight:800; color:#6ee7b7; font-family:var(--font-mono, monospace); }' +
-    '.atf-info-box { background:rgba(15, 23, 42, 0.9); border:1px solid rgba(6, 182, 212, 0.35); border-radius:8px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
+    '.atf-info-box { background:rgba(30, 41, 59, 0.9); border:1px solid rgba(6, 182, 212, 0.35); border-radius:8px; padding:10px 12px; font-size:11px; color:#cbd5e1; line-height:1.5; display:none; margin-top:8px; }' +
 
     // Solar Horizon Hero & Timeline
-    '.atf-solar-hero { background:linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(2, 6, 23, 0.85) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(0, 0, 0, 0.4); }' +
+    '.atf-solar-hero { background:linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(24, 33, 54, 0.82) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(0, 0, 0, 0.4); }' +
     '.atf-solar-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7); }' +
-    '.atf-solar-bar { position:relative; height:28px; background:rgba(0, 0, 0, 0.5); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
-    '.atf-band-dawn { width:12%; background:linear-gradient(90deg, rgba(15, 23, 42, 0.9), rgba(245, 158, 11, 0.3)); border-right:1px dashed rgba(255, 255, 255, 0.2); }' +
+    '.atf-solar-bar { position:relative; height:28px; background:rgba(15, 23, 42, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
+    '.atf-band-dawn { width:12%; background:linear-gradient(90deg, rgba(24, 33, 54, 0.9), rgba(245, 158, 11, 0.3)); border-right:1px dashed rgba(255, 255, 255, 0.2); }' +
     '.atf-band-depart { width:16%; background:linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.2)); border-right:1px solid #10b981; box-shadow:0 0 14px rgba(16, 185, 129, 0.25) inset; }' +
     '.atf-band-day { flex:1; background:linear-gradient(90deg, rgba(6, 182, 212, 0.2), rgba(245, 158, 11, 0.2) 60%, rgba(168, 85, 247, 0.25)); border-right:1px solid #f59e0b; }' +
-    '.atf-band-dusk { width:14%; background:linear-gradient(90deg, rgba(168, 85, 247, 0.3), rgba(15, 23, 42, 0.9)); }' +
+    '.atf-band-dusk { width:14%; background:linear-gradient(90deg, rgba(168, 85, 247, 0.3), rgba(24, 33, 54, 0.9)); }' +
     '.atf-solar-markers { display:flex; justify-content:space-between; font-size:9px; font-family:var(--font-mono, monospace); color:var(--text-secondary, #94a3b8); font-weight:700; padding:0 2px; }' +
     
     // Split Action Cards
@@ -405,29 +410,29 @@ function _injectActiveTripStyles() {
     '.atf-adv-pill strong { color:#f8fafc; }' +
 
     // Route & Waypoints
-    '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#0b1329; margin-bottom:8px; }' +
+    '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#16203a; margin-bottom:8px; }' +
     '.atf-map-svg { width:100%; height:100%; }' +
-    '.atf-map-badge { position:absolute; top:8px; right:8px; background:rgba(0, 0, 0, 0.65); border:1px solid rgba(255, 255, 255, 0.15); border-radius:6px; padding:2px 7px; font-size:9.5px; font-family:var(--font-mono, monospace); color:#6ee7b7; backdrop-filter:blur(8px); }' +
-    '.atf-wp-row { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; background:rgba(0, 0, 0, 0.25); border:1px solid rgba(255, 255, 255, 0.04); border-radius:8px; font-size:11px; margin-bottom:5px; }' +
+    '.atf-map-badge { position:absolute; top:8px; right:8px; background:rgba(15, 23, 42, 0.72); border:1px solid rgba(255, 255, 255, 0.15); border-radius:6px; padding:2px 7px; font-size:9.5px; font-family:var(--font-mono, monospace); color:#6ee7b7; backdrop-filter:blur(8px); }' +
+    '.atf-wp-row { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; background:rgba(255, 255, 255, 0.04); border:1px solid rgba(255, 255, 255, 0.04); border-radius:8px; font-size:11px; margin-bottom:5px; }' +
     '.atf-wp-left { display:flex; align-items:center; gap:8px; }' +
     '.atf-wp-elev { font-family:var(--font-mono, monospace); font-size:10.5px; color:#06b6d4; font-weight:700; }' +
 
     // Gear Checklist
     '.atf-gear-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
-    '.atf-gear-box { background:rgba(0, 0, 0, 0.35); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; padding:8px 4px; text-align:center; }' +
+    '.atf-gear-box { background:rgba(15, 23, 42, 0.4); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; padding:8px 4px; text-align:center; }' +
     '.atf-gear-box .lbl { font-size:8.5px; color:var(--text-muted, #64748b); font-weight:700; text-transform:uppercase; }' +
     '.atf-gear-box .val { font-size:12.5px; font-weight:800; margin-top:2px; }' +
     '.atf-gear-progress-track { width:100%; height:6px; background:rgba(255, 255, 255, 0.08); border-radius:99px; overflow:hidden; }' +
     '.atf-gear-progress-fill { height:100%; background:linear-gradient(90deg, #06b6d4, #10b981); border-radius:99px; transition:width 0.25s ease; }' +
-    '.atf-gear-group { background:rgba(15, 23, 42, 0.6); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; overflow:hidden; }' +
-    '.atf-gear-group-hd { padding:8px 12px; background:rgba(2, 6, 23, 0.45); display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; }' +
+    '.atf-gear-group { background:rgba(30, 41, 59, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; overflow:hidden; }' +
+    '.atf-gear-group-hd { padding:8px 12px; background:rgba(30, 41, 59, 0.5); display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; }' +
     '.atf-gear-item { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-top:1px solid rgba(255, 255, 255, 0.04); font-size:11px; cursor:pointer; }' +
-    '.atf-gear-chk { width:16px; height:16px; border:1.5px solid rgba(255, 255, 255, 0.2); border-radius:4px; background:rgba(0, 0, 0, 0.4); display:grid; place-content:center; transition:all 0.15s ease; }' +
+    '.atf-gear-chk { width:16px; height:16px; border:1.5px solid rgba(255, 255, 255, 0.2); border-radius:4px; background:rgba(255, 255, 255, 0.08); display:grid; place-content:center; transition:all 0.15s ease; }' +
     '.atf-gear-chk.checked { background:#10b981; border-color:#10b981; }' +
     '.atf-gear-chk.checked::before { content:"✓"; color:#fff; font-size:10.5px; font-weight:800; }' +
 
     // Launch CTA Footer
-    '.atf-footer { padding:14px 18px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
+    '.atf-footer { padding:14px 18px; background:rgba(30, 41, 59, 0.92); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
     // User request: #atf-launch-btn matches #at-deploy-btn chrome.
     // Pre-deploy = amber gradient (same as .btn-step-action.amber).
     // Active state (LOG MY TRIP / FINISH) = emerald.
@@ -737,13 +742,13 @@ function mountActiveTripFull(slotEl, props) {
           '</div>' +
         '</div>' +
         '<div class="atf-footer">' +
-          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+          '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
             (state === 'active' ? (journalOn ? '📓 LOG MY TRIP' : '🏁 FINISH TRIP') : (launchReview ? '⚠️ START TRIP' : '🚀 START TRIP')) +
           '</button>' +
         '</div>' +
       '</div>';
     slotEl.innerHTML = compactHtml;
-    var compactLaunch = slotEl.querySelector('#atf-launch-btn');
+    var compactLaunch = slotEl.querySelector('.atf-launch-btn');
     if (compactLaunch) {
       compactLaunch.addEventListener('click', function () {
         if (state === 'active') {
@@ -958,7 +963,7 @@ function mountActiveTripFull(slotEl, props) {
         '<div style="display:flex; gap:8px;">' +
           '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
         '</div>' +
-        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '" id="atf-launch-btn"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
+        '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
           '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
           '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
@@ -1118,7 +1123,7 @@ function mountActiveTripFull(slotEl, props) {
   // deploy the trip; ACTIVE taps LOG MY TRIP → open the Journal panel (or
   // FINISH TRIP → summary when the journal plugin is off — user request:
   // don't show LOG MY TRIP without a journal); complete stays hidden.
-  var launchBtn = slotEl.querySelector('#atf-launch-btn');
+  var launchBtn = slotEl.querySelector('.atf-launch-btn');
   if (launchBtn) {
     launchBtn.addEventListener('click', function () {
       if (state === 'active') {

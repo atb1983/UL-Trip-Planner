@@ -179,7 +179,187 @@ function migrateJournalState(raw) {
 }
 
 /**
- * Reads journal state from storage with safe fallback and migration.
+ * True when the stored journal carries no trip identity AND no user data —
+ * the only state hydration may seed from the trip draft. A user who has
+ * written anything (or set a name/title) keeps their journal untouched.
+ * @param {object} state
+ * @returns {boolean}
+ */
+function _isJournalPristine(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (state.tripName || state.tripDesc || state.tripPhotoUrl) return false;
+  var days = state.days || {};
+  var keys = Object.keys(days);
+  if (keys.length > 1) return false;
+  var day = days[keys[0]];
+  if (!day || typeof day !== 'object') return true;
+  if (day.title || day.rating || day.mood || day.sleep || day.energy ||
+      day.crewMorale || day.crewNotes || day.distance || day.elevation ||
+      day.movingTime || day.avgPace || day.terrain || day.waterConsumed ||
+      day.electrolytes || day.springsFound || day.hydrationNotes ||
+      day.plannedWeight || day.actualWeight || day.gearDelta || day.gearNotes ||
+      day.predictedCondition || day.predictedMinTemp || day.predictedMaxTemp ||
+      day.actualCondition || day.actualMinTemp || day.actualMaxTemp ||
+      day.weatherNotes || day.notes ||
+      (Array.isArray(day.tags) && day.tags.length) ||
+      (Array.isArray(day.links) && day.links.length) ||
+      (Array.isArray(day.moments) && day.moments.length)) return false;
+  return true;
+}
+
+/**
+ * Read the canonical trip draft (td_shell_designer_draft — the same key
+ * ActiveTripView/designer write). Returns null when absent/malformed.
+ * @returns {object|null}
+ */
+function _readTripDraftForJournal() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem('td_shell_designer_draft');
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (_) { return null; }
+}
+
+/**
+ * Fetch the trip's forecast ONCE from the shared weather service
+ * (window.__tdWeatherService, the same seam ActiveTripView uses). Returns
+ * the raw daily array (today-anchored) or null when unavailable so
+ * hydration degrades gracefully ("if available"). Fetched a single time
+ * per hydration — mapping N day entries must never fire N provider calls.
+ * @param {object} draft
+ * @returns {Array|null}
+ */
+function _journalDailyForecast(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.__tdWeatherService ||
+        typeof window.__tdWeatherService.getWeatherData !== 'function') return null;
+    var origin = draft.origin || draft.originName || '';
+    if (!origin) return null;
+    var fcSource = draft.forecastSource || 'live';
+    var wd = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+    if (!wd || !Array.isArray(wd.daily) || wd.daily.length === 0) return null;
+    return wd.daily;
+  } catch (_) { return null; }
+}
+
+/** Map one weather-service daily entry onto the journal's predicted fields. */
+function _journalForecastFromDaily(day) {
+  if (!day || typeof day !== 'object') return null;
+  var peak = day.peak || {};
+  var cold = day.cold || {};
+  var hi = (typeof day.actualHigh === 'number') ? day.actualHigh : peak.temp;
+  var lo = (typeof day.actualLow === 'number') ? day.actualLow : cold.temp;
+  var condition = peak.condition || (day.start && day.start.condition) || '';
+  return {
+    condition: String(condition),
+    minTemp: (typeof lo === 'number' && isFinite(lo)) ? String(Math.round(lo)) : '',
+    maxTemp: (typeof hi === 'number' && isFinite(hi)) ? String(Math.round(hi)) : ''
+  };
+}
+
+/**
+ * Seeds a pristine journal from the current trip draft (user request):
+ * trip name/description/cover, a day entry per planned duration day (D0..Dn)
+ * with day + date titles, planned base pack weight, the hydration plan, and
+ * the per-day predicted forecast — every field "if available". Never touches
+ * a journal the user has already started writing in.
+ * @param {object} state
+ * @returns {object}
+ */
+function hydrateJournalFromTrip(state) {
+  if (!state || typeof state !== 'object') return state;
+  if (!_isJournalPristine(state)) return state;
+  var draft = _readTripDraftForJournal();
+  if (!draft) return state;
+  try {
+    // Trip identity.
+    if (!state.tripName) {
+      state.tripName = draft.tripName || draft.routeName || draft.destinationName ||
+        draft.destination || draft.originName || draft.origin || '';
+    }
+    if (!state.tripDesc) {
+      var parts = [];
+      if (draft.activity) {
+        var act = String(draft.activity);
+        parts.push(act.charAt(0).toUpperCase() + act.slice(1));
+      }
+      var origin = draft.originName || draft.origin;
+      var dest = draft.destinationName || draft.destination;
+      if (origin) parts.push(origin);
+      if (dest && dest !== origin) parts.push(dest);
+      state.tripDesc = parts.join(' · ');
+    }
+    if (!state.tripPhotoUrl) {
+      var photo = draft.coverPhotoUrl || draft.tripPhotoUrl || draft.photoUrl;
+      if (photo && (photo.indexOf('http://') === 0 || photo.indexOf('https://') === 0 ||
+          photo.indexOf('data:image/') === 0)) {
+        state.tripPhotoUrl = photo;
+      }
+    }
+
+    // Duration → one day entry per planned day (capped at 14 for sanity).
+    var days = state.days || {};
+    var count = 1;
+    if (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
+      count = Math.max(1, Math.min(14, Math.round(draft.durationDays)));
+    }
+    var startMs = Date.parse(draft.startDate || '');
+    var hasStart = !isNaN(startMs);
+    // Fetch the forecast exactly ONCE and index into it per day — calling
+    // the weather service per day would multiply provider work/log lines.
+    var daily = _journalDailyForecast(draft);
+    for (var d = 0; d < count; d++) {
+      var key = 'D' + d;
+      var day = days[key] || createEmptyDay(key);
+      if (!day.title) {
+        var label = 'Day ' + (d + 1);
+        if (hasStart) {
+          var dd = new Date(startMs + d * 86400000);
+          label += ' · ' + (dd.getMonth() + 1) + '/' + dd.getDate();
+        }
+        day.title = label;
+      }
+      // Planned base pack weight (kg — same unit as the journal's slider).
+      if (!day.plannedWeight && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
+        day.plannedWeight = String(draft.packWeight);
+      }
+      // Hydration plan pieces that map 1:1 onto journal fields.
+      if (!day.electrolytes && draft.electrolytes) {
+        day.electrolytes = String(draft.electrolytes);
+      }
+      var fc = (daily && Array.isArray(daily)) ? _journalForecastFromDaily(daily[d] || daily[0]) : null;
+      if (fc) {
+        if (!day.predictedCondition && fc.condition) day.predictedCondition = fc.condition;
+        if (!day.predictedMinTemp && fc.minTemp) day.predictedMinTemp = fc.minTemp;
+        if (!day.predictedMaxTemp && fc.maxTemp) day.predictedMaxTemp = fc.maxTemp;
+      }
+      days[key] = day;
+    }
+    state.days = days;
+
+    // Hydration plan summary on day 1 (visible in the Hydration section).
+    if (draft.hydrationTarget || draft.waterSources || draft.electrolytes) {
+      var planParts = [];
+      if (typeof draft.hydrationTarget === 'number') planParts.push(draft.hydrationTarget + ' L/day target');
+      if (draft.electrolytes) planParts.push('electrolytes: ' + draft.electrolytes);
+      if (draft.waterSources) planParts.push('sources: ' + draft.waterSources);
+      if (planParts.length) {
+        var firstDay = state.days['D0'];
+        if (firstDay && !firstDay.hydrationNotes) {
+          firstDay.hydrationNotes = 'Plan · ' + planParts.join(' · ');
+        }
+      }
+    }
+    return state;
+  } catch (_) { return state; }
+}
+
+/**
+ * Reads journal state from storage with safe fallback and migration. A
+ * pristine journal is auto-seeded from the trip draft (hydrateJournalFromTrip)
+ * so the field log opens pre-filled with the trip's available information.
  * @returns {object}
  */
 function readJournalState() {
@@ -191,7 +371,7 @@ function readJournalState() {
     }
   } catch (_) {}
 
-  return migrateJournalState(raw);
+  return hydrateJournalFromTrip(migrateJournalState(raw));
 }
 
 /**
@@ -405,6 +585,7 @@ if (typeof window !== 'undefined') {
     generateId: generateId,
     createEmptyDay: createEmptyDay,
     migrateJournalState: migrateJournalState,
+    hydrateJournalFromTrip: hydrateJournalFromTrip,
     readJournalState: readJournalState,
     saveJournalState: saveJournalState,
     calculateGearDelta: calculateGearDelta,
@@ -419,6 +600,7 @@ export {
   generateId,
   createEmptyDay,
   migrateJournalState,
+  hydrateJournalFromTrip,
   readJournalState,
   saveJournalState,
   calculateGearDelta,

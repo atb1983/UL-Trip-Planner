@@ -243,6 +243,21 @@
     object-fit: cover;
   }
 
+  /* Auto-Fill photo miss (user request): when the image adapter can't find
+     a direct photo, the avatar button flashes an amber warning ring so the
+     user knows the photo didn't auto-fill and can paste a URL manually. */
+  .edit-modal-card .image-avatar-trigger.avatar-photo-warn {
+    border-color: var(--warning, #f59e0b);
+    border-style: solid;
+    background: rgba(245, 158, 11, 0.12);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    animation: avatar-photo-warn-pulse 1.1s ease-in-out 3;
+  }
+  @keyframes avatar-photo-warn-pulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(245, 158, 11, 0.2); }
+    50% { box-shadow: 0 0 16px rgba(245, 158, 11, 0.55); }
+  }
+
   .edit-modal-card .std-input {
     background: rgba(0, 0, 0, 0.4);
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
@@ -1801,8 +1816,14 @@
    * @returns {Promise<string>} direct https image URL, or ''.
    */
   const globalLookupGearPhoto = function (query) {
-    const q = String(query || '').trim();
+    let q = String(query || '').trim();
     if (!q) return Promise.resolve('');
+    // Normalize the term (user request): the dialog passes gear-detection's
+    // `query`, which is ALREADY URL-encoded. Encoding it again made the
+    // server search Openverse for the literal '%20' text and return a
+    // generic first match instead of the real product image. Decoding first
+    // (harmless for raw terms) guarantees exactly ONE encoding on the wire.
+    try { q = decodeURIComponent(q); } catch (_) { /* raw term — keep as-is */ }
     // Sanctioned same-origin transport (js/api.service.mjs); plain fetch is
     // the pre-boot fallback. AGENTS.md §3.4 — external calls stay server-side.
     const requestImage = (window.API && typeof window.API.apiRequest === 'function')
@@ -2001,6 +2022,29 @@
           if (hiddenImg) hiddenImg.value = found;
           globalApplyAvatarPreview(found);
           filled.push('Photo');
+        } else if (!found && imgInput && !String(imgInput.value || '').trim()) {
+          // No direct image match (user request): flag the avatar button so
+          // the user knows the auto photo failed and can paste a direct
+          // image URL themselves. The class clears after a few seconds; the
+          // title/aria carry the actionable message meanwhile.
+          const avatarBtn = topDoc.getElementById('avatar-btn');
+          if (avatarBtn) {
+            if (avatarBtn.classList && typeof avatarBtn.classList.add === 'function') {
+              avatarBtn.classList.add('avatar-photo-warn');
+            }
+            if (typeof avatarBtn.setAttribute === 'function') {
+              avatarBtn.setAttribute('title', 'No photo found — open the popover and paste a direct image URL');
+              avatarBtn.setAttribute('aria-label', 'Item photo — no match found, paste a direct image URL');
+            }
+            if (typeof setTimeout === 'function') {
+              setTimeout(() => {
+                if (avatarBtn.classList && typeof avatarBtn.classList.remove === 'function') {
+                  avatarBtn.classList.remove('avatar-photo-warn');
+                }
+              }, 6000);
+            }
+          }
+          toast('🖼️ No photo found for "' + name + '" — open the photo popover and paste a direct image URL.', 'warning');
         }
       }
       const urlInput = topDoc.getElementById('popover-prod-url');

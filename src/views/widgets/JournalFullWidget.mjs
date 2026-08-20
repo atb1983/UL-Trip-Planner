@@ -1193,6 +1193,145 @@ function unmountJournalFull(slotEl) {
   if (slotEl) slotEl.innerHTML = '';
 }
 
+// ── Full-screen "Edit Journal" modal (mirrors the Gear Pack edit modal) ──
+// Tapping the Journal tool (hero sc-journal chip / rail tab / summary Edit)
+// opens a viewport modal mounted on <body>: the full interactive journal
+// editor in the main canvas and the Trip Journal Companion to the right —
+// the same split the Gear Pack edit modal gives the checklist + companions.
+// Edits persist LIVE (the editor writes straight to the shared journal
+// state), so closing / Done simply re-mounts the source slot with the
+// original props — the side panel resolves back to the companion. The
+// companion re-mounts on journal:saved so its synthesis reflects edits
+// made in the modal main canvas.
+var _jeModalEl = null;
+var _jeModalEscHandler = null;
+var _jeModalCssInjected = false;
+var _jeModalSavedHandler = null;
+
+function _injectJeModalCss() {
+  if (_jeModalCssInjected || typeof document === 'undefined' || !document.head) return;
+  _jeModalCssInjected = true;
+  var style = document.createElement('style');
+  style.id = 'je-edit-modal-styles';
+  style.textContent =
+    '.je-em{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(10,16,30,0.985),rgba(8,12,24,0.995));color:var(--text-primary,#f8fafc);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:je-em-in 0.18s ease;}@keyframes je-em-in{from{opacity:0}to{opacity:1}} ' +
+    '.je-em-head{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.9);} ' +
+    '.je-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    '.je-em-ico{font-size:20px;filter:drop-shadow(0 0 10px rgba(16,185,129,0.55));} ' +
+    '.je-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.je-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
+    '.je-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
+    '.je-em-close:focus-visible,.je-em-done:focus-visible{outline:2px solid var(--success,#10b981);outline-offset:2px;} ' +
+    '.je-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
+    '.je-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
+    '.je-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
+    '.je-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
+    '.je-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+    '.je-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.je-em-done{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
+    '.je-em-done:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
+    '@media (max-width:900px){.je-em-body{grid-template-columns:1fr;overflow:auto;}.je-em-side{overflow:visible;}.je-em-head-note{display:none;}} ';
+  try { document.head.appendChild(style); } catch (_) {}
+}
+
+function _refreshJeModalCompanion(ov, activeDay) {
+  if (!ov) return;
+  var sideEl = ov.querySelector ? ov.querySelector('[data-je-em-side]') : null;
+  if (sideEl && window.mountJournalFull) {
+    try { sideEl.innerHTML = ''; window.mountJournalFull(sideEl, { activeDay: activeDay }); } catch (_) {}
+  }
+}
+
+function _closeJournalEditModal(slotEl, props, restoreFocus) {
+  if (!_jeModalEl) return;
+  try { document.body.removeChild(_jeModalEl); } catch (_) {}
+  _jeModalEl = null;
+  if (_jeModalEscHandler && typeof document !== 'undefined') {
+    try { document.removeEventListener('keydown', _jeModalEscHandler, true); } catch (_) {}
+  }
+  _jeModalEscHandler = null;
+  if (_jeModalSavedHandler && typeof window !== 'undefined') {
+    try { window.removeEventListener('journal:saved', _jeModalSavedHandler); } catch (_) {}
+  }
+  _jeModalSavedHandler = null;
+  // Edits were already persisted live — re-mounting the source slot with
+  // the original props resolves back to the companion (the pre-modal state).
+  if (slotEl && window.mountJournalFull) {
+    try { window.mountJournalFull(slotEl, props || {}); } catch (_) {}
+  }
+  if (restoreFocus && restoreFocus.focus) { try { restoreFocus.focus(); } catch (_) {} }
+}
+
+function _openJournalEditModal(slotEl, props, opener) {
+  if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+  if (_jeModalEl) return; // already open
+  _injectJeModalCss();
+  var ov = document.createElement('div');
+  ov.className = 'je-em';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', 'Edit Journal');
+  ov.innerHTML =
+    '<div class="je-em-head">' +
+      '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">📓</span> Edit Journal</div>' +
+      '<div class="je-em-head-note">Edits save to your journal instantly.</div>' +
+      '<button type="button" class="je-em-close" data-je-em-close aria-label="Close edit journal">✕</button>' +
+    '</div>' +
+    '<div class="je-em-body">' +
+      '<div class="je-em-main" data-je-em-main></div>' +
+      '<aside class="je-em-side" aria-label="Trip Journal Companion">' +
+        '<div class="je-em-side-card" data-je-em-side></div>' +
+      '</aside>' +
+    '</div>' +
+    '<footer class="je-em-foot">' +
+      '<span class="je-em-hint">Changes save as you edit.</span>' +
+      '<button type="button" class="je-em-done" data-je-em-done><span class="je-em-done-ico" aria-hidden="true">💾</span> Done</button>' +
+    '</footer>';
+  try { document.body.appendChild(ov); } catch (_) { return; }
+  _jeModalEl = ov;
+
+  var activeDay = (props && props.activeDay) || undefined;
+  var mainEl = ov.querySelector ? ov.querySelector('[data-je-em-main]') : null;
+  if (mainEl && window.mountJournalWidget) {
+    try {
+      // The modal's main canvas is ALWAYS the full interactive journal
+      // editor (edit mode) — the side column carries the read-only Trip
+      // Journal Companion, mirroring the Gear Pack edit modal's checklist
+      // + companions split. The passed props stay untouched for the close
+      // re-mount (the pre-modal state), exactly like the Gear Pack modal.
+      window.mountJournalWidget(mainEl, Object.assign({}, props || {}, { mode: 'edit' }));
+    } catch (_) {}
+  }
+  _refreshJeModalCompanion(ov, activeDay);
+
+  // Companion stays in sync: journal:saved is dispatched by both the editor
+  // and the companion after a write, so re-mount the companion to reflect
+  // the latest synthesis (quick-jump pills, stats, highlights).
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    _jeModalSavedHandler = function () {
+      if (_jeModalEl) _refreshJeModalCompanion(ov, activeDay);
+    };
+    try { window.addEventListener('journal:saved', _jeModalSavedHandler); } catch (_) {}
+  }
+
+  var closeBtn = ov.querySelector ? ov.querySelector('[data-je-em-close]') : null;
+  if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+  var restoreFocus = opener || (props && props.opener) || null;
+
+  ov.addEventListener('click', function(e) {
+    if (!e || !e.target) return;
+    if (e.target.closest && e.target.closest('[data-je-em-close]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
+    if (e.target.classList && e.target.classList.contains('je-em')) { _closeJournalEditModal(slotEl, props, restoreFocus); return; }
+    if (e.target.closest && e.target.closest('[data-je-em-done]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
+  });
+
+  _jeModalEscHandler = function(e) {
+    if (!_jeModalEl || !e) return;
+    if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); }
+  };
+  try { document.addEventListener('keydown', _jeModalEscHandler, true); } catch (_) {}
+}
+
 var TEMPLATE = '<div id="at-insp-journal"></div>';
 
 if (typeof window !== 'undefined') {
@@ -1201,6 +1340,17 @@ if (typeof window !== 'undefined') {
   window.unmountJournalFull = unmountJournalFull;
   window.mountJournalFullWidget = mountJournalFull;
   window.unmountJournalFullWidget = unmountJournalFull;
+  // Locked-step / tool surface (Active Trip): open the same full-screen
+  // Edit Journal modal the journal Edit action opens. `slotEl` defaults to
+  // the AT journal panel host; `props` default to edit mode so the close
+  // re-mount restores the panel exactly. Mirrors gearPackOpenEditModal.
+  window.journalOpenEditModal = function (slotEl, props) {
+    var slot = slotEl || (typeof document !== 'undefined' ? document.getElementById('at-canvas-inspector-journal') : null);
+    if (!slot) return false;
+    var modalProps = props || { mode: 'edit' };
+    _openJournalEditModal(slot, modalProps, modalProps.opener);
+    return true;
+  };
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('JournalFull', {

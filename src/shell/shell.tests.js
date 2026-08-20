@@ -2018,15 +2018,17 @@ async function runTests() {
     t.assert(footerHtml.includes('footer-mode-pulse-label'), 'footer mode-pulse has the label span (pulse dot removed in 5e0b711)');
 
     // Live current date + time pill (user request): the active-trip hero's
-    // now-clock moved into the footer after the mode-pulse. It renders ONLY
-    // in the deployed (trip-active) mode — in dashboard mode the pill is
-    // present but hidden so the chrome strip stays quiet.
+    // now-clock moved into the footer after the mode-pulse. It renders in
+    // EVERY mode (user request: the pill must always work) — dashboard mode
+    // shows it too, with no hidden attr.
     t.assert(footerHtml.includes('footer-datetime'), 'footer renders the date+time pill element');
     t.assert(footerHtml.includes('footer-datetime-ico'), 'footer datetime pill has the clock icon');
     t.assert(footerHtml.includes('footer-datetime-day'), 'footer datetime pill has the day readout');
     t.assert(footerHtml.includes('footer-datetime-time'), 'footer datetime pill has the time readout');
-    t.assert(footerHtml.includes('footer-datetime"') && footerHtml.includes('hidden=""'),
-      'dashboard mode hides the footer datetime pill (only trip-active shows it)');
+    // The pill element itself must carry no hidden attr (the net popover
+    // elsewhere in the footer legitimately has one, so scope to the pill tag).
+    t.assert(footerHtml.includes('id="footer-datetime"') && !/id="footer-datetime"[^>]*hidden/.test(footerHtml),
+      'footer datetime pill is visible in every mode (no hidden attr)');
 
     // Browser mode (no window.tripdialedDesktop): the kbd shortcuts row is
     // hidden entirely — desktop-only affordance (user request). Remount the
@@ -2442,23 +2444,26 @@ async function runTests() {
 
     // Step→tab map (registered global, used by the AT view's hover mirror).
     t.assert(sb.window.deployedRailTabForStep('weather') === 'briefing'
-      && sb.window.deployedRailTabForStep('gear') === 'gear-checklist'
-      && sb.window.deployedRailTabForStep('depart') === 'active'
-      && sb.window.deployedRailTabForStep('trail') === 'journal'
-      && sb.window.deployedRailTabForStep('summary') === 'summary',
-      'deployedRailTabForStep maps every stepper step to its rail tab');
+      && sb.window.deployedRailTabForStep('ontrail') === 'active'
+      && sb.window.deployedRailTabForStep('summary') === 'summary'
+      && sb.window.deployedRailTabForStep('gear') === null
+      && sb.window.deployedRailTabForStep('trail') === null
+      && sb.window.deployedRailTabForStep('depart') === null,
+      'deployedRailTabForStep maps only the three mandatory phases to their rail tabs');
     t.assert(sb.window.deployedRailTabForStep('start') === null,
-      'deployedRailTabForStep has no raw "start" step (AT view remaps start → depart)');
+      'deployedRailTabForStep has no raw "start" step');
     t.assert(sb.window.deployedRailTabForStep('nope') === null,
       'deployedRailTabForStep returns null for unknown steps');
 
-    // Icon parity: the deployed middle tabs carry the stepper glyphs.
+    // Icon parity: the deployed journey tabs carry the stepper glyphs; the
+    // Journal TOOL uses the 📓 notebook identity (the 🥾 boot belongs to the
+    // On Trail step node only — user request: the two used to share it).
     const iconByTab = {};
     for (const tab of (sb.window.RAIL_TABS || [])) iconByTab[tab.id] = tab.icon;
     t.assert(iconByTab['briefing'] === '🌤️' && iconByTab['active'] === '🚀'
-      && iconByTab['journal'] === '🥾' && iconByTab['gear-checklist'] === '🎒'
+      && iconByTab['journal'] === '📓' && iconByTab['gear-checklist'] === '🎒'
       && iconByTab['summary'] === '📊',
-      'deployed rail icons match the mission stepper glyphs (weather/rocket/boot/pack/chart)');
+      'deployed rail icons: weather/rocket/book/pack/chart (journal uses 📓, not the On Trail 🥾)');
 
     // syncDeployedRailState locks/unlocks the matching buttons. The mock
     // container's querySelector only handles #id lookups, so override it to
@@ -2507,46 +2512,58 @@ async function runTests() {
     t.assert(buttons['gear-checklist'].getAttribute('aria-disabled') === null,
       'fresh deployed mount leaves all tabs interactive (no aria-disabled)');
 
-    // Pre-deploy, unprepared → gear locked, weather done, active/current, journal open.
+    // The rail mirrors only the mandatory journey. Gear Pack and Journal
+    // remain optional tools and stay clickable independently of phase locks.
     sb.window.syncDeployedRailState({
-      weather: 'done', gear: 'locked', depart: 'active', trail: '', summary: 'locked',
+      briefing: 'done', active: 'active', summary: 'locked',
     });
-    t.assert(buttons['gear-checklist'].classList.contains('rail-locked')
-      && buttons['gear-checklist'].getAttribute('aria-disabled') === 'true'
-      && buttons['gear-checklist'].getAttribute('tabindex') === '-1',
-      'locked stepper step → matching rail tab gets rail-locked + aria-disabled + tabindex=-1');
     t.assert(!buttons['briefing'].classList.contains('rail-locked')
       && buttons['briefing'].classList.contains('rail-done'),
-      'done stepper step → matching rail tab mirrors the done state');
+      'completed Briefing mirrors the done state on the rail');
     t.assert(buttons['active'].classList.contains('rail-active')
       && buttons['active'].getAttribute('aria-disabled') === null,
-      'active stepper step → matching rail tab mirrors active and stays clickable');
-    t.assert(buttons['journal'].getAttribute('aria-disabled') === null,
-      'open stepper step → matching rail tab stays interactive');
+      'active On Trail tab mirrors active and stays clickable');
+    t.assert(buttons['gear-checklist'].getAttribute('aria-disabled') === null
+      && buttons['journal'].getAttribute('aria-disabled') === null,
+      'optional Gear Pack and Journal tools stay interactive outside the roadmap');
 
-    // A locked tab refuses clicks (mirrors the stepper's locked state).
-    buttons['gear-checklist'].fire('click');
+    // A locked future journey tab refuses clicks, while a completed Briefing
+    // tab opens its read-only detail route and optional tools remain usable.
+    buttons['summary'].fire('click');
     t.assert(showLog.length === 0,
-      'clicking a locked rail tab does NOT open its panel (mirrors stepper lock)');
+      'clicking a locked future journey tab does NOT open its panel');
+    buttons['briefing'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'briefing',
+      'clicking completed Briefing routes to its detail surface');
+    buttons['gear-checklist'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'gear-checklist',
+      'clicking the optional Gear Pack tool opens its full-panel owner');
+    t.assert(buttons['gear-checklist'].getAttribute('aria-selected') === 'false',
+      'tapping a tool (Gear Pack) opens its panel WITHOUT keeping the button highlighted');
+    buttons['journal'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'journal',
+      'clicking the optional Journal tool opens its full-panel owner');
+    t.assert(buttons['journal'].getAttribute('aria-selected') === 'false',
+      'tapping a tool (Journal) opens its panel WITHOUT keeping the button highlighted');
     // Unlocked tab still navigates (sanity that the wiring itself works).
     buttons['active'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'active',
       'clicking an unlocked rail tab still routes to its panel');
 
     // A later sync can unlock a tab (weather confirm advances the stepper).
-    sb.window.syncDeployedRailState({ weather: 'done', gear: 'done', depart: 'active', trail: 'locked', summary: 'locked' });
+    sb.window.syncDeployedRailState({ briefing: 'done', active: 'active', summary: 'locked' });
     t.assert(buttons['gear-checklist'].getAttribute('aria-disabled') === null
       && !buttons['gear-checklist'].classList.contains('rail-locked'),
-      'state push can unlock a previously locked rail tab');
+      'optional Gear Pack remains available after phase state updates');
     buttons['gear-checklist'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'gear-checklist',
-      'after unlock, the gear tab navigates again');
+      'Gear Pack continues routing independently of the roadmap');
 
     // User request: a COMPLETED trip marks the Summary tab done — the
     // stepper push (summary:'done' + every other step done) mirrors to
     // rail-done on the Summary tab, with no leftover rail-active / lock.
     sb.window.syncDeployedRailState({
-      weather: 'done', gear: 'done', depart: 'done', trail: 'done', summary: 'done',
+      briefing: 'done', active: 'done', summary: 'done',
     });
     t.assert(buttons['summary'].classList.contains('rail-done')
       && !buttons['summary'].classList.contains('rail-active')

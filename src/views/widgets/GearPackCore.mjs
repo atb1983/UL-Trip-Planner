@@ -126,9 +126,12 @@
     // deploy row here on EVERY checklist mutation (lightweight: deploy row
     // only, no pack re-mount — the caller re-mounts its own surface).
     try {
-      if (typeof window.atHydrateDeployBtn === 'function') {
-        var _c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
-        if (_c) { try { window.atHydrateDeployBtn(_c); } catch (_) {} }
+      var _c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
+      if (_c && typeof window.atHydrateDeployBtn === 'function') {
+        try { window.atHydrateDeployBtn(_c); } catch (_) {}
+      }
+      if (_c && typeof window.atHydrateHeroTools === 'function') {
+        try { window.atHydrateHeroTools(_c); } catch (_) {}
       }
     } catch (_) {}
   }

@@ -743,9 +743,10 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      widget: [
-        { slot: 'slot-journal', span: 2, tint: 'cyan', label: 'Trip Journal', focus: [] },
-      ],
+      // User request: Trip Journal is an Active-Trip widget ONLY — its
+      // canvas surface lives in the AT (slot-journal-at), never on the
+      // dashboard grid. The rail + hero 📓 chip remain its tool surfaces.
+      widget: [],
       active: [],
       designer: [],
       inspector: [],

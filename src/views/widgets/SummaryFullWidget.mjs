@@ -59,6 +59,19 @@
     return {};
   }
 
+  function _getUsedState() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_gear_used_state');
+        if (raw) {
+          var data = JSON.parse(raw);
+          return (data && typeof data === 'object') ? data : {};
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
   function _getScore(draft) {
     try {
       if (typeof window !== 'undefined' && window.atComputeWeatherScore) {
@@ -75,6 +88,45 @@
       }
     } catch (_) {}
     return 'pre-deploy';
+  }
+
+  // Real trip timeline (user request): the confirm state carries the actual
+  // deploy + completion stamps (atStampMissionCompletion in ActiveTripView
+  // preserves them across the finish teardown), so the Trip Stats card can
+  // show the TRUE elapsed time between starting and finishing.
+  function _getConfirmState() {
+    try {
+      if (typeof window !== 'undefined' && window.atLoadConfirmState) {
+        return window.atLoadConfirmState() || {};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function _parseStamp(raw) {
+    if (!raw) return null;
+    try {
+      var d = new Date(isNaN(Number(raw)) ? raw : Number(raw));
+      return isNaN(d.getTime()) ? null : d;
+    } catch (_) { return null; }
+  }
+
+  function _fmtStamp(d) {
+    if (!d) return '--';
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var hh = d.getHours() < 10 ? '0' + d.getHours() : String(d.getHours());
+    var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : String(d.getMinutes());
+    return months[d.getMonth()] + ' ' + d.getDate() + ' \u00b7 ' + hh + ':' + mm;
+  }
+
+  function _fmtElapsed(sec) {
+    if (!(sec >= 0)) return '--';
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+    if (h > 0) return h + 'h ' + m + 'm';
+    return m + 'm';
   }
 
   // ── Inject CSS ───────────────────────────────────────────────────────────
@@ -240,6 +292,25 @@
       (dist / (duration * 6)).toFixed(1) + ' km/h' : '--'; // rough: ~6h hiking per day
     var water = draft.waterConsumed || draft.waterLiters || '--';
     var state = _getTripState();
+    // Real timeline (user request): started / finished / elapsed between the
+    // actual deploy and completion stamps carried in the confirm state. The
+    // rows only render when a deploy stamp exists; elapsed is the real
+    // start→finish gap once completed, otherwise the live elapsed so far.
+    var cs = _getConfirmState();
+    var startedD = _parseStamp(cs.mission_deployed_at);
+    var finishedD = _parseStamp(cs.mission_completed_at);
+    var timelineRows = '';
+    if (startedD) {
+      var elapsedStr = '--';
+      if (finishedD && finishedD.getTime() >= startedD.getTime()) {
+        elapsedStr = _fmtElapsed(Math.floor((finishedD.getTime() - startedD.getTime()) / 1000));
+      } else {
+        elapsedStr = _fmtElapsed(Math.max(0, Math.floor((Date.now() - startedD.getTime()) / 1000)));
+      }
+      timelineRows = '<div class="sf-row"><span class="k">🕐 Started</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
+        (finishedD ? '<div class="sf-row"><span class="k">🏁 Finished</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
+        '<div class="sf-row"><span class="k">⏳ Elapsed</span><span class="v">' + _esc(elapsedStr) + '</span></div>';
+    }
 
     return '<div class="sf-card">' +
         '<div class="sf-head">' +
@@ -263,6 +334,7 @@
         '<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>' +
         '<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>' +
         '<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">' + _esc(water) + '</span></div>' +
+        timelineRows +
       '</div>';
   }
 
@@ -278,9 +350,20 @@
 
     var checklist = _getChecklist();
     var totalWt = 0;
+    var deadWt = 0;
     var gearRows = '';
     var unusedItems = [];
+    var usedState = _getUsedState();
     var usedCount = 0;
+
+    // Calculate dead weight across the complete pack before limiting the
+    // visible performance rows to seven items.
+    for (var dw = 0; dw < gearList.length; dw++) {
+      var dwItem = gearList[dw];
+      if (!dwItem) continue;
+      var dwName = dwItem.name || dwItem.item || '';
+      if (checklist[dwName] === true && usedState[dwName] === false) deadWt += Number(dwItem.weight || 0);
+    }
 
     // Group by category and show a few key items
     var cats = {};
@@ -303,12 +386,14 @@
         var item = items[ii];
         if (!item) continue;
         var isPacked = checklist[item.name] === true || item.packed === true;
-        if (isPacked) usedCount++;
-        if (!isPacked) unusedItems.push(item.name);
+        var isUnused = isPacked && usedState[item.name] === false;
+        if (isPacked && !isUnused) usedCount++;
+        if (isUnused) unusedItems.push(item.name);
 
-        var tagClass = 'sf-tag-green';
-        var tagText = '✓ Used';
-        if (!isPacked) { tagClass = 'sf-tag-amber'; tagText = 'Not used'; }
+        var tagClass = 'sf-tag-amber';
+        var tagText = 'Not packed';
+        if (isPacked && !isUnused) { tagClass = 'sf-tag-green'; tagText = '✓ Used'; }
+        else if (isUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ Unused'; }
 
         gearRows += '<div class="sf-row">' +
           '<span class="k">' + _getItemIcon(cn) + ' ' + _esc(item.name.substring(0, 22)) + '</span>' +
@@ -327,8 +412,10 @@
           var rItem = remaining[ri];
           if (!rItem) continue;
           var rPacked = checklist[rItem.name] === true || rItem.packed === true;
-          if (rPacked) usedCount++;
-          var rTag = rPacked ? '<span class="sf-tag sf-tag-green">✓ Used</span>' : '<span class="sf-tag sf-tag-amber">Not used</span>';
+          var rUnused = rPacked && usedState[rItem.name] === false;
+          if (rPacked && !rUnused) usedCount++;
+          if (rUnused) unusedItems.push(rItem.name);
+          var rTag = rUnused ? '<span class="sf-tag sf-tag-amber">✗ Unused</span>' : (rPacked ? '<span class="sf-tag sf-tag-green">✓ Used</span>' : '<span class="sf-tag sf-tag-amber">Not packed</span>');
           gearRows += '<div class="sf-row"><span class="k">📦 ' + _esc(rItem.name.substring(0, 22)) + '</span><span class="v">' + rTag + '</span></div>';
           shown++;
         }
@@ -355,7 +442,9 @@
           '</div>' +
         '</div>' +
         '<div class="sf-row"><span class="k">🎒 Total pack weight</span><span class="v">' + wtStr + '</span></div>' +
+        '<div class="sf-row"><span class="k">⚖️ Dead weight</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : 'None') + '</span></div>' +
         gearRows +
+        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">Only packed items can be marked as dead weight.</div>' +
         tipHtml +
       '</div>';
   }

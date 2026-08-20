@@ -92,8 +92,12 @@ function tempCopy(sourcePath, mutate) {
   );
 
   // ── Allowlisted unsurfaced slots surface as warnings, not failures. ─
+  // 2026-08: Elevation Profile became Active-Trip-only, so it no longer has
+  // a dashboard catalogue entry and the allowlist is empty — the baseline
+  // must carry no slot-elevation warning (and no unsurfaced warnings at all).
   const baselineWarnings = baseline.warnings.filter((w) => w.includes('slot-elevation'));
-  assert.ok(baselineWarnings.length === 1, 'slot-elevation is the single documented unsurfaced ambiguity');
+  assert.ok(baselineWarnings.length === 0, 'slot-elevation no longer surfaces an unsurfaced ambiguity warning');
+  assert.equal(baseline.warnings.length, 0, 'no allowlisted unsurfaced slots remain in the baseline: ' + baseline.warnings.join('; '));
 
   // ── CLI exits 0 with the OK banner. ─────────────────────────────────
   const cli = spawnSync(process.execPath, [CLI_PATH], { cwd: PROJECT_ROOT, encoding: 'utf8' });

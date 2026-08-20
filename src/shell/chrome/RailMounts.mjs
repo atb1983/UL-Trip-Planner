@@ -250,7 +250,10 @@ const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '🌤️', label: 'Briefing'             },
   { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
   { id: 'active',          icon: '🚀', label: 'Active'              },
-  { id: 'journal',         icon: '🥾', label: 'Journal'              },
+  // Journal tool icon = 📓 (the Journal identity across the hero/modal);
+  // the 🥾 boot belongs to the stepper's On Trail step node only (user
+  // request — the two used to share the boot and read as the same thing).
+  { id: 'journal',         icon: '📓', label: 'Journal'              },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -279,13 +282,15 @@ function buildDeployedTabs() {
 // step in the Active Trip roadmap stepper (#at-rm-stepper). Lock state,
 // icons, and hover highlight all mirror the stepper (user request). The
 // reverse map lets the Active Trip view find its rail tab by step key.
+// Only the mandatory journey tabs mirror the roadmap. Gear Pack and Journal
+// are optional tools and live in their own sidebar section below it.
 const DEPLOYED_TAB_TO_STEP = {
   'briefing': 'weather',
-  'gear-checklist': 'gear',
-  'active': 'depart',
-  'journal': 'trail',
+  'active': 'ontrail',
   'summary': 'summary',
 };
+const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal'];
 
 // User request: the Active Trip sidebar must match the mission stepper — if
 // a step is unavailable (its plugin disabled) the matching sidebar button is
@@ -515,7 +520,14 @@ function _applyDeployedStepStates() {
 // Push from ActiveTripView: { weather, gear, depart, trail, summary } →
 // 'locked' | 'done' | 'active' | '' per stepper step.
 function syncDeployedRailState(states) {
-  _deployedStepStates = states || {};
+  // ActiveTripView publishes the semantic rail aliases (briefing/active)
+  // while older callers and tests publish the roadmap keys (weather/ontrail).
+  // Normalize both forms here so the rail has one state contract and the
+  // optional Gear Pack / Journal tools remain outside it.
+  var next = Object.assign({}, states || {});
+  if (next.weather == null && next.briefing != null) next.weather = next.briefing;
+  if (next.ontrail == null && next.active != null) next.ontrail = next.active;
+  _deployedStepStates = next;
   _applyDeployedStepStates();
 }
 
@@ -730,23 +742,33 @@ function globalMountRail(container) {
           </li>`;
             }).join('')
           : '';
-        // Build scrollable middle (content tabs — plugin-gated so the
-        // sidebar matches the stepper's hidden steps, user request).
-        scrollHtml = deployedTabsVisible().map(function (tab) {
+        // Build two explicit sections: the mandatory journey first, then
+        // optional Gear Pack / Journal tools. Plugin-gated tools simply do
+        // not render, so the lower section contains only available tools.
+        var deployedTabHtml = function (tab) {
           var badgeCls = 'rail-badge';
-          if (typeof _badgeClass === 'function') {
-            badgeCls = _badgeClass(tab.id);
-          }
-          return `<li>
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" aria-label="${escapeRailText(tab.label)}">
-              <span class="rail-icon-wrap">
-                <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
-                <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
-              </span>
-              ${railTabCopyHtml(tab)}
-            </button>
-          </li>`;
-        }).join('');
+          if (typeof _badgeClass === 'function') badgeCls = _badgeClass(tab.id);
+          var packStatus = tab.id === 'gear-checklist'
+            ? '<span class="rail-pack-status" data-pack-status-for="gear-checklist" aria-live="polite"></span>'
+            : '';
+          return '<li>' +
+            '<button type="button" role="tab" class="rail-tab" data-tab="' + escapeRailText(tab.id) + '" aria-selected="' + (tab.id === defaultTab ? 'true' : 'false') + '" tabindex="' + (tab.id === defaultTab ? '0' : '-1') + '" aria-label="' + escapeRailText(tab.label) + '">' +
+              '<span class="rail-icon-wrap">' +
+                '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>' +
+                '<span class="' + badgeCls + '" data-badge-for="' + escapeRailText(tab.id) + '" style="display:none">0</span>' +
+              '</span>' +
+              railTabCopyHtml(tab) + packStatus +
+            '</button>' +
+          '</li>';
+        };
+        var visibleDeployedTabs = deployedTabsVisible();
+        var primaryDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_PRIMARY_TAB_IDS.indexOf(tab.id) !== -1; });
+        var toolDeployedTabs = visibleDeployedTabs.filter(function (tab) { return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1; });
+        scrollHtml = '<li class="rail-section-label" aria-label="Trip journey">Trip journey</li>' +
+          primaryDeployedTabs.map(deployedTabHtml).join('') +
+          (toolDeployedTabs.length ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>' +
+            '<li class="rail-section-label" aria-label="Trip tools">Trip tools</li>' +
+            toolDeployedTabs.map(deployedTabHtml).join('') : '');
         // Build bottom pinned (Exit to Dashboard) with separator above
         bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li>
@@ -911,8 +933,12 @@ function globalMountRail(container) {
         if (!btn) continue;
         btn.addEventListener('click', function (t, btn) {
           return function () {
-            // Locked tabs mirror the stepper's locked steps — no navigation.
-            if (btn && btn.getAttribute('aria-disabled') === 'true') return;
+            // Locked journey tabs normally do not navigate. Briefing is the
+            // deliberate exception: after departure it opens the read-only
+            // Forecast Detail + Trip Insights & Warnings modal through the
+            // Active Trip router, so users can still inspect the conditions
+            // that were used for the trip.
+            if (btn && btn.getAttribute('aria-disabled') === 'true' && t.id !== 'briefing') return;
             if (t.cmd === 'back-to-dashboard') {
               if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
                   && typeof window.globalShellMode.set === 'function') {
@@ -927,8 +953,14 @@ function globalMountRail(container) {
               }
               return;
             }
-            persistActiveTab(t.id);
-            setActiveTab(container, t.id);
+            // Optional tools (Gear Pack / Journal) open their panel but do
+            // NOT take the selected highlight (user request: tapping them
+            // "only opens" — the journey tab keeps the active ring, since
+            // opening a tool never changes the phase).
+            if (DEPLOYED_TOOL_TAB_IDS.indexOf(t.id) === -1) {
+              persistActiveTab(t.id);
+              setActiveTab(container, t.id);
+            }
             if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
               try { window.globalShowPanel(t.id); } catch (err) {
                 console.warn('[RailMounts] globalShowPanel(' + t.id + ') threw:', err);
@@ -959,7 +991,11 @@ function globalMountRail(container) {
       // navigation commands). Plugin-gated list — hidden tabs have no
       // buttons in the DOM, so keep the roving index aligned with what
       // actually rendered (matches the stepper's visible steps).
-      wireDeployedKeyboardNav(container, deployedTabsVisible());
+      wireDeployedKeyboardNav(container, deployedTabsVisible().filter(function (tab) {
+        return DEPLOYED_PRIMARY_TAB_IDS.indexOf(tab.id) !== -1;
+      }).concat(deployedTabsVisible().filter(function (tab) {
+        return DEPLOYED_TOOL_TAB_IDS.indexOf(tab.id) !== -1;
+      })));
 
       // Resolve the initial active tab.
       const initialTab = resolveActiveTab();
@@ -1164,8 +1200,12 @@ function wireDeployedKeyboardNav(container, tabList) {
     }
     const nextBtn = container.querySelector('.rail-tab[data-tab="' + nextTabId + '"]');
     if (nextBtn) nextBtn.focus();
-    persistActiveTab(nextTabId);
-    setActiveTab(container, nextTabId);
+    // Same tool rule as the mouse path: Gear Pack / Journal open their
+    // panel without stealing the journey tab's selected highlight.
+    if (DEPLOYED_TOOL_TAB_IDS.indexOf(nextTabId) === -1) {
+      persistActiveTab(nextTabId);
+      setActiveTab(container, nextTabId);
+    }
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
       try { window.globalShowPanel(nextTabId); } catch (err) {
         console.warn('[RailMounts] globalShowPanel(' + nextTabId + ') threw:', err);
@@ -1386,6 +1426,65 @@ function updateBadge(tabId, count) {
  * and updating the corresponding badge element. Called automatically
  * after each renderRail() call. Safe to call externally (tear-out).
  */
+function _readGearPackRailStatus() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atGearPackedRatio === 'function') {
+      var ratio = window.atGearPackedRatio();
+      if (ratio && Number(ratio.total) > 0) return { packed: Number(ratio.packed) || 0, total: Number(ratio.total) || 0 };
+    }
+  } catch (_) {}
+  var packed = {};
+  var total = [];
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+    packed = raw ? JSON.parse(raw) || {} : {};
+  } catch (_) {}
+  try {
+    total = window.lastApiResult && Array.isArray(window.lastApiResult.totalList)
+      ? window.lastApiResult.totalList : [];
+  } catch (_) {}
+  if (total.length) {
+    var seen = {};
+    var packedCount = 0;
+    for (var i = 0; i < total.length; i++) {
+      var name = total[i] && (total[i].name || total[i].item || total[i]._name || '');
+      if (!name || seen[name]) continue;
+      seen[name] = true;
+      if (packed[name] === true) packedCount++;
+    }
+    return { packed: packedCount, total: Object.keys(seen).length };
+  }
+  var keys = Object.keys(packed);
+  var fallbackPacked = keys.filter(function (key) { return packed[key] === true; }).length;
+  return { packed: fallbackPacked, total: keys.length };
+}
+
+function refreshDeployedToolStatuses() {
+  if (typeof document === 'undefined') return;
+  var status = document.querySelector('[data-pack-status-for="gear-checklist"]');
+  if (!status) return;
+  var counts = _readGearPackRailStatus();
+  var button = status.closest ? status.closest('.rail-tab') : null;
+  status.classList.remove('rail-pack-status--empty', 'rail-pack-status--partial', 'rail-pack-status--complete');
+  if (counts.total <= 0) {
+    status.textContent = 'Not packed';
+    status.classList.add('rail-pack-status--empty');
+  } else if (counts.packed >= counts.total) {
+    status.textContent = 'Packed';
+    status.classList.add('rail-pack-status--complete');
+  } else if (counts.packed > 0) {
+    status.textContent = 'Partial';
+    status.classList.add('rail-pack-status--partial');
+  } else {
+    status.textContent = 'Not packed';
+    status.classList.add('rail-pack-status--empty');
+  }
+  if (button) {
+    var stateText = status.textContent;
+    button.setAttribute('aria-label', 'Gear Pack — ' + stateText + ' (' + counts.packed + '/' + counts.total + ')');
+  }
+}
+
 function refreshAllBadges() {
   for (var tabId in BADGE_SOURCES) {
     if (Object.prototype.hasOwnProperty.call(BADGE_SOURCES, tabId)) {
@@ -1393,6 +1492,7 @@ function refreshAllBadges() {
       updateBadge(tabId, count);
     }
   }
+  refreshDeployedToolStatuses();
 }
 
 // ── Phase 1: reactive badge refresh (reactive badge system) ────────

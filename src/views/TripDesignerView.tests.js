@@ -593,9 +593,10 @@ function minimalI18nDict() {
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
     'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
     'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
-    'designer.action.nextStepsHint': { en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' },
+    'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
+    'designer.when.pastStart': { en: '⏰ Pick a start date and time in the future — a trip can\'t start in the past.', es: '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.' },
     'designer.steps.plan':   { en: 'Plan',   es: 'Plan' },
-    'designer.steps.prep':   { en: 'Weather & Pack', es: 'Tiempo y Equipo' },
+    'designer.steps.prep':   { en: 'Brief', es: 'Informe' },
     'designer.steps.depart': { en: 'Depart', es: 'Salida' },
     'designer.where.title':      { en: 'Where', es: 'Dónde' },
     'designer.what.title':       { en: 'What', es: 'Qué' },
@@ -1050,12 +1051,13 @@ async function runTests() {
   });
 
   // Group 3d — Handoff UX (doc Task 1): the CTA names the prep workflow,
-  // carries a next-step micro-caption, and a Plan → Weather & Pack → Depart
-  // breadcrumb strip sits above the Trip Summary card.
+  // carries a next-step micro-caption, and a Plan → Brief → Depart
+  // breadcrumb strip sits above the Trip Summary card (gear packing is a
+  // tool, not a numbered step — user request: step 2 reads Brief).
   await tester.group('handoff UX: CTA + next-step caption + pre-flight breadcrumbs', (t) => {
     t.assert(/designer\.action\.createAndPrep\': \{ en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' \}/.test(htmlSrc),
       'createAndPrep i18n key has EN + ES entries');
-    t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' \}/.test(htmlSrc),
+    t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' \}/.test(htmlSrc),
       'nextStepsHint i18n key has EN + ES entries');
     t.assert(/designer\.steps\.plan\'/.test(htmlSrc) && /designer\.steps\.prep\'/.test(htmlSrc) && /designer\.steps\.depart\'/.test(htmlSrc),
       'breadcrumb step labels (plan/prep/depart) present in the i18n dict');
@@ -2830,6 +2832,187 @@ async function runTests() {
         (st2 && st2.activity) + ', origin=' + (st2 && st2.origin) + ')');
   });
 
+  // Group 23b5 — Past-start guard on CREATE/UPDATE (user request): a trip
+  // can never be created or updated with a start date/time before now. The
+  // quick-segment chips clamp (tdStartISOForSegment) and the range picker
+  // clamps on confirm (tdApplyInlineRange), but the edit-restore of a stale
+  // deployed draft carries a past startDate — the save-time guard in
+  // createHandler is the single choke point: it blocks the save, keeps the
+  // draft untouched, shows a warning toast, and does NOT flip to deployed.
+  await tester.group('past-start guard: create/update with a stale start is blocked + warns', async (t) => {
+    const i18n = minimalI18nDict();
+    const modeCalls = [];
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls } });
+    const toasts = [];
+    sb.win.globalShowToast = function (msg, kind) { toasts.push({ msg: String(msg), kind: kind }); };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // All required fields filled, but the start is 1h in the PAST (as a
+    // stale pre-deploy trip's draft would restore).
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = new Date(Date.now() - 3600000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    t.assert(c && c.getAttribute('aria-disabled') !== 'true',
+      'past-start guard: CREATE TRIP enabled (all required filled) before the click');
+    (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.localStorage.getItem('td_shell_designer_draft') === null,
+      'past-start guard: stale draft NOT persisted');
+    t.assert(modeCalls.indexOf('deployed') === -1,
+      'past-start guard: no flip to deployed mode');
+    t.assert(toasts.length === 1 && toasts[0].kind === 'warning' &&
+      /future/.test(toasts[0].msg),
+      'past-start guard: warning toast asks for a future start (got: ' +
+        (toasts[0] ? toasts[0].msg : 'none') + ')');
+
+    // Update path — the edit-restore of a stale draft: __tdEditActivePending
+    // mounts in edit mode with the stale startDate; clicking UPDATE with the
+    // stale date is blocked the same way. Picking a future date unblocks it.
+    const modeCalls2 = [];
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls2 } });
+    const toasts2 = [];
+    sb2.win.globalShowToast = function (msg, kind) { toasts2.push({ msg: String(msg), kind: kind }); };
+    runDesigner(sb2);
+    sb2.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', originName: 'Madrid, Spain', activity: 'hike',
+      intensity: 'mod', crew: 'solo',
+      startDate: new Date(Date.now() - 7200000).toISOString(),
+      durationDays: 3, forecastSource: 'live',
+    }));
+    sb2.win.__tdEditActivePending = true;
+    sb2.win.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.win.__tripDesignerState;
+    t.assert(st2 && st2.startDate && Date.parse(st2.startDate) < Date.now(),
+      'past-start guard: edit mount restores the stale startDate as-is (no silent shift)');
+    const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
+    t.assert(uBtn && uBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
+      'past-start guard: edit CTA reads UPDATE AND CONTINUE TRIP');
+    (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const draftAfterBlock = sb2.win.localStorage.getItem('td_shell_designer_draft');
+    t.assert(draftAfterBlock && JSON.parse(draftAfterBlock).startDate &&
+      Date.parse(JSON.parse(draftAfterBlock).startDate) < Date.now(),
+      'past-start guard: UPDATE with a stale start leaves the stored draft untouched');
+    const guardToasts = toasts2.filter(function (x) { return /future/.test(x.msg); });
+    t.assert(guardToasts.length === 1 && guardToasts[0].kind === 'warning',
+      'past-start guard: UPDATE with a stale start shows the future-start warning (got: ' +
+        toasts2.map(function (x) { return x.msg; }).join(' | ') + ')');
+    t.assert(modeCalls2.indexOf('deployed') === -1,
+      'past-start guard: UPDATE with a stale start does NOT flip to deployed');
+
+    // Same edit session, but now a FUTURE start → the update succeeds: the
+    // draft is re-persisted with the new date and the view flips to deployed.
+    const futureISO = new Date(Date.now() + 86400000).toISOString();
+    st2.startDate = futureISO;
+    await new Promise(function (r) { setTimeout(r, 10); });
+    (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const saved = JSON.parse(sb2.win.localStorage.getItem('td_shell_designer_draft'));
+    t.assert(saved && saved.startDate === futureISO,
+      'past-start guard: UPDATE with a future start persists the new date');
+    t.assert(modeCalls2[modeCalls2.length - 1] === 'deployed',
+      'past-start guard: UPDATE with a future start flips to deployed');
+
+    // i18n contract: the key exists in the HTML dict with EN + ES values.
+    t.assert(/designer\.when\.pastStart/.test(htmlSrc) &&
+      /Pick a start date and time in the future/.test(htmlSrc) &&
+      /no puede empezar en el pasado/.test(htmlSrc),
+      'past-start guard: designer.when.pastStart has EN + ES in the HTML dict');
+  });
+
+  // Group 23b6 — Range picker past-start clamp (user request): the
+  // 📐 Start & End timeline starts at today-midnight, so it can offer
+  // earlier-today starts. tdApplyInlineRange clamps a past confirmed start
+  // to the same now+5min floor the quick-start segments use, so the picker
+  // can never land the trip in the past.
+  await tester.group('range picker: a past confirmed start clamps to the future floor', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // 3h in the past — the timeline would happily offer it today.
+    const pastISO = new Date(Date.now() - 3 * 3600000).toISOString();
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: pastISO, durationDays: 2 });
+    const clampedMs = Date.parse(st.startDate);
+    t.assert(!isNaN(clampedMs) && clampedMs >= Date.now(),
+      'range clamp: confirmed past start is pushed to the future (got: ' + st.startDate + ')');
+    // tdFormatDateToISO has minute precision (seconds truncated), so the
+    // floor lands within ±60s of now+5min — allow the rounding slack.
+    const floorMs = Date.now() + 5 * 60 * 1000;
+    t.assert(clampedMs >= floorMs - 60000 && clampedMs <= floorMs + 60000,
+      'range clamp: clamped start sits at the now+5min floor (got: ' + st.startDate + ')');
+    t.assert(st.durationDays === 2,
+      'range clamp: durationDays still applied');
+    // A future pick passes through unchanged.
+    const futureISO = new Date(Date.now() + 3 * 86400000).toISOString();
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: futureISO, durationDays: 1 });
+    t.assert(st.startDate === futureISO,
+      'range clamp: future pick passes through unchanged');
+  });
+
+  // Group 23b7 — Fresh-trip gear reset (user request): creating a NEW trip
+  // clears the packed checklist (td_gear_checklist + used state + legacy) so
+  // the previous trip's packed items never reload into the new trip. Editing
+  // an EXISTING trip (the __tdEditActivePending update flow) preserves the
+  // pack the user already made.
+  await tester.group('fresh create clears the packed checklist; edit-update preserves it', async (t) => {
+    const i18n = minimalI18nDict();
+    const futureISO = new Date(Date.now() + 2 * 86400000).toISOString();
+
+    // Fresh create (no __tdEditActivePending) with a leftover packed
+    // checklist → the deploy click clears it.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.win.localStorage.setItem('td_gear_checklist', JSON.stringify({ Tent: true, Stove: true }));
+    sb.win.localStorage.setItem('td_gear_used_state', JSON.stringify({ Tent: false }));
+    sb.win.localStorage.setItem('gear_checklist_state', JSON.stringify({ Tent: true }));
+    sb.win.globalMountTripDesignerView(sb.canvas);
+    const st = sb.win.__tripDesignerState;
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = futureISO;
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.win.localStorage.getItem('td_gear_checklist') === null,
+      'fresh create removes the leftover packed checklist');
+    t.assert(sb.win.localStorage.getItem('td_gear_used_state') === null,
+      'fresh create removes the used/unused audit state');
+    t.assert(sb.win.localStorage.getItem('gear_checklist_state') === null,
+      'fresh create removes the legacy packed-state key');
+    t.assert(sb.win.localStorage.getItem('td_shell_designer_draft') !== null,
+      'fresh create still persists the trip draft');
+
+    // Edit-update (__tdEditActivePending) with an in-progress pack → the
+    // UPDATE click PRESERVES the pack.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    sb2.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', activity: 'hike', intensity: 'mod', crew: 'solo',
+      startDate: futureISO, durationDays: 3, forecastSource: 'live',
+    }));
+    sb2.win.localStorage.setItem('td_gear_checklist', JSON.stringify({ Tent: true }));
+    sb2.win.__tdEditActivePending = true;
+    sb2.win.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.win.__tripDesignerState;
+    st2.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
+    (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb2.win.localStorage.getItem('td_gear_checklist') === JSON.stringify({ Tent: true }),
+      'edit-update preserves the in-progress pack (got: ' +
+        sb2.win.localStorage.getItem('td_gear_checklist') + ')');
+  });
+
   // Group 23c — Preset-first flow A: a fresh plan keeps the compact roadmap
   // even AFTER the deferred mount init runs (the legacy expand-all-no-
   // restored-preset block is gone), and the Quick Presets banner is the
@@ -3866,12 +4049,15 @@ async function runTests() {
       'Cancel does not change start/duration');
 
     // (e) ✓ Apply writes BOTH startDate + durationDays into state.
+    // Future fixture — the past-start clamp (Group 23b6) pushes any
+    // earlier-today start to the now+5min floor.
+    const futureRangeISO = new Date(Date.now() + 3 * 86400000).toISOString();
     click(sb.canvas.querySelector('#td-range-pill'));
     sb.win._tripInlinePickers['td-inline-range'].cbs.onConfirm({
-      startDate: '2026-08-20T09:30:00', durationDays: 1.5
+      startDate: futureRangeISO, durationDays: 1.5
     });
     const st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.startDate === '2026-08-20T09:30:00',
+    t.assert(st.startDate === futureRangeISO,
       '✓ Apply writes the range start into state.startDate (got ' + st.startDate + ')');
     t.assert(st.durationDays === 1.5,
       '✓ Apply writes the range duration into state.durationDays (got ' + st.durationDays + ')');
@@ -3884,9 +4070,15 @@ async function runTests() {
     //     only tracks textContent writes), so assert on the pill segment.
     const pillVal = sb.canvas.querySelector('#td-range-val');
     const pillSegHtml = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
-    t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-dur') !== -1 && pillSegHtml.indexOf('1.5d') !== -1
-      && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('Weekend Trip') !== -1,
-      'range pill shows duration + trip type chips (got: ' + pillSegHtml.slice(0, 200) + ')');
+    // User request: the duration + trip-type chips are combined into ONE
+    // chip — '⛺ Weekend Trip · 1.5d' — so both values render inside the
+    // single green type chip, not as two separate tinted pills.
+    t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('Weekend Trip') !== -1
+      && pillSegHtml.indexOf('1.5d') !== -1 && pillSegHtml.indexOf('·') !== -1,
+      'range pill combines duration + trip type into one chip (got: ' + pillSegHtml.slice(0, 200) + ')');
+    const typeSpan = pillSegHtml.substring(pillSegHtml.indexOf('td-rng-type'), pillSegHtml.indexOf('</span>'));
+    t.assert(typeSpan.indexOf('td-rng-dur') === -1,
+      'combined chip is a single td-rng-type span (no separate td-rng-dur pill)');
   });
 
   // Group 16a — The Start/End popover is a true OVERLAY: on desktop it is
@@ -4230,7 +4422,9 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    // Future start — the past-start guard (Group 23b5) blocks any create
+    // whose startDate is before now, so the handoff fixture must be future.
+    st.startDate = new Date(Date.now() + 2 * 86400000).toISOString();
     st.durationDays = 4;
     st.distance = 25;
     st.packWeight = 8;

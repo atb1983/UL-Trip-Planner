@@ -49,8 +49,37 @@ function assert(condition, message) {
 
 // The roadmap has exactly three mandatory phase labels in the source template.
 const source = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-assert(source.includes('1. Brief') && source.includes('2. On Trail') && source.includes('3. Wrap'),
-  'hero template names Brief, On Trail, and Wrap');
+const journalSource = fs.readFileSync(__dirname + '/widgets/JournalWidget.mjs', 'utf8');
+// The roadmap shows exactly three numbered milestone stations: each step
+// has a circular node (.ha-node) with a numbered badge (.ha-index 01/02/03)
+// and the label sits below it (mockup .road-node / .road-index / .step-label).
+assert(source.includes('<span class="ha-index">01</span>') &&
+  source.includes('<span class="ha-index">02</span>') &&
+  source.includes('<span class="ha-index">03</span>'),
+  'hero roadmap nodes carry numbered badges (01 / 02 / 03)');
+assert(source.includes('>Brief<') && source.includes('>On Trail<') && source.includes('>Wrap<'),
+  'hero template names Brief, On Trail, and Wrap below the numbered nodes');
+assert(source.includes('id="sc-gear"') && source.includes('id="sc-journal"'),
+  'hero exposes Gear and Journal as cross-phase tools');
+assert(source.includes("mode: 'summary'") && source.includes('activeTripSummary: true'),
+  'Active Trip canvas widgets opt into read-only summary mode');
+assert(source.includes('gearPackOpenEditModal(gearSlot') && source.includes("globalShowPanel('journal'") &&
+  journalSource.includes("mode: 'edit'") && journalSource.includes('activeTripSummary'),
+  'Gear and Journal edits route to their existing full-panel owners');
+assert(source.includes('journalOpenEditModal(journalTarget') && source.includes('jeRestoreProps'),
+  'journal tool opens the full-screen Edit Journal modal (mirrors the Gear Pack edit modal)');
+assert(source.includes("typeof window.journalOpenEditModal === 'function'"),
+  'journal modal path guards on the global existing (early-boot fallback keeps the side panel)');
+assert(source.includes('data-at-locked-forecast-mount') && source.includes('data-at-locked-insights-mount'),
+  'locked Briefing opens Forecast Detail and Trip Insights & Warnings');
+const railSource = fs.readFileSync(__dirname + '/../shell/chrome/RailMounts.mjs', 'utf8');
+assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']") &&
+  railSource.includes("DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal']"),
+  'sidebar separates the mandatory journey from optional Gear and Journal tools');
+assert(source.includes('at-journal-nudge') && source.includes('at-wrap-audit'),
+  'hero exposes a skippable Journal nudge and Wrap audit surface');
+assert(!source.includes('data-rm-step="gear"') && !source.includes('data-rm-step="trail"'),
+  'mounted hero template contains no Gear or Journal roadmap nodes');
 assert(source.includes('packedComplete = true') && source.includes('Gear is a tool, not a phase gate'),
   'Gear remains a tool and its existing completion seam is retained');
 
@@ -70,6 +99,7 @@ assert(state.tripState === 'active', 'Start Trip enters the active state');
 assert(ctx.window.atResolveActiveStep() === 'ontrail', 'active trips resolve to On Trail');
 assert(ctx.window.atIsStepBackLocked('weather'), 'completed Brief is back-locked after departure');
 assert(!ctx.window.atIsStepBackLocked('ontrail'), 'current On Trail is not back-locked');
+assert(ctx.window.atStepOrderKeys().length === 3, 'tool surfaces do not add roadmap phases');
 
 ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
 ctx.window.globalDeployMission();
@@ -100,5 +130,62 @@ ctx.window.globalFinishMission = () => {};
 assert(ctx.window.atResolveActiveStep() === 'ontrail', 'live state remains On Trail regardless of Gear readiness');
 assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === false,
   'missing Gear readiness does not alter the phase state');
+
+// Hero tools are plugin-gated (user report): the Journal chip must only
+// render when the journal plugin is enabled, the Gear chip only with
+// gearManager. Disabled plugins hide the chip — a tool that cannot open
+// never teases the user. Mirrors the optional sidebar sections.
+{
+  const gctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+  gctx.window.globalIsPluginEnabled = (id) => id !== 'journal';
+  const styles = {};
+  const mkEl = (id) => {
+    styles[id] = { display: '' };
+    return {
+      id,
+      style: styles[id],
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute() {},
+      getAttribute: (k) => (k === 'data-wired-tool' ? '' : null),
+    };
+  };
+  const canvas = {
+    querySelector(sel) {
+      if (sel === '#sc-gear') return mkEl('sc-gear');
+      if (sel === '#sc-journal') return mkEl('sc-journal');
+      if (sel === '#at-hero-tools') return mkEl('at-hero-tools');
+      if (sel === '.hf-tool-sep') return mkEl('hf-tool-sep');
+      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(_v) {} };
+      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(_v) {} };
+      return null;
+    },
+  };
+  gctx.window.atHydrateHeroTools(canvas);
+  assert(styles['sc-gear'].display !== 'none', 'Gear chip stays visible with gearManager enabled');
+  assert(styles['sc-journal'].display === 'none', 'Journal chip hidden when the journal plugin is disabled');
+  assert(styles['at-hero-tools'].display !== 'none', 'tool cluster stays when at least one tool is enabled');
+
+  const gctx2 = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'low' });
+  gctx2.window.globalIsPluginEnabled = (id) => id !== 'journal' && id !== 'gearManager';
+  const styles2 = {};
+  const mkEl2 = (id) => {
+    styles2[id] = { display: '' };
+    return { id, style: styles2[id], classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, getAttribute: () => null };
+  };
+  const canvas2 = {
+    querySelector(sel) {
+      if (sel === '#sc-gear') return mkEl2('sc-gear');
+      if (sel === '#sc-journal') return mkEl2('sc-journal');
+      if (sel === '#at-hero-tools') return mkEl2('at-hero-tools');
+      if (sel === '.hf-tool-sep') return mkEl2('hf-tool-sep');
+      return null;
+    },
+  };
+  gctx2.window.atHydrateHeroTools(canvas2);
+  assert(styles2['sc-gear'].display === 'none' && styles2['sc-journal'].display === 'none',
+    'both tool chips hidden when both plugins are disabled');
+  assert(styles2['at-hero-tools'].display === 'none' && styles2['hf-tool-sep'].display === 'none',
+    'cluster + separator collapse when no tool can open');
+}
 
 process.stdout.write('All focused three-phase Active Trip tests passed.\n');

@@ -5153,7 +5153,7 @@
       linear-gradient(175deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
     border: 1px solid rgba(255,255,255,0.22);
     border-radius: 20px;
-    padding: 22px 26px;
+    padding: 11px 26px;
     position: relative;
     overflow: hidden;
     margin: 14px 18px 14px 14px;
@@ -5175,42 +5175,38 @@
     opacity: 0.95;
   }
 
-  /* ── Top block: Row 1 + chips in a 3-column grid (user request) so the
-     telemetry capsule spans BOTH rows and stays vertically centered
-     against the combined row-1 + chips block instead of row 1 alone.
-     Col 1 = rows, col 2 = capsule (grid-row 1/3), col 3 = score + menu. */
+  /* ── Top block: icon left, title/chips stacked on the right. Telemetry
+     and score remain centered against the combined title + chip block. */
   .ha-top-grid {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 46px minmax(0, 1fr) auto auto;
     grid-template-rows: auto auto;
     align-items: center;
     column-gap: 10px;
-    row-gap: 8px;
+    row-gap: 6px;
   }
   .ha-row1 {
     display: flex;
     align-items: center;
     gap: 10px;
-    grid-column: 1;
+    grid-column: 2;
     grid-row: 1;
     min-width: 0;
   }
-  /* Right-end cluster (score ring + ⋯ menu) — grid col 3, row 1, so it
-     stays top-aligned next to the capsule that now spans rows 1-2. */
+  /* Right-end cluster (score ring + ⋯ menu) — far-right and centered
+     against the title/chip stack. */
   .ha-row1-end {
     display: flex;
     align-items: center;
     gap: 10px;
-    grid-column: 3;
-    /* User request: the mission score must be vertically centered WITH
-       the telemetry capsule — the capsule spans rows 1+2 (centered against
-       the combined row-1 + chips block), so the score cluster spans the
-       same rows instead of pinning to row 1 (which left the ring sitting
-       above the capsule's center). */
+    grid-column: 4;
     grid-row: 1 / 3;
   }
   /* Mockup v2 icon box (.hh-icon-box): 46px cyan→emerald tile with glow. */
   .ha-icon {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: center;
     width: 46px; height: 46px;
     border-radius: 12px;
     background: linear-gradient(135deg, rgba(6,182,212,0.22), rgba(16,185,129,0.14));
@@ -5298,7 +5294,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    grid-column: 2;
+    grid-column: 3;
     grid-row: 1 / 3;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -5306,6 +5302,7 @@
     padding: 6px 14px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     transition: all 0.2s ease;
+    position: relative; /* demo/API-key badge overlays the top-right corner */
   }
   /* Mockup v2 offline chip (📶 OFFLINE READY): green pulse pill shown
      only while the trip is LIVE (atHydrateHeroTimer toggles it). */
@@ -5405,8 +5402,16 @@
   .ha-telemetry-capsule .ha-timer {
     font-size: 12px;
   }
+  /* Demo / API-key badge: user request — overlay pinned to the TOP-RIGHT
+     corner of the telemetry capsule (floats above the capsule chrome like
+     a corner badge, not inline in the weather/timer row). The gold
+     plugin-demo-badge pill stays compact so it never crowds the capsule. */
   .ha-telemetry-capsule #at-hero-wx-demo {
-    max-width: 92px;
+    position: absolute;
+    top: -15px;
+    right: -8px;
+    z-index: 3;
+    max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -5446,13 +5451,20 @@
     white-space: nowrap;
   }
   .ha-wx .wx-warn { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
-  /* Demo / API-key badge (atWeatherDemoBadge): lives INSIDE the telemetry
-     capsule, right after the timer stack (user request), so it sits inline
-     with the weather + timer cluster instead of overlaying the hero's
-     corner. The global plugin-demo-badge carries a title-adjacent
-     margin-left: 8px — neutralize it here (no adjacent title). */
-  .ha-telemetry-capsule #at-hero-wx-demo { display: inline-flex; flex-shrink: 0; }
-  .ha-telemetry-capsule #at-hero-wx-demo .plugin-demo-badge { margin-left: 0; }
+  /* No adjacent title inside the overlay — neutralize the global badge's
+     title-adjacent margin so it hugs the capsule corner cleanly. The
+     default .plugin-demo-badge is a translucent gold wash; over the
+     capsule it needs a solid fill so it reads as a crisp corner badge
+     (user request: not semitransparent). */
+  .ha-telemetry-capsule #at-hero-wx-demo .plugin-demo-badge {
+    margin-left: 0;
+    background: #3b3310;
+    border-color: rgba(241, 196, 15, 0.75);
+  }
+  .ha-telemetry-capsule #at-hero-wx-demo .plugin-demo-badge:hover {
+    background: #4d4215;
+    transform: translateY(-1px);
+  }
   .ha-wx .at-trip-wx-chip { font-family: 'Sora', 'Inter', sans-serif; }
 
   /* Chips */
@@ -5493,7 +5505,13 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    grid-column: 1;
+    /* User request: the chip row must NEVER collide with the telemetry
+       capsule (col 3) or the score cluster (col 4). Confined to the
+       content column, wrapped chips stack in a second line INSIDE column 2
+       instead of flowing underneath the capsule when space runs out. The
+       capsule keeps its own column and stays vertically centered across
+       the taller title + chip block. */
+    grid-column: 2;
     grid-row: 2;
     min-width: 0;
   }
@@ -5516,6 +5534,198 @@
      hidden by atSyncTripChips / atHydrateHeroStat, so the row never shows
      placeholder dashes. */
   .ha-stat[hidden] { display: none; }
+  /* Cross-phase hero tools (Gear / Journal): compact shortcuts sit at the
+     right end of the hero footer, LEFT of the morphing CTA with a vertical
+     separator (user request — the chip row was overflowing). They stay
+     outside the mandatory roadmap and keep a readable text status so color
+     is never the only signal. The auto margin pushes the whole tools +
+     CTA group to the right so the hint stays left. */
+  .ha-tool-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  /* Vertical separator between the hero tools and the morphing CTA. */
+  .hf-tool-sep {
+    width: 1px;
+    align-self: stretch;
+    min-height: 34px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+  }
+  .ha-tool-chip {
+    width: auto;
+    min-height: 34px;
+    max-width: 150px;
+    margin: 0;
+    padding: 4px 8px;
+    border-style: solid;
+    cursor: pointer;
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary, #94a3b8);
+    text-align: left;
+    font: inherit;
+    font-size: 10px;
+    line-height: 1.15;
+    /* Two-row chip (icon spanning both rows, name over status): the gear
+       status ("Review gear first", "3/5 packed · 2 required") stays fully
+       readable inside the 150px cap instead of wrapping or clipping on the
+       one-row layout (user report). minmax(0, 1fr) lets the text column
+       shrink so a long status ellipsizes cleanly rather than bleeding. */
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 5px;
+    row-gap: 1px;
+  }
+  .ha-tool-chip .trip-chip-ico {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .ha-tool-chip .ha-tool-name,
+  .ha-tool-chip .ha-tool-status {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .ha-tool-chip:hover,
+  .ha-tool-chip:focus-visible {
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.42);
+    color: var(--text-primary, #f8fafc);
+  }
+  .ha-tool-chip.tool-warn {
+    background: rgba(245,158,11,0.10);
+    border-color: rgba(245,158,11,0.45);
+    color: #fbbf24;
+  }
+  .ha-tool-chip.tool-ready {
+    background: rgba(16,185,129,0.12);
+    border-color: rgba(16,185,129,0.40);
+    color: #6ee7b7;
+  }
+  .ha-tool-chip.tool-open {
+    background: rgba(6,182,212,0.12);
+    border-color: var(--accent, #06b6d4);
+    color: #7dd3fc;
+    box-shadow: 0 0 12px rgba(6,182,212,0.16);
+  }
+  /* Journal hero tool (user request): compact purple pill — just the word
+     Journal, no icon/status line, purple background so the tool reads at a
+     glance and stays distinct from the neutral/amber Gear chip. The purple
+     rule outranks the warn/ready/open state colors below (id specificity). */
+  .ha-tool-chip#sc-journal {
+    background: rgba(139, 92, 246, 0.18);
+    border-color: rgba(139, 92, 246, 0.55);
+    color: #c4b5fd;
+  }
+  .ha-tool-chip#sc-journal:hover,
+  .ha-tool-chip#sc-journal:focus-visible {
+    background: rgba(139, 92, 246, 0.28);
+    border-color: rgba(139, 92, 246, 0.8);
+    color: #ede9fe;
+  }
+  .ha-tool-name,
+  .ha-tool-status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ha-tool-name { font-weight: 800; }
+  .ha-tool-status { color: inherit; font-size: 8.5px; font-weight: 700; }
+  /* Keep the mockup-scale compact chip on desktop while restoring the full
+     touch target on coarse-pointer devices. */
+  @media (pointer: coarse) {
+    .ha-tool-chip { min-height: 44px; }
+  }
+  /* Mobile chip row: the tools cluster no longer lives inside the chip row
+     (it moved to the footer) — drop the row-scroll coupling entirely. */
+  .at-journal-nudge,
+  .at-wrap-audit {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(245,158,11,0.34);
+    border-radius: 11px;
+    background: rgba(245,158,11,0.08);
+  }
+  .at-journal-nudge[hidden],
+  .at-wrap-audit[hidden] { display: none; }
+  .at-journal-nudge-icon { font-size: 18px; flex-shrink: 0; }
+  .at-journal-nudge-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .at-journal-nudge-copy strong { font-size: 11px; color: #fcd34d; }
+  .at-journal-nudge-copy span { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
+  .at-journal-nudge-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .at-journal-nudge-btn {
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    color: var(--text-secondary, #94a3b8);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .at-journal-nudge-btn.primary { background: rgba(139,92,246,0.18); border-color: rgba(167,139,250,0.5); color: #c4b5fd; }
+  .at-journal-nudge-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.10); }
+  .at-wrap-audit { display: block; border-color: rgba(16,185,129,0.32); background: rgba(16,185,129,0.07); }
+  /* Locked Briefing details modal (user request): the read-only Forecast /
+     Insights sections stay in the main (left) column and the REAL Briefing
+     side panel (.at-side-panel at-side-briefing) mounts in the right column
+     — the same surface the active-trip canvas shows. Two columns on wide
+     modals, stacked on narrow ones. */
+  .at-locked-briefing-modal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+    gap: 14px;
+    align-items: start;
+  }
+  .at-locked-briefing-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-width: 0;
+  }
+  .at-locked-briefing-section { padding: 12px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.1)); border-radius: 14px; background: rgba(255,255,255,0.035); }
+  .at-locked-briefing-title { margin-bottom: 8px; color: var(--text-primary, #f8fafc); font-family: var(--font-display, Outfit, sans-serif); font-size: 12px; font-weight: 850; letter-spacing: 0.4px; text-transform: uppercase; }
+  .at-locked-briefing-section .at-insp-panel { margin: 0; }
+  /* Right column: the real Briefing side panel. Inside the modal it must not
+     pick up the canvas-side sticky/margin chrome (.at-canvas-side owns that),
+     so the panel chrome is limited to its own card styling + a constrained
+     scroll area matching the modal body. */
+  .at-locked-briefing-modal .at-locked-briefing-side { min-width: 0; }
+  .at-locked-briefing-modal .at-locked-briefing-copy {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  @media (max-width: 900px) {
+    .at-locked-briefing-modal { grid-template-columns: minmax(0, 1fr); }
+    .at-locked-briefing-modal .at-locked-briefing-copy { max-height: none; }
+  }
+  .at-wrap-audit-head { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 850; color: #6ee7b7; }
+  .at-wrap-audit-sub { margin-top: 3px; font-size: 10px; color: var(--text-secondary, #94a3b8); }
+  .at-wrap-audit-items { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .at-wrap-audit-item { padding: 3px 7px; border-radius: 99px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; font-size: 9.5px; font-weight: 700; }
+  @media (max-width: 640px) {
+    .ha-tool-chip { flex: 0 0 auto; max-width: 150px; }
+    /* Narrow hero (user request): the planned-start badge duplicates the
+       telemetry countdown right beside it — drop the badge below 640px and
+       let the timer carry the start context. */
+    .at-hero-start { display: none !important; }
+    .at-journal-nudge { align-items: flex-start; flex-wrap: wrap; }
+    .at-journal-nudge-copy { flex-basis: calc(100% - 34px); }
+    .at-journal-nudge-actions { width: 100%; margin-left: 28px; }
+    .at-journal-nudge-btn { flex: 1 1 0; }
+  }
   /* Mockup v2 chip highlight: the activity ("What") pill gets the green
      accent like the mockup's 🥾 Ultralight Thru-Hike chip. Scoped to the
      AT hero so the shared TripSummaryChips chrome stays untouched
@@ -5562,12 +5772,19 @@
   .ha-road-track {
     flex: 0 1 clamp(22px, 9vw, 72px);
     height: 4px;
+    /* Vertically centered against the step buttons (user request): the
+       connector line sits at the milestone column's midpoint instead of
+       being pinned to the node's top edge. The roadmap row is `align-items:
+       center`, so `align-self: center` inherits that — the track rides the
+       same centerline as the circular nodes. */
     align-self: center;
     position: relative;
     z-index: 0;
     overflow: hidden;
     border-radius: 99px;
-    background: rgba(255,255,255,0.14);
+    /* Mockup .road-track::before — dashed route line; the lit gradient
+       fill (.ha-road-track-fill) draws over it as phases complete. */
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 8px, transparent 8px 13px);
   }
   .ha-road-track-fill {
     display: block;
@@ -5580,8 +5797,10 @@
   }
   .ha-road-track.lit .ha-road-track-fill { width: 100%; }
 
-  /* Mockup v2 step pill (.step-pill): transparent pill on the deck,
-     hover wash, cyan gradient when active, green tint when done. */
+  /* Mockup v2 roadmap station (.road-step): the route is the primary
+     visual — a circular icon node with a numbered badge sits above the
+     label + state column. Stations are stacked vertically so the node +
+     badge read as milestones on the route, exactly like the mockup. */
   .ha-step {
     position: relative; /* anchors the active-step accent bar (::after) */
     flex: 1 1 0;
@@ -5589,14 +5808,14 @@
     margin: 0;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: center;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 10px 12px;
-    min-height: 46px; /* two-line pill: label + step-state sub-line */
-    border-radius: 10px;
+    gap: 5px;
+    padding: 8px 10px 7px;
+    border-radius: 12px;
     background: transparent;
     border: 1px solid transparent;
     cursor: pointer;
@@ -5607,6 +5826,82 @@
   .ha-step:hover {
     background: rgba(255,255,255,0.05);
     border-color: rgba(255,255,255,0.1);
+  }
+  /* Circular milestone node (.road-node): 34px disc holding the step icon,
+     with the numbered badge (.ha-index) docked to its bottom-right corner
+     (01 / 02 / 03 — mockup .road-index). State colors live on the node so
+     the route reads at a glance: cyan when active, emerald when done,
+     dimmed when locked. */
+  .ha-node {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.18);
+    color: var(--text-secondary, #94a3b8);
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+  .ha-node .ha-si {
+    font-size: 15px;
+    line-height: 1;
+    filter: saturate(0.7);
+  }
+  .ha-index {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 99px;
+    background: #0d1424;
+    border: 1px solid rgba(255,255,255,0.28);
+    color: var(--text-muted, #64748b);
+    font-family: 'JetBrains Mono', 'Sora', monospace;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  /* Active node — cyan disc + glow (mockup .road-step.active .road-node). */
+  .ha-step.active .ha-node {
+    background: linear-gradient(135deg, rgba(6,182,212,0.30), rgba(16,185,129,0.12));
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 14px rgba(6,182,212,0.35);
+  }
+  .ha-step.active .ha-node .ha-si {
+    filter: saturate(1.2) drop-shadow(0 0 5px color-mix(in srgb, var(--accent, #06b6d4) 60%, transparent));
+  }
+  /* Done node — emerald disc with a ✓ replacing the icon, badge hidden
+     (mockup .road-step.done .road-node::before). The state sub-line still
+     carries the text confirmation. */
+  .ha-step.done .ha-node {
+    background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(6,182,212,0.20));
+    border-color: var(--success, #10b981);
+    color: #34d399;
+    box-shadow: 0 0 14px rgba(16,185,129,0.35);
+  }
+  .ha-step.done .ha-node .ha-si,
+  .ha-step.done .ha-node .ha-index {
+    display: none;
+  }
+  .ha-step.done .ha-node::before {
+    content: '✓';
+    font-family: 'Sora', sans-serif;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .ha-step.locked .ha-node {
+    opacity: 0.55;
   }
   /* Rail⇄stepper parity (user request): hovering the matching rail tab
      highlights this chip — a stronger wash than the plain hover. */
@@ -5668,6 +5963,83 @@
   .ha-step[data-rm-step="weather"].active .ha-si {
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 80%, transparent));
   }
+  /* Weather-step severity tint (user request): while the forecast is
+     UNCONFIRMED the active Brief milestone mirrors the advisory severity —
+     amber for yellow (MED) advisories, red for serious (RED) hazards that
+     still need review. These rules outrank the blue .active tint above
+     (later in source, same specificity + extra class) so the milestone
+     reads at a glance; confirming the forecast drops the class and the
+     blue .active treatment returns. */
+  .ha-step[data-rm-step="weather"].active.warn-amber {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #f59e0b 26%, transparent) 0%,
+      color-mix(in srgb, #f59e0b 8%, transparent) 100%);
+    border-color: color-mix(in srgb, #f59e0b 66%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, #f59e0b 30%, transparent);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-amber .ha-sl {
+    color: #fbbf24;
+    text-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-amber .ha-si {
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.8));
+  }
+  .ha-step[data-rm-step="weather"].active.warn-amber .ha-index {
+    color: #fbbf24;
+    border-color: color-mix(in srgb, #f59e0b 65%, transparent);
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.35);
+  }
+  /* The severity tint must be TOTAL: the milestone node disc, the state
+     sub-line, and the "you are here" bottom accent bar all stay blue via
+     the generic .active rules — override every one of them so a warning-
+     tinted Brief step has zero blue left (user request). */
+  .ha-step[data-rm-step="weather"].active.warn-amber .ha-node {
+    background: linear-gradient(135deg, rgba(245,158,11,0.34), rgba(245,158,11,0.12));
+    border-color: #f59e0b;
+    color: #fbbf24;
+    box-shadow: 0 0 14px rgba(245,158,11,0.40);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-amber .ha-ss {
+    color: #fbbf24;
+    text-shadow: 0 0 10px rgba(245,158,11,0.40);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-amber::after {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245,158,11,0.60);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #ef4444 26%, transparent) 0%,
+      color-mix(in srgb, #ef4444 8%, transparent) 100%);
+    border-color: color-mix(in srgb, #ef4444 66%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, #ef4444 30%, transparent);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red .ha-sl {
+    color: #f87171;
+    text-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red .ha-si {
+    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.8));
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red .ha-index {
+    color: #f87171;
+    border-color: color-mix(in srgb, #ef4444 65%, transparent);
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.35);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red .ha-node {
+    background: linear-gradient(135deg, rgba(239,68,68,0.34), rgba(239,68,68,0.12));
+    border-color: #ef4444;
+    color: #f87171;
+    box-shadow: 0 0 14px rgba(239,68,68,0.40);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red .ha-ss {
+    color: #f87171;
+    text-shadow: 0 0 10px rgba(239,68,68,0.40);
+  }
+  .ha-step[data-rm-step="weather"].active.warn-red::after {
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239,68,68,0.60);
+  }
   .ha-step[data-rm-step="gear"].active {
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--success, #10b981) 22%, transparent) 0%,
@@ -5723,19 +6095,23 @@
     color: color-mix(in srgb, #a78bfa 70%, #fff);
     text-shadow: 0 0 10px color-mix(in srgb, #a78bfa 45%, transparent);
   }
-  /* On Trail chip — live phase after deploy, before LOG MY TRIP. Distinct
-     teal wash so it reads separately from the Start (green done) and Journal
-     (purple active) chips (user request: start + on-trail are two steps). */
+  /* On Trail chip — live phase after deploy, before LOG MY TRIP. User
+     request: the active On Trail milestone stays BLUE (the same cyan
+     accent as the active Brief step) until the trip is finished — green is
+     reserved for the completed/done state (.ha-step.done), so the live
+     phase never reads as already-complete. The generic .ha-step.active
+     blue treatment below already supplies the chrome; this rule keeps the
+     wash + label tint consistent with the other active milestones. */
   .ha-step[data-rm-step="ontrail"].active {
     background: linear-gradient(180deg,
-      color-mix(in srgb, #14b8a6 22%, transparent) 0%,
-      color-mix(in srgb, #14b8a6 7%, transparent) 100%);
-    border-color: color-mix(in srgb, #14b8a6 62%, transparent);
-    box-shadow: 0 0 18px color-mix(in srgb, #14b8a6 26%, transparent);
+      color-mix(in srgb, var(--accent, #06b6d4) 22%, transparent) 0%,
+      color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 62%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent, #06b6d4) 26%, transparent);
   }
   .ha-step[data-rm-step="ontrail"].active .ha-sl {
-    color: color-mix(in srgb, #14b8a6 70%, #fff);
-    text-shadow: 0 0 10px color-mix(in srgb, #14b8a6 45%, transparent);
+    color: color-mix(in srgb, var(--accent, #06b6d4) 70%, #fff);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
   }
   .ha-step[data-rm-step="summary"].active {
     background: linear-gradient(180deg,
@@ -5748,9 +6124,47 @@
     color: color-mix(in srgb, #f59e0b 70%, #fff);
     text-shadow: 0 0 10px color-mix(in srgb, #f59e0b 45%, transparent);
   }
+  /* The Wrap step's active treatment is amber by design (trip done, ready
+     to review) — but the generic .active rules keep the milestone node
+     disc, icon glow, index badge, state sub-line, and the "you are here"
+     bottom accent bar blue. Override every one so a tinted Wrap step has
+     zero blue left (user request, mirrors the weather-step tint). */
+  .ha-step[data-rm-step="summary"].active .ha-node {
+    background: linear-gradient(135deg, rgba(245,158,11,0.34), rgba(245,158,11,0.12));
+    border-color: #f59e0b;
+    color: #fbbf24;
+    box-shadow: 0 0 14px rgba(245,158,11,0.40);
+  }
+  .ha-step[data-rm-step="summary"].active .ha-node .ha-si {
+    filter: saturate(1.2) drop-shadow(0 0 5px rgba(245,158,11,0.60));
+  }
+  .ha-step[data-rm-step="summary"].active .ha-index {
+    color: #fbbf24;
+    border-color: color-mix(in srgb, #f59e0b 65%, transparent);
+    box-shadow: 0 0 6px rgba(245,158,11,0.35);
+  }
+  .ha-step[data-rm-step="summary"].active .ha-ss {
+    color: #fbbf24;
+    text-shadow: 0 0 10px rgba(245,158,11,0.40);
+  }
+  .ha-step[data-rm-step="summary"].active::after {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245,158,11,0.60);
+  }
   .ha-step.locked { opacity: 0.4; }
   .ha-step:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
   .ha-step:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  /* Mockup v2 numbered badge on the current/danger station: the badge
+     inherits the accent color so 01 pops on the active milestone. */
+  .ha-step.active .ha-index {
+    color: #7dd3fc;
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 65%, transparent);
+    box-shadow: 0 0 6px rgba(6,182,212,0.35);
+  }
+  .ha-step.done .ha-index {
+    color: #6ee7b7;
+    border-color: color-mix(in srgb, var(--success, #10b981) 65%, transparent);
+  }
   /* Mockup v2 status capsule (.status-capsule): uppercase display-font
      pill with a status dot, colored by trip state — predeploy amber,
      live green, completed purple. JS keeps the same state classes
@@ -5812,6 +6226,10 @@
     color: var(--text-primary, #f8fafc);
     flex-shrink: 0;
     letter-spacing: 0.3px;
+    /* Fixed-width digits (user request): the countdown/countup must not
+       jitter the capsule width every tick — tabular figures keep every
+       digit the same width so 9 → 10 → 11 … never shifts the layout. */
+    font-variant-numeric: tabular-nums;
   }
   .ha-timer-sub {
     font-size: 9px;
@@ -5819,6 +6237,16 @@
     color: var(--text-tertiary, #64748b);
     text-transform: uppercase;
     letter-spacing: 0.4px;
+  }
+  /* Live-trip timer accent (user request): the countup + "Started" label
+     read in the accent blue while the trip is LIVE — the accent is the
+     design-system token (no inline hex in JS). Pre-deploy countdown and
+     complete totals keep the neutral colors above. */
+  .ha-timer-stack.live .ha-timer-sub {
+    color: color-mix(in srgb, var(--accent, #06b6d4) 72%, #fff);
+  }
+  .ha-timer-stack.live .ha-timer {
+    color: var(--accent, #06b6d4);
   }
   /* Mount-time attention pulse (handoff UX doc Task 2): on landing in the
      pre-deploy workspace, the active step (Weather) gently glows once to
@@ -5833,21 +6261,17 @@
     100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #06b6d4) 0%, transparent); }
   }
 
-  .ha-si { font-size: 12px; line-height: 1; flex-shrink: 0; }
-  /* Two-line pill anatomy (mockup v2 .step-pill): the icon sits beside a
-     text column — label (.ha-sl) over the step-state sub-line (.ha-ss).
-     Weather + Summary use .ha-step-col; the gear/start/journal pills use
-     .ha-step-stack (same column) for the same two-line anatomy — every
-     pill carries exactly ONE sub-line, the state text. */
-  .ha-step-col,
-  .ha-step-stack {
+  /* Mockup v2 station text (.step-text-col): the label + state sub-line
+     sit CENTERED below the circular node, stacked vertically. Every step
+     carries exactly ONE sub-line (the state text). */
+  .ha-step-col {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 2px;
     min-width: 0;
     line-height: 1.1;
-    text-align: left;
+    text-align: center;
   }
   .ha-step-stack-row {
     display: inline-flex;
@@ -6388,6 +6812,21 @@
     color: var(--text-tertiary, #94a3b8);
   }
 
+  /* Active Trip side panel — reskinned to share the briefing chrome (user
+     request: the activetrip panel was too dark and didn't match
+     .at-side-briefing). Same lighter slate glass, cyan chroma wash, and
+     shell-chroma top border; the mounted ActiveTripFullWidget carries the
+     matching lighter slate fills in its own css() block. */
+  .at-side-activetrip {
+    border-top: 3px solid var(--shell-chroma, #06b6d4);
+    background:
+      linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
+      rgba(26, 36, 58, 0.78);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
   /* ── Journal side panel (mockup-matched header) ───────────────────── */
 
   .at-side-journal {
@@ -6471,16 +6910,17 @@
        overflowing on narrower canvases. */
     .ha-row1 { flex-wrap: wrap; }
     /* Collapse the top grid back to a wrap row on narrower canvases: the
-       capsule + score + menu flow inline after the title (like the old
-       row-1 wrap), and the chips take their own full line below. */
+       icon stays beside the title when possible, while chips take their own
+       indented line below the title. */
     .ha-top-grid {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
     }
+    .ha-icon { flex: 0 0 46px; }
     .ha-row1 { flex: 1 1 200px; min-width: 0; }
-    .ha-row2 { flex: 1 1 100%; }
+    .ha-row2 { flex: 1 1 calc(100% - 56px); margin-left: 56px; }
     .ha-row2 { gap: 4px; }
     /* Keep the compact roadmap on one row so each explicit rail remains
        centered against its milestone instead of wrapping independently. */
@@ -6491,12 +6931,17 @@
     .ha-step .ha-ss { font-size: 8px; }
     /* Narrow footer: stack the hint above the CTA, let the morphing CTA
        take the full row width (mockup footer still reads hint-left/CTA on
-       desktop; on phones the CTA goes full-width for a comfortable target). */
+       desktop; on phones the CTA goes full-width for a comfortable target).
+       The hero tools wrap onto their own row between hint and CTA; the
+       vertical separator is dropped there so nothing dangles when the CTA
+       wraps below. */
     .hero-footer {
       flex-wrap: wrap;
       justify-content: space-between;
     }
     .hf-hint { flex: 1 1 100%; }
+    .ha-tool-cluster { margin-left: 0; }
+    .hf-tool-sep { display: none; }
     .hf-btn-group { width: 100%; }
     .hero-footer .btn-step-action {
       flex: 1 1 auto;

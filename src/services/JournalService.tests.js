@@ -81,3 +81,102 @@ test('JournalService schema & state management', async function (t) {
     assert.strictEqual(countSectionsNeedingAttention(partiallyFilled), 8);
   });
 });
+
+test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', async function (t) {
+  var {
+    createEmptyDay,
+    hydrateJournalFromTrip,
+    readJournalState
+  } = await import('./JournalService.mjs');
+
+  function makeWindow(draft, weatherDaily) {
+    var store = {};
+    if (draft !== undefined) store['td_shell_designer_draft'] = JSON.stringify(draft);
+    return {
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; }
+      },
+      __tdWeatherService: weatherDaily ? {
+        getWeatherData: function () { return { daily: weatherDaily }; }
+      } : undefined
+    };
+  }
+  var pristine = function () {
+    return { version: 1, tripName: '', tripDesc: '', tripPhotoUrl: '', activeDay: 'D0', days: { D0: createEmptyDay('D0') } };
+  };
+  var prevWindow = global.window;
+  try {
+    // 1. Pristine + full draft → trip name, duration days, weight, weather,
+    //    and hydration plan are all seeded.
+    global.window = makeWindow({
+      tripName: 'Sierra Loop',
+      activity: 'hike',
+      origin: 'Madrid', originName: 'Madrid, Spain',
+      destination: 'Sierra de Guadarrama', destinationName: 'Sierra de Guadarrama',
+      startDate: '2026-09-01T06:00',
+      durationDays: 3,
+      packWeight: 8,
+      hydrationTarget: 4.4,
+      electrolytes: '2 tabs',
+      waterSources: '2 confirmed'
+    }, [
+      { peak: { temp: 24, condition: 'Clear' }, cold: { temp: 10 }, actualHigh: 25, actualLow: 9 },
+      { peak: { temp: 21, condition: 'Mixed' }, cold: { temp: 8 }, actualHigh: 22, actualLow: 7 },
+      { peak: { temp: 19, condition: 'Rain' }, cold: { temp: 6 }, actualHigh: 20, actualLow: 5 }
+    ]);
+    var state = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(state.tripName, 'Sierra Loop', 'tripName seeded from the draft');
+    assert.strictEqual(state.tripDesc, 'Hike · Madrid, Spain · Sierra de Guadarrama',
+      'tripDesc built from activity + origin → destination');
+    assert.strictEqual(Object.keys(state.days).length, 3, 'one day entry per planned duration day');
+    assert.match(state.days.D0.title, /^Day 1/, 'D0 titled Day 1');
+    assert.match(state.days.D2.title, /^Day 3/, 'last day titled Day 3');
+    assert.match(state.days.D0.title, /9\/1/, 'day title carries the trip-start date');
+    assert.strictEqual(state.days.D0.plannedWeight, '8', 'planned pack weight seeded (kg)');
+    assert.strictEqual(state.days.D2.plannedWeight, '8', 'planned weight applied to every day');
+    assert.strictEqual(state.days.D0.electrolytes, '2 tabs', 'electrolytes plan seeded');
+    assert.strictEqual(state.days.D0.predictedMaxTemp, '25', 'day-1 predicted high from the forecast');
+    assert.strictEqual(state.days.D0.predictedMinTemp, '9', 'day-1 predicted low from the forecast');
+    assert.strictEqual(state.days.D1.predictedCondition, 'Mixed', 'day-2 predicted condition');
+    assert.match(state.days.D0.hydrationNotes, /4\.4 L\/day target/, 'hydration plan summary on day 1');
+
+    // 2. Non-pristine journal (user data) → untouched.
+    var used = pristine();
+    used.days.D0.rating = 4;
+    var kept = hydrateJournalFromTrip(used);
+    assert.strictEqual(kept.tripName, '', 'user-written journal is never seeded');
+    assert.strictEqual(Object.keys(kept.days).length, 1, 'user-written journal keeps its single day');
+
+    // 3. No draft → untouched.
+    global.window = makeWindow(undefined);
+    var noDraft = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(noDraft.tripName, '', 'no draft: journal stays pristine');
+    assert.strictEqual(Object.keys(noDraft.days).length, 1, 'no draft: single day kept');
+
+    // 4. Missing trip name → falls back through route/destination/origin.
+    global.window = makeWindow({ origin: 'Lone Pine', destinationName: 'Summit Ridge', durationDays: 1 });
+    var fb = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(fb.tripName, 'Summit Ridge', 'name falls back to destinationName');
+
+    // 5. Duration cap + sub-day trips.
+    global.window = makeWindow({ tripName: 'T', origin: 'X', durationDays: 30 });
+    var capped = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(Object.keys(capped.days).length, 14, 'day entries capped at 14');
+    global.window = makeWindow({ tripName: 'T', origin: 'X', durationDays: 0.1 });
+    var quick = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(Object.keys(quick.days).length, 1, 'sub-day trip gets a single day');
+
+    // 6. readJournalState auto-seeds a stored pristine journal when a draft
+    //    is present (the widget mount path).
+    global.window = makeWindow({ tripName: 'Auto', origin: 'X', durationDays: 2, packWeight: 6 });
+    global.window.localStorage.setItem('td_active_trip_journal', JSON.stringify(pristine()));
+    var viaRead = readJournalState();
+    assert.strictEqual(viaRead.tripName, 'Auto', 'readJournalState seeds the pristine journal');
+    assert.strictEqual(Object.keys(viaRead.days).length, 2, 'readJournalState expands the days');
+    assert.strictEqual(viaRead.days.D0.plannedWeight, '6', 'readJournalState applies planned weight');
+  } finally {
+    global.window = prevWindow;
+  }
+});

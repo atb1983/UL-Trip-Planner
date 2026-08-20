@@ -230,6 +230,46 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   var _mobileBarEl = null;
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
+  var GP_USED_STATE_KEY = 'td_gear_used_state';
+
+  function _readUsedState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(GP_USED_STATE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  function _writeUsedState(state) {
+    try { window.localStorage.setItem(GP_USED_STATE_KEY, JSON.stringify(state || {})); } catch (_) {}
+  }
+
+  // Add the live used/unused affordance to packed rows only. The checklist
+  // remains the pack owner; this second, namespaced map records whether a
+  // carried item earned its grams and is consumed by the Wrap audit.
+  function _syncUsedControls(slotEl, packed, confirmState) {
+    if (!slotEl || !slotEl.querySelectorAll || typeof document === 'undefined' || !document.createElement) return;
+    var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
+    var used = _readUsedState();
+    var rows = slotEl.querySelectorAll('[data-gp-item]');
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var name = row.getAttribute('data-gp-item') || '';
+      if (!name || packed[name] !== true || !live || row.querySelector('.gp-used-toggle')) continue;
+      if (used[name] === undefined) used[name] = true;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'gp-used-toggle';
+      button.setAttribute('data-gp-used-toggle', '');
+      button.setAttribute('data-gp-used-name', name);
+      button.setAttribute('aria-pressed', used[name] === false ? 'false' : 'true');
+      button.title = used[name] === false ? 'Mark as used' : 'Mark as unused';
+      button.textContent = used[name] === false ? '✗ unused' : '✓ used';
+      button.style.cssText = 'width:auto;margin:0 0 0 6px;padding:3px 7px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:9px;font-weight:800;cursor:pointer;';
+      row.appendChild(button);
+    }
+    _writeUsedState(used);
+  }
 
   // Shared add-to-pack helper for the quick-add results (single source of
   // truth for adding closet gear to the pack). seedItems = the mount's
@@ -1435,10 +1475,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     var editBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="edit-pack"]') : [];
     for (var eb = 0; eb < editBtns.length; eb++) {
-      editBtns[eb].addEventListener('click', function(e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        _openEditPackModal(slotEl, props);
-      });
+      (function (editBtn) {
+        editBtn.addEventListener('click', function(e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          _openEditPackModal(slotEl, props, editBtn);
+        });
+      }(editBtns[eb]));
     }
 
     var sideBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-action="open-gear-closet"]') : [];
@@ -1487,6 +1529,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
   // the confirmation.
   var _gpEditModalEscHandler = null;
   var _gpEditModalCssInjected = false;
+  // Segmented control inside the Edit Pack modal: 'edit' (checklist) /
+  // 'deadweight' (used/unused audit) / 'summary' (read-only card). Reset to
+  // 'edit' on every open; the modal re-mounts its main canvas per mode.
+  var _gpEditModalMode = 'edit';
 
   function _injectGpEditModalCss() {
     if (_gpEditModalCssInjected || typeof document === 'undefined' || !document.head) return;
@@ -1499,6 +1545,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-em-title{display:flex;align-items:center;gap:10px;font-family:var(--font-display,Outfit,sans-serif);font-weight:850;font-size:16px;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
       '.gp-em-ico{font-size:20px;filter:drop-shadow(0 0 10px rgba(6,182,212,0.6));} ' +
       '.gp-em-head-note{margin-left:auto;font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+      // Segmented control (user request): EDIT PACK / DEAD WEIGHT / SUMMARY
+      // switch the modal's main canvas. Native buttons, aria-selected, and
+      // a cyan active state mirror the strategy selector pattern.
+      '.gp-em-seg{display:inline-flex;align-items:center;gap:4px;margin-left:14px;padding:3px;border-radius:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);flex-wrap:wrap;} ' +
+      '.gp-em-seg-btn{margin:0;width:auto;flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--text-tertiary,#94a3b8);font:inherit;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;} ' +
+      '.gp-em-seg-btn:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06);} ' +
+      '.gp-em-seg-btn.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.4);color:#7dd3fc;} ' +
+      '.gp-em-seg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
       '.gp-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
       '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
       '.gp-em-close:focus-visible,.gp-em-update:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -1515,7 +1569,24 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // 💾 diskette icon and label sit together.
       '.gp-em-update{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
       '.gp-em-update:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
-      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;overflow:auto;}.gp-em-side{overflow:visible;}.gp-em-head-note{display:none;}} ';
+      // Dead Weight mode: packed items with used/unused toggles + total.
+      '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} ' +
+      '.gp-em-dw-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);} ' +
+      '.gp-em-dw-total{font-size:12.5px;font-weight:850;color:#fbbf24;} ' +
+      '.gp-em-dw-count{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);} ' +
+      '.gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
+      '.gp-em-dw-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} ' +
+      '.gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} ' +
+      '.gp-em-dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} ' +
+      '.gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+      '.gp-em-dw-toggle{margin:0;width:auto;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} ' +
+      '.gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} ' +
+      '.gp-em-dw-toggle:hover{filter:brightness(1.15);} ' +
+      '.gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} ' +
+      '.gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} ' +
+      '.gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} ' +
+      '.gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
+      '@media (max-width:900px){.gp-em-body{grid-template-columns:1fr;overflow:auto;}.gp-em-side{overflow:visible;}.gp-em-head-note{display:none;}.gp-em-head{flex-wrap:wrap;}} ';
     try { document.head.appendChild(style); } catch (_) {}
   }
 
@@ -1531,6 +1602,117 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (cEl && typeof window.mountGearCategoryWidget === 'function') {
       try { cEl.innerHTML = ''; window.mountGearCategoryWidget(cEl); } catch (_) {}
     }
+  }
+
+  // ── Edit Pack modal: DEAD WEIGHT view (user request) ───────────────────
+  // The dead-weight segment shows EVERY packed item with its used/unused
+  // flag + weight, a live total, and the same only-packed-items scope note
+  // the Wrap audit uses. Toggles only appear once the trip is live/complete
+  // (dead weight is what you carried but didn't use — pre-deploy there is
+  // nothing to audit); pre-live the flags render as read-only tags. Writes
+  // the SAME td_gear_used_state map the checklist's row toggles and the
+  // Wrap audit read, so every surface stays in sync.
+  function _renderEditModalDeadWeight(ov, mainEl, props) {
+    if (!mainEl) return;
+    var packed = _getPackedState();
+    var used = _readUsedState();
+    var confirmState = _readConfirmState();
+    var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
+    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+      ? window.lastApiResult.totalList : [];
+    var rows = '';
+    var deadG = 0;
+    var unusedCount = 0;
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i] || {};
+      var name = item.name || item.item || item._name || '';
+      if (!name || packed[name] !== true) continue;
+      var isUnused = used[name] === false;
+      var wt = Number(item.weight || item.weightG) || 0;
+      if (isUnused) { deadG += wt; unusedCount++; }
+      var cat = _catOfItem(item);
+      var toggle = live
+        ? '<button type="button" class="gp-em-dw-toggle' + (isUnused ? ' unused' : '') + '" data-gp-dw-toggle="1" data-gp-dw-name="' + _esc(name) + '" aria-pressed="' + (isUnused ? 'false' : 'true') + '" title="' + (isUnused ? 'Mark as used' : 'Mark as unused') + '">' + (isUnused ? '✗ unused' : '✓ used') + '</button>'
+        : '<span class="gp-em-dw-tag ' + (isUnused ? 'unused' : 'used') + '">' + (isUnused ? '✗ unused' : '✓ used') + '</span>';
+      rows += '<div class="gp-em-dw-row">' +
+        '<span class="gp-em-dw-ico" aria-hidden="true">' + _catIcon(cat) + '</span>' +
+        '<span class="gp-em-dw-name">' + _esc(name) + '</span>' +
+        '<span class="gp-em-dw-wt">' + _fmtWt(wt) + '</span>' +
+        toggle +
+        '</div>';
+    }
+    var html = '<div class="gp-em-dw">' +
+      '<div class="gp-em-dw-sum">' +
+        '<span class="gp-em-dw-total">⚖️ Dead weight: ' + (deadG > 0 ? _fmtWt(deadG) : 'None') + '</span>' +
+        '<span class="gp-em-dw-count">' + unusedCount + (unusedCount === 1 ? ' item unused' : ' items unused') + '</span>' +
+      '</div>' +
+      '<div class="gp-em-dw-scope">Only packed items can be marked as dead weight.' + (live ? '' : ' Used/unused flags unlock once the trip is live.') + '</div>' +
+      (rows || '<div class="gp-em-dw-empty">Nothing packed yet — pack items in Edit Pack mode to track dead weight.</div>') +
+      '</div>';
+    mainEl.innerHTML = html;
+    if (live && mainEl.querySelectorAll) {
+      var btns = mainEl.querySelectorAll('[data-gp-dw-toggle]');
+      for (var bi = 0; bi < btns.length; bi++) {
+        (function (btn) {
+          btn.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            var nm = btn.getAttribute('data-gp-dw-name') || '';
+            var st = _readUsedState();
+            st[nm] = st[nm] === false;
+            _writeUsedState(st);
+            if (typeof window.atHydrateHeroTools === 'function') {
+              try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
+            }
+            _renderEditModalDeadWeight(ov, mainEl, props);
+            _refreshEditModalCompanion(ov);
+            if (window.globalShowToast) window.globalShowToast(st[nm] === false ? '✗ Marked unused' : '✓ Marked used', nm);
+          });
+        }(btns[bi]));
+      }
+    }
+  }
+
+  // ── Edit Pack modal: segmented mode switch (user request) ─────────────
+  // EDIT PACK (checklist) / DEAD WEIGHT (used-unused audit) / SUMMARY
+  // (read-only card). Re-mounts the modal's main canvas per mode; the
+  // companion cards stay mounted for every mode so the weight/category
+  // breakdown never disappears.
+  function _setEditModalMode(ov, mode, slotEl, props) {
+    if (!ov || !ov.querySelector) return;
+    _gpEditModalMode = mode;
+    var segBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-em-mode]') : [];
+    for (var i = 0; i < segBtns.length; i++) {
+      var on = segBtns[i].getAttribute('data-gp-em-mode') === mode;
+      if (segBtns[i].classList) {
+        if (on) segBtns[i].classList.add('active');
+        else segBtns[i].classList.remove('active');
+      }
+      if (segBtns[i].setAttribute) segBtns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    var mainEl = ov.querySelector('[data-gp-em-main]');
+    if (!mainEl) return;
+    if (mode === 'deadweight') {
+      _renderEditModalDeadWeight(ov, mainEl, props);
+    } else if (mode === 'summary') {
+      try {
+        window.mountGearPackWidget(mainEl, Object.assign({}, props, {
+          forceEdit: false,
+          mode: 'summary',
+          readOnly: true,
+          activeTripSummary: false
+        }));
+      } catch (_) {}
+    } else {
+      try {
+        window.mountGearPackWidget(mainEl, Object.assign({}, props, {
+          forceEdit: true,
+          mode: 'checklist',
+          readOnly: false,
+          activeTripSummary: false
+        }));
+      } catch (_) {}
+    }
+    _refreshEditModalCompanion(ov);
   }
 
   function _closeEditPackModal(slotEl, props, restoreFocus) {
@@ -1556,9 +1738,19 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     if (restoreFocus && restoreFocus.focus) { try { restoreFocus.focus(); } catch (_) {} }
   }
 
-  function _openEditPackModal(slotEl, props) {
+  function _openEditPackModal(slotEl, props, opener) {
     if (typeof document === 'undefined' || !document.body || !document.createElement) return;
-    if (_gpEditModalEl) return; // already open
+    if (_gpEditModalEl) {
+      // Already open. The only re-entry while open is the ✏️ Edit Pack
+      // button on the modal's own SUMMARY view (it calls this with the
+      // modal's main canvas as slotEl and stops propagation, so the
+      // delegated seg handler never sees it) — switch back to edit mode
+      // instead of stacking a second modal.
+      if (slotEl === _gpEditModalMainEl && _gpEditModalMode === 'summary') {
+        try { _setEditModalMode(_gpEditModalEl, 'edit', slotEl, props); } catch (_) {}
+      }
+      return;
+    }
     _injectGpEditModalCss();
     var ov = document.createElement('div');
     ov.className = 'gp-em';
@@ -1568,6 +1760,14 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     ov.innerHTML =
       '<div class="gp-em-head">' +
         '<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">🎒</span> Edit Pack</div>' +
+        // Segmented control (user request): switches the modal's main canvas
+        // between the editable checklist, the dead-weight audit, and the
+        // read-only summary. role=tablist + aria-selected on native buttons.
+        '<div class="gp-em-seg" role="tablist" aria-label="Pack view">' +
+          '<button type="button" class="gp-em-seg-btn active" data-gp-em-mode="edit" role="tab" aria-selected="true">✏️ Edit Pack</button>' +
+          '<button type="button" class="gp-em-seg-btn" data-gp-em-mode="deadweight" role="tab" aria-selected="false">⚖️ Dead Weight</button>' +
+          '<button type="button" class="gp-em-seg-btn" data-gp-em-mode="summary" role="tab" aria-selected="false">📊 Summary</button>' +
+        '</div>' +
         '<div class="gp-em-head-note">Toggles save to your pack instantly.</div>' +
         '<button type="button" class="gp-em-close" data-gp-em-close aria-label="Close edit pack">✕</button>' +
       '</div>' +
@@ -1584,14 +1784,35 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '</footer>';
     try { document.body.appendChild(ov); } catch (_) { return; }
     _gpEditModalEl = ov;
+    _gpEditModalMode = 'edit';
 
     var mainEl = ov.querySelector ? ov.querySelector('[data-gp-em-main]') : null;
     _gpEditModalMainEl = mainEl || null;
+
+    // Wire the segmented control (delegated — survives any re-render of the
+    // header, though the header itself never re-renders).
+    if (ov.addEventListener) {
+      ov.addEventListener('click', function (e) {
+        if (!e || !e.target) return;
+        var segBtn = e.target.closest ? e.target.closest('[data-gp-em-mode]') : null;
+        if (segBtn) {
+          e.stopPropagation();
+          _setEditModalMode(ov, segBtn.getAttribute('data-gp-em-mode') || 'edit', slotEl, props);
+        }
+      });
+    }
     if (mainEl && window.mountGearPackWidget) {
       try {
+        // The modal's main canvas is ALWAYS the editable checklist — strip
+        // every summary-forcing flag the caller may have passed (e.g. the
+        // Active Trip route sends readOnly:true for the slot's own summary
+        // card, which would otherwise short-circuit isSummary and mount the
+        // read-only summary inside the edit dialog instead).
         window.mountGearPackWidget(mainEl, Object.assign({}, props, {
           forceEdit: true,
-          mode: 'checklist'
+          mode: 'checklist',
+          readOnly: false,
+          activeTripSummary: false
         }));
       } catch (_) {}
     }
@@ -1605,7 +1826,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
 
     var closeBtn = ov.querySelector ? ov.querySelector('[data-gp-em-close]') : null;
     if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
-    var restoreFocus = closeBtn;
+    // Restore focus to the control that opened the modal, not to the modal's
+    // own close button (which is removed during teardown). Hero and rail
+    // routes pass their opener through props; summary-card clicks pass the
+    // button directly.
+    var restoreFocus = opener || (props && props.opener) || null;
 
     ov.addEventListener('click', function(e) {
       if (!e || !e.target) return;
@@ -2028,8 +2253,18 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     // re-opens the interactive checklist; the unconfirmed gear step stays
     // interactive.
     var isDashboardSlot = !!(slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack');
+    // User request: the Gear Pack widget inside an "Everything else" section
+    // (the Active Trip's #ov-secondary-grid or the dashboard's
+    // #dw-secondary-grid) is ALWAYS the compact read-only summary — packing
+    // and editing happen in the Focus grid, the full-panel owner, or the
+    // Edit Pack modal, never in place in a secondary grid. Grid membership
+    // is detected here so the contract holds no matter what props a caller
+    // passes (the AT canvas also sends mode:summary/readOnly, this is the
+    // belt-and-suspenders guarantee at the widget seam).
+    var isSecondarySlot = !!(slotEl && typeof slotEl.closest === 'function' &&
+      (slotEl.closest('#ov-secondary-grid') || slotEl.closest('#dw-secondary-grid')));
     var isSummary = props.mode === 'summary' || props.readOnly === true ||
-      isDashboardSlot ||
+      isDashboardSlot || isSecondarySlot ||
       (showConfirm === true && confirmState.packedComplete === true && !props.forceEdit);
     if (isSummary) {
       _mountGearPackSummary(slotEl, props, allItems, packed, confirmState, draft, wxCtx, categorized);
@@ -2220,6 +2455,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     '</div>';
 
     slotEl.innerHTML = html;
+    _syncUsedControls(slotEl, packed, confirmState);
     // Restore the AT slot's span-2 (full-width) class when the interactive
     // checklist mounts after a read-only summary (the summary mount removed
     // it so the compact card fits a normal 1-column slot).
@@ -2297,6 +2533,25 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
 
     function handleCardClick(e) {
+      // Used/unused audit toggle — only packed rows in a live trip can
+      // become dead weight. Keep the action independent from the checkbox.
+      var usedBtn = e.target.closest && e.target.closest('[data-gp-used-toggle]');
+      if (usedBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var confirmForUse = _readConfirmState();
+        if (!confirmForUse || (confirmForUse.tripState !== 'active' && confirmForUse.tripState !== 'complete')) return;
+        var usedName = usedBtn.getAttribute('data-gp-used-name') || '';
+        var usedState = _readUsedState();
+        usedState[usedName] = usedState[usedName] === false;
+        _writeUsedState(usedState);
+        if (typeof window.atHydrateHeroTools === 'function') {
+          try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
+        }
+        mountGearPackWidget(slotEl, props);
+        if (window.globalShowToast) window.globalShowToast(usedState[usedName] === false ? '✗ Marked unused' : '✓ Marked used', usedName);
+        return;
+      }
+
       // Demo badge → shared demo dialog (canonical surface for demo states)
       var demoBadge = e.target.closest && e.target.closest('[data-gp-action="demo-api-keys"]');
       if (demoBadge) {
@@ -2739,6 +2994,12 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         var state = _getPackedState();
         state[itemName] = !(state[itemName] === true);
         _writeChecklist(state);
+        try {
+          var usageState = _readUsedState();
+          if (state[itemName] === true && usageState[itemName] === undefined) usageState[itemName] = true;
+          if (state[itemName] !== true) delete usageState[itemName];
+          _writeUsedState(usageState);
+        } catch (_) {}
         // Unpacking a ghost (packed-not-in-closet item) removes it from the
         // ghost map too, or it would re-merge as an unchecked row on every
         // reload until deleted (reviewer nit).
@@ -4207,7 +4468,8 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     window.gearPackOpenEditModal = function (slotEl, props) {
       var slot = slotEl || (typeof document !== 'undefined' ? document.getElementById('slot-gearpack-at') : null);
       if (!slot) return false;
-      _openEditPackModal(slot, props || { showConfirm: true, compact: true });
+      var modalProps = props || { showConfirm: true, compact: true };
+      _openEditPackModal(slot, modalProps, modalProps.opener);
       return true;
     };
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

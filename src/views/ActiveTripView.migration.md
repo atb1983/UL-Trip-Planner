@@ -346,7 +346,13 @@ Goal: consume the warmed `window.appDataStore` instead of reading
 - Do NOT break the inspector-always-open rule or let Gear/Journal panels overwrite
   the middle briefing workspace.
 
-## 6. Acceptance for the migration
+## 6. Active Trip parity additions
+
+The deployed hero now owns only the three mandatory phases. Gear and Journal are cross-phase tools exposed by `sc-gear` and `sc-journal`; their panels continue to be mounted by the existing side-inspector owners. The Gear Pack surface also owns `td_gear_used_state`, which records used/unused state only for packed items once the trip is live. ActiveTripView consumes that state for the Wrap dead-weight audit and persists a completed snapshot under `td_active_trip_dead_weight_audit` after the normal active-trip teardown.
+
+The Journal finish reminder is an inline, skippable hero nudge. It must not be converted into a completion gate or a second Journal store. Tool routing passes `{ tool: true }` so opening Gear or Journal never changes the current phase or applies the old six-node layout.
+
+## 7. Acceptance for the migration
 
 - [ ] Gear reads from `window.appDataStore.getGearLibrary()` — no
       `window.GearRepository.getAll()` call in the view; synchronous (no Promise
@@ -372,7 +378,7 @@ Goal: consume the warmed `window.appDataStore` instead of reading
       landed; `ActiveTripView.tests.js` passes (add store-backed tests asserting the
       view hydrates from `appDataStore` in live mode, and that `mock` is sandbox-only).
 
-## 7. Cross-references
+## 8. Cross-references
 
 - Repositories: `src/repositories/GearRepository.mjs` (`getAll()` async),
   `src/repositories/ClimateTrendsRepository.mjs` (deterministic synthesis today).

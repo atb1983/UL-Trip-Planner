@@ -3738,7 +3738,7 @@
   }
 
   /* ── Pre-flight breadcrumbs above the Trip Summary card (Task 1) ──
-     Compact Plan → Weather & Pack → Depart indicator. Reads like a quiet
+     Compact Plan → Brief → Depart indicator. Reads like a quiet
      progress strip; the active (next) step gets the accent wash. */
   .td-prep-steps {
     display: flex;
@@ -5487,7 +5487,9 @@
       margin: 0 2px;
       flex-shrink: 0;
     }
-    /* Tinted chips: duration (amber), trip type (green), relative (purple). */
+    /* Tinted chips: trip type + duration combined (green, user request),
+       relative (purple). td-rng-dur remains as the amber fallback for the
+       rare no-type case. */
     .td-when-range-pill .td-rng-chip {
       display: inline-flex;
       align-items: center;
@@ -6576,12 +6578,12 @@
     // Active Trip → Trip Designer edit flow: the deploy CTA swaps to an
     // update action when editing an existing deployed trip.
     'designer.action.updateAndContinue': { en: '📝 UPDATE AND CONTINUE TRIP', es: '📝 ACTUALIZAR Y CONTINUAR VIAJE' },
-    'designer.action.nextStepsHint': { en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' },
+    'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
     // Pre-flight breadcrumbs above the Trip Summary card (Task 1): a
-    // compact Plan → Weather & Pack → Depart indicator. aria-hidden on the
+    // compact Plan → Brief → Depart indicator. aria-hidden on the
     // numbers/arrows; the strip itself is a labelled landmark.
     'designer.steps.plan':   { en: 'Plan',           es: 'Plan' },
-    'designer.steps.prep':   { en: 'Weather & Pack', es: 'Tiempo y Equipo' },
+    'designer.steps.prep':   { en: 'Brief', es: 'Informe' },
     'designer.steps.depart': { en: 'Depart',         es: 'Salida' },
     // Header label of the sticky deploy bar. Deliberately NOT "Create
     // your trip" — that would echo the 🚀 CREATE TRIP button right below
@@ -6599,6 +6601,10 @@
     // copy (handoff UX doc Task 2): confirms the save AND sets the next
     // step (weather review + gear packing) so the transition is reassuring.
     'designer.deploy.toast': { en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {duration}', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — {activity} en {origin}, {duration}' },
+    // Past-start guard toast (createHandler): trips can never be created or
+    // updated with a start date/time before now (user request). Shown when
+    // the start chip/range/edit-restore carries a stale start.
+    'designer.when.pastStart': { en: '⏰ Pick a start date and time in the future — a trip can\'t start in the past.', es: '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
     'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },
