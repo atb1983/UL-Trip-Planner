@@ -2109,46 +2109,13 @@ function globalMountDashboardView(canvasEl, props) {
   // dynamically via the CTA visibility logic below.
 
   if (atActive) {
-    if (isEl(tripChip)) {
-      tripChip.hidden = false;
-      const chipText = tripChip.querySelector('[data-bind="active-trip-chip"]');
-      let label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
-      const homeName = _resolveHomeLocationName();
-      if (homeName && /^[^A-Za-z\u00C0-\u024F]*$/.test(String(label))) {
-        label = homeName;
-      }
-      if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
-    }
-    if (isEl(activeDurationChip)) {
-      activeDurationChip.hidden = false;
-      const durText = activeDurationChip.querySelector('[data-bind="active-trip-duration"]');
-      if (durText) {
-        const days = atDraft && atDraft.durationDays ? atDraft.durationDays : null;
-        let durLabel;
-        if (days) {
-          if (days < 1) {
-            // Sub-day trips read better in hours ("6h") than "0.25 Days".
-            durLabel = Math.max(1, Math.round(days * 24)) + 'h';
-          } else {
-            durLabel = days + ' Day' + (days === 1 ? '' : 's');
-          }
-        } else {
-          durLabel = locale === 'es' ? '— días' : '— days';
-        }
-        durText.textContent = durLabel;
-      }
-    }
-    if (isEl(activeGearChip)) {
-      activeGearChip.hidden = false;
-      const gearText = activeGearChip.querySelector('[data-bind="active-trip-gear"]');
-      if (gearText) {
-        // TODO-item: the old "{activity} ready" label (e.g. "Walk ready")
-        // read as though the activity itself was ready. With the 🎒 icon
-        // a plain "Gear ready" is self-explanatory; the trip/duration
-        // chips already carry the activity context in the same hero row.
-        gearText.textContent = locale === 'es' ? 'Equipo listo' : 'Gear ready';
-      }
-    }
+    // Hide the legacy status chips — the canonical trip-summary chip row
+    // (dashboard-trip-chips) already carries location · activity · crew ·
+    // start · duration, so these old chips would only duplicate information.
+    // The "Gear ready" chip is also removed per user request.
+    if (isEl(tripChip)) tripChip.hidden = true;
+    if (isEl(activeDurationChip)) activeDurationChip.hidden = true;
+    if (isEl(activeGearChip)) activeGearChip.hidden = true;
     // Canonical TripSummaryChips mirror (user request): when a trip is active,
     // hydrate the dashboard hero's trip-summary chip row with the SAME draft
     // values the Active Trip hero shows (location · activity · crew · start ·

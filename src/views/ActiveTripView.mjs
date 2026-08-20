@@ -652,9 +652,7 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
         '</div>' +
-        '<div class="at-side-briefing-copy" id="at-side-briefing-content">' +
-          '<p class="at-side-briefing-hint">Select a panel from the sidebar to view details.</p>' +
-        '</div>' +
+        '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget

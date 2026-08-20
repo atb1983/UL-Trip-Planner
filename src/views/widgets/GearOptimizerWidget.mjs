@@ -451,7 +451,12 @@
     }
     var body = '<div class="gow-root gow-pad">' + _buildHtml(state) + '</div>';
     var mini = '<div class="widget-mini-preview">' + _buildMini(state) + '</div>';
-    return header + body + mini;
+    var content = header + body + mini;
+    if (typeof window !== 'undefined' && window.BaseWidget &&
+        typeof window.BaseWidget.container === 'function') {
+      return window.BaseWidget.container(content, 'gow-widget', { labelledBy: 'gow-widget-title' });
+    }
+    return '<div class="widget gow-widget" role="region" aria-labelledby="gow-widget-title">' + content + '</div>';
   }
 
   // ═══ Refresh data + re-render in place ═════════════════════════════════════

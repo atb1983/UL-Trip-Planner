@@ -209,7 +209,7 @@ function _brRenderRecommendedTimesHtml(draft, startDate) {
     +   '<div class="br-cond-time">'
     +     '<span class="br-cond-time-ico" aria-hidden="true">🚀</span>'
     +     '<span class="br-cond-time-lbl">Recommended Depart</span>'
-    +     '<span class="br-cond-time-val">' + recTime ? _esc(depart) : _esc(depart) + '</span>'
+    +     '<span class="br-cond-time-val">' + _esc(depart) + '</span>'
     +   '</div>'
     +   '<div class="br-cond-time">'
     +     '<span class="br-cond-time-ico" aria-hidden="true">' + (isOvernight ? '⛺' : '↩️') + '</span>'
@@ -222,27 +222,35 @@ function _brRenderRecommendedTimesHtml(draft, startDate) {
 function _brFormatTimeOfDay(date) {
   if (!date || isNaN(date.getTime())) return '';
   try {
-    var h = date.getUTCHours();
-    var m = date.getUTCMinutes();
+    var h = date.getHours();
+    var m = date.getMinutes();
     var ampm = h >= 12 ? 'PM' : 'AM';
     var h12 = h % 12; if (h12 === 0) h12 = 12;
-    return (m === 0 ? h12 : h12 + ':' + (m < 10 ? '0' + m : m)) + ' ' + ampm;
+    return h12 + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
   } catch (_) { return ''; }
 }
 
 // Recommended Camp = end of hiking day on day 1 of an overnight trip.
 // We pick 18:00 (6 PM) by default — the canonical "camp by sunset" rule.
 function _brCampTimeFromStart(startDate) {
+  // Camp time = sunset-adjusted end of hiking day. For now, use the same
+  // local-time formatting as the depart badge so both surfaces agree.
   if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
-  return '06:00 PM';
+  // Default camp = 12h after start (morning start → evening camp).
+  var camp = new Date(startDate.getTime() + 12 * 3600 * 1000);
+  return _brFormatTimeOfDay(camp) || '06:00 PM';
 }
 
 // Recommended Return = end of last hiking day for day / multi-day trips.
 // Single-day: 18:00 of the start day. Multi-day: 18:00 of the last day.
 function _brReturnTimeFromDraft(draft, startDate) {
   var dur = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
-  if (dur <= 1) return '06:00 PM';
-  return '06:00 PM';
+  if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
+  // Return = end of last hiking day. Single-day: same day evening;
+  // multi-day: evening of the (dur-1) offset day. Uses local time
+  // to match the hero badge's formatStartBadge.
+  var returnDate = new Date(startDate.getTime() + (dur - 1) * 86400000 + 12 * 3600 * 1000);
+  return _brFormatTimeOfDay(returnDate) || '06:00 PM';
 }
 
 // Derive advisories from draft
@@ -400,7 +408,7 @@ function _brBuildOverview(draft, opts) {
   var confirmBtnHtml = '';
   if (!isConfirmed && !noConfirm) {
     confirmBtnHtml = ''
-      + '<button type="button" class="br-confirm-weather-btn" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
+      + '<button type="button" data-br-action="confirm-weather" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
       +   '<span>✅</span> <span>Confirm Weather Briefing</span>'
       + '</button>';
   }
@@ -547,7 +555,7 @@ function _brMount(slotEl) {
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
 
-  var btn = slotEl.querySelector('.br-confirm-weather-btn');
+  var btn = slotEl.querySelector('[data-br-action="confirm-weather"]');
   if (btn) {
     btn.addEventListener('click', function () {
       if (typeof window.globalConfirmWeather === 'function') {

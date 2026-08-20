@@ -58,10 +58,19 @@ function _historyPanelReadStats(trips) {
     if (!tripsCount) tripsCount = trips.length;
     for (var i = 0; i < trips.length; i++) {
       var t = trips[i];
-      var k = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
-      var e = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : 0);
+      var k = (typeof t.km === 'number') ? t.km
+        : (typeof t.distanceKm === 'number' ? t.distanceKm
+          : (typeof t.distance === 'number' ? t.distance
+            : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
+              : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : 0))));
+      var e = (typeof t.elevationGain === 'number') ? t.elevationGain
+        : (typeof t.elevation === 'number' ? t.elevation
+          : (t.missionParams && typeof t.missionParams.elevationGain === 'number' ? t.missionParams.elevationGain
+            : (t.missionParams && typeof t.missionParams.elevation === 'number' ? t.missionParams.elevation : 0)));
       var h = (typeof t.durationHrs === 'number') ? t.durationHrs
-        : (typeof t.hours === 'number' ? t.hours : (typeof t.durationDays === 'number' ? t.durationDays * 24 : 0));
+        : (typeof t.hours === 'number' ? t.hours
+          : (typeof t.durationDays === 'number' ? t.durationDays * 24
+            : (t.missionParams && typeof t.missionParams.durationDays === 'number' ? t.missionParams.durationDays * 24 : 0)));
       totalKm += k; totalElev += e; totalHrs += h;
     }
   }
@@ -87,7 +96,10 @@ function _historyPanelReadYearBuckets(trips) {
     if (!byYear[y]) byYear[y] = { year: y, count: 0, km: 0 };
     byYear[y].count++;
     var k = (typeof t.km === 'number') ? t.km
-      : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
+      : (typeof t.distanceKm === 'number' ? t.distanceKm
+        : (typeof t.distance === 'number' ? t.distance
+          : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
+            : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : 0))));
     byYear[y].km += k;
   }
   var years = [];
@@ -147,13 +159,25 @@ function _historyPanelTripFields(t, idx) {
   var day = dateObj ? String(dateObj.getDate()) : '—';
   var month = dateObj ? months[dateObj.getMonth()] : '';
   var year = dateObj ? String(dateObj.getFullYear()) : '';
+  var time = '';
+  if (dateObj) {
+    var hh = dateObj.getHours();
+    var mm = dateObj.getMinutes();
+    time = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
   var km = (typeof t.km === 'number') ? t.km
-    : (typeof t.distanceKm === 'number' ? t.distanceKm : null);
+    : (typeof t.distanceKm === 'number' ? t.distanceKm
+      : (typeof t.distance === 'number' ? t.distance
+        : (t.missionParams && typeof t.missionParams.distanceKm === 'number' ? t.missionParams.distanceKm
+          : (t.missionParams && typeof t.missionParams.distance === 'number' ? t.missionParams.distance : null))));
   var elev = (typeof t.elevationGain === 'number') ? t.elevationGain
-    : (typeof t.elevation === 'number' ? t.elevation : null);
+    : (typeof t.elevation === 'number' ? t.elevation
+      : (t.missionParams && typeof t.missionParams.elevationGain === 'number' ? t.missionParams.elevationGain
+        : (t.missionParams && typeof t.missionParams.elevation === 'number' ? t.missionParams.elevation : null)));
   var hrs = (typeof t.durationHrs === 'number') ? t.durationHrs
     : (typeof t.hours === 'number' ? t.hours
-      : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
+      : (typeof t.durationDays === 'number' ? t.durationDays * 24
+        : (t.missionParams && typeof t.missionParams.durationDays === 'number' ? t.missionParams.durationDays * 24 : null)));
   var loc = t.locationName || t.location || t.region || '';
   if (!loc) loc = _hpCoordLabel(t.title || t.name || t.origin || (t.missionParams && t.missionParams.origin) || '');
   var crew = t.crew || t.companions || t.partners || '';
@@ -168,7 +192,7 @@ function _historyPanelTripFields(t, idx) {
   if (hrs !== null) statBits.push('⏱️ ' + _historyPanelFmtNum(hrs) + ' hrs');
   var photo = t.photoUrl || t.coverPhoto || t.photo || t.image || t.heroPhoto || (Array.isArray(t.photos) && t.photos[0]) || '';
   return {
-    name: name, day: day, month: month, year: year,
+    name: name, day: day, month: month, year: year, time: time,
     sub: subBits.join(' · '),
     stats: statBits.join(' '),
     km: km, elev: elev, hrs: hrs,
@@ -475,6 +499,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       +     '<div class="hist-card-date">'
       +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
       +       '<span class="hist-card-date-mon">' + _escH(rf.month) + '</span>'
+      +       (rf.time ? '<span class="hist-card-date-time">' + _escH(rf.time) + '</span>' : '')
       +     '</div>'
       +   '</div>'
       +   '<div class="hist-card-body">'
