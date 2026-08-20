@@ -5740,6 +5740,16 @@
     border-color: var(--success, #10b981);
     color: #a7f3d0;
   }
+  /* Combined trip-type + duration chip (user request): the AT hero
+     duration chip carries the type ('⛺ Weekend Trip · 2d') with the same
+     green td-rng-type treatment as the Trip Designer's When pill. Scoped
+     to the AT hero; the shared TripSummaryChips chrome stays untouched
+     (syncChips adds td-rng-chip td-rng-type to the duration chip only). */
+  .at-hero .trip-chip.td-rng-type {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+  }
   /* Emergency SOS chip (profile → emergency contact): red pill so the
      contact is visible at a glance on the active trip card. Hidden when no
      contact is configured (atHydrateHeroSos / atHydrateHeroStat). */

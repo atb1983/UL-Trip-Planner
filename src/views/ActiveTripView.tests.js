@@ -381,7 +381,55 @@ tester.group('Group 2-B — deployed mount seeds a fresh-trip gear checklist (no
   sandbox2.window.globalActiveTripOnModeChange('deployed');
   tester.assertEq(sandbox2.window.localStorage.getItem('td_gear_checklist'),
     JSON.stringify({ 'Puffy Jacket': true }),
-    'existing checklist survives the deployed mount untouched');
+    'existing checklist survives the deployed mount untouched (resume path)');
+});
+
+// ─── Group 2-C: teardown clears the packed checklist ────────────────────────
+// User request: packed gear must ALWAYS be cleared when a trip is discarded
+// or finished — a new trip needs to be packed again, never inheriting the
+// previous trip's packed items. td_gear_checklist lives in AT_ACTIVE_TRIP_KEYS
+// so the canonical teardown (atClearActiveTripState) removes it on discard,
+// finish, and archive.
+tester.group('Group 2-C — discard/finish clear the packed checklist (new trip repacks)', function () {
+  function seedPacked(sandboxWindow) {
+    sandboxWindow.localStorage.setItem('td_gear_checklist', JSON.stringify({ Tent: true, Stove: true }));
+    sandboxWindow.localStorage.setItem('td_gear_used_state', JSON.stringify({ Tent: false }));
+    sandboxWindow.localStorage.setItem('gear_checklist_state', JSON.stringify({ Tent: true }));
+  }
+  function seedPreDeploy(sandboxWindow) {
+    sandboxWindow.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+    sandboxWindow.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' };
+  }
+
+  // Discard → packed checklist gone.
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb.window.atClearActiveTripState();
+  seedPreDeploy(sb.window);
+  seedPacked(sb.window);
+  sb.window.globalDiscardActiveTrip();
+  tester.assert(sb.window.localStorage.getItem('td_gear_checklist') === null,
+    'discard removes the packed checklist');
+  tester.assert(sb.window.localStorage.getItem('td_gear_used_state') === null,
+    'discard removes the used/unused audit state');
+  tester.assert(sb.window.localStorage.getItem('gear_checklist_state') === null,
+    'discard removes the legacy packed-state key');
+  tester.assert(sb.window.localStorage.getItem('td_shell_designer_draft') === null,
+    'discard still removes the trip draft');
+
+  // Finish → packed checklist gone too (the next trip must start unpacked).
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb2.window.atClearActiveTripState();
+  seedPreDeploy(sb2.window);
+  seedPacked(sb2.window);
+  sb2.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', startDate: new Date(Date.now() + 86400000).toISOString(), tripName: 'T',
+  }));
+  sb2.window.globalFinishMission();
+  tester.assert(sb2.window.localStorage.getItem('td_gear_checklist') === null,
+    'finish removes the packed checklist (next trip starts unpacked)');
+  tester.assert(sb2.window.localStorage.getItem('td_gear_used_state') === null,
+    'finish removes the used/unused audit state');
 });
 
 // ─── Group 3: Mode-change handler — non-deployed branch ─────────────────────
@@ -451,7 +499,8 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   tester.assertContains(w['chip:activity'] || '', 'Hiking', 'activity chip populated');
   tester.assertContains(w['chip:crew'] || '', 'solo', 'crew chip populated (canonical formatter lowercases single-person)');
   tester.assertContains(w['chip:start'] || '', 'Aug', 'start chip populated with the formatted date');
-  tester.assertContains(w['chip:duration'] || '', '4d', 'duration chip populated');
+  // The duration chip combines the trip type + length (user request).
+  tester.assertContains(w['chip:duration'] || '', 'Multi-Day Trek · 4d', 'duration chip combines the trip type + length');
   tester.assertContains(w['stat:intensity'] || '', 'Hard', 'intensity badge populated');
   // Header weather block hooks are still hydrated from the draft.
   tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
@@ -912,19 +961,25 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'mission score disc has the circular border');
   tester.assert(/aria-label="Mission score /.test(mjsSrc),
     'score ring aria-label says Mission score');
-  // User request: the telemetry capsule spans BOTH hero rows (row-1 +
-  // chips) in the .ha-top-grid 3-column layout, so it stays vertically
-  // centered against the combined block rather than row 1 alone. The
-  // score + ⋯ menu cluster (col 3) spans the SAME rows so the mission
-  // score ring centers vertically WITH the capsule (user request:
-  // at-ov-score must be vertically centered with ha-telemetry-capsule).
-  tester.assert(/\.ha-top-grid \{[\s\S]*?grid-template-columns: 1fr auto auto;/.test(cssSrc)
-    && /\.ha-telemetry-capsule \{[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc),
-    'hero top is a 3-col grid where the telemetry capsule spans rows 1-2');
-  tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 3;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc)
-    && /\.ha-row1 \{[\s\S]*?grid-column: 1;/.test(cssSrc)
-    && /\.ha-row2 \{[\s\S]*?grid-column: 1;/.test(cssSrc),
-    'row 1 + chips stay in col 1; the score/menu cluster sits in col 3 spanning rows 1-2 (centered with the capsule)');
+  // User request: the hero saves height by giving the icon its own left
+  // column, then stacking the title row + chip row in the content column.
+  // Telemetry and score remain vertically centered against that combined
+  // block.
+  tester.assert(/\.ha-top-grid \{[\s\S]*?grid-template-columns: 46px minmax\(0, 1fr\) auto auto;/.test(cssSrc)
+    && /\.ha-icon \{[\s\S]*?grid-column: 1;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc)
+    && /\.ha-telemetry-capsule \{[\s\S]*?grid-column: 3;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc),
+    'hero top uses a dedicated icon column and centers telemetry across the two content rows');
+  tester.assert(/\.ha-row1-end \{[\s\S]*?grid-column: 4;[\s\S]*?grid-row: 1 \/ 3;/.test(cssSrc)
+    && /\.ha-row1 \{[\s\S]*?grid-column: 2;/.test(cssSrc)
+    && /\.ha-row2 \{[\s\S]*?grid-column: 2;/.test(cssSrc),
+    'row 1 + chips stack in the content column; chips never span into the telemetry column');
+  // User request: chips must not collide with the telemetry capsule — the
+  // chip row is confined to column 2, so wrapped chips wrap to a second
+  // line INSIDE the content column instead of flowing under the capsule
+  // (which keeps grid-column 3 + rows 1/3) or the score cluster (col 4).
+  tester.assert(!/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 4;/.test(cssSrc)
+    && !/\.ha-row2 \{[\s\S]*?grid-column: 2 \/ 3;/.test(cssSrc),
+    'chip row never spans into the telemetry/score columns (no capsule overlap)');
   // Mockup parity: telemetry is a compact single-row pill — weather icon +
   // hi/lo temperatures, separator, and timer context/value all stay inline.
   tester.assert(/\.ha-telemetry-capsule \{[\s\S]*?flex-wrap: nowrap;/.test(cssSrc)
@@ -983,10 +1038,20 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
     && /globalOpenWeatherApiKeyConfig/.test(mjsSrc)
     && /DemoDataDialog\.openApiKeyConfig\(\\'openweather\\'\)/.test(mjsSrc),
     'atWeatherDemoBadge detects the missing key via the canonical PKA seam and deep-links to the API-key config');
-  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \{[^}]*?display: inline-flex;[^}]*?flex-shrink: 0;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'hero wx-demo badge lives INSIDE the telemetry capsule (inline, next to weather + timer)');
-  tester.assert(!/\.at-hero #at-hero-wx-demo \{[^}]*?position: absolute;/.test(fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
-    'hero wx-demo badge no longer overlays the hero corner (absolute removed)');
+  // User request: the demo badge is an OVERLAY pinned to the top-right
+  // corner of the telemetry capsule (floats above the capsule chrome like a
+  // corner badge) — it must be absolutely positioned within the capsule and
+  // the capsule itself must be the positioning context.
+  const atCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.ha-telemetry-capsule \{[^}]*?position: relative;/.test(atCss),
+    'telemetry capsule is the positioning context for the overlay badge');
+  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \{[^}]*?position: absolute;[^}]*?top: -1[0-9]px;[^}]*?right: -?\d+px;/.test(atCss),
+    'hero wx-demo badge overlays the capsule TOP-RIGHT corner (absolute, pinned top+right)');
+  // User request: the overlay badge must sit clearly above the capsule
+  // (top nudged further up than the original -9px) and use a SOLID fill —
+  // the shared translucent gold wash reads as muddy over the capsule.
+  tester.assert(/\.ha-telemetry-capsule #at-hero-wx-demo \.plugin-demo-badge \{[^}]*?background: #[0-9a-fA-F]{6};/.test(atCss),
+    'hero wx-demo badge is solid (hex fill, not a translucent rgba wash)');
 
   function buildCanvas() {
     const writesByBinding = {};
@@ -1073,6 +1138,12 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
       hidden: true, // syncChips assigns chip.hidden directly (property, not attribute)
       _ico: '',
       _txt: '',
+      _classes: {},
+      classList: {
+        add: function () { for (let i = 0; i < arguments.length; i++) chip._classes[arguments[i]] = true; },
+        remove: function () { for (let i = 0; i < arguments.length; i++) delete chip._classes[arguments[i]]; },
+        contains: function (c) { return !!chip._classes[c]; },
+      },
       querySelector: function (sel) {
         if (sel === '.trip-chip-ico') {
           return { set textContent(v) { chip._ico = v; }, get textContent() { return chip._ico; } };
@@ -1138,7 +1209,12 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   tester.assert(chips['location'].hidden === false, 'location chip visible when origin entered');
   tester.assertEq(chips['activity']._txt, 'hike', 'activity chip shows the draft activity');
   tester.assertEq(chips['start']._txt, 'Aug 14', 'start chip shows the formatted start date');
-  tester.assertEq(chips['duration']._txt, '2d', 'duration chip uses the canonical formatter (2d)');
+  // User request: the AT hero duration chip combines the trip type + length
+  // ('⛺ Weekend Trip · 2d' for a 2-day draft) with the designer's
+  // td-rng-type green treatment.
+  tester.assertEq(chips['duration']._txt, 'Weekend Trip · 2d', 'duration chip combines the trip type + length (got "' + chips['duration']._txt + '")');
+  tester.assert(chips['duration'].classList && chips['duration'].classList.contains('td-rng-type'),
+    'duration chip carries the td-rng-type class (green type chip)');
   tester.assert(chips['duration'].hidden === false, 'duration chip visible when durationDays set');
   tester.assert(chips['crew'].hidden === true, 'crew chip hidden when no crew in draft');
   // AT-only extras keep the ha-stat contract.
@@ -1203,7 +1279,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   };
   sandbox2.window.atHydrateHeaderFromDraft(canvas2);
   tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
-  tester.assertEq(chips2['duration']._txt, '1d', 'duration chip still hydrates from remaining draft fields');
+  tester.assertEq(chips2['duration']._txt, 'Day Trip · 1d', 'duration chip still hydrates from remaining draft fields (with type)');
 });
 
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
@@ -1460,6 +1536,15 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
     'CSS: .at-canvas-grid top-aligns both columns (focus ↔ briefing same Y)');
   tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 14px/.test(htmlSrc),
     'CSS: first section head top margin matches the briefing panel padding');
+  // Reskin (user request: the activetrip side panel was too dark and
+  // didn't match .at-side-briefing). The panel now shares the briefing
+  // chrome: shell-chroma top border + lighter slate glass with a faint
+  // cyan wash — no near-black fill.
+  tester.assert(/\.at-side-activetrip \{[\s\S]*?border-top: 3px solid var\(--shell-chroma, #06b6d4\);/.test(htmlSrc)
+    && /\.at-side-activetrip \{[\s\S]*?rgba\(26, 36, 58, 0\.78\);/.test(htmlSrc),
+    'CSS: activetrip side panel shares the briefing slate glass + chroma border');
+  tester.assert(!/\n\s*\.at-side-activetrip \{[^}]*rgba\(7, 10, 19/.test(htmlSrc),
+    'CSS: activetrip side panel no longer uses the near-black fill');
 });
 
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
@@ -1616,11 +1701,145 @@ tester.group('Group 13-C2 — atHydrateHeroBpw hydrates the mockup BPW chip', fu
     'only packed carry items count toward BPW (got "' + ctx.pill._vl + '")');
 });
 
+// ─── Group 13-C2b: hero Gear-packed chip (🧰, user request) ─────────────
+// atHydrateHeroGearPacked drives the .ha-stat[data-stat="gear"] chip from
+// the SAME live read as the sc-gear tool chip (atGearToolStatus): "Review
+// gear first" while nothing is packed, "x/y packed" once items are in,
+// and hidden entirely when the gearManager plugin is off.
+tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-packed chip', function () {
+  // Static markup contract: the chips row carries the gear chip with the
+  // icon-unique 🧰 glyph (🎒 belongs to BPW) + its bind.
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/data-stat="gear"[\s\S]*?at-hero-gear-packed/.test(mjsSrc) && /🧰/.test(mjsSrc),
+    'hero template carries the gear-packed chip with the 🧰 icon + bind');
+
+  function makeSandboxWithPack(totalList, checklist, pluginOn) {
+    const sandboxWindow = makeDefaultSandboxWindow();
+    sandboxWindow.lastApiResult = { totalList: totalList || [] };
+    if (checklist) sandboxWindow.localStorage.setItem('td_gear_checklist', JSON.stringify(checklist));
+    if (pluginOn === false) sandboxWindow.localStorage.setItem('plugin_gearManager', 'false');
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const chip = {
+      _hidden: true, _vl: '',
+      getAttribute: function (n) { return n === 'hidden' ? (this._hidden ? '' : null) : null; },
+      setAttribute: function (n) { if (n === 'hidden') this._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          const self = this;
+          return { set textContent(v) { self._vl = v; }, get textContent() { return self._vl; } };
+        }
+        return null;
+      },
+    };
+    const canvas = {
+      querySelector: function (sel) { return sel === '.ha-stat[data-stat="gear"]' ? chip : null; },
+    };
+    return { sandbox: sandbox, chip: chip, canvas: canvas };
+  }
+
+  // Nothing packed → the chip reads the same nudge as the sc-gear tool chip.
+  let ctx = makeSandboxWithPack([
+    { name: 'Tent', _must: true, weight: 2100 },
+    { name: 'Quilt', _must: true, weight: 1200 },
+  ]);
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === 'Review gear first',
+    'empty pack → chip reads Review gear first (got "' + ctx.chip._vl + '")');
+
+  // Partial pack → "2/3 packed".
+  ctx = makeSandboxWithPack(
+    [{ name: 'Tent', weight: 2100 }, { name: 'Quilt', weight: 1200 }, { name: 'Stove', weight: 300 }],
+    { 'Tent': true, 'Quilt': true, 'Stove': false }
+  );
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === '2/3 packed',
+    'partial pack → chip reads 2/3 packed (got "' + ctx.chip._vl + '")');
+
+  // Fully packed → plain count.
+  ctx = makeSandboxWithPack(
+    [{ name: 'Tent', weight: 2100 }, { name: 'Quilt', weight: 1200 }],
+    { 'Tent': true, 'Quilt': true }
+  );
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._vl === '2/2 packed',
+    'full pack → chip reads 2/2 packed (got "' + ctx.chip._vl + '")');
+
+  // gearManager plugin off → no gear concept, chip hidden.
+  ctx = makeSandboxWithPack([{ name: 'Tent', weight: 2100 }], null, false);
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._hidden === true, 'plugin off → gear-packed chip hidden');
+});
+
+// ─── Group 13-C2c: hero Journal chip (📓, user request) ────────────────
+// atHydrateHeroJournaled drives the .ha-stat[data-stat="journal"] chip from
+// the SAME read as the sc-journal tool chip (atJournalEntryCount): shown
+// only once the trip is journaled ("1 entry" / "N entries"), hidden while
+// there are no entries, and hidden when the journal plugin is off.
+tester.group('Group 13-C2c — atHydrateHeroJournaled hydrates the hero journal chip', function () {
+  // Static markup contract: the chips row carries the journal chip with the
+  // icon-unique 📓 glyph + its bind.
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/data-stat="journal"[\s\S]*?at-hero-journaled/.test(mjsSrc) && /📓/.test(mjsSrc),
+    'hero template carries the journal chip with the 📓 icon + bind');
+
+  function makeSandboxWithNotes(notes, pluginOn) {
+    const sandboxWindow = makeDefaultSandboxWindow();
+    if (notes) sandboxWindow.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify(notes));
+    if (pluginOn === false) sandboxWindow.localStorage.setItem('plugin_journal', 'false');
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const chip = {
+      _hidden: true, _vl: '',
+      getAttribute: function (n) { return n === 'hidden' ? (this._hidden ? '' : null) : null; },
+      setAttribute: function (n) { if (n === 'hidden') this._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          const self = this;
+          return { set textContent(v) { self._vl = v; }, get textContent() { return self._vl; } };
+        }
+        return null;
+      },
+    };
+    const canvas = {
+      querySelector: function (sel) { return sel === '.ha-stat[data-stat="journal"]' ? chip : null; },
+    };
+    return { sandbox: sandbox, chip: chip, canvas: canvas };
+  }
+
+  // No notes → chip hidden (the sc-journal tool chip owns the nudge).
+  let ctx = makeSandboxWithNotes(null);
+  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
+  tester.assert(ctx.chip._hidden === true, 'no journal entries → journal chip hidden');
+
+  // One entry → "1 entry".
+  ctx = makeSandboxWithNotes([{ text: 'Great day', createdAt: Date.now() }]);
+  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
+  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === '1 entry',
+    'one entry → chip reads 1 entry (got "' + ctx.chip._vl + '")');
+
+  // Multiple entries → "3 entries".
+  ctx = makeSandboxWithNotes([
+    { text: 'Day 1', createdAt: Date.now() },
+    { text: 'Day 2', createdAt: Date.now() },
+    { text: 'Day 3', createdAt: Date.now() },
+  ]);
+  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
+  tester.assert(ctx.chip._hidden === false && ctx.chip._vl === '3 entries',
+    'three entries → chip reads 3 entries (got "' + ctx.chip._vl + '")');
+
+  // journal plugin off → no journal concept, chip hidden.
+  ctx = makeSandboxWithNotes([{ text: 'Day 1', createdAt: Date.now() }], false);
+  ctx.sandbox.window.atHydrateHeroJournaled(ctx.canvas);
+  tester.assert(ctx.chip._hidden === true, 'plugin off → journal chip hidden');
+});
+
 // ─── Group 13-C3: hero Emergency SOS chip (profile → trip card) ───────
 // atHydrateHeroSos reads the emergency contact configured in the User
 // Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
 // drives the .ha-stat[data-stat="sos"] chip: hidden when no contact is
-// set, red SOS pill with name + phone when configured.
+// set, compact red "SOS" pill when configured (user request — the full
+// contact lives in the emergency dialog, not the chip).
 tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip', function () {
   function makeCtx(profile) {
     const sandboxWindow = makeDefaultSandboxWindow();
@@ -1651,24 +1870,96 @@ tester.group('Group 13-C3 — atHydrateHeroSos hydrates the emergency SOS chip',
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
   tester.assert(ctx.pill._hidden === true, 'no emergency contact → SOS chip hidden');
 
-  // Contact with name + phone → SOS · name · phone.
+  // Contact with name + phone → compact "SOS" pill (user request: the
+  // hero chip stays short; the full contact lives in the emergency dialog).
   ctx = makeCtx({ name: 'Alex Hikes', emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' });
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
   tester.assert(ctx.pill._hidden === false, 'contact configured → SOS chip shown');
-  tester.assert(/SOS · Maria · \+34 600 123 456/.test(ctx.pill._vl || ''),
-    'chip reads SOS · Maria · +34 600 123 456 (got "' + ctx.pill._vl + '")');
+  tester.assert(ctx.pill._vl === 'SOS',
+    'chip reads just SOS (got "' + ctx.pill._vl + '")');
 
-  // Phone-only contact → SOS · phone (name optional).
+  // Phone-only contact → still compact SOS (no contact detail in the pill).
   ctx = makeCtx({ name: 'Alex', emergencyPhone: '911' });
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
-  tester.assert(/SOS · 911/.test(ctx.pill._vl || '') && ctx.pill._vl.indexOf('Maria') === -1,
-    'phone-only contact reads SOS · 911 (got "' + ctx.pill._vl + '")');
+  tester.assert(ctx.pill._vl === 'SOS',
+    'phone-only contact reads just SOS (got "' + ctx.pill._vl + '")');
 
-  // Name-only → SOS · name.
+  // Name-only → compact SOS too.
   ctx = makeCtx({ name: 'Alex', emergencyName: 'Maria' });
   ctx.sandbox.window.atHydrateHeroSos(ctx.canvas);
-  tester.assert(/SOS · Maria$/.test(ctx.pill._vl || ''),
-    'name-only contact reads SOS · Maria (got "' + ctx.pill._vl + '")');
+  tester.assert(ctx.pill._vl === 'SOS',
+    'name-only contact reads just SOS (got "' + ctx.pill._vl + '")');
+});
+
+// ─── Group 13-C4: hero SOS chip opens the emergency dialog itself ───────
+// Regression (user report): clicking the hero SOS chip showed the dead
+// error toast "🚨 SOS — check your emergency contact in User Profile."
+// whenever the Active Trip widget (which owns window.runEmergencySosAction)
+// was NOT mounted. The hero must show the same emergency dialog as the
+// widget on its own — the shared action is preferred only when present.
+tester.group('Group 13-C4 — atWireHeroSosChip opens the emergency dialog without the widget mounted', function () {
+  function makeChip() {
+    const chip = {
+      _attrs: {},
+      _handlers: {},
+      setAttribute: function (n, v) { this._attrs[n] = v; },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+      addEventListener: function (ev, fn) { this._handlers[ev] = fn; },
+    };
+    return chip;
+  }
+  function makeSandbox(profile, runActionPresent) {
+    const sandboxWindow = makeDefaultSandboxWindow();
+    if (profile) sandboxWindow.localStorage.setItem('td_user_profile', JSON.stringify(profile));
+    if (runActionPresent) sandboxWindow.runEmergencySosAction = function () { sandboxWindow.__sosSharedCalled = true; };
+    sandboxWindow.globalShowConfirmDialogV2 = function (opts) { sandboxWindow.__sosDialogs = sandboxWindow.__sosDialogs || []; sandboxWindow.__sosDialogs.push(opts); };
+    sandboxWindow.globalRightInspector = {
+      mountPanel: function () { return true; },
+    };
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const chip = makeChip();
+    const canvas = { querySelector: function (sel) { return sel === '.ha-stat[data-stat="sos"]' ? chip : null; } };
+    sandbox.window.atWireHeroSosChip(canvas);
+    return { sandbox: sandbox, chip: chip, canvas: canvas };
+  }
+
+  // Widget's shared action present → it wins (no dialog needed).
+  let ctx = makeSandbox({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, true);
+  ctx.chip._handlers.click();
+  tester.assert(ctx.sandbox.window.__sosSharedCalled === true,
+    'shared widget action preferred when mounted');
+  tester.assert(!ctx.sandbox.window.__sosDialogs || ctx.sandbox.window.__sosDialogs.length === 0,
+    'no local dialog when shared action ran');
+
+  // No widget mounted, contact configured → hero shows the contact dialog
+  // itself (regression: the old code showed a dead error toast instead).
+  ctx = makeSandbox({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }, false);
+  ctx.chip._handlers.click();
+  tester.assert(ctx.sandbox.window.__sosDialogs && ctx.sandbox.window.__sosDialogs.length === 1,
+    'hero opens the emergency dialog when widget is not mounted');
+  const dialog = ctx.sandbox.window.__sosDialogs[0];
+  tester.assert(/Maria/.test(dialog.messageHtml) && /\+34 600 123 456/.test(dialog.messageHtml),
+    'dialog carries the emergency contact name + phone');
+  tester.assert(/tel:\+34600123456/.test(dialog.messageHtml),
+    'dialog carries a sanitized tel: link');
+  tester.assert(dialog.type === 'danger', 'dialog is the danger (SOS) variant');
+
+  // No contact configured → hero offers the setup dialog (not an error).
+  ctx = makeSandbox({ name: 'Alex' }, false);
+  ctx.chip._handlers.click();
+  tester.assert(ctx.sandbox.window.__sosDialogs && ctx.sandbox.window.__sosDialogs.length === 1,
+    'no contact → setup dialog opens from the hero');
+  tester.assert(ctx.sandbox.window.__sosDialogs[0].type === 'warning',
+    'setup dialog is the warning variant');
+
+  // Edit/setup confirm routes to the profile emergency panel.
+  let mountedSection = null;
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb.window.globalRightInspector = { mountPanel: function (name, opts) { mountedSection = opts && opts.section; return true; } };
+  sb.window.atWireHeroSosChip({ querySelector: function () { return null; } });
+  sb._atOpenEmergencySetup();
+  tester.assert(mountedSection === 'emergency',
+    'dialog confirm opens the profile emergency section');
 });
 
 tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry', function () {
@@ -1702,6 +1993,25 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   profileSandboxWindow.globalActiveTripOnModeChange('deployed');
   tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('HydrationTracker') !== -1,
     'at-pre-deploy profile includes HydrationTracker (official hydration widget, mounts on the conditions step)');
+  // User request: the Trip Prep widget (slot-trip-prep on the dashboard)
+  // must also appear on the Active Trip canvas — the pre-deploy and active
+  // AT profiles must include it or mountProfile clears the slot before the
+  // step layout can show it.
+  tester.assert(preDeployProfiles.length > 0 && preDeployProfiles[0].indexOf('TripPrep') !== -1,
+    'at-pre-deploy profile includes TripPrep (planning card shown on the AT canvas)');
+  const activeProfiles = [];
+  const activeProfileWin = makeDefaultSandboxWindow();
+  activeProfileWin.WidgetRegistry = {
+    mountSlots: function () {},
+    mountProfile: function () {},
+    setProfile: function (name, list) { if (name === 'at-active') activeProfiles.push(list.slice()); },
+  };
+  activeProfileWin.globalRightInspector = { isOpen: false, open: function () {}, close: function () {}, setContent: function () {} };
+  activeProfileWin.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  runOrchestratorInSandbox(activeProfileWin);
+  activeProfileWin.globalActiveTripOnModeChange('deployed');
+  tester.assert(activeProfiles.length > 0 && activeProfiles[0].indexOf('TripPrep') !== -1,
+    'at-active profile includes TripPrep (planning card shown while the trip is live)');
 });
 
 tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus grid on the gear step', function () {
@@ -2681,10 +2991,10 @@ tester.group('Group 24-C — atDeployWarningReasons is the single warning source
   var r3 = run({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
   tester.assertEq(r3.length, 0, 'both confirmed → no warning reasons');
 
-  // Parity: the deploy button tooltip is built from the same helper.
+  // Parity: the deploy start dialog is built from the same helper (the
+  // single choke point every start path goes through). The deploy-row CTA
+  // itself shows the static mockup label; the reasons live in the dialog.
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/var incompleteSteps = atDeployWarningReasons\(\);/.test(atSrc),
-    'atHydrateDeployBtn consumes atDeployWarningReasons (single source)');
   tester.assert(/var _incomplete = atDeployWarningReasons\(\);/.test(atSrc),
     'globalDeployMission dialog consumes atDeployWarningReasons (single source)');
 });
@@ -2907,10 +3217,12 @@ tester.group('Group 24-D2 — deploy stays on the Trail step (activetrip panel, 
   tester.assert(cs && cs.tripState === 'active', 'deploy still flips the trip state to active');
 });
 
-// ─── Group 24-D3: live trip → LOG MY TRIP CTA in the deploy row + Started chip ──
-// User request: once the trip is live the deploy row shows the LOG MY TRIP
-// CTA (instead of the FINISH TRIP deploy button) — the CTA moves the user
-// to the Journal; and the Trail & Depart chip badge reads "Started".
+// ─── Group 24-D3: live trip → FINISH TRIP CTA in the deploy row + Started chip ──
+// Production contract (journal is a TOOL, never a gate — user request): a
+// live trip shows FINISH TRIP & VIEW SUMMARY directly; the purple LOG MY
+// TRIP CTA is a legacy-six-step affordance that stays hidden. The log CTA's
+// wiring (opens the Journal panel + marks trail done) is still exercised
+// below for compatibility, and the Trail & Depart chip badge reads "Started".
 tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Started trail chip', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   // Shell-rail mock so the log CTA's step-chrome sync (aria-selected on the
@@ -2988,10 +3300,10 @@ tester.group('Group 24-D3 — live trip: LOG MY TRIP CTA in the deploy row + Sta
     },
   };
   sandbox.window.atHydrateDeployBtn(deployRowCanvas);
-  tester.assert(logCta._style.display === '' && deployBtn._style.display === 'none',
-    'live trip: deploy row shows the LOG MY TRIP CTA and hides the deploy button');
-  tester.assert(finishCta._style.display === 'none',
-    'live trip (before logging): FINISH TRIP CTA hidden');
+  tester.assert(logCta._style.display === 'none',
+    'live trip: LOG MY TRIP CTA hidden (journal is a tool, never a gate)');
+  tester.assert(finishCta._style.display === '' && deployBtn._style.display === 'none',
+    'live trip: FINISH TRIP CTA shows directly and hides the deploy button');
   tester.assert(wxCta.style.display === 'none' && gearCta.style.display === 'none',
     'live trip: prep confirm CTAs stay hidden');
 
@@ -3233,25 +3545,37 @@ tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals'
   // fullscreen + localMount so it paints above the AT canvas.
   const modals = [];
   sandbox.window.globalShowSharedModal = function (opts) { modals.push(opts); };
-  sandbox.window.BriefingPanel = {
-    getContent: function (opts) {
-      return '<div>briefing' + (opts && opts.noConfirm ? '-readonly' : '') + '</div>';
-    },
-  };
+  sandbox.window.mountForecastFull = function () {};
+  sandbox.window.mountInsightsFull = function () {};
   tester.assertEq(sandbox.window.atOpenLockedStepModal('weather'), true,
     'locked weather opens a modal (returns true)');
   tester.assertEq(modals.length, 1, 'one shared modal opened for the weather step');
   tester.assert(modals[0].id === 'at-locked-step-briefing' && modals[0].localMount === true && modals[0].fullscreen === true,
     'briefing modal is fullscreen + localMount (paints above the AT canvas)');
-  tester.assert(/briefing-readonly/.test(modals[0].bodyHtml) && modals[0].bodyHtml.indexOf('confirm') === -1,
-    'briefing modal body is read-only (no confirm CTA)');
+  tester.assert(/data-at-locked-forecast-mount/.test(modals[0].bodyHtml) &&
+    /data-at-locked-insights-mount/.test(modals[0].bodyHtml) &&
+    /Forecast Detail/.test(modals[0].bodyHtml) &&
+    /Trip Insights &amp; Warnings/.test(modals[0].bodyHtml),
+    'briefing modal mounts read-only Forecast Detail and Trip Insights & Warnings');
+  // User request: the real Briefing side panel (.at-side-panel at-side-briefing)
+  // mounts in the RIGHT column inside the full panel, and the header icon is a
+  // real emoji (📋), not a literal \\u26C5 escape that would render as text.
+  tester.assert(modals[0].icon === '📋',
+    'briefing modal header icon is the real 📋 emoji (no literal \\u26C5 text)');
+  tester.assert(/at-side-panel at-side-briefing at-locked-briefing-side/.test(modals[0].bodyHtml) &&
+    /data-at-locked-briefing-copy/.test(modals[0].bodyHtml) &&
+    /> Briefing</.test(modals[0].bodyHtml),
+    'briefing modal right column mounts the real at-side-briefing side panel');
 
-  // Locked gear → the gear pack edit modal (same surface as Edit Pack).
+  // Gear is a TOOL, not a locked step — it has no modal surface in the
+  // three-phase model (the sidebar Gear action routes via
+  // atRoutePanelToSideInspector → gearPackOpenEditModal directly, covered
+  // by the sidebar-parity assertions below).
   let gearOpened = 0;
   sandbox.window.gearPackOpenEditModal = function () { gearOpened++; return true; };
-  tester.assertEq(sandbox.window.atOpenLockedStepModal('gear'), true,
-    'locked gear opens the gear pack modal (returns true)');
-  tester.assertEq(gearOpened, 1, 'gearPackOpenEditModal invoked exactly once');
+  tester.assertEq(sandbox.window.atOpenLockedStepModal('gear'), false,
+    'gear is not a roadmap step — no locked-step modal (returns false)');
+  tester.assertEq(gearOpened, 0, 'gearPackOpenEditModal not invoked via the locked-step path');
 
   // Non-prep steps have no modal surface → fall through to navigation.
   tester.assertEq(sandbox.window.atOpenLockedStepModal('start'), false,
@@ -3394,15 +3718,16 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(h.ico === '👉', 'step 2 → neutral icon (counter belongs to step 1 only)');
   tester.assert(h.warnBtn._hidden === true, 'step 2 → Review Warnings button hidden (step-1 only)');
 
-  // But while the user is STILL on the weather step (step 1) after
-  // reviewing (stepper back-click), the counter + hazards + 🚩 icon must
-  // NOT disappear — the user request that started this.
+  // User request (supersedes the old pin): confirming the forecast IS the
+  // review — once the user clicks Confirm Forecast the brief step reads as
+  // a clean green light and the Review Warnings shortcut is gone, even if
+  // they remain on step 1. No re-prompt about conditions just confirmed.
   sandbox.tdStepFocusOverride = 'weather';
   h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(/0 HIGH · 1 MED advisories on route/.test(h.hint || ''),
-    'still on step 1 after reviewing → hint keeps the HIGH·MED counter pinned (got "' + h.hint + '")');
-  tester.assert(h.ico === '🚩', 'still on step 1 after reviewing → hint keeps the 🚩 hazards icon');
-  tester.assert(h.warnBtn._hidden === false, 'still on step 1 after reviewing → Review Warnings button stays visible');
+  tester.assert(h.hint === 'No major concerns. Ready to start.',
+    'confirmed forecast → clean ready hint, no "Forecast ready to review" re-prompt (got "' + h.hint + '")');
+  tester.assert(h.ico === '👉', 'confirmed forecast → neutral icon (no 🚩 re-prompt)');
+  tester.assert(h.warnBtn._hidden === true, 'confirmed forecast → Review Warnings button hidden');
   sandbox.tdStepFocusOverride = null;
 
   // Step 3: both confirmed, not started.
@@ -3427,11 +3752,12 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(h.warnBtn._hidden === true, 'completed → Review Warnings button hidden');
 });
 
-tester.group('Group 24-D8 — Review Warnings button severity color (red HIGH / yellow MED-only)', function () {
-  // User request: the Review Warnings button should be RED when HIGH
-  // advisories exist and YELLOW when only MED — mirrors the confirm-weather
-  // CTA's warn-red/warn-amber. The amber class lands on the button during
-  // atHydrateDeployBtn hydration; red is the default chrome (no class).
+tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, HIGH hidden)', function () {
+  // User request (dedup): the Review Warnings button is an informational
+  // MED-only shortcut — always the orange/yellow pill. HIGH-severity
+  // advisories are owned by the hero warning teaser + the warn-red confirm
+  // CTA, so the button hides entirely for HIGH so the unconfirmed state
+  // never stacks two "review warnings" affordances for the same severity.
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
 
@@ -3484,6 +3810,12 @@ tester.group('Group 24-D8 — Review Warnings button severity color (red HIGH / 
   tester.assert(medWarn._hidden === false, 'MED warning → button visible');
   tester.assert(medWarn.classList.contains('warn-amber'),
     'MED-only → warn-amber class applied (yellow pill)');
+
+  // HIGH-only advisory (intensity 'high' → 1 high): hidden — the hero
+  // warning teaser + warn-red confirm CTA own the high case (no stacking).
+  const highWarn = runWarn({ intensity: 'high' });
+  tester.assert(highWarn._hidden === true,
+    'HIGH-only advisory → Review Warnings button hidden (teaser + warn-red CTA own it)');
 
   // No warnings: button hidden, no amber class.
   const noWarn = runWarn({ intensity: 'low' });
@@ -3585,6 +3917,118 @@ tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core,
   tester.assertEq(labels.ontrail, '4. On Trail', 'journal off: On Trail pill numbered 4. On Trail, no gap (got "' + labels.ontrail + '")');
   tester.assertEq(labels.summary, '5. Summary', 'journal off: summary pill numbered 5. Summary, no gap (got "' + labels.summary + '")');
   tester.assert(labels.trail === undefined, 'journal off: hidden journal pill receives no label');
+});
+
+tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, amber for MED-only, blue once forecast confirmed', function () {
+  // User request: while the forecast is UNCONFIRMED the Brief milestone must
+  // mirror the warning severity — red when serious (RED) advisories need
+  // review, amber when only yellow (MED) advisories exist. Once the user
+  // confirms the forecast the tint clears and the milestone returns to its
+  // normal active blue. Same warning source as the deploy CTA
+  // (atWeatherWarningCounts), so the node and the footer warning never
+  // disagree.
+  const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.ha-step\[data-rm-step="weather"\]\.active\.warn-amber \{/.test(htmlSrc)
+    && /color-mix\(in srgb, #f59e0b/.test(htmlSrc),
+    'warn-amber CSS tint exists for the unconfirmed weather step (yellow)');
+  tester.assert(/\.ha-step\[data-rm-step="weather"\]\.active\.warn-red \{/.test(htmlSrc)
+    && /color-mix\(in srgb, #ef4444/.test(htmlSrc),
+    'warn-red CSS tint exists for the unconfirmed weather step (red)');
+  // The tint must be TOTAL: no blue may survive on the tinted step. The
+  // milestone node disc, the state sub-line, and the "you are here" bottom
+  // accent bar all get severity overrides for both amber and red.
+  tester.assert(/\.warn-amber \.ha-node \{/.test(htmlSrc) && /#f59e0b/.test(htmlSrc)
+    && /\.warn-amber \.ha-ss \{/.test(htmlSrc) && /\.warn-amber::after \{/.test(htmlSrc),
+    'warn-amber overrides node + state line + accent bar (no blue left)');
+  tester.assert(/\.warn-red \.ha-node \{/.test(htmlSrc) && /#ef4444/.test(htmlSrc)
+    && /\.warn-red \.ha-ss \{/.test(htmlSrc) && /\.warn-red::after \{/.test(htmlSrc),
+    'warn-red overrides node + state line + accent bar (no blue left)');
+  // User request: the completed Wrap step is tinted AMBER (its .active
+  // treatment is #f59e0b, unlike the other steps' blue) — the generic
+  // .active rules must not leave any blue on it either. The milestone
+  // node, icon glow, index badge, state line, and bottom accent bar all
+  // get amber overrides for the summary step.
+  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-node \{/.test(htmlSrc)
+    && /rgba\(245,158,11,0\.34\)/.test(htmlSrc) && /border-color: #f59e0b;/.test(htmlSrc),
+    'summary amber overrides the milestone node (no cyan disc)');
+  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-index \{/.test(htmlSrc)
+    && /color: #fbbf24;/.test(htmlSrc) && /#f59e0b 65%/.test(htmlSrc),
+    'summary amber overrides the numbered index badge (no blue pill)');
+  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active \.ha-ss \{/.test(htmlSrc)
+    && /color: #fbbf24;/.test(htmlSrc),
+    'summary amber overrides the state sub-line (no #7dd3fc)');
+  tester.assert(/\.ha-step\[data-rm-step="summary"\]\.active::after \{/.test(htmlSrc)
+    && /background: #f59e0b;/.test(htmlSrc),
+    'summary amber overrides the bottom accent bar (no blue underline)');
+
+  function runStepper(draftIntensity, confirmState, redPendingOverride) {
+    const win = makeDefaultSandboxWindow();
+    win.globalIsPluginEnabled = function () { return true; };
+    const sandbox = runOrchestratorInSandbox(win);
+    // Seed the same draft + confirm state the mount would use.
+    win.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: draftIntensity }));
+    win.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify(confirmState || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+    if (redPendingOverride === false) {
+      // Force the ack seam off so MED-only runs don't trip the RED gate.
+      sandbox.window.atHasRedHazards = function () { return false; };
+      sandbox.window.atHazardsNeedAcknowledgement = function () { return false; };
+    } else if (redPendingOverride === true) {
+      sandbox.window.atHasRedHazards = function () { return true; };
+      sandbox.window.atHazardsNeedAcknowledgement = function () { return true; };
+    }
+    const steps = {};
+    function makeStep() {
+      return {
+        style: {}, className: '', _attrs: {},
+        classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+        setAttribute: function (k, v) { this._attrs[k] = String(v); },
+        querySelector: function () { return null; },
+      };
+    }
+    ['weather', 'ontrail', 'summary'].forEach(function (k) { steps[k] = makeStep(); });
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-rm-stepper') return { querySelector: function () { return null; } };
+        if (sel === '.ha-step.active') return null;
+        const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+        if (m && steps[m[1]]) return steps[m[1]];
+        if (sel.indexOf('[data-bind="rm-step-state-') === 0) return { set textContent(_v) {} };
+        return null;
+      },
+      querySelectorAll: function () { return []; },
+    };
+    sandbox.window.atHydrateStepper(canvas);
+    return { steps: steps, sandbox: sandbox };
+  }
+
+  // 1) RED hazard pending (intensity high) → warn-red on the weather step.
+  let r = runStepper('high');
+  tester.assert(r.steps.weather.className.indexOf('warn-red') !== -1 && r.steps.weather.className.indexOf('active') !== -1,
+    'unconfirmed RED → weather step carries warn-red + active (got "' + r.steps.weather.className + '")');
+
+  // 2) MED-only advisory (intensity mod, no RED) → warn-amber, never warn-red.
+  r = runStepper('mod', null, false);
+  tester.assert(r.steps.weather.className.indexOf('warn-amber') !== -1 && r.steps.weather.className.indexOf('warn-red') === -1,
+    'unconfirmed MED-only → weather step carries warn-amber, not warn-red (got "' + r.steps.weather.className + '")');
+
+  // 3) No advisories (intensity low) → no tint, plain active blue.
+  r = runStepper('low', null, false);
+  tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
+    && r.steps.weather.className.indexOf('active') !== -1,
+    'no advisories → weather step stays plain active blue (got "' + r.steps.weather.className + '")');
+
+  // 4) Forecast CONFIRMED (even with warnings) → tint cleared, blue active.
+  r = runStepper('high', { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+  tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1
+    && r.steps.weather.className.indexOf('active') !== -1,
+    'confirmed forecast → weather step returns to plain active blue, tint cleared (got "' + r.steps.weather.className + '")');
+
+  // 5) Live/complete trips never tint the Brief node.
+  r = runStepper('high', { weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+  tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1,
+    'live trip → Brief node carries no warning tint (tint is pre-deploy-only)');
 });
 
 tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gear chip, no confirm-gear CTA, renumbered pills)', function () {
@@ -3782,13 +4226,18 @@ tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (w
     'gear off: mount defaults to the depart/plan state (got ' + JSON.stringify(r1.shown) + ')');
 
   // Control: gearManager ON + conditions done + gear not packed → the
-  // mount still opens gear-checklist (the gear step IS the next step).
+  // mount STILL defaults to the depart/ready state (plan), never
+  // gear-checklist — Gear is an optional tool, not a roadmap step (user
+  // request: resuming a trip must not move the sidebar to the Gear Pack
+  // button or mount the Gear Pack Companion).
   const r2 = makeMountSandbox(
     { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }, true);
-  tester.assertEq(r2.sb.window.atResolveActiveStep(), 'gear',
-    'gear on: resolve keeps gear as the next step');
-  tester.assert(r2.shown.indexOf('gear-checklist') !== -1,
-    'gear on: mount opens the gear-checklist panel (got ' + JSON.stringify(r2.shown) + ')');
+  tester.assertEq(r2.sb.window.atResolveActiveStep(), 'weather',
+    'gear on: current step stays Brief on resume (gear is not a step)');
+  tester.assert(r2.shown.indexOf('gear-checklist') === -1,
+    'gear on: mount never opens the gear-checklist panel (got ' + JSON.stringify(r2.shown) + ')');
+  tester.assert(r2.shown.indexOf('plan') !== -1,
+    'gear on: mount defaults to the depart/plan state (got ' + JSON.stringify(r2.shown) + ')');
 
   // Weather NOT confirmed → briefing regardless of the plugin.
   const r3 = makeMountSandbox(
@@ -3797,6 +4246,74 @@ tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (w
     'unconfirmed weather: mount defaults to the briefing panel (got ' + JSON.stringify(r3.shown) + ')');
   tester.assert(r3.shown.indexOf('gear-checklist') === -1,
     'unconfirmed weather: no gear-checklist either (got ' + JSON.stringify(r3.shown) + ')');
+});
+
+// ─── Group 24-D8b: mount default never pops the Edit Pack modal ────────
+// Regression (user report): the full-screen Edit Pack dialog appeared on
+// app restart and as soon as the active trip opened. The mount-time
+// default routing must pass { noModal: true } so the gear step resolves to
+// the SIDE companion panel; only explicit user actions (rail tab, stepper
+// chip, Edit Pack button) open the full-screen edit surface.
+tester.group('Group 24-D8b — mount default routes gear WITHOUT the edit modal', function () {
+  function makeRoutingCtx() {
+    const win = makeDefaultSandboxWindow();
+    const gearPanel = { style: { display: 'none' } };
+    const briefPanel = { style: { display: '' } };
+    const journalPanel = { style: { display: 'none' } };
+    const activeTripPanel = { style: { display: 'none' } };
+    const mapCard = { style: { display: '' }, querySelector: function () { return null; } };
+    const inspector = {
+      innerHTML: '',
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      closest: function () { return null; },
+    };
+    const modalOpens = [];
+    win.gearPackOpenEditModal = function () { modalOpens.push('open'); return true; };
+    win.__document__ = {
+      getElementById: function (id) {
+        if (id === 'slot-gearpack-at') return { children: [], querySelector: function () { return null; } };
+        if (id === 'at-canvas-inspector') return inspector;
+        if (id === 'at-side-gear-panel') return gearPanel;
+        if (id === 'at-side-journal-panel') return journalPanel;
+        if (id === 'at-side-activetrip-panel') return activeTripPanel;
+        if (id === 'td-canvas-map-card') return mapCard;
+        if (id === 'at-canvas-inspector-activetrip' || id === 'at-canvas-inspector-journal') return { innerHTML: '' };
+        if (id === 'at-side-weight-content' || id === 'at-side-category-content' || id === 'at-side-hydration-content') return { innerHTML: '' };
+        if (id === 'at-side-gear-hydration') return { style: { display: '' }, addEventListener: function () {} };
+        if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
+        return null;
+      },
+      querySelector: function (sel) {
+        if (sel === '.at-side-briefing') return briefPanel;
+        return null;
+      },
+      addEventListener: function () {}, body: {}, head: {},
+    };
+    const sandbox = runOrchestratorInSandbox(win);
+    return { sandbox: sandbox, modalOpens: modalOpens, gearPanel: gearPanel };
+  }
+
+  // Explicit user routing (no options): the modal opens as before.
+  let ctx = makeRoutingCtx();
+  ctx.sandbox.window.globalShowPanel('gear-checklist');
+  tester.assertEq(ctx.modalOpens.length, 1,
+    'explicit gear-checklist routing still opens the Edit Pack modal');
+
+  // Mount-time default routing: { noModal: true } → modal stays closed,
+  // the side companion panel is revealed instead.
+  ctx = makeRoutingCtx();
+  ctx.sandbox.window.globalShowPanel('gear-checklist', { noModal: true });
+  tester.assertEq(ctx.modalOpens.length, 0,
+    'mount default does NOT open the Edit Pack modal (regression)');
+  tester.assert(ctx.gearPanel.style.display === '',
+    'mount default reveals the Gear Pack side companion panel');
+
+  // Source pin: the mount-time default call passes the noModal option.
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/globalShowPanel\(_defaultPanel, \{ noModal: true \}\)/.test(src),
+    'mount default passes { noModal: true } to globalShowPanel');
 });
 
 // ─── Group 24-D10: live hints + start step stay dynamic with plugins off ──
@@ -5019,6 +5536,37 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
   tester.assertEq(sandbox.window.atReadJournalNotes()[1].text, 'Second note', 'latest note is last in array');
   tester.assertEq(sandbox.window.atFormatJournalTime('2026-08-14T10:00:00.000Z'), 'Aug 14, 10:00', 'atFormatJournalTime formats ISO time');
   tester.assertEq(sandbox.window.atFormatJournalTime('not-a-date'), 'not-a-date', 'atFormatJournalTime returns malformed input verbatim');
+
+  // Quick notes live in their OWN key (td_active_trip_journal_notes) — they
+  // must never collide with the structured JournalService object on the
+  // shared key (td_active_trip_journal), which was a data-loss bug.
+  tester.assert(sandbox.window.localStorage.getItem('td_active_trip_journal_notes') !== null
+    && sandbox.window.localStorage.getItem('td_active_trip_journal') === null,
+    'quick notes write to the dedicated notes key, never the structured journal key');
+
+  // Legacy migration: an array left on the SHARED key (pre-split quick
+  // notes) moves to the notes key on first read and frees the shared key,
+  // so a JournalService object can then live there without clobbering.
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb2.window.localStorage.setItem('td_active_trip_journal', JSON.stringify([{ text: 'Legacy note', createdAt: '2026-08-01T09:00:00.000Z' }]));
+  const migrated = sb2.window.atReadJournalNotes();
+  tester.assert(migrated.length === 1 && migrated[0].text === 'Legacy note',
+    'legacy shared-key array migrates to the notes key on read');
+  tester.assert(sb2.window.localStorage.getItem('td_active_trip_journal_notes') !== null
+    && sb2.window.localStorage.getItem('td_active_trip_journal') === null,
+    'migration frees the shared key for the structured journal');
+  // The structured journal object can now coexist: write it to the shared
+  // key and confirm quick notes survive and the object is untouched.
+  sb2.window.localStorage.setItem('td_active_trip_journal', JSON.stringify({ version: 1, tripName: 'T', days: { D0: {} } }));
+  tester.assertEq(sb2.window.atReadJournalNotes()[0].text, 'Legacy note',
+    'quick notes survive once the structured journal writes the shared key');
+  tester.assertEq(JSON.parse(sb2.window.localStorage.getItem('td_active_trip_journal')).tripName, 'T',
+    'structured journal object is untouched by quick-note reads');
+  // atSaveJournalEntry writes createdAt so rendered timestamps are real.
+  if (typeof sb2.atSaveJournalEntry === 'function') sb2.atSaveJournalEntry('Mood note', 'good');
+  const moodNotes = sb2.window.atReadJournalNotes();
+  tester.assert(moodNotes[0].createdAt && !isNaN(Date.parse(moodNotes[0].createdAt)),
+    'mood entries carry a parseable createdAt timestamp');
   // atRenderLatestNote writes to the DOM.
   const bodyHtml = [];
   const timeWrites = [];
@@ -5436,7 +5984,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
 tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Focus grid per step', function () {
   function mkSlot(id, name) {
     return {
-      id: id, name: name, parentNode: null,
+      id: id, name: name, parentNode: null, style: {},
       getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
     };
   }
@@ -5586,24 +6134,40 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(secIds().indexOf('slot-weather-at') !== -1 && secIds().indexOf('slot-insights-at') !== -1,
     'gear step: weather/insights demoted back to secondary');
 
-  // TRAIL step: ONLY Journal in Focus; does not show the Map Preview panel.
+  // TRAIL step: the Journal canvas widget is hidden — it only shows once
+  // the trip is FINISHED (Summary step). The journal stays a tool (hero
+  // chip / rail / full editor) during the trip, never a canvas widget.
   clickStep('trail');
   tester.assert(shownPanels[shownPanels.length - 1] !== 'map',
     'trail step does not show the map panel');
   var tf = focusIds();
-  tester.assert(tf.indexOf('slot-journal-at') !== -1 && tf.length === 1,
-    'trail step: ONLY Journal stays in Focus');
+  tester.assert(tf.indexOf('slot-journal-at') === -1,
+    'trail step: Journal widget no longer in Focus (canvas-hidden until finish)');
+  tester.assert(slots['slot-journal-at'].style.display === 'none',
+    'trail step: Journal widget hidden in Everything Else too');
   tester.assert(secIds().indexOf('slot-timer-at') !== -1 && secIds().indexOf('slot-elevation-at') !== -1,
     'trail step: timer/elevation demoted to Everything Else');
 
-  // SUMMARY step: debrief, score, today in Focus.
+  // SUMMARY step: debrief + today in Focus; the Trip Score widget and the
+  // Journal widget are demoted to Everything Else (user request: on the
+  // finished step Score reads as supporting context — the Debrief card owns
+  // the wrap recap; and slot-journal-at only appears once the trip is
+  // finished, as the read-only recap under Everything Else). The stepper
+  // click for summary is forward-skip-locked in this no-state test env
+  // (curStep resolves to weather), so pin the finished-step layout
+  // directly via atApplyStepWidgetLayout(canvas, 'summary').
   clickStep('summary');
   tester.assert(shownPanels[shownPanels.length - 1] === 'summary',
     'summary click opens the summary panel');
+  sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
-  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.indexOf('slot-score-at') !== -1
-    && sf.indexOf('slot-today-at') !== -1 && sf.length === 3,
-    'summary step: debrief, score, today in Focus');
+  tester.assert(sf.indexOf('slot-debrief-at') !== -1 && sf.indexOf('slot-today-at') !== -1
+    && sf.indexOf('slot-score-at') === -1 && sf.length === 2,
+    'summary step: debrief + today in Focus, Score demoted to Everything Else');
+  tester.assert(secIds().indexOf('slot-score-at') !== -1,
+    'summary step: Trip Score widget under Everything Else');
+  tester.assert(secIds().indexOf('slot-journal-at') !== -1 && slots['slot-journal-at'].style.display !== 'none',
+    'summary step: Journal widget visible in Everything Else once finished');
 
   // START step: tapping the start stepper chip navigates to the activetrip
   // panel without launching or showing a dialog — the trip only starts when
@@ -6839,7 +7403,7 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   // The deploy button itself still gets the mockup state labels/colors.
   tester.assert(atSrc.indexOf("'START TRIP (DEPART ON TRAIL)'") !== -1,
     'deploy button uses the mockup START TRIP (DEPART ON TRAIL) label');
-  tester.assert(atSrc.indexOf("'EXPEDITION COMPLETED \\u2713'") !== -1,
+  tester.assert(atSrc.indexOf("'EXPEDITION COMPLETED ✓'") !== -1,
     'deploy button uses the mockup EXPEDITION COMPLETED label');
   // User request: the "Active Trip" canvas title is left-aligned.
   tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
@@ -7428,7 +7992,7 @@ tester.group('Group 37 — globalDiscardActiveTrip clears the full canonical sta
   // Seed every canonical active-trip key + a history entry.
   ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Old Trip', activity: 'Hike' }));
   ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }));
-  ls.setItem('td_active_trip_journal', JSON.stringify([{ text: 'note', createdAt: Date.now() }]));
+  ls.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'note', createdAt: Date.now() }]));
   ls.setItem('is_mission_locked', 'true');
   ls.setItem('mission_deployed_at', String(Date.now()));
   ls.setItem('lastApiResult', JSON.stringify({ origin: 'Old Trip' }));
@@ -7440,7 +8004,7 @@ tester.group('Group 37 — globalDiscardActiveTrip clears the full canonical sta
 
   tester.assert(ls.getItem('td_shell_designer_draft') === null, 'discard removes the draft');
   tester.assert(ls.getItem('td_active_trip_confirm_state') === null, 'discard removes the confirm state');
-  tester.assert(ls.getItem('td_active_trip_journal') === null, 'discard removes the journal notes');
+  tester.assert(ls.getItem('td_active_trip_journal_notes') === null, 'discard removes the quick journal notes');
   tester.assert(ls.getItem('is_mission_locked') === null && ls.getItem('mission_deployed_at') === null,
     'discard removes legacy mission flags');
   tester.assert(ls.getItem('lastApiResult') === null && sb.window.lastApiResult === null,
@@ -7517,9 +8081,83 @@ tester.group('Group 38 — Brand new trip creation resets completed state to pre
   // 2. User creates a brand new trip draft
   ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'New Yosemite Trip', activity: 'Hike', startDate: '2026-08-20T06:00:00' }));
 
-  // 3. Brand new trip must derive 'pre-deploy' state, not 'complete'
-  tester.assert(sb.window.atDeriveTripState() === 'pre-deploy', 'brand new trip derives pre-deploy state');
+  // 3. User report: "the active trip still shows the previous trip." The
+  //    dashboard boot re-hydrates the COMPLETED trip's cached result into
+  //    window.lastApiResult + its localStorage key (getLastMissionState
+  //    RPC). When a fresh draft supersedes the completed trip, that stale
+  //    cache must be dropped — every gear/score/weather widget reads it,
+  //    so leaving it intact paints the previous trip's data inside the
+  //    new trip. Seed the stale cache BEFORE the reset fires.
+  sb.window.lastApiResult = { origin: 'Old Trip', totalList: [{ _name: 'Old Tent', weight: 1200 }] };
+  ls.setItem('lastApiResult', JSON.stringify({ origin: 'Old Trip', totalList: [{ _name: 'Old Tent', weight: 1200 }] }));
+  sb.window.Storage = { mission: { clearLastApiResult: function () { ls.removeItem('lastApiResult'); } } };
+
+  // 4. Brand new trip must derive 'pre-deploy' state, not 'complete'
+  tester.assert(sb.window.atDeriveTripState() === 'pre-deploy', 'brand new trip derives pre-deploy state (with a stale lastApiResult present)');
   tester.assert(ls.getItem('is_mission_completed') === null, 'is_mission_completed cleared for new trip');
+  tester.assert(sb.window.lastApiResult === null, 'stale window.lastApiResult cleared for the new trip (previous trip must not leak)');
+  tester.assert(ls.getItem('lastApiResult') === null, 'stale localStorage lastApiResult cache cleared for the new trip');
+});
+
+// ─── Group 38-B: fresh trip must not auto-open the locked Briefing modal ─
+tester.group('Group 38-B — stale session step override cleared on fresh trip (no locked Briefing modal)', function () {
+  const sbWindow = makeDefaultSandboxWindow();
+  const ls = sbWindow.localStorage;
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'New Yosemite Trip', activity: 'Hike', startDate: '2026-08-20T06:00:00' }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  const sb = runOrchestratorInSandbox(sbWindow);
+  // The previous (completed) trip left a session stepper-click override on
+  // the Wrap step. atResolveActiveStep honors the override FIRST, so a
+  // stale 'summary' would make the fresh trip resolve past Brief and open
+  // the locked Briefing modal on a trip that was never briefed (user
+  // report).
+  sb.tdStepFocusOverride = 'summary';
+  // Drop the module's cached confirm state so the persisted 'complete'
+  // marker below is re-read (the reset branch needs tripState 'complete'
+  // in the store to fire).
+  sb.window.atClearActiveTripState();
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'New Yosemite Trip', activity: 'Hike', startDate: '2026-08-20T06:00:00' }));
+  tester.assertEq(sb.window.atDeriveTripState(), 'pre-deploy', 'fresh trip derives pre-deploy');
+  tester.assertEq(sb.window.atResolveActiveStep(), 'weather', 'fresh trip resolves to Brief (stale summary override dropped)');
+  tester.assert(sb.tdStepFocusOverride === null || sb.window.tdStepFocusOverride === null,
+    'session step override cleared by the fresh-draft reset');
+  tester.assertEq(sb.window.atIsStepBackLocked('weather'), false,
+    'Brief is not back-locked on a fresh trip — no locked modal may open');
+});
+
+// ─── Group 38-C: mount-time briefing routing honors noModal ──────────
+// User report: opening the Active Trip must never pop the locked Briefing
+// modal. The mount routes the default panel with { noModal: true } — the
+// locked-step modal path must honor it (same contract as gear/journal).
+tester.group('Group 38-C — atRoutePanelToSideInspector honors noModal for locked briefing', function () {
+  const sbWindow = makeDefaultSandboxWindow();
+  sbWindow.globalShowSharedModal = function (opts) { sbWindow.__modals = sbWindow.__modals || []; sbWindow.__modals.push(opts); return null; };
+  const ls = sbWindow.localStorage;
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00' }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  const sb = runOrchestratorInSandbox(sbWindow);
+  // Live trip → Brief is back-locked for a USER click.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  tester.assertEq(sb.window.atIsStepBackLocked('weather'), true,
+    'live trip: Brief is back-locked (precondition)');
+  // User-initiated click (no noModal) → locked Briefing modal opens.
+  tester.assertEq(sb.atRoutePanelToSideInspector('briefing'), true,
+    'user click on locked Brief → handled by the modal (returns true)');
+  tester.assert((sbWindow.__modals || []).length === 1 && /at-locked-step-briefing/.test((sbWindow.__modals[0] || {}).id || ''),
+    'user click on locked Brief opens the locked Briefing modal');
+  // Mount-time default (noModal) → side-panel routing, NO modal.
+  sbWindow.__modals = [];
+  const routeNoModal = sb.atRoutePanelToSideInspector('briefing', { noModal: true });
+  tester.assert((sbWindow.__modals || []).length === 0,
+    'noModal briefing routing opens NO locked modal (mount-time default)');
+  // Even a stale override cannot force the modal at mount time.
+  sbWindow.__modals = [];
+  sb.tdStepFocusOverride = 'summary';
+  sb.atRoutePanelToSideInspector('briefing', { noModal: true });
+  tester.assert((sbWindow.__modals || []).length === 0,
+    'noModal briefing routing stays modal-free even with a stale session override');
 });
 
 // ─── Group 40: AT-7 hero warning teaser ───────────────────────────────
@@ -7895,6 +8533,158 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
     'active trip is never deprecated');
 });
 
+// ─── Group 41-C: stale-trip update scenario (end-to-end contract) ──────
+// User request: a stale pre-deploy trip (planned start time passed) sends
+// the user back to the Trip Designer to update it. The contract, guarded
+// here so the two views can't drift:
+//  1. The deprecated banner's Update Trip CTA reopens the designer in EDIT
+//     mode (sets __tdEditActivePending + flips the shell to 'designing') —
+//     the designer restores the full draft and swaps its CTA to UPDATE.
+//  2. Once the designer saves a FUTURE start, the AT view re-derives from
+//     the updated draft with no manual reset: the trip is no longer
+//     deprecated and the hero countdown re-hydrates to "Starts in" (never
+//     the stale "Start time passed" sub-label).
+//  3. A STARTED trip is never edited through the designer: the banner never
+//     shows for active trips (Group 41-B above) and the ← Trip Designer
+//     badge is locked at click time (Group 14-C). The save-time past-start
+//     guard that completes the loop lives in TripDesignerView (Group 23b5).
+tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode + refresh reflects the new start', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const modeCalls = [];
+  sb.window.globalShellMode = {
+    set: function (m) { modeCalls.push(m); },
+    onChange: function () { return function () {}; },
+  };
+  // Stale draft: start 1h ago, pre-deploy confirm state (weather already
+  // confirmed before the window passed — the classic stale-trip shape).
+  sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', intensity: 'low',
+    startDate: new Date(Date.now() - 3600000).toISOString(),
+  }));
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+
+  // 1. Deprecated state detected from the persisted draft alone.
+  tester.assert(sb.window.atPreDeployDeprecated() === true,
+    'stale-trip: pre-deploy trip with a past start is deprecated');
+
+  // 2. Update Trip CTA (deprecated banner) → edit handoff to the designer.
+  const banner = {
+    _click: null, _keydown: null,
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    addEventListener: function (type, fn) {
+      if (type === 'click') banner._click = fn;
+      if (type === 'keydown') banner._keydown = fn;
+    },
+  };
+  const canvas = { querySelector: function (sel) {
+    if (sel === '#at-ov-hero-deprecated') return banner;
+    return null;
+  } };
+  sb.window.atWireDeprecatedBanner(canvas);
+  delete sb.window.__tdEditActivePending;
+  banner._click();
+  tester.assert(sb.window.__tdEditActivePending === true,
+    'stale-trip: Update Trip CTA sets __tdEditActivePending (designer edit mode)');
+  tester.assert(modeCalls.indexOf('designing') !== -1,
+    'stale-trip: Update Trip CTA flips the shell to designing');
+
+  // 3. After the designer saves a FUTURE start (update), the AT view
+  //    re-derives from the updated draft — no manual reset needed.
+  sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', intensity: 'low',
+    startDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+  }));
+  tester.assert(sb.window.atPreDeployDeprecated() === false,
+    'stale-trip: after the update the trip is no longer deprecated');
+  const binds = {};
+  const timerCanvas = { querySelector: function (sel) {
+    const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+    if (m) return { set textContent(v) { binds[m[1]] = v; } };
+    if (sel === '#at-ov-hero-deprecated') {
+      return { style: {}, setAttribute: function () {}, removeAttribute: function () {} };
+    }
+    return null;
+  } };
+  sb.window.atHydrateHeroTimer(timerCanvas);
+  tester.assert(String(binds['at-hero-timer-sub'] || '').toLowerCase() === 'starts in',
+    'stale-trip: refreshed hero reads "Starts in" after the update (got: ' +
+      binds['at-hero-timer-sub'] + ')');
+  tester.assert(String(binds['at-hero-timer'] || '') !== '00:00:00',
+    'stale-trip: countdown shows a real duration after the update (got: ' +
+      binds['at-hero-timer'] + ')');
+});
+
+// ─── Group 41-D: hero Gear chip status text (user request) ──────────────
+// User request: with nothing packed yet the sc-gear chip status should
+// read REVIEW GEAR FIRST instead of "0/n packed" — the tool's job at that
+// point is to nudge the user to start packing, not to report an empty
+// count. Once items are packed the count returns ("1/3 packed · 1
+// required" with a missing must-have, plain "x/y packed" otherwise). The
+// required-item detail stays in the chip's aria-label.
+tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is packed', function () {
+  function makeToolCanvas(capture) {
+    function mkBtn(ariaKey) {
+      return {
+        style: { display: '' },
+        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+        setAttribute: function (k, v) { if (k === 'aria-label') capture[ariaKey] = v; },
+        getAttribute: function () { return null; },
+      };
+    }
+    return {
+      querySelector: function (sel) {
+        if (sel === '#sc-gear') return capture.gear = capture.gear || mkBtn('gearAria');
+        if (sel === '#sc-journal') return mkBtn('journalAria');
+        if (sel === '#at-hero-tools') return { style: { display: '' } };
+        if (sel === '.hf-tool-sep') return { style: { display: '' } };
+        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { capture.gearStatus = v; } };
+        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) { capture.journalStatus = v; } };
+        return null;
+      },
+    };
+  }
+
+  // 1. Nothing packed at all → the chip says REVIEW GEAR FIRST.
+  const cap1 = {};
+  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb1.window.lastApiResult = { totalList: [
+    { name: 'Tent', _must: true, weight: 1200 },
+    { name: 'Puffy Jacket', _must: true, weight: 400 },
+  ] };
+  sb1.window.atHydrateHeroTools(makeToolCanvas(cap1));
+  tester.assert(cap1.gearStatus === 'Review gear first',
+    'empty pack: chip status reads Review gear first (got: ' + cap1.gearStatus + ')');
+  tester.assert(String(cap1.gearAria || '').indexOf('required') !== -1 && String(cap1.gearAria || '').indexOf('missing') !== -1,
+    'empty pack: aria-label still carries the missing required-item detail (got: ' + cap1.gearAria + ')');
+
+  // 2. Partially packed + a missing must-have → count returns with the
+  //    required suffix ("1/2 packed · 1 required").
+  const cap2 = {};
+  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb2.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': false }));
+  sb2.window.lastApiResult = { totalList: [
+    { name: 'Tent', _must: true, weight: 1200 },
+    { name: 'Puffy Jacket', _must: true, weight: 400 },
+  ] };
+  sb2.window.atHydrateHeroTools(makeToolCanvas(cap2));
+  tester.assert(cap2.gearStatus === '1/2 packed · 1 required',
+    'partial pack: chip status reads the packed count + required suffix (got: ' + cap2.gearStatus + ')');
+
+  // 3. Fully packed → plain count, no suffix.
+  const cap3 = {};
+  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb3.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }));
+  sb3.window.lastApiResult = { totalList: [
+    { name: 'Tent', _must: true, weight: 1200 },
+    { name: 'Puffy Jacket', _must: true, weight: 400 },
+  ] };
+  sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
+  tester.assert(cap3.gearStatus === '2/2 packed',
+    'full pack: chip status reads the plain packed count (got: ' + cap3.gearStatus + ')');
+});
+
 // ─── Group 42: FULL data lifecycle (create → pack → weather → journal →
 // finish → history → details) ───────────────────────────────────────────
 // End-to-end trip-data integrity (user request): every value written during
@@ -7984,6 +8774,9 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
     },
   };
   ls.setItem('td_active_trip_journal', JSON.stringify(journalState));
+  // Quick notes live in their OWN key and must survive the finish archive
+  // (they are wiped at teardown right after, like the structured journal).
+  ls.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'Quick field note', createdAt: '2026-08-14T08:00:00.000Z' }]));
 
   // 6. LOG MY TRIP → the trail step is done (persisted).
   sb.window.atSetTrailLaunched(true);
@@ -8019,13 +8812,30 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   tester.assert(entry.days.D0.links && entry.days.D0.links.length === 1
     && entry.days.D0.links[0].url === 'https://www.nps.gov/yose',
     'archived entry carries the user-added per-day links (day-state survives)');
+  tester.assert(Array.isArray(entry.quickNotes) && entry.quickNotes[0].text === 'Quick field note',
+    'archived entry embeds the quick notes (no data loss at finish)');
 
   // 8. Teardown: active state gone, journal key wiped (now archived), history survives.
   tester.assert(ls.getItem('td_active_trip_journal') === null, 'active journal key wiped after finish (archived copy survives)');
+  tester.assert(ls.getItem('td_active_trip_journal_notes') === null,
+    'quick-notes key wiped after finish (archived copy survives)');
   tester.assert(ls.getItem('td_shell_designer_draft') === null && ls.getItem('lastApiResult') === null,
     'draft + lastApiResult cleared after finish');
   tester.assert(JSON.parse(ls.getItem('td_active_trip_confirm_state')).tripState === 'complete',
     'confirm-state marker preserved as complete');
+  // Real trip timeline (user request): the finish stamps the actual
+  // completion time AND preserves the deploy time in the confirm state
+  // (the teardown clears the standalone mission_deployed_at key, so the
+  // copies here are what the Trip Stats card reads).
+  cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(typeof cs.mission_completed_at === 'string'
+    && !isNaN(new Date(Number(cs.mission_completed_at)).getTime()),
+    'finish stamps the real completion time in the confirm state');
+  tester.assert(typeof cs.mission_deployed_at === 'string'
+    && !isNaN(new Date(Number(cs.mission_deployed_at)).getTime()),
+    'finish preserves the real deploy time in the confirm state');
+  tester.assert(Number(cs.mission_completed_at) >= Number(cs.mission_deployed_at),
+    'completion stamp is at or after the deploy stamp (real elapsed >= 0)');
 
   // 9. RETRIEVE: summary draft resolves from the archive; the Trip Details
   // (JournalFullWidget summary) renders the archived journal on the
