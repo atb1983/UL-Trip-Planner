@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Active Trip — 3-Phase Flow (Brief → On Trail → Wrap)</title>
+<!--
+  Corrected Active Trip flow mockup (replaces the earlier 4-phase concept).
+  What changed vs. the first mockup:
+
+  1. ONE consistent step model: the stepper shows ONLY the mandatory
+     journey — 1. Brief → 2. On Trail → 3. Wrap. Gear and Journal are
+     always-available TOOLS (top-bar toggles + hero chips + contextual
+     secondary CTAs), never numbered steps, never gates.
+  2. Removed the phantom "Pack" step: the pack audit lives inside the Gear
+     overlay (weight bar + checklist), and the hero 🎒/📓 chips show their
+     live status at a glance (Gear · packed count · Journal · entries)
+     instead of claiming "Packed ✓" automatically.
+  3. Red-hazard acknowledgment gate (user requirement): when serious (RED)
+     hazards exist in the conditions, starting stays LOCKED until the user
+     explicitly reviews + acknowledges them. MED-only advisories warn but
+     do not block — a "Review Hazards" shortcut opens the hazards dialog
+     (informational for MED, no acknowledgment needed).
+  4. Explicit forecast-confirm step (user request): reviewing the
+     conditions alone doesn't confirm anything — the user taps "✓ Confirm
+     Forecast", and only then does "🚀 Start Trip" appear. In the RED
+     scenario the hazard acknowledgment comes first.
+  5. Soft nudges instead of gates: starting with must-have gear unchecked
+     STILL starts immediately (a non-blocking toast nudges you to review
+     gear anytime), and finishing the trip with no trail notes offers a
+     journal nudge — both skippable.
+  6. Fixed demo bugs: correct step count, "On the trail" now shows while on
+     trail, no dead step config.
+  7. One-way journey: completed phases are back-locked — once the trip is
+     live you cannot return to Brief to re-start; the trip only moves
+     forward (same back-lock as the production app's conditions step).
+  8. Roadmap stepper: numbered nodes joined by a progress track that fills
+     as each phase completes — a real roadmap, not pill buttons with ▶.
+  9. Dead-weight audit (user request): packed-but-unused gear is surfaced
+     while live AND at wrap — a ✓ used / ✗ unused toggle on each packed
+     item, a live "Dead weight" bar in the gear overlay, and a Dead weight
+     audit card on the Wrap step with the projected base weight.
+
+  Demo: use the scenario switcher (☀️ Clear / 🌤 MED / 🚩 RED) to see the
+  hazard gate, the forecast-confirm step, the Gear/Journal top-bar toggles
+  at any phase, the start gear toast (leave must-items unchecked), and the
+  wrap journal nudge.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-page: #0e1526;
+    --surface-hero: linear-gradient(168deg, rgba(30, 41, 59, 0.9) 0%, rgba(13, 20, 38, 0.97) 100%);
+    --surface-card: rgba(255,255,255,0.05);
+    --border-subtle: rgba(255,255,255,0.1);
+    --border-bright: rgba(255,255,255,0.18);
+    --cyan: #06b6d4;
+    --cyan-strong: #38bdf8;
+    --cyan-glow: rgba(6,182,212,0.35);
+    --emerald: #10b981;
+    --emerald-strong: #34d399;
+    --emerald-glow: rgba(16,185,129,0.35);
+    --amber: #f59e0b;
+    --amber-strong: #fbbf24;
+    --amber-glow: rgba(245,158,11,0.35);
+    --purple: #8b5cf6;
+    --purple-strong: #c084fc;
+    --purple-glow: rgba(139,92,246,0.35);
+    --red: #ef4444;
+    --red-strong: #f87171;
+    --red-glow: rgba(239,68,68,0.35);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --font-display: 'Outfit', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    background-color: var(--bg-page);
+    background-image:
+      radial-gradient(at 12% -5%, rgba(6,182,212,0.16) 0px, transparent 45%),
+      radial-gradient(at 88% 10%, rgba(16,185,129,0.13) 0px, transparent 45%),
+      radial-gradient(at 50% 110%, rgba(139,92,246,0.11) 0px, transparent 55%);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Accessible focus rings (keyboard only) */
+  :focus-visible {
+    outline: 2px solid var(--cyan-strong);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button { font-family: inherit; }
+
+  /* ── Top toolbar ─────────────────────────────── */
+  .top-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: rgba(10,16,28,0.82);
+    border-bottom: 1px solid var(--border-subtle);
+    backdrop-filter: blur(14px);
+    flex-shrink: 0;
+    z-index: 40;
+    flex-wrap: wrap;
+  }
+  .tt-brand {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 850;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tt-sep { flex: 1; }
+  .tt-label {
+    font-family: var(--font-display);
+    font-size: 9.5px; font-weight: 800;
+    letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--text-muted);
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-left: 6px;
+  }
+  .tt-overlay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .tt-overlay-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+  .tt-overlay-btn.active { background: rgba(6,182,212,0.14); border-color: var(--cyan); color: var(--cyan-strong); box-shadow: 0 0 14px var(--cyan-glow); }
+  .tt-overlay-btn .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; transition: box-shadow 0.2s; }
+  .tt-overlay-btn.active .dot { box-shadow: 0 0 8px currentColor; }
+  .btn-ghost {
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); color: var(--text-primary); }
+
+  /* Scenario switcher */
+  .scenario-group { display: inline-flex; gap: 4px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 99px; padding: 3px; }
+  .scenario-btn {
+    padding: 5px 12px;
+    border-radius: 99px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: var(--font-display);
+    font-size: 10px; font-weight: 800;
+    letter-spacing: 0.3px; text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .scenario-btn:hover { color: var(--text-secondary); }
+  .scenario-btn.active { background: rgba(255,255,255,0.08); border-color: var(--border-bright); color: var(--text-primary); }
+  .scenario-btn.red.active { background: rgba(239,68,68,0.14); border-color: var(--red); color: var(--red-strong); box-shadow: 0 0 10px var(--red-glow); }
+  .scenario-btn.med.active { background: rgba(245,158,11,0.14); border-color: var(--amber); color: var(--amber-strong); box-shadow: 0 0 10px var(--amber-glow); }
+
+  /* ── Main layout ─────────────────────────────── */
+  .shell-main {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px;
+    gap: 14px;
+    position: relative;
+  }
+
+  /* ── Hero card ──────────────────────────────── */
+  .at-hero-card {
+    position: relative;
+    background: var(--surface-hero);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    padding: 20px 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .at-hero-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald), var(--amber));
+    box-shadow: 0 0 16px var(--cyan-glow);
+  }
+  .at-hero-card::after {
+    content: '';
+    position: absolute;
+    top: -40%; right: -10%;
+    width: 320px; height: 220px;
+    background: radial-gradient(closest-side, rgba(6,182,212,0.10), transparent);
+    pointer-events: none;
+  }
+
+  /* Row 1: Header */
+  .hero-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .hh-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .hh-icon-box {
+    width: 46px; height: 46px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.22), rgba(16,185,129,0.14));
+    border: 1.5px solid rgba(6,182,212,0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 18px var(--cyan-glow), inset 0 1px 0 rgba(255,255,255,0.15);
+    flex-shrink: 0;
+  }
+  .hh-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .hh-meta-line { display: flex; align-items: center; gap: 8px; }
+  .status-capsule {
+    font-family: var(--font-display);
+    font-size: 9.5px; font-weight: 900;
+    letter-spacing: 0.8px; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 100px;
+    background: rgba(6,182,212,0.16);
+    border: 1px solid var(--cyan);
+    color: var(--cyan-strong);
+    box-shadow: 0 0 10px var(--cyan-glow);
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.2s;
+  }
+  .status-capsule .pulse { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-capsule.brief { background: rgba(6,182,212,0.16); border-color: var(--cyan); color: var(--cyan-strong); }
+  .status-capsule.brief .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  .status-capsule.pack { background: rgba(139,92,246,0.16); border-color: var(--purple); color: var(--purple-strong); box-shadow: 0 0 10px var(--purple-glow); }
+  .status-capsule.trail { background: rgba(16,185,129,0.18); border-color: var(--emerald); color: var(--emerald-strong); box-shadow: 0 0 12px var(--emerald-glow); }
+  .status-capsule.trail .pulse { animation: pulse 1s ease-in-out infinite; }
+  .status-capsule.wrap { background: rgba(245,158,11,0.14); border-color: var(--amber); color: var(--amber-strong); box-shadow: 0 0 10px var(--amber-glow); }
+  .hh-title {
+    font-family: var(--font-display);
+    font-size: 19px; font-weight: 850;
+    letter-spacing: 0.2px;
+    color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hh-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+  /* Telemetry capsule */
+  .telemetry-capsule {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 6px 14px;
+  }
+  .telemetry-item { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+  .telemetry-sep { width: 1px; height: 16px; background: var(--border-subtle); }
+  .timer-mono { font-family: var(--font-mono); font-weight: 800; color: var(--cyan-strong); font-variant-numeric: tabular-nums; }
+
+  /* Score dial (a real button) */
+  .score-dial {
+    position: relative; width: 46px; height: 46px; cursor: pointer; flex-shrink: 0;
+    background: none; border: none; padding: 0; border-radius: 50%;
+  }
+  .score-svg { transform: rotate(-90deg); width: 46px; height: 46px; }
+  .score-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 4; }
+  .score-fill { fill: none; stroke: var(--emerald); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 6; filter: drop-shadow(0 0 6px var(--emerald)); transition: stroke-dashoffset 0.8s cubic-bezier(0.34,1.56,0.64,1); }
+  .score-dial:hover .score-fill { stroke: var(--emerald-strong); }
+  .score-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 13px; font-weight: 900; color: var(--emerald-strong);
+  }
+
+  /* Trip chips row */
+  .ha-row2 {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .trip-chip {
+    border-radius: 999px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 5px 13px;
+    font-size: 11.5px; font-weight: 750;
+    color: var(--text-secondary);
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: all 0.18s; cursor: default; user-select: none;
+  }
+  .trip-chip.highlight { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.4); color: var(--emerald-strong); }
+  .trip-chip.warn {
+    background: rgba(245,158,11,0.1);
+    border-color: rgba(245,158,11,0.45);
+    color: var(--amber-strong);
+  }
+  .trip-chip.shortcut {
+    cursor: pointer;
+    border-style: dashed;
+    border-color: rgba(255,255,255,0.14);
+    color: var(--text-muted);
+    font-size: 10.5px;
+    letter-spacing: 0.3px;
+    gap: 5px;
+    padding: 5px 11px;
+    background: rgba(255,255,255,0.02);
+    transition: all 0.2s ease;
+  }
+  .trip-chip.shortcut:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(6,182,212,0.45);
+    color: var(--cyan-strong);
+    border-style: solid;
+    transform: translateY(-1px);
+    box-shadow: 0 0 10px rgba(6,182,212,0.15);
+  }
+  /* Stateful tool chips (user request): the gear + journal chips carry
+     their live completion state — amber when action is needed (must items
+     unchecked / no trail notes), green once done (all must packed + base
+     weight / entries logged). Solid border replaces the dashed shortcut
+     affordance so the status reads first; .sc-open (overlay open) still
+     wins for the cyan highlight. */
+  .trip-chip.shortcut.warn { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.45); border-style: solid; color: var(--amber-strong); }
+  .trip-chip.shortcut.ready { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.4); border-style: solid; color: var(--emerald-strong); }
+  .trip-chip.shortcut.sc-open {
+    background: rgba(6,182,212,0.08);
+    border-color: rgba(6,182,212,0.4);
+    border-style: solid;
+    color: var(--cyan-strong);
+  }
+
+  /* ── Roadmap stepper (3 mandatory phases) ──
+     A real roadmap: numbered nodes joined by a progress track that fills
+     as each phase completes (emerald→cyan). The deck uses a LIGHTER glass
+     surface instead of the old near-black slab so it reads as part of the
+     hero. Node states: locked = muted number, active = cyan ring + slow
+     glow pulse, done = filled emerald with ✓, danger = red ring. */
+  .stepper-deck {
+    display: flex; align-items: center; gap: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .road-step {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 6px 8px; border-radius: 10px;
+    background: transparent; border: 1px solid transparent;
+    cursor: pointer; transition: all 0.18s; user-select: none;
+    color: var(--text-secondary); text-align: left; min-width: 0;
+  }
+  .road-step:hover { background: rgba(255,255,255,0.05); }
+  .road-step.locked { opacity: 0.6; cursor: not-allowed; }
+  .road-step.locked:hover { background: transparent; }
+  .road-node {
+    position: relative;
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.16);
+    color: var(--text-muted);
+    font-family: var(--font-display); font-size: 13px; font-weight: 900;
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+  }
+  .road-step.done .road-node {
+    background: linear-gradient(135deg, rgba(16,185,129,0.3), rgba(6,182,212,0.16));
+    border-color: var(--emerald);
+    color: var(--emerald-strong);
+    box-shadow: 0 0 14px rgba(16,185,129,0.35);
+  }
+  .road-step.done .road-num { display: none; }
+  .road-step.done .road-node::before { content: '✓'; }
+  .road-step.active .road-node {
+    background: linear-gradient(135deg, rgba(6,182,212,0.24), rgba(16,185,129,0.1));
+    border-color: var(--cyan);
+    color: var(--cyan-strong);
+    animation: road-node-pulse 2.2s ease-in-out infinite;
+  }
+  .road-step.danger .road-node {
+    background: rgba(239,68,68,0.16);
+    border-color: var(--red);
+    color: var(--red-strong);
+    box-shadow: 0 0 14px var(--red-glow);
+    animation: none;
+  }
+  .road-step.danger .road-num { animation: road-node-pulse 2.2s ease-in-out infinite; }
+  .road-track {
+    flex: 0 0 46px; height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .road-track::after {
+    content: ''; display: block; height: 100%; width: 0;
+    background: linear-gradient(90deg, var(--emerald), var(--cyan));
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .road-track.lit::after { width: 100%; }
+  @keyframes road-node-pulse {
+    0%, 100% { box-shadow: 0 0 12px var(--cyan-glow); }
+    50% { box-shadow: 0 0 24px var(--cyan-glow); }
+  }
+  .step-text-col { display: flex; flex-direction: column; gap: 1px; text-align: left; min-width: 0; }
+  .step-label {
+    font-family: var(--font-display); font-size: 12px; font-weight: 800;
+    color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .road-step.done .step-label { color: var(--emerald-strong); }
+  .road-step.active .step-label { color: var(--cyan-strong); }
+  .step-state { font-size: 9px; font-weight: 700; color: var(--text-muted); }
+  .road-step.done .step-state { color: var(--emerald-strong); }
+  .road-step.active .step-state { color: #7dd3fc; }
+  .road-step.danger .step-state { color: var(--red-strong); }
+
+  /* ── Hero footer CTA ─────────────────────────── */
+  .hero-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .hf-hint {
+    font-size: 11.5px; font-weight: 600; color: var(--text-secondary);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .hf-hint strong { color: var(--cyan-strong); }
+  .hf-hint .hint-ico { flex-shrink: 0; }
+  .hint-warn-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-left: 8px; flex-shrink: 0;
+    padding: 4px 10px; border-radius: 8px;
+    background: rgba(245,158,11,0.1);
+    border: 1px solid rgba(245,158,11,0.4);
+    color: var(--amber-strong);
+    font-family: var(--font-display); font-size: 9.5px; font-weight: 900;
+    letter-spacing: 0.4px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .hint-warn-btn:hover { background: rgba(245,158,11,0.16); }
+  .hint-warn-btn.danger {
+    background: rgba(239,68,68,0.1);
+    border-color: rgba(239,68,68,0.45);
+    color: var(--red-strong);
+  }
+  .hint-warn-btn.danger:hover { background: rgba(239,68,68,0.16); }
+  .hf-btn-group { display: flex; align-items: center; gap: 10px; }
+  .btn-step-action {
+    padding: 10px 20px; border-radius: 11px;
+    font-family: var(--font-display); font-size: 12px; font-weight: 850;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .btn-step-action.cyan { background: linear-gradient(135deg,#06b6d4 0%,#0284c7 100%); color:#fff; border-color:rgba(56,189,248,0.6); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 0 20px var(--cyan-glow); }
+  .btn-step-action.purple { background: linear-gradient(135deg,#8b5cf6 0%,#6d28d9 100%); color:#fff; border-color:rgba(167,139,250,0.6); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 20px var(--purple-glow); }
+  .btn-step-action.emerald { background: linear-gradient(135deg,#10b981 0%,#059669 100%); color:#fff; border-color:rgba(52,211,153,0.6); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 0 20px var(--emerald-glow); }
+  .btn-step-action.amber { background: linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#fff; border-color:rgba(251,191,36,0.6); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 20px var(--amber-glow); }
+  .btn-step-action.warn-red {
+    background: linear-gradient(135deg,#ef4444 0%,#b91c1c 100%); color:#fff;
+    border-color:rgba(248,113,113,0.6);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 20px var(--red-glow);
+  }
+  .btn-step-action:hover { transform: translateY(-2px); filter: brightness(1.1); }
+  .btn-step-action.ghost {
+    background: rgba(255,255,255,0.04); color: var(--text-secondary);
+    border-color: var(--border-subtle); box-shadow: none;
+  }
+  .btn-step-action.ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+
+  /* ── Inspector card ───────────────────────────── */
+  .inspector-card {
+    background: rgba(24,32,48,0.85);
+    border: 1px solid var(--border-bright);
+    border-radius: 18px;
+    padding: 20px 22px;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; gap: 14px;
+    flex: 1; overflow-y: auto; min-height: 0;
+  }
+  .inspector-card::-webkit-scrollbar { width: 4px; }
+  .inspector-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  .insp-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);
+  }
+  .insp-title {
+    font-family: var(--font-display); font-size: 13px; font-weight: 850;
+    text-transform: uppercase; letter-spacing: 0.6px; color: var(--cyan-strong);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .insp-badge {
+    font-size: 9.5px; font-weight: 800; padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(6,182,212,0.15); border: 1px solid var(--cyan); color: var(--cyan-strong);
+  }
+  .insp-badge.danger { background: rgba(239,68,68,0.14); border-color: var(--red); color: var(--red-strong); }
+  .insp-badge.warn { background: rgba(245,158,11,0.14); border-color: var(--amber); color: var(--amber-strong); }
+  .insp-grid {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: 10px;
+  }
+  .insp-box {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .insp-box .lbl { font-size: 9px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+  .insp-box .val { font-family: var(--font-display); font-size: 17px; font-weight: 900; color: var(--text-primary); margin-top: 4px; }
+  .insp-box .sub { font-size: 10px; font-weight: 700; color: var(--emerald-strong); margin-top: 2px; }
+
+  /* Hazard cards (conditions briefing) */
+  .hazard-list { display: flex; flex-direction: column; gap: 8px; }
+  .hazard-card {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: rgba(239,68,68,0.07);
+    border: 1px solid rgba(239,68,68,0.4);
+    border-left: 3px solid var(--red);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .hazard-card.med {
+    background: rgba(245,158,11,0.06);
+    border-color: rgba(245,158,11,0.32);
+    border-left-color: var(--amber);
+  }
+  .hazard-card.reviewed { opacity: 0.62; }
+  .hazard-ico { font-size: 16px; line-height: 1.3; flex-shrink: 0; }
+  .hazard-title { font-size: 12px; font-weight: 800; color: var(--red-strong); }
+  .hazard-card.med .hazard-title { color: var(--amber-strong); }
+  .hazard-sub { font-size: 11px; color: var(--text-secondary); line-height: 1.45; margin-top: 2px; }
+  .hazard-ack-line {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10.5px; font-weight: 800; color: var(--emerald-strong);
+    margin-top: 6px;
+  }
+  .hazard-gate {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(239,68,68,0.08);
+    border: 1px dashed rgba(239,68,68,0.5);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 11.5px; font-weight: 700; color: var(--red-strong);
+  }
+  .hazard-gate .hazard-gate-btn {
+    margin-left: auto; flex-shrink: 0;
+    padding: 7px 14px; border-radius: 8px;
+    background: linear-gradient(135deg,#ef4444 0%,#b91c1c 100%);
+    border: 1px solid rgba(248,113,113,0.5); color: #fff;
+    font-family: var(--font-display); font-size: 10px; font-weight: 900;
+    letter-spacing: 0.4px; text-transform: uppercase; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .hazard-gate .hazard-gate-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  /* ── Full panels (gear checklist / journal) ──────
+     User request: NO right-side drawers — the gear checklist and journal
+     open as FULL panels covering the shell, with the content centered in a
+     readable column (the app's full-panel pattern). Slide up from the
+     bottom; Esc or the ✕ closes. The Gear/Journal tab footer switches
+     between the two full panels. */
+  .overlay-panel {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(7,11,20,0.985);
+    backdrop-filter: blur(26px);
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    z-index: 50;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .overlay-panel.open { transform: translateY(0); }
+  .overlay-panel::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(at 20% 0%, rgba(6,182,212,0.06), transparent 50%);
+    pointer-events: none;
+  }
+  /* Centered readable column for the panel content. */
+  .overlay-header,
+  .overlay-body,
+  .overlay-footer {
+    width: 100%; max-width: 640px;
+    margin-left: auto; margin-right: auto;
+    position: relative;
+  }
+  .overlay-header { padding-top: 22px; }
+  .overlay-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    flex-shrink: 0;
+  }
+  .overlay-header-title {
+    font-family: var(--font-display); font-size: 12px; font-weight: 850;
+    letter-spacing: 1px; text-transform: uppercase; color: var(--cyan-strong);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .overlay-close {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; transition: all 0.15s;
+  }
+  .overlay-close:hover { background: rgba(255,255,255,0.1); color: var(--text-primary); }
+  .overlay-body { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .overlay-body::-webkit-scrollbar { width: 4px; }
+  .overlay-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  .overlay-footer {
+    display: flex; gap: 6px; padding: 10px 18px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    flex-shrink: 0;
+  }
+  .overlay-tab {
+    flex: 1; padding: 8px; border-radius: 8px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-muted); font-family: var(--font-display);
+    font-size: 10px; font-weight: 800; letter-spacing: 0.5px;
+    text-transform: uppercase; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: all 0.15s;
+  }
+  .overlay-tab span { font-size: 16px; }
+  .overlay-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+  .overlay-tab.active { color: var(--cyan-strong); background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.25); }
+
+  /* Gear items in overlay (real buttons) */
+  .ov-gear-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 9px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+    cursor: pointer; transition: all 0.15s;
+    width: 100%; text-align: left; color: inherit; font-size: 12px;
+  }
+  .ov-gear-item:hover { background: rgba(255,255,255,0.06); }
+  .ov-gear-item.checked { opacity: 0.55; }
+  .ov-gear-check {
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 2px solid var(--text-muted); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; transition: all 0.15s;
+  }
+  .ov-gear-item.checked .ov-gear-check { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+  .ov-gear-name { font-size: 12px; font-weight: 700; flex: 1; color: var(--text-primary); }
+  .ov-gear-weight { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+  .ov-gear-badge {
+    font-size: 8.5px; font-weight: 800; padding: 2px 6px; border-radius: 8px;
+    letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .ov-gear-badge.must { color: #fca5a5; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); }
+  .ov-gear-badge.rec { color: var(--amber-strong); background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); }
+
+  /* Gear weight summary bar */
+  .ov-weight-bar {
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .ov-weight-num { font-family: var(--font-display); font-size: 24px; font-weight: 900; color: var(--emerald-strong); }
+  .ov-weight-track { flex: 1; height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+  .ov-weight-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--emerald), var(--cyan)); transition: width 0.4s; }
+  .ov-gear-ready {
+    font-size: 11px; font-weight: 700; color: var(--emerald-strong);
+    background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3);
+    border-radius: 9px; padding: 8px 10px;
+  }
+  .ov-gear-ready.warn { color: var(--amber-strong); background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+
+  /* Dead-weight audit (user request): packed-but-unused items. Rows carry a
+     ✓ used / ✗ unused toggle once the trip is live; the audit bar/card
+     totals the unused grams in the gear overlay + wrap inspector. */
+  .ov-gear-row { display: flex; align-items: stretch; gap: 6px; }
+  .ov-gear-row .ov-gear-item { flex: 1; }
+  .ov-gear-item.deadweight { opacity: 0.4; }
+  .ov-unused-btn {
+    align-self: center; flex-shrink: 0;
+    padding: 4px 9px; border-radius: 8px;
+    background: transparent; border: 1px solid rgba(255,255,255,0.14);
+    color: var(--text-muted);
+    font-family: var(--font-display); font-size: 9px; font-weight: 800;
+    letter-spacing: 0.3px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .ov-unused-btn.used:hover { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.4); color: var(--amber-strong); }
+  .ov-unused-btn.unused { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.45); color: var(--amber-strong); }
+  .ov-deadweight {
+    border-radius: 10px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 3px;
+    font-size: 11px;
+  }
+  .ov-deadweight.warn { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.32); }
+  .ov-deadweight.warn .ov-dw-head { color: var(--amber-strong); font-weight: 800; }
+  .ov-deadweight.ok { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); color: var(--emerald-strong); font-weight: 700; }
+  .ov-dw-sub { color: var(--text-secondary); font-size: 10.5px; line-height: 1.45; }
+
+  /* Journal entries in overlay */
+  .ov-journal-entry {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px; padding: 12px;
+  }
+  .ov-journal-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .ov-journal-ts { font-size: 10px; color: var(--text-muted); font-weight: 700; font-family: var(--font-mono); }
+  .ov-journal-phase {
+    font-size: 8.5px; font-weight: 800; padding: 2px 7px; border-radius: 8px;
+    letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .ov-journal-body { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+
+  /* Journal input area */
+  .ov-journal-input {
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .ov-journal-input:focus-within { border-color: rgba(6,182,212,0.4); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+  .ov-journal-textarea {
+    background: transparent; border: none; outline: none;
+    color: var(--text-primary); font-family: var(--font-sans); font-size: 12.5px;
+    line-height: 1.5; resize: none; min-height: 64px; width: 100%;
+  }
+  .ov-journal-textarea::placeholder { color: var(--text-muted); }
+  .ov-journal-save {
+    align-self: flex-end;
+    padding: 6px 14px; border-radius: 8px;
+    background: linear-gradient(135deg, #06b6d4, #0284c7);
+    color: #fff; font-family: var(--font-display); font-size: 10px; font-weight: 900;
+    letter-spacing: 0.5px; text-transform: uppercase; border: none; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ov-journal-save:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  /* ── "Why this matters" note ─────────────────── */
+  .concept-note {
+    background: rgba(6,182,212,0.06);
+    border-left: 3px solid var(--cyan);
+    border-radius: 0 10px 10px 0;
+    padding: 10px 14px;
+    font-size: 11px; line-height: 1.5; color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  .concept-note strong { color: var(--cyan-strong); }
+  .concept-note .red-note { color: var(--red-strong); }
+
+  /* ── Wrap nudge ──────────────────────────────── */
+  .wrap-nudge {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+    background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(16,185,129,0.05));
+    border: 1.5px solid rgba(245,158,11,0.3);
+    border-radius: 14px;
+    animation: nudge-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes nudge-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .wrap-nudge-head { display: flex; align-items: flex-start; gap: 12px; }
+  .wrap-nudge-icon { font-size: 26px; flex-shrink: 0; }
+  .wrap-nudge-body { flex: 1; }
+  .wrap-nudge-title {
+    font-family: var(--font-display);
+    font-size: 14px; font-weight: 850;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .wrap-nudge-sub { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .wrap-nudge-sub strong { color: var(--amber-strong); }
+  .wrap-nudge-actions { display: flex; gap: 10px; align-items: center; }
+  .nudge-btn-log {
+    flex: 1;
+    padding: 11px 18px; border-radius: 10px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff; font-family: var(--font-display);
+    font-size: 11.5px; font-weight: 850; letter-spacing: 0.4px;
+    text-transform: uppercase; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 16px rgba(245,158,11,0.3);
+  }
+  .nudge-btn-log:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .nudge-btn-skip {
+    padding: 11px 16px; border-radius: 10px;
+    background: transparent; border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-muted); font-family: var(--font-display);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.3px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .nudge-btn-skip:hover { background: rgba(255,255,255,0.06); color: var(--text-secondary); }
+  .wrap-nudge.has-entry {
+    border-color: rgba(16,185,129,0.4);
+    background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(6,182,212,0.04));
+  }
+  .nudge-btn-wrap {
+    flex: 1;
+    padding: 11px 18px; border-radius: 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff; font-family: var(--font-display);
+    font-size: 11.5px; font-weight: 850; letter-spacing: 0.4px;
+    text-transform: uppercase; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 16px var(--emerald-glow);
+  }
+  .nudge-btn-wrap:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  /* ── Modal (hazard acknowledgment + gear nudge) ── */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(2,6,16,0.72);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(480px, calc(100vw - 40px));
+    max-height: min(80vh, 640px);
+    background: #0f172a;
+    border: 1px solid var(--border-bright);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    animation: modal-in 0.22s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes modal-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .modal.danger { border-color: rgba(239,68,68,0.45); }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .modal-title {
+    font-family: var(--font-display); font-size: 12px; font-weight: 850;
+    letter-spacing: 0.8px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .modal.danger .modal-title { color: var(--red-strong); }
+  .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .modal-body .modal-lead { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .modal-ack-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px; font-weight: 700; color: var(--text-primary);
+    cursor: pointer;
+  }
+  .modal-ack-row input[type="checkbox"] {
+    width: 17px; height: 17px; margin-top: 1px; flex-shrink: 0;
+    accent-color: var(--red);
+  }
+  .modal-footer {
+    display: flex; gap: 8px; justify-content: flex-end;
+    padding: 12px 18px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .modal-btn {
+    padding: 9px 16px; border-radius: 9px;
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 900;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    cursor: pointer; border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .modal-btn.ghost {
+    background: transparent; color: var(--text-secondary);
+    border-color: var(--border-subtle);
+  }
+  .modal-btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+  .modal-btn.primary {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    color: #fff; border-color: rgba(248,113,113,0.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 14px var(--red-glow);
+  }
+  .modal-btn.primary:disabled { opacity: 0.45; cursor: not-allowed; filter: none; transform: none; box-shadow: none; }
+  .modal-btn.emerald {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff; border-color: rgba(52,211,153,0.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 14px var(--emerald-glow);
+  }
+  .modal-btn:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+
+  /* Toast (announced politely) */
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: #0f172a; border: 1px solid var(--cyan);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.8);
+    border-radius: 12px; padding: 11px 16px;
+    font-size: 12px; font-weight: 750;
+    display: flex; align-items: center; gap: 10px;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 1000;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.35; transform:scale(0.7); } }
+
+  /* Reduced-motion guard */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Narrow screens */
+  @media (max-width: 760px) {
+    .insp-grid { grid-template-columns: repeat(2,1fr); }
+    .hh-title { font-size: 16px; }
+    .telemetry-capsule { display: none; }
+    .overlay-panel { width: 100%; }
+    .step-label { font-size: 10.5px; letter-spacing: 0.2px; }
+    .road-step { gap: 6px; padding: 4px; }
+    .road-node { width: 26px; height: 26px; font-size: 11px; }
+    .road-track { flex-basis: 18px; }
+    .hero-footer { flex-direction: column; align-items: stretch; }
+    .hf-btn-group { justify-content: stretch; }
+    .btn-step-action { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top toolbar -->
+<div class="top-toolbar">
+  <div class="tt-brand">⚡ Trip Dialed</div>
+  <span class="tt-label">Scenario:</span>
+  <div class="scenario-group" role="group" aria-label="Demo scenario">
+    <button type="button" class="scenario-btn active" data-scenario="clear" onclick="setScenario('clear')" aria-pressed="true">☀️ Clear</button>
+    <button type="button" class="scenario-btn med" data-scenario="med" onclick="setScenario('med')" aria-pressed="false">🌤 MED only</button>
+    <button type="button" class="scenario-btn red" data-scenario="red" onclick="setScenario('red')" aria-pressed="false">🚩 RED hazards</button>
+  </div>
+  <div class="tt-sep"></div>
+  <button class="tt-overlay-btn" id="gear-toggle-btn" onclick="toggleOverlay('gear')" aria-expanded="false" aria-controls="gear-panel">
+    <span class="dot"></span> Gear
+  </button>
+  <button class="tt-overlay-btn" id="journal-toggle-btn" onclick="toggleOverlay('journal')" aria-expanded="false" aria-controls="journal-panel">
+    <span class="dot"></span> Journal
+  </button>
+  <button class="btn-ghost" onclick="resetDemo()">↺ Reset</button>
+</div>
+
+<!-- Main -->
+<div class="shell-main" id="shell-main">
+
+  <!-- ── Hero card ── -->
+  <section class="at-hero-card" aria-label="Active trip overview">
+
+    <!-- Row 1: header -->
+    <div class="hero-head">
+      <div class="hh-left">
+        <div class="hh-icon-box" aria-hidden="true">🏔️</div>
+        <div class="hh-info">
+          <div class="hh-meta-line">
+            <span class="status-capsule brief" id="status-capsule">
+              <span class="pulse" aria-hidden="true"></span>
+              <span id="status-text">PLANNING &amp; PREP</span>
+            </span>
+            <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Sierra Nevada · 54.2 km</span>
+          </div>
+          <div class="hh-title">SIERRA HIGH ROUTE · 4-DAY TRIP</div>
+        </div>
+      </div>
+      <div class="hh-right">
+        <div class="telemetry-capsule">
+          <div class="telemetry-item" id="wx-tel">
+            <span aria-hidden="true">⛅</span> <span id="wx-tel-val">18°C / 6°C</span>
+          </div>
+          <div class="telemetry-sep" aria-hidden="true"></div>
+          <div class="telemetry-item">
+            <span id="timer-icon" aria-hidden="true">⏳</span>
+            <span class="timer-mono" id="timer-display">Starts in 14h</span>
+          </div>
+        </div>
+        <button class="score-dial" title="Safety Score: 94" aria-label="Safety score 94. Tap for details." onclick="showToast('🏔️ Safety Score 94 — weather, gear, and plan all checked.')">
+          <svg class="score-svg" viewBox="0 0 36 36" aria-hidden="true">
+            <path class="score-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+            <path class="score-fill" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+          </svg>
+          <span class="score-text">94</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Row 2: trip chips -->
+    <div class="ha-row2">
+      <span class="trip-chip"><span aria-hidden="true">📍</span>Sierra Nevada, CA</span>
+      <span class="trip-chip highlight"><span aria-hidden="true">🥾</span>Ultralight Thru-Hike</span>
+      <span class="trip-chip"><span aria-hidden="true">👤</span>Solo · Alex</span>
+      <span class="trip-chip"><span aria-hidden="true">📅</span>Aug 18 – 22</span>
+      <span class="trip-chip"><span aria-hidden="true">⏱</span>4 Days</span>
+      <span class="trip-chip"><span aria-hidden="true">📏</span>54.2 km</span>
+      <span class="trip-chip"><span aria-hidden="true">⛰️</span>+2,480 m</span>
+      <span style="flex:1"></span>
+      <!-- Stateful tool chips (user request): gear + journal show their live
+           status at a glance (packed count · must-left / entries · missing
+           trail note) and toggle their overlay on click. Amber = action
+           needed, green = done. The sc-open highlight (cyan) marks the
+           currently open overlay. -->
+      <button class="trip-chip shortcut" id="sc-gear" onclick="toggleOverlay('gear')" title="Open Gear Checklist" aria-expanded="false" aria-controls="gear-panel">
+        <span aria-hidden="true">🎒</span><span id="sc-gear-txt">Gear</span>
+      </button>
+      <button class="trip-chip shortcut" id="sc-journal" onclick="toggleOverlay('journal')" title="Open Trip Journal" aria-expanded="false" aria-controls="journal-panel">
+        <span aria-hidden="true">📓</span><span id="sc-journal-txt">Journal</span>
+      </button>
+    </div>
+
+    <!-- Row 3: 3-phase roadmap — the MANDATORY journey only.
+         Gear & Journal are tools (top bar + chips), never steps.
+         Numbered nodes joined by a progress track that fills as each
+         phase completes (road-track .lit). Node shows ✓ once done. -->
+    <div class="stepper-deck" role="group" aria-label="Trip progress">
+      <button type="button" class="road-step active" id="step-brief" onclick="selectStep('brief')" aria-current="step">
+        <span class="road-node" aria-hidden="true"><span class="road-num">1</span></span>
+        <span class="step-text-col">
+          <span class="step-label">Brief</span>
+          <span class="step-state" id="state-brief">Review forecast</span>
+        </span>
+      </button>
+      <span class="road-track" id="track-1" aria-hidden="true"></span>
+      <button type="button" class="road-step locked" id="step-trail" onclick="selectStep('trail')">
+        <span class="road-node" aria-hidden="true"><span class="road-num">2</span></span>
+        <span class="step-text-col">
+          <span class="step-label">On Trail</span>
+          <span class="step-state" id="state-trail">Locked</span>
+        </span>
+      </button>
+      <span class="road-track" id="track-2" aria-hidden="true"></span>
+      <button type="button" class="road-step locked" id="step-wrap" onclick="selectStep('wrap')">
+        <span class="road-node" aria-hidden="true"><span class="road-num">3</span></span>
+        <span class="step-text-col">
+          <span class="step-label">Wrap</span>
+          <span class="step-state" id="state-wrap">Pending</span>
+        </span>
+      </button>
+    </div>
+
+    <!-- Row 4: footer CTA -->
+    <div class="hero-footer">
+      <div class="hf-hint" id="footer-hint" aria-live="polite">
+        <span class="hint-ico" id="footer-hint-ico" aria-hidden="true">👉</span>
+        <span id="footer-hint-txt">Step 1 of 3: Review conditions, then confirm the forecast. Gear is always available via the top bar.</span>
+        <!-- Hazard review shortcut (user request): visible only while
+             yellow/red hazards exist on the brief step. Opens the hazards
+             dialog — informational for MED, the acknowledgment gate for
+             RED. Shown/hidden by renderView; wired once at init. -->
+        <button type="button" class="hint-warn-btn" id="review-hazards-btn" hidden aria-label="Review hazards on route">
+          <span aria-hidden="true">🚩</span> Review Hazards
+        </button>
+      </div>
+      <div class="hf-btn-group">
+        <button class="btn-step-action ghost" id="secondary-cta">
+          <span id="secondary-label">🎒 Review Gear First</span>
+        </button>
+        <button class="btn-step-action cyan" id="primary-cta" onclick="executePrimary()">
+          <span id="primary-label">✓ Confirm Forecast</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inspector card -->
+  <div class="inspector-card" id="inspector-card">
+    <div class="insp-header">
+      <div class="insp-title" id="insp-title"><span aria-hidden="true">📋</span> Step 1: Conditions Briefing</div>
+      <span class="insp-badge" id="insp-badge">NOAA Synced</span>
+    </div>
+    <!-- Wrap nudge (shown when End Trip clicked with no trail entries) -->
+    <div class="wrap-nudge" id="wrap-nudge" style="display:none">
+      <div class="wrap-nudge-head">
+        <div class="wrap-nudge-icon" id="nudge-icon" aria-hidden="true">📓</div>
+        <div class="wrap-nudge-body">
+          <div class="wrap-nudge-title" id="nudge-title">No trail notes yet</div>
+          <div class="wrap-nudge-sub" id="nudge-sub">Worth logging one quick note before closing this trip? The summary is richer with at least one entry — but you can skip if you prefer.</div>
+        </div>
+      </div>
+      <div class="wrap-nudge-actions" id="nudge-actions">
+        <button class="nudge-btn-log" onclick="nudgeLog()">📓 Log a Quick Note</button>
+        <button class="nudge-btn-skip" onclick="skipWrap()">Skip &amp; Wrap Anyway</button>
+      </div>
+    </div>
+    <div id="insp-content"><!-- filled by JS --></div>
+    <div class="concept-note" id="concept-note">
+      <strong>🎒 Gear</strong> and <strong>📓 Journal</strong> are tools, not steps — always available from the top bar, never gates. Steps are the mandatory journey: Brief → On Trail → Wrap — and once live, it only moves forward. <span class="red-note">Serious (red) hazards must be acknowledged before you can start.</span>
+    </div>
+  </div>
+
+  <!-- ── GEAR full panel ── -->
+  <div class="overlay-panel" id="gear-panel" role="dialog" aria-modal="true" aria-labelledby="gear-panel-title">
+    <div class="overlay-header">
+      <div class="overlay-header-title" id="gear-panel-title">🎒 Gear Checklist</div>
+      <button class="overlay-close" onclick="closeOverlay('gear')" aria-label="Close gear checklist">✕</button>
+    </div>
+    <div class="overlay-body" id="gear-body"><!-- filled by JS --></div>
+    <div class="overlay-footer">
+      <button class="overlay-tab active" onclick="switchOverlay('gear')"><span aria-hidden="true">🎒</span>Gear</button>
+      <button class="overlay-tab" onclick="switchOverlay('journal')"><span aria-hidden="true">📓</span>Journal</button>
+    </div>
+  </div>
+
+  <!-- ── JOURNAL full panel ── -->
+  <div class="overlay-panel" id="journal-panel" role="dialog" aria-modal="true" aria-labelledby="journal-panel-title">
+    <div class="overlay-header">
+      <div class="overlay-header-title" id="journal-panel-title">📓 Trip Journal</div>
+      <button class="overlay-close" onclick="closeOverlay('journal')" aria-label="Close trip journal">✕</button>
+    </div>
+    <div class="overlay-body" id="journal-body"><!-- filled by JS --></div>
+    <div class="overlay-footer">
+      <button class="overlay-tab" onclick="switchOverlay('gear')"><span aria-hidden="true">🎒</span>Gear</button>
+      <button class="overlay-tab active" onclick="switchOverlay('journal')"><span aria-hidden="true">📓</span>Journal</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Hazard acknowledgment modal (red-hazard gate) ── -->
+<div class="modal-backdrop" id="hazard-modal" role="presentation">
+  <div class="modal danger" role="dialog" aria-modal="true" aria-labelledby="hazard-modal-title">
+    <div class="modal-header">
+      <div class="modal-title" id="hazard-modal-title"><span aria-hidden="true">🚩</span> Serious hazards on route</div>
+      <button class="overlay-close" onclick="closeModal('hazard')" aria-label="Close hazard review">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-lead" id="hazard-lead">These hazards are <strong style="color:var(--red-strong)">serious</strong> — you can't start until you review and acknowledge them. Conditions and gear recommendations were computed for this exact route and window.</div>
+      <div class="hazard-list" id="hazard-list"><!-- hazard cards by scenario --></div>
+      <!-- The "I understand these risks" ack row is shown ONLY for the RED
+           gate (user request): MED-only reviews are informational and need
+           no acknowledgment, so the row hides. -->
+      <label class="modal-ack-row" id="hazard-ack-row" for="hazard-ack-check">
+        <input type="checkbox" id="hazard-ack-check">
+        <span>I understand these risks and accept them for this trip.</span>
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn ghost" id="hazard-close-btn" onclick="closeModal('hazard')">Cancel</button>
+      <button class="modal-btn primary" id="hazard-ack-btn" disabled onclick="acknowledgeHazards()">Acknowledge &amp; Proceed</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span style="font-size:16px;" aria-hidden="true">⚡</span>
+  <span id="toast-text">Action executed</span>
+</div>
+
+<script>
+/* ─── State ─────────────────────────── */
+let scenario = 'clear';
+let briefAcked = false;   // red hazards acknowledged (or none present)
+let forecastConfirmed = false; // explicit "Confirm Forecast" step (user request):
+                               // reviewing conditions alone doesn't confirm —
+                               // the user taps the confirm CTA, THEN can start
+let deployed = false;     // trip is LIVE (on trail)
+let tripEnded = false;    // End Trip confirmed → wrap step
+let wrapped = false;      // export action done
+let activeStep = 'brief'; // brief | trail | wrap
+let nudgeVisible = false; // wrap journal nudge
+let openPanel = null;     // gear | journal
+let activeModal = null;   // hazard
+let lastFocused = null;
+let deployTime = 0;
+let timerInterval = null;
+
+// Escapes user-controlled text before any innerHTML interpolation (XSS-safe).
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/* ─── Scenarios (conditions briefing) ─── */
+const SCENARIOS = {
+  clear: {
+    label: '☀️ Clear',
+    red: [],
+    med: [],
+    wxTel: '18°C / 6°C',
+    grid: `
+      <div class="insp-box"><div class="lbl">Daytime High</div><div class="val">18°C</div><div class="sub">Clear sky · UV 8</div></div>
+      <div class="insp-box"><div class="lbl">Overnight Low</div><div class="val">6°C</div><div class="sub">Near frost at pass</div></div>
+      <div class="insp-box"><div class="lbl">Wind Vector</div><div class="val">14 km/h W</div><div class="sub">Gusts to 28 km/h</div></div>
+      <div class="insp-box"><div class="lbl">Precip Chance</div><div class="val">10%</div><div class="sub">Zero rain expected</div></div>
+    `,
+  },
+  med: {
+    label: '🌤 MED only',
+    red: [],
+    med: [
+      { icon: '🌬️', title: 'Moderate winds forecast', sub: '20–28 km/h expected. Plan for exposed ridge crossings.' },
+      { icon: '🌊', title: 'Spring runoff — high creek crossings', sub: 'Snowmelt peaks mid-afternoon. Cross early.' },
+    ],
+    wxTel: '16°C / 7°C',
+    grid: `
+      <div class="insp-box"><div class="lbl">Daytime High</div><div class="val">16°C</div><div class="sub">Overcast · UV 5</div></div>
+      <div class="insp-box"><div class="lbl">Overnight Low</div><div class="val">7°C</div><div class="sub">Mild at camp</div></div>
+      <div class="insp-box"><div class="lbl">Wind Vector</div><div class="val">26 km/h W</div><div class="sub">Gusts to 40 km/h</div></div>
+      <div class="insp-box"><div class="lbl">Precip Chance</div><div class="val">30%</div><div class="sub">Afternoon showers possible</div></div>
+    `,
+  },
+  red: {
+    label: '🚩 RED hazards',
+    red: [
+      { icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.' },
+      { icon: '⚠️', title: 'Black-ice risk on trail', sub: 'Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.' },
+    ],
+    med: [
+      { icon: '🌊', title: 'Spring runoff — high creek crossings', sub: 'Snowmelt peaks mid-afternoon. Cross early.' },
+    ],
+    wxTel: '8°C / −4°C',
+    grid: `
+      <div class="insp-box"><div class="lbl">Daytime High</div><div class="val">8°C</div><div class="sub">Wind chill near −5°C</div></div>
+      <div class="insp-box"><div class="lbl">Overnight Low</div><div class="val">−4°C</div><div class="sub">Hard freeze at pass</div></div>
+      <div class="insp-box"><div class="lbl">Wind Vector</div><div class="val">38 km/h W</div><div class="sub">Gusts to 55 km/h</div></div>
+      <div class="insp-box"><div class="lbl">Precip Chance</div><div class="val">15%</div><div class="sub">Snow possible above 9,000ft</div></div>
+    `,
+  },
+};
+
+/* ─── Gear checklist ─── */
+const gearItems = [
+  { name: 'Tarptent Notch Li', weight: 420, badge: 'must', checked: true },
+  { name: 'EE Revelation Quilt 20°F', weight: 510, badge: 'must', checked: true },
+  { name: 'Zpacks Arc Haul Ultra 60L', weight: 340, badge: 'must', checked: true },
+  { name: 'Thermarest NeoAir XLite', weight: 350, badge: 'must', checked: false },
+  { name: 'Patagonia Nano Puff Jacket', weight: 290, badge: 'rec', checked: true },
+  { name: 'OR Helium II Rain Jacket', weight: 200, badge: 'must', checked: true, used: false },
+  { name: 'Sawyer Squeeze Filter', weight: 85, badge: 'must', checked: true },
+  { name: 'Salomon Ultra Glide 2', weight: 680, badge: 'rec', checked: false },
+  { name: 'BD Distance Carbon FLZ Poles', weight: 290, badge: 'rec', checked: true },
+  { name: 'First Aid Kit (UL)', weight: 110, badge: 'must', checked: false },
+  { name: 'Garmin inReach Mini 2', weight: 185, badge: 'must', checked: true },
+  { name: 'Garcia BV500 (permit required)', weight: 850, badge: 'must', checked: true, used: false },
+];
+
+function gearCheckedKG() {
+  let g = 0;
+  gearItems.forEach(function (i) { if (i.checked) g += i.weight; });
+  return g / 1000;
+}
+function gearUncheckedMust() {
+  return gearItems.filter(function (i) { return i.badge === 'must' && !i.checked; });
+}
+// Dead weight (user request): items PACKED (checked) but never used.
+// `used` defaults to true — only explicit `used: false` counts.
+function gearUnused() {
+  return gearItems.filter(function (i) { return i.checked && i.used === false; });
+}
+function gearDeadWeight() {
+  let g = 0;
+  gearUnused().forEach(function (i) { g += i.weight; });
+  return g / 1000;
+}
+
+/* ─── Journal (demo: only brief-phase entries → wrap nudge is demonstrable) ─── */
+const journalEntries = [
+  { ts: 'Day 1 · 09:14', phase: 'brief', text: 'Pre-departure final check. Weather window looks solid — 18°C days. Shoulder pack at Whitney Portal TH.' },
+  { ts: 'Day 1 · 10:58', phase: 'brief', text: 'Final gear audit at the trailhead — base weight 4.18 kg, everything on the must list is packed.' },
+];
+
+/* ─── Step model ─────────────────────
+   Only THREE steps: Brief → On Trail → Wrap.
+   Gear & Journal are overlays — they never appear as steps and never gate.
+   stepUnlockCondition is the ONLY lock, and it is ONE-WAY: completed
+   phases are back-locked (brief: !deployed) so a live trip can never
+   return to Brief and re-deploy — the journey only moves forward. */
+function stepUnlockCondition() {
+  return { brief: !deployed, trail: deployed && !tripEnded, wrap: tripEnded };
+}
+
+function redHazards() { return SCENARIOS[scenario].red; }
+function medHazards() { return SCENARIOS[scenario].med; }
+function redUnacked() { return redHazards().length > 0 && !briefAcked; }
+
+/* ─── Render view ─────────────────── */
+function renderView() {
+  const steps = ['brief', 'trail', 'wrap'];
+  const doneMap = { brief: deployed, trail: tripEnded, wrap: wrapped };
+  const unlocked = stepUnlockCondition();
+
+  steps.forEach(function (s) {
+    const el = document.getElementById('step-' + s);
+    el.classList.remove('active', 'done', 'locked', 'danger');
+    if (s === activeStep) { el.classList.add('active'); el.setAttribute('aria-current', 'step'); }
+    else { el.classList.add(doneMap[s] ? 'done' : 'locked'); el.removeAttribute('aria-current'); }
+  });
+  if (activeStep === 'brief' && redUnacked()) {
+    document.getElementById('step-brief').classList.add('danger');
+  }
+
+  // Roadmap progress track fills once the preceding phase is done.
+  const tracks = [document.getElementById('track-1'), document.getElementById('track-2')];
+  tracks.forEach(function (el, i) { el.classList.toggle('lit', !!doneMap[steps[i]]); });
+
+  // Step state lines.
+  const stateLabels = {
+    brief: deployed ? 'Started ✓'
+      : (redUnacked() ? '🚩 ' + redHazards().length + ' serious hazard' + (redHazards().length > 1 ? 's' : '')
+        : (forecastConfirmed ? 'Forecast confirmed ✓'
+          : (medHazards().length ? '⚠️ ' + medHazards().length + ' advisories' : 'Review forecast'))),
+    trail: tripEnded ? 'Completed ✓' : (deployed ? 'On trail ✓' : 'Locked'),
+    wrap: wrapped ? 'Completed ✓' : (tripEnded ? 'Ready to wrap up' : 'Pending'),
+  };
+  steps.forEach(function (s) { document.getElementById('state-' + s).textContent = stateLabels[s]; });
+
+  // Status capsule + timer.
+  const cap = document.getElementById('status-capsule');
+  const st = document.getElementById('status-text');
+  const ti = document.getElementById('timer-icon');
+  const td = document.getElementById('timer-display');
+  cap.className = 'status-capsule';
+  if (tripEnded) {
+    cap.classList.add('wrap'); st.textContent = 'Trip complete';
+    ti.textContent = '🏁'; td.textContent = 'Total: 31h 04m';
+  } else if (deployed) {
+    cap.classList.add('trail'); st.textContent = 'On the trail';
+    ti.textContent = '⏱'; td.textContent = formatElapsed(deployTime);
+  } else if (forecastConfirmed) {
+    cap.classList.add('pack'); st.textContent = 'Ready to go';
+    ti.textContent = '⏳'; td.textContent = 'Starts in 14h';
+  } else {
+    cap.classList.add('brief'); st.textContent = 'Getting ready';
+    ti.textContent = '⏳'; td.textContent = 'Starts in 14h';
+  }
+
+  // Weather telemetry reflects the scenario.
+  document.getElementById('wx-tel-val').textContent = SCENARIOS[scenario].wxTel;
+
+  // Stateful tool chips (user request): the gear + journal chips carry
+  // their LIVE completion state so the user knows in one glance whether
+  // they've done them — no separate BPW chip needed.
+  // Gear: amber "Gear · P/T packed" while must-have items are unchecked →
+  // green "Gear · P/T packed · BPW kg ✓" once all must items are packed
+  // (rec items stay optional). The amber tint IS the "action needed" cue;
+  // the must-left count is intentionally omitted (user request).
+  const gearChip = document.getElementById('sc-gear');
+  const gearChipTxt = document.getElementById('sc-gear-txt');
+  const packedCount = gearItems.filter(function (g) { return g.checked; }).length;
+  const uncheckedMust = gearUncheckedMust().length;
+  const kg = gearCheckedKG();
+  gearChip.className = 'trip-chip shortcut' +
+    (uncheckedMust > 0 ? ' warn' : ' ready') + (openPanel === 'gear' ? ' sc-open' : '');
+  gearChipTxt.textContent = uncheckedMust > 0
+    ? 'Gear · ' + packedCount + '/' + gearItems.length + ' packed'
+    : 'Gear · ' + packedCount + '/' + gearItems.length + ' packed · ' + kg.toFixed(2) + ' kg ✓';
+
+  // Journal: amber "Journal · No trail notes" nudge while live with zero
+  // trail entries → green "Journal · N entries ✓" once entries exist →
+  // neutral "Journal · No notes yet" when the trip has no journal at all.
+  const jrnChip = document.getElementById('sc-journal');
+  const jrnChipTxt = document.getElementById('sc-journal-txt');
+  const jrnEntries = journalEntries.length;
+  const trailEntries = journalEntries.filter(function (e) { return e.phase === 'trail'; }).length;
+  let jrnCls = 'trip-chip shortcut';
+  let jrnLabel;
+  if (deployed && !tripEnded && trailEntries === 0) {
+    jrnCls += ' warn';
+    jrnLabel = 'Journal · No trail notes';
+  } else if (jrnEntries > 0) {
+    jrnCls += ' ready';
+    jrnLabel = 'Journal · ' + jrnEntries + ' entr' + (jrnEntries === 1 ? 'y' : 'ies') + ' ✓';
+  } else {
+    jrnLabel = 'Journal · No notes yet';
+  }
+  jrnChip.className = jrnCls + (openPanel === 'journal' ? ' sc-open' : '');
+  jrnChipTxt.textContent = jrnLabel;
+
+  // Wrap nudge visibility.
+  document.getElementById('wrap-nudge').style.display = nudgeVisible ? 'flex' : 'none';
+
+  // Inspector content per step (+ scenario for brief).
+  renderInspector();
+
+  // Footer hint.
+  const hintIco = document.getElementById('footer-hint-ico');
+  const hintTxt = document.getElementById('footer-hint-txt');
+  let ico = '👉'; let txt = '';
+  if (nudgeVisible) {
+    ico = '📓';
+    txt = 'Log one note to capture the trip, or skip straight to the summary.';
+  } else if (activeStep === 'brief') {
+    // Forecast is an EXPLICIT confirm step (user request): reviewing the
+    // conditions alone doesn't confirm anything — the user taps "Confirm
+    // Forecast", and only then can they start. The "(MED advisories warn
+    // but do not block.)" parenthetical appears ONLY when yellow/red
+    // hazards exist (user request).
+    if (redUnacked()) {
+      ico = '🚩';
+      txt = 'Step 1 of 3: ' + redHazards().length + ' serious hazard' + (redHazards().length > 1 ? 's' : '') + ' must be acknowledged before you can start.';
+    } else if (!forecastConfirmed) {
+      if (medHazards().length) {
+        ico = '⚠️';
+        txt = 'Step 1 of 3: Review conditions & advisories, then confirm the forecast. (MED advisories warn but do not block.)';
+      } else {
+        ico = '👉';
+        txt = 'Step 1 of 3: Review conditions, then confirm the forecast. Gear is always available via the top bar.';
+      }
+    } else {
+      ico = '👉';
+      txt = 'Step 1 of 3: Forecast confirmed. Ready to start — gear is always available via the top bar.';
+    }
+  } else if (activeStep === 'trail') {
+    ico = '👉';
+    txt = 'Step 2 of 3: You\'re on trail. Log entries or check gear from the top bar anytime.';
+  } else {
+    ico = '🏆';
+    txt = 'Step 3 of 3: Trip complete! Review the summary and export your trip log.';
+  }
+  hintIco.textContent = ico;
+  hintTxt.textContent = txt;
+
+  // Review Hazards shortcut (user request): visible only while yellow/red
+  // hazards exist on the brief step. Red hazards tint it red (danger),
+  // MED-only amber. Click opens the hazards dialog via openHazardReview.
+  const reviewBtn = document.getElementById('review-hazards-btn');
+  const hasHazards = redHazards().length > 0 || medHazards().length > 0;
+  if (activeStep === 'brief' && !nudgeVisible && hasHazards) {
+    reviewBtn.hidden = false;
+    reviewBtn.className = 'hint-warn-btn' + (redHazards().length > 0 ? ' danger' : '');
+  } else {
+    reviewBtn.hidden = true;
+  }
+
+  // CTA buttons.
+  const pBtn = document.getElementById('primary-cta');
+  const pLbl = document.getElementById('primary-label');
+  const sLbl = document.getElementById('secondary-label');
+  if (nudgeVisible) {
+    pBtn.className = 'btn-step-action ghost';
+    pLbl.textContent = '⬆ Close nudge';
+  } else if (activeStep === 'brief' && redUnacked()) {
+    pBtn.className = 'btn-step-action warn-red';
+    pLbl.textContent = '⚠️ Review & Acknowledge Hazards';
+  } else if (activeStep === 'brief' && !forecastConfirmed) {
+    pBtn.className = 'btn-step-action cyan';
+    pLbl.textContent = '✓ Confirm Forecast';
+  } else if (activeStep === 'brief') {
+    pBtn.className = 'btn-step-action emerald';
+    pLbl.textContent = '🚀 Start Trip';
+  } else if (activeStep === 'trail') {
+    pBtn.className = 'btn-step-action amber';
+    pLbl.textContent = '🏁 Finish Trip → Wrap';
+  } else {
+    pBtn.className = 'btn-step-action purple';
+    pLbl.textContent = '📤 Export Trip Log';
+  }
+  // Contextual secondary CTA — the "tool" affordance for the current phase.
+  // Brief: "Review Gear First" is a FIRST-TOUCH nudge — once the user has
+  // packed at least one item (engaged with gear), the button hides; the
+  // stateful gear chip already carries the packed state at a glance
+  // (user request). The trail/wrap secondaries stay available as tools.
+  const secCfg = {
+    brief: { label: '🎒 Review Gear First', fn: function () { openOverlay('gear'); } },
+    trail: { label: '📓 Log a Journal Entry', fn: function () { openOverlay('journal'); } },
+    wrap:  { label: '📓 View Full Journal', fn: function () { openOverlay('journal'); } },
+  };
+  const secBtn = document.getElementById('secondary-cta');
+  const secVisible = !nudgeVisible && !(activeStep === 'brief' && packedCount > 0);
+  secBtn.style.display = secVisible ? '' : 'none';
+  if (secVisible) {
+    sLbl.textContent = secCfg[activeStep].label;
+    secBtn.onclick = function () { secCfg[activeStep].fn(); };
+  }
+}
+
+function renderInspector() {
+  const content = document.getElementById('insp-content');
+  const title = document.getElementById('insp-title');
+  const badge = document.getElementById('insp-badge');
+  const concept = document.getElementById('concept-note');
+
+  if (nudgeVisible) {
+    title.innerHTML = '<span aria-hidden="true">📓</span> Almost done…';
+    badge.className = 'insp-badge warn';
+    badge.textContent = 'Soft nudge';
+    content.innerHTML = '';
+    concept.style.display = 'none';
+    return;
+  }
+  concept.style.display = 'block';
+
+  if (activeStep === 'brief') {
+    title.innerHTML = '<span aria-hidden="true">📋</span> Step 1: Conditions Briefing';
+    const cfg = SCENARIOS[scenario];
+    badge.className = 'insp-badge';
+    if (redUnacked()) { badge.className = 'insp-badge danger'; badge.textContent = redHazards().length + ' Serious Hazards'; }
+    else if (redHazards().length) { badge.className = 'insp-badge'; badge.textContent = 'Hazards acknowledged'; }
+    else if (medHazards().length) { badge.className = 'insp-badge warn'; badge.textContent = medHazards().length + ' advisories'; }
+    else { badge.textContent = 'NOAA Synced'; }
+
+    let html = '';
+    // Red hazards: the gate. Prominent red cards; once acknowledged, dimmed with a ✓ line.
+    if (redHazards().length) {
+      html += '<div class="hazard-list" aria-label="Serious hazards">';
+      redHazards().forEach(function (h) {
+        html += '<div class="hazard-card' + (briefAcked ? ' reviewed' : '') + '">' +
+          '<span class="hazard-ico" aria-hidden="true">' + esc(h.icon) + '</span>' +
+          '<div><div class="hazard-title">' + esc(h.title) + '</div>' +
+          '<div class="hazard-sub">' + esc(h.sub) + '</div>' +
+          (briefAcked ? '<div class="hazard-ack-line">✓ Reviewed &amp; acknowledged</div>' : '') +
+          '</div></div>';
+      });
+      html += '</div>';
+      if (!briefAcked) {
+        html += '<div class="hazard-gate">🚩 You\'ll need to acknowledge these hazards before starting.' +
+          '<button type="button" class="hazard-gate-btn" onclick="openHazardReview()">Review &amp; Acknowledge</button></div>';
+      }
+    }
+    // MED advisories: warn, never block.
+    if (medHazards().length) {
+      html += '<div class="hazard-list" aria-label="Advisories">';
+      medHazards().forEach(function (h) {
+        html += '<div class="hazard-card med">' +
+          '<span class="hazard-ico" aria-hidden="true">' + esc(h.icon) + '</span>' +
+          '<div><div class="hazard-title">' + esc(h.title) + '</div>' +
+          '<div class="hazard-sub">' + esc(h.sub) + '</div></div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="insp-grid">' + cfg.grid + '</div>';
+    content.innerHTML = html;
+  } else if (activeStep === 'trail') {
+    title.innerHTML = '<span aria-hidden="true">🗺</span> Step 2: On Trail · Live';
+    badge.className = 'insp-badge';
+    badge.textContent = 'Live Tracking Active';
+    content.innerHTML = `
+      <div class="insp-grid">
+        <div class="insp-box"><div class="lbl">Elevation Gained</div><div class="val">3,240 m</div><div class="sub">+620m from trailhead</div></div>
+        <div class="insp-box"><div class="lbl">Distance Today</div><div class="val">14.2 km</div><div class="sub">40.0 km remaining</div></div>
+        <div class="insp-box"><div class="lbl">Current Pace</div><div class="val">3.8 km/h</div><div class="sub">+15 min ahead of plan</div></div>
+        <div class="insp-box"><div class="lbl">Next Camp ETA</div><div class="val">Dusy Basin</div><div class="sub">Arrive ~17:45 today</div></div>
+      </div>`;
+  } else {
+    title.innerHTML = '<span aria-hidden="true">📊</span> Step 3: Trip Wrap';
+    badge.className = 'insp-badge';
+    badge.textContent = 'Readiness Score: 94 / 100';
+    // Dead-weight audit (user request): the gear overlay's ✓ used / ✗ unused
+    // toggles feed this card — what you carried but never used, by name,
+    // plus the projected base weight if you'd left it home.
+    const unused = gearUnused();
+    const deadKg = gearDeadWeight();
+    const bpw = gearCheckedKG();
+    // Live stats (audit fix): journal count + gear efficiency are computed
+    // from the actual state so the wrap card never contradicts itself.
+    const eff = bpw > 0 ? Math.max(0, Math.round((1 - deadKg / bpw) * 100)) : 100;
+    let dwCard = '';
+    if (unused.length > 0) {
+      dwCard = '<div class="ov-deadweight warn">' +
+        '<div class="ov-dw-head">🎒 Dead weight audit: you carried <strong>' + deadKg.toFixed(2) + ' kg</strong> you never used</div>' +
+        '<div class="ov-dw-sub">' + unused.map(function (u) { return esc(u.name) + ' · ' + u.weight + 'g'; }).join(', ') +
+        ' — leave them behind next trip → projected BPW <strong style="color:var(--amber-strong)">' + Math.max(0, bpw - deadKg).toFixed(2) + ' kg</strong>.</div>' +
+        '</div>';
+    } else {
+      dwCard = '<div class="ov-deadweight ok">✓ No dead weight — every item earned its grams.</div>';
+    }
+    content.innerHTML = `
+      <div class="insp-grid">
+        <div class="insp-box"><div class="lbl">Gear Efficiency</div><div class="val">${eff}%</div><div class="sub">${unused.length ? unused.length + ' unused item' + (unused.length > 1 ? 's' : '') + ' this trip' : 'No dead weight'}</div></div>
+        <div class="insp-box"><div class="lbl">Pacing Adherence</div><div class="val">95%</div><div class="sub">3.8 km/h target held</div></div>
+        <div class="insp-box"><div class="lbl">Journal Entries</div><div class="val">${journalEntries.length}</div><div class="sub">Logged during the trip</div></div>
+        <div class="insp-box"><div class="lbl">Overall Readiness</div><div class="val">94%</div><div class="sub">Ready to roll ✓</div></div>
+      </div>
+      ${dwCard}`;
+  }
+}
+
+/* ─── Primary actions ──────────────── */
+function executePrimary() {
+  if (nudgeVisible) { nudgeVisible = false; renderView(); return; }
+  if (activeStep === 'brief') {
+    if (redUnacked()) { openHazardReview(); return; }
+    if (!forecastConfirmed) { confirmForecast(); return; }
+    doDeploy();
+  } else if (activeStep === 'trail') {
+    endTrip();
+  } else {
+    exportTrip();
+  }
+}
+
+// Explicit forecast-confirm step (user request): reviewing the conditions
+// does NOT confirm anything. Tapping this is what moves Brief forward — in
+// the RED scenario it comes after acknowledging the hazards.
+function confirmForecast() {
+  forecastConfirmed = true;
+  renderView();
+  showToast('✅ Forecast confirmed — ready to start when you are.');
+}
+
+function doDeploy() {
+  briefAcked = true;
+  forecastConfirmed = true;
+  deployed = true;
+  activeStep = 'trail';
+  deployTime = Date.now();
+  startTimer();
+  nudgeVisible = false;
+  renderView();
+  // Gear is a soft nudge, never a gate: starting ALWAYS proceeds immediately.
+  // Unchecked must-have items surface as a non-blocking toast instead of
+  // interrupting — review anytime via the top bar or the hero gear chip.
+  const uncheckedMust = gearUncheckedMust();
+  if (uncheckedMust.length > 0) {
+    showToast('🚀 Trip started — ' + uncheckedMust.length + ' must-have item' + (uncheckedMust.length > 1 ? 's' : '') + ' unchecked. Gear is optional — review anytime.');
+  } else {
+    showToast('🚀 Trip started — you\'re on trail!');
+  }
+}
+
+function endTrip() {
+  // Journal is a soft nudge too: ending with no trail entries offers a note.
+  const trailEntries = journalEntries.filter(function (e) { return e.phase === 'trail'; });
+  if (trailEntries.length === 0) {
+    nudgeVisible = true;
+    renderView();
+    return;
+  }
+  finishTrip();
+}
+
+function finishTrip(fromNudge) {
+  nudgeVisible = false;
+  tripEnded = true;
+  activeStep = 'wrap';
+  stopTimer();
+  renderView();
+  showToast(fromNudge ? '🏁 Trip wrapped — no notes, no problem.' : '🏁 Trip ended — wrap summary generated!');
+}
+
+function skipWrap() { finishTrip(true); }
+
+function exportTrip() {
+  wrapped = true;
+  renderView();
+  showToast('📤 Trip log exported to History!');
+}
+
+// Nudge: open the journal overlay so the user can log before wrapping.
+function nudgeLog() { openOverlay('journal'); }
+
+/* ─── Hazard review / acknowledgment ── */
+// Opens the hazards dialog. Adapts to the hazards present:
+//  - RED + unacknowledged → the GATE: ack checkbox + "Acknowledge &
+//    Proceed" (starting stays locked until acknowledged).
+//  - MED-only, or RED already acknowledged → informational: NO checkbox
+//    (user request: the "I understand these risks" line is not needed when
+//    nothing gates starting), just "Got it" to close.
+function openHazardReview() {
+  const red = redHazards();
+  const med = medHazards();
+  const needsAck = red.length > 0 && !briefAcked;
+
+  let html = '';
+  red.forEach(function (h) {
+    html += '<div class="hazard-card">' +
+      '<span class="hazard-ico" aria-hidden="true">' + esc(h.icon) + '</span>' +
+      '<div><div class="hazard-title">' + esc(h.title) + '</div>' +
+      '<div class="hazard-sub">' + esc(h.sub) + '</div></div></div>';
+  });
+  med.forEach(function (h) {
+    html += '<div class="hazard-card med">' +
+      '<span class="hazard-ico" aria-hidden="true">' + esc(h.icon) + '</span>' +
+      '<div><div class="hazard-title">' + esc(h.title) + '</div>' +
+      '<div class="hazard-sub">' + esc(h.sub) + '</div></div></div>';
+  });
+  document.getElementById('hazard-list').innerHTML = html;
+
+  const modalEl = document.getElementById('hazard-modal').querySelector('.modal');
+  const title = document.getElementById('hazard-modal-title');
+  const lead = document.getElementById('hazard-lead');
+  const ackRow = document.getElementById('hazard-ack-row');
+  const ackBtn = document.getElementById('hazard-ack-btn');
+  const closeBtn = document.getElementById('hazard-close-btn');
+  const check = document.getElementById('hazard-ack-check');
+
+  if (needsAck) {
+    if (modalEl) modalEl.className = 'modal danger';
+    title.innerHTML = '<span aria-hidden="true">🚩</span> Serious hazards on route';
+    lead.innerHTML = 'These hazards are <strong style="color:var(--red-strong)">serious</strong> — you can\'t start until you review and acknowledge them. Conditions and gear recommendations were computed for this exact route and window.';
+    ackRow.style.display = '';
+    check.checked = false;
+    ackBtn.disabled = true;
+    ackBtn.className = 'modal-btn primary';
+    ackBtn.textContent = 'Acknowledge & Proceed';
+    closeBtn.textContent = 'Cancel';
+  } else {
+    if (modalEl) modalEl.className = 'modal';
+    title.innerHTML = '<span aria-hidden="true">⚠️</span> Hazards on route';
+    lead.innerHTML = 'Review these hazards before starting. They inform your plan — no acknowledgment required.';
+    ackRow.style.display = 'none';
+    ackBtn.disabled = false;
+    ackBtn.className = 'modal-btn emerald';
+    ackBtn.textContent = 'Got it';
+    closeBtn.textContent = 'Close';
+  }
+  openModal('hazard');
+}
+
+function acknowledgeHazards() {
+  if (redHazards().length > 0) {
+    // RED gate: acknowledging unlocks the start flow.
+    briefAcked = true;
+    closeModal('hazard');
+    renderView();
+    showToast('✅ Hazards acknowledged — next: confirm the forecast.');
+  } else {
+    // MED-only: informational review — "Got it" just closes.
+    closeModal('hazard');
+  }
+}
+
+/* ─── Step navigation ─────────────── */
+function selectStep(step) {
+  const unlocked = stepUnlockCondition();
+  if (!unlocked[step]) {
+    // Distinguish back-locked completed phases from future-locked ones so
+    // the toast explains WHY (user request: a live trip must not return to
+    // Brief and re-deploy).
+    const doneMap = { brief: deployed, trail: tripEnded, wrap: wrapped };
+    if (doneMap[step]) showToast('🔒 Step already completed — the trip only moves forward.');
+    else showToast('🔒 Step locked — complete the current phase first.');
+    return;
+  }
+  nudgeVisible = false;
+  activeStep = step;
+  renderView();
+}
+
+/* ─── Scenario switching ───────────── */
+function setScenario(next) {
+  scenario = next;
+  document.querySelectorAll('.scenario-btn').forEach(function (b) {
+    const on = b.getAttribute('data-scenario') === next;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  // Scenario switch = fresh demo run.
+  briefAcked = false; forecastConfirmed = false; deployed = false; tripEnded = false; wrapped = false;
+  activeStep = 'brief'; nudgeVisible = false;
+  closeOverlay(openPanel);
+  closeModal(activeModal);
+  stopTimer();
+  renderView();
+  showToast('Scenario: ' + SCENARIOS[next].label + ' — reset to Step 1.');
+}
+
+function resetDemo() {
+  briefAcked = false; forecastConfirmed = false; deployed = false; tripEnded = false; wrapped = false;
+  activeStep = 'brief'; nudgeVisible = false;
+  closeOverlay(openPanel);
+  closeModal(activeModal);
+  stopTimer();
+  renderView();
+  showToast('↺ Reset to Step 1');
+}
+
+/* ─── Overlay panels ─────────────── */
+function openOverlay(which) {
+  if (openPanel && openPanel !== which) closeOverlay(openPanel);
+  if (document.activeElement) lastFocused = document.activeElement;
+  openPanel = which;
+  document.getElementById(which + '-panel').classList.add('open');
+  document.getElementById(which + '-toggle-btn').classList.add('active');
+  document.getElementById(which + '-toggle-btn').setAttribute('aria-expanded', 'true');
+  const sc = document.getElementById('sc-' + which);
+  if (sc) { sc.classList.add('sc-open'); sc.setAttribute('aria-expanded', 'true'); }
+  if (which === 'gear') renderGearPanel();
+  if (which === 'journal') renderJournalPanel();
+  const panel = document.getElementById(which + '-panel');
+  const closeBtn = panel.querySelector('.overlay-close');
+  if (closeBtn) closeBtn.focus();
+}
+
+function closeOverlay(which) {
+  if (!which) return;
+  document.getElementById(which + '-panel').classList.remove('open');
+  const btn = document.getElementById(which + '-toggle-btn');
+  if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); }
+  const sc = document.getElementById('sc-' + which);
+  if (sc) { sc.classList.remove('sc-open'); sc.setAttribute('aria-expanded', 'false'); }
+  if (openPanel === which) openPanel = null;
+  if (lastFocused && lastFocused.focus) { lastFocused.focus(); lastFocused = null; }
+}
+
+function toggleOverlay(which) {
+  if (openPanel === which) { closeOverlay(which); return; }
+  openOverlay(which);
+}
+
+function switchOverlay(which) { openOverlay(which); }
+
+/* ─── Modals ──────────────────────── */
+function openModal(which) {
+  if (document.activeElement) lastFocused = document.activeElement;
+  activeModal = which;
+  document.getElementById(which + '-modal').classList.add('open');
+  const first = document.getElementById(which + '-modal').querySelector('button, input[type="checkbox"]');
+  if (first) first.focus();
+}
+function closeModal(which) {
+  if (!which) return;
+  document.getElementById(which + '-modal').classList.remove('open');
+  if (activeModal === which) activeModal = null;
+  if (lastFocused && lastFocused.focus) { lastFocused.focus(); lastFocused = null; }
+}
+
+/* ─── Global key handling: Esc + focus trap ─── */
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    if (activeModal) { closeModal(activeModal); return; }
+    if (openPanel) { closeOverlay(openPanel); return; }
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const container = activeModal
+    ? document.getElementById(activeModal + '-modal')
+    : (openPanel ? document.getElementById(openPanel + '-panel') : null);
+  if (!container) return;
+  const focusables = Array.prototype.slice.call(
+    container.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])'));
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
+// Hazard ack checkbox enables the acknowledge button.
+document.getElementById('hazard-ack-check').addEventListener('change', function () {
+  document.getElementById('hazard-ack-btn').disabled = !this.checked;
+});
+
+// Review Hazards shortcut opens the hazards dialog (shown/hidden by renderView).
+document.getElementById('review-hazards-btn').onclick = openHazardReview;
+
+/* ─── Live timer ──────────────────── */
+function formatElapsed(since) {
+  if (!since) return '--:--:--';
+  const sec = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  return pad(h) + ':' + pad(m) + ':' + pad(s);
+}
+function startTimer() {
+  stopTimer();
+  timerInterval = setInterval(function () {
+    if (deployed && !tripEnded) {
+      document.getElementById('timer-display').textContent = formatElapsed(deployTime);
+    }
+  }, 1000);
+}
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+/* ─── Gear panel ─────────────────── */
+function renderGearPanel() {
+  const checked = gearItems.filter(function (g) { return g.checked; }).length;
+  const pct = Math.round(checked / gearItems.length * 100);
+  const kg = gearCheckedKG();
+  const uncheckedMust = gearUncheckedMust().length;
+  const readyLine = uncheckedMust > 0
+    ? '<div class="ov-gear-ready warn">⚠️ ' + uncheckedMust + ' must-have item' + (uncheckedMust > 1 ? 's' : '') + ' unchecked — you can still start; this is a nudge, not a gate.</div>'
+    : '<div class="ov-gear-ready">✓ All must-have items packed — ready to go.</div>';
+  // Dead-weight audit (user request): packed-but-unused items. Shown once
+  // the trip is LIVE (and stays on the finished trip) — mid-trip you can
+  // track it, and at wrap it feeds the audit card in the inspector.
+  const unused = gearUnused();
+  const deadKg = gearDeadWeight();
+  let deadLine = '';
+  if (deployed) {
+    if (unused.length > 0) {
+      deadLine = '<div class="ov-deadweight warn">' +
+        '<div class="ov-dw-head">🎒 Dead weight: <strong>' + deadKg.toFixed(2) + ' kg</strong> · ' + unused.length + ' item' + (unused.length > 1 ? 's' : '') + ' unused</div>' +
+        '<div class="ov-dw-sub">Items you carried but didn\'t use — mark them ✗ and leave them behind next time.</div>' +
+        '</div>';
+    } else {
+      deadLine = '<div class="ov-deadweight ok">✓ No dead weight — every item earned its grams.</div>';
+    }
+  }
+
+  document.getElementById('gear-body').innerHTML = `
+    <div class="ov-weight-bar">
+      <div>
+        <div class="ov-weight-num">${kg.toFixed(2)}<span style="font-size:13px;font-weight:700;color:var(--text-muted);margin-left:3px">kg</span></div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px">${checked}/${gearItems.length} items checked · base pack weight</div>
+      </div>
+      <div class="ov-weight-track">
+        <div class="ov-weight-fill" style="width:${pct}%"></div>
+      </div>
+    </div>
+    ${readyLine}
+    ${deadLine}
+    ${gearItems.map(function (g, i) {
+      // The used/unused toggle appears only for PACKED items once the trip
+      // is live — you can't have dead weight in something you left home.
+      const usedToggle = (deployed && g.checked)
+        ? '<button type="button" class="ov-unused-btn' + (g.used === false ? ' unused' : ' used') + '" onclick="toggleUsed(' + i + ')" aria-pressed="' + (g.used !== false) + '" title="' + (g.used === false ? 'Mark as used' : 'Mark as unused') + '">' +
+          (g.used === false ? '✗ unused' : '✓ used') + '</button>'
+        : '';
+      return '<div class="ov-gear-row">' +
+        '<button type="button" class="ov-gear-item' + (g.checked ? ' checked' : '') + (deployed && g.checked && g.used === false ? ' deadweight' : '') + '" onclick="toggleGear(' + i + ')" aria-pressed="' + g.checked + '">' +
+        '<span class="ov-gear-check" aria-hidden="true">' + (g.checked ? '✓' : '') + '</span>' +
+        '<span class="ov-gear-name">' + esc(g.name) + '</span>' +
+        '<span class="ov-gear-weight">' + g.weight + 'g</span>' +
+        '<span class="ov-gear-badge ' + g.badge + '">' + esc(g.badge) + '</span>' +
+        '</button>' +
+        usedToggle +
+        '</div>';
+    }).join('')}
+  `;
+}
+
+function toggleGear(i) {
+  gearItems[i].checked = !gearItems[i].checked;
+  renderGearPanel();
+  renderView(); // keep the hero BPW chip + chip row in sync
+  showToast(gearItems[i].checked ? '✓ ' + gearItems[i].name : '○ Unchecked ' + gearItems[i].name);
+}
+
+// Mark a packed item as used / unused. Only meaningful once the trip is
+// live — dead weight is what you CARRIED but didn't use.
+function toggleUsed(i) {
+  if (!deployed) return;
+  const item = gearItems[i];
+  if (!item.checked) return;
+  item.used = (item.used === false) ? true : false;
+  renderGearPanel();
+  renderView();
+  showToast(item.used === false ? '✗ ' + item.name + ' marked unused — dead weight' : '✓ ' + item.name + ' marked used');
+}
+
+/* ─── Journal panel ─────────────────── */
+const PHASE_META = {
+  brief: { color: '#38bdf8', bg: 'rgba(6,182,212,0.12)' },
+  trail: { color: '#34d399', bg: 'rgba(16,185,129,0.12)' },
+  wrap:  { color: '#fbbf24', bg: 'rgba(245,158,11,0.12)' },
+};
+
+function renderJournalPanel() {
+  document.getElementById('journal-body').innerHTML = `
+    <div class="ov-journal-input">
+      <textarea class="ov-journal-textarea" id="journal-ta" placeholder="What happened on trail today…" rows="3" aria-label="New journal entry"></textarea>
+      <button class="ov-journal-save" onclick="saveJournalEntry()">+ Log Entry</button>
+    </div>
+    <div style="font-size:10px;color:var(--text-muted);font-weight:700;letter-spacing:0.5px;padding:2px 0">PREVIOUS ENTRIES</div>
+    ${journalEntries.slice().reverse().map(function (e) {
+      const pm = PHASE_META[e.phase] || PHASE_META.brief;
+      return '<div class="ov-journal-entry">' +
+        '<div class="ov-journal-meta">' +
+        '<span class="ov-journal-ts">' + esc(e.ts) + '</span>' +
+        '<span class="ov-journal-phase" style="color:' + pm.color + ';background:' + pm.bg + ';border:1px solid ' + pm.color + '40">' + esc(e.phase.toUpperCase()) + '</span>' +
+        '</div>' +
+        '<div class="ov-journal-body">' + esc(e.text) + '</div>' +
+        '</div>';
+    }).join('')}
+  `;
+}
+
+function saveJournalEntry() {
+  const ta = document.getElementById('journal-ta');
+  const text = ta.value.trim();
+  if (!text) return;
+  const now = new Date();
+  journalEntries.push({
+    ts: 'Now · ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+    phase: activeStep,
+    text: text,
+  });
+  ta.value = '';
+  renderJournalPanel();
+  renderView(); // keep the hero journal chip + capsule in sync with the new entry count
+  showToast('📓 Entry logged to ' + activeStep + ' phase!');
+
+  // If the wrap nudge is showing, flip it to the "logged — now wrap" state.
+  if (nudgeVisible && activeStep === 'trail') {
+    closeOverlay('journal');
+    const nudgeEl = document.getElementById('wrap-nudge');
+    nudgeEl.classList.add('has-entry');
+    document.getElementById('nudge-icon').textContent = '✅';
+    document.getElementById('nudge-title').textContent = 'Trail note captured!';
+    const snippet = text.length > 60 ? text.slice(0, 60) + '…' : text;
+    document.getElementById('nudge-sub').innerHTML =
+      '<strong>"' + esc(snippet) + '"</strong> logged to trail phase. Ready to generate the wrap summary.';
+    document.getElementById('nudge-actions').innerHTML = `
+      <button class="nudge-btn-wrap" onclick="finishTrip(false)">🏁 Now Wrap →</button>
+      <button class="nudge-btn-skip" onclick="openOverlay('journal')">📓 Add Another</button>
+    `;
+  }
+}
+
+/* ─── Toast ──────────────────────── */
+function showToast(text) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = text;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+}
+
+/* ─── Init ───────────────────────── */
+renderView();
+</script>
+</body>
+</html>
