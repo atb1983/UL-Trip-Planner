@@ -1,8 +1,0 @@
-
-
-active trip, canvas teh elements in everything else by default should be all  collapsed (the widgets)
-
-
-move the class="gw-progress-card" nad palce it here: gp-em-foot if EDIT PACK segmented control is selected repalce what ever it
-
-class="br-card br-card--conditions br-clickable" incldue the recommended depart and recommended return (or camp if overnight)

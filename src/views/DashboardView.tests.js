@@ -611,13 +611,10 @@ async function runTests() {
       'refresh function attached to window.globalRefreshDashboardView (even if stub)');
     t.assert(/__tripDesignerReady|globalMountTripDesignerView/.test(mjsSrc),
       'PLAN NEW TRIP click handler references globalMountTripDesignerView (mount-guard removed in P2.10)');
-    // TODO batch: the 🎒 active-trip chip previously read "Walk ready"
-    // (activity + ' ready'), which read as though the activity itself was
-    // ready. Now it is the self-explanatory "Gear ready"/"Equipo listo".
-    t.assert(/Gear ready/.test(mjsSrc) && /Equipo listo/.test(mjsSrc),
-      'active-trip gear chip uses the unambiguous "Gear ready" / "Equipo listo" label (both locales)');
-    t.assert(!/slice\(1\)\s*\+\s*\(locale === 'es' \? ' listo' : ' ready'\)/.test(mjsSrc),
-      'the old "{activity} ready" label concatenation is gone');
+    // The legacy "Gear ready" / "Equipo listo" chip was removed per user
+    // request — the canonical trip-summary chips already carry activity context.
+    t.assert(!/activeGearChip\.hidden = false/.test(mjsSrc),
+      'legacy gear-ready chip is no longer revealed when a trip is active');
     // User request: Gear Pack is an Active-Trip widget ONLY — the dashboard
     // grid template, widget map, and slot list must all agree that the
     // plain slot-gearpack surface does NOT exist (the AT uses
@@ -2170,17 +2167,14 @@ async function runTests() {
     t.assert(/6h trip/.test(g.sub), 'sub shows "⏱️ 6h trip" (got: ' + g.sub + ')');
   });
 
-  await tester.group('DashboardView source: active-duration chip formats sub-day trips in hours', (t) => {
-    // Source-wiring guard (mirrors the file's other source assertions): the
-    // chip branch must keep the hours conversion for days < 1 so a regression
-    // back to "0.25 Days" is caught even without a DOM harness.
+  await tester.group('DashboardView source: legacy duration chip hidden when active trip', (t) => {
+    // The legacy active-duration chip was replaced by the canonical trip-summary
+    // duration chip (dashboard-trip-chips[data-chip="duration"]).
     const mjs = fs.readFileSync(path.join(__dirname, '..', 'views', 'DashboardView.mjs'), 'utf8');
-    t.assert(mjs.indexOf('Math.max(1, Math.round(days * 24)) + \'h\'') !== -1,
-      'chip converts sub-day durations to hours via Math.round(days*24)');
-    t.assert(mjs.indexOf("days + ' Day'") !== -1,
-      'multi-day durations still render "X Days"');
-    t.assert(mjs.indexOf('days < 1') !== -1,
-      'chip branches on days < 1 before the Day label');
+    t.assert(mjs.indexOf('activeDurationChip.hidden = true') !== -1,
+      'legacy duration chip is hidden when a trip is active');
+    t.assert(mjs.indexOf('tripChip.hidden = true') !== -1,
+      'legacy "Active trip" chip is hidden when a trip is active');
   });
 
   await tester.group('_applyWidgetOrderToGrid reorders slot children by persisted order', (t) => {

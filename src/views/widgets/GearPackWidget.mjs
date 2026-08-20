@@ -1418,17 +1418,11 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     }
 
     var html = '<div class="at-card widget gp-card gp-summary-card">' +
-      '<div class="gp-summary-head">' +
-        '<div class="gp-summary-head-brand">' +
-          '<span class="gp-summary-brand-ico">🎒</span>' +
-          '<div>' +
-            '<h3 class="gp-summary-title">Gear Pack</h3>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gp-summary-actions">' +
-          '<button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button>' +
-          '<span class="gp-summary-badge">' + (totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed') + '</span>' +
-        '</div>' +
+      // Standard widget header — preserved by WidgetRegistry in mini state.
+      '<div class="w-h"><span class="w-emoji" aria-hidden="true">🎒</span>' +
+        '<span class="w-title" id="gp-widget-title">Gear Pack</span>' +
+        '<span class="w-meta">' + (totalCount > 0 && packedCount >= totalCount ? '&#10003; Packed' : packedCount + '/' + totalCount + ' packed') + '</span>' +
+        '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' +
       '</div>' +
 
       // Mini version (data-widget-state="mini") — compact stat row shown
@@ -1439,17 +1433,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // this block EVERY child would be hidden and the card would vanish
       // from the canvas (user report: gear pack missing on the active trip).
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<div class="mp-row">' +
+        '<div class="gp-mini-row">' +
           '<span class="mp-ico" aria-hidden="true">&#127754;</span>' +
-          '<span class="mp-k">Packed</span>' +
-          '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalCount + '</span>' +
-          '<span class="mp-badge">' + _fmtWt(totalG) + '</span>' +
-        '</div>' +
-        '<div class="mp-row-detail">' +
-          '<span class="mp-sub">Base ' + _fmtWt(baseG) + ' · Worn ' + _fmtWt(wornG) + ' · Cons ' + _fmtWt(consG) + '</span>' +
-          '<div class="mp-bar" aria-hidden="true">' +
-            '<div class="mp-bar-fill" style="width:' + Math.min(100, Math.round((totalG / 4500) * 100)) + '%"></div>' +
+          '<span class="gp-mini-pct">' + (totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0) + '%</span>' +
+          '<div class="gp-mini-info">' +
+            '<span class="gp-mini-label">' + packedCount + '/' + totalCount + ' packed</span>' +
+            '<span class="gp-mini-wt">' + _fmtWt(totalG) + '</span>' +
           '</div>' +
+        '</div>' +
+        '<div class="gp-mini-bar" aria-hidden="true">' +
+          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalCount > 0 ? packedCount / totalCount : 0) * 100)) + '%"></div>' +
         '</div>' +
       '</div>' +
 
@@ -1576,7 +1569,7 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // (top + track + actions + confirm) render naturally inside the foot.
       '.gp-em-foot.gp-em-foot--edit-progress{display:block;padding:14px 22px;} ' +
       '.gp-em-foot.gp-em-foot--edit-progress .gw-progress-card{margin:0;box-shadow:none;} ' +
-      '.gp-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
+
       // Canonical GREEN confirm treatment (user request): matches the
       // widget's .gp-confirm-btn (emerald gradient, white Sora text, glow
       // shadow) — the update CTA reads as the same positive done action as
@@ -1756,7 +1749,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // main canvas (audit toggles, summary stats) and don't need the
       // progress card sitting underneath.
       foot.innerHTML =
-        '<span class="gp-em-hint">Changes save as you toggle items.</span>' +
         '<button type="button" class="gp-em-update" data-gp-em-update>' +
           '<span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack' +
         '</button>';
@@ -1920,10 +1912,10 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
     ov.className = 'gp-em';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', 'Edit Pack');
+    ov.setAttribute('aria-label', 'Gear Checklist');
     ov.innerHTML =
       '<div class="gp-em-head">' +
-        '<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">🎒</span> Edit Pack</div>' +
+        '<div class="gp-em-title"><span class="gp-em-ico" aria-hidden="true">🎒</span> Gear Checklist</div>' +
         // Segmented control (user request): switches the modal's main canvas
         // between the editable checklist, the dead-weight audit, and the
         // read-only summary. role=tablist + aria-selected on native buttons.
@@ -1943,7 +1935,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
         '</aside>' +
       '</div>' +
       '<footer class="gp-em-foot">' +
-        '<span class="gp-em-hint">Changes save as you toggle items.</span>' +
         '<button type="button" class="gp-em-update" data-gp-em-update><span class="gp-em-update-ico" aria-hidden="true">💾</span> Update Pack</button>' +
       '</footer>';
     try { document.body.appendChild(ov); } catch (_) { return; }
@@ -2567,18 +2558,16 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       // Mini version (data-widget-state="mini") — compact stat row shown
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
-        '<div class="mp-row">' +
+        '<div class="gp-mini-row">' +
           '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
-          '<span class="mp-k">Packed</span>' +
-          '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalItems + '</span>' +
-          '<span class="mp-badge">' + _fmtWt(carryWt) + '</span>' +
-          (mustCount > 0 ? '<span class="mp-badge must">' + mustCount + ' required</span>' : '') +
-          (autoCount > 0 ? '<span class="mp-badge auto">' + autoCount + ' auto</span>' : '') +
-        '</div>' +
-        '<div class="mp-row-detail">' +
-          '<div class="mp-bar" aria-hidden="true">' +
-            '<div class="mp-bar-fill" style="width:' + Math.min(100, Math.round((carryWt / 4500) * 100)) + '%"></div>' +
+          '<span class="gp-mini-pct">' + (totalItems > 0 ? Math.round((packedCount / totalItems) * 100) : 0) + '%</span>' +
+          '<div class="gp-mini-info">' +
+            '<span class="gp-mini-label">' + packedCount + '/' + totalItems + ' packed</span>' +
+            '<span class="gp-mini-wt">' + _fmtWt(carryWt) + '</span>' +
           '</div>' +
+        '</div>' +
+        '<div class="gp-mini-bar" aria-hidden="true">' +
+          '<div class="gp-mini-bar-fill" style="width:' + Math.min(100, Math.round((totalItems > 0 ? packedCount / totalItems : 0) * 100)) + '%"></div>' +
         '</div>' +
       '</div>' +
       body +
@@ -4345,10 +4334,6 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-summary-edit-btn:hover { background:rgba(255,255,255,0.15); } ' +
       '.gp-summary-badge { font-size:10.5px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:99px; white-space:nowrap; } ' +
       '.gp-summary-card { padding:14px; display:flex; flex-direction:column; gap:10px; } ' +
-      '.gp-summary-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:10px; } ' +
-      '.gp-summary-head-brand { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-summary-brand-ico { font-size:18px; } ' +
-      '.gp-summary-title { font-size:14px; font-weight:800; color:#f8fafc; margin:0; } ' +
       // Compact 2x2 metrics: the read-only summary is designed for a normal
       // 1-column slot (the AT focus grid marks the gearpack slot span-2 only
       // while interactive — the summary mount removes it), so four-across
@@ -4618,16 +4603,21 @@ import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/
       '.gp-mss-packed { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; } ' +
       '.gp-mss-btn { padding:5px 10px; border-radius:6px; font-size:9px; font-weight:800; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.28); color:var(--accent,#06b6d4); cursor:pointer; flex-shrink:0; } ' +
       '@media (max-width:768px) { .gp-mobile-summary { display:flex; } } ' +
-      // Enriched Gear Pack mini preview (collapsed state) — user request:
-      // make the at-a-glance card actually informative when collapsed. The
-      // shared .widget-mini-preview layout stays as a flex row, then we
-      // stack a composition breakdown + visual weight fill underneath.
-      '.gearpack-mini { flex-direction:column !important; align-items:stretch !important; gap:4px; padding:8px 0 4px !important; } ' +
-      '.gearpack-mini .mp-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; } ' +
-      '.gearpack-mini .mp-row-detail { display:flex; flex-direction:column; gap:3px; } ' +
-      '.gearpack-mini .mp-sub { font-size:9px; font-weight:700; color:var(--text-secondary,#94a3b8); line-height:1.3; } ' +
-      '.gearpack-mini .mp-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; border:1px solid rgba(255,255,255,0.05); } ' +
-      '.gearpack-mini .mp-bar-fill { height:100%; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.35s cubic-bezier(0.22,1,0.36,1); } ' +
+      // Gear Pack mini preview (collapsed state) — clean single-row layout
+      // with packed percentage, count, weight, and a thin progress bar.
+      '.gearpack-mini { display:flex; flex-direction:column; gap:6px; padding:6px 0 2px !important; } ' +
+      '.gp-mini-row { display:flex; align-items:center; gap:8px; } ' +
+      '.gp-mini-pct { font-family:var(--font-display,Outfit,sans-serif); font-weight:850; font-size:18px; letter-spacing:-0.5px; color:var(--success,#10b981); line-height:1; min-width:42px; } ' +
+      '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } ' +
+      '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-mini-wt { font-family:var(--font-display,Outfit,sans-serif); font-weight:800; font-size:12px; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; } ' +
+      '.gp-mini-bar { height:4px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; } ' +
+      '.gp-mini-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#a3e635); transition:width 0.4s cubic-bezier(0.22,1,0.36,1); } ' +
+      // Collapse rules — when the widget is collapsed (data-widget-state="mini"),
+      // hide the interactive checklist / summary body and show only the mini-preview.
+      '.gp-summary-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
+      '.gp-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
+      '[data-widget-state="mini"] .gp-summary-metrics,[data-widget-state="mini"] .gp-summary-cats,[data-widget-state="mini"] .gp-confirm-wrap,[data-widget-state="mini"] .gp-card-body,[data-widget-state="mini"] .gp-filter-bar,[data-widget-state="mini"] .gp-items { display:none !important; } ' +
       // Shared gear-item detail popover styles (GearItemDetail.mjs) — the
       // same dialog the Gear Optimizer renders on cell hover.
       (window.GearItemDetail && typeof window.GearItemDetail.css === 'function' ? window.GearItemDetail.css() : '');

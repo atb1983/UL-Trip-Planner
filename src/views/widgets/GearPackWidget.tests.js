@@ -5217,21 +5217,20 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    t.assert(/mp-v mp-timer">2<span class="mp-sep">\/<\/span>3<\/span>/.test(slot._innerHTML),
-      'mini row shows the packed/total count (got ' + (slot._innerHTML.match(/mp-v mp-timer">[^<]+/) || ['none'])[0] + ')');
-    t.assert(/mp-badge">[\d.]+ ?(kg|g|lb)?</.test(slot._innerHTML),
-      'mini row shows the total pack weight badge');
-    t.assert(slot._innerHTML.indexOf('gp-summary-head') !== -1 &&
+    t.assert(/gp-mini-label">2\/3 packed/.test(slot._innerHTML),
+      'mini row shows the packed/total count (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
+    t.assert(/gp-mini-wt">[\d.]+ ?(kg|g|lb)?</.test(slot._innerHTML),
+      'mini row shows the total pack weight');
+    t.assert(slot._innerHTML.indexOf('w-h') !== -1 &&
       slot._innerHTML.indexOf('gp-summary-metrics') !== -1,
       'expanded content still renders alongside the mini preview');
 
     // Registry simulation: hide every child except .w-h/.widget-mini-preview
-    // — exactly what setWidgetState('mini') does — and confirm the mini row
-    // is the ONLY visible survivor (no .w-h class in the summary head).
-    const miniSurvivors = (slot._innerHTML.match(/class="(w-h|widget-mini-preview)[^"]*"/g) || [])
-      .filter((c) => c.indexOf('widget-mini-preview') !== -1);
-    t.assert(miniSurvivors.length === 1,
-      'mini collapse keeps exactly the mini-preview block visible');
+    // — exactly what setWidgetState('mini') does — and confirm both the
+    // header and mini-preview blocks survive (standard widget chrome).
+    const miniSurvivors = (slot._innerHTML.match(/class="(w-h|widget-mini-preview)[^"]*"/g) || []);
+    t.assert(miniSurvivors.length === 2,
+      'mini collapse keeps the header + mini-preview block visible');
   });
 
   await tester.group('summary mode: compact 1-column reskin — no footer, slot drops span-2, checklist restores it', (t) => {
