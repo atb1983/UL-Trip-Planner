@@ -390,6 +390,8 @@ function setupAuthentication() {
   setupPassport(passport, {
     port,
     appBaseUrl: runtimeConfig.appBaseUrl,
+    apiKeyCrypto,
+    apiKeyEncryptionKey,
   });
 
   // PR-R2.2 — Auth service and routes extracted to server/auth/.
@@ -401,6 +403,8 @@ function setupAuthentication() {
     externalFetch,
     toPublicUser,
     db,
+    apiKeyCrypto,
+    apiKeyEncryptionKey,
   });
 
   const authRouter = createAuthRouter({

@@ -29,21 +29,21 @@
     // height — documented exception to the 44px touch-target baseline:
     // the user asked to compact this dense simulator; the pills are
     // 4-across in a narrow widget and remain generous tap targets).
-    + '.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:10px;box-shadow:0 10px 26px rgba(0,0,0,.15);}'
+    + '.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:10px 10px 8px;box-shadow:0 10px 26px rgba(0,0,0,.15)}'
     + '.htfp-section-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;}'
     + '.htfp-section-label strong{color:var(--text-secondary,#94a3b8);font-size:10px;letter-spacing:0;text-transform:none;}'
     // Collapse/expand toggle for the scenario controls (user request). The
     // label row's right side becomes a chevron button; collapsed hides the
     // controls grid so users can keep the results visible without the pills.
     + '.htfp-label-right{display:flex;align-items:center;gap:6px}.htfp-collapse-btn{width:22px;height:22px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:9px;line-height:1;cursor:pointer;font-family:inherit;transition:transform .18s ease,background .15s ease,border-color .15s ease}.htfp-collapse-btn:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4);color:#bae6fd}.htfp-collapse-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-scenario.collapsed .htfp-collapse-btn{transform:rotate(180deg)}.htfp-scenario.collapsed .htfp-controls{display:none}'
-    + '.htfp-controls{display:grid;gap:10px}.htfp-control{min-width:0}.htfp-control-label{display:block;margin-bottom:4px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:750;}'
+    + '.htfp-controls{display:grid;gap:8px}.htfp-control{min-width:0}.htfp-control-label{display:block;margin-bottom:3px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:750}'
     // Pickers (user request): each attribute is a compact pill showing the
     // current value; clicking opens a small option menu below it. Options
     // are real buttons (keyboard-operable), the menu is a listbox, and the
     // pill carries aria-expanded + aria-haspopup.
     + '.htfp-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.htfp-picker{position:relative;min-width:0}.htfp-picker-pill{width:100%;min-height:40px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:750 9.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;}.htfp-picker-pill:hover{color:var(--text-primary,#f8fafc);border-color:rgba(56,189,248,.4)}.htfp-picker-pill[aria-expanded="true"]{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#e0f2fe;box-shadow:0 0 0 1px rgba(56,189,248,.08) inset}.htfp-picker-ico{font-size:14px;line-height:1;flex-shrink:0}.htfp-picker-val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-picker-caret{margin-left:auto;font-size:8px;opacity:.75;flex-shrink:0}.htfp-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;display:grid;gap:3px;padding:5px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,.45)}.htfp-picker-menu[hidden]{display:none}.htfp-opt{width:100%;padding:7px 8px;display:flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);font:750 10px/1.15 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .14s ease,color .14s ease}.htfp-opt:hover{background:rgba(56,189,248,.1);color:var(--text-primary,#f8fafc)}.htfp-opt.is-active{background:rgba(56,189,248,.13);color:#e0f2fe}.htfp-opt span{font-size:13px;line-height:1;flex-shrink:0}.htfp-picker-pill:focus-visible,.htfp-opt:focus-visible,.htfp-member input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Outfit,Inter,sans-serif;}'
-    + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);}.htfp-member.is-off{opacity:.48}.htfp-member input[type=checkbox]{width:16px;height:16px;accent-color:var(--htfp-green);}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800}.htfp-member-type{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:5px 4px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
+    + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1}.htfp-member.is-off{opacity:.48}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px;}.htfp-results.htfp-pulse{animation:htfp-pulse .35s ease}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Outfit,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Outfit,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
     + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635);animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}.htfp-fuel-value{font:850 15px Outfit,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-hidden{display:none!important}@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes htfp-pulse{0%{transform:scale(1)}50%{transform:scale(1.012)}100%{transform:scale(1)}}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
@@ -99,6 +99,15 @@
       }
     } catch (_) {}
     return fallback || key;
+  }
+
+  // Persisted collapse state for the scenario controls on the dashboard.
+  var SCENARIO_COLLAPSE_KEY = 'htfp_scenario_collapsed';
+  function _readScenarioCollapse() {
+    try { return window.localStorage && window.localStorage.getItem(SCENARIO_COLLAPSE_KEY) === '1'; } catch (_) { return false; }
+  }
+  function _writeScenarioCollapse(collapsed) {
+    try { if (window.localStorage) window.localStorage.setItem(SCENARIO_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (_) {}
   }
 
   function _getDraft(props) {
@@ -281,6 +290,23 @@
       (inTrip ? '' : _scenarioControls(scenario) + _membersControls(scenario, members)) +
       '</div>';
 
+    // Persist collapse state (dashboard): restore the user's last collapse
+    // preference for the scenario controls so it survives remounts.
+    if (!inTrip) {
+      var persistedCollapsed = _readScenarioCollapse();
+      if (persistedCollapsed) {
+        var scenBlock = slotEl.querySelector('.htfp-scenario');
+        var scenBtn = scenBlock && scenBlock.querySelector('[data-htfp-scenario-toggle]');
+        if (scenBlock) {
+          scenBlock.classList.add('collapsed');
+          if (scenBtn) {
+            scenBtn.setAttribute('aria-expanded', 'false');
+            scenBtn.setAttribute('aria-label', _t('widget.hydration.expandScenario', 'Expand scenario controls'));
+          }
+        }
+      }
+    }
+
     function update() {
       var next = normalizeScenario(scenario);
       var resultEl = slotEl.querySelector('[data-results="true"]');
@@ -357,18 +383,18 @@
     }
     var onClick = function (event) {
       // Scenario controls collapse/expand toggle (user request).
-      var collapseBtn = event.target.closest ? event.target.closest('[data-htfp-scenario-toggle]') : null;
-      if (collapseBtn) {
-        var scenarioBlock = collapseBtn.closest ? collapseBtn.closest('.htfp-scenario') : null;
-        if (scenarioBlock) {
-          var collapsed = scenarioBlock.classList.toggle('collapsed');
-          collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-          collapseBtn.setAttribute('aria-label', collapsed
-            ? _t('widget.hydration.expandScenario', 'Expand scenario controls')
-            : _t('widget.hydration.collapseScenario', 'Collapse scenario controls'));
+      var collapseBtn = event.target.closest ? event.target.closest('[data-htfp-scenario-toggle]') : null;        if (collapseBtn) {
+          var scenarioBlock = collapseBtn.closest ? collapseBtn.closest('.htfp-scenario') : null;
+          if (scenarioBlock) {
+            var collapsed = scenarioBlock.classList.toggle('collapsed');
+            collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            collapseBtn.setAttribute('aria-label', collapsed
+              ? _t('widget.hydration.expandScenario', 'Expand scenario controls')
+              : _t('widget.hydration.collapseScenario', 'Collapse scenario controls'));
+            _writeScenarioCollapse(collapsed);
+          }
+          return;
         }
-        return;
-      }
       // Picker pill toggle (user request): clicking a pill opens its option
       // menu; clicking it again (or another pill) closes/re-opens. Options
       // are rendered inside the menu, so only one menu is open at a time.

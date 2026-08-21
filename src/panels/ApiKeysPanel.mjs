@@ -13,6 +13,20 @@ function _apiKeysBridge() {
   return (typeof window !== 'undefined' && window.__preferencesApiKeys) || null;
 }
 
+// Locale lookup through the shell's globalT bridge (js/i18n-dict.mjs EN/ES
+// catalog). globalT returns the raw key when missing — treat that as a miss
+// and fall back to the English default so an absent key never renders as a
+// bare key string in the panel.
+function _apiKeysT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) { /* bridge unavailable — use the fallback */ }
+  return fallback || key;
+}
+
 function _apiKeysEscape(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char];
@@ -84,6 +98,7 @@ function _apiKeysBuildHtml(props) {
         +     '</div>'
         +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
         +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
+        +     (status.demo ? _apiKeysDemoWarning() : '')
         +   '</div>'
         +   '<div class="api-cfg-actions">'
         +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">✓ Verify key</button>'
@@ -112,6 +127,20 @@ function _apiKeysBuildHtml(props) {
     +   '<div class="api-cfg-security-notice">'
     +     '<span class="api-cfg-security-icon" aria-hidden="true">🔒</span>'
     +     '<span>Keys are encrypted with AES-256-GCM and never exposed in plaintext. Only masked status is shown when a key is saved.</span>'
+    +   '</div>'
+    + '</div>';
+}
+
+// DEMO_KEY limitation notice — shown on the NASA card while the effective
+// key is NASA's public demo fallback (new accounts are pre-seeded with it).
+// Warns about the shared rate limits and points to the free personal key.
+function _apiKeysDemoWarning() {
+  return ''
+    + '<div class="api-cfg-demo-warning" role="note" data-api-config-demo-warning>'
+    +   '<span class="api-cfg-demo-ico" aria-hidden="true">⚠️</span>'
+    +   '<div class="api-cfg-demo-body">'
+    +     '<strong>' + _apiKeysEscape(_apiKeysT('preferences.apiKey.nasaDemoTitle', 'Demo key active')) + '</strong>'
+    +     '<span>' + _apiKeysEscape(_apiKeysT('preferences.apiKey.nasaDemoBody', 'The public DEMO_KEY is shared and rate-limited to 30 requests/hour and 50 requests/day per IP — enough to explore, not to plan actively. Get your free personal key at api.nasa.gov to raise this to 1,000 requests/hour.')) + '</span>'
     +   '</div>'
     + '</div>';
 }

@@ -111,6 +111,17 @@
     flex-shrink: 0 !important;
     white-space: nowrap !important;
     font-family: var(--font-mono, monospace) !important;
+    /* Tap-to-toggle affordance (user request): the pill flips 12h/24h. */
+    cursor: pointer !important;
+    transition: background 0.15s ease, border-color 0.15s ease !important;
+  }
+  #shell-footer .footer-datetime:hover {
+    background: rgba(139, 92, 246, 0.22) !important;
+    border-color: rgba(139, 92, 246, 0.7) !important;
+  }
+  #shell-footer .footer-datetime:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
   }
 
   #shell-footer .footer-datetime-ico {

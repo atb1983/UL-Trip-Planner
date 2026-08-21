@@ -276,6 +276,46 @@
   line-height: 1.4;
 }
 
+/* DEMO_KEY limitation notice — shown on the NASA card while the effective
+   key is the public demo fallback (new accounts are pre-seeded with it). */
+.api-cfg-demo-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 9px 10px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.api-cfg-demo-ico {
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+
+.api-cfg-demo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.api-cfg-demo-body strong {
+  color: var(--text-warning, #fbbf24);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.api-cfg-demo-body span {
+  color: var(--text-secondary, #94a3b8);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
 .api-cfg-actions {
   display: flex;
   align-items: center;

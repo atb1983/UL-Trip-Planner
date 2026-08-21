@@ -1101,12 +1101,18 @@ function globalArrangeDashboardWidgets() {
       var grid = document.getElementById(gridId);
       if (!grid) return;
       var action = btn.getAttribute('data-dw-sec-action');
+      var newState = action === 'collapse' ? 'mini' : 'expanded';
       var widgets = grid.querySelectorAll('[data-widget]');
       widgets.forEach(function (w) {
-        if (action === 'collapse') {
-          w.classList.add('collapsed');
+        // Collapse/expand through the canonical WidgetRegistry seam so the
+        // mini/expanded state is mirrored on the .widget wrapper + persisted
+        // (td_widget_state) exactly like the per-widget ⋯ menu. The bare
+        // .collapsed class has no visual effect on widget slots.
+        if (typeof window !== 'undefined' && window.WidgetRegistry &&
+            typeof window.WidgetRegistry.setWidgetState === 'function') {
+          window.WidgetRegistry.setWidgetState(w, newState);
         } else {
-          w.classList.remove('collapsed');
+          w.classList.toggle('collapsed', newState === 'mini');
         }
       });
     });

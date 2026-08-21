@@ -5170,6 +5170,10 @@ function atHydrateHeroTimer(canvas) {
   if (timerStack && timerStack.classList) {
     if (state === 'active' || state === 'complete') timerStack.classList.add('live');
     else timerStack.classList.remove('live');
+    // Stale pre-deploy warning (user request): orange tint + warning icon
+    // when the planned start time has passed.
+    if (subText === 'Start time passed') timerStack.classList.add('warn');
+    else timerStack.classList.remove('warn');
   }
   var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
   if (badge) {

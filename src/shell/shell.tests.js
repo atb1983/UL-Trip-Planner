@@ -2070,8 +2070,22 @@ async function runTests() {
       t.assert(!(datetimePill && datetimePill.hasAttribute && datetimePill.hasAttribute('hidden')),
         'deployed mode shows the datetime pill (no hidden attr)');
       t.assert(datetimePill && datetimePill.querySelector('.footer-datetime-time')
-        && /\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(datetimePill.querySelector('.footer-datetime-time').textContent),
-        'deployed mode datetime pill writes the current time (HH:MM:SS AM/PM)');
+        && /\d{1,2}:\d{2}:\d{2}/.test(datetimePill.querySelector('.footer-datetime-time').textContent)
+        && !/AM|PM/.test(datetimePill.querySelector('.footer-datetime-time').textContent),
+        'deployed mode datetime pill defaults to 24h format (HH:MM:SS, no AM/PM)');
+      // User request: tap-to-toggle persists — with td_clock_24h='0' the
+      // pill renders 12h AM/PM instead of the 24h default.
+      const twelveContainers = { 'shell-footer': buildMockContainer('shell-footer') };
+      const twelveSb = buildSandbox({
+        document: buildMockDocument(twelveContainers),
+        window: buildMockWindow({ search: '?shell=new', localStorageState: { td_clock_24h: '0' } }),
+      });
+      vm.runInContext(combined, twelveSb);
+      twelveSb.globalMountFooter(twelveContainers['shell-footer']);
+      const twelvePill = twelveContainers['shell-footer'].querySelector('#footer-datetime');
+      t.assert(twelvePill && twelvePill.querySelector('.footer-datetime-time')
+        && /\d{1,2}:\d{2}:\d{2} (AM|PM)/.test(twelvePill.querySelector('.footer-datetime-time').textContent),
+        'persisted td_clock_24h=0 renders the 12h AM/PM format');
     }
   });
 

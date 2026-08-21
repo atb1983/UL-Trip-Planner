@@ -519,6 +519,10 @@
   }
 
   .dw-sec-tool {
+    /* margin: 0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
+       leak (AGENTS.md §5.2) that pushed these icon buttons below the
+       section-head row. Same fix as .panel-view-chip / .htfp-collapse-btn. */
+    margin: 0;
     font-size: 12px;
     line-height: 1;
     padding: 3px 7px;

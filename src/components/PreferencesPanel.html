@@ -170,9 +170,11 @@
       validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' }
     },
     {
-      keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map', category: 'Weather & Sky',
-      pluginIds: ['celestial', 'lunar', 'sky'],
-      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' }
+      keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook', category: 'Weather & Sky',
+      // Only Celestial Outlook calls the NASA API — Lunar Forecast + Sky
+      // Map compute locally and need no key (user request).
+      pluginIds: ['celestial'],
+      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters. DEMO_KEY (free, no signup) is rate-limited to 30 requests/hour · 50 requests/day per IP — a personal key raises this to 1,000 requests/hour.' }
     },
     {
       keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation', category: 'Maps & Location',
@@ -3615,7 +3617,13 @@
         flashSaved(root, matchingInput, '#sec-apikeys');
         if (info && typeof globalShowToast === 'function') {
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-          globalShowToast(t('preferences.apiKey.saved', info.displayName + ' API key saved.'), 'success');
+          // The dict template carries a {name} placeholder that globalT does
+          // NOT interpolate (lookup only) — substitute the provider display
+          // name here so the toast reads "NASA API key saved." instead of
+          // the literal "Success{name} API key saved." artifact.
+          var savedMsg = String(t('preferences.apiKey.saved', info.displayName + ' API key saved.') || '')
+            .replace('{name}', info.displayName || 'API');
+          globalShowToast(savedMsg, 'success');
         }
         // Re-evaluate status-only dashboard indicators after the save.
         if (typeof window.globalCheckMissingApiKeys === 'function') {

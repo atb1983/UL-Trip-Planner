@@ -141,12 +141,19 @@ async function runTests() {
   assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'mini visual respects reduced motion');
   assert(/aria-live="polite"/.test(mjsSrc), 'event list uses a polite live region');
   assert(/aria-busy="true"/.test(mjsSrc), 'event list starts in a busy loading state');
-  assert(/ne-card-main/.test(mjsSrc), 'event cards use the reskinned main content wrapper');
-  assert(/ne-hero-count-value/.test(mjsSrc), 'hero count has a dedicated visual value treatment');
-  assert(/widget\.nearEvents\.eventsAhead/.test(mjsSrc), 'hero count uses the planning-horizon i18n key');
+  // Showcase format (2026-08 user request): the card shows ONLY the next
+  // MAIN event on a cinematic night-sky stage + ONE "Next up" row for the
+  // chronologically-nearest other event. No 3-card list, no count badge.
+  assert(!/ne-hero-count/.test(mjsSrc), 'expanded hero has no events-ahead count badge');
+  assert(!/ne-card-main|ne-card-featured/.test(mjsSrc), 'no 3-card list markup remains (buildEventCard removed)');
+  assert(!/function buildEventCard/.test(mjsSrc), '3-card list builder removed');
+  assert(/ne-hero-stars/.test(mjsSrc), 'hero stage has a starfield layer');
+  assert(/ne-mini-when/.test(mjsSrc), 'mini preview carries the main event when line');
+  assert(/data-bind="ne-next-up"/.test(mjsSrc), 'next-up row is rendered as the single list item');
+  assert(/widget\.nearEvents\.mainEvent/.test(mjsSrc), 'hero tag uses the next-main-event i18n key');
+  assert(/widget\.nearEvents\.nextUp/.test(mjsSrc), 'next-up kicker uses the i18n key');
   assert(/EVENT_LOOKAHEAD_DAYS\s*=\s*180/.test(mjsSrc), 'widget uses a 180-day planning horizon');
   assert(/Significance first/.test(mjsSrc), 'event ranking is significance-first');
-  assert(/ne-card-featured/.test(mjsSrc), 'significant events receive featured card treatment');
   assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
   assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
 
@@ -343,8 +350,10 @@ async function runTests() {
     assert(slot.innerHTML.includes('Near Events'), 'title text rendered');
     assert(slot.innerHTML.includes('ne-list'), 'event list container exists');
     assert(slot.innerHTML.includes('aria-live="polite"'), 'event list live region is rendered');
-    assert(slot.innerHTML.includes('ne-hero-count-value'), 'hero count value is rendered');
+    assert(slot.innerHTML.includes('ne-hero-stars'), 'hero starfield layer is rendered');
+    assert(slot.innerHTML.indexOf('ne-hero-count') === -1, 'hero count badge is not rendered');
     assert(slot.innerHTML.includes('ne-mini-visual'), 'event-aware mini visual is rendered');
+    assert(slot.innerHTML.includes('ne-mini-when'), 'mini preview when line is rendered');
     assert(/setAttribute\(['\"]aria-busy['\"],\s*['\"]false['\"]\)/.test(mjsSrc), 'event list clears its busy state after loading');
   }
 

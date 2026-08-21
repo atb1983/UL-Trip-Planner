@@ -613,9 +613,11 @@
     // call into without a second copy of the catalog.
     const PLUGIN_KEYS = {
       weather: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+      // Only Celestial Outlook calls the NASA API (the NeoWs NEO feed).
+      // Lunar Forecast + Sky Map compute their sun/moon data locally via
+      // astronomy-engine and need NO API key (user request) — they stay
+      // out of this map so computeStatus() never marks them demo/blocked.
       celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
-      lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
-      sky: { keyName: 'nasa', displayName: 'NASA API Key' },
       geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
       map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key' },
       // Pitch + Trends share Weather's openweather key. The literal

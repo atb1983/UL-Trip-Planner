@@ -1,13 +1,103 @@
-trip history css is broken <div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort &amp; filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>NaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaNNaN</div>
+# Trip Dialed polish queue — [x] = done, [ ] = open (updated 2026-08-21)
 
-trip history widget needs to add the tiem of the trip
+[x] utton type="button" class="at-wrap-audit-cta" data-at-wrap-audit-open="">Review in Gear Pack</button> this is pushed downwards and the button should fit to content
 
-- Hydration & Nutrition
-   -  widget when the user hovers over teh ht-water-orb it would be nice having a filling in or out animation of the water
-   - widget on the dashboard we need to persist teh try a scenario
-   - Hydration & Nutrition Planner ,  <input type="checkbox" data-crew-id="atb1983" aria-label="Include atb1983"> this is pushed downwards see agetns.md . class="htfp-member-weight" and too. almost all the elements here class="htfp-scenario" got a simmilar issue
+[x] if plugin weather is disabled we cannot show id="at-hero-weather" 
+[x]  2. editing
+[x] - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´ 
 
-- <span class="ha-timer-sub" id="at-hero-timer-sub" data-bind="at-hero-timer-sub">Start time passed</span> put a warning icon top right coner overlay and make the textcolor tinted orange or yellow
+[x] - Serious hazards require review before you can confirm the forecast. here we are missing the review button. it shows a dialog with the warnings and a confirm forecast button.  if the user clicks on <button type="button" class="btn-step-action confirm-cta confirm-weather warn-red amber" id="at-confirm-weather-cta" style="" aria-label="Review serious hazards and confirm the forecast" title="Review the serious hazards and explicitly confirm the forecast in one action" data-wired-wx-cta="">
+        <span class="cta-ico" aria-hidden="true">🚩</span>
+        <span class="cta-label">REVIEW HAZARDS &amp; CONFIRM FORECAST</span>
+      </button> we do the same thing
 
 
-- 
+[x] - <div class="crew-members" id="td-crew-members-list"><div class="crew-member " role="button" aria-pressed="false" tabindex="0" data-id="__self__" aria-label="atb1983 - 75kg"><div class="avatar" style="background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);">👤</div><div class="name">atb1983</div><div class="weight">75kg</div></div><div class="crew-member " role="button" aria-pressed="false" tabindex="0" data-id="atb1983" aria-label="atb1983 - 75kg"><div class="avatar" style="background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);">A</div><div class="name">atb1983</div><div class="weight">75kg</div></div><div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member"><div class="avatar">+</div><div class="name">Add</div></div></div> the crew shows here the same guy repeated
+
+[x] if <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
+          <span class="td-when-range-ico" aria-hidden="true">📐</span>
+          <span class="td-when-range-val" id="td-range-val"><span class="td-rng-start"><span class="td-rng-ico" aria-hidden="true">📅</span><span class="td-rng-day">Aug 21</span><span class="td-rng-time">12:57</span></span><span class="td-rng-arrow" aria-hidden="true">→</span><span class="td-rng-end"><span class="td-rng-ico" aria-hidden="true">🏁</span><span class="td-rng-day">08/22</span><span class="td-rng-time">12:57</span></span><span class="td-rng-chip td-rng-type">🥾 Day Trip · 1d</span><span class="td-rng-chip td-rng-rel">⏳ now</span></span>
+          <span class="td-pill-chevron" aria-hidden="true">▾</span>
+        </button> in showing the date or time in the past, the whole when is not valid, and we should flag it as such . in fact if we try to ocntinue we get Warning⏰ Pick a start date and time in the future — a trip can't start in the past. but it would be nice to pick up this earlier . when editing
+
+
+[x]         - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´
+
+    
+[x]     <span class="dw-sec-tools">
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+      </span> those are pushed downwards see agents.md . and they should collapse or expand all the widgets of that section
+      
+
+- trip designer
+
+[x] - <button type="button" class="td-preset td-suggested-preset" data-suggested="custom-activity"><span class="pi" aria-hidden="true">✏️</span><span class="pn">test</span><span class="pd">test · 2d · 8km</span></button>. if activities customization aren´t avaialble ,we canot show this one
+[x] - td-preset td-suggested-preset" cannot have destinations that are fake! either don´t have it or show real ones
+
+
+[x] - footer-datetime use 24h format by default and if tap on it we toggle to am / pm. persit this 
+
+
+
+[x] -       <div class="td-hero-start" id="td-hero-start">
+        <span class="td-hero-start-ico" aria-hidden="true">🚀</span>
+        <span class="td-hero-start-day" id="td-hero-start-day">Today</span>
+        <span class="td-hero-start-sep" aria-hidden="true">·</span>
+        <span class="td-hero-start-time" id="td-hero-start-time">2:07 PM</span>
+      </div> should say ´Departing´ and use 24h format. and remove this one <div class="td-hero-now" id="td-hero-now" aria-label="Current date and time">
+        <span class="td-hero-now-ico" aria-hidden="true">🕒</span>
+        <span class="td-hero-now-day" id="td-hero-now-day">Fri, Aug 21</span>
+        <span class="td-hero-now-sep" aria-hidden="true">·</span>
+        <span class="td-hero-now-time" id="td-hero-now-time">2:03:34 PM</span>
+      </div>
+
+
+[x] ❯ 2. editing
+[x] - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´ 
+
+
+[x] I don´t think lunar forecast , skymap plugins need api key. only celestial outlook .   
+
+[x] celestial outlook, by default let´s use the demo key. the user can update it at any point "Web Service Rate Limits
+
+Limits are placed on the number of API requests you may make using your API key. Rate limits may vary by service, but the defaults are:
+
+    Hourly Limit: 1,000 requests per hour
+
+For each API key, these limits are applied across all api.nasa.gov API requests. Exceeding these limits will lead to your API key being temporarily blocked from making further requests. The block will automatically be lifted by waiting an hour. If you need higher rate limits, contact us.
+DEMO_KEY Rate Limits
+
+In documentation examples, the special DEMO_KEY api key is used. This API key can be used for initially exploring APIs prior to signing up, but it has much lower rate limits, so you’re encouraged to signup for your own API key if you plan to use the API (signup is quick and easy). The rate limits for the DEMO_KEY are:
+
+    Hourly Limit: 30 requests per IP address per hour
+    Daily Limit: 50 requests per IP address per day
+" it would be nice having a info button or tooltil taht informs us of this. 
+
+
+[x] and check this wehn we make calls to the server ow Do I See My Current Usage?
+
+Your can check your current rate limit and usage details by inspecting the X-RateLimit-Limit and X-RateLimit-Remaining HTTP headers that are returned on every API response. For example, if an API has the default hourly limit of 1,000 request, after making 2 requests, you will receive this HTTP header in the response of the second request:
+
+X-RateLimit-Remaining: 998
+
+The hourly counters for your API key reset on a rolling basis.
+
+Example: If you made 500 requests at 10:15AM and 500 requests at 10:25AM, your API key would become temporarily blocked. This temporary block of your API key would cease at 11:15AM, at which point you could make 500 requests. At 11:25AM, you could then make another 500 requests. 
+
+
+[x] - also fix the toast Success{name} API key saved.
+[x] - is the nasa api even used? I entered it but I still get the same data. when are we calling it ? can you double check ?
+
+[ ] - my notes widget seems not to be shown on thte widget gallery, nor Trip Score, or Active Trip. 
+
+[ ] - my notes can you redo reskin it ? there are a lots of misalginments. see agents.md. .  the emoji part coudl be just a simple button that when we click we show a popover with teh available emojis.  so we save some real state.
+[ ] - Gear pack widget is shown on the active trip even when the plugin is disabledx
+
+[ ] - canvas-filters ALL seems to always be highlighted, even when I select another filter, i.e. <button type="button" class="pill" data-filter="celestial" aria-pressed="false">🌙 <span data-i18n="dashboard.canvas.filter.celestial">Celestial</span> <span class="cat-count">1</span></button>.   in this case the currently selected blue border should be asign to this celestlial filter button.
+
+
+[ ] - add teh "dw-sec-tools to the active trip as well . same place, saem funtioantlity
+
+
+[ ] - do the # Trip Dialed Stack & Structure Audit
