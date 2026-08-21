@@ -94,11 +94,6 @@
     + '.gow-cov-cnt{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;letter-spacing:-0.4px}'
     + '.gow-cov-cnt[data-empty="1"]{color:var(--text-tertiary,#64748b);font-weight:700}'
     + '.gow-cov-cnt small{font-weight:700;font-size:8px;margin-left:1px;color:var(--text-tertiary,#94a3b8);text-transform:uppercase;letter-spacing:0.4px}'
-    // ── Gap chip ───────────────────────────────────────────────────────────
-    + '.gow-gap{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:9px 11px;border-radius:11px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28);color:#fcd34d;font-size:11px;font-weight:700}'
-    + '.gow-gap[data-gaps="0"]{background:rgba(16,185,129,0.10);border-color:rgba(16,185,129,0.28);color:#6ee7b7}'
-    + '.gow-gap strong{font-family:Outfit,sans-serif;font-weight:800;font-size:15px;letter-spacing:-0.3px}'
-    + '.gow-gap-hint{color:var(--text-tertiary,#94a3b8);font-size:10px;font-weight:600;margin-top:2px}'
     // ── Empty state ────────────────────────────────────────────────────────
     + '.gow-empty{padding:18px 12px;text-align:center;color:var(--text-tertiary,#94a3b8);font-size:12px;line-height:1.45}'
     + '.gow-empty .gow-empty-h{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-secondary,#cbd5e1);margin-bottom:6px}'
@@ -359,20 +354,6 @@
       }
     }
 
-    // ── Gap chip ──
-    var chipCls = 'gow-gap' + (gaps.gapCount === 0 ? ' data-gaps="0"' : '');
-    var chipHtml = '<div class="' + chipCls + '"' + (gaps.gapCount === 0 ? ' data-gaps="0"' : '') + '>' +
-      '<div>' +
-      '<strong>' + gaps.gapCount + '</strong> ' +
-      (gaps.gapCount === 1 ? _t('gapsH').replace(/s$/, '') : _t('gapsH')) +
-      (gaps.suggestCount ? ' · ' + gaps.suggestCount + ' ' + _t('itemsUnit') : '') +
-      '</div>' +
-      '<div style="text-align:right">' +
-      (gaps.coveredCount + '/' + bands.length) + ' ' +
-      '<div class="gow-gap-hint">' + _esc(_t('gapsHint')) + '</div>' +
-      '</div>' +
-      '</div>';
-
     // ── Assemble ──
     var html = ''
       // Hero card
@@ -398,9 +379,7 @@
       // Coverage strip
       + '<div class="gow-cov-h"><span>' + _esc(_t('coverageH')) + '</span>'
       +   '<span>' + gaps.coveredCount + '/' + bands.length + '</span></div>'
-      + '<div class="gow-cov-strip">' + covHtml + '</div>'
-      // Gap chip
-      + chipHtml;
+      + '<div class="gow-cov-strip">' + covHtml + '</div>';
 
     return html;
   }

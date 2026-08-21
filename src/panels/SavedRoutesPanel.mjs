@@ -270,8 +270,13 @@
       if (existing && existing.parentNode === actions) actions.removeChild(existing);
       var existingOverflow = actions.querySelector('#sr-actions-overflow');
       if (existingOverflow && existingOverflow.parentNode === actions) actions.removeChild(existingOverflow);
-      // Rearm the once-per-mount wiring guard: the next full-view render
-      // injects a FRESH ⋯ button that needs its listener attached.
+      _overflowBtnWired = false;
+      return;
+    }
+    if (total === 0) {
+      if (existing && existing.parentNode === actions) actions.removeChild(existing);
+      var emptyOverflow = actions.querySelector('#sr-actions-overflow');
+      if (emptyOverflow && emptyOverflow.parentNode === actions) actions.removeChild(emptyOverflow);
       _overflowBtnWired = false;
       return;
     }

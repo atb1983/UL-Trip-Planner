@@ -515,7 +515,7 @@
 
 /* Detail actions — canonical .ul-cta (Edit primary, Plan success) +
    a ⋯ overflow menu consolidating Duplicate / Export GPX / Delete. */
-.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
+.sr-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; justify-content: flex-end; }
 .sr-actions-overflow { position: relative; display: inline-flex; }
 .sr-actions-overflow-btn {
   min-width: 38px; padding: 0 6px; font-size: 13px; letter-spacing: 0;

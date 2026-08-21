@@ -1171,19 +1171,16 @@ async function runTests() {
   // ============================================================
   // Group 11 — P2.5 polish: canvas head + 4-card inspector pane
   // ============================================================
-  await tester.group('canvas head renders title + filter pills + standard customize button', async (t) => {
+  await tester.group('canvas head removed — filters bar + customize button render directly', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-      const head = sb.canvas.querySelector('.canvas-head');
-      t.assert(head !== null, 'canvas-head element exists');
-      const title = sb.canvas.querySelector('.canvas-title');
-      t.assert(title !== null, 'canvas-title element exists');
-      // P5.10 — filter pills live in .canvas-filters (All pill + #dw-cat-pills);
-      // they moved OUT of #dashboard-canvas-tools. The customize action is the
-      // only child of canvas-tools now, and it uses the standard .ul-cta button
-      // (UI-kit _buttons.css spec) instead of a bespoke .pill-customize.
+      // User request: canvas-head and canvas-title were removed from the
+      // dashboard. The filter pills and customize button render directly
+      // inside the canvas zone without a standalone title row.
+      t.assert(sb.canvas.querySelector('.canvas-head') === null, 'canvas-head removed');
+      t.assert(sb.canvas.querySelector('.canvas-title') === null, 'canvas-title removed');
       t.assert(/data-filter="all"/.test(sb.canvas._innerHTML || ''), 'All filter pill rendered');
       // User request: the All pill shows a literal label + its count, with
       // data-i18n on the inner label span (the walker must not wipe count).
@@ -1753,11 +1750,11 @@ async function runTests() {
       'shell-header does NOT hold the hero (slot cleared after mount)');
     t.assert(headerMock._innerHTML.indexOf('id="dashboard-hero-heading"') === -1,
       'shell-header has no hero h1 either (slot cleared after mount)');
-    // (c) canvas still holds the widget grid + canvas head.
+    // (c) canvas still holds the widget grid (no standalone canvas head).
     t.assert(sb.canvas._innerHTML.indexOf('dashboard-widget-grid') !== -1,
       'shell-canvas still holds the 6 widget slots (dashboard-widget-grid container present)');
-    t.assert(sb.canvas._innerHTML.indexOf('canvas-head') !== -1,
-      'shell-canvas still holds the canvas-head (filter pills + customize)');
+    t.assert(sb.canvas._innerHTML.indexOf('canvas-head') === -1,
+      'canvas-head removed from dashboard');
     t.assert(true, "shell-inspector removed from dashboard");
   });
 

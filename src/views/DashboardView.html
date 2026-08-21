@@ -688,36 +688,10 @@
   #shell.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 10px; }
   #shell.sidebar-labels .dashboard-canvas-zone,
   #shell.sidebar-labels.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 0; }
-  #shell.sidebar-labels .dashboard-canvas-zone .canvas-head { padding-left: 0; }
-  /* The hero wrapper adds 10px + the card adds 20px — together ~30px of
-     perceived left gap under the wide labels rail. Hug the rail in labels
-     mode: zero the wrapper inset (the card's own 20px internal padding
-     stays, it's the card's surface) and align the filters bar with the
-     widget grid's 8px inset so the whole dashboard column reads flush. */
-  #shell.sidebar-labels .dashboard-canvas-zone .dashboard-hero { padding-left: 0; }
-  #shell.sidebar-labels .dashboard-canvas-zone .canvas-filters-bar { padding-left: 8px; }
-  #shell.sidebar-labels .dashboard-canvas-zone .dw-section-head,
-  #shell.sidebar-labels .dashboard-canvas-zone .dashboard-widget-grid { padding-left: 8px; }
-
-  .canvas-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    /* D6: reduced from 4px 4px 12px → 2px 2px 8px */
-    padding: 2px 2px 8px;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
-  }
-
-  .canvas-title {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    /* D6: reduced from 12px/1.4px → 10px/1.0px */
-    font-size: 10px;
-    letter-spacing: 1.0px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    margin: 0;
-  }
+   #shell.sidebar-labels .dashboard-canvas-zone .dashboard-hero { padding-left: 0; }
+   #shell.sidebar-labels .dashboard-canvas-zone .canvas-filters-bar { padding-left: 8px; }
+   #shell.sidebar-labels .dashboard-canvas-zone .dw-section-head,
+   #shell.sidebar-labels .dashboard-canvas-zone .dashboard-widget-grid { padding-left: 8px; }
 
   /* UI control alignment contract: keep the filter groups and Customize
      action on one shared visual box. Direct children get the same geometry;

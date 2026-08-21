@@ -218,6 +218,16 @@
       + '<div class="stats-condensed-sub">' + _esc(level) + ' \u00B7 ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked') + '</div>'
       + '</div>';
 
+    // Next unlock (pre-compute for condensed donut + full view)
+    var nearestRemaining = 0;
+    var nearestPct = 0;
+    if (nearest && earnedCount < totalCount) {
+      var nb = nearest.badge;
+      var nt = nearest.threshold;
+      nearestRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
+      nearestPct = Math.min(99, Math.round(nearest.progress * 100));
+    }
+
     // Progress donut
     html += '<div class="stats-condensed-donut">'
       + '<div class="stats-cd-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
@@ -225,7 +235,9 @@
       + '</div>'
       + '<div class="stats-cd-info">'
       +   '<div class="stats-cd-tier">' + _esc(level) + ' ' + _t('panel.stats.tier', 'Tier') + '</div>'
-      +   '<div class="stats-cd-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievements', 'achievements') + '</div>'
+      +   (nearest && earnedCount < totalCount
+        ? '<div class="stats-cd-sub">' + _esc(nearest.badge.name || nearest.badge.id) + ' · ' + nearestRemaining + ' ' + (nearest.threshold.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + '</div>'
+        : '<div class="stats-cd-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievements', 'achievements') + '</div>')
       + '</div>'
       + '</div>';
 
@@ -233,8 +245,7 @@
     if (nearest && earnedCount < totalCount) {
       var b = nearest.badge;
       var t = nearest.threshold;
-      var remaining = t.type === 'trips' ? Math.max(0, t.target - stats.tripsCount) : Math.max(0, t.target - stats.totalDistance);
-      var pct = Math.min(99, Math.round(nearest.progress * 100));
+      var pct = nearestPct;
       html += '<div class="stats-next-badge">'
         + '<div class="stats-next-label">' + _t('panel.stats.next', 'NEXT') + '</div>'
         + '<div class="stats-next-name">' + _esc(b.name || b.id) + '</div>'

@@ -37,9 +37,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     + '.sky-moon-emoji{font-size:20px;line-height:1;flex-shrink:0;}'
     + '.sky-moon-phase{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
     + '.sky-moon-illum{font-size:9px;color:var(--text-tertiary,#64748b);}'
-    + '.sky-moon-times{margin-left:auto;text-align:right;font-size:9.5px;color:var(--text-secondary,#94a3b8);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.sky-moon-times b{color:var(--text-primary,#f8fafc);font-weight:800;}'
-    + '@media (prefers-reduced-motion:reduce){.sky-sun-dot,.sky-moon-dot{transition:none!important}}';
+     + '.sky-moon-times{margin-left:auto;text-align:right;font-size:9.5px;color:var(--text-secondary,#94a3b8);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+     + '.sky-moon-times b{color:var(--text-primary,#f8fafc);font-weight:800;}'
+     + '@media (prefers-reduced-motion:reduce){.sky-sun-dot,.sky-moon-dot{transition:none!important}}'
+     // Hover interactivity: cursor line + tooltip on the chart.
+     + '.sky-chart{cursor:crosshair;}'
+     + '.sky-cursor{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.35);pointer-events:none;opacity:0;transition:opacity 0.12s ease;}'
+     + '.sky-chart:hover .sky-cursor{opacity:1;}'
+     + '.sky-tooltip{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid rgba(255,255,255,0.18);color:var(--text-primary,#f8fafc);font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:5;}'
+     + '.sky-chart:hover .sky-tooltip{opacity:1;}'
+     + '.sky-sun-curve,.sky-moon-curve{transition:stroke-width 0.15s ease,filter 0.15s ease;}'
+     + '.sky-chart:hover .sky-sun-curve{stroke-width:2.6;filter:drop-shadow(0 0 3px rgba(251,191,36,0.5));}'
+     + '.sky-chart:hover .sky-moon-curve{stroke-width:2.0;filter:drop-shadow(0 0 3px rgba(167,139,250,0.5));}';
 
   // ── Client-side sun-times approximation (matches inspirationWidget.js) ──
   function _approxSunTimes(lat, date) {
@@ -246,9 +255,13 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
           svg +
           '<div class="sky-sun-dot" id="sky-sun-dot" style="left:' + (sunDot.left / W * 100).toFixed(2) + '%;top:' + (sunDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
           '<div class="sky-moon-dot" id="sky-moon-dot" style="left:' + (moonDot.left / W * 100).toFixed(2) + '%;top:' + (moonDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
+          '<div class="sky-cursor" id="sky-cursor" aria-hidden="true"></div>' +
+          '<div class="sky-tooltip" id="sky-tooltip" aria-hidden="true"></div>' +
         '</div>',
       sunriseM: sunriseM, sunsetM: sunsetM, noonM: noonM,
-      moonriseM: moonriseM, moonsetM: moonsetM
+      moonriseM: moonriseM, moonsetM: moonsetM,
+      sunDot: sunDot, moonDot: moonDot,
+      ySun: ySun, yMoon: yMoon
     };
   }
 
@@ -302,10 +315,66 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         }
       });
     }
+
+    // Hover interactivity: cursor line + tooltip on the chart.
+    var chartEl = slotEl.querySelector('#sky-chart');
+    var cursorEl = slotEl.querySelector('#sky-cursor');
+    var tooltipEl = slotEl.querySelector('#sky-tooltip');
+    var sunDotEl = slotEl.querySelector('#sky-sun-dot');
+    var moonDotEl = slotEl.querySelector('#sky-moon-dot');
+    var hoverHandler = null;
+    if (chartEl && cursorEl && tooltipEl && chart.ySun) {
+      hoverHandler = function (e) {
+        var rect = chartEl.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var pct = Math.max(0, Math.min(1, x / rect.width));
+        cursorEl.style.left = (pct * 100).toFixed(2) + '%';
+        var mins = Math.round(pct * 1440);
+        var h = Math.floor(mins / 60) % 24;
+        var m = mins % 60;
+        var ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        var timeStr = h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+        var sunElev = chart.ySun(mins);
+        var moonElev = chart.yMoon(mins);
+        var sunPct = sunElev != null ? Math.round((1 - sunElev / 36) * 100) : null;
+        var moonPct = moonElev != null ? Math.round((1 - moonElev / 36) * 100) : null;
+        var parts = [timeStr];
+        if (sunPct != null) parts.push('☀️ ' + sunPct + '%');
+        if (moonPct != null) parts.push('🌙 ' + moonPct + '%');
+        tooltipEl.textContent = parts.join('  ');
+        tooltipEl.style.left = (pct * 100).toFixed(2) + '%';
+        if (sunDotEl) sunDotEl.style.transform = 'scale(1.4)';
+        if (moonDotEl) moonDotEl.style.transform = 'scale(1.3)';
+      };
+      var leaveHandler = function () {
+        cursorEl.style.opacity = '0';
+        tooltipEl.style.opacity = '0';
+        if (sunDotEl) sunDotEl.style.transform = '';
+        if (moonDotEl) moonDotEl.style.transform = '';
+      };
+      chartEl.addEventListener('mouseenter', function () { cursorEl.style.opacity = '1'; });
+      chartEl.addEventListener('mouseleave', leaveHandler);
+      chartEl.addEventListener('mousemove', hoverHandler);
+      slotEl.__skyListeners = slotEl.__skyListeners || [];
+      slotEl.__skyListeners.push({ el: chartEl, type: 'mouseenter', fn: function () { cursorEl.style.opacity = '1'; } });
+      slotEl.__skyListeners.push({ el: chartEl, type: 'mouseleave', fn: leaveHandler });
+      slotEl.__skyListeners.push({ el: chartEl, type: 'mousemove', fn: hoverHandler });
+    }
   }
 
   function unmountSkylineWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    if (slotEl.__skyListeners && Array.isArray(slotEl.__skyListeners)) {
+      for (var i = 0; i < slotEl.__skyListeners.length; i++) {
+        var entry = slotEl.__skyListeners[i];
+        if (entry && entry.el && typeof entry.el.removeEventListener === 'function') {
+          entry.el.removeEventListener(entry.type, entry.fn);
+        }
+      }
+      slotEl.__skyListeners = [];
+    }
+    slotEl.innerHTML = '';
   }
 
   function refreshSkylineWidget(slotEl, props) {
