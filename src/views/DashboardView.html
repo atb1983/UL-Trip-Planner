@@ -156,21 +156,23 @@
     display: flex;
     gap: 4px;
     margin-top: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
-  /* User request: when a trip is active the dashboard hero mirrors the
-     Active Trip hero's CANONICAL trip-summary chip row (location ·
-     activity · crew · start · duration). The wrapper forces a line break
-     inside .dashboard-hero-meta so the trip chips sit on their own row
-     above the status + ha-stat chips below — same visual hierarchy as
-     the AT hero's ha-row2. */
+  @media (max-width: 900px) {
+    .dashboard-hero-meta {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* User request: when a trip is active the dashboard hero mirrors
+     the Active Trip hero's CANONICAL trip-summary chip row. The chips
+     sit inline with the other hero meta chips in a single row when
+     space allows; they wrap internally only if needed. */
   .dashboard-trip-chips {
     display: flex;
-    flex-basis: 100%;
     gap: 4px;
     flex-wrap: wrap;
-    margin-bottom: 4px;
   }
   .dashboard-trip-chips[hidden] { display: none; }
 
