@@ -463,11 +463,9 @@
     var dur = _fmtDuration(route.duration);
     var relTime = _relativeTime(route.createdAt || 0);
     var diff = route.difficulty != null ? route.difficulty : 1;
-    var isRecent = route.createdAt && (Date.now() - route.createdAt < 172800000); // <2 days
 
     var cls = 'sr-course-item ' + act;
     if (isSelected) cls += ' selected';
-    if (isRecent) cls += ' recent';
 
     return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +

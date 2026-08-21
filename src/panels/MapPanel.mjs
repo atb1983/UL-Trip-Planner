@@ -141,6 +141,23 @@
 
   var TILE_ICONS = { osm: '🌍', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
   var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
+  var TRANSPORT_ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+  var TRANSPORT_LABELS = { walk: 'Walk', cycle: 'Cycle', car: 'Drive', bus: 'Bus' };
+  // Persisted transport-mode selection ('walk' default). Written by the
+  // header transport pill and used by the Calculate button + waypoint ETAs.
+  var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
+  var WALK_SPEED_KPH = 4.5;  // assumed hiking pace for waypoint arrival ETAs
+  function _persistedTransport() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
+      if (raw && TRANSPORT_LABELS[raw]) return raw;
+    } catch (_) {}
+    return null;
+  }
+  function _persistTransport(mode) {
+    try { if (window.localStorage) window.localStorage.setItem(TRANSPORT_STORAGE_KEY, mode); } catch (_) {}
+  }
+  function _currentTransport() { return _lastTransportMode || _persistedTransport() || 'walk'; }
   /** Read available overlays from MAP_CONFIG at render time (not cached
    *  statically — config can change between renders via Overpass discovery). */
   function _getOverlayDefs() {
@@ -247,6 +264,21 @@
       + '</div>'
       + '</div>'
 
+      // Transport pill + popover (selection persisted; walk is the default)
+      + '<div class="pp-relative" id="mp-transport-wrap">'
+      + '<button type="button" class="mp-pill" id="mp-transport-pill" aria-haspopup="true" aria-expanded="false" title="Transport mode">'
+      + '<span aria-hidden="true">🚶</span> <span id="mp-transport-pill-label">' + TRANSPORT_LABELS.walk + '</span>'
+      + '<span class="mp-pill-tag" id="mp-transport-default-tag">default</span> ▾'
+      + '</button>'
+      + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
+      + '<div class="mp-transport-popover-label" data-i18n="panel.map.transportLabel">Transport</div>'
+      + '<div class="mp-transport-item" data-transport="walk" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span><span class="mp-transport-default">Default</span></div>'
+      + '<div class="mp-transport-item" data-transport="cycle" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚴</span> <span data-i18n="panel.map.transportCycle">Cycle</span></div>'
+      + '<div class="mp-transport-item" data-transport="car" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚗</span> <span data-i18n="panel.map.transportCar">Car</span></div>'
+      + '<div class="mp-transport-item" data-transport="bus" role="menuitemradio" tabindex="0" aria-checked="false"><span aria-hidden="true">🚌</span> <span data-i18n="panel.map.transportBus">Bus</span></div>'
+      + '</div>'
+      + '</div>'
+
       // More (⋮) popover
       + '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
@@ -293,13 +325,6 @@
        + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
        + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
        + '<span class="mp-demo-badge" id="mp-demo-badge" role="status" title="' + _t('panel.map.demoBadgeTitle', 'OpenRouteService API key required for real routes — showing demo route. Click to manage API keys.') + '" style="display:none"><span class="plugin-demo-badge-icon" aria-hidden="true">🎭</span> Demo</span>'
-       + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
-      + '<div class="mp-transport-popover-label" data-i18n="panel.map.transportLabel">Transport</div>'
-      + '<div class="mp-transport-item" data-transport="walk" role="menuitem" tabindex="0"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span></div>'
-      + '<div class="mp-transport-item" data-transport="cycle" role="menuitem" tabindex="0"><span aria-hidden="true">🚴</span> <span data-i18n="panel.map.transportCycle">Cycle</span></div>'
-      + '<div class="mp-transport-item" data-transport="car" role="menuitem" tabindex="0"><span aria-hidden="true">🚗</span> <span data-i18n="panel.map.transportCar">Car</span></div>'
-      + '<div class="mp-transport-item" data-transport="bus" role="menuitem" tabindex="0"><span aria-hidden="true">🚌</span> <span data-i18n="panel.map.transportBus">Bus</span></div>'
-      + '</div>'
       + '</div>'
       + '</div>'
 
@@ -392,20 +417,26 @@
       return;
     }
     var h = '';
+    var cumKm = 0;
     for (var i = 0; i < wps.length; i++) {
       var wp = wps[i];
       var numCls = wp.type === 'origin' ? 'origin' : (wp.type === 'dest' ? 'dest' : 'waypt');
+      if (i > 0) cumKm += _haversineKm(wps[i - 1].lat, wps[i - 1].lon, wp.lat, wp.lon);
       var segmentDist = '';
       if (i < wps.length - 1) {
         var d = _haversineKm(wp.lat, wp.lon, wps[i + 1].lat, wps[i + 1].lon);
         segmentDist = '<div class="mp-wp-seg">→ ' + d.toFixed(0) + ' km</div>';
       }
-      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="Click to center · Double-click name to edit">'
+      // Arrival estimate from the origin at the assumed walking/hiking pace.
+      var etaMin = Math.round((cumKm / WALK_SPEED_KPH) * 60);
+      var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
+      var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
         + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
         + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
         + segmentDist
-        + '<div class="mp-wp-coords">' + wp.lat.toFixed(2) + ', ' + wp.lon.toFixed(2) + '</div>'
+        + '<div class="mp-wp-eta" title="' + coordTip + '">' + etaStr + '</div>'
         + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
         + '<button type="button" class="mp-wp-ctx-btn" aria-label="Waypoint actions" aria-expanded="false" title="Actions">⋮</button>'
         + '<div class="mp-wp-ctx-popover hidden" role="menu">'
@@ -1572,10 +1603,10 @@
       });
     }
 
-    // Calculate route — shows transport mode popover first
-    var calcWrap = slotEl.querySelector('#mp-calc-wrap');
+    // Calculate route — runs with the selected transport mode directly.
+    // The transport picker lives in the header pill; clicking Calculate
+    // never re-prompts for a mode (assumes hiking/walk by default).
     var calcBtn = slotEl.querySelector('#mp-calc-route-btn');
-    var transportPopover = slotEl.querySelector('#mp-transport-popover');
     var demoBadge = slotEl.querySelector('#mp-demo-badge');
     var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
     var hasOrsKey = !!(status.openrouteservice && status.openrouteservice.configured);
@@ -1598,8 +1629,7 @@
         });
       }
     }
-    if (calcBtn && calcWrap && transportPopover) {
-      // Clicking the button toggles the transport mode popover (or opens API keys if missing)
+    if (calcBtn) {
       calcBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (_panelState.waypoints.length < 2) {
@@ -1612,32 +1642,25 @@
           }
           return;
         }
-        var isHidden = transportPopover.hidden;
-        transportPopover.hidden = !isHidden;
+        _calculateRoute(_currentTransport());
       });
-      // Click outside closes the popover
-      var _tpCloser = function (e) {
-        if (!document.body.contains(transportPopover)) return;
-        if (transportPopover.hidden) return;
-        if (!calcWrap.contains(e.target)) { transportPopover.hidden = true; }
-      };
-      document.addEventListener('click', _tpCloser);
-      _docListeners.push(_tpCloser);
-      // Transport mode items — click to calculate with that mode
-      var tpItems = transportPopover.querySelectorAll('.mp-transport-item');
-      for (var tpi = 0; tpi < tpItems.length; tpi++) {
-        (function (el) {
-          el.addEventListener('click', function () {
-            transportPopover.hidden = true;
-            var mode = el.getAttribute('data-transport') || 'walk';
-            _calculateRoute(mode);
-          });
-          el.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
-          });
-        })(tpItems[tpi]);
-      }
     }
+
+    // Transport pill (header toolbar) — select + persist the transport mode.
+    _bindPopover(slotEl, 'mp-transport-wrap', 'mp-transport-pill', 'mp-transport-popover', null);
+    var tpItems = slotEl.querySelectorAll('#mp-transport-popover .mp-transport-item');
+    for (var tpi = 0; tpi < tpItems.length; tpi++) {
+      (function (el) {
+        el.addEventListener('click', function () {
+          var mode = el.getAttribute('data-transport') || 'walk';
+          _selectTransport(slotEl, mode);
+        });
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+        });
+      })(tpItems[tpi]);
+    }
+    _updateTransportPill(slotEl);
 
     // Export route — downloads waypoints + route as GPX
     var exportBtn = slotEl.querySelector('#mp-export-route-btn');
@@ -2237,9 +2260,7 @@
     var body = _slotEl.querySelector('#mp-route-details-body');
     if (!section || !body) return;
     if (!_routeFeature) { section.style.display = 'none'; _hideTransportBadge(); _setRouteDependentVisible(false); return; }
-    var ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
-    var LABELS = { walk: 'Walking', cycle: 'Cycling', car: 'Driving', bus: 'Bus' };
-    var modeLabel = _lastTransportMode ? ((ICONS[_lastTransportMode] || '🚶') + ' ' + (LABELS[_lastTransportMode] || 'Walking')) : '';
+    var modeLabel = _lastTransportMode ? ((TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk')) : '';
     // Update header to show transport mode
     var header = _slotEl.querySelector('#mp-route-details-header');
     if (header) {
@@ -2403,9 +2424,7 @@
     if (!_slotEl || !_lastTransportMode) return;
     var badge = _slotEl.querySelector('#mp-transport-badge');
     if (!badge) return;
-    var ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
-    var LABELS = { walk: 'Walking', cycle: 'Cycling', car: 'Driving', bus: 'Bus' };
-    badge.textContent = (ICONS[_lastTransportMode] || '🚶') + ' ' + (LABELS[_lastTransportMode] || 'Walking');
+    badge.textContent = (TRANSPORT_ICONS[_lastTransportMode] || '🚶') + ' ' + (TRANSPORT_LABELS[_lastTransportMode] || 'Walk');
     badge.style.display = '';
   }
 
@@ -2414,6 +2433,39 @@
     if (!_slotEl) return;
     var badge = _slotEl.querySelector('#mp-transport-badge');
     if (badge) badge.style.display = 'none';
+  }
+
+  /** Select + persist the transport mode (header pill). */
+  function _selectTransport(slotEl, mode) {
+    if (!TRANSPORT_LABELS[mode]) return;
+    _lastTransportMode = mode;
+    _persistTransport(mode);
+    _updateTransportPill(slotEl);
+    var popover = slotEl.querySelector('#mp-transport-popover');
+    if (popover) popover.hidden = true;
+    var pill = slotEl.querySelector('#mp-transport-pill');
+    if (pill) pill.setAttribute('aria-expanded', 'false');
+  }
+
+  /** Reflect the current transport mode in the header pill + menu items. */
+  function _updateTransportPill(slotEl) {
+    if (!slotEl) return;
+    var mode = _currentTransport();
+    var label = slotEl.querySelector('#mp-transport-pill-label');
+    if (label) label.textContent = TRANSPORT_LABELS[mode] || TRANSPORT_LABELS.walk;
+    var pill = slotEl.querySelector('#mp-transport-pill');
+    if (pill) {
+      var ico = pill.querySelector('span[aria-hidden="true"]');
+      if (ico) ico.textContent = TRANSPORT_ICONS[mode] || '🚶';
+      var tag = pill.querySelector('#mp-transport-default-tag');
+      if (tag) tag.style.display = mode === 'walk' ? '' : 'none';
+    }
+    var items = slotEl.querySelectorAll('#mp-transport-popover .mp-transport-item');
+    for (var i = 0; i < items.length; i++) {
+      var isSel = items[i].getAttribute('data-transport') === mode;
+      items[i].setAttribute('aria-checked', String(isSel));
+      items[i].classList.toggle('active', isSel);
+    }
   }
 
   // ── Update stats from waypoints ──

@@ -327,43 +327,6 @@
   function _partners() { return _allMembers.filter(function (m) { return m.type === 'partner'; }); }
   function _activeCount() { return _allMembers.filter(function (m) { return m.isActive !== false; }).length; }
 
-  /** Read global trip stats from UserStatsRepository or localStorage. */
-  function _readStats() {
-    var tripsCount = 0, totalKm = 0, totalElev = 0;
-    // Fast path: UserStatsRepository
-    if (typeof window !== 'undefined' && window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function') {
-      try {
-        var data = window.UserStatsRepository.get();
-        if (data && typeof data === 'object') {
-          tripsCount = data.tripsCount || 0;
-          totalKm = data.totalDistance || data.totalKm || 0;
-          totalElev = data.totalElevation || 0;
-        }
-      } catch (_) {}
-    }
-    // Fallback: iterate localStorage arrays directly
-    if (!tripsCount) {
-      try {
-        for (var ki = 0; ki < 2; ki++) {
-          var key = ki === 0 ? 'td_trips' : 'td_trip_logs';
-          var raw = window.localStorage && window.localStorage.getItem(key);
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              tripsCount += parsed.length;
-              for (var pi = 0; pi < parsed.length; pi++) {
-                var lg = parsed[pi];
-                totalKm += (typeof lg.km === 'number') ? lg.km : (typeof lg.distanceKm === 'number' ? lg.distanceKm : 0);
-                totalElev += (typeof lg.elevationGain === 'number') ? lg.elevationGain : 0;
-              }
-            }
-          }
-        }
-      } catch (_) {}
-    }
-    return { tripsCount: tripsCount, totalKm: Math.round(totalKm), totalElevation: Math.round(totalElev) };
-  }
-
   function _injectCss() {
     // CSS is now loaded via src/panels/CrewPanel.css (inlined in index-shell.html)
     // The CSS file includes all cv2-* classes, @keyframes, and media queries
@@ -794,15 +757,6 @@
     // Compute some display stats from available data
     var crewRank = _allMembers.filter(function (m) { return (m.weight || 75) > (member.weight || 75); }).length + 1;
 
-    // Read trip stats for crew participation metrics
-    var stats = _readStats();
-    var activeWeight = 0;
-    for (var wi = 0; wi < _allMembers.length; wi++) {
-      if (_allMembers[wi].isActive !== false) activeWeight += (_allMembers[wi].weight || 75);
-    }
-    var weightShare = activeWeight > 0 ? ((member.weight || 75) / activeWeight * 100) : 0;
-    var weightShareStr = weightShare < 1 ? '<1' : weightShare.toFixed(0);
-
     var html = '<div class="cv2-detail-root">' +
 
       // ═══ Scrollable content ═════════════════════════════════════
@@ -828,11 +782,6 @@
       '<div class="cv2-detail-stats-grid">' +
 
         '<div class="cv2-detail-stat">' +
-          '<div class="cv2-detail-stat-val">' + (isPet ? '🐾' : '🧍') + '</div>' +
-          '<div class="cv2-detail-stat-lbl">' + (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')) + '</div>' +
-        '</div>' +
-
-        '<div class="cv2-detail-stat">' +
           '<div class="cv2-detail-stat-val accent">' + (member.weight || 75).toFixed(1) + '</div>' +
           '<div class="cv2-detail-stat-lbl">' + _t('panel.crew.weight', 'Weight') + ' (kg)</div>' +
         '</div>' +
@@ -848,28 +797,6 @@
         '</div>' +
       '</div>' +
 
-      // ═══ Trip participation stats ═══════════════════════════════
-      '<div class="cv2-detail-trip-stats">' +
-        '<div class="cv2-detail-section-label cv2-detail-trip-label">🧭 ' + _t('panel.crew.participation', 'Trip Participation') + '</div>' +
-        '<div class="cv2-detail-trip-grid">' +
-          '<div class="cv2-detail-trip-stat">' +
-            '<div class="cv2-detail-trip-val">' + stats.tripsCount + '</div>' +
-            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.trips', 'Trips') + '</div>' +
-          '</div>' +
-          '<div class="cv2-detail-trip-stat">' +
-            '<div class="cv2-detail-trip-val accent">' + stats.totalKm + '</div>' +
-            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.kmAbbr', 'Km') + '</div>' +
-          '</div>' +
-          '<div class="cv2-detail-trip-stat">' +
-            '<div class="cv2-detail-trip-val purple">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</div>' +
-            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.elevAbbr', 'Elev m') + '</div>' +
-          '</div>' +
-          '<div class="cv2-detail-trip-stat">' +
-            '<div class="cv2-detail-trip-val amber">' + weightShareStr + '%</div>' +
-            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.weightShare', 'Weight Share') + '</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
 
       // ═══ Pet size section (if partner) ══════════════════════════
       (isPet && member.petSize ? '<div class="cv2-detail-section">' +

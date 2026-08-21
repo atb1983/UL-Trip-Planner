@@ -148,23 +148,28 @@
     } catch (_) { return []; }
   }
 
+  // User request: the trip-history widget shows trips newest-first WITH the
+  // date and hour. Today/Yesterday stay friendly relative labels; anything
+  // older shows the absolute date + hour (e.g. "Aug 21 · 08:53", with the
+  // year appended for older years).
   function formatWhen(ts) {
     if (typeof ts !== 'number' && typeof ts !== 'string') return '';
-    var ms;
+    var d;
     try {
-      var d = new Date(ts);
+      d = new Date(ts);
       if (isNaN(d.getTime())) return '';
-      ms = d.getTime();
     } catch (_) { return ''; }
     try {
-      var diff = Date.now() - ms;
+      var diff = Date.now() - d.getTime();
       var day = 24 * 60 * 60 * 1000;
-      if (diff < day) return 'Today';
-      if (diff < 2 * day) return 'Yesterday';
-      if (diff < 7 * day) return Math.floor(diff / day) + 'd ago';
-      if (diff < 30 * day) return Math.floor(diff / (7 * day)) + 'w ago';
-      if (diff < 365 * day) return Math.floor(diff / (30 * day)) + 'mo ago';
-      return Math.floor(diff / (365 * day)) + 'y ago';
+      if (diff >= 0 && diff < day) return 'Today';
+      if (diff >= 0 && diff < 2 * day) return 'Yesterday';
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      var base = months[d.getMonth()] + ' ' + d.getDate();
+      if (d.getFullYear() !== new Date().getFullYear()) base += ' ' + d.getFullYear();
+      return base + ' \u00B7 ' + hm;
     } catch (_) { return ''; }
   }
 

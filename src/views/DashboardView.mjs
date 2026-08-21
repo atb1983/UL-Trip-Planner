@@ -508,8 +508,8 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-secondary-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand Everything else" title="Expand">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Everything else" title="Collapse">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
       </span>
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
@@ -565,7 +565,9 @@ var WIDGET_NAME_TO_PLUGIN = {
   'LunarPhase': 'lunar',
   'Achievements': 'achievements',
   'Map': 'map',
-  'Pitch': 'pitch',
+  // User request: Pitch Guide is an Active-Trip widget ONLY — no dashboard
+  // slot, so no dashboard name→plugin entry (AT mounts it via its own
+  // profiles / the pitch inspector panel).
   'GearCloset': 'gearManager',
   'HydrationTracker': 'weather',
 };

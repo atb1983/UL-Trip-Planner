@@ -498,7 +498,7 @@ var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + '<div id="at-insp-journal"></div>' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.HydrationTrackerFullTemplate || '') + (window.GearFullTemplate || '') + (window.PackWeightSummaryFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + (window.ElevationProfileFullTemplate || '') + (window.NotesFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -523,6 +523,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
+      <div id="slot-notes-at" data-widget="Notes" data-widget-cat="planning"></div>
       <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
       <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
       <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
@@ -653,7 +654,13 @@ var AT_CANVAS_TEMPLATE =
       '<div class="at-side-panel at-side-briefing">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
+          // User request: a button that opens a quick list of the TRIGGERS
+          // making this trip behave the way it does (gear profile, overnight
+          // → pitch guide, activity/intensity, journal + gear pack on/off,
+          // weather conditions picked up, warning severity, route state).
+          '<button type="button" class="at-triggers-btn" id="at-triggers-btn" aria-haspopup="true" aria-expanded="false" title="What is driving this trip">✨ Triggers</button>' +
         '</div>' +
+        '<div class="at-triggers-pop" id="at-triggers-pop" hidden role="list" aria-label="Trip triggers"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
@@ -1374,6 +1381,136 @@ function atReadGearItems() {
 // ─── PR-AT.2: Ready checklist ────────────────────────────────────────
 
 
+
+// ── Trip triggers quick list (user request) ──────────────────────────
+// Derives the "triggers" that make this trip behave the way it does:
+// activity + intensity, overnight → pitch guide, gear pack + journal on/
+// off, weather conditions picked up, warning severity, route state. The
+// ✨ Triggers button in the briefing side-panel head reveals the list.
+var AT_ACTIVITY_ICONS = {
+  hiking: '🥾', walking: '🥾', cycling: '🚴', bike: '🚴', running: '🏃',
+  run: '🏃', climbing: '🧗', climb: '🧗', mountaineering: '🏔️',
+  skiing: '🎿', ski: '🎿', paddling: '🛶', kayak: '🛶', backpacking: '🎒'
+};
+var AT_INTENSITY_LABELS = { low: 'Low', mod: 'Medium', high: 'High' };
+
+function atBuildTripTriggers() {
+  var out = [];
+  var draft = atReadRawTripDraft() || {};
+  var act = String(draft.activity || '').toLowerCase();
+  if (act) {
+    out.push({ icon: AT_ACTIVITY_ICONS[act] || '🥾', label: String(draft.activity) + ' activity' });
+  }
+  var inten = draft.intensity || '';
+  if (inten) out.push({ icon: '⚡', label: (AT_INTENSITY_LABELS[inten] || 'Medium') + ' intensity' });
+  var days = (typeof draft.durationDays === 'number') ? draft.durationDays : null;
+  if (days != null) {
+    if (days >= 1) {
+      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('pitch') ? ' — Pitch Guide active' : '') });
+    } else {
+      out.push({ icon: '⚡', label: 'Quick trip — no pitch guide' });
+    }
+  }
+  var gearOn = atIsPluginEnabled('gearManager');
+  var packed = 0;
+  try {
+    var rawG = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+    if (rawG) {
+      var objG = JSON.parse(rawG);
+      if (objG && typeof objG === 'object') {
+        for (var gk in objG) { if (objG[gk]) packed++; }
+      }
+    }
+  } catch (_) {}
+  out.push({ icon: '🎒', label: gearOn ? ('Gear pack on' + (packed ? ' · ' + packed + ' items' : '')) : 'Gear pack off' });
+  out.push({ icon: '📓', label: atIsPluginEnabled('journal') ? 'Journal enabled' : 'Journal off' });
+  // Weather conditions picked up (cold / rain / wind) — same live seam as
+  // the hero weather block; falls back silently when no service is ready.
+  try {
+    var ws = (typeof window !== 'undefined')
+      ? (window.__tdWeatherService || window.WeatherInteractor || null) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
+      var wd = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+      var cur = wd && wd.current;
+      var tags = [];
+      if (cur) {
+        if (typeof cur.temp === 'number' && cur.temp < 5) tags.push('Cold');
+        if (typeof cur.rain === 'number' && cur.rain >= 30) tags.push('Rain');
+        if (typeof cur.wind === 'number' && cur.wind >= 25) tags.push('Wind');
+      }
+      if (tags.length) out.push({ icon: '🌧️', label: tags.join(' · ') + ' picked up' });
+    }
+  } catch (_) {}
+  // Warnings severity (high / med) from the shared advisory seam.
+  try {
+    var advisories = atDeriveAdvisories(draft);
+    var highCnt = 0, medCnt = 0;
+    for (var ai = 0; ai < advisories.length; ai++) {
+      if (advisories[ai].severity === 'high') highCnt++;
+      else if (advisories[ai].severity === 'med') medCnt++;
+    }
+    if (highCnt || medCnt) {
+      out.push({ icon: '🚩', label: highCnt + ' high · ' + medCnt + ' med warnings' });
+    }
+  } catch (_) {}
+  // Route state — loaded route vs bare origin→destination.
+  var routeLoaded = !!(draft && draft.routeId) || !!(draft && draft.route && draft.route.waypoints);
+  out.push({ icon: routeLoaded ? '🌍' : '🗺️', label: routeLoaded ? 'Route loaded' : 'No route loaded' });
+  return out;
+}
+
+function atHydrateTriggers(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var pop = canvas.querySelector('#at-triggers-pop');
+  if (!pop) return;
+  var items = atBuildTripTriggers();
+  if (!items.length) {
+    pop.innerHTML = '<div class="at-triggers-item"><span class="at-triggers-ico" aria-hidden="true">ℹ️</span><span>No trip data yet — triggers appear once the trip is set.</span></div>';
+    return;
+  }
+  pop.innerHTML = items.map(function (it) {
+    return '<div class="at-triggers-item" role="listitem">'
+      + '<span class="at-triggers-ico" aria-hidden="true">' + it.icon + '</span>'
+      + '<span class="at-triggers-label">' + escapeHtml(it.label) + '</span>'
+      + '</div>';
+  }).join('');
+}
+
+function atWireTriggers(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var btn = canvas.querySelector('#at-triggers-btn');
+  var pop = canvas.querySelector('#at-triggers-pop');
+  if (!btn || !pop || btn.getAttribute('data-wired-triggers') !== null) return;
+  btn.setAttribute('data-wired-triggers', '');
+  atHydrateTriggers(canvas);
+  var setOpen = function (open) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    pop.hidden = !open;
+  };
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    atHydrateTriggers(canvas);
+    setOpen(pop.hidden);
+  });
+  btn.addEventListener('keydown', function (e) {
+    if (e && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      atHydrateTriggers(canvas);
+      setOpen(pop.hidden);
+    }
+  });
+  // Outside click closes the pop (mirrors the panel-overflow pattern).
+  var closer = function (e) {
+    if (pop.hidden || !document.body.contains(pop)) return;
+    if (e.target && e.target.closest && e.target.closest('#at-triggers-pop, #at-triggers-btn')) return;
+    setOpen(false);
+  };
+  document.addEventListener('click', closer);
+  var keyEscape = function (e) {
+    if (e && e.key === 'Escape' && !pop.hidden) setOpen(false);
+  };
+  document.addEventListener('keydown', keyEscape);
+}
 
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
@@ -2148,7 +2285,7 @@ function globalArrangeActiveTripWidgets() {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
-  'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
+  'slot-notes-at', 'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
 
@@ -2231,7 +2368,9 @@ var AT_STEP_HIDDEN_SLOTS = {
   // completed Summary step the Debrief owns the recap and the draft is
   // torn down at finish, so TripPrep (which would render its idle "no trip"
   // card) is hidden rather than shown empty.
-  'summary': ['slot-timer-at', 'slot-trip-prep-at']
+  // My Notes is a pre-deploy / live-trip planning tool — it is not in the
+  // at-complete profile, so hide its (empty) slot on the Summary step.
+  'summary': ['slot-timer-at', 'slot-trip-prep-at', 'slot-notes-at']
 };
 
 // Step → Right Inspector Panel auto-activation default
@@ -3820,6 +3959,13 @@ function atWireWrapAudit(canvas) {
   audit.setAttribute('data-wired-audit', '');
   var cta = audit.querySelector('[data-at-wrap-audit-open]');
   if (cta) cta.addEventListener('click', function () {
+    // User request: reviewing the dead weight (tapping this CTA) flips the
+    // audit from the orange unreviewed tint to the green done state.
+    try { if (window.localStorage) window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1'); } catch (_) {}
+    if (audit.classList) {
+      audit.classList.remove('at-wrap-audit--unreviewed');
+      audit.classList.add('at-wrap-audit--reviewed');
+    }
     if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
   });
 }
@@ -5081,6 +5227,7 @@ function globalActiveTripOnModeChange(mode) {
         window.localStorage.setItem('td_gear_checklist', '{}');
         window.localStorage.removeItem('td_gear_used_state');
         window.localStorage.removeItem('td_active_trip_dead_weight_audit');
+        window.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
       }
       window.localStorage.removeItem('gear_checklist_state');
     }
@@ -5145,6 +5292,8 @@ function globalActiveTripOnModeChange(mode) {
   atWireJournalNudge(canvas);
   atWireWrapAudit(canvas);
   atHydrateJournalNudge(canvas);
+  // Trip triggers quick list (briefing side-panel head).
+  atWireTriggers(canvas);
   // Deploy button: hydrate state + wire click.
   atHydrateDeployBtn(canvas);
   atWireDeployBtn(canvas);
@@ -5156,11 +5305,11 @@ function globalActiveTripOnModeChange(mode) {
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', [
         'ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker', 'TripPrep',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'Achievements'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-active', [
         'ActiveTripFull', 'GearPack', 'Today', 'Timer', 'Map', 'HydrationTracker', 'Pitch', 'Journal', 'Forecast', 'Insights', 'TripPrep',
-        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile', 'Achievements'
+        'WaypointCheckIn', 'AlpineConditions', 'WeatherTimeline', 'WaterRadar', 'Lunar', 'Trends', 'Advice', 'MissionTips', 'ElevationProfile', 'Achievements', 'Notes'
       ]);
       wr.setProfile('at-complete', [
         'Debrief', 'Insights', 'Score', 'Journal', 'Forecast', 'GearPack',
@@ -5333,6 +5482,7 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
   try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
+  try { if (window.mountNotesFull) window.mountNotesFull(document.getElementById('at-insp-notes')); } catch (_) {}
 
   // ── Populate the Gear Pack right panel when GearPack is in the active
   // profile (user request: the weight/category cards are wrapped in ONE
@@ -5742,6 +5892,15 @@ function atHydrateJournalNudge(canvas) {
       atSetBind(canvas, 'at-wrap-audit-sub', dead.items.length ? 'Packed items marked unused — only packed items can be dead weight.' : 'Only packed items can be marked as dead weight.');
       var itemHost = audit.querySelector('[data-bind="at-wrap-audit-items"]');
       if (itemHost) itemHost.innerHTML = dead.items.map(function (name) { return '<span class="at-wrap-audit-item">' + escapeHtml(name) + '</span>'; }).join('');
+      // User request: orange tint until the user has actually reviewed the
+      // dead weight (tapped Review in Gear Pack); flips green once reviewed.
+      var reviewed = false;
+      try { reviewed = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_reviewed') === '1'; } catch (_) {}
+      var needsTint = dead.items.length > 0 && !reviewed;
+      if (audit.classList) {
+        audit.classList.toggle('at-wrap-audit--unreviewed', needsTint);
+        audit.classList.toggle('at-wrap-audit--reviewed', !needsTint);
+      }
     } else {
       audit.setAttribute('hidden', '');
     }

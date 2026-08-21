@@ -586,9 +586,11 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      widget: [
-        { slot: 'slot-pitch', span: 2, tint: 'cyan', label: 'Pitch Guide', focus: [] },
-      ],
+      // User request: Pitch Guide is an Active-Trip widget ONLY — no
+      // dashboard slot, so no dashboard widget surface here (the AT mounts
+      // it in slot-pitch-at / the pitch inspector panel via its own
+      // profiles, not the dashboard catalogue).
+      widget: [],
       active: [
         { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
       ],

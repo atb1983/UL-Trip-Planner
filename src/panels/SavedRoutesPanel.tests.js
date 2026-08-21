@@ -275,8 +275,8 @@ async function runTests() {
       'overflow menu styles present');
     t.assert(/\.sr-intensity\.easy/.test(cssSrc2) && /\.sr-intensity\.strenuous/.test(cssSrc2),
       'intensity pill color grading present (easy/strenuous)');
-    t.assert(/srRecentPulse/.test(cssSrc2),
-      'recency pulse keyframes present');
+    t.assert(!/srRecentPulse/.test(cssSrc2) && !/\.sr-course-item\.recent::after/.test(cssSrc2),
+      'recency pulse dot removed (TODO: no blue dot on course items)');
     t.assert(!/\.sr-course-use/.test(cssSrc2),
       'Use → reveal-button styles removed');
     t.assert(!/\.sr-btn\b/.test(cssSrc2) && !/sr-new-btn/.test(cssSrc2),
