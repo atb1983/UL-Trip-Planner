@@ -1,9 +1,9 @@
 # Trip Dialed Stack & Structure Audit
 
-**Date:** 2026-08-21  
+**Date:** 2026-08-21 — **rev 2** (re-audited at HEAD `6e248963` after PR-S1/S2/S5 landed; rev 1 evidence was taken at HEAD `34d2a7a2`)  
 **Status:** Current-state assessment  
 **Scope:** Dependency health, stack/toolchain choices, repository structure, build pipeline, test infrastructure, and documentation accuracy  
-**Verdict:** The architecture is **sound and unusually disciplined** for this class of application. Layering, security seams, and gate tooling are real and coherent. Debt is concentrated in one rogue dependency (source of nearly all reported vulnerabilities), a missing configuration template, MongoDB driver duplication, and the two mega-view files already covered by the decomposition plan.
+**Verdict:** The architecture is **sound and unusually disciplined** for this class of application. Layering, security seams, and gate tooling are real and coherent. Of the five remediation PRs issued by rev 1, **three have landed** (PR-S1, PR-S2, PR-S5) and `npm audit --omit=dev` now reports **0 vulnerabilities** (was 31, incl. 6 criticals; the full audit including dev deps is also 0). Remaining debt: **PR-S3** (Mongoose 8 / single driver major) is staged uncommitted in the working tree with every server-side suite green; **PR-S4** (test runner) is open — its stop-on-first-failure behavior currently orphans **38 of 133 suites** behind a pre-existing `ActiveTripView.tests.js` baseline failure (81 assertions, reproducible at HEAD, unrelated to dependencies); the two mega-view files remain covered by the decomposition plan.
 
 Companion documents: `docs/architecture-security-legacy-audit-2026-08.md` (architecture/security/legacy migration), `docs/god-file-decomposition-plan.md` (extraction sequencing), `docs/threat-model.md`.
 
@@ -11,18 +11,20 @@ Companion documents: `docs/architecture-security-legacy-audit-2026-08.md` (archi
 
 ## 1. Evidence base
 
-Findings below were produced by direct inspection on branch `polishing` (HEAD `34d2a7a2`):
+Rev 2 re-ran the full evidence base on branch `polishing` at HEAD `6e248963`, with one uncommitted working-tree change (the PR-S3 dependency bump in `package.json`/`package-lock.json`):
 
-| Command / check | Result |
-|---|---|
-| `node --version` | v26.5.1 (engines: `>=22.12.0`) |
-| `npm ls mongodb mongoose express zod` | express@4.22.2, mongodb@7.5.0, mongoose@7.8.10, zod@4.4.3 |
-| `npm ls mongodb` (full tree) | mongoose@7.8.10 → **mongodb@5.9.2** nested under top-level **mongodb@7.5.0** |
-| `npm ls docker` | docker@1.0.0 installed at top level |
-| grep for `require('docker')` / `from 'docker'` across `server/`, `src/`, `js/`, `scripts/` | **zero imports** |
-| `npm audit --omit=dev` | **31 vulnerabilities (1 low, 10 moderate, 14 high, 6 critical)** |
-| `wc -l` over largest sources | see §4.4 |
-| `.env.example` presence | **missing** (README references it; `.gitignore` whitelists it) |
+| Command / check | Rev 1 (`34d2a7a2`) | Rev 2 (`6e248963` + WIP) |
+|---|---|---|
+| `node --version` | v26.5.1 (engines: `>=22.12.0`) | unchanged |
+| `npm ls mongodb mongoose express zod` | express@4.22.2, mongodb@7.5.0, mongoose@7.8.10, zod@4.4.3 | express@4.22.2, mongodb@6.20.0, mongoose@8.24.3, zod@4.4.3 |
+| `npm ls mongodb` (full tree) | **two driver majors** — 7.5.0 top-level, 5.9.2 nested under Mongoose 7 | **one driver major** — mongodb@6.20.0 deduped across top-level, connect-mongo, and mongoose@8.24.3 |
+| `npm ls docker` | docker@1.0.0 installed; zero source imports | **removed** (PR-S1) |
+| `npm audit --omit=dev` | **31 vulnerabilities (1 low, 10 moderate, 14 high, 6 critical)** | **0 vulnerabilities** (`npm audit` incl. dev deps also 0) |
+| `.env.example` | **missing** (README referenced it; `.gitignore` whitelisted it) | present; drift gate in `server/env-contract.tests.js` covers **16 variables** (PR-S2) |
+| CI dependency gate | non-blocking (`\|\| true`) | **blocking**; report uploaded as CI artifact (PR-S1) |
+| README structure section | stale paths (`server/index.js`, `MIGRATION.md`, …) | points at AGENTS.md §1.1; no dead references (PR-S5) |
+| `npm test` | single `&&` chain | 133-suite `&&` chain (unchanged); rev-2 run stopped at suite 95/133 |
+| `wc -l` over largest sources | see §4.4 | re-measured; unchanged (§4.4) |
 
 ---
 
@@ -32,15 +34,15 @@ Findings below were produced by direct inspection on branch `polishing` (HEAD `3
 |---|---|---|
 | Runtime | Node ≥22.12 (running v26.5.1) | ✅ Modern; engines pinned |
 | HTTP server | Express 4.22 | ✅ Stable major; no need to rush Express 5 |
-| ODM / DB | Mongoose 7.8 + native `mongodb` driver 7.5 + MongoDB 7 (Docker dev container) | ⚠️ Driver duplication (§4.3) |
+| ODM / DB | Mongoose 8.24 + native `mongodb` driver 6.20 (single major, WIP PR-S3) + MongoDB 7 (Docker dev container) | ✅ Aligned in working tree; rev 1 carried two driver majors ⚠️ |
 | Validation | Zod 4.4 (RPC schemas) | ✅ Current major |
 | Auth | Passport 0.6 (local + Google OAuth20), `express-session` + `connect-mongo` MongoStore | ✅ Correct pattern; passport 0.7+ available as maintenance bump |
 | Frontend | Vanilla ESM modules, no framework | ✅ Deliberate; consistent with include-pipeline constraints |
 | Bundler | Vite 6, build-only (no dev server); custom plugins replicate legacy GAS include pipeline | ✅ Transitional by design; Phase 2 dev-server path documented in `vite.config.mjs` |
 | Styling | Source-of-truth tokens (`src/styles/styles/_tokens.css`) → generated theme CSS | ✅ Generated-output policy enforced by gates |
 | Desktop | Electron 43 wrapper, own `package.json`, own CI job | ✅ Cleanly isolated from web dependency tree and web gates |
-| Mobile | Capacitor app under `mobile/` | ⚠️ Exists but undocumented in AGENTS.md §1.1 (§4.7) |
-| Testing | ~150 plain-Node test scripts chained in `npm test`; subset uses `node:test`; ~30 audit/gate scripts wired into `check:all` / `check:gates` | ✅ Rigorous; ⚠️ runner does not scale (§4.5) |
+| Mobile | Capacitor app under `mobile/` | ✅ Documented in AGENTS.md §1.1 since PR-S5. Rev 1: undocumented ⚠️ |
+| Testing | 133 plain-Node test suites chained in `npm test`; subset uses `node:test`; ~30 audit/gate scripts wired into `check:all` / `check:gates` | ✅ Rigorous; ⚠️ runner does not scale (§4.5) |
 
 ---
 
@@ -68,6 +70,8 @@ Severity reflects exploitability × exposure for this deployment model (self-hos
 
 ### 4.1 P0 — Rogue `docker@1.0.0` runtime dependency
 
+> **Status (rev 2): RESOLVED** — PR-S1 landed (`6c73d09b`): dependency removed, bcrypt bumped to 6, CI dependency gate flipped to blocking with the report uploaded as an artifact. `npm audit --omit=dev`: 31 → **0**.
+
 - Listed in `package.json` `dependencies` but **imported nowhere** in the codebase. Docker is used exclusively via CLI in npm scripts (`dev:mongo:stop`, `dev:up`).
 - The package is an abandoned Docker Remote API client that drags in the ancient `request` ecosystem. It is the source of most of the 31 audit findings, including both criticals visible in the tree:
   - `ejs ≤3.1.9` — template injection (critical);
@@ -79,12 +83,16 @@ Severity reflects exploitability × exposure for this deployment model (self-hos
 
 ### 4.2 P0 — `.env.example` missing
 
+> **Status (rev 2): RESOLVED** — PR-S2 landed (`6f11f093`): `.env.example` authored from the env contract; drift gate in `server/env-contract.tests.js` covers 16 variables and asserts `SESSION_SECRET` is never shipped commented-out and `MONGO_URI` has a working local default; `audit:secrets` passes with the template present.
+
 - README quick start instructs `cp .env.example .env`; `.gitignore` explicitly whitelists it (`!.env.example`, `!**/.env.example`) — but the file was never committed.
 - Consequence: fresh clones cannot complete documented setup; required-variable names live only in code (`server/env-contract.js`, `server/bootstrap/config.mjs`).
 
 **Remediation:** author `.env.example` from the env-contract definition — variable names plus safe placeholders only, no real values. Add a CI check (or extend `audit:secrets`) that fails when a variable consumed by `env-contract.js` is absent from `.env.example`.
 
 ### 4.3 P1 — Duplicate MongoDB drivers shipped
+
+> **Status (rev 2): RESOLVED IN WORKING TREE — uncommitted, do not lose it.** The tree already contains the PR-S3 change: `mongodb ~6.20.0` + `mongoose ^8.24.3`. Verified in rev 2: a single driver major (`npm ls mongodb` → 6.20.0 deduped across top-level, connect-mongo, and mongoose); both direct-driver call sites (`ObjectId` in `server/account-deletion.js`, `ServerApiVersion` in `server/db-lifecycle.js`) are API-compatible with driver 6; and **every server-side suite passed** in the rev-2 `npm test` run — including `bootstrap/database.tests.js`, `auth.integration.tests.js`, `mongo-indexes.tests.js`, and `account-deletion.tests.js`. Outstanding before commit: a fully green `npm test` (blocked only by the unrelated §4.5 baseline failure) and a pass against a live Mongo 7 container (no container was up during rev 2; the DB-backed suites passed via their injected/offline seams).
 
 ```
 mongodb@7.5.0          ← direct dependency (connect-mongo peer; ObjectId in account-deletion.js,
@@ -105,6 +113,8 @@ Two major versions of the driver ship in one `node_modules`. Nothing is broken t
 
 ### 4.4 P1 — God files (known; restated with current measurements)
 
+> **Status (rev 2): OPEN — unchanged.** Re-measured same day: `TripDesignerView.mjs` 9,691 and `ActiveTripView.mjs` 8,656 lines, identical to rev 1. Tracked under `docs/god-file-decomposition-plan.md`; not duplicated here.
+
 | File | Lines |
 |---|---|
 | `src/views/TripDesignerView.mjs` | 9,691 |
@@ -122,7 +132,9 @@ ESLint LOC ceilings are `warn`-severity, so these pass gates. The two view pairs
 
 ### 4.5 P1 — Test runner does not scale
 
-`npm test` is a single ~150-command `&&` chain. Properties:
+> **Status (rev 2): OPEN — priority raised by live evidence.** The rev-2 `npm test` run stopped at suite **95 of 133** (`src/views/ActiveTripView.tests.js`, 81 failing assertions — a pre-existing baseline failure on `polishing`, reproducible at HEAD since that file is unmodified in the working tree). Stop-on-first-failure meant the remaining **38 suites never ran**, so any regression behind suite 95 is currently invisible to a plain `npm test`. This is the strongest yet argument for PR-S4 slice 1.
+
+`npm test` is a single ~133-suite `&&` chain. Properties:
 
 - adding a test file requires editing the chain (easy to forget; partially mitigated by `audit:test-coverage`);
 - serial execution; no parallelism, no per-file isolation, no built-in filtering;
@@ -133,17 +145,23 @@ ESLint LOC ceilings are `warn`-severity, so these pass gates. The two view pairs
 
 ### 4.6 P2 — README "Project Structure" section is stale
 
+> **Status (rev 2): RESOLVED** — PR-S5 landed (`6e248963`): the section now defers to AGENTS.md §1.1 as the normative map; no dead path references remain in the README.
+
 It describes `server/index.js`, `server/build-html.js`, root-level `*.html` sources, `MIGRATION.md`/`QUICKSTART.md`/`SETUP.md` — none of which match the current tree (`server/server.js`, `server/build-legacy-pipeline.js`, `src/views/*.html`, docs under `docs/`). Setup instructions elsewhere in the same README are correct.
 
 **Remediation:** rewrite the section against the actual layout (or replace it with a pointer to AGENTS.md §1.1, which is accurate and normative).
 
 ### 4.7 P2 — `mobile/` undocumented
 
+> **Status (rev 2): RESOLVED** — PR-S5 landed: AGENTS.md §1.1 now carries a `mobile/` row mirroring the `desktop/` entry (own dependency tree, excluded from web gates/root lint, plan reference `docs/mobile-app-plan.md`, own CI workflows `mobile.yml` / `android-release.yml`).
+
 A Capacitor app (`mobile/` with `android/`, `ios/`, `capacitor.config.json`) exists. ESLint ignores it and it is outside web gates, but AGENTS.md §1.1's area table does not mention it (unlike `desktop/`, which is fully specified). There is a `docs/mobile-app-plan.md`, so the omission appears to be doc drift rather than a hidden workstream.
 
 **Remediation:** add a `mobile/` row to the AGENTS.md area table (own dependency tree, excluded from web gates, plan reference), mirroring the `desktop/` entry.
 
 ### 4.8 P2 — Mixed CJS/ESM in `server/` (accepted transitional state)
+
+> **Status (rev 2): OPEN (accepted)** — no change; keep the `createRequire` bridge pattern out of new feature code.
 
 Bootstrap/auth modules are ESM importing CommonJS helpers via `createRequire` bridges. This works, is applied consistently, and matches the documented migration direction (new code ESM-first). No action needed beyond keeping the bridge pattern out of new feature code.
 
@@ -152,7 +170,7 @@ Bootstrap/auth modules are ESM importing CommonJS helpers via `createRequire` br
 ## 5. Non-findings (checked, no issue)
 
 - **Node version skew:** engines `>=22.12.0`, local runtime v26.5.1 — within range.
-- **Express 4 vs 5:** no pressure to upgrade; no known blocking advisories in the pinned line once §4.1 lands.
+- **Express 4 vs 5:** no pressure to upgrade; with §4.1 landed, `npm audit` is clean on the pinned line (rev 2: 0 findings including dev dependencies).
 - **Zod 4 / Vite 6 / Electron 43:** current majors; no action.
 - **Session security:** cookie options come from `security-baseline.getSessionCookieOptions(env)`; production requires explicit `SESSION_SECRET` (fail-closed contract tested).
 - **Static serving surface:** `/assets`, `/js`, `/fragments`, `/styles`, `/fixtures/:filename` are bounded mounts; fixtures are treated as publicly readable by policy (documented in `vite.config.mjs` and mirrored in dev `fs.allow`).
@@ -162,17 +180,17 @@ Bootstrap/auth modules are ESM importing CommonJS helpers via `createRequire` br
 
 ## 6. Recommended sequence
 
-| # | Action | PR | Effort | Impact |
-|---|---|---|---|---|
-| 1 | Remove `docker` dependency; reinstall; make dependency audit blocking | **PR-S1** | Minutes | Clears the bulk of 31 vulnerabilities incl. both criticals |
-| 2 | Author `.env.example` from env-contract variables (+ gate to keep it in sync) | **PR-S2** | < 1 hr | Restores documented onboarding |
-| 3 | Fix README structure section (point at AGENTS.md §1.1) | **PR-S5** | Minutes | Documentation accuracy |
-| 4 | Document `mobile/` in AGENTS.md §1.1 | **PR-S5** | Minutes | Documentation completeness |
-| 5 | Decide Mongoose 8 upgrade window (driver alignment) | **PR-S3** | Planned PR | Removes dual-driver debt |
-| 6 | Begin `node --test` migration for new suites; retire the `&&` chain opportunistically | **PR-S4** | Incremental | Test infra scalability |
-| 7 | Continue god-file decomposition, `TripDesignerView` first | existing plan | Ongoing program | Reduces highest-risk change surface |
+| # | Action | PR | Effort | Impact | Status (rev 2) |
+|---|---|---|---|---|---|
+| 1 | Remove `docker` dependency; reinstall; make dependency audit blocking | **PR-S1** | Minutes | Clears the bulk of 31 vulnerabilities incl. both criticals | ✅ Landed `6c73d09b` — audit now 0 |
+| 2 | Author `.env.example` from env-contract variables (+ gate to keep it in sync) | **PR-S2** | < 1 hr | Restores documented onboarding | ✅ Landed `6f11f093` — 16-variable drift gate |
+| 3 | Fix README structure section (point at AGENTS.md §1.1) | **PR-S5** | Minutes | Documentation accuracy | ✅ Landed `6e248963` |
+| 4 | Document `mobile/` in AGENTS.md §1.1 | **PR-S5** | Minutes | Documentation completeness | ✅ Landed `6e248963` |
+| 5 | Decide Mongoose 8 upgrade window (driver alignment) | **PR-S3** | Planned PR | Removes dual-driver debt | 🔨 Staged uncommitted in working tree; server suites green; needs commit + live-DB pass |
+| 6 | Begin `node --test` migration for new suites; retire the `&&` chain opportunistically | **PR-S4** | Incremental | Test infra scalability | ⬜ Open — 38/133 suites currently orphaned by stop-on-first-failure |
+| 7 | Continue god-file decomposition, `TripDesignerView` first | existing plan | Ongoing program | Reduces highest-risk change surface | ⬜ Open — sizes unchanged |
 
-Items 1–2 are safe, mechanical, and independent of the in-flight `polishing` branch work; they can land without touching the modified files. Item 7 continues under `docs/god-file-decomposition-plan.md` and the PR-A series — it is intentionally **not** duplicated here.
+Rev-1 items 1–4 have landed. The remaining sequence is: commit PR-S3 (already staged; verify against a live Mongo container first), then start PR-S4 slice 1 so baseline failures can no longer mask downstream suites. Item 7 continues under `docs/god-file-decomposition-plan.md` and the PR-A series — it is intentionally **not** duplicated here.
 
 ---
 
@@ -181,6 +199,8 @@ Items 1–2 are safe, mechanical, and independent of the in-flight `polishing` b
 New **PR-S** series (stack/structure), disjoint from the PR-A architecture/security series in `docs/architecture-security-legacy-audit-2026-08.md`.
 
 ### PR-S1 — Remove rogue `docker` dependency; make the dependency audit blocking — P0
+
+> **Status (rev 2): LANDED** (`6c73d09b`). Exit criteria met: `npm audit --omit=dev` reports 0 high/critical findings (0 total); the CI step is blocking with the report uploaded as an artifact; lint and server suites pass.
 
 **Priority:** P0 security/hygiene  
 **Risk:** Low (dead-code removal; zero imports exist)  
@@ -201,6 +221,8 @@ Tasks:
 
 ### PR-S2 — Restore `.env.example` from the environment contract, with a drift gate — P0
 
+> **Status (rev 2): LANDED** (`6f11f093`). Drift gate live in `server/env-contract.tests.js`: 16 contract variables must appear in `.env.example`, `SESSION_SECRET` must never ship commented out, `MONGO_URI` must have a working local default; `audit:secrets` passes with the template present.
+
 **Priority:** P0 onboarding/configuration  
 **Risk:** Low (template file only; must contain no real values)  
 **Scope:** `.env.example` (new), `server/env-contract.js`, `server/bootstrap/config.mjs`, `scripts/validate-config.mjs` or `server/env-contract.tests.js`, README quick start
@@ -218,6 +240,8 @@ Tasks:
 **Exit criteria:** documented setup works on a fresh clone; the drift gate fails when a contract variable lacks a template entry; no secret-scanner regressions.
 
 ### PR-S3 — MongoDB driver alignment via Mongoose 8 upgrade — P1
+
+> **Status (rev 2): IN PROGRESS — staged uncommitted in the working tree** (`package.json`/`package-lock.json`: `mongodb ~6.20.0`, `mongoose ^8.24.3`). Rev-2 evidence: single driver major across the tree; both direct-driver call sites compatible with driver 6; all server-side suites pass. Remaining before commit: a fully green `npm test` (blocked only by the unrelated §4.5 baseline failure) and a run of the DB-backed suites against a live Mongo 7 container.
 
 **Priority:** P1 dependency health  
 **Risk:** Medium (ODM major upgrade; touches persistence layer)  
@@ -237,6 +261,8 @@ Tasks:
 
 ### PR-S4 — Test runner migration to `node --test` — P1 (incremental)
 
+> **Status (rev 2): OPEN — priority raised by live evidence.** The rev-2 run demonstrated the failure mode concretely: 81 pre-existing assertion failures in `ActiveTripView.tests.js` (suite 95 of 133) silently prevented the remaining 38 suites from running at all. Slice 1 (discovery-based runner) would surface the full failure set in one pass instead of stopping at the first failing file.
+
 **Priority:** P1 test infrastructure  
 **Risk:** Medium (broad but mechanical surface; execute in slices)  
 **Scope:** root `package.json` `test` script, ~150 test files, `scripts/audit-test-coverage.mjs` conventions
@@ -254,6 +280,8 @@ Tasks:
 **Exit criteria:** adding a test file requires no `package.json` edit; failure output lists all failing files, not just the first; total suite wall time is not worse than today; `check:all` stays green.
 
 ### PR-S5 — Documentation accuracy pass: README structure + AGENTS.md `mobile/` row — P2
+
+> **Status (rev 2): LANDED** (`6e248963`). README structure section now defers to AGENTS.md §1.1; the `mobile/` row is present; no dead path references remain in the README.
 
 **Priority:** P2 documentation  
 **Risk:** Trivial  
