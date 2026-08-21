@@ -451,6 +451,10 @@ var HERO_TEMPLATE = `
 // Order in the DOM = display priority order.
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-zone" id="dashboard-widget-zone">
+  <div class="dw-global-tools" id="dw-global-tools">
+    <button type="button" class="dw-tool-btn" data-dw-action="expand-all" aria-label="Expand all widgets" title="Expand all">⊞</button>
+    <button type="button" class="dw-tool-btn" data-dw-action="collapse-all" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+  </div>
   <!-- 🎯 Focus section -->
   <div class="dw-section" id="dw-focus-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-focus-head">
@@ -1074,6 +1078,32 @@ function globalArrangeDashboardWidgets() {
         ? (n + ' widget' + (n !== 1 ? 's' : '') + ' hidden — click to expand')
         : 'Click to collapse this section';
       _dwCollapsed.secondary = wrap.classList.contains('collapsed');
+      _saveDwCollapse();
+    });
+  }
+
+  // ── Global expand/collapse all widgets ──
+  var globalTools = document.getElementById('dw-global-tools');
+  if (globalTools) {
+    globalTools.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-dw-action]') : null;
+      if (!btn) return;
+      var action = btn.getAttribute('data-dw-action');
+      var focusWrap = document.getElementById('dw-focus-wrap');
+      var secWrap = document.getElementById('dw-secondary-wrap');
+      var focusHead = document.getElementById('dw-focus-head');
+      var secHead = document.getElementById('dw-secondary-head');
+      if (action === 'expand-all') {
+        if (focusWrap) { focusWrap.classList.remove('collapsed'); focusWrap.setAttribute('aria-expanded', 'true'); }
+        if (secWrap) { secWrap.classList.remove('collapsed'); secWrap.setAttribute('aria-expanded', 'true'); }
+        _dwCollapsed.focus = false;
+        _dwCollapsed.secondary = false;
+      } else if (action === 'collapse-all') {
+        if (focusWrap) { focusWrap.classList.add('collapsed'); focusWrap.setAttribute('aria-expanded', 'false'); }
+        if (secWrap) { secWrap.classList.add('collapsed'); secWrap.setAttribute('aria-expanded', 'false'); }
+        _dwCollapsed.focus = true;
+        _dwCollapsed.secondary = true;
+      }
       _saveDwCollapse();
     });
   }
