@@ -43,7 +43,7 @@ var WCI_CSS = ''
   + '.wci-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '.wci-meta{font-size:9.5px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px;font-family:var(--font-mono,monospace);}'
   + '.wci-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}'
-  + '.wci-check-btn{font-size:10.5px;font-weight:800;font-family:var(--font-mono,monospace);background:var(--accent,#06b6d4);color:#000;border:none;border-radius:var(--radius-sm,5px);padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(6,182,212,0.3);transition:all 0.15s ease;}'
+  + '.wci-check-btn{font-size:11px;font-weight:800;font-family:Inter,sans-serif;background:var(--accent,#06b6d4);color:#0f172a;border:none;border-radius:var(--radius-sm,6px);padding:5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(6,182,212,0.25);transition:background .15s,transform .15s;}'
   + '.wci-check-btn:hover{background:#22d3ee;transform:translateY(-1px);}'
   + '.wci-check-btn:active{transform:translateY(0);}'
   + '.wci-time-tag{font-size:10px;font-family:var(--font-mono,monospace);font-weight:800;color:var(--success,#10b981);background:rgba(16,185,129,0.12);padding:2px 6px;border-radius:4px;}';

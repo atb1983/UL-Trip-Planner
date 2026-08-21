@@ -191,15 +191,6 @@
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' }
-    },
-    {
-      keyName: 'opentripmap', icon: '🧭', displayName: 'OpenTripMap', signUpUrl: 'https://dev.opentripmap.org/', usedBy: 'Nearby Discovery', category: 'Maps & Location',
-      pluginIds: ['discovery'],
-      // OpenTripMap keys are 32+ char alphanumeric strings issued from the
-      // dev portal. The charset is permissive: an invalid key still
-      // triggers a 401 from the provider, surfaced as 'Invalid API key' —
-      // over-strict validation would silently lock out valid pasted keys.
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters (free tier, self-serve key at dev.opentripmap.org)' }
     }
   ];
 

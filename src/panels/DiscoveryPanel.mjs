@@ -344,10 +344,10 @@
     var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
     var seen = {};
     var merged = _readPlaces();
-    var existingKeys = {};
+    var existingMap = {};
     for (var ex = 0; ex < merged.length; ex++) {
       if (merged[ex].lat != null && merged[ex].lon != null) {
-        existingKeys[merged[ex].lat.toFixed(3) + ',' + merged[ex].lon.toFixed(3)] = true;
+        existingMap[merged[ex].lat.toFixed(3) + ',' + merged[ex].lon.toFixed(3)] = merged[ex];
       }
     }
     var added = 0;
@@ -356,15 +356,29 @@
       // Guard against malformed landmarks — approx-key math needs coords.
       if (lm.lat == null || lm.lon == null) continue;
       var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
-      // Skip duplicates: within this batch (seen) or already in the feed (existingKeys).
-      if (seen[approxKey] || existingKeys[approxKey]) continue;
+      if (seen[approxKey]) continue;
       seen[approxKey] = true;
       var cat = catMap[lm.category] || 'Other';
-      // Prefer the server-enriched photo + description (Overpass Wikipedia
-      // enrichment / OpenTripMap details); fall back to the category stock
-      // photo and the OSM tag line when no enrichment landed.
-      var imgSrc = (lm.image && lm.image.indexOf('http') === 0) ? lm.image : _catImage(cat, li);
       var descTxt = lm.desc || lm.details || '';
+      var hasEnrichedImg = lm.image && String(lm.image).indexOf('http') === 0;
+      var existing = existingMap[approxKey];
+
+      if (existing) {
+        // Enrich previously-saved landmark if fresh image / wiki description arrived
+        if (hasEnrichedImg && (!existing.image || existing.image.indexOf('images.unsplash.com') !== -1)) {
+          existing.image = lm.image;
+        }
+        if (descTxt && (!existing.desc || existing.desc === existing.details || existing.desc.length < descTxt.length)) {
+          existing.desc = descTxt;
+          existing.description = descTxt;
+        }
+        if (lm.wiki && !existing.wikipedia) {
+          existing.wikipedia = lm.wiki;
+        }
+        continue;
+      }
+
+      var imgSrc = hasEnrichedImg ? lm.image : _catImage(cat, li);
       merged.push({
         id: 'disc-' + (Date.now() + li),
         name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
@@ -1903,7 +1917,7 @@
               // request (also covers cancel during the 1200ms retry backoff).
               return Promise.reject(new Error('Discovery search cancelled'));
             }
-            return window.API.rpc('fetchNearbyLocations', home.lat, home.lon, false, radiusM, 'all')
+            return window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
               .catch(function (err) {
                 if (overlay && overlay._discCancelled) { throw err; }  // user cancelled — stop retrying, outer catch drops silently
                 if (attempt < 2 && err && err.name === 'TypeError' && err.message && err.message.indexOf('NetworkError') !== -1) {

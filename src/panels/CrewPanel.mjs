@@ -480,18 +480,12 @@
     // Iterate explorers first, then partners (matches full grid order)
     for (var ei = 0; ei < explorers.length && shown < maxShow; ei++) { _renderCSCard(explorers[ei], ei); shown++; }
     for (var pj = 0; pj < partners.length && shown < maxShow; pj++) { _renderCSCard(partners[pj], -1); shown++; }
-    // "More" card if we couldn't show everyone
+    // "More" card only if we couldn't show everyone
     var remaining = total - shown;
     if (remaining > 0) {
       html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + remaining + ' more crew members">' +
         '<div class="cv2-cs-more-icon">+' + remaining + '</div>' +
         '<div class="cv2-cs-info"><div class="cv2-cs-role-trunc">' + _t('panel.crew.more', 'More') + '</div></div>' +
-        '</div>';
-    } else {
-      // Always show a "View all" card at the end so users know there's more to explore
-      html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + _t('panel.crew.openFull', 'Open Crew Manager') + '">' +
-        '<div class="cv2-cs-more-icon">⛶</div>' +
-        '<div class="cv2-cs-info"><div class="cv2-cs-role-trunc">' + _t('panel.crew.all', 'All') + '</div></div>' +
         '</div>';
     }
     html += '</div>';
@@ -897,7 +891,7 @@
       // ═══ Sticky footer ══════════════════════════════════════════
       '<div class="cv2-detail-footer">' +
         '<button class="cv2-form-btn cv2-form-btn--primary" id="detail-edit-btn" type="button">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>' +
-        (!isSelf ? '<button class="cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
+        (!isSelf ? '<button class="cv2-form-btn cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
 
       '</div>';  // end root

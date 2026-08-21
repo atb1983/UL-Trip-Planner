@@ -263,6 +263,12 @@
   min-width: 0;
 }
 
+.hist-hero-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .hist-hero-icon {
   width: 46px;
   height: 46px;
@@ -648,6 +654,24 @@
 
 .hist-card:hover .hist-card-cover-emoji {
   transform: scale(1.14) translateY(-3px);
+}
+
+.hist-card-activity-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .hist-card-cover-year {
