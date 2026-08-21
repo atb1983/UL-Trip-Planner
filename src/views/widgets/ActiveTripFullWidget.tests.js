@@ -657,6 +657,71 @@ async function runTests() {
       'map plugin OFF: Route & Waypoints tab hidden');
   });
 
+  await tester.group('Daylight & Departure Window hero hidden when the weather plugin is disabled (item 25)', (t) => {
+    // User request: the solar sunrise/sunset hero is weather-data-owned
+    // surface — with plugin_weather off the whole block disappears (same
+    // gate as the hero weather block + the AT triggers list).
+    const sbOn = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountActiveTripFull(slotOn, {});
+    t.assert(slotOn._innerHTML.indexOf('atf-solar-hero') !== -1,
+      'weather plugin ON: Daylight & Departure Window hero rendered');
+
+    const sbOff = buildSandbox({ storage: { plugin_weather: 'false' } });
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    sbOff.sandbox.window.mountActiveTripFull(slotOff, {});
+    t.assert(slotOff._innerHTML.indexOf('atf-solar-hero') === -1,
+      'weather plugin OFF: Daylight & Departure Window hero hidden');
+  });
+
+  await tester.group('Hydration & Nutrition status chips hidden when the hydration plugin is disabled', (t) => {
+    // User request: the 💧 water / 🍎 kcal / 🧂 tabs chips are hydration-
+    // plugin-owned surface — with plugin_hydration off they disappear from
+    // the active status card (the widget never shows planner data for a
+    // surface its plugin doesn't provide).
+    function mountActive(sb) {
+      sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+      sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      sb.sandbox.window.HydrationScenarioCalculator = {
+        tripDraftScenario: function () { return { duration: 4, activity: 'hike' }; },
+        calculate: function () {
+          return { totalWater: 3.4, perPersonWaterRate: 0.42, totalCalories: 1850, electrolytes: 4, foodKg: 0.8 };
+        },
+      };
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', distance: 24, waypoints: [{ name: 'Trailhead', distance: 0, elevation: 2000 }] }];
+        },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+
+    const sbOn = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 1, distance: 24, routeId: 'r1' }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+    } });
+    const htmlOn = mountActive(sbOn);
+    t.assert(htmlOn.indexOf('💧 3.4L') !== -1 && htmlOn.indexOf('🍎 1,850 kcal') !== -1
+      && htmlOn.indexOf('🧂 4 tabs') !== -1,
+      'hydration plugin ON: water / kcal / tabs chips rendered');
+
+    const sbOff = buildSandbox({ storage: {
+      'plugin_hydration': 'false',
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 1, distance: 24, routeId: 'r1' }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+    } });
+    const htmlOff = mountActive(sbOff);
+    t.assert(htmlOff.indexOf('💧') === -1 && htmlOff.indexOf('🍎') === -1 && htmlOff.indexOf('🧂') === -1,
+      'hydration plugin OFF: water / kcal / tabs chips hidden');
+    t.assert(htmlOff.indexOf('atf-status-chips') !== -1,
+      'hydration plugin OFF: status chips row stays for the route chip');
+  });
+
   await tester.group('Daylight & Departure Window shows the Demo badge when the weather key is missing (item 24)', (t) => {
     // Item 24: with the weather plugin in demo mode (no API key) the solar
     // hero shows the canonical gold "Demo data" badge (deep-links to the

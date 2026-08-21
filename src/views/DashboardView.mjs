@@ -1758,14 +1758,25 @@ function globalUpdateCanvasTools() {
     toolsBar.dataset.dwFilterWired = 'true';
     toolsBar.addEventListener('click', function (ev) {
       var t = ev.target;
-      if (!t || !t.getAttribute) return;
-      var filter = t.getAttribute('data-filter');
+      // Resolve the pill even when the click lands on its label/count spans
+      // (the [data-i18n] label and .cat-count are siblings inside the
+      // button). Without closest(), a click on the label text silently did
+      // nothing and the All pill kept its highlight (user request).
+      var pill = null;
+      if (t && typeof t.closest === 'function') {
+        try { pill = t.closest('.pill[data-filter]'); } catch (_) {}
+      }
+      if (!pill && t && t.getAttribute && t.getAttribute('data-filter')) {
+        pill = t;
+      }
+      if (!pill) return;
+      var filter = pill.getAttribute('data-filter');
       if (!filter) return;
 
       // Toggle pill active states + aria-pressed.
       var allPills = toolsBar.querySelectorAll('.pill[data-filter]');
       for (var p = 0; p < allPills.length; p++) {
-        var active = allPills[p] === t;
+        var active = allPills[p] === pill;
         allPills[p].classList.toggle('on', active);
         allPills[p].setAttribute('aria-pressed', active ? 'true' : 'false');
       }

@@ -525,6 +525,15 @@ function mountActiveTripFull(slotEl, props) {
   // to open — the active-trip CTA becomes FINISH TRIP (summary), matching
   // the AT canvas deploy row (same atIsPluginEnabled('journal') gate).
   var journalOn = _pluginEnabled('journal');
+  // Solar daylight/departure window is weather-data-owned surface — hidden
+  // entirely when the weather plugin is disabled (same gate as the hero
+  // weather block / AT triggers list).
+  var weatherOn = _pluginEnabled('weather');
+  // Hydration & Nutrition summary chips (💧 water · 🍎 kcal · 🧂 tabs) are
+  // owned by the hydration plugin — hidden when it's disabled so the status
+  // card never shows planner data for a surface the plugin doesn't provide
+  // (user request).
+  var hydrationOn = _pluginEnabled('hydration');
   var cs = _getConfirm();
   var wData = _getWeather();
   var route = _getRoute();
@@ -633,16 +642,16 @@ function mountActiveTripFull(slotEl, props) {
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
     if (nextWp) statusSub += ' · ' + _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
     if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
-    if (hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
-    if (hydr && hydr.kcal) statusChips.push('🍎 ' + hydr.kcal.toLocaleString() + ' ' + _t('widget.activeTrip.status.kcal', 'kcal'));
-    if (hydr && hydr.electrolytes) statusChips.push('🧂 ' + hydr.electrolytes + ' ' + _t('widget.activeTrip.status.tabs', 'tabs'));
+    if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
+    if (hydrationOn && hydr && hydr.kcal) statusChips.push('🍎 ' + hydr.kcal.toLocaleString() + ' ' + _t('widget.activeTrip.status.kcal', 'kcal'));
+    if (hydrationOn && hydr && hydr.electrolytes) statusChips.push('🧂 ' + hydr.electrolytes + ' ' + _t('widget.activeTrip.status.tabs', 'tabs'));
     if (!statusChips.length && (destLabel || originLabel)) statusChips.push('🏁 ' + (destLabel || originLabel));
   } else if (state === 'complete') {
     statusBig = '🏁 ' + _t('widget.activeTrip.status.tripComplete', 'Trip complete');
     statusSub = destLabel || originLabel;
     if (distLabel) statusChips.push('📍 ' + distLabel + (routeWps.length ? ' · ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops') : ''));
     if (durLabel) statusChips.push('⏱ ' + durLabel);
-    if (hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
+    if (hydrationOn && hydr && hydr.water) statusChips.push('💧 ' + hydr.water.toFixed(1) + 'L');
   } else {
     var startTxt = startsInSecs != null ? _fmtCountdown(startsInSecs) : '';
     statusBig = '⏳ ' + (startTxt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart'));
@@ -828,8 +837,10 @@ function mountActiveTripFull(slotEl, props) {
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
           '</div>' : '') +
 
-           // Solar Horizon & Departure Window Hero (real sunrise/sunset)
-           '<div class="atf-solar-hero">' +
+           // Solar Horizon & Departure Window Hero (real sunrise/sunset).
+           // User request: hidden when the weather plugin is disabled — the
+           // sunrise/sunset departure window is weather-data-owned surface.
+           (weatherOn ? '<div class="atf-solar-hero">' +
              '<div class="atf-solar-head">' +
                '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
                '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
@@ -875,7 +886,7 @@ function mountActiveTripFull(slotEl, props) {
              '</div>' +
              '</div>' +
            '</div>' +
-          '</div>' +
+          '</div>' : '') +
 
           // Route Map Mini Preview Card (real route / neutral empty state).
           // Item 23: hidden entirely when the In-App Map plugin is disabled —

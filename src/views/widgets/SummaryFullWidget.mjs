@@ -36,6 +36,24 @@
     return null;
   }
 
+  // Canonical plugin gate (mirrors ActiveTripFullWidget._pluginEnabled and
+  // the AT arrange pass): the summary panel is mounted inside the briefing
+  // side panel, so its plugin-owned cards must follow the same gates — with
+  // gearManager off there is no gear to report on (user request), and the
+  // Trip Score derives from live weather (atComputeWeatherScore), so it is
+  // hidden alongside the weather surface.
+  function _pluginEnabled(id) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        return !!window.globalIsPluginEnabled(id);
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem('plugin_' + id) !== 'false';
+      }
+    } catch (_) {}
+    return true;
+  }
+
   function _getGearList() {
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
@@ -477,9 +495,16 @@
       ? draft.totalList : _getGearList();
     var sc = _getScore(draft);
 
-    var scoreHtml = _buildScoreRingHtml(sc);
+    // Plugin-owned cards are gated (user request): the Gear Performance
+    // card needs the gearManager plugin (no gear data without it) and the
+    // Trip Score ring derives from weather (atComputeWeatherScore), so it
+    // is hidden alongside the weather surface — same gates as the AT
+    // arrange pass. Trip Stats is a base surface and always renders.
+    var gearOn = _pluginEnabled('gearManager');
+    var weatherOn = _pluginEnabled('weather');
+    var scoreHtml = weatherOn ? _buildScoreRingHtml(sc) : '';
     var statsHtml = _buildStatsHtml(draft);
-    var gearHtml = _buildGearHtml(gearList);
+    var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
 
     slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
       scoreHtml + statsHtml + gearHtml +

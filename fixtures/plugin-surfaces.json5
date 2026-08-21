@@ -91,6 +91,15 @@
       ],
       widget: [
         { slot: 'slot-support',         span: 1, tint: 'amber',  label: 'Support',         focus: [] },
+        // My Notes is a base Active-Trip widget (catalogue gallery entry —
+        // mounted on the Active Trip via its slot-notes-at slot in
+        // ActiveTripView.mjs, owned by the always-on system core).
+        { slot: 'slot-notes-at',        span: 1, tint: 'cyan',   label: 'My Notes',        focus: [] },
+        // Trip Score is a base Active-Trip widget (catalogue gallery entry —
+        // mounted on the Active Trip via its slot-score-at slot in
+        // ActiveTripView.mjs, owned by the always-on system core; falls
+        // back to the intensity heuristic when the weather plugin is off).
+        { slot: 'slot-score-at',        span: 1, tint: 'green',  label: 'Trip Score',      focus: [] },
         // User request: Trip Preparation is an Active-Trip widget ONLY —
         // no dashboard slot (the AT mounts it in slot-trip-prep-at via its
         // own profiles; the TripPrepFull inspector panel handles the

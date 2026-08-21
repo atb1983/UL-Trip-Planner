@@ -145,9 +145,16 @@ function runSandbox(customGlobals = {}, storageOverride) {
   // exercises the legacy flat-key localStorage fallback path.
   const storage = storageOverride === false ? null : (storageOverride || { get: () => [], set: () => {}, has: () => false, remove: () => {} });
   const mockBaseWidget = {
+    // Mirrors the real BaseWidget.header: metaHtml/actionsHtml take precedence
+    // over the plain meta param, exactly like the production helper.
     header: (emoji, title, meta, opts) => {
       opts = opts || {};
-      return `<div class="w-h"><span class="w-emoji">${emoji}</span><span class="w-title" id="${opts.titleId || ''}">${title}</span>${meta || ''}</div>`;
+      let html = `<div class="w-h"><span class="w-emoji">${emoji}</span><span class="w-title" id="${opts.titleId || ''}">${title}</span>`;
+      if (opts.metaHtml) html += opts.metaHtml;
+      else if (meta != null && meta !== '') html += `<span class="w-meta">${meta}</span>`;
+      if (opts.actionsHtml) html += `<span class="widget-actions">${opts.actionsHtml}</span>`;
+      html += '</div>';
+      return html;
     },
     container: (body, extraClass, opts) => {
       opts = opts || {};
@@ -297,6 +304,46 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('nt-row'), 'renders note rows when the list is non-empty');
   });
 
+  await tester.group('5b. Emoji picker — popover toggle + selection feeds the note', (t) => {
+    const store = { 'td_notes': [] };
+    const storage = {
+      get: (k, fb) => (store[k] !== undefined ? store[k] : fb),
+      set: (k, v) => { store[k] = v; },
+      has: (k) => store[k] !== undefined && store[k].length > 0,
+      remove: (k) => { store[k] = []; }
+    };
+    const { sandbox } = runSandbox({}, storage);
+    const slot = createMockElement('div');
+    sandbox.mountNotesWidget(slot);
+
+    const btn = slot.querySelector('.nt-emoji-btn');
+    const pop = slot.querySelector('.nt-emoji-pop');
+    t.assert(slot.innerHTML.indexOf('aria-expanded="false"') !== -1, 'emoji button starts collapsed in markup');
+    t.assert(slot.innerHTML.indexOf('aria-haspopup="listbox"') !== -1, 'emoji button declares the listbox popup role');
+    t.assert(!!pop && slot.innerHTML.indexOf('role="listbox"') !== -1, 'popover carries the listbox role');
+
+    btn.trigger('click');
+    t.assert(btn.getAttribute('aria-expanded') === 'true', 'clicking the emoji button opens the popover');
+    t.assert(typeof slot._ntCloseEmojiPop === 'function', 'popover closer stored on the slot for cleanup');
+
+    // Pick a different emoji from the popover.
+    const opt = createMockElement('button', { 'data-nt-emoji': '✅' });
+    pop.trigger('click', { target: opt });
+    t.assert(btn.textContent === '✅', 'selecting an emoji updates the button label');
+    t.assert(btn.getAttribute('aria-expanded') === 'false', 'selecting an emoji closes the popover');
+
+    // The selected emoji feeds the next note.
+    const input = slot.querySelector('#nt-input');
+    input.value = 'Charged battery';
+    const addBtn = slot.querySelector('[data-nt-add]');
+    addBtn.trigger('click');
+    t.assert(store['td_notes'].length === 1 && store['td_notes'][0].emoji === '✅',
+      'the popover-selected emoji is applied to the added note');
+
+    sandbox.unmountNotesWidget(slot);
+    t.assert(slot._ntCloseEmojiPop === null, 'unmount clears the popover closer');
+  });
+
   await tester.group('6. Checkbox Toggle (strike-through state)', (t) => {
     const notes = [{ id: 'n1', emoji: '📌', text: 'Book campsite', done: false, createdAt: '2026-08-21T10:00:00Z' }];
     const store = { 'td_notes': notes };
@@ -418,6 +465,108 @@ const tester = new SimpleTester();
     t.assert(!!bodyEl && bodyEl.innerHTML.includes('Pack map'), 'renders the second note');
     t.assert(!!bodyEl && bodyEl.innerHTML.includes('nt-when'), 'renders a date row per note');
     t.assert(!!bodyEl && bodyEl.innerHTML.includes('data-nt-reset'), 'full panel exposes the reset action');
+  });
+
+  await tester.group('12. v2 reskin — header badge, meta rows, mini stat, collapse tool', (t) => {
+    const { sandbox } = runSandbox();
+    const notes = [
+      { id: 'n1', emoji: '📌', text: 'Call ranger', done: false, createdAt: '2026-08-21T10:00:00Z', priority: 'high' },
+      { id: 'n2', emoji: '✅', text: 'Pack map', done: true, createdAt: '2026-08-20T09:00:00Z', priority: 'low' },
+      { id: 'n3', emoji: '🔥', text: 'Bear canister', done: false, createdAt: '2026-08-19T14:30:00Z', priority: 'medium' }
+    ];
+    const slot = createMockElement('div');
+    sandbox.mountNotesWidget(slot, { notes: notes });
+
+    // Header badge — "N · M open" (mock BaseWidget renders the meta param).
+    t.assert(slot.innerHTML.includes('nt-head-count'), 'header badge element present');
+    // Two-line rows — text over a meta line with date + priority badge.
+    t.assert(slot.innerHTML.includes('nt-content'), 'row content wrapper (two-line layout) present');
+    t.assert(slot.innerHTML.includes('nt-meta'), 'row meta line present');
+    t.assert(slot.innerHTML.includes('nt-when'), 'row date present');
+    t.assert(slot.innerHTML.includes('nt-priority-badge'), 'row priority badge present');
+    // Delete button revealed on hover only (opacity handled by CSS).
+    t.assert(slot.innerHTML.includes('nt-del'), 'delete button present');
+    // Mini stat — "N / M open" with spaces.
+    t.assert(slot.innerHTML.includes('2 / 3'), 'mini preview stat reads open / total');
+    // User request: the header collapse section tool is removed.
+    t.assert(slot.innerHTML.indexOf('data-nt-sec-action="collapse"') === -1, 'collapse section tool removed');
+  });
+
+  await tester.group('12b. v2 reskin — header section tools removed (dashboard owns collapse)', (t) => {
+    const { sandbox } = runSandbox({
+      WidgetRegistry: {
+        register: () => {},
+        setWidgetState: () => {}
+      }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNotesWidget(slot);
+    // User request: the .widget-actions / .nt-sec-tools collapse button was
+    // removed from the widget header (the dashboard's section tools own
+    // expand/collapse now) — no leftover chrome may render.
+    t.assert(slot.innerHTML.indexOf('nt-sec-tools') === -1 && slot.innerHTML.indexOf('data-nt-sec-action') === -1,
+      'no header section-tools chrome renders (nt-sec-tools / collapse action absent)');
+    t.assert(slot.innerHTML.indexOf('nt-head-count') !== -1, 'the N · M open badge still renders in the header');
+  });
+
+  await tester.group('12c. v2 reskin — empty state icon + title + desc', (t) => {
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountNotesWidget(slot);
+    t.assert(slot.innerHTML.includes('nt-empty'), 'empty state present');
+    t.assert(slot.innerHTML.includes('nt-empty-ic'), 'empty state icon present');
+    t.assert(slot.innerHTML.includes('nt-empty-title'), 'empty state title present');
+    t.assert(slot.innerHTML.includes('nt-empty-desc'), 'empty state description present');
+  });
+
+  await tester.group('12d. NotesFullWidget — filter chips + search', (t) => {
+    const { sandbox } = runFullSandbox();
+    const slot = createMockElement('div');
+    const notes = [
+      { id: 'n1', emoji: '📌', text: 'Refill water', done: false, createdAt: '2026-08-21T10:00:00Z', priority: 'high' },
+      { id: 'n2', emoji: '✅', text: 'Pack map', done: true, createdAt: '2026-08-20T09:00:00Z', priority: 'low' },
+      { id: 'n3', emoji: '🔥', text: 'Bear canister', done: false, createdAt: '2026-08-19T14:30:00Z', priority: 'high' }
+    ];
+    sandbox.mountNotesFull(slot, { notes: notes });
+    const bodyEl = slot.querySelector('#at-insp-notes-body');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('data-nt-filter="all"'), 'All filter chip present');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('data-nt-filter="open"'), 'Open filter chip present');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('data-nt-filter="done"'), 'Done filter chip present');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('data-nt-filter="high"'), 'High filter chip present');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('at-insp-notes-search'), 'search input present');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('Refill water'), 'renders all notes initially');
+    t.assert(!!bodyEl && bodyEl.innerHTML.includes('Pack map'), 'renders the done note too');
+  });
+
+  await tester.group('12e. NotesFullWidget — filter chip click + search narrow the list', (t) => {
+    const { sandbox } = runFullSandbox();
+    const slot = createMockElement('div');
+    const notes = [
+      { id: 'n1', emoji: '📌', text: 'Refill water', done: false, createdAt: '2026-08-21T10:00:00Z', priority: 'high' },
+      { id: 'n2', emoji: '✅', text: 'Pack map', done: true, createdAt: '2026-08-20T09:00:00Z', priority: 'low' },
+      { id: 'n3', emoji: '🔥', text: 'Bear canister', done: false, createdAt: '2026-08-19T14:30:00Z', priority: 'high' }
+    ];
+    sandbox.mountNotesFull(slot, { notes: notes });
+
+    // Open filter → done note disappears.
+    const filterBar = slot.querySelector('#at-insp-notes-filter-bar');
+    const openChip = createMockElement('button', { 'data-nt-filter': 'open' });
+    filterBar.trigger('click', { target: openChip });
+    const listEl = slot.querySelector('#at-insp-notes-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('Refill water'), 'open filter keeps the open note');
+    t.assert(!!listEl && listEl.innerHTML.includes('Bear canister'), 'open filter keeps the other open note');
+    t.assert(!!listEl && !listEl.innerHTML.includes('Pack map'), 'open filter hides the done note');
+
+    // Search narrows further (search 'water' → only the water note).
+    const searchEl = slot.querySelector('#at-insp-notes-search');
+    searchEl.value = 'water';
+    searchEl.trigger('input');
+    t.assert(!!listEl && listEl.innerHTML.includes('Refill water'), 'search keeps the matching note');
+    t.assert(!!listEl && !listEl.innerHTML.includes('Bear canister'), 'search hides non-matching note');
+
+    // Footer count — "N open · M total · saved with account".
+    const countEl = slot.querySelector('.nt-count');
+    t.assert(!!countEl && countEl.textContent.includes('2 open · 3 total'), 'footer count reflects open/total');
   });
 
   const success = tester.report();

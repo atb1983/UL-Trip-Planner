@@ -83,6 +83,12 @@
     tier: 'pro'
   });
 
+  WR.registerMeta('Notes', {
+    label: 'My Notes', icon: '📝', accent: '#06b6d4',
+    category: 'planning', type: 'grid',
+    desc: 'Quick trip notes and reminders.'
+  });
+
   WR.registerMeta('LunarPhase', {
     label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6',
     category: 'activity', type: 'grid',
@@ -101,14 +107,13 @@
     label: 'Gear Pack', icon: '🎒', accent: '#06b6d4',
     category: 'gear', type: 'grid',
     desc: 'Weather-driven gear recommendations with REQUIRED/AUTO badges.',
-    // NO pluginId: the Gear Pack must mount in the AT focus grid on the
-    // gear step for every user. The gear step + right panel are always
-    // reachable (deployed rail), so gating the focus widget on the
-    // pro-tier gearManager plugin left the focus grid empty for basic
-    // users while the side panel showed the same content (user request:
-    // the gear pack belongs on the gear step). The gearManager plugin
-    // still gates its dedicated surfaces (Gear Closet / Optimizer / rail
-    // buttons) via the plugin catalogue.
+    // Gear Pack is gearManager-owned (user request 2026-08): with the
+    // pro-tier gearManager plugin disabled, the pack must NOT mount on the
+    // Active Trip — the registry's _pluginUnavailable gate clears its slot
+    // like every other plugin-owned widget, and the AT arrange + step
+    // layout keep the empty slot hidden so a mid-session plugin toggle can
+    // never flash the card.
+    pluginId: 'gearManager'
   });
 
   WR.registerMeta('GearWeight', {
@@ -249,7 +254,10 @@
     label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Tactical warnings, advisories, and safety highlights for your trip.',
-    pluginId: 'insights'
+    // Base widget (user request): the widget + active surfaces moved to the
+    // always-on system plugin (fixtures/plugin-surfaces.json5); the
+    // toggleable 'insights' plugin keeps only its rail tab + notifications.
+    pluginId: 'system'
   });
 
   WR.registerMeta('Score', {

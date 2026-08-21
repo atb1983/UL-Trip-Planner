@@ -48,7 +48,7 @@
       // Review CTA (user request): when serious (high-severity) hazards
       // exist, the card carries the same review button the hero footer's
       // confirm-weather CTA does — it opens the shared hazard-review
-      // dialog (warnings list + "Acknowledge & Confirm Forecast"), so the
+      // dialog (warnings list + "Acknowledge & Continue"), so the
       // review flow is reachable right where the warnings are listed.
       '<div class="ov-review-row" id="ov-review-row" hidden>' +
         '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="ov-review-hazards-btn">' +

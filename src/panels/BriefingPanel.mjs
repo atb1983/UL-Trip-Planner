@@ -317,10 +317,6 @@ function _brSeverityColor(s) {
 
 function _brBuildOverview(draft, opts) {
   if (!draft) draft = _brReadDraft();
-  // Read-only surface (locked-step modal): opts.noConfirm omits the
-  // Confirm Weather Briefing CTA entirely — the trip has already moved
-  // past this step, so re-confirming would be meaningless.
-  var noConfirm = !!(opts && opts.noConfirm);
 
   var originName = _brFormatLocation(draft ? draft.origin : null, 'Origin');
   var destName = _brFormatLocation(draft ? draft.destination : null, 'Destination');
@@ -393,25 +389,6 @@ function _brBuildOverview(draft, opts) {
 
   var routeFrom = originName;
   var routeTo = destName;
-
-  var isConfirmed = false;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      var rawCs = window.localStorage.getItem('td_active_trip_confirm_state');
-      if (rawCs) {
-        var parsedCs = JSON.parse(rawCs);
-        if (parsedCs && parsedCs.weatherConfirmed) isConfirmed = true;
-      }
-    }
-  } catch (_) {}
-
-  var confirmBtnHtml = '';
-  if (!isConfirmed && !noConfirm) {
-    confirmBtnHtml = ''
-      + '<button type="button" data-br-action="confirm-weather" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,\'Sora\',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;">'
-      +   '<span>✅</span> <span>Confirm Weather Briefing</span>'
-      + '</button>';
-  }
 
   var mapOn = _isPluginEnabled('map');
   var weatherOn = _isPluginEnabled('weather');
@@ -490,8 +467,10 @@ function _brBuildOverview(draft, opts) {
   return ''
     + '<div id="briefing-overview">'
 
-    // 1) Route Map — hidden when no destination is set
-    + (draft && draft.destination ? ''
+    // 1) Route Map — the card IS a map surface: hidden when the map plugin
+    // is disabled (a Route Map without the map plugin is a dead card — same
+    // rule as the gear-derived cards) or when no destination is set.
+    + (mapOn && draft && draft.destination ? ''
     + '<div class="br-card br-card--route">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🌍</span> Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
@@ -538,8 +517,6 @@ function _brBuildOverview(draft, opts) {
         + '</div>'
       : '')
 
-    + confirmBtnHtml
-
     + '</div>';
 }
 
@@ -551,27 +528,6 @@ function _brMount(slotEl) {
   // Styles live in src/panels/BriefingPanel.css (included globally via
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
-
-  var btn = slotEl.querySelector('[data-br-action="confirm-weather"]');
-  if (btn) {
-    btn.addEventListener('click', function () {
-      // Parity with AT deploy-row CTA (#at-confirm-weather-cta): serious
-      // hazards require an explicit review/acknowledgment before the
-      // forecast can be confirmed.
-      if (typeof window.atHazardsNeedAcknowledgement === 'function') {
-        try {
-          if (window.atHazardsNeedAcknowledgement()) {
-            try { window.atReviewHazards(); } catch (_) {}
-            return;
-          }
-        } catch (_) {}
-      }
-      if (typeof window.globalConfirmWeather === 'function') {
-        try { window.globalConfirmWeather(); } catch (_) {}
-      }
-      btn.style.display = 'none';
-    });
-  }
 }
 
 function _brUnmount() { /* no-op */ }
@@ -587,8 +543,6 @@ var BriefingPanel = {
   mount: _brMount,
   unmount: _brUnmount,
   refresh: _brRefresh,
-  // opts.noConfirm (read-only): skips the confirm CTA — used by the
-  // Active Trip locked-step modal (the trip is past this step).
   getContent: function (opts) { return _brBuildOverview(null, opts); }
 };
 

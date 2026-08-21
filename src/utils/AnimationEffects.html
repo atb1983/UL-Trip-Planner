@@ -181,7 +181,16 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
  */
 function globalShowAchievementProgressionOverlay() {
   try {
-    if (typeof window.globalIsPluginActive === 'function' && !window.globalIsPluginActive('achievements')) {
+    // User request: the achievements overlay must not appear when the
+    // achievements plugin is disabled. The old gate checked a plugin-active
+    // global that is never defined anywhere — so the typeof guard silently
+    // skipped it and the dialog always fired on completion. Use the
+    // canonical globalIsPluginEnabled gate (PluginsManager) with the same
+    // localStorage fallback the shell chrome uses.
+    var achOn = (typeof window.globalIsPluginEnabled === 'function')
+      ? !!window.globalIsPluginEnabled('achievements')
+      : (typeof localStorage !== 'undefined' && localStorage.getItem('plugin_achievements') !== 'false');
+    if (!achOn) {
       return;
     }
     // Refresh stats & achievements
