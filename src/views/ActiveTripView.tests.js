@@ -620,9 +620,13 @@ tester.group('Group 4-E — hero title falls back to friendly origin without a t
   tester.assert(title.indexOf('38.9840') === -1, 'raw coords not shown when a friendly name exists');
 });
 
-// ─── Group 4-F: the designer's Outing placeholder is not the title ───────────
+// ─── Group 4-F: the saved trip name wins even when it is an auto-seed ───────
+// User request: the Active Trip hero must show the trip name when it exists
+// — exactly like the Dashboard hero (which renders "TODAY · OUTING (2h)").
+// The designer's 'Outing' seed IS the stored name, so it shows; the location
+// is only a fallback when no name is stored at all.
 
-tester.group('Group 4-F — generic Outing placeholder is not used as the hero title', function () {
+tester.group('Group 4-F — the stored trip name (even an auto-seed) is the hero title', function () {
   const h = makeHydrationTrackerSandbox({
     origin: '38.9840,-3.9298',
     originName: 'Villanueva de los Infantes',
@@ -632,8 +636,9 @@ tester.group('Group 4-F — generic Outing placeholder is not used as the hero t
   });
   h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
   const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
-  tester.assert(title.indexOf('Outing') === -1, 'generic Outing placeholder is not the title');
-  tester.assertContains(title, 'Villanueva de los Infantes', 'falls back to the friendly origin');
+  tester.assertContains(title, 'Outing', 'stored trip name is the hero title');
+  tester.assert(title.indexOf('Villanueva de los Infantes') === -1,
+    'location fallback not used when a name exists');
   // Row-2 badges: lowercase designer intensity is capitalized for display
   // ('mod' → 'Mod') in its own badge.
   tester.assertContains(h.writesByBinding['stat:intensity'] || '', 'Mod', 'intensity badge capitalized from designer value');
@@ -660,10 +665,10 @@ tester.group('Group 4-F2 — trip name shows at at-trip-title even without origi
 
 // ─── Group 4-F3: the improved autofill bakes the destination into the
 // official name — the hero must NOT append it again (no "... to Summit
-// Ridge → Summit Ridge"). Also the 'My Adventure' placeholder is excluded
-// like 'Outing' (user request: the official name shows at at-trip-title).
+// Ridge → Summit Ridge"). Also the 'My Adventure' auto-seed counts as a
+// stored name (user request: the official name shows at at-trip-title).
 
-tester.group('Group 4-F3 — official name shown without destination duplication; My Adventure excluded', function () {
+tester.group('Group 4-F3 — official name shown without destination duplication; My Adventure seed counts as a name', function () {
   // Autofilled official name already names the destination → name alone.
   const h1 = makeHydrationTrackerSandbox({
     tripName: 'Scenic Hike to Summit Ridge',
@@ -688,7 +693,8 @@ tester.group('Group 4-F3 — official name shown without destination duplication
   tester.assertContains(title2, 'Summer Sierra Trek → Lone Pine',
     'destination suffix kept when the name does not name it');
 
-  // 'My Adventure' placeholder excluded like 'Outing' → friendly fallback.
+  // The 'My Adventure' auto-seed is a stored name too — it wins over the
+  // location fallback (same rule as 'Outing').
   const h3 = makeHydrationTrackerSandbox({
     tripName: 'My Adventure',
     originName: 'Villanueva de los Infantes',
@@ -696,8 +702,9 @@ tester.group('Group 4-F3 — official name shown without destination duplication
   });
   h3.sandbox.window.atHydrateHeaderFromDraft(h3.canvas);
   const title3 = h3.writesByBinding['[data-bind="at-trip-title"]'] || '';
-  tester.assert(title3.indexOf('My Adventure') === -1, 'My Adventure placeholder is not the title');
-  tester.assertContains(title3, 'Villanueva de los Infantes', 'falls back to the friendly origin');
+  tester.assertContains(title3, 'My Adventure', 'stored My Adventure name is the hero title');
+  tester.assert(title3.indexOf('Villanueva de los Infantes') === -1,
+    'location fallback not used when a name exists');
 });
 
 // ─── Group 4-G: hero Day + Time badge (Trip Designer hero reuse) ────────────
@@ -739,6 +746,48 @@ tester.group('Group 4-G — hero Day + Time badge hydrates beside the trip name'
     'no start → badge day untouched (badge stays hidden)');
   tester.assert(!h2.writesByBinding['[data-bind="at-hero-now-time"]'],
     'no start → no now-clock time written (footer pill owns the current time)');
+});
+
+// ─── Group 4-H: the Briefing side panel carries the My Notes section ────────
+// User request: at-side-panel at-side-briefing shows the user's notes
+// (the same td_notes the My Notes widget manages). Rows render emoji + text,
+// done rows strike through, and the empty state renders a muted hint.
+
+tester.group('Group 4-H — briefing side panel shows the My Notes section', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: 'Mt. Whitney, CA',
+    activity: 'hike',
+    startDate: new Date(Date.now() + 86400000).toISOString(),
+  });
+  const notes = [
+    { id: 'n1', emoji: '📌', text: 'Refill water at the spring', done: false, createdAt: '2026-08-21T10:00:00Z', priority: 'high' },
+    { id: 'n2', emoji: '✅', text: 'Call the ranger station', done: true, createdAt: '2026-08-21T09:00:00Z', priority: 'medium' },
+  ];
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
+  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
+  const host = h.sandbox.document.getElementById('at-side-briefing-content');
+  const html = host.innerHTML;
+  tester.assert(html.indexOf('at-brief-notes') !== -1, 'briefing renders the notes section wrapper');
+  tester.assert(html.indexOf('Refill water at the spring') !== -1 && html.indexOf('Call the ranger station') !== -1,
+    'notes render their text rows');
+  tester.assert(html.indexOf('at-brief-note done') !== -1, 'done note carries the struck-through state');
+  tester.assert(html.indexOf('at-brief-notes-count') !== -1 && html.indexOf('>2<') !== -1,
+    'notes section shows the count badge');
+  // No notes → muted empty hint, no list.
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify([]));
+  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
+  tester.assert(host.innerHTML.indexOf('at-brief-notes-empty') !== -1, 'empty notes renders the muted hint');
+  tester.assert(host.innerHTML.indexOf('at-brief-notes-list') === -1 &&
+    host.innerHTML.indexOf('at-brief-note-emoji') === -1,
+    'no note rows when the list is empty');
+  // User-controlled text is escaped (never raw HTML).
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify([
+    { id: 'n3', emoji: '⚠️', text: '<img src=x onerror=alert(1)>', done: false },
+  ]));
+  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
+  tester.assert(host.innerHTML.indexOf('<img src=x onerror=alert(1)>') === -1 &&
+    host.innerHTML.indexOf('&lt;img') !== -1,
+    'note text is HTML-escaped at the output boundary');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
@@ -2073,26 +2122,25 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   const fs = require('fs');
   const vm = require('vm');
 
-  // ── Plugin-gate regression (user request) ───────────────────────────
-  // The gear pack used to be skipped in the AT focus grid when the
-  // pro-tier gearManager plugin was off for the session (basic tier or
-  // plugin_gearManager=false): the registry's _pluginUnavailable gate
-  // cleared the slot before mount. But the gear step + right panel are
-  // ALWAYS reachable (the deployed rail renders them for every user), so
-  // the user landed on the gear step with an empty focus section while
-  // the side panel showed the same pack. The fix: GearPack's registry
-  // meta carries NO pluginId, so the gate never hides it. Assert the
-  // real registry mounts the canonical (no-pluginId) meta even with
-  // globalIsPluginEnabled returning false for gearManager, and that a
-  // widget WITH a pluginId (e.g. GearCloset) is still gated as before.
+  // ── Plugin-gate regression (user request 2026-08) ───────────────────
+  // The gear pack used to mount on the Active Trip even with the
+  // pro-tier gearManager plugin disabled (its registry meta carried NO
+  // pluginId, so _pluginUnavailable never gated it — the pack showed on
+  // the gear step while the plugin was off). The user explicitly asked
+  // for the pack to disappear when the plugin is disabled, so GearPack's
+  // canonical meta now carries pluginId 'gearManager' and the gate skips
+  // it exactly like every other plugin-owned widget. Assert the real
+  // registry skips the canonical (gearManager-owned) meta when
+  // globalIsPluginEnabled returns false for gearManager, and that a
+  // widget with the same pluginId (e.g. GearCloset) is gated identically.
   const sbGate = makeDefaultSandboxWindow();
   sbGate.globalIsPluginEnabled = function (id) { return id !== 'gearManager'; };
   sbGate.localStorage.setItem('plugin_gearManager', 'false');
   const sbGateRun = runOrchestratorInSandbox(sbGate);
   const regSrcGate = fs.readFileSync(__dirname + '/widgets/WidgetRegistry.mjs', 'utf8');
   vm.runInContext(regSrcGate.replace(/^\s*export\s+/gm, ''), sbGateRun);
-  // Canonical meta: GearPack carries NO pluginId → the gate must not skip it.
-  sbGateRun.window.WidgetRegistry.registerMeta('GearPack', { label: 'Gear Pack' });
+  // Canonical meta: GearPack is gearManager-owned → the gate must skip it.
+  sbGateRun.window.WidgetRegistry.registerMeta('GearPack', { label: 'Gear Pack', pluginId: 'gearManager' });
   sbGateRun.window.WidgetRegistry.registerMeta('GearCloset', { label: 'Gear Closet', pluginId: 'gearManager' });
   sbGateRun.window.WidgetRegistry.setProfile('at-pre-deploy', ['GearPack', 'GearCloset']);
   const gateMk = mkEl('div', 'slot-gearpack-at');
@@ -2104,10 +2152,10 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   sbGateRun.window.mountGearPackWidget = function (slot) { gateMounts.push(slot); };
   sbGateRun.window.mountGearClosetWidget = function () { gateMounts.push('closet'); };
   const gateRes = sbGateRun.window.WidgetRegistry.mountProfile(gateCanvas, 'at-pre-deploy', { showConfirm: true });
-  tester.assert(gateMounts.length === 1 && gateMounts[0] === gateMk,
-    'GearPack still mounts with gearManager gated off (focus grid is never empty on the gear step)');
-  tester.assert(gateRes.skipped.indexOf('GearPack') === -1 && gateRes.skipped.indexOf('GearCloset') !== -1,
-    'GearPack is not skipped by the plugin gate (no pluginId); GearCloset stays gated (has pluginId)');
+  tester.assert(gateMounts.length === 0,
+    'GearPack is skipped by the plugin gate with gearManager disabled (user request)');
+  tester.assert(gateRes.skipped.indexOf('GearPack') !== -1 && gateRes.skipped.indexOf('GearCloset') !== -1,
+    'GearPack and GearCloset are both gated when gearManager is off (canonical pluginId)');
 
   function mkEl(tag, id) {
     const el = {
@@ -3620,6 +3668,27 @@ tester.group('Group 24-D4 — stepper back-navigation lock + locked-step modals'
   // real emoji (📋), not a literal \\u26C5 escape that would render as text.
   tester.assert(modals[0].icon === '📋',
     'briefing modal header icon is the real 📋 emoji (no literal \\u26C5 text)');
+
+  // User request: with the weather (forecast) plugin disabled, the locked
+  // briefing modal must NOT render the Forecast Detail section — only the
+  // insights + briefing side panel remain.
+  const winWxOff = makeDefaultSandboxWindow();
+  winWxOff.localStorage.setItem('plugin_weather', 'false');
+  const sbWxOff = runOrchestratorInSandbox(winWxOff);
+  const modalsOff = [];
+  sbWxOff.window.globalShowSharedModal = function (opts) { modalsOff.push(opts); };
+  sbWxOff.window.mountForecastFull = function () {};
+  sbWxOff.window.mountInsightsFull = function () {};
+  tester.assertEq(sbWxOff.window.atOpenLockedStepModal('weather'), true,
+    'weather plugin off: locked weather still opens a modal (returns true)');
+  tester.assert(modalsOff.length === 1 && modalsOff[0].id === 'at-locked-step-briefing',
+    'weather plugin off: briefing modal still opens');
+  tester.assert(!/data-at-locked-forecast-mount/.test(modalsOff[0].bodyHtml) &&
+    !/Forecast Detail/.test(modalsOff[0].bodyHtml),
+    'weather plugin off: Forecast Detail section omitted from the modal');
+  tester.assert(/data-at-locked-insights-mount/.test(modalsOff[0].bodyHtml) &&
+    /Trip Insights &amp; Warnings/.test(modalsOff[0].bodyHtml),
+    'weather plugin off: Trip Insights section still present');
   tester.assert(/at-side-panel at-side-briefing at-locked-briefing-side/.test(modals[0].bodyHtml) &&
     /data-at-locked-briefing-copy/.test(modals[0].bodyHtml) &&
     /> Briefing</.test(modals[0].bodyHtml),
@@ -3777,21 +3846,30 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // guidance WITHOUT the "advisories on route" counter (no 🚩 icon, no
   // Review Warnings button on later steps).
   h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(/Step 2 of 6/.test(h.hint || '') && h.hint.indexOf('advisories on route') === -1,
-    'confirmed + advisory → step 2 shows the plain gear hint, NO counter prefix (got "' + h.hint + '")');
-  tester.assert(h.ico === '👉', 'step 2 → neutral icon (counter belongs to step 1 only)');
+  // Superseded by the user request: once the briefing is confirmed with
+  // advisories still on the route, the footer hint shows the acknowledged
+  // summary with the ✅ icon — the old neutral 👉/no-counter pin is gone.
+  tester.assert(/Step 2 of 6/.test(h.hint || '') && h.hint.indexOf('advisories on route') !== -1,
+    'confirmed + advisory → hint carries the acknowledged advisory counter (got "' + h.hint + '")');
+  tester.assert(h.ico === '✅', 'confirmed + advisory → ✅ acknowledged icon (acknowledged summary shows)');
   tester.assert(h.warnBtn._hidden === true, 'step 2 → Review Warnings button hidden (step-1 only)');
 
-  // User request (supersedes the old pin): confirming the forecast IS the
-  // review — once the user clicks Confirm Forecast the brief step reads as
-  // a clean green light and the Review Warnings shortcut is gone, even if
-  // they remain on step 1. No re-prompt about conditions just confirmed.
+  // User request: once the briefing is confirmed with advisories still on
+  // the route, the footer hint carries the acknowledged-warnings summary
+  // ("Acknowledged ⚠️ 1 MED …") instead of the old "No major concerns"
+  // line — the acknowledged warnings stay visible. ✅ icon; the Review
+  // Warnings shortcut stays hidden (step-1 only).
   sandbox.tdStepFocusOverride = 'weather';
   h = runHint('pre-deploy', { intensity: 'mod', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
-  tester.assert(h.hint === 'No major concerns. Ready to start.',
-    'confirmed forecast → clean ready hint, no "Forecast ready to review" re-prompt (got "' + h.hint + '")');
-  tester.assert(h.ico === '👉', 'confirmed forecast → neutral icon (no 🚩 re-prompt)');
+  tester.assert(h.hint === 'Acknowledged ⚠️ 1 MED advisories detected on route',
+    'confirmed forecast + advisory → acknowledged summary in the footer hint (got "' + h.hint + '")');
+  tester.assert(h.ico === '✅', 'confirmed forecast + advisory → ✅ acknowledged icon');
   tester.assert(h.warnBtn._hidden === true, 'confirmed forecast → Review Warnings button hidden');
+  // Same confirmed state but NO advisories → the clean ready hint remains.
+  h = runHint('pre-deploy', { intensity: 'low', confirmState: { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' } });
+  tester.assert(h.hint === 'No major concerns. Ready to start.',
+    'confirmed forecast, no advisories → clean ready hint stays (got "' + h.hint + '")');
+  tester.assert(h.ico === '👉', 'confirmed forecast, no advisories → neutral icon');
   sandbox.tdStepFocusOverride = null;
 
   // Step 3: both confirmed, not started.
@@ -3814,6 +3892,71 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   tester.assert(/Expedition Complete/.test(h.hint || ''), 'completed → celebration hint (got "' + h.hint + '")');
   tester.assert(h.ico === '🏆', 'completed hint uses the 🏆 icon');
   tester.assert(h.warnBtn._hidden === true, 'completed → Review Warnings button hidden');
+});
+
+tester.group('Group 24-D5b — live-trip hint: "Add notes" button only with the Journal plugin on', function () {
+  // User request: with the Journal plugin disabled there is no notes
+  // surface, so the live-trip hint must NOT inject the #at-hint-open-journal
+  // button — it falls back to the plain-text hint. With the plugin on the
+  // button renders (real DOM textContent can't be observed here, so the
+  // mock captures the raw innerHTML string).
+  function runLiveHint(customWindow) {
+    const win = customWindow || makeDefaultSandboxWindow();
+    const sandbox = runOrchestratorInSandbox(win);
+    const hintBinds = {};
+    const hintBindEl = function (key) {
+      return {
+        set textContent(v) { hintBinds[key] = 'txt:' + v; },
+        set innerHTML(v) { hintBinds[key] = 'html:' + v; },
+      };
+    };
+    const mkCta = function () { return { _attrs: {}, style: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } }; };
+    const warnBtnEl = { style: {}, setAttribute: function () {}, removeAttribute: function () {} };
+    const btn = {
+      style: {},
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {},
+      querySelector: function (sel) {
+        if (sel === '.deploy-label') return { set textContent(v) {} };
+        if (sel === '.deploy-icon') return { set textContent(v) {} };
+        return null;
+      },
+    };
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+    sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'low' }));
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return btn;
+        if (sel === '#at-footer-warn-btn') return warnBtnEl;
+        if (sel === '#at-confirm-weather-cta' || sel === '#at-confirm-gear-cta'
+          || sel === '#at-log-trip-cta' || sel === '#at-finish-trip-cta') return mkCta();
+        if (sel === '[data-bind="at-footer-hint"]') return hintBindEl('hint');
+        if (sel === '[data-bind="at-footer-hint-ico"]') return hintBindEl('ico');
+        return null;
+      },
+    };
+    sandbox.window.atHydrateDeployBtn(canvas);
+    return { hint: hintBinds.hint, ico: hintBinds.ico };
+  }
+
+  // Journal plugin ON (default): the button is injected.
+  let h = runLiveHint();
+  tester.assert(/<button/.test(h.hint || '') && h.hint.indexOf('at-hint-open-journal') !== -1,
+    'journal on → live hint injects the Add notes button (got "' + h.hint + '")');
+  tester.assert(/Add notes/.test(h.hint || ''), 'button label present');
+
+  // Journal plugin OFF: plain text hint, no button markup.
+  const noJournalWin = makeDefaultSandboxWindow();
+  noJournalWin.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+  h = runLiveHint(noJournalWin);
+  tester.assert(h.hint && h.hint.indexOf('txt:') === 0, 'journal off → hint written via textContent');
+  tester.assert(h.hint && h.hint.indexOf('<button') === -1 && h.hint.indexOf('at-hint-open-journal') === -1,
+    'journal off → NO Add notes button in the hint (got "' + h.hint + '")');
+  tester.assert(h.hint === 'txt:Your trip is live. Add notes anytime, then finish when you are done.',
+    'journal off → hint keeps the plain text copy');
 });
 
 tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, HIGH hidden)', function () {
@@ -4093,6 +4236,94 @@ tester.group('Group 24-D9b — weather step severity tint: red for RED hazards, 
   r = runStepper('high', { weatherConfirmed: true, packedComplete: true, tripState: 'active' });
   tester.assert(r.steps.weather.className.indexOf('warn-red') === -1 && r.steps.weather.className.indexOf('warn-amber') === -1,
     'live trip → Brief node carries no warning tint (tint is pre-deploy-only)');
+});
+
+tester.group('Group 24-D9c — RED hazards open the warnings dialog even before the Gear Inventory fragment loads', function () {
+  // User report: with RED hazards the confirm-weather CTA showed no dialog.
+  // Root cause: the modal lived on the LAZY-loaded AllGearManager fragment
+  // (globalShowDeleteConfirmModal is only defined once the Gear Inventory
+  // has been opened), so atReviewHazards silently fell back to a toast on a
+  // fresh Active Trip canvas. The CTA must use the shell's always-bundled
+  // globalShowConfirmDialogV2 instead (ModalsController). This regression
+  // test replicates the user's environment: v2 available, delete-confirm
+  // modal NOT.
+  const win = makeDefaultSandboxWindow();
+  win.globalIsPluginEnabled = function () { return true; };
+  const sandbox = runOrchestratorInSandbox(win);
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', durationDays: 1 }));
+  sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sandbox.window.atLoadConfirmState = function () {
+    return { weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, hazardFingerprint: '', tripState: 'pre-deploy' };
+  };
+
+  // The shell dialog is available; the gear-manager fragment modal is NOT.
+  const dialogOpts = [];
+  sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts.push(opts); };
+  tester.assert(typeof sandbox.window.globalShowDeleteConfirmModal === 'undefined',
+    'sandbox has NO globalShowDeleteConfirmModal (fragment never loaded — user scenario)');
+
+  const wxClicks = [];
+  const deployBtn = {
+    style: { display: '' },
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    getAttribute: function () { return null; },
+    addEventListener: function () {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) {} };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  const wxCta = {
+    style: { display: '' },
+    _attrs: {},
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function (k, v) { this._attrs[k] = String(v); },
+    getAttribute: function (k) { return this._attrs[k] === undefined ? null : this._attrs[k]; },
+    addEventListener: function (t, fn) { if (t === 'click') wxClicks.push(fn); },
+    querySelector: function (sel) {
+      if (sel === '.cta-ico') return { textContent: '✅' };
+      if (sel === '.cta-label') return { textContent: '' };
+      return null;
+    },
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return deployBtn;
+      if (sel === '#at-confirm-weather-cta') return wxCta;
+      return null;
+    },
+  };
+  sandbox.window.atWireDeployBtn(canvas);
+  tester.assert(wxClicks.length >= 1 && wxCta._attrs['data-wired-wx-cta'] !== undefined,
+    'wx CTA click handler wired');
+
+  // RED hazards pending → tap opens the warnings dialog (no delete-confirm
+  // modal needed), listing the advisory titles with a danger theme.
+  tester.assert(sandbox.window.atHasRedHazards() === true, 'seeded draft derives RED hazards');
+  wxClicks[0]();
+  tester.assert(dialogOpts.length === 1, 'CTA tap shows exactly one dialog');
+  tester.assert(dialogOpts[0] && /hazards/i.test(dialogOpts[0].title),
+    'dialog title names the serious hazards (got "' + (dialogOpts[0] && dialogOpts[0].title) + '")');
+  tester.assert(dialogOpts[0].confirmLabel === 'Acknowledge & Continue',
+    'dialog confirm button reads Acknowledge & Continue (generic — no forecast wording)');
+  tester.assert(dialogOpts[0].type === 'danger', 'RED hazard dialog uses the danger theme');
+  tester.assert(dialogOpts[0].items && dialogOpts[0].items.length >= 1 && dialogOpts[0].items[0].name,
+    'dialog lists the actual advisory titles');
+  let persisted = JSON.parse(sandbox.window.localStorage.getItem('td_active_trip_confirm_state'));
+  tester.assert(persisted.hazardsAcknowledged !== true, 'opening the dialog does NOT acknowledge yet');
+
+  // Confirming acknowledges + persists the fingerprint and confirms the
+  // forecast (the combined RED action).
+  dialogOpts[0].onConfirm();
+  persisted = JSON.parse(sandbox.window.localStorage.getItem('td_active_trip_confirm_state'));
+  tester.assert(persisted.hazardsAcknowledged === true && persisted.hazardFingerprint,
+    'acknowledging persists the reviewed hazard fingerprint');
+  tester.assert(persisted.weatherConfirmed === true,
+    'the combined action explicitly confirms the forecast too');
 });
 
 tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gear chip, no confirm-gear CTA, renumbered pills)', function () {
@@ -4628,8 +4859,11 @@ tester.group('Group 24-D9 — plugin toggle re-applies AT canvas + rail (no remo
   tester.assertEq(scoreRing.style.display, '', 'precondition: score ring visible');
   win.localStorage.setItem('plugin_weather', 'false');
   handler({ pluginIds: ['weather'] });
-  tester.assertEq(scoreRing.style.display, 'none',
-    'weather toggle off: hero score ring hidden without a re-mount');
+  // Trip Score is a BASE widget (user request): the hero score ring stays
+  // visible without the weather plugin (intensity-heuristic fallback);
+  // only the weather-driven hero block hides.
+  tester.assertEq(scoreRing.style.display, '',
+    'weather toggle off: hero score ring stays visible (base widget)');
   tester.assertEq(heroWx.style.display, 'none',
     'weather toggle off: hero weather block hidden without a re-mount');
   win.localStorage.setItem('plugin_weather', 'true');
@@ -6684,8 +6918,8 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   tester.assert(wxIcoEl.textContent === '✅' && wxCta._classes['emerald'] === true
     && wxCta._classes['warn-red'] !== true && wxCta._classes['warn-amber'] !== true,
     'yellow advisory → CTA shows ✅ with emerald tint (got "' + wxIcoEl.textContent + '")');
-  tester.assert(wxLblEl.textContent === 'CONFIRM WEATHER & START TRIP',
-    'yellow advisory → CTA label reads CONFIRM WEATHER & START TRIP (got "' + wxLblEl.textContent + '")');
+  tester.assert(wxLblEl.textContent === 'CONFIRM & START TRIP',
+    'yellow advisory → CTA label reads CONFIRM & START TRIP (got "' + wxLblEl.textContent + '")');
   // 2) Red (high) advisory → 🚩 + red tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high' }));
@@ -7291,6 +7525,18 @@ tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov gri
   tester.assert(focusSlots[3].style.display === 'none',
     'template-hidden slot stays hidden under a category filter');
   tester.assert(bar.getAttribute('data-active-filter') === 'planning', 'active filter recorded on the bar');
+
+  // Clicking the pill's LABEL SPAN (target has no data-filter but does have
+  // closest) must still resolve to the pill — a click on the label text
+  // used to silently no-op and leave the All pill highlighted (user
+  // request: the selected pill must own the blue border).
+  const labelSpan = {
+    getAttribute: function () { return null; },
+    closest: function (sel) { return sel === '.pill[data-filter]' ? planningPill : null; }
+  };
+  bar._clicks[0].fn({ target: labelSpan });
+  tester.assert(bar.getAttribute('data-active-filter') === 'planning',
+    'label-span click resolves to its pill (closest) and keeps the filter active');
 
   // Back to All.
   bar._clicks[0].fn({ target: allPill });
@@ -8234,86 +8480,143 @@ tester.group('Group 38-C — atRoutePanelToSideInspector honors noModal for lock
     'noModal briefing routing stays modal-free even with a stale session override');
 });
 
-// ─── Group 40: AT-7 hero warning teaser ───────────────────────────────
-// The teaser was designed + styled + wired (atUpdateWarningTeaser /
-// atWireHeroWarnTeaser) but the markup was MISSING from AT_HERO_TEMPLATE —
-// both functions silently no-op'd forever, so advisories never surfaced in
-// the hero. Regression: the element + bindings exist, and hydration shows
-// it with the correct high/med counts (or hides it when nothing is flagged).
-tester.group('Group 40 — AT-7 hero warning teaser renders + hydrates (was missing from template)', function () {
+// ─── Group 40: hero warning teaser removed ────────────────────────────
+// User request: the red .ov-hero-warn teaser (#at-ov-hero-warn) is no
+// longer needed in the hero — advisories surface on the confirm-weather
+// CTA, the footer warning, and the Insights widget. The markup, its
+// bindings, and both the hydration + wiring functions must be gone, while
+// the deprecated pre-deploy banner (#at-ov-hero-deprecated) that shares
+// the base .ov-hero-warn chrome must remain fully intact.
+tester.group('Group 40 — hero warning teaser removed; deprecated banner kept', function () {
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const tpl = sb.window.AT_HERO_TEMPLATE || '';
-  tester.assert(tpl.indexOf('at-ov-hero-warn') !== -1,
-    'hero template contains the warning teaser element (id=at-ov-hero-warn)');
-  tester.assert(tpl.indexOf('data-bind="at-ov-warn-title"') !== -1
-    && tpl.indexOf('data-bind="at-ov-warn-high"') !== -1
-    && tpl.indexOf('data-bind="at-ov-warn-med"') !== -1,
-    'teaser carries the title + high/med count bindings');
+  tester.assert(tpl.indexOf('id="at-ov-hero-warn"') === -1,
+    'hero template no longer contains the warning teaser element (id=at-ov-hero-warn)');
+  tester.assert(tpl.indexOf('at-ov-warn-title') === -1 && tpl.indexOf('at-ov-warn-high') === -1
+    && tpl.indexOf('at-ov-warn-med') === -1,
+    'teaser title + high/med count bindings removed with the element');
+  tester.assert(tpl.indexOf('at-ov-hero-deprecated') !== -1,
+    'deprecated pre-deploy banner remains in the hero template');
+  tester.assert(typeof sb.window.atUpdateWarningTeaser === 'undefined',
+    'atUpdateWarningTeaser removed');
+  tester.assert(typeof sb.window.atWireHeroWarnTeaser === 'undefined',
+    'atWireHeroWarnTeaser removed');
+  // The deprecated banner still hydrates + wires through the retained
+  // functions (they target #at-ov-hero-deprecated, not the removed teaser).
+  tester.assert(typeof sb.window.atUpdateDeprecatedBanner === 'function',
+    'atUpdateDeprecatedBanner retained for the deprecated banner');
+  tester.assert(typeof sb.window.atWireDeprecatedBanner === 'function',
+    'atWireDeprecatedBanner retained for the deprecated banner');
+});
 
-  // Hydration: high-intensity winter draft → 2 high advisories → shown.
-  const binds = {};
-  const warnEl = {
-    style: { display: 'none' },
-    _hidden: true,
-    setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; if (k === 'aria-hidden') this._ariaHidden = v; },
-    removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
-  };
-  const canvas = {
-    querySelector: function (sel) {
-      if (sel === '#at-ov-hero-warn') return warnEl;
-      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-      if (m) return { set textContent(v) { binds[m[1]] = v; } };
-      return null;
-    },
-  };
-  sb.atUpdateWarningTeaser(canvas, { intensity: 'high', startDate: '2026-01-10T06:00' });
-  tester.assert(warnEl.style.display === 'flex' && warnEl._hidden === false,
-    'advisories present → teaser shown (display flex, hidden removed)');
-  tester.assertEq(binds['at-ov-warn-high'], '2', 'high advisory count bound (got ' + JSON.stringify(binds['at-ov-warn-high']) + ')');
-  tester.assert(binds['at-ov-warn-title'] && String(binds['at-ov-warn-title']).length > 0,
-    'teaser title bound from the first advisory');
+// ─── Group 40b: acknowledged-warnings summary in the footer hint ──────
+// User request: the acknowledged-advisories summary moved OUT of the hero
+// (the #at-ov-hero-warn-ack bar is removed) and INTO the footer hint —
+// once the hazard gate is satisfied the hint reads "Acknowledged 🚩 1 HIGH ·
+// ⚠️ 3 MED advisories detected on route" instead of "No major concerns.
+// Ready to start.", and tapping the summary re-opens the issues dialog.
+tester.group('Group 40b — acknowledged-warnings summary lives in the footer hint (hero bar removed)', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const sandbox = sb;
+  const tpl = sb.window.AT_HERO_TEMPLATE || '';
+  tester.assert(tpl.indexOf('at-ov-hero-warn-ack') === -1,
+    'hero template NO LONGER contains the acknowledged-hazards bar (id=at-ov-hero-warn-ack)');
+  tester.assert(typeof sb.atUpdateAckWarningsBar === 'undefined' && typeof sb.atWireAckWarningsBar === 'undefined',
+    'hero ack-bar hydrate/wire functions removed');
 
-  // No high/med advisories (low intensity, summer) → hidden.
-  const warnEl2 = {
-    style: { display: 'flex' },
-    _hidden: false,
-    setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; if (k === 'aria-hidden') this._ariaHidden = v; },
-    removeAttribute: function () {},
-  };
-  const canvas2 = {
-    querySelector: function (sel) {
-      if (sel === '#at-ov-hero-warn') return warnEl2;
-      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-      if (m) return { set textContent(v) { binds[m[1]] = v; } };
-      return null;
-    },
-  };
-  sb.atUpdateWarningTeaser(canvas2, { intensity: 'low', startDate: '2026-07-10T06:00' });
-  tester.assert(warnEl2.style.display === 'none' && warnEl2._hidden === true,
-    'no high/med advisories → teaser hidden');
+  // Build a deploy-row stub canvas capturing the footer-hint bindings.
+  function runHint(confirmState, intensity) {
+    const hintBinds = {};
+    const hintBindEl = function (key) {
+      return {
+        set textContent(v) { hintBinds[key] = v; },
+        set innerHTML(v) { hintBinds[key] = String(v).replace(/<[^>]+>/g, ''); },
+      };
+    };
+    const warnBtnEl = {
+      style: {}, _hidden: true,
+      setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; },
+      removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
+    };
+    const btn = {
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {},
+      querySelector: function (sel) { return sel === '.deploy-label' || sel === '.deploy-icon' ? { set textContent(v) {} } : null; },
+    };
+    btn.style = {};
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
+    // April spring date: the high-int draft derives exactly 1 HIGH (winds)
+    // + 1 MED (spring runoff) — same fixture as the retired hero-bar test.
+    // The low-int summer date derives no high/med (no advisories case).
+    const startDate = intensity === 'low' ? '2026-06-10T06:00' : '2026-04-10T06:00';
+    sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: startDate, intensity: intensity || 'low' }));
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return btn;
+        if (sel === '#at-footer-warn-btn') return warnBtnEl;
+        if (sel === '#at-confirm-weather-cta' || sel === '#at-confirm-gear-cta'
+          || sel === '#at-log-trip-cta' || sel === '#at-finish-trip-cta') return { _attrs: {}, style: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } };
+        if (sel === '[data-bind="at-footer-hint"]') return hintBindEl('hint');
+        if (sel === '[data-bind="at-footer-hint-ico"]') return hintBindEl('ico');
+        return null;
+      },
+    };
+    sandbox.window.atHydrateDeployBtn(canvas);
+    return { hint: hintBinds.hint, ico: hintBinds.ico, warnBtn: warnBtnEl };
+  }
 
-  // RED-only gate (user request): a MED-only forecast (intensity mod → 1
-  // yellow advisory) must NOT surface the bar — only high-severity (red)
-  // advisories do. Yellow advisories surface on the confirm CTA instead.
-  const warnEl3 = {
-    style: { display: 'flex' },
-    _hidden: false,
-    setAttribute: function (k, v) { if (k === 'hidden') this._hidden = true; if (k === 'aria-hidden') this._ariaHidden = v; },
-    removeAttribute: function () {},
-  };
-  const canvas3 = {
-    querySelector: function (sel) {
-      if (sel === '#at-ov-hero-warn') return warnEl3;
-      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-      if (m) return { set textContent(v) { binds[m[1]] = v; } };
-      return null;
-    },
-  };
-  // Summer date: a mod-intensity draft yields exactly ONE yellow advisory
-  // (winter dates add high freezing advisories on top — not med-only).
-  sb.atUpdateWarningTeaser(canvas3, { intensity: 'mod', startDate: '2026-08-14T06:00' });
-  tester.assert(warnEl3.style.display === 'none' && warnEl3._hidden === true,
-    'med-only advisories → teaser hidden (red-only gate)');
+  const confirmed = { weatherConfirmed: true, packedComplete: false, hazardsAcknowledged: true, hazardFingerprint: 'winds|runoff', tripState: 'pre-deploy' };
+  // The seeded fingerprint must match what the spring-high draft derives;
+  // force the gate open so the acknowledged state renders (bare identifier
+  // calls resolve on the sandbox context global `sb`, not sb.window).
+  sb.atHazardsNeedAcknowledgement = function () { return false; };
+
+  // Confirmed + spring-high draft → 1 HIGH + 1 MED advisory acknowledged:
+  // the footer hint shows the acknowledged summary (icons included).
+  const hAck = runHint(confirmed, 'high');
+  tester.assertEq(hAck.hint, 'Acknowledged 🚩 1 HIGH · ⚠️ 1 MED advisories detected on route',
+    'footer hint carries the acknowledged advisory summary (got "' + hAck.hint + '")');
+  tester.assertEq(hAck.ico, '✅', 'acknowledged state → ✅ hint icon');
+
+  // Confirmed + no advisories → the clean ready hint stays.
+  const hNone = runHint(confirmed, 'low');
+  tester.assertEq(hNone.hint, 'No major concerns. Ready to start.',
+    'no advisories → clean ready hint stays (got "' + hNone.hint + '")');
+
+  // Tapping the acknowledged summary re-opens the serious-hazards dialog.
+  const dialogOpts = [];
+  sb.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts.push(opts); };
+  sb.window.atHazardsNeedAcknowledgement = function () { return false; };
+  sb.window.atReviewHazards();
+  tester.assert(dialogOpts.length === 1 && dialogOpts[0] && /hazards/i.test(dialogOpts[0].title),
+    'tapping the acknowledged summary re-opens the serious-hazards dialog');
+});
+
+tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {
+  // User request: the ✨ Triggers popover must not mention weather/forecast
+  // data when the weather plugin is disabled — the item is gated on the
+  // same atIsPluginEnabled('weather') seam as the hero weather block.
+  function labelsWith(pluginOn) {
+    const win = makeDefaultSandboxWindow();
+    win.globalIsPluginEnabled = function (id) { return id === 'weather' ? pluginOn : true; };
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    // A live-looking weather service is attached to window regardless of the
+    // plugin toggle (boot mirror) — the gate must still hide its trigger.
+    sb.window.WeatherInteractor = {
+      getWeatherData: function () { return { current: { temp: 2, rain: 40, wind: 30 } }; },
+    };
+    return sb.atBuildTripTriggers().map(function (it) { return it.label; }).join('|');
+  }
+  const on = labelsWith(true);
+  tester.assert(/Cold/.test(on) && /picked up/.test(on),
+    'weather plugin on → weather conditions trigger present (got "' + on + '")');
+  const off = labelsWith(false);
+  tester.assert(off.indexOf('Cold') === -1 && off.indexOf('picked up') === -1,
+    'weather plugin off → NO weather conditions trigger in the list (got "' + off + '")');
 });
 
 // ─── Group 39: tdTrailLaunched persists across reloads ───────────────
@@ -8936,8 +9239,10 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   tester.assert(det.indexOf('https://example.com/photo.jpg') !== -1, 'trip details shows the archived trip photo');
 });
 
-// ─── Weather plugin gating: hide at-ov-score and at-hero-weather when weather plugin disabled ──
-tester.group('Weather plugin disabled: at-ov-score and at-hero-weather hidden', function () {
+// ─── Weather plugin gating: at-hero-weather hidden when weather off, but ───
+// the Trip Score ring stays visible — Trip Score is a BASE widget (user
+// request) that falls back to the intensity heuristic without live weather.
+tester.group('Weather plugin disabled: hero weather hidden, Trip Score ring stays', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('plugin_weather', 'false');
 
@@ -8970,15 +9275,15 @@ tester.group('Weather plugin disabled: at-ov-score and at-hero-weather hidden', 
 
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
-  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when weather plugin disabled in atHydrateOverview');
+  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score stays visible when weather plugin disabled in atHydrateOverview');
   tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateOverview');
   tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateOverview');
 
-  scoreRing.style.display = '';
+  scoreRing.style.display = 'none';
   heroWeather.style.display = '';
   sep.style.display = '';
   sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Yosemite', intensity: 'mod' });
-  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when weather plugin disabled in atHydrateHeroWeather');
+  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score stays visible when weather plugin disabled in atHydrateHeroWeather');
   tester.assertEq(heroWeather.style.display, 'none', 'at-hero-weather hidden when weather plugin disabled in atHydrateHeroWeather');
   tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateHeroWeather');
 });
@@ -9025,6 +9330,62 @@ tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.globalArrangeActiveTripWidgets();
   tester.assertEq(hydSlot.style.display, 'none', 'slot-hydration-at hidden when plugin_weather is false');
+});
+
+tester.group('Weather plugin disabled: slot-score-at stays visible (base widget)', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null, style: {},
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const scoreSlot = mkSlot('slot-score-at', 'Score');
+  const insightsSlot = mkSlot('slot-insights-at', 'Insights');
+  focusGrid.appendChild(scoreSlot);
+  focusGrid.appendChild(insightsSlot);
+
+  // Trip Score is a BASE widget (user request): with the weather plugin
+  // OFF the score slot stays visible — the score falls back to the
+  // intensity heuristic. A stale plugin-off hide pass must also restore it.
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('plugin_weather', 'false');
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  scoreSlot.style.display = 'none'; // simulate a stale plugin-off pass
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assert(scoreSlot.style.display !== 'none', 'slot-score-at stays visible when plugin_weather is false');
+  tester.assertEq(insightsSlot.style.display, undefined, 'slot-insights-at unaffected (core widget)');
+
+  // Explicit user hide still wins via Customize visibility.
+  sandbox.window.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-score-at': false }));
+  scoreSlot.style.display = '';
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assertEq(scoreSlot.style.display, 'none', 'slot-score-at hidden when the user explicitly hides it via Customize');
 });
 
 tester.group('Map plugin disabled: slot-water-radar-at hidden (inmap dependency)', function () {
@@ -9075,6 +9436,163 @@ tester.group('Map plugin disabled: slot-water-radar-at hidden (inmap dependency)
     'slot-map-at stays visible (map plugin renders inside its own slot)');
 });
 
+// ─── Plugin gates survive every visibility path (user request) ────────────
+// The arrange pass hides plugin-owned slots, but the step layout and the
+// canvas filter-click reset re-apply visibility without a re-mount — both
+// must respect the SAME plugin gates or a disabled plugin's widget pops
+// back (gear pack / trip score on the Active Trip).
+tester.group('Plugin-gated slots stay hidden through step layout + filter clicks', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null, style: {},
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < this._children.length; i++) if (this._children[i].id === m[1]) return this._children[i];
+        return null;
+      },
+      appendChild: function (el) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+    };
+  }
+
+  // ── Step layout: with weather + gearManager off, the gear-step Focus
+  // loop must NOT re-show gearpack (the shared gate helper); Trip Score is
+  // a BASE widget (user request) so it stays visible with weather off. ──
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  const scoreSlot = mkSlot('slot-score-at', 'Score');
+  const gearSlot = mkSlot('slot-gearpack-at', 'GearPack');
+  const hydSlot = mkSlot('slot-hydration-at', 'HydrationTracker');
+  const wxSlot = mkSlot('slot-weather-at', 'WeatherTimeline');
+  focusGrid.appendChild(scoreSlot);
+  focusGrid.appendChild(hydSlot);
+  focusGrid.appendChild(wxSlot);
+  secGrid.appendChild(gearSlot);
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      if (!m) return null;
+      return focusGrid.querySelector(sel) || secGrid.querySelector(sel);
+    },
+  };
+  const win = makeDefaultSandboxWindow();
+  win.localStorage.setItem('plugin_weather', 'false');
+  win.localStorage.setItem('plugin_gearManager', 'false');
+  win.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy',
+  }));
+  win.__document__ = {
+    getElementById: function (id) {
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };  const sandbox = runOrchestratorInSandbox(win);
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.tdTripConfirmState = sandbox.tdTripConfirmState;
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+
+  tester.assert(scoreSlot.style.display !== 'none',
+    'step layout: score stays visible when weather plugin is off (base widget)');
+  tester.assertEq(gearSlot.style.display, 'none',
+    'step layout: gearpack stays hidden when gearManager is off');
+  tester.assertEq(hydSlot.style.display, 'none',
+    'step layout: hydration stays hidden when weather plugin is off');
+
+  // ── Filter-click reset: a mounted slot must not re-appear via the
+  // category-filter reset when its owning plugin is disabled. ──
+  function mkWidget() {
+    return { style: { display: '' }, getAttribute: function () { return null; } };
+  }
+  function mkFSlot(id, cat, widget) {
+    return {
+      id: id, style: { display: '' }, _cat: cat,
+      widget: widget || mkWidget(),
+      getAttribute: function (n) { return n === 'data-widget-cat' ? this._cat : null; },
+      querySelector: function (sel) { return sel === ':scope > .widget' ? this.widget : null; },
+    };
+  }
+  function mkFGrid(id, slots) {
+    return {
+      id: id, _slots: slots,
+      querySelectorAll: function (sel) { return sel === '[data-widget-cat]' ? this._slots.slice() : []; },
+    };
+  }
+  const fFocus = [
+    mkFSlot('slot-insights-at', 'planning'),
+    mkFSlot('slot-score-at', 'planning'),
+  ];
+  const fSec = [
+    mkFSlot('slot-gearpack-at', 'gear'),
+  ];
+  const fFocusGrid = mkFGrid('ov-focus-grid', fFocus);
+  const fSecGrid = mkFGrid('ov-secondary-grid', fSec);
+  const allCount = { textContent: '' };
+  const allPill = {
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+    getAttribute: function () { return 'all'; },
+    setAttribute: function () {},
+    querySelector: function () { return allCount; },
+  };
+  const pillsRef = [allPill];
+  const bar = {
+    id: 'at-filters-bar', _attrs: {}, _clicks: [],
+    setAttribute: function (n, v) { this._attrs[n] = String(v); },
+    getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+    addEventListener: function (t, fn) { this._clicks.push({ type: t, fn: fn }); },
+    querySelector: function (sel) { return sel === '.pill[data-filter="all"]' ? allPill : null; },
+    querySelectorAll: function (sel) { return sel === '.pill[data-filter]' ? pillsRef.slice() : []; },
+  };
+  const catContainer = { innerHTML: '' };
+  const tools = {};
+  const win2 = makeDefaultSandboxWindow();
+  win2.localStorage.setItem('plugin_weather', 'false');
+  win2.localStorage.setItem('plugin_gearManager', 'false');
+  win2.__document__ = {
+    getElementById: function (id) {
+      if (id === 'at-filters-bar') return bar;
+      if (id === 'at-canvas-tools') return tools;
+      if (id === 'at-cat-pills') return catContainer;
+      if (id === 'ov-focus-grid') return fFocusGrid;
+      if (id === 'ov-secondary-grid') return fSecGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sb2 = runOrchestratorInSandbox(win2);
+  sb2.window.atUpdateCanvasTools();
+  // Click the All pill (the reset path) — score/gearpack have mounted
+  // widget content, but their owning plugins are disabled.
+  bar._clicks[0].fn({ target: allPill });
+  // Trip Score is a BASE widget (user request): with weather off the score
+  // slot is still shown; only the gearManager-gated gear pack stays hidden.
+  tester.assertEq(fFocus[1].style.display, '',
+    'filter All: score slot shown even when weather plugin is off (base widget)');
+  tester.assertEq(fSec[0].style.display, 'none',
+    'filter All: gear pack slot not re-shown when gearManager is off');
+  tester.assertEq(fFocus[0].style.display, '',
+    'filter All: non-gated insights slot still visible');
+});
+
 // ─── Wrap Hub: Finished expedition horizontal action strip ─────────────────
 tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip', function () {
   const sandbox = runOrchestratorInSandbox();
@@ -9110,6 +9628,147 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   sandbox.window.atHydrateWrapHub(canvas);
   tester.assertEq(wrapHub.hidden, true, 'wrapHub is hidden when trip is active');
   tester.assertEq(stepper.style.display, '', 'stepper is visible when trip is active');
+
+  // Plugin-gated wrap cards (user request): with gearManager + journal
+  // disabled the Gear & Audit and Trail Journal cards hide and the progress
+  // counts only the visible cards (Milestones + Share & Export → 2 / 2).
+  const offWin = makeDefaultSandboxWindow();
+  offWin.globalIsPluginEnabled = function (id) { return (id === 'gearManager' || id === 'journal') ? false : true; };
+  const sb2 = runOrchestratorInSandbox(offWin);
+  sb2.window.atClearActiveTripState();
+  sb2.window.localStorage.removeItem('td_shell_designer_draft');
+  sb2.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  const cards = {};
+  function mkCard() { return { className: 'at-wrap-card status-pending', textContent: '', style: { display: '' } }; }
+  ['gear', 'journal', 'badges', 'export'].forEach(function (k) { cards[k] = mkCard(); });
+  const offHub = {
+    style: { display: 'none' }, hidden: true,
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-card-gear') return cards.gear;
+      if (sel === '#at-wrap-card-journal') return cards.journal;
+      if (sel === '#at-wrap-card-badges') return cards.badges;
+      if (sel === '#at-wrap-card-export') return cards.export;
+      if (sel === '#at-wrap-badge-gear' || sel === '#at-wrap-badge-journal') return { className: '', textContent: '' };
+      if (sel === '#at-wrap-progress-fill') return { style: {} };
+      return null;
+    },
+  };
+  const binds = {};
+  const canvas2 = {
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-hub') return offHub;
+      if (sel === '#at-rm-stepper') return { style: {}, hidden: false, setAttribute: function () {}, removeAttribute: function () {} };
+      if (sel === '#at-hero-footer') return { style: {} };
+      if (sel === '#at-ov-score') return { classList: { add: function () {} } };
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { binds[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb2.window.atHydrateWrapHub(canvas2);
+  tester.assertEq(cards.gear.style.display, 'none', 'gearManager off → Gear & Audit card hidden');
+  tester.assertEq(cards.journal.style.display, 'none', 'journal off → Trail Journal card hidden');
+  tester.assert(cards.badges.style.display === '' && cards.export.style.display === '',
+    'milestones + export cards stay visible');
+  tester.assertEq(binds['at-wrap-progress-text'], '2 / 2 Ready',
+    'progress counts only the visible cards (got "' + binds['at-wrap-progress-text'] + '")');
+
+  // User request: Milestones & Badges card is owned by the achievements
+  // plugin — with it disabled the card hides and the progress counts only
+  // the remaining visible cards (gear + journal → 3 / 3 when both on).
+  const achOffWin = makeDefaultSandboxWindow();
+  achOffWin.globalIsPluginEnabled = function (id) { return (id === 'achievements') ? false : true; };
+  const sb3 = runOrchestratorInSandbox(achOffWin);
+  sb3.window.atClearActiveTripState();
+  sb3.window.localStorage.removeItem('td_shell_designer_draft');
+  sb3.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+  const achCards = {};
+  ['gear', 'journal', 'badges', 'export'].forEach(function (k) { achCards[k] = mkCard(); });
+  const achHub = {
+    style: { display: 'none' }, hidden: true,
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-card-gear') return achCards.gear;
+      if (sel === '#at-wrap-card-journal') return achCards.journal;
+      if (sel === '#at-wrap-card-badges') return achCards.badges;
+      if (sel === '#at-wrap-card-export') return achCards.export;
+      if (sel === '#at-wrap-badge-gear' || sel === '#at-wrap-badge-journal') return { className: '', textContent: '' };
+      if (sel === '#at-wrap-progress-fill') return { style: {} };
+      return null;
+    },
+  };
+  const achBinds = {};
+  const canvas3 = {
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-hub') return achHub;
+      if (sel === '#at-rm-stepper') return { style: {}, hidden: false, setAttribute: function () {}, removeAttribute: function () {} };
+      if (sel === '#at-hero-footer') return { style: {} };
+      if (sel === '#at-ov-score') return { classList: { add: function () {} } };
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { achBinds[m[1]] = v; } };
+      return null;
+    },
+  };
+  sb3.window.atHydrateWrapHub(canvas3);
+  tester.assertEq(achCards.badges.style.display, 'none', 'achievements off → Milestones card hidden');
+  tester.assert(achCards.gear.style.display === '' && achCards.journal.style.display === ''
+    && achCards.export.style.display === '',
+    'achievements off → gear, journal, export cards stay visible');
+  // 3 visible cards, of which gear (0 dead weight → audited) and export are
+  // ready; journal shows "✍️ Notes" until an entry exists → 2 / 3.
+  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 Ready',
+    'achievements off → Milestones dropped from the total; ready counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
+
+  // Share & Export card is wired to the REAL PDF export path (not a
+  // placeholder): tapping it invokes globalDownloadTripSummary with the
+  // click event + the active trip draft — the same seam as the header
+  // more-menu Export PDF action.
+  const exportClicks = [];
+  const exportCardEl = { addEventListener: function (t, fn) { if (t === 'click') exportClicks.push(fn); } };
+  const wireHub = {
+    getAttribute: function () { return null; },
+    setAttribute: function () {},
+    querySelector: function (sel) { if (sel === '#at-wrap-card-export') return exportCardEl; return null; },
+  };
+  sb2.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00' }));
+  const pdfArgs = [];
+  sb2.window.globalDownloadTripSummary = function (ev, draft) { pdfArgs.push({ ev: ev, draft: draft }); };
+  sb2.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub; return null; } });
+  tester.assert(exportClicks.length >= 1, 'export card click handler wired');
+  const fakeEv = { target: exportCardEl, preventDefault: function () {} };
+  exportClicks[0](fakeEv);
+  tester.assert(pdfArgs.length === 1 && pdfArgs[0].ev === fakeEv
+    && pdfArgs[0].draft && pdfArgs[0].draft.origin === 'Sierra',
+    'export card tap invokes globalDownloadTripSummary(ev, draft) — not a placeholder');
+});
+
+tester.group('Group 40d — achievement overlay gated on the achievements plugin', function () {
+  // User request: after completing a trip the achievement progression
+  // dialog must NOT appear when the achievements plugin is disabled.
+  // Root cause: globalShowAchievementProgressionOverlay (src/utils/
+  // AnimationEffects.html) gated on window.globalIsPluginActive — a
+  // function that is NEVER defined anywhere in the codebase — so the
+  // typeof guard silently skipped the gate and the dialog always fired.
+  // The gate must use the canonical globalIsPluginEnabled seam
+  // (PluginsManager) with the localStorage fallback, and the completion
+  // path must still call the overlay (it is the overlay's job to gate).
+  const animSrc = fs.readFileSync(__dirname + '/../utils/AnimationEffects.html', 'utf8');
+  const overlayStart = animSrc.indexOf('function globalShowAchievementProgressionOverlay()');
+  tester.assert(overlayStart !== -1, 'AnimationEffects.html defines globalShowAchievementProgressionOverlay');
+  const overlayBody = animSrc.slice(overlayStart);
+  tester.assert(overlayBody.indexOf("globalIsPluginEnabled('achievements')") !== -1,
+    'overlay gates on globalIsPluginEnabled(\'achievements\') (canonical plugin seam)');
+  tester.assert(overlayBody.indexOf("localStorage.getItem('plugin_achievements')") !== -1,
+    'overlay falls back to the plugin_achievements storage flag when the gate fn is absent');
+  tester.assert(overlayBody.indexOf('globalIsPluginActive') === -1,
+    'overlay no longer references the never-defined globalIsPluginActive gate');
+  // The completion path still invokes the overlay — the gate lives inside
+  // the overlay itself so every caller is covered.
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(atSrc.indexOf('globalShowAchievementProgressionOverlay') !== -1,
+    'ActiveTripView completion path still calls the overlay (gate is inside it)');
 });
 
 const out = tester.report();

@@ -399,7 +399,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 2. Trail Journal -->
-      <button type="button" class="at-wrap-card status-pending" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Open Trail Journal">
+      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Open Trail Journal">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
@@ -408,7 +408,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub">Notes &amp; Memories</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge cyan" id="at-wrap-badge-journal">✍️ Notes</span>
+          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal">✍️ Notes</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -422,7 +422,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 3. Milestones & Badges -->
-      <button type="button" class="at-wrap-card status-achievement" id="at-wrap-card-badges" data-at-wrap-action="badges" aria-label="View Milestones and Badges">
+      <button type="button" class="at-wrap-card status-milestones" id="at-wrap-card-badges" data-at-wrap-action="badges" aria-label="View Milestones and Badges">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">🎖️</span>
@@ -431,7 +431,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub">Badges &amp; Records</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge purple" id="at-wrap-badge-badges">✨ Milestones</span>
+          <span class="at-wrap-card-badge blue" id="at-wrap-badge-badges">✨ Milestones</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -445,7 +445,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 4. Share & Export -->
-      <button type="button" class="at-wrap-card status-done" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip">
+      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
@@ -454,7 +454,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub">PDF, GPX &amp; Card</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge emerald" id="at-wrap-badge-export">✓ Ready</span>
+          <span class="at-wrap-card-badge yellow" id="at-wrap-badge-export">✓ Ready</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -485,18 +485,6 @@ var AT_HERO_TEMPLATE = `
         </button>
       </div>
     </div>
-  </div>
-  <!-- Hero warning teaser (AT-7): slim one-line pointer to the Insights
-       card when high/med advisories exist. Hidden by default — shown by
-       atUpdateWarningTeaser (display + bindings), click/keyboard wired by
-       atWireHeroWarnTeaser (open Advisory + scroll to Insights). -->
-  <div class="ov-hero-warn" id="at-ov-hero-warn" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
-    <span class="warn-ic" aria-hidden="true">🚩</span>
-    <div class="warn-body">
-      <div class="warn-title" data-bind="at-ov-warn-title">Advisories found</div>
-      <div class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> HIGH · <span class="med" data-bind="at-ov-warn-med">0</span> MED advisories detected on route</div>
-    </div>
-    <span class="warn-arrow" aria-hidden="true">Review Hazards →</span>
   </div>
   <!-- Deprecated pre-deploy trip banner (user request): a trip that is still
        in pre-deploy but whose planned start time has ALREADY PASSED is stale —
@@ -621,6 +609,10 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
+      <span class="dw-sec-tools">
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+      </span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="ov-grid" id="ov-focus-grid">
@@ -661,6 +653,10 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
+      <span class="dw-sec-tools">
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+      </span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
@@ -1261,8 +1257,11 @@ function atHydrateOverview(canvas, draft) {
   var wxPluginOn = atIsPluginEnabled('weather');
   var scoreRing = canvas.querySelector('#at-ov-score');
   if (scoreRing) {
+    // Trip Score is a base widget (user request): the hero ring shows even
+    // with the weather plugin off — the score falls back to the intensity
+    // heuristic (Tier 2 in atComputeTripScore) when no live weather exists.
     if (scoreRing.style) {
-      scoreRing.style.display = wxPluginOn ? '' : 'none';
+      scoreRing.style.display = '';
     }
     var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
@@ -1297,65 +1296,6 @@ function atHydrateOverview(canvas, draft) {
   var rain = (draft.forecastSource === 'mock') ? 10 : 30;
   var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
   var wxIcon = wxIcons[intensity] || '⛅';
-  // AT-7 preview: populate warning teaser from advisory data.
-  atUpdateWarningTeaser(canvas, draft);
-}
-
-// ── AT-7: Warning teaser helper ──────────────────────────────────────
-// Consolidated from `atHydrateOverview` + `globalUpdateTripUI` to avoid
-// duplicated advisory-counting logic. Shows/hides the `.ov-hero-warn`
-// bar and writes the title/count bindings.
-// RED-only gate (user request): the bar surfaces only when the forecast
-// carries HIGH-severity advisories — yellow/med-only forecasts stay quiet
-// (they surface on the confirm CTA instead). The headline prefers a
-// high-severity advisory title so it matches the red warning it represents.
-function atUpdateWarningTeaser(canvas, draft) {
-  if (!canvas) return;
-  if (!draft) draft = atReadTripDraft();
-  var warnEl = canvas.querySelector('#at-ov-hero-warn');
-  if (!warnEl) return;
-  try {
-    // While RED hazards are unacknowledged the primary CTA is the single
-    // review action. Hide this secondary teaser to avoid competing review
-    // affordances; it returns once the gate is satisfied.
-    if (atHazardsNeedAcknowledgement(tdTripConfirmState || atLoadConfirmState())) {
-      if (warnEl.style) warnEl.style.display = 'none';
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-      return;
-    }
-    var advisories = atDeriveAdvisories(draft);
-    var highCnt = 0, medCnt = 0;
-    if (advisories && advisories.length) {
-      for (var k = 0; k < advisories.length; k++) {
-        if (advisories[k].severity === 'high') highCnt++;
-        else if (advisories[k].severity === 'med') medCnt++;
-      }
-    }
-    if (highCnt > 0) {
-      if (warnEl.style) warnEl.style.display = 'flex';
-      if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
-      var titleAdv = null;
-      if (advisories && advisories.length) {
-        for (var t = 0; t < advisories.length; t++) {
-          if (advisories[t] && advisories[t].severity === 'high') { titleAdv = advisories[t]; break; }
-        }
-        if (!titleAdv) titleAdv = advisories[0];
-      }
-      atSetBind(canvas, 'at-ov-warn-title', (titleAdv && titleAdv.title) || 'Advisories found');
-      atSetBind(canvas, 'at-ov-warn-high', String(highCnt));
-      atSetBind(canvas, 'at-ov-warn-med', String(medCnt));
-    } else {
-      if (warnEl.style) warnEl.style.display = 'none';
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-    }
-  } catch (_) {
-    if (warnEl.style) warnEl.style.display = 'none';
-    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-  }
 }
 
 // ── Deprecated pre-deploy trip (user request) ─────────────────────────
@@ -1542,21 +1482,26 @@ function atBuildTripTriggers() {
   out.push({ icon: '📓', label: atIsPluginEnabled('journal') ? 'Journal enabled' : 'Journal off' });
   // Weather conditions picked up (cold / rain / wind) — same live seam as
   // the hero weather block; falls back silently when no service is ready.
-  try {
-    var ws = (typeof window !== 'undefined')
-      ? (window.__tdWeatherService || window.WeatherInteractor || null) : null;
-    if (ws && typeof ws.getWeatherData === 'function') {
-      var wd = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
-      var cur = wd && wd.current;
-      var tags = [];
-      if (cur) {
-        if (typeof cur.temp === 'number' && cur.temp < 5) tags.push('Cold');
-        if (typeof cur.rain === 'number' && cur.rain >= 30) tags.push('Rain');
-        if (typeof cur.wind === 'number' && cur.wind >= 25) tags.push('Wind');
+  // User request: with the weather plugin disabled the forecast isn't
+  // available, so the triggers list must NOT claim weather data (the hero
+  // hides the weather block entirely in that state).
+  if (atIsPluginEnabled('weather')) {
+    try {
+      var ws = (typeof window !== 'undefined')
+        ? (window.__tdWeatherService || window.WeatherInteractor || null) : null;
+      if (ws && typeof ws.getWeatherData === 'function') {
+        var wd = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+        var cur = wd && wd.current;
+        var tags = [];
+        if (cur) {
+          if (typeof cur.temp === 'number' && cur.temp < 5) tags.push('Cold');
+          if (typeof cur.rain === 'number' && cur.rain >= 30) tags.push('Rain');
+          if (typeof cur.wind === 'number' && cur.wind >= 25) tags.push('Wind');
+        }
+        if (tags.length) out.push({ icon: '🌧️', label: tags.join(' · ') + ' picked up' });
       }
-      if (tags.length) out.push({ icon: '🌧️', label: tags.join(' · ') + ' picked up' });
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
   // Warnings severity (high / med) from the shared advisory seam.
   try {
     var advisories = atDeriveAdvisories(draft);
@@ -1632,6 +1577,83 @@ function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
   const draft = atReadTripDraft();
   try { atHydrateOverview(canvas, draft); } catch (_) {}
+  // User request: the Briefing side panel carries a My Notes section — the
+  // same notes the My Notes widget manages (td_notes via the canonical
+  // TripDialedStorage adapter with the legacy flat-key fallback).
+  try { atHydrateBriefingNotes(canvas); } catch (_) {}
+}
+
+// Read the user's notes (same storage contract as NotesWidget.mjs).
+function _atReadBriefingNotes() {
+  try {
+    if (typeof window !== 'undefined' && window.TripDialedStorage &&
+        typeof window.TripDialedStorage.get === 'function') {
+      var v = window.TripDialedStorage.get('td_notes', []);
+      if (Array.isArray(v)) return v;
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_notes');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    }
+  } catch (_) { /* private mode / quota */ }
+  return [];
+}
+
+function _atBriefingT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) {}
+  return fallback;
+}
+
+// Hydrate the briefing side panel's My Notes section (#at-side-briefing-
+// content). Read-only mirror: the My Notes widget is the canonical editor,
+// so rows here show emoji + text (done rows struck through) without
+// duplicating state-management. Empty list renders a muted hint.
+function atHydrateBriefingNotes(canvas) {
+  // Resolve the content host — document-first (same lookup the side-panel
+  // routing uses; the side panel is always mounted in the document) with a
+  // canvas-scoped fallback for sandboxed mounts.
+  var host = null;
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      host = document.getElementById('at-side-briefing-content');
+    }
+    if (!host && canvas && typeof canvas.querySelector === 'function') {
+      host = canvas.querySelector('#at-side-briefing-content');
+    }
+  } catch (_) {}
+  if (!host) return;
+  var notes = _atReadBriefingNotes();
+  var title = _atBriefingT('widget.title.notes', 'My Notes');
+  var html = '<div class="at-brief-notes">'
+    + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
+    + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
+    + '<span class="at-brief-notes-count">' + notes.length + '</span>'
+    + '</div>';
+  if (!notes.length) {
+    html += '<p class="at-brief-notes-empty">'
+      + escapeHtml(_atBriefingT('widget.notes.emptyDesc', 'Add reminders or to-dos for this trip above.'))
+      + '</p>';
+  } else {
+    html += '<ul class="at-brief-notes-list">';
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i] || {};
+      html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '">'
+        + '<span class="at-brief-note-emoji" aria-hidden="true">' + escapeHtml(n.emoji || '\u{1F4CC}') + '</span>'
+        + '<span class="at-brief-note-text">' + escapeHtml(n.text || '') + '</span>'
+        + '</li>';
+    }
+    html += '</ul>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
 }
 
 // ─── P4.4 advisory helpers ────────────────────────────
@@ -2316,6 +2338,26 @@ function atSyncCanvasHeadLock(canvas) {
 // DashboardCustomizeMenu merges so neither view wipes the other's order).
 // Safe no-op when the ov grids aren't mounted (dashboard mode, tests
 // without a DOM).
+// Canonical plugin-ownership gate for AT widget slots. Mirrors the
+// WidgetRegistry mount gate (catalogue pluginId) so a disabled owning
+// plugin hides the slot in EVERY arrange/layout/filter path — not just at
+// mount (the arrange pass runs before mount, and the step layout + filter
+// clicks re-apply visibility without a re-mount). vis carries the
+// persisted visibility map so the weather-derived score slot honors an
+// explicit user pin (Customize) exactly like the arrange pass does.
+function atSlotPluginHidden(slotId, vis) {
+  if (slotId === 'slot-hydration-at') return !atIsPluginEnabled('weather');
+  // Trip Score is a BASE widget (user request): it belongs to the always-on
+  // system plugin (same as My Notes — catalogue pluginId 'system'), so it is
+  // NOT weather-gated. The score falls back to the intensity heuristic (and
+  // the widget's demo state) when no weather data is available. The user can
+  // still hide it via Customize (vis[slotId] === false handled by callers).
+  if (slotId === 'slot-score-at') return false;
+  if (slotId === 'slot-gearpack-at') return !atIsPluginEnabled('gearManager');
+  if (slotId === 'slot-water-radar-at') return !atMapPluginEnabled();
+  return false;
+}
+
 function globalArrangeActiveTripWidgets() {
   if (typeof document === 'undefined') return;
   var focusGrid = document.getElementById('ov-focus-grid');
@@ -2366,19 +2408,24 @@ function globalArrangeActiveTripWidgets() {
       if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
       var slot = byId[id];
       if (!slot.style) continue;
-      if (id === 'slot-hydration-at' && !atIsPluginEnabled('weather')) {
-        slot.style.display = 'none';
-        continue;
-      }
-      if (id === 'slot-gearpack-at' && !atIsPluginEnabled('gearManager')) {
-        slot.style.display = 'none';
-        continue;
-      }
-      // On-Trail Water Radar renders on the in-app Map — it is map-plugin
-      // owned, so hide it alongside the map card when the plugin is off
-      // (the widget cannot show without an inmap surface).
-      if (id === 'slot-water-radar-at' && !atMapPluginEnabled()) {
-        slot.style.display = 'none';
+      // Plugin-ownership gate: Trip Score is weather-derived
+      // (atComputeWeatherScore), Gear Pack is gearManager-owned, Water
+      // Radar is map-owned (renders on the in-app Map), HydrationTracker
+      // sits under the weather surface. A disabled owning plugin hides the
+      // slot regardless of mount order; re-enabling restores it (arrange
+      // re-runs on plugin toggles) while an explicit user pin still wins
+      // for the score slot.
+      if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
+          id === 'slot-water-radar-at' || id === 'slot-hydration-at') {
+        if (atSlotPluginHidden(id, vis)) {
+          slot.style.display = 'none';
+        } else {
+          // Plugin on: restore the slot to its visibility state — a
+          // previous plugin-off pass may have left display:none, and the
+          // generic vis branch below would never touch it (no override
+          // key). User hide still wins.
+          slot.style.display = vis[id] === false ? 'none' : '';
+        }
         continue;
       }
       if (vis[id] === false) slot.style.display = 'none';
@@ -2636,7 +2683,11 @@ function atApplyStepWidgetLayout(canvas, step) {
     var fSlot = canvas.querySelector('#' + fId);
     if (!fSlot) continue;
     focusGrid.appendChild(fSlot);
-    if (vis[fId] === false) {
+    // Plugin-gated slots (gear pack when gearManager is off, score when
+    // weather is off) must never be re-shown by the step layout — the
+    // arrange pass applies the same rule (shared gate helper).
+    var fForcedHidden = atSlotPluginHidden(fId, vis);
+    if (fForcedHidden || vis[fId] === false) {
       if (fSlot.style) fSlot.style.display = 'none';
     } else {
       if (fSlot.style) fSlot.style.display = '';
@@ -2666,7 +2717,10 @@ function atApplyStepWidgetLayout(canvas, step) {
     if (focusList.indexOf(slotId) !== -1) continue;
     var secSlot = canvas.querySelector('#' + slotId);
     if (!secSlot) continue;
-    if (vis[slotId] === false) {
+    // Same plugin gate as step 1 — a disabled owning plugin never reveals
+    // the slot in the secondary grid either (shared gate helper).
+    var forcedHidden = atSlotPluginHidden(slotId, vis);
+    if (forcedHidden || vis[slotId] === false) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else if (vis[slotId] === true) {
       if (secSlot.style) secSlot.style.display = '';
@@ -2884,15 +2938,26 @@ function atUpdateCanvasTools() {
     bar.setAttribute('data-at-filter-wired', 'true');
     bar.addEventListener('click', function (ev) {
       var t = ev && ev.target;
-      if (!t || typeof t.getAttribute !== 'function') return;
-      var filter = t.getAttribute('data-filter');
+      // Resolve the pill even when the click lands on its label/count spans
+      // (the [data-i18n] label and .cat-count are siblings inside the
+      // button). Without closest(), a click on the label text silently did
+      // nothing and the All pill kept its highlight (user request).
+      var pill = null;
+      if (t && typeof t.closest === 'function') {
+        try { pill = t.closest('.pill[data-filter]'); } catch (_) {}
+      }
+      if (!pill && t && typeof t.getAttribute === 'function' && t.getAttribute('data-filter')) {
+        pill = t;
+      }
+      if (!pill) return;
+      var filter = pill.getAttribute('data-filter');
       if (!filter) return;
 
       // Toggle pill active states + aria-pressed (query the bar: it holds
       // the All pill + all category pills).
       var allPills = bar.querySelectorAll('.pill[data-filter]');
       for (var p = 0; p < allPills.length; p++) {
-        var active = allPills[p] === t;
+        var active = allPills[p] === pill;
         if (typeof allPills[p].classList.toggle === 'function') allPills[p].classList.toggle('on', active);
         if (typeof allPills[p].setAttribute === 'function') allPills[p].setAttribute('aria-pressed', active ? 'true' : 'false');
       }
@@ -2910,27 +2975,61 @@ function atUpdateCanvasTools() {
       for (var r = 0; r < allSlots.length; r++) {
         var rslot = allSlots[r];
         if (rslot.querySelector(':scope > .widget')) {
-          // Template-default-hidden slots (map/celestial/debrief) stay hidden
-          // unless the user explicitly enabled them via Customize (vis=true).
-          rslot.style.display = (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true) ? 'none' : '';
+          // Plugin-ownership gates (score/gearpack/water-radar/hydration)
+          // are re-applied here too: the arrange pass hides these slots,
+          // but a filter click must never re-reveal a slot whose owning
+          // plugin is disabled. Template-default-hidden slots
+          // (map/celestial/debrief) stay hidden unless the user explicitly
+          // enabled them via Customize (vis=true).
+          rslot.style.display = (atSlotPluginHidden(rslot.id, vis) || (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true)) ? 'none' : '';
         } else if (rslot.style.display !== 'none') {
           rslot.style.display = 'none';
         }
       }
-      // Apply the category filter (hidden-by-override slots stay hidden).
+      // Apply the category filter (hidden-by-override + plugin-gated slots
+      // stay hidden).
       for (var f = 0; f < allSlots.length; f++) {
         var fslot = allSlots[f];
         var isHidden = vis[fslot.id] === false;
         if (filter === 'all') {
-          fslot.style.display = (isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
+          fslot.style.display = (atSlotPluginHidden(fslot.id, vis) || isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
         } else {
           var fcats = fslot.getAttribute('data-widget-cat') || '';
           var matches = fcats.indexOf(filter) !== -1;
-          fslot.style.display = (matches && !isHidden && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
+          fslot.style.display = (matches && !isHidden && !atSlotPluginHidden(fslot.id, vis) && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
         }
       }
     });
   }
+
+  // ── Per-section widget expand/collapse (dw-sec-tools) ──
+  var secTools = (typeof document.querySelectorAll === 'function')
+    ? document.querySelectorAll('.ov-section-head .dw-sec-tools') : [];
+  secTools.forEach(function (tools) {
+    if (tools.getAttribute('data-at-sec-tools-wired') === 'true') return;
+    tools.setAttribute('data-at-sec-tools-wired', 'true');
+    tools.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-dw-sec-action]') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      var head = tools.closest('.ov-section-head');
+      if (!head) return;
+      var gridId = head.id.replace('-head', '-grid');
+      var grid = document.getElementById(gridId);
+      if (!grid) return;
+      var action = btn.getAttribute('data-dw-sec-action');
+      var newState = action === 'collapse' ? 'mini' : 'expanded';
+      var widgets = grid.querySelectorAll('[data-widget]');
+      widgets.forEach(function (w) {
+        if (typeof window !== 'undefined' && window.WidgetRegistry &&
+            typeof window.WidgetRegistry.setWidgetState === 'function') {
+          window.WidgetRegistry.setWidgetState(w, newState);
+        } else {
+          w.classList.toggle('collapsed', newState === 'mini');
+        }
+      });
+    });
+  });
 }
 
 // ── Header more-menu wiring ──────────────────────────────────────────
@@ -3662,12 +3761,18 @@ function atOpenLockedStepModal(step) {
     // request). The header icon is a real emoji (📋 Briefing) — a raw
     // \\u26C5 escape would render as literal text in the modal header.
     if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      // Forecast Detail is weather-plugin owned (same gate as the Forecast
+      // widget and the hero weather block) — with the plugin off, the
+      // locked briefing must NOT render a forecast surface (user request).
+      var wxOn = atIsPluginEnabled('weather');
       var body = '<div class="at-locked-briefing-modal" data-at-locked-briefing>' +
         '<div class="at-locked-briefing-main">' +
-          '<div class="at-locked-briefing-section" data-at-locked-forecast>' +
-            '<div class="at-locked-briefing-title">🌤️ Forecast Detail</div>' +
-            '<div data-at-locked-forecast-mount></div>' +
-          '</div>' +
+          (wxOn
+            ? '<div class="at-locked-briefing-section" data-at-locked-forecast>' +
+              '<div class="at-locked-briefing-title">🌤️ Forecast Detail</div>' +
+              '<div data-at-locked-forecast-mount></div>' +
+            '</div>'
+            : '') +
           '<div class="at-locked-briefing-section" data-at-locked-insights>' +
             '<div class="at-locked-briefing-title">🛡️ Trip Insights &amp; Warnings</div>' +
             '<div data-at-locked-insights-mount></div>' +
@@ -3693,7 +3798,7 @@ function atOpenLockedStepModal(step) {
       } catch (_) { return false; }
       try {
         if (overlay && typeof overlay.querySelector === 'function') {
-          var forecastHost = overlay.querySelector('[data-at-locked-forecast-mount]');
+          var forecastHost = wxOn ? overlay.querySelector('[data-at-locked-forecast-mount]') : null;
           var insightsHost = overlay.querySelector('[data-at-locked-insights-mount]');
           if (forecastHost && typeof window.mountForecastFull === 'function') {
             window.mountForecastFull(forecastHost, { readOnly: true });
@@ -3702,12 +3807,11 @@ function atOpenLockedStepModal(step) {
             window.mountInsightsFull(insightsHost, { readOnly: true });
           }
           // Right column = the real Briefing panel (read-only — the trip
-          // has already moved past this step, so the confirm CTA is omitted
-          // via getContent({ noConfirm: true }), same as the legacy fallback).
+          // has already moved past this step).
           var briefHost = overlay.querySelector('[data-at-locked-briefing-copy]');
           if (briefHost && typeof window.BriefingPanel === 'object' &&
               typeof window.BriefingPanel.getContent === 'function') {
-            briefHost.innerHTML = window.BriefingPanel.getContent({ noConfirm: true }) || '';
+            briefHost.innerHTML = window.BriefingPanel.getContent() || '';
           }
         }
       } catch (_) {}
@@ -3716,7 +3820,7 @@ function atOpenLockedStepModal(step) {
     var br = (typeof window !== 'undefined' && window.BriefingPanel) || null;
     if (br && typeof br.getContent === 'function' &&
         typeof window.globalShowSharedModal === 'function') {
-      var body = '<div class="br-panel">' + (br.getContent({ noConfirm: true }) || '') + '</div>';
+      var body = '<div class="br-panel">' + (br.getContent() || '') + '</div>';
       window.globalShowSharedModal({
         id: 'at-locked-step-briefing',
         icon: '\u26C5',
@@ -3960,14 +4064,17 @@ function atHydrateDeployBtn(canvas) {
     var wxLabel = wxCta.querySelector('.cta-label');
     var wxIcon = wxCta.querySelector('.cta-ico');
     var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
+    // Generic CTA copy (user request): the wording must not presume the
+    // weather/forecast plugin — the gate is the conditions briefing step
+    // and the hazard review, which exist regardless of plugins.
     if (redPending) {
-      if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONFIRM FORECAST';
+      if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONTINUE';
       if (wxIcon) wxIcon.textContent = '🚩';
     } else if (yellowOnly) {
-      if (wxLabel) wxLabel.textContent = 'CONFIRM WEATHER & START TRIP';
+      if (wxLabel) wxLabel.textContent = 'CONFIRM & START TRIP';
       if (wxIcon) wxIcon.textContent = '✅';
     } else {
-      if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONFIRM FORECAST' : 'CONFIRM FORECAST';
+      if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONTINUE' : 'CONFIRM & CONTINUE';
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
     }
     if (wxCta.classList) {
@@ -3979,55 +4086,89 @@ function atHydrateDeployBtn(canvas) {
     }
     if (typeof wxCta.setAttribute === 'function') {
       if (redPending) {
-        wxCta.setAttribute('aria-label', 'Review serious hazards and confirm the forecast');
-        wxCta.setAttribute('title', 'Review the serious hazards and explicitly confirm the forecast in one action');
+        wxCta.setAttribute('aria-label', 'Review serious hazards and continue');
+        wxCta.setAttribute('title', 'Review the serious hazards and explicitly continue in one action');
       } else if (yellowOnly) {
-        wxCta.setAttribute('aria-label', 'Confirm weather and start trip');
-        wxCta.setAttribute('title', 'Confirm the forecast and start your trip in one step');
+        wxCta.setAttribute('aria-label', 'Confirm the briefing and start the trip');
+        wxCta.setAttribute('title', 'Confirm the conditions briefing and start your trip in one step');
       } else {
-        wxCta.setAttribute('aria-label', 'Confirm forecast');
-        wxCta.setAttribute('title', 'Confirm the current forecast');
+        wxCta.setAttribute('aria-label', 'Confirm and continue');
+        wxCta.setAttribute('title', 'Confirm the current conditions briefing and continue');
       }
     }
   }
   var hint = canvas.querySelector('#at-footer-hint') || canvas.querySelector('[data-bind="at-footer-hint"]');
   var hintIcon = canvas.querySelector('[data-bind="at-footer-hint-ico"]');
   var warnCounts = atWeatherWarningCounts();
+  // Acknowledged-warnings summary (user request): once the hazard gate is
+  // satisfied the footer hint carries the acknowledged advisory counts
+  // ("Acknowledged 🚩 1 HIGH · ⚠️ 3 MED advisories detected on route")
+  // instead of the old "No major concerns" line — the acknowledged warnings
+  // stay visible in the hero footer, and tapping the summary re-opens the
+  // issues dialog. Same counts as the CTA/tooltips, so they can't disagree.
+  var ackParts = [];
+  if (warnCounts.high > 0) ackParts.push('🚩 ' + warnCounts.high + ' HIGH');
+  if (warnCounts.med > 0) ackParts.push('⚠️ ' + warnCounts.med + ' MED');
+  var ackSummary = ackParts.length ? 'Acknowledged ' + ackParts.join(' · ') + ' advisories detected on route' : '';
   if (hint) {
     var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
       : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
-      : (redPending ? 'Serious hazards require review before you can confirm the forecast.'
+      : (redPending ? 'Serious hazards require review before you can continue.'
       : (wxConfirmed
-        ? 'No major concerns. Ready to start.'
+        ? (ackSummary || 'No major concerns. Ready to start.')
         : (warnCounts.high > 0
           ? warnCounts.high + ' severe advisories — review required before starting.'
           : (warnCounts.med > 0
             ? warnCounts.med + ' caution advisories — you can start now, or review them first.'
-            : 'Review conditions, then confirm the forecast.')))));
+            : 'Review conditions, then continue.')))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
     if (hintTarget) {
-      if (state === 'active') {
+      if (wxConfirmed && !redPending && ackSummary) {
+        // Acknowledged-warnings state (user request): the footer hint
+        // carries the acknowledged advisory summary instead of the old
+        // "No major concerns" line, and tapping the summary re-opens the
+        // issues dialog — same behavior the hero ack bar had. Real <button>
+        // = keyboard access for free.
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-open-issues" aria-label="View the acknowledged warnings">' + ackSummary + '</button>';
+        var issuesBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-open-issues')
+          : null;
+        if (issuesBtn && issuesBtn.getAttribute('data-hint-wired') !== '1') {
+          issuesBtn.setAttribute('data-hint-wired', '1');
+          issuesBtn.addEventListener('click', function (ev) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            try { atReviewHazards(); } catch (_) {}
+          });
+        }
+      } else if (state === 'active') {
         // User request: "Add notes" is highlighted + clickable — it opens
         // the Journal full panel (notes/tool mode). Real <button> = keyboard
         // access for free; scoped class so the action reads as a link.
-        hintTarget.innerHTML = 'Your trip is live. <button type="button" class="hint-link" id="at-hint-open-journal">Add notes</button> anytime, then finish when you are done.';
-        var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
-        if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
-          hintLink.setAttribute('data-hint-wired', '1');
-          hintLink.addEventListener('click', function (ev) {
-            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal', { tool: true, opener: hintLink });
-          });
+        // Journal plugin OFF → there is no notes surface, so the hint falls
+        // back to plain text (no button injected).
+        if (atIsPluginEnabled('journal')) {
+          hintTarget.innerHTML = 'Your trip is live. <button type="button" class="hint-link" id="at-hint-open-journal">Add notes</button> anytime, then finish when you are done.';
+          var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
+          if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
+            hintLink.setAttribute('data-hint-wired', '1');
+            hintLink.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal', { tool: true, opener: hintLink });
+            });
+          }
+        } else {
+          hintTarget.textContent = hintText;
         }
       } else {
         hintTarget.textContent = hintText;
       }
     }
   }
-  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : '👉');
+  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : ((wxConfirmed && ackSummary) ? '✅' : '👉'));
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
   var showWarn = state === 'pre-deploy' && !wxConfirmed && !redPending && warnCounts.high === 0 && warnCounts.med > 0;
   if (warnBtn) {
@@ -4071,13 +4212,13 @@ function atCompleteTrip(canvas) {
       if (typeof atApplyStepWidgetLayout === 'function') atApplyStepWidgetLayout(canvas, 'summary');
     } catch (_) {}
   };
-  if (typeof window.globalShowDeleteConfirmModal === 'function') {
-    window.globalShowDeleteConfirmModal({
-      title: 'Complete Trip',
-      message: 'Mark this trip as complete? You can review your trip log afterward.',
-      confirmLabel: 'Complete',
-      onConfirm: function () { _completeTrip(); }
-    });
+  if (atShowConfirmDialog({
+    title: 'Complete Trip',
+    message: 'Mark this trip as complete? You can review your trip log afterward.',
+    confirmLabel: 'Complete',
+    type: 'primary',
+    onConfirm: function () { _completeTrip(); }
+  })) {
     return;
   }
   _completeTrip();
@@ -4114,8 +4255,44 @@ function atHydrateWrapHub(canvas) {
 
   if (!isComplete || !wrapHub) return;
 
+  var gearOn = atIsPluginEnabled('gearManager');
+  var journalOn = atIsPluginEnabled('journal');
+  var achievementsOn = atIsPluginEnabled('achievements');
   var readyCount = 0;
   var totalCount = 4;
+
+  // Plugin-gated cards (user request): with the owning plugin disabled the
+  // wrap card must not link to a surface its plugin doesn't provide — hide
+  // the card and drop it from the progress count (gear → gearManager,
+  // journal → journal, Milestones → achievements; Share & Export is core
+  // and always shown). Same atIsPluginEnabled gate as the deploy row / tabs.
+  var cardGear = wrapHub.querySelector('#at-wrap-card-gear');
+  if (cardGear) {
+    if (!gearOn) {
+      if (cardGear.style) cardGear.style.display = 'none';
+      totalCount--;
+    } else if (cardGear.style) {
+      cardGear.style.display = '';
+    }
+  }
+  var cardJournal = wrapHub.querySelector('#at-wrap-card-journal');
+  if (cardJournal) {
+    if (!journalOn) {
+      if (cardJournal.style) cardJournal.style.display = 'none';
+      totalCount--;
+    } else if (cardJournal.style) {
+      cardJournal.style.display = '';
+    }
+  }
+  var cardBadges = wrapHub.querySelector('#at-wrap-card-badges');
+  if (cardBadges) {
+    if (!achievementsOn) {
+      if (cardBadges.style) cardBadges.style.display = 'none';
+      totalCount--;
+    } else if (cardBadges.style) {
+      cardBadges.style.display = '';
+    }
+  }
 
   // 1. Gear / Dead Weight status
   var dwCount = 0;
@@ -4132,9 +4309,8 @@ function atHydrateWrapHub(canvas) {
     }
   } catch (_) {}
 
-  var cardGear = wrapHub.querySelector('#at-wrap-card-gear');
   var badgeGear = wrapHub.querySelector('#at-wrap-badge-gear');
-  if (cardGear && badgeGear) {
+  if (gearOn && cardGear && badgeGear) {
     if (dwReviewed || dwCount === 0) {
       cardGear.className = 'at-wrap-card status-done';
       badgeGear.className = 'at-wrap-card-badge emerald';
@@ -4146,29 +4322,32 @@ function atHydrateWrapHub(canvas) {
       badgeGear.textContent = '⚠️ ' + dwCount + ' Unused';
     }
   }
-  atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? 'Verified ✓' : (dwCount > 0 ? (dwCount + ' unused items') : 'Review dead weight'));
+  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? 'Verified ✓' : (dwCount > 0 ? (dwCount + ' unused items') : 'Review dead weight'));
 
   // 2. Journal status
   var hasNotes = atHasJournalEntry();
-  var cardJournal = wrapHub.querySelector('#at-wrap-card-journal');
   var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
-  if (cardJournal && badgeJournal) {
+  if (journalOn && cardJournal && badgeJournal) {
     if (hasNotes) {
       cardJournal.className = 'at-wrap-card status-done';
       badgeJournal.className = 'at-wrap-card-badge emerald';
       badgeJournal.textContent = '✓ Logged';
       readyCount++;
     } else {
-      cardJournal.className = 'at-wrap-card status-pending';
-      badgeJournal.className = 'at-wrap-card-badge cyan';
+      cardJournal.className = 'at-wrap-card status-journal';
+      badgeJournal.className = 'at-wrap-card-badge purple';
       badgeJournal.textContent = '✍️ Notes';
     }
   }
-  atSetBind(canvas, 'at-wrap-journal-count', hasNotes ? 'Notes logged ✓' : 'Add trail note');
+  if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', hasNotes ? 'Notes logged ✓' : 'Add trail note');
 
-  // 3. Milestones & Badges
-  readyCount++;
-  atSetBind(canvas, 'at-wrap-badge-count', 'Expedition Records');
+  // 3. Milestones & Badges (plugin-gated: hidden + not counted when the
+  // achievements plugin is disabled — the wrap card links to the summary
+  // where the records/badges surface lives).
+  if (achievementsOn) {
+    readyCount++;
+    atSetBind(canvas, 'at-wrap-badge-count', 'Expedition Records');
+  }
 
   // 4. Share & Export
   readyCount++;
@@ -4219,17 +4398,39 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
   });
 
-  wireAction('#at-wrap-card-export', function () {
-    try {
-      if (typeof window.globalOpenExportDialog === 'function') {
-        window.globalOpenExportDialog();
-      } else if (typeof window.openExportDialog === 'function') {
-        window.openExportDialog();
-      } else if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('summary');
+  // Share & Export card → the same real PDF path as the header more-menu
+  // (globalDownloadTripSummary → journal-only → Global_PDF_Service), NOT a
+  // placeholder: the click event + draft feed the shared PDF utilities so
+  // the export lands on the graceful "use the Print dialog" toast when the
+  // server RPC stubs are unreachable.
+  var exportCard = wrapHub.querySelector('#at-wrap-card-export');
+  if (exportCard) {
+    exportCard.addEventListener('click', function (ev) {
+      try {
+        if (typeof window.globalDownloadTripSummary === 'function') {
+          window.globalDownloadTripSummary(ev, atReadTripDraft());
+        } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+          window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
+        } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
+          window.Global_PDF_Service.exportPdf();
+        }
+      } catch (_) {}
+    });
+    exportCard.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        try {
+          if (typeof window.globalDownloadTripSummary === 'function') {
+            window.globalDownloadTripSummary(ev, atReadTripDraft());
+          } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+            window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
+          } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
+            window.Global_PDF_Service.exportPdf();
+          }
+        } catch (_) {}
       }
-    } catch (_) {}
-  });
+    });
+  }
 
   wireAction('#at-wrap-btn-summary', function () {
     try {
@@ -4373,13 +4574,13 @@ function atWireDeployBtn(canvas) {
         if (btn && btn.style) btn.style.display = '';
         atHydrateDeployBtn(canvas);
       };
-      if (gearRatio.packed === 0 && typeof window.globalShowDeleteConfirmModal === 'function') {
-        window.globalShowDeleteConfirmModal({
-          title: 'Proceed with 0 items?',
-          message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
-          confirmLabel: 'Proceed with 0 items',
-          onConfirm: proceed,
-        });
+      if (gearRatio.packed === 0 && atShowConfirmDialog({
+        title: 'Proceed with 0 items?',
+        message: 'No gear items are packed yet. Confirm the gear step with an empty pack?',
+        confirmLabel: 'Proceed with 0 items',
+        type: 'warning',
+        onConfirm: proceed,
+      })) {
         return;
       }
       proceed();
@@ -5264,40 +5465,6 @@ function atWireInsightsCard(canvas) {
   });
 }
 
-// ── AT-7: Warning teaser click → expand Advisory card + scroll to it ─
-function atWireHeroWarnTeaser(canvas) {
-  if (!canvas) return;
-  var warnEl = canvas.querySelector('#at-ov-hero-warn');
-  if (!warnEl) return;
-  // Guard: don't double-wire on mode transitions.
-  if (warnEl.getAttribute('data-wired-warn') !== null) return;
-  warnEl.setAttribute('data-wired-warn', '');
-  function handleWarnClick() {
-    // Expand the Advisory card if collapsed.
-    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
-    // Scroll to the Insights widget + flash it — severity-colored pulse
-    // (user request: red for HIGH, orange for MED), owned by
-    // globalScrollToInsights.
-    try {
-      if (typeof window.globalScrollToInsights === 'function') {
-        window.globalScrollToInsights();
-      } else {
-        var advisoryPanel = canvas.querySelector('#slot-insights-at');
-        if (advisoryPanel && typeof advisoryPanel.scrollIntoView === 'function') {
-          try { advisoryPanel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-        }
-      }
-    } catch (_) {}
-  }
-  warnEl.addEventListener('click', handleWarnClick);
-  warnEl.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter' || ev.key === ' ') {
-      ev.preventDefault();
-      handleWarnClick();
-    }
-  });
-}
-
 // ── Footer Review Warnings button (user request) ─────────────────────
 // The footer hint's warning action: open the advisory briefing, then scroll
 // to the Trip Insights & Warnings widget and flash it for a few seconds
@@ -5560,8 +5727,6 @@ function globalActiveTripOnModeChange(mode) {
   // id that never existed in the template.)
   // User request: score-ring click → scroll to + flash the Trip Score widget.
   atWireScoreRing(canvas);
-  // AT-7: Wire the warning teaser → expand advisory + scroll.
-  atWireHeroWarnTeaser(canvas);
   // Deprecated pre-deploy trip (user request): wire the Update Trip banner.
   atWireDeprecatedBanner(canvas);
   // Footer warning action (user request): Review Warnings button → Trip
@@ -5841,18 +6006,19 @@ function atHydrateHeaderFromDraft(canvas) {
     // prefer the user's trip name FIRST — independent of whether the
     // draft carries an origin — then fall back to the friendly
     // origin → destination (atFormatLocation shortens/resolves raw pasted
-    // coordinates so they never leak into the title). The designer seeds
-    // generic 'Outing' / 'My Adventure' placeholders that are NOT real
-    // names, so they are excluded. The improved designer autofill bakes
-    // the destination into the name ("Scenic Hike to Summit Ridge"), so
-    // the "→ destination" suffix is appended only when the name does NOT
-    // already name the destination — never "... to Summit Ridge → Summit
-    // Ridge".
+    // coordinates so they never leak into the title). Any non-empty name
+    // (typed or auto-generated, including the designer's 'Outing' /
+    // 'My Adventure' seeds) wins over the location fallback — the
+    // Dashboard hero shows the same name, so both surfaces agree. The
+    // improved designer autofill bakes the destination into the name
+    // ("Scenic Hike to Summit Ridge"), so the "→ destination" suffix is
+    // appended only when the name does NOT already name the destination
+    // — never "... to Summit Ridge → Summit Ridge".
     var tripName = String(draft.tripName || '').trim();
     var toLoc = (draft.destinationName || draft.destination || '');
     if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
     var heroTitle = '';
-    if (tripName && tripName !== 'Outing' && tripName !== 'My Adventure') {
+    if (tripName) {
       var toSeg = toLoc ? String(toLoc).split(/[,:;–—]/)[0].trim().toLowerCase() : '';
       var nameHasDest = !!toSeg && tripName.toLowerCase().indexOf(toSeg) !== -1;
       heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
@@ -6284,9 +6450,11 @@ function atHydrateHeroWeather(canvas, draft) {
   if (sepEl && sepEl.style) {
     sepEl.style.display = wxPluginOn ? '' : 'none';
   }
+  // Trip Score is a base widget (user request): the hero score ring stays
+  // visible with the weather plugin off (intensity-heuristic fallback).
   var scoreEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-ov-score') : null;
   if (scoreEl && scoreEl.style) {
-    scoreEl.style.display = wxPluginOn ? '' : 'none';
+    scoreEl.style.display = '';
   }
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp') : null;
@@ -7189,7 +7357,7 @@ function globalPrimaryActionLegacy() {
       return;
     }
   } else if (!wxConfirmed) {
-    // Weather not confirmed, no warnings -> CONFIRM FORECAST (STEP 1/2)
+    // Weather not confirmed, no warnings -> CONFIRM & CONTINUE (generic CTA)
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('\uD83C\uDF24\uFE0F Step 1/2: Confirm forecast.', 'Tap CONFIRM to proceed to gear packing.'); } catch (_) {}
     }
@@ -7233,33 +7401,51 @@ function atHazardsNeedAcknowledgement(cs) {
   return !state.hazardFingerprint || !current || state.hazardFingerprint !== current;
 }
 
+// Shared confirmation dialog for the Active Trip surfaces. Prefers the
+// shell's always-bundled globalShowConfirmDialogV2 (ModalsController) over
+// the AllGearManager fragment's globalShowDeleteConfirmModal — the fragment
+// is lazy-loaded and only defines its modal once the Gear Inventory has been
+// opened, so a fresh Active Trip canvas used to silently skip every confirm
+// (user report: RED hazards → no dialog appeared). Returns true when a
+// dialog was shown so callers can keep their previous no-modal fallback.
+function atShowConfirmDialog(opts) {
+  if (typeof window.globalShowConfirmDialogV2 === 'function') {
+    window.globalShowConfirmDialogV2(opts);
+    return true;
+  }
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal(opts);
+    return true;
+  }
+  return false;
+}
+
 function atReviewHazards() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var titles = atWeatherWarningTitles();
   var finishReview = function () {
     cs.hazardsAcknowledged = true;
     cs.hazardFingerprint = atHazardFingerprint();
-    // The label deliberately names both commitments. This removes one click
-    // from the RED departure path without silently inferring forecast consent.
+    // The action deliberately names both commitments. This removes one click
+    // from the RED departure path without silently inferring consent.
     cs.weatherConfirmed = true;
     tdTripConfirmState = cs;
     atSaveConfirmState();
     var canvas = document.getElementById('shell-canvas');
     if (canvas) { try { globalUpdateTripUI(canvas); } catch (_) {} }
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('✓ Hazards acknowledged · Forecast confirmed', 'You can start the trip when ready.'); } catch (_) {}
+      try { window.globalShowToast('✓ Hazards acknowledged · Briefing confirmed', 'You can start the trip when ready.'); } catch (_) {}
     }
   };
-  if (typeof window.globalShowDeleteConfirmModal === 'function') {
-    window.globalShowDeleteConfirmModal({
-      title: 'Review serious hazards',
-      message: 'These conditions may affect your route. Review and acknowledge them before confirming the forecast.',
-      items: titles.slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; }),
-      confirmLabel: 'Acknowledge & Confirm Forecast',
-      onConfirm: finishReview
-    });
-    return;
-  }
+  var shown = atShowConfirmDialog({
+    title: 'Review serious hazards',
+    message: 'These conditions may affect your route. Review and acknowledge them before continuing.',
+    items: titles.slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; }),
+    confirmLabel: 'Acknowledge & Continue',
+    type: 'danger',
+    onConfirm: finishReview
+  });
+  if (shown) return;
   if (typeof window.globalShowToast === 'function') {
     try { window.globalShowToast('Review serious hazards before starting.'); } catch (_) {}
   }
@@ -7468,36 +7654,36 @@ function globalDeployMissionLegacy() {
     }
   };
   if (!tdTripConfirmState.weatherConfirmed || !tdTripConfirmState.packedComplete) {
-    if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      // User request: the dialog lists the REASONS of the warnings — the
-      // same list the deploy button's ⚠️ tooltip shows (via the shared
-      // atDeployWarningReasons), PLUS the actual advisory titles so the
-      // user sees WHAT is being warned about, not just the count.
-      var _incomplete = atDeployWarningReasons();
-      var _items = _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; });
-      try {
-        var _advs = atDeriveAdvisories(atReadTripDraft());
-        if (_advs && _advs.length) {
-          for (var ai = 0; ai < _advs.length; ai++) {
-            if (_advs[ai].severity === 'high' || _advs[ai].severity === 'med') {
-              _items.push({ name: _advs[ai].title, emoji: _advs[ai].icon || '⚠️' });
-            }
+    // User request: the dialog lists the REASONS of the warnings — the
+    // same list the deploy button's ⚠️ tooltip shows (via the shared
+    // atDeployWarningReasons), PLUS the actual advisory titles so the
+    // user sees WHAT is being warned about, not just the count.
+    var _incomplete = atDeployWarningReasons();
+    var _items = _incomplete.map(function (s) { return { name: s, emoji: '⚠️' }; });
+    try {
+      var _advs = atDeriveAdvisories(atReadTripDraft());
+      if (_advs && _advs.length) {
+        for (var ai = 0; ai < _advs.length; ai++) {
+          if (_advs[ai].severity === 'high' || _advs[ai].severity === 'med') {
+            _items.push({ name: _advs[ai].title, emoji: _advs[ai].icon || '⚠️' });
           }
         }
-      } catch (_) {}
-      window.globalShowDeleteConfirmModal({
-        title: 'Start trip with incomplete steps?',
-        message: 'Weather briefing and gear packing are not confirmed yet. Starting the trip will mark both as confirmed.',
-        items: _items.slice(0, 5),
-        confirmLabel: 'Confirm & Start',
-        onConfirm: function () {
-          // Accepting auto-confirms BOTH prep steps, then starts.
-          tdTripConfirmState.weatherConfirmed = true;
-          tdTripConfirmState.packedComplete = true;
-          atSaveConfirmState();
-          _doDeploy();
-        }
-      });
+      }
+    } catch (_) {}
+    if (atShowConfirmDialog({
+      title: 'Start trip with incomplete steps?',
+      message: 'Weather briefing and gear packing are not confirmed yet. Starting the trip will mark both as confirmed.',
+      items: _items.slice(0, 5),
+      confirmLabel: 'Confirm & Start',
+      type: 'warning',
+      onConfirm: function () {
+        // Accepting auto-confirms BOTH prep steps, then starts.
+        tdTripConfirmState.weatherConfirmed = true;
+        tdTripConfirmState.packedComplete = true;
+        atSaveConfirmState();
+        _doDeploy();
+      }
+    })) {
       return;
     }
   }
@@ -7512,7 +7698,7 @@ function globalDeployMission() {
   if (atHazardsNeedAcknowledgement(tdTripConfirmState)) { atReviewHazards(); return; }
   if (!tdTripConfirmState.weatherConfirmed) {
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('Confirm the forecast before starting.'); } catch (_) {}
+      try { window.globalShowToast('Confirm the conditions before starting.'); } catch (_) {}
     }
     return;
   }
@@ -7843,10 +8029,13 @@ function globalUpdateTripUI(canvas) {
   // The widget derives that from showConfirm + packedComplete, so re-mount
   // on every confirm-state sync to flip the mode (interactive on the gear
   // step, summary from depart onward). Re-mount is guarded — the widget may
-  // not be mounted in every context.
+  // not be mounted in every context, and the gearManager plugin gate must
+  // be re-checked here: this direct mount bypasses WidgetRegistry's
+  // _pluginUnavailable skip, so with the plugin disabled it would fill the
+  // slot the arrange pass just hid (user request).
   try {
     var gpSlot = canvas.querySelector('#slot-gearpack-at');
-    if (gpSlot && typeof window.mountGearPackWidget === 'function') {
+    if (gpSlot && atIsPluginEnabled('gearManager') && typeof window.mountGearPackWidget === 'function') {
       // No progressHost (user request): the progress bar + Pack Summary /
       // Clear packed stay inside the widget card — the side panel only
       // carries the weight + category breakdown cards.
@@ -7915,8 +8104,6 @@ function globalUpdateTripUI(canvas) {
   var dayBadge = canvas.querySelector('[data-bind="ov-day-badge"]');
   if (dayBadge) dayBadge.textContent = 'Day ' + dayNum;
 
-  // Warning bar visibility + content (only show when advisories exist).
-  atUpdateWarningTeaser(canvas);
   // Deprecated pre-deploy trip (user request): stale start-time banner.
   atUpdateDeprecatedBanner(canvas);
   // AT-37: Focus grid empty state. Show the empty-state message when
@@ -8568,6 +8755,7 @@ if (typeof window !== 'undefined') {
   window.atFormatLocation = atFormatLocation;
   window.atHeroStartParts = atHeroStartParts;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
+  window.atHydrateBriefingNotes = atHydrateBriefingNotes;
   window.atHydrateHeroStat = atHydrateHeroStat;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
   window.atHydrateHeroJournaled = atHydrateHeroJournaled;

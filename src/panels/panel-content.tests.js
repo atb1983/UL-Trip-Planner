@@ -7543,10 +7543,10 @@ async function runTests() {
       'Quick Risks section hidden when the insights plugin is disabled');
   });
 
-  // ─── BriefingPanel: opts.noConfirm renders the read-only locked-step ──
-  // surface (Active Trip locked-step tap → full briefing modal WITHOUT the
-  // Confirm Weather Briefing CTA, since the trip is already past this step).
-  await tester.group('BriefingPanel: getContent({noConfirm:true}) omits the confirm CTA', (t) => {
+  // ─── BriefingPanel: the Confirm Weather Briefing CTA is removed ───────
+  // entirely (user request) — the briefing panel is read-only; confirming
+  // the forecast happens on the Active Trip deploy-row CTA, not here.
+  await tester.group('BriefingPanel: confirm CTA removed from every surface', (t) => {
     const makeWin = (lsState) => {
       const store = Object.assign({}, lsState || {});
       return {
@@ -7559,17 +7559,62 @@ async function runTests() {
       };
     };
     const win = loadPanel('BriefingPanel.mjs', makeWin({}), ['NotificationsConfigPanel.mjs']);
-    // Default surface (unconfirmed trip): the confirm CTA renders.
-    // Identified by data-br-action attribute (class was removed).
     const htmlDefault = win.BriefingPanel.getContent();
-    t.assert(htmlDefault.indexOf('data-br-action="confirm-weather"') !== -1,
-      'default briefing surface carries the Confirm Weather Briefing CTA');
-    // Read-only surface: opts.noConfirm drops the CTA entirely.
+    t.assert(htmlDefault.indexOf('data-br-action') === -1,
+      'briefing surface no longer carries the confirm-weather CTA');
+    t.assert(htmlDefault.indexOf('Confirm Weather Briefing') === -1,
+      'no Confirm Weather Briefing label anywhere');
+    t.assert(htmlDefault.indexOf('briefing-overview') !== -1 && htmlDefault.length > 200,
+      'default surface still renders the full briefing content');
+    // Read-only surface: same — no CTA, full content.
     const htmlReadonly = win.BriefingPanel.getContent({ noConfirm: true });
-    t.assert(htmlReadonly.indexOf('confirm-weather') === -1,
-      'noConfirm surface omits the Confirm Weather Briefing CTA');
+    t.assert(htmlReadonly.indexOf('data-br-action') === -1,
+      'read-only surface also omits the CTA');
     t.assert(htmlReadonly.indexOf('briefing-overview') !== -1 && htmlReadonly.length > 200,
-      'noConfirm surface still renders the full briefing content');
+      'read-only surface still renders the full briefing content');
+  });
+
+  // ─── BriefingPanel: the at-side-briefing surface hides plugin-owned ────
+  // cards when their plugin is disabled (user request): a Route Map without
+  // the In-App Map plugin is a dead card — same rule as the gear-derived
+  // cards. It renders only when BOTH the map plugin is on AND a destination
+  // is set.
+  await tester.group('BriefingPanel: Route Map card gated on the map plugin', (t) => {
+    const makeWin = (lsState) => {
+      const store = Object.assign({}, lsState || {});
+      return {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        __tdDemoMode: false,
+      };
+    };
+    const draft = JSON.stringify({
+      origin: 'Madrid', destination: 'Segovia',
+      startDate: new Date(Date.now() + 86400000).toISOString(),
+      durationDays: 1,
+    });
+    // Map plugin on + destination → card renders with the Full map action.
+    const winOn = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: draft }), ['NotificationsConfigPanel.mjs']);
+    const htmlOn = winOn.BriefingPanel.getContent();
+    t.assert(htmlOn.indexOf('br-card--route') !== -1,
+      'Route Map card renders when the map plugin is enabled and a destination is set');
+    t.assert(htmlOn.indexOf('Full map') !== -1,
+      'Full map action present when the map plugin is on');
+    // Map plugin off → the card is omitted entirely (no dead card).
+    const winOff = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: draft, plugin_map: 'false' }), ['NotificationsConfigPanel.mjs']);
+    const htmlOff = winOff.BriefingPanel.getContent();
+    t.assert(htmlOff.indexOf('br-card--route') === -1,
+      'Route Map card hidden when the map plugin is disabled');
+    t.assert(htmlOff.indexOf('Full map') === -1,
+      'Full map action hidden with the map plugin off');
+    // No destination → no card even with the map plugin on.
+    const winNoDest = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: JSON.stringify({ origin: 'Madrid' }) }), ['NotificationsConfigPanel.mjs']);
+    const htmlNoDest = winNoDest.BriefingPanel.getContent();
+    t.assert(htmlNoDest.indexOf('br-card--route') === -1,
+      'Route Map card hidden when no destination is set');
   });
 
   const ok = tester.report();

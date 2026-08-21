@@ -1866,10 +1866,12 @@
     color: var(--warning, #f59e0b);
   }
 
-  /* Hero Warning Teaser — mockup v2 (.ov-hero-warn): red→amber gradient
-     bar with glow + hover lift. Clicking routes to the Advisory panel
-     (atWireHeroWarnTeaser). The count line sits inside .warn-body under
-     the title, exactly like the v2 mockup. */
+  /* Hero warning bar chrome (.ov-hero-warn base): red→amber gradient bar
+     with glow + hover lift. The base is shared by the deprecated pre-deploy
+     trip banner (#at-ov-hero-deprecated, .ov-hero-warn--deprecated) — the
+     old red hazard teaser (#at-ov-hero-warn) was removed (user request);
+     advisories surface on the confirm-weather CTA, the footer warning, and
+     the Insights widget instead. */
   .ov-hero-warn {
     display: flex;
     align-items: center;
@@ -1930,16 +1932,6 @@
     color: #fecaca;
     margin-top: 2px;
     line-height: 1.35;
-  }
-
-  .ov-hero-warn .warn-count .high {
-    color: #f87171;
-    font-weight: 900;
-  }
-
-  .ov-hero-warn .warn-count .med {
-    color: #fde047;
-    font-weight: 900;
   }
 
   .ov-hero-warn .warn-arrow {
@@ -2149,6 +2141,39 @@
   .ov-section.collapsed .ov-grid,
   .ov-section.collapsed .ov-empty-state {
     display: none;
+  }
+
+  .ov-section-head .dw-sec-tools {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 4px;
+    align-items: center;
+    align-self: center;
+    vertical-align: middle;
+  }
+
+  .dw-sec-tool {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary,#94a3b8);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    align-self: center;
+  }
+
+  .dw-sec-tool:hover {
+    background: rgba(255,255,255,0.08);
+    color: var(--text-primary,#f8fafc);
+  }
+
+  .dw-sec-tool:focus-visible {
+    outline: 2px solid var(--accent,#06b6d4);
+    outline-offset: 2px;
   }
 
   .ov-section-head .lbl {
@@ -5709,15 +5734,10 @@
     color: #a7f3d0;
   }
   /* Combined trip-type + duration chip (user request): the AT hero
-     duration chip carries the type ('⛺ Weekend Trip · 2d') with the same
-     green td-rng-type treatment as the Trip Designer's When pill. Scoped
-     to the AT hero; the shared TripSummaryChips chrome stays untouched
-     (syncChips adds td-rng-chip td-rng-type to the duration chip only). */
-  .at-hero .trip-chip.td-rng-type {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: rgba(16, 185, 129, 0.4);
-    color: #6ee7b7;
-  }
+     duration chip carries the type ('⛺ Weekend Trip · 2d') using the
+     shared neutral .trip-chip chrome. The old green td-rng-type tint was
+     removed (user request: don't tint the duration chip green) — the
+     neutral pill matches the Dashboard's canonical chip row. */
   /* Emergency SOS chip (profile → emergency contact): red pill so the
      contact is visible at a glance on the active trip card. Hidden when no
      contact is configured (atHydrateHeroSos / atHydrateHeroStat). */
@@ -5946,7 +5966,7 @@
      amber for yellow (MED) advisories, red for serious (RED) hazards that
      still need review. These rules outrank the blue .active tint above
      (later in source, same specificity + extra class) so the milestone
-     reads at a glance; confirming the forecast drops the class and the
+     reads at a glance; confirming the briefing drops the class and the
      blue .active treatment returns. */
   .ha-step[data-rm-step="weather"].active.warn-amber {
     background: linear-gradient(180deg,
@@ -6408,6 +6428,13 @@
   .hf-hint .hint-txt {
     min-width: 0;
     line-height: 1.4;
+    /* User request: keep the step hint on ONE line next to the CTA. When
+       the row is too tight the text ellipsizes instead of wrapping — the
+       interactive "Add notes" button sits mid-text and stays visible +
+       clickable even when the tail is clipped. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* User request: the "Add notes" action inside the live-trip hint is
      highlighted and clickable — opens the Journal full panel. Inline
@@ -6425,6 +6452,9 @@
     text-decoration-color: rgba(6, 182, 212, 0.45);
     text-underline-offset: 2px;
     cursor: pointer;
+    /* Long acknowledged-warnings summary must stay on ONE line next to
+       the CTA (same constraint as the surrounding hint text). */
+    white-space: nowrap;
   }
   .hf-hint .hint-link:hover {
     color: #67e8f9;
@@ -6434,6 +6464,41 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
     border-radius: 3px;
+  }
+  /* Acknowledged-warnings summary (user request): the footer hint carries
+     the acknowledged advisory counts ("Acknowledged 🚩 1 HIGH · ⚠️ 3 MED …")
+     as an app-styled pill — same button chrome family as the Review
+     Warnings pill below, but in the success (emerald) tone since hazards
+     are acknowledged/confirmed. Tapping re-opens the issues dialog. The
+     summary is a full sentence, so it stays sentence-case (no uppercase
+     transform) while matching the footer pill anatomy. */
+  .hf-hint .hint-ack-btn {
+    width: auto;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.12);
+    color: #6ee7b7;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .hf-hint .hint-ack-btn:hover {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: #10b981;
+    transform: translateY(-1px);
+  }
+  .hf-hint .hint-ack-btn:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
   }
   /* Footer Review Warnings action (user request): red pill next to the
      warning hint — RED when HIGH advisories exist, YELLOW when only MED
@@ -6598,7 +6663,7 @@
     line-height: 1;
   }
   .at-wrap-header-text strong {
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     font-size: 12.5px;
     font-weight: 700;
     color: #fff;
@@ -6616,7 +6681,7 @@
   }
   .at-wrap-progress-label strong {
     color: var(--accent-emerald, #10b981);
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
   }
   .at-wrap-progress-bar-bg {
     width: 80px;
@@ -6636,7 +6701,9 @@
 
   .at-wrap-actions-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* auto-fit: with plugin-gated cards hidden (gear/journal off) the
+       remaining cards fill the row instead of leaving empty tracks. */
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 8px;
     align-items: stretch;
   }
@@ -6665,9 +6732,22 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     text-align: left;
     color: inherit;
-    font: inherit;
+    /* Canonical body font (user request): the .at-hero ancestor forces the
+       retired 'Sora' display face on everything it contains — the wrap
+       cards opt back into the canonical Inter body face (AGENTS.md §5.1:
+       Inter body, Outfit headings). The .at-wrap-card-name/-badge/-cta
+       keep the Outfit display face via --font-display. */
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    /* Max width (user request): cards never stretch beyond 280px — the
+       grid track still fills the row, the capped card centers inside it
+       (margin auto keeps the vertical 0 that neutralizes the legacy
+       _forms.css button margin leak). */
     width: 100%;
-    margin: 0;
+    max-width: 280px;
+    margin: 0 auto;
     overflow: hidden;
   }
   .at-wrap-card::before {
@@ -6696,19 +6776,32 @@
   .at-wrap-card.status-attention::before {
     background: #f59e0b;
   }
-  .at-wrap-card.status-pending {
-    border-color: rgba(6, 182, 212, 0.25);
-  }
-  .at-wrap-card.status-pending::before {
-    background: #06b6d4;
-  }
-  .at-wrap-card.status-achievement {
+  /* Per-card identity tints (user request): journal = purple, milestones =
+     blue, share & export = yellow. The status-done (green) state still
+     paints completed cards (audited gear, logged journal). */
+  .at-wrap-card.status-journal {
     border-color: rgba(168, 85, 247, 0.3);
     background: linear-gradient(180deg, rgba(168, 85, 247, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
   }
-  .at-wrap-card.status-achievement::before {
+  .at-wrap-card.status-journal::before {
     background: #a855f7;
     box-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+  }
+  .at-wrap-card.status-milestones {
+    border-color: rgba(59, 130, 246, 0.3);
+    background: linear-gradient(180deg, rgba(59, 130, 246, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+  }
+  .at-wrap-card.status-milestones::before {
+    background: #3b82f6;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
+  }
+  .at-wrap-card.status-export {
+    border-color: rgba(245, 158, 11, 0.3);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+  }
+  .at-wrap-card.status-export::before {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
   }
   .at-wrap-card.status-done {
     border-color: rgba(16, 185, 129, 0.25);
@@ -6751,7 +6844,7 @@
     min-width: 0;
   }
   .at-wrap-card-name {
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     font-size: 12px;
     font-weight: 700;
     color: #fff;
@@ -6760,14 +6853,16 @@
     text-overflow: ellipsis;
   }
   .at-wrap-card-sub {
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 10px;
-    color: var(--text-muted, #64748b);
+    font-weight: 500;
+    color: var(--text-tertiary, #64748b);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .at-wrap-card-badge {
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     font-size: 8.5px;
     font-weight: 700;
     padding: 2px 6px;
@@ -6785,15 +6880,20 @@
     color: #fbbf24;
     border: 1px solid rgba(245, 158, 11, 0.3);
   }
-  .at-wrap-card-badge.cyan {
-    background: rgba(6, 182, 212, 0.15);
-    color: #06b6d4;
-    border: 1px solid rgba(6, 182, 212, 0.3);
-  }
   .at-wrap-card-badge.purple {
     background: rgba(168, 85, 247, 0.15);
     color: #c084fc;
     border: 1px solid rgba(168, 85, 247, 0.35);
+  }
+  .at-wrap-card-badge.blue {
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+  }
+  .at-wrap-card-badge.yellow {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
   }
   .at-wrap-card-badge.emerald {
     background: rgba(16, 185, 129, 0.15);
@@ -6814,13 +6914,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 10px;
+    font-weight: 500;
     color: var(--text-secondary, #94a3b8);
   }
   .at-wrap-card-pill strong {
-    color: var(--text-primary, #f1f5f9);
-    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-primary, #f8fafc);
+    font-family: var(--font-mono, monospace);
     font-size: 10px;
+    font-weight: 700;
   }
   .at-wrap-card-footer {
     display: flex;
@@ -6830,7 +6933,7 @@
     border-top: 1px solid rgba(255, 255, 255, 0.05);
   }
   .at-wrap-card-cta {
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     font-size: 10.5px;
     font-weight: 700;
     color: var(--accent, #06b6d4);
@@ -6843,7 +6946,9 @@
     color: #fff;
     gap: 5px;
   }
-  .at-wrap-card.status-achievement .at-wrap-card-cta { color: #c084fc; }
+  .at-wrap-card.status-journal .at-wrap-card-cta { color: #c084fc; }
+  .at-wrap-card.status-milestones .at-wrap-card-cta { color: #60a5fa; }
+  .at-wrap-card.status-export .at-wrap-card-cta { color: #fbbf24; }
   .at-wrap-card.status-done .at-wrap-card-cta { color: #34d399; }
 
   /* Bottom Wrap Footer */
@@ -6873,7 +6978,7 @@
     color: var(--text-secondary, #94a3b8);
   }
   .at-wrap-footer-hint strong {
-    color: var(--text-primary, #f1f5f9);
+    color: var(--text-primary, #f8fafc);
   }
   .at-wrap-footer-actions {
     display: flex;
@@ -6883,12 +6988,12 @@
   .at-wrap-btn-secondary {
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    color: var(--text-primary, #f1f5f9);
+    color: var(--text-primary, #f8fafc);
     padding: 7px 14px;
     border-radius: 8px;
     font-size: 11.5px;
     font-weight: 700;
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -6909,7 +7014,7 @@
     border-radius: 8px;
     font-size: 11.5px;
     font-weight: 800;
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-display, 'Outfit', sans-serif);
     letter-spacing: 0.02em;
     cursor: pointer;
     display: inline-flex;
@@ -7230,6 +7335,81 @@
   }
   .at-side-briefing-hint {
     margin: 0 0 10px;
+    color: var(--text-tertiary, #94a3b8);
+  }
+
+  /* ── My Notes section in the Briefing side panel (user request) ─────
+     A read-only mirror of the My Notes widget (td_notes): head row with
+     count badge + compact emoji rows. Done rows strike through. */
+  .at-brief-notes {
+    margin-top: 12px;
+    padding: 10px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .at-brief-notes-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .at-brief-notes-ico {
+    font-size: 13px;
+    line-height: 1;
+  }
+  .at-brief-notes-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-brief-notes-count {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 800;
+    font-family: var(--font-mono, monospace);
+    color: var(--text-accent, #22d3ee);
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+  .at-brief-notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .at-brief-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-secondary, #cbd5e1);
+  }
+  .at-brief-note.done {
+    opacity: 0.55;
+  }
+  .at-brief-note.done .at-brief-note-text {
+    text-decoration: line-through;
+  }
+  .at-brief-note-emoji {
+    flex-shrink: 0;
+    line-height: 1.3;
+  }
+  .at-brief-note-text {
+    min-width: 0;
+    word-break: break-word;
+  }
+  .at-brief-notes-empty {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.45;
     color: var(--text-tertiary, #94a3b8);
   }
 

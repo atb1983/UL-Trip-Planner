@@ -157,6 +157,53 @@ async function runTests() {
     t.assert(/1h (29|30)m/.test(html), 'elapsed so far is the live gap since deploy');
   });
 
+  await tester.group('Plugin gates: Gear Performance hidden when gearManager off, Trip Score hidden when weather off', (t) => {
+    // User request: the summary panel lives inside the briefing side panel,
+    // so its plugin-owned cards must follow the same gates as the AT
+    // arrange pass — with gearManager off there is no gear to report on,
+    // and the weather-derived Trip Score is hidden alongside the weather
+    // surface. Trip Stats (base) always renders.
+    const ls = {};
+    const ctx = buildSandbox({
+      draft: Object.assign({}, DRAFT, { totalList: [{ name: 'Tent', weight: 2000, category: 'Shelter' }] }),
+      state: 'complete',
+      score: 88,
+      confirmState: { mission_deployed_at: '0', mission_completed_at: '1' },
+    });
+    ctx.window.localStorage = {
+      getItem(k) { return Object.prototype.hasOwnProperty.call(ls, k) ? ls[k] : null; },
+      setItem(k, v) { ls[k] = String(v); },
+      removeItem(k) { delete ls[k]; },
+    };
+
+    // All plugins on → all three cards render (baseline).
+    let slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    let html = slot._innerHTML;
+    t.assert(html.indexOf('Gear Performance') !== -1 && html.indexOf('Trip Score') !== -1 && html.indexOf('Trip Stats') !== -1,
+      'baseline: all three cards render with plugins on');
+
+    // gearManager off → no Gear Performance card, others stay.
+    ls['plugin_gearManager'] = 'false';
+    slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    html = slot._innerHTML;
+    t.assert(html.indexOf('Gear Performance') === -1 && html.indexOf('Dead weight') === -1,
+      'gearManager off: Gear Performance card omitted (no gear data without it)');
+    t.assert(html.indexOf('Trip Stats') !== -1, 'gearManager off: Trip Stats still renders');
+
+    // weather off → no Trip Score ring, gear + stats stay.
+    delete ls['plugin_gearManager'];
+    ls['plugin_weather'] = 'false';
+    slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    html = slot._innerHTML;
+    t.assert(html.indexOf('Trip Score') === -1 && html.indexOf('sf-ring') === -1,
+      'weather off: Trip Score ring omitted (score derives from weather)');
+    t.assert(html.indexOf('Gear Performance') !== -1 && html.indexOf('Trip Stats') !== -1,
+      'weather off: Gear Performance + Trip Stats still render');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

@@ -77,6 +77,11 @@ const atSrc = fs.readFileSync(path.join(VIEW_DIR, 'ActiveTripView.mjs'), 'utf8')
 // designer source: MAP_PREVIEW_CANVAS_PLACEHOLDER reads
 // window.TripMapPreviewCard.TEMPLATE at module-eval time.
 const mapCardSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/TripMapPreviewCard.mjs'), 'utf8');
+// A stable FUTURE start date for "filled required field" fixtures. The
+// past-start guard (tdWhenStartIsPast) treats dates before now as MISSING
+// required fields, so completion-path tests must never use a hardcoded
+// date that drifts into the past (2026-08-14 fixtures predate the guard).
+const FUTURE_START = new Date(Date.now() + 90 * 86400000).toISOString();
 
 /** Run the shared map-card module then the designer in the sandbox. */
 function runDesigner(sb) {
@@ -1089,7 +1094,7 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    st.startDate = FUTURE_START;
     st.durationDays = 4;
     st.forecastSource = 'live';
     // NOTE: no re-mount here — the mount blanks the activity (blank-start
@@ -1183,7 +1188,7 @@ async function runTests() {
     st3.activity = 'hike';
     st3.intensity = 'mod';
     st3.crew = 'solo';
-    st3.startDate = '2026-08-14T06:00';
+    st3.startDate = FUTURE_START;
     st3.durationDays = 4;
     st3.forecastSource = 'live';
     // Completion refresh runs in the mount's deferred setTimeout — flush.
@@ -1332,7 +1337,7 @@ async function runTests() {
       activity: 'hike',
       intensity: 'mod',
       crew: 'solo',
-      startDate: '2026-08-14T06:00',
+      startDate: FUTURE_START,
       durationDays: 4,
       forecastSource: 'live',
     };
@@ -2823,10 +2828,12 @@ async function runTests() {
   // can never be created or updated with a start date/time before now. The
   // quick-segment chips clamp (tdStartISOForSegment) and the range picker
   // clamps on confirm (tdApplyInlineRange), but the edit-restore of a stale
-  // deployed draft carries a past startDate — the save-time guard in
-  // createHandler is the single choke point: it blocks the save, keeps the
-  // draft untouched, shows a warning toast, and does NOT flip to deployed.
-  await tester.group('past-start guard: create/update with a stale start is blocked + warns', async (t) => {
+  // deployed draft carries a past startDate. When that happens the When
+  // section — a MANDATORY field in an invalid state — turns red
+  // (td-sec-past-start) and the Create/Update CTA stays DISABLED until a
+  // future start is picked. The save-time guard in createHandler remains
+  // as defense in depth for programmatic paths.
+  await tester.group('past-start guard: red When section + disabled CTA until a future start', async (t) => {
     const i18n = minimalI18nDict();
     const modeCalls = [];
     const sb = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls } });
@@ -2846,21 +2853,36 @@ async function runTests() {
     st.forecastSource = 'live';
     await new Promise(function (r) { setTimeout(r, 10); });
     const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
-    t.assert(c && c.getAttribute('aria-disabled') !== 'true',
-      'past-start guard: CREATE TRIP enabled (all required filled) before the click');
+    t.assert(c && c.getAttribute('aria-disabled') === 'true',
+      'past-start guard: CREATE TRIP DISABLED while the start is in the past');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    t.assert(whenSec && whenSec.classList && whenSec.classList.contains && whenSec.classList.contains('td-sec-past-start'),
+      'past-start guard: the whole When section is flagged red (td-sec-past-start)');
+    // Defense in depth: even a direct programmatic click cannot persist the
+    // stale draft or flip to deployed (createHandler re-checks completion).
     (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.localStorage.getItem('td_shell_designer_draft') === null,
       'past-start guard: stale draft NOT persisted');
     t.assert(modeCalls.indexOf('deployed') === -1,
       'past-start guard: no flip to deployed mode');
-    t.assert(toasts.length === 1 && toasts[0].kind === 'warning' &&
-      /future/.test(toasts[0].msg),
-      'past-start guard: warning toast asks for a future start (got: ' +
-        (toasts[0] ? toasts[0].msg : 'none') + ')');
+    // A future start re-enables the CTA and clears the red flag; the
+    // completion refresh must run explicitly (__tripDesignerState is the
+    // raw object in the sandbox — mutations don't auto-refresh).
+    st.startDate = new Date(Date.now() + 86400000).toISOString();
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(c.getAttribute('aria-disabled') !== 'true',
+      'past-start guard: CREATE TRIP enabled again once the start is future');
+    t.assert(!whenSec.classList.contains('td-sec-past-start'),
+      'past-start guard: When section red flag clears on a future start');
+    (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.localStorage.getItem('td_shell_designer_draft') !== null,
+      'past-start guard: draft persisted with the future start');
+    t.assert(modeCalls.indexOf('deployed') !== -1,
+      'past-start guard: flips to deployed with a future start');
 
     // Update path — the edit-restore of a stale draft: __tdEditActivePending
-    // mounts in edit mode with the stale startDate; clicking UPDATE with the
-    // stale date is blocked the same way. Picking a future date unblocks it.
+    // mounts in edit mode with the stale startDate; the UPDATE CTA stays
+    // disabled (same red When section) until a future date is picked.
     const modeCalls2 = [];
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls2 } });
     const toasts2 = [];
@@ -2880,23 +2902,28 @@ async function runTests() {
     const uBtn = sb2.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(uBtn && uBtn.textContent.indexOf('UPDATE AND CONTINUE TRIP') !== -1,
       'past-start guard: edit CTA reads UPDATE AND CONTINUE TRIP');
+    t.assert(uBtn.getAttribute('aria-disabled') === 'true',
+      'past-start guard: UPDATE DISABLED while the stale start is in the past');
+    const whenSec2 = sb2.canvas.querySelector('#td-sec-when');
+    t.assert(whenSec2 && whenSec2.classList && whenSec2.classList.contains && whenSec2.classList.contains('td-sec-past-start'),
+      'past-start guard: edit mount flags the When section red too');
+    // Defense in depth: a direct click still cannot save the stale date.
     (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const draftAfterBlock = sb2.win.localStorage.getItem('td_shell_designer_draft');
     t.assert(draftAfterBlock && JSON.parse(draftAfterBlock).startDate &&
       Date.parse(JSON.parse(draftAfterBlock).startDate) < Date.now(),
       'past-start guard: UPDATE with a stale start leaves the stored draft untouched');
-    const guardToasts = toasts2.filter(function (x) { return /future/.test(x.msg); });
-    t.assert(guardToasts.length === 1 && guardToasts[0].kind === 'warning',
-      'past-start guard: UPDATE with a stale start shows the future-start warning (got: ' +
-        toasts2.map(function (x) { return x.msg; }).join(' | ') + ')');
     t.assert(modeCalls2.indexOf('deployed') === -1,
       'past-start guard: UPDATE with a stale start does NOT flip to deployed');
 
     // Same edit session, but now a FUTURE start → the update succeeds: the
-    // draft is re-persisted with the new date and the view flips to deployed.
+    // CTA re-enables, the draft is re-persisted with the new date and the
+    // view flips to deployed.
     const futureISO = new Date(Date.now() + 86400000).toISOString();
     st2.startDate = futureISO;
-    await new Promise(function (r) { setTimeout(r, 10); });
+    sb2.sandbox.tdRefreshCompletion(sb2.canvas, st2);
+    t.assert(uBtn.getAttribute('aria-disabled') !== 'true',
+      'past-start guard: UPDATE enabled again once the start is future');
     (uBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const saved = JSON.parse(sb2.win.localStorage.getItem('td_shell_designer_draft'));
     t.assert(saved && saved.startDate === futureISO,
@@ -2904,11 +2931,14 @@ async function runTests() {
     t.assert(modeCalls2[modeCalls2.length - 1] === 'deployed',
       'past-start guard: UPDATE with a future start flips to deployed');
 
-    // i18n contract: the key exists in the HTML dict with EN + ES values.
+    // i18n contract: the keys exist in the HTML dict with EN + ES values.
     t.assert(/designer\.when\.pastStart/.test(htmlSrc) &&
       /Pick a start date and time in the future/.test(htmlSrc) &&
       /no puede empezar en el pasado/.test(htmlSrc),
       'past-start guard: designer.when.pastStart has EN + ES in the HTML dict');
+    t.assert(/designer\.badge\.pastStart/.test(htmlSrc) &&
+      /In the past/.test(htmlSrc) && /En el pasado/.test(htmlSrc),
+      'past-start guard: designer.badge.pastStart has EN + ES in the HTML dict');
   });
 
   // Group 23b6 — Range picker past-start clamp (user request): the
@@ -3384,7 +3414,7 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    st.startDate = FUTURE_START;
     st.durationDays = 3;
     st.forecastSource = 'live';
 
@@ -3457,7 +3487,7 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    st.startDate = FUTURE_START;
     st.durationDays = 3;
     st.forecastSource = 'live';
     sb.sandbox.tdSetStartingPoint(sb.canvas, true, { expand: [], attention: true });
@@ -3517,7 +3547,7 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    st.startDate = FUTURE_START;
     st.durationDays = 4;
     st.forecastSource = 'live';
     sb.sandbox.tdRefreshCompletion(sb.canvas, st);
@@ -3569,7 +3599,7 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     st.crew = 'solo';
-    st.startDate = '2026-08-14T06:00';
+    st.startDate = FUTURE_START;
     st.durationDays = 2;
     st.tripName = 'Sierra Trek';
     st.distance = 15;
@@ -3580,9 +3610,13 @@ async function runTests() {
       'What peek shows activity · intensity (got: ' + sb.canvas.querySelector('[data-peek="what"]').textContent + ')');
     t.assert(sb.canvas.querySelector('[data-peek="who"]').textContent === 'solo',
       'Who peek shows the crew value (got: ' + sb.canvas.querySelector('[data-peek="who"]').textContent + ')');
-    t.assert(sb.canvas.querySelector('[data-peek="when"]').textContent.indexOf('Weekend Trip') !== -1
-      && sb.canvas.querySelector('[data-peek="when"]').textContent.indexOf('Aug 14') !== -1,
-      'When peek shows start date · duration label (got: ' + sb.canvas.querySelector('[data-peek="when"]').textContent + ')');
+    // The peek shows the formatted start date (month day, time) + the
+    // duration label — the date itself is dynamic (FUTURE_START), so
+    // assert the shape, not a literal date.
+    const whenPeekText = sb.canvas.querySelector('[data-peek="when"]').textContent;
+    t.assert(whenPeekText.indexOf('Weekend Trip') !== -1
+      && /, \d{1,2}:\d{2}/.test(whenPeekText),
+      'When peek shows start date · duration label (got: ' + whenPeekText + ')');
     t.assert(sb.canvas.querySelector('[data-peek="details"]').textContent === 'Sierra Trek · 15 km',
       'Details peek shows trip name · distance (got: ' + sb.canvas.querySelector('[data-peek="details"]').textContent + ')');
 

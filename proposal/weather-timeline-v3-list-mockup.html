@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24h Trekking Timeline — v3 List Mockup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0b0f19;
+    --bg-card: #111a2e;
+    --bg-elevated: #162033;
+    --bg-hover: #1c2a42;
+    --accent: #06b6d4;
+    --accent-soft: rgba(6, 182, 212, 0.12);
+    --accent-border: rgba(6, 182, 212, 0.3);
+    --text-accent: #22d3ee;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.12);
+    --success-border: rgba(16, 185, 129, 0.35);
+    --warning: #f59e0b;
+    --warning-soft: rgba(245, 158, 11, 0.12);
+    --warning-border: rgba(245, 158, 11, 0.35);
+    --critical: #ef4444;
+    --critical-soft: rgba(239, 68, 68, 0.12);
+    --critical-border: rgba(239, 68, 68, 0.35);
+    --purple: #a855f7;
+    --purple-soft: rgba(168, 85, 247, 0.12);
+    --purple-border: rgba(168, 85, 247, 0.35);
+    --ice: #38bdf8;
+    --ice-soft: rgba(56, 189, 248, 0.12);
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.13);
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page-header {
+    max-width: 720px;
+    margin: 0 auto 32px;
+    text-align: center;
+  }
+  .page-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .page-header p {
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .mockup-wrap {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* ── Widget Container ── */
+  .widget-frame {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  /* ── Panel Header ── */
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+  }
+  .panel-icon {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+  .panel-badge {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+  }
+  .panel-badge.demo {
+    color: var(--warning);
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
+    cursor: pointer;
+  }
+
+  /* ── Hazard chip (header, top-right) — single source of hazard state ── */
+  .panel-haz {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    transition: filter 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    flex-shrink: 0;
+  }
+  .panel-haz.show { display: inline-flex; }
+  .panel-haz.yellow { color: var(--warning); background: var(--warning-soft); border-color: var(--warning-border); }
+  .panel-haz.red {
+    color: var(--critical);
+    background: var(--critical-soft);
+    border-color: var(--critical-border);
+    box-shadow: 0 0 12px rgba(239,68,68,0.25);
+  }
+  .panel-haz:hover { filter: brightness(1.18); }
+  .panel-haz:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .panel-haz[aria-expanded="false"] { opacity: 0.55; box-shadow: none; }
+
+  .panel-body {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── Day Switcher ── */
+  .day-tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding-bottom: 2px;
+  }
+  .day-tab {
+    width: auto;
+    margin: 0;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    padding: 7px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .day-tab:hover {
+    background: rgba(255,255,255,0.08);
+    color: var(--text-primary);
+  }
+  .day-tab.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    box-shadow: 0 0 10px rgba(6,182,212,0.18);
+  }
+  .day-tab .day-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+
+  /* ── At-a-glance summary strip (numbers first, story second) ── */
+  .glance-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .glance-capsule {
+    background: rgba(255,255,255,0.025);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .glance-capsule .g-ico { font-size: 17px; line-height: 1; flex-shrink: 0; }
+  .glance-capsule .g-lbl { font-size: 9px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-tertiary); }
+  .glance-capsule .g-val { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text-primary); margin-top: 2px; letter-spacing: -0.01em; }
+  .glance-capsule.depart { border-color: var(--success-border); background: linear-gradient(135deg, var(--success-soft) 0%, transparent 100%); }
+  .glance-capsule.camp { border-color: var(--purple-border); background: linear-gradient(135deg, var(--purple-soft) 0%, transparent 100%); }
+  .glance-capsule.return { border-color: var(--success-border); background: linear-gradient(135deg, var(--success-soft) 0%, transparent 100%); }
+  .glance-capsule.coldest { border-color: rgba(56,189,248,0.3); background: linear-gradient(135deg, var(--ice-soft) 0%, transparent 100%); }
+  .glance-capsule.hottest { border-color: var(--warning-border); background: linear-gradient(135deg, var(--warning-soft) 0%, transparent 100%); }
+  .glance-capsule.depart .g-lbl { color: var(--success); }
+  .glance-capsule.camp .g-lbl { color: var(--purple); }
+  .glance-capsule.return .g-lbl { color: var(--success); }
+  .glance-capsule.coldest .g-lbl { color: var(--ice); }
+  .glance-capsule.hottest .g-lbl { color: var(--warning); }
+  .glance-capsule .g-val small { font-size: 10px; color: var(--text-tertiary); font-weight: 500; }
+
+  /* ── Hazard notice (single banner; rows use rail dots, not tags) ── */
+  .hazard-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--warning-border);
+    background: linear-gradient(135deg, var(--warning-soft) 0%, transparent 100%);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .hazard-note.red {
+    border-color: var(--critical-border);
+    background: linear-gradient(135deg, var(--critical-soft) 0%, transparent 100%);
+  }
+  .hazard-note.red b { color: var(--critical); }
+  .hazard-note .hi { font-size: 15px; flex-shrink: 0; line-height: 1.3; }
+  .hazard-note b { color: var(--warning); }
+  .hazard-note .h-items { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .hazard-note .h-item { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* ── View toggle (List ⇄ Timeline) ── */
+  .view-toggle {
+    display: inline-flex;
+    align-self: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .view-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 7px 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .view-toggle button:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .view-toggle button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-border);
+  }
+  .view-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* ── v3 Key Events List ──
+     Chronological, anchored by a time rail. Each row:
+     [time] [rail dot] [icon + title + sub] [value]
+     Related rows group under slim phase labels so the eye scans
+     pre-dawn → morning → afternoon → evening instead of a wall of 9. */
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .phase-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 2px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .phase-label:first-child { margin-top: 0; }
+  .phase-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .event-row {
+    display: grid;
+    grid-template-columns: 52px 20px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.015);
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .event-row:hover {
+    border-color: var(--border-strong);
+    background: rgba(255,255,255,0.03);
+  }
+  .event-row.pin-depart { background: linear-gradient(90deg, var(--success-soft) 0%, transparent 65%); }
+  .event-row.pin-camp { background: linear-gradient(90deg, var(--purple-soft) 0%, transparent 65%); }
+  .event-row.pin-return { background: linear-gradient(90deg, var(--success-soft) 0%, transparent 65%); }
+  .event-row.warn-row { background: linear-gradient(90deg, var(--warning-soft) 0%, transparent 65%); }
+
+  /* Time — the anchor column */
+  .ev-time {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-accent);
+    text-align: right;
+    letter-spacing: -0.02em;
+  }
+  .event-row.pin-depart .ev-time { color: var(--success); }
+  .event-row.pin-camp .ev-time { color: var(--purple); }
+  .event-row.pin-return .ev-time { color: var(--success); }
+
+  /* Rail — vertical line with a type-colored dot */
+  .ev-rail {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    justify-content: center;
+  }
+  .ev-rail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--border-strong);
+  }
+  .event-row:first-of-type .ev-rail::before { top: 50%; }
+  .event-row:last-of-type .ev-rail::before { bottom: 50%; }
+  .ev-dot {
+    position: relative;
+    z-index: 1;
+    align-self: center;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+    border: 2px solid var(--bg-card);
+    box-shadow: 0 0 6px rgba(0,0,0,0.5);
+    flex-shrink: 0;
+  }
+  .ev-dot.cyan { background: var(--accent); }
+  .ev-dot.cold { background: var(--ice); box-shadow: 0 0 8px rgba(56,189,248,0.7); }
+  .ev-dot.hot { background: var(--warning); box-shadow: 0 0 8px rgba(245,158,11,0.7); }
+  .ev-dot.rain { background: var(--ice); }
+  .ev-dot.wind { background: var(--purple); box-shadow: 0 0 8px rgba(168,85,247,0.6); }
+  .ev-dot.depart { background: var(--success); box-shadow: 0 0 9px rgba(16,185,129,0.75); }
+  .ev-dot.camp { background: var(--purple); box-shadow: 0 0 9px rgba(168,85,247,0.7); }
+  .ev-dot.return { background: var(--success); box-shadow: 0 0 9px rgba(16,185,129,0.75); }
+  .ev-dot.warn {
+    background: var(--critical);
+    box-shadow: 0 0 10px rgba(239,68,68,0.8);
+    animation: warn-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes warn-pulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(239,68,68,0.5); }
+    50% { box-shadow: 0 0 13px rgba(239,68,68,0.95); }
+  }
+
+  /* Content */
+  .ev-main { min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .ev-ico { font-size: 17px; line-height: 1; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)); }
+  .ev-text { min-width: 0; }
+  .ev-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+  .ev-sub {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    margin-top: 1px;
+    line-height: 1.4;
+  }
+  .event-row.pin-depart .ev-title { color: var(--text-primary); }
+  .event-row.pin-depart .ev-sub { color: rgba(16,185,129,0.75); }
+  .event-row.pin-camp .ev-sub { color: rgba(168,85,247,0.75); }
+  .event-row.pin-return .ev-sub { color: rgba(16,185,129,0.75); }
+  .event-row.warn-row .ev-sub { color: rgba(245,158,11,0.7); }
+
+  /* Value column — one number + a micro-caption, always present */
+  .ev-val {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .ev-val .v-cap {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-tertiary);
+    font-family: 'Inter', sans-serif;
+  }
+  .ev-val.temp-cold { color: var(--ice); }
+  .ev-val.temp-hot { color: var(--warning); }
+  .ev-val.rain { color: var(--ice); }
+  .ev-val.wind { color: var(--purple); }
+  .ev-val.peak-crit { color: var(--critical); }
+  .ev-val.peak-crit .v-cap { color: var(--critical); }
+  .ev-val .v-cap.warn-cap { color: var(--warning); }
+  .ev-val.empty { color: var(--text-tertiary); opacity: 0.6; font-weight: 500; }
+
+  /* Start / Camp status pills (labels, not numbers — distinct from values) */
+  .ev-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .ev-pill.start { color: var(--success); background: var(--success-soft); border: 1px solid var(--success-border); }
+  .ev-pill.camp { color: var(--purple); background: var(--purple-soft); border: 1px solid var(--purple-border); }
+  .ev-pill.return { color: var(--success); background: var(--success-soft); border: 1px solid var(--success-border); }
+
+  /* ── v3 Timeline view — data-driven temp curve + aligned hourly strip ──
+     The temp curve is generated from the same 24h series as the strip, so
+     both share one x-scale (24 columns = 24 hours) and always line up.
+     A mode toggle shows hourly / temperature / both. Brighter surfaces
+     for readability. */
+  .wt-body { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+
+  .tl-mode-toggle {
+    display: inline-flex;
+    align-self: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .tl-mode-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+  }
+  .tl-mode-toggle button:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .tl-mode-toggle button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-border);
+  }
+  .tl-mode-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  .tl-stage {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 100%), var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 14px 14px 12px;
+    overflow: hidden;
+  }
+
+  /* Curve zone */
+  .tl-curve-zone { position: relative; height: 140px; }
+  .mode-temp .tl-curve-zone { height: 210px; }
+  .mode-hourly .tl-curve-zone { display: none; }
+  .wt-svg-temp-curve { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+  .tl-gridlines { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .tl-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,0.07); }
+  .tl-xaxis { position: absolute; left: 0; right: 0; bottom: 2px; height: 13px; z-index: 3; pointer-events: none; }
+  .tl-xlabel { position: absolute; transform: translateX(-50%); font-size: 10px; font-family: var(--font-mono); font-weight: 700; color: var(--text-secondary); }
+
+  /* Trek window band + pins */
+  .wt-trek-window-band { position: absolute; top: 0; bottom: 0; z-index: 2; background: linear-gradient(180deg, rgba(16,185,129,0.13) 0%, rgba(6,182,212,0.04) 100%); border-left: 2px dashed var(--success-border); border-right: 2px dashed var(--purple-border); pointer-events: none; transition: left 0.3s ease, width 0.3s ease; }
+  .wt-trek-band-label { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 9.5px; font-weight: 800; font-family: var(--font-mono); letter-spacing: 0.6px; text-transform: uppercase; color: var(--success); background: rgba(4,14,10,0.82); padding: 3px 10px; border-radius: 99px; border: 1px solid var(--success-border); white-space: nowrap; z-index: 3; }
+  .wt-timeline-pin { position: absolute; top: 6px; transform: translateX(-50%); font-size: 10.5px; font-weight: 800; font-family: var(--font-mono); padding: 3px 10px; border-radius: 99px; z-index: 4; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 14px rgba(0,0,0,0.6); white-space: nowrap; transition: left 0.3s ease; }
+  .wt-timeline-pin.depart { background: var(--success); color: #04160f; }
+  .wt-timeline-pin.camp { background: var(--purple); color: #fff; }
+  .wt-timeline-pin.return { background: var(--success); color: #04160f; }
+
+  /* On-curve temp markers (cold / hot) with value chips */
+  .tl-dot { position: absolute; transform: translate(-50%,-50%); z-index: 4; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: left 0.3s ease, top 0.3s ease; }
+  .tl-dot::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; }
+  .tl-dot.cold::before { background: var(--ice); box-shadow: 0 0 10px rgba(56,189,248,0.9); }
+  .tl-dot.hot::before { background: var(--warning); box-shadow: 0 0 10px rgba(245,158,11,0.9); }
+  .tl-dot-lbl { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; color: var(--text-primary); background: rgba(0,0,0,0.75); padding: 1px 6px; border-radius: 99px; white-space: nowrap; }
+
+  /* Scrub crosshair */
+  .tl-scrub { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s ease, left 0.15s ease; z-index: 5; pointer-events: none; box-shadow: 0 0 8px rgba(6,182,212,0.6); }
+  .tl-scrub.on { opacity: 1; }
+
+  /* Detail strip — one column per hour, aligned 1:1 with the curve.
+     Always 24 columns; the curve's x-axis, gridlines and scrub use the
+     same column-center positions. */
+  .tl-detail-strip { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; margin-top: 10px; position: relative; z-index: 2; border-top: 1px solid var(--border-strong); padding-top: 10px; }
+  .mode-temp .tl-detail-strip { display: none; }
+  .tl-hour { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: crosshair; padding: 6px 0 4px; border-radius: 7px; transition: background 0.15s; min-width: 0; }
+  .tl-hour.active-trek { background: rgba(16,185,129,0.05); }
+  .tl-hour:hover, .tl-hour.active { background: rgba(6,182,212,0.14); }
+  .tl-hour-ico { font-size: 14px; line-height: 1; }
+  .tl-rain-track { height: 44px; display: flex; align-items: flex-end; }
+  .mode-hourly .tl-rain-track { height: 58px; }
+  .tl-rain-bar { width: 6px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); min-height: 2px; transition: height 0.2s ease; }
+  .tl-rain-bar.heavy { background: linear-gradient(180deg, #7dd3fc 0%, #0369a1 100%); box-shadow: 0 0 6px rgba(56,189,248,0.5); }
+  .tl-rain-bar.light { opacity: 0.7; }
+  .tl-gust-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 5px rgba(168,85,247,0.8); }
+  .tl-hour-lbl { font-size: 9.5px; font-family: var(--font-mono); font-weight: 700; color: var(--text-secondary); }
+  .mode-hourly .tl-hour-lbl { font-size: 10.5px; }
+
+  /* Scrub HUD — icon + value chips, status badge right-aligned */
+  .wt-scrub-hud { margin-top: 12px; padding: 10px 13px; border-radius: var(--radius-sm); background: rgba(20,28,44,0.9); border: 1px solid var(--border-strong); display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; font-family: var(--font-mono); }
+  .wt-scrub-hud .sh { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+  .wt-scrub-hud .sh strong { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .wt-scrub-hud .sh-ico { font-size: 14px; line-height: 1; }
+  .wt-scrub-hud .sh-status { margin-left: auto; }
+  .card-badge { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+  .card-badge.cyan { color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-border); }
+  .card-badge.purple { color: var(--purple); background: var(--purple-soft); border: 1px solid var(--purple-border); }
+  .card-badge.green { color: var(--success); background: var(--success-soft); border: 1px solid var(--success-border); }
+
+  @media (max-width: 560px) {
+    .glance-strip { grid-template-columns: repeat(2, 1fr); }
+    .event-row { grid-template-columns: 46px 18px 1fr; }
+    .ev-val { grid-column: 3; margin-top: 4px; flex-direction: row; align-items: center; gap: 8px; text-align: left; }
+    .ev-val .v-cap { order: 2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>24h Trekking Timeline — v3</h1>
+  <p>Polished list layout · chronologically ordered events on a time rail, grouped by phase · one number per row, hazards in one place</p>
+</div>
+
+<div class="mockup-wrap">
+  <div class="widget-frame" id="wt-widget">
+    <div class="panel-head">
+      <span class="panel-icon">📊</span>
+      <span class="panel-title">24h Trekking Timeline</span>
+      <span class="panel-haz" id="wt-haz" role="button" tabindex="0" aria-expanded="true" title=""></span>
+      <span class="panel-badge demo" id="wt-badge" role="button" tabindex="0" title="Demo data — add API key">Demo data</span>
+    </div>
+    <div class="panel-body">
+      <div class="view-toggle" role="tablist" aria-label="View">
+        <button type="button" id="vt-list" class="active" role="tab" aria-selected="true" onclick="setView('list')">📋 List</button>
+        <button type="button" id="vt-timeline" role="tab" aria-selected="false" onclick="setView('timeline')">📈 Timeline</button>
+      </div>
+      <div class="day-tabs" id="wt-days" role="tablist" aria-label="Trekking Day"></div>
+      <div id="view-list">
+        <div class="glance-strip" id="wt-glance"></div>
+        <div id="wt-hazard" style="margin-top:10px;"></div>
+        <div class="event-list" id="wt-events" style="margin-top:6px;"></div>
+      </div>
+      <div id="view-timeline" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Source data mirrors WeatherTimelineWidget DEFAULT_MULTI_DAY ──
+  const DAYS = {
+    1: {
+      date: 'Day 1 · Fri, Aug 21',
+      dawn: '05:42', dusk: '20:09',
+      departTime: '06:30', campTime: '18:15',
+      coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: [
+        {h:'00',t:1,r:0,g:12},{h:'02',t:0,r:0,g:14},{h:'04',t:-1,r:0,g:15},{h:'05',t:-2,r:0,g:16,extreme:'cold'},
+        {h:'06',t:1,r:5,g:18,depart:true},{h:'07',t:3,r:5,g:20},{h:'08',t:6,r:5,g:22},{h:'09',t:9,r:5,g:24},
+        {h:'10',t:12,r:10,g:28},{h:'11',t:15,r:15,g:32},{h:'12',t:18,r:25,g:36},{h:'13',t:20,r:45,g:40},
+        {h:'14',t:21,r:80,g:48,extreme:'hot'},{h:'15',t:19,r:85,g:45},{h:'16',t:17,r:60,g:38},{h:'17',t:14,r:30,g:30},
+        {h:'18',t:11,r:15,g:22,camp:true},{h:'19',t:8,r:10,g:18},{h:'20',t:6,r:5,g:15},{h:'21',t:4,r:0,g:14},
+        {h:'22',t:3,r:0,g:12},{h:'23',t:2,r:0,g:10}
+      ]
+    },
+    2: {
+      date: 'Day 2 · Sat, Aug 22',
+      dawn: '05:43', dusk: '20:07',
+      departTime: '06:00', campTime: '17:45',
+      coldest: { temp: '0.5°C', time: '05:00', label: 'Dawn' },
+      hottest: { temp: '17.8°C', time: '13:30', label: 'Peak' },
+      hours: [
+        {h:'00',t:3,r:0,g:10},{h:'02',t:2,r:0,g:12},{h:'04',t:1,r:0,g:14},{h:'05',t:0,r:0,g:15,extreme:'cold'},
+        {h:'06',t:2,r:0,g:16,depart:true},{h:'07',t:5,r:0,g:18},{h:'08',t:8,r:0,g:20},{h:'09',t:11,r:5,g:22},
+        {h:'10',t:13,r:5,g:24},{h:'11',t:15,r:10,g:26},{h:'12',t:16,r:15,g:28},{h:'13',t:18,r:10,g:30,extreme:'hot'},
+        {h:'14',t:17,r:10,g:32},{h:'15',t:16,r:10,g:28},{h:'16',t:14,r:5,g:25},{h:'17',t:12,r:5,g:20,camp:true},
+        {h:'18',t:10,r:0,g:16},{h:'19',t:8,r:0,g:14},{h:'20',t:6,r:0,g:12},{h:'21',t:5,r:0,g:10},
+        {h:'22',t:4,r:0,g:10},{h:'23',t:3,r:0,g:8}
+      ]
+    },
+    3: {
+      date: 'Day 3 · Sun, Aug 23',
+      dawn: '05:44', dusk: '20:05',
+      departTime: '07:00', campTime: '16:30',
+      coldest: { temp: '-3.2°C', time: '05:45', label: 'Freeze' },
+      hottest: { temp: '14.5°C', time: '13:00', label: 'Summit Pass' },
+      hours: [
+        {h:'00',t:-1,r:0,g:18},{h:'02',t:-2,r:0,g:20},{h:'04',t:-3,r:0,g:22},{h:'05',t:-3,r:0,g:25,extreme:'cold'},
+        {h:'06',t:-1,r:0,g:25},{h:'07',t:2,r:0,g:24,depart:true},{h:'08',t:5,r:0,g:22},{h:'09',t:8,r:0,g:20},
+        {h:'10',t:10,r:5,g:20},{h:'11',t:12,r:5,g:22},{h:'12',t:14,r:5,g:24},{h:'13',t:15,r:5,g:26,extreme:'hot'},
+        {h:'14',t:13,r:10,g:28},{h:'15',t:11,r:15,g:30},{h:'16',t:9,r:10,g:25,camp:true},{h:'17',t:7,r:5,g:20},
+        {h:'18',t:5,r:0,g:18},{h:'19',t:3,r:0,g:15},{h:'20',t:2,r:0,g:14},{h:'21',t:1,r:0,g:12},
+        {h:'22',t:0,r:0,g:10},{h:'23',t:-1,r:0,g:10}
+      ]
+    },
+    // Quick trip scenario (user request): no camping, small range — depart
+    // 17:00, back by ~19:30 (2–3h evening loop). No campTime; the trek band
+    // spans depart → return only. Hourly data uses 1h steps so the evening
+    // window reads precisely.
+    4: {
+      date: 'Quick · Mon, Aug 24',
+      quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: '17:00', returnTime: '19:30', campTime: null,
+      // Warm summer evening: the 24h minimum (13°C) really is the return
+      // hour, so the curve's coldest dot lands on the trip end — matching
+      // the metadata the glance strip shows.
+      coldest: { temp: '13°C', time: '19:30', label: 'Return' },
+      hottest: { temp: '18°C', time: '13:00', label: 'Peak' },
+      hours: [
+        {h:'00',t:15,r:0,g:8},{h:'01',t:15,r:0,g:8},{h:'02',t:14,r:0,g:8},{h:'03',t:14,r:0,g:9},
+        {h:'04',t:14,r:0,g:9},{h:'05',t:14,r:0,g:10},{h:'06',t:15,r:0,g:10},{h:'07',t:16,r:0,g:11},
+        {h:'08',t:17,r:0,g:12},{h:'09',t:17,r:0,g:13},{h:'10',t:17,r:0,g:14},{h:'11',t:17,r:0,g:15},
+        {h:'12',t:17,r:0,g:16},{h:'13',t:18,r:5,g:17},{h:'14',t:17,r:5,g:18},{h:'15',t:17,r:5,g:19},
+        {h:'16',t:17,r:10,g:20},{h:'17',t:16,r:10,g:22,depart:true},{h:'18',t:15,r:25,g:20},
+        {h:'19',t:13,r:35,g:18,return:true},{h:'20',t:13,r:15,g:15},{h:'21',t:14,r:5,g:12},
+        {h:'22',t:14,r:0,g:10},{h:'23',t:15,r:0,g:9}
+      ]
+    }
+  };
+
+  let currentDay = 1;
+  let currentView = 'list';
+  let hazardOpen = true;
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  const NUM = s => { const m = String(s).match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+
+  // ── Hazard thresholds ──
+  const HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0 };
+
+  // ── Phase grouping for the list (pre-dawn / morning / afternoon / evening) ──
+  function phaseFor(time) {
+    const h = parseInt(String(time).split(':')[0], 10);
+    if (h < 6) return { id: 'predawn', label: '🌅 Pre-dawn' };
+    if (h < 12) return { id: 'morning', label: '☀️ Morning' };
+    if (h < 18) return { id: 'afternoon', label: '🌧️ Afternoon' };
+    return { id: 'evening', label: '🌙 Evening' };
+  }
+
+  // ── Derive the main events for a day from the hourly series ──
+  function buildEvents(d) {
+    const hrs = d.hours;
+    const get = (h, k) => { const o = hrs.find(x=>x.h===h); return o ? o[k] : null; };
+
+    let rainOnset = null, rainPeak = null, rainPeakVal = -1;
+    let windPeak = null, windPeakVal = -1;
+    hrs.forEach(o => {
+      if (o.r >= 20 && rainOnset === null && o.h >= '06') rainOnset = o.h;
+      if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; }
+      if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
+    });
+
+    const hh = h => String(h).padStart(2, '0') + ':00';
+    const coldestNum = NUM(d.coldest.temp);
+
+    const hazards = [];
+    if (rainPeakVal >= HAZ.rainHeavy) hazards.push({ ico:'🌧️', text:`Heavy rain up to <b>${rainPeakVal}%</b> around ${hh(rainPeak)}` });
+    if (windPeakVal >= HAZ.windHigh) hazards.push({ ico:'💨', text:`High gusts to <b>${windPeakVal} km/h</b> around ${hh(windPeak)}` });
+    if (!isNaN(coldestNum) && coldestNum <= HAZ.freeze) hazards.push({ ico:'🥶', text:`Freezing low of <b>${d.coldest.temp}</b> near ${d.coldest.time}` });
+
+    const freezeWarn = !isNaN(coldestNum) && coldestNum <= HAZ.freeze;
+    const rainWarn = rainPeakVal >= HAZ.rainHeavy;
+    const windWarn = windPeakVal >= HAZ.windHigh;
+
+    // Chronological order, one row per event, phase grouped. Ties at the
+    // same clock time keep a stable priority (hotter/weather rows first).
+    // Quick-trip branch (user request): no camping — the pre-dawn cold/dip
+    // rows and the camp row are dropped, and a Return row closes the loop.
+    const isQuick = !!d.quickTrip;
+    const ev = [];
+    if (!isQuick) {
+      ev.push({ time: d.coldest.time, ico:'🥶', title:'Coldest dip', sub:'Freezing low near dawn — layer up before moving.', val:d.coldest.temp, cls:'temp-cold', dot:'cold', warn: freezeWarn, cap: freezeWarn ? 'Freeze' : 'Low' });
+      ev.push({ time: d.dawn, ico:'🌅', title:'Dawn / sunrise', sub:'First light. Trek window opens from here.', val:'', cls:'empty', dot:'cyan' });
+    }
+    ev.push({ time: d.departTime, ico:'🚀', title:'Recommended departure', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill:'start', dot:'depart', pin:'depart' });
+    if (rainOnset) ev.push({ time: hh(rainOnset), ico:'💧', title:'Rain begins', sub:'Precipitation moves in — waterproofs on.', val:get(rainOnset,'r')+'%', cls:'rain', dot:'rain', cap:'Chance', warn: rainWarn });
+    ev.push({ time: hh(rainPeak), ico:'🌧️', title:'Heaviest rain', sub:'Peak precipitation hour — seek shelter if exposed.', val:rainPeakVal+'%', cls:'rain', dot:'rain', cap:'Peak', warn: rainWarn, peakCrit: rainWarn });
+    if (!isQuick) {
+      ev.push({ time: d.hottest.time, ico:'☀️', title:'Hottest peak', sub:'Highest sun & storm risk of the day.', val:d.hottest.temp, cls:'temp-hot', dot:'hot', cap:'Peak heat' });
+    }
+    ev.push({ time: hh(windPeak), ico:'💨', title:'Strongest gusts', sub:'Wind risk for ridgelines & exposed passes.', val:windPeakVal+' km/h', cls:'wind', dot:'wind', cap:'Peak', warn: windWarn, peakCrit: windWarn });
+    if (isQuick) {
+      ev.push({ time: d.returnTime, ico:'🏁', title:'Return / done', sub:'Back at the trailhead before full dark — no camping.', pill:'return', dot:'return', pin:'return' });
+      ev.push({ time: d.dusk, ico:'🌇', title:'Dusk / sunset', sub:'Light fades — you are already back.', val:'', cls:'empty', dot:'cyan' });
+    } else {
+      ev.push({ time: d.campTime, ico:'⛺', title:'Recommended arrival / camp', sub:'Target camp time — settle before nightfall.', pill:'camp', dot:'camp', pin:'camp' });
+      ev.push({ time: d.dusk, ico:'🌇', title:'Dusk / sunset', sub:'Light fades — aim to be in camp before full dark.', val:'', cls:'empty', dot:'cyan' });
+    }
+
+    // Strict chronological sort (stable: same-time keeps insertion order).
+    ev.sort((a, b) => a.time.localeCompare(b.time));
+    return { events: ev, hazards };
+  }
+
+  function renderDays() {
+    const tabs = document.getElementById('wt-days');
+    tabs.innerHTML = Object.keys(DAYS).map(k => {
+      const d = DAYS[k];
+      const active = +k === currentDay ? ' active' : '';
+      const sel = +k === currentDay ? 'true' : 'false';
+      return `<button class="day-tab${active}" role="tab" aria-selected="${sel}" data-day="${k}"><span class="day-dot"></span> ${esc(d.date)}</button>`;
+    }).join('');
+    tabs.querySelectorAll('.day-tab').forEach(b => {
+      b.addEventListener('click', () => {
+        currentDay = +b.getAttribute('data-day');
+        renderDays(); renderGlance(); renderHazard(); renderList(); renderTimeline();
+      });
+    });
+  }
+
+  // ── Hazard severity: yellow (moderate) vs red (severe) ──
+  function hazardSeverity(d) {
+    let rainMax = -1, windMax = -1;
+    d.hours.forEach(o => { if (o.r > rainMax) rainMax = o.r; if (o.g > windMax) windMax = o.g; });
+    const coldestNum = NUM(d.coldest.temp);
+    if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3)) return 'red';
+    return 'yellow';
+  }
+
+  function toggleHazard() {
+    hazardOpen = !hazardOpen;
+    applyHazardVisibility();
+  }
+
+  function applyHazardVisibility() {
+    const el = document.getElementById('wt-hazard');
+    const icon = document.getElementById('wt-haz');
+    if (el) el.style.display = (hazardOpen && el.dataset.hasHaz === '1') ? '' : 'none';
+    if (icon) {
+      icon.setAttribute('aria-expanded', hazardOpen ? 'true' : 'false');
+      const n = (buildEvents(DAYS[currentDay]).hazards || []).length;
+      if (n) icon.title = n + ' hazard' + (n > 1 ? 's' : '') + ' detected — tap to ' + (hazardOpen ? 'hide' : 'show');
+    }
+  }
+
+  function renderGlance() {
+    const d = DAYS[currentDay];
+    const strip = document.getElementById('wt-glance');
+    // Quick trip: no camping — the Camp capsule becomes Return (🏁).
+    const mid = d.quickTrip
+      ? '<div class="glance-capsule return"><span class="g-ico" aria-hidden="true">🏁</span><div><div class="g-lbl">Return</div><div class="g-val">' + esc(d.returnTime) + '</div></div></div>'
+      : '<div class="glance-capsule camp"><span class="g-ico" aria-hidden="true">⛺</span><div><div class="g-lbl">Camp</div><div class="g-val">' + esc(d.campTime) + '</div></div></div>';
+    strip.innerHTML =
+      '<div class="glance-capsule depart"><span class="g-ico" aria-hidden="true">🚀</span><div><div class="g-lbl">Depart</div><div class="g-val">' + esc(d.departTime) + '</div></div></div>'
+      + mid
+      + '<div class="glance-capsule coldest"><span class="g-ico" aria-hidden="true">🥶</span><div><div class="g-lbl">Coldest</div><div class="g-val">' + esc(d.coldest.temp) + ' <small>' + esc(d.coldest.time) + '</small></div></div></div>'
+      + '<div class="glance-capsule hottest"><span class="g-ico" aria-hidden="true">☀️</span><div><div class="g-lbl">Hottest</div><div class="g-val">' + esc(d.hottest.temp) + ' <small>' + esc(d.hottest.time) + '</small></div></div></div>';
+  }
+
+  function renderHazard() {
+    const { hazards } = buildEvents(DAYS[currentDay]);
+    const el = document.getElementById('wt-hazard');
+    const icon = document.getElementById('wt-haz');
+    if (!hazards.length) {
+      el.innerHTML = '';
+      el.dataset.hasHaz = '0';
+      if (icon) { icon.classList.remove('show', 'yellow', 'red'); icon.title = ''; }
+      el.style.display = 'none';
+      return;
+    }
+    const sev = hazardSeverity(DAYS[currentDay]);
+    const items = hazards.map(h => `<span class="h-item"><span class="hi">${esc(h.ico)}</span><span>${h.text}</span></span>`).join('');
+    el.innerHTML = `<div class="hazard-note ${sev === 'red' ? 'red' : ''}"><span class="hi">⚠️</span><div><b>${hazards.length} hazard${hazards.length>1?'s':''} detected</b><div class="h-items" style="margin-top:3px;">${items}</div></div></div>`;
+    el.dataset.hasHaz = '1';
+    if (icon) {
+      icon.classList.add('show', sev);
+      icon.classList.remove(sev === 'red' ? 'yellow' : 'red');
+      icon.innerHTML = '⚠️ ' + hazards.length;
+      icon.title = hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + ' detected — tap to ' + (hazardOpen ? 'hide' : 'show');
+      icon.setAttribute('aria-expanded', hazardOpen ? 'true' : 'false');
+    }
+    el.style.display = (hazardOpen && el.dataset.hasHaz === '1') ? '' : 'none';
+  }
+
+  function renderList() {
+    const { events } = buildEvents(DAYS[currentDay]);
+    const list = document.getElementById('wt-events');
+
+    let lastPhase = null;
+    let html = '';
+    events.forEach(e => {
+      const ph = phaseFor(e.time);
+      if (ph.id !== lastPhase) {
+        html += `<div class="phase-label">${esc(ph.label)}</div>`;
+        lastPhase = ph.id;
+      }
+      const rowCls = ['event-row'];
+      if (e.pin === 'depart') rowCls.push('pin-depart');
+      if (e.pin === 'camp') rowCls.push('pin-camp');
+      if (e.pin === 'return') rowCls.push('pin-return');
+      if (e.warn) rowCls.push('warn-row');
+      const dotCls = 'ev-dot ' + (e.warn ? 'warn' : (e.dot || 'cyan'));
+      let valHtml = '';
+      if (e.pill) {
+        const pillCls = e.pill === 'start' ? 'start' : (e.pill === 'return' ? 'return' : 'camp');
+        const pillTxt = e.pill === 'start' ? '▶ Start' : (e.pill === 'return' ? '🏁 Return' : '🏕 Camp');
+        valHtml = `<span class="ev-pill ${pillCls}">${pillTxt}</span>`;
+      } else {
+        const cap = e.cap ? `<span class="v-cap${e.warn ? ' warn-cap' : ''}">${esc(e.cap)}</span>` : '';
+        const vCls = ['ev-val', e.cls || '', e.peakCrit ? 'peak-crit' : ''].filter(Boolean).join(' ');
+        valHtml = `<span class="${vCls}">${esc(e.val)}${cap}</span>`;
+      }
+      html +=
+        `<div class="${rowCls.join(' ')}">
+          <span class="ev-time">${esc(e.time)}</span>
+          <span class="ev-rail"><span class="${dotCls}"></span></span>
+          <div class="ev-main">
+            <span class="ev-ico" aria-hidden="true">${esc(e.ico)}</span>
+            <span class="ev-text">
+              <span class="ev-title">${esc(e.title)}</span>
+              <div class="ev-sub">${esc(e.sub)}</div>
+            </span>
+          </div>
+          ${valHtml}
+        </div>`;
+    });
+    list.innerHTML = html;
+  }
+
+  // ── View switch (List ⇄ original Timeline) ──
+  function setView(v) {
+    currentView = v;
+    const listBtn = document.getElementById('vt-list');
+    const tlBtn = document.getElementById('vt-timeline');
+    const listView = document.getElementById('view-list');
+    const tlView = document.getElementById('view-timeline');
+    const isList = v === 'list';
+    listBtn.classList.toggle('active', isList);
+    tlBtn.classList.toggle('active', !isList);
+    listBtn.setAttribute('aria-selected', isList ? 'true' : 'false');
+    tlBtn.setAttribute('aria-selected', isList ? 'false' : 'true');
+    listView.style.display = isList ? '' : 'none';
+    tlView.style.display = isList ? 'none' : '';
+    if (!isList) renderTimeline();
+  }
+
+  // ── Timeline view — data-driven temp curve + aligned hourly strip ──
+  // The curve is generated from the same 24h series as the strip, so both
+  // share one x-scale (column centers). A mode toggle shows hourly /
+  // temperature / both; scrubbing anywhere across the stage keeps the
+  // curve, the grid and the HUD linked.
+  let tlMode = 'both';
+
+  // Full 24h series (0..23): any missing hour is interpolated so the curve
+  // and the grid always have exactly 24 columns on one x-scale.
+  function fullHours(d) {
+    const out = [];
+    for (let h = 0; h < 24; h++) {
+      const hit = d.hours.find(o => parseInt(o.h, 10) === h);
+      if (hit) { out.push(hit); continue; }
+      let prev = null, next = null;
+      for (let i = h - 1; i >= 0 && !prev; i--) { const o = d.hours.find(x => parseInt(x.h, 10) === i); if (o) prev = o; }
+      for (let i = h + 1; i < 24 && !next; i++) { const o = d.hours.find(x => parseInt(x.h, 10) === i); if (o) next = o; }
+      const t = prev && next ? Math.round((prev.t + next.t) / 2 * 10) / 10 : (prev ? prev.t : (next ? next.t : 0));
+      const r = prev && next ? Math.round((prev.r + next.r) / 2) : (prev ? prev.r : (next ? next.r : 0));
+      const g = prev && next ? Math.round((prev.g + next.g) / 2) : (prev ? prev.g : (next ? next.g : 0));
+      out.push({ h: String(h).padStart(2, '0'), t, r, g, _interp: true });
+    }
+    return out;
+  }
+
+  // Shared x-scale: hour → fraction of width (column centers, 1/24 each).
+  const hourX = h => (h + 0.5) / 24;
+
+  function timePct(t) {
+    const p = String(t).split(':');
+    const h = parseInt(p[0], 10), m = parseInt(p[1] || '0', 10);
+    return ((h + m / 60) / 24) * 100;
+  }
+
+  // Temperature → y in the 600×90 viewBox (18 hot … 86 cold, padded).
+  function tempScale(hrs) {
+    let min = Infinity, max = -Infinity;
+    hrs.forEach(o => { if (o.t < min) min = o.t; if (o.t > max) max = o.t; });
+    const pad = Math.max(1.5, (max - min) * 0.08);
+    return { lo: min - pad, hi: max + pad };
+  }
+  const tempY = (t, sc) => 84 - ((t - sc.lo) / (sc.hi - sc.lo)) * 66;
+
+  // Smooth Catmull-Rom → bezier path through every hourly temp point.
+  function buildTempPath(d) {
+    const hrs = fullHours(d);
+    const sc = tempScale(hrs);
+    const pts = hrs.map((o, i) => ({ x: hourX(i) * 600, y: tempY(o.t, sc) }));
+    let line = 'M ' + pts[0].x.toFixed(1) + ',' + pts[0].y.toFixed(1);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+      line += ' C ' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + p2.x.toFixed(1) + ',' + p2.y.toFixed(1);
+    }
+    return { line, area: line + ' L 600,90 L 0,90 Z' };
+  }
+
+  // Coldest / hottest markers — derived from the same scale, so the chips
+  // sit exactly on the drawn curve.
+  function tempDots(d) {
+    const hrs = fullHours(d);
+    const sc = tempScale(hrs);
+    let cIdx = 0, hIdx = 0;
+    hrs.forEach((o, i) => { if (o.t < hrs[cIdx].t) cIdx = i; if (o.t > hrs[hIdx].t) hIdx = i; });
+    const at = idx => ({ x: hourX(idx) * 100, y: (tempY(hrs[idx].t, sc) / 90) * 100, temp: hrs[idx].t });
+    return { cold: at(cIdx), hot: at(hIdx) };
+  }
+
+  function renderTimeline() {
+    const d = DAYS[currentDay];
+    const wrap = document.getElementById('view-timeline');
+    if (!wrap) return;
+
+    const path = buildTempPath(d);
+    const dots = tempDots(d);
+
+    // Hour gridlines + x-axis labels at column centers, every 2h.
+    let gridLines = '';
+    let xLabels = '';
+    for (let h = 0; h < 24; h += 2) {
+      const pct = hourX(h) * 100;
+      gridLines += '<span class="tl-gridline" style="left:' + pct.toFixed(1) + '%"></span>';
+      xLabels += '<span class="tl-xlabel" style="left:' + pct.toFixed(1) + '%">' + String(h).padStart(2, '0') + '</span>';
+    }
+
+    const endTime = d.quickTrip ? d.returnTime : d.campTime;
+    const bandLeft = timePct(d.departTime);
+    const bandWidth = timePct(endTime) - bandLeft;
+
+    wrap.innerHTML =
+      '<div class="wt-body">'
+      + '<div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode">'
+      +   '<button type="button" data-tl-mode="both" class="' + (tlMode === 'both' ? 'active' : '') + '">🟰 Both</button>'
+      +   '<button type="button" data-tl-mode="hourly" class="' + (tlMode === 'hourly' ? 'active' : '') + '">💧 Hourly</button>'
+      +   '<button type="button" data-tl-mode="temp" class="' + (tlMode === 'temp' ? 'active' : '') + '">🌡️ Temp</button>'
+      + '</div>'
+      // Curve hero: data-driven temp curve + trek band + pins + markers.
+      + '<div class="tl-stage mode-' + tlMode + '">'
+      + '  <div class="tl-curve-zone">'
+      + '    <svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
+      + '      <defs><linearGradient id="wtTempGrad" x1="0" y1="0" x2="0" y2="1">'
+      + '        <stop offset="0%" stop-color="rgba(245,158,11,0.45)"/><stop offset="60%" stop-color="rgba(6,182,212,0.2)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
+      + '      <path id="wt-svg-area" d="' + path.area + '" fill="url(#wtTempGrad)"></path>'
+      + '      <path id="wt-svg-line" d="' + path.line + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"></path>'
+      + '    </svg>'
+      + '    <div class="tl-gridlines">' + gridLines + '</div>'
+      + '    <div class="wt-trek-window-band" id="wt-trek-band"><span class="wt-trek-band-label">' + (d.quickTrip ? '🥾 Evening loop' : '🥾 Trekking window') + '</span></div>'
+      + '    <div class="wt-timeline-pin depart" id="wt-pin-depart">🚀 ' + esc(d.departTime) + '</div>'
+      + (d.quickTrip
+          ? '    <div class="wt-timeline-pin return" id="wt-pin-return">🏁 ' + esc(d.returnTime) + '</div>'
+          : '    <div class="wt-timeline-pin camp" id="wt-pin-camp">⛺ ' + esc(d.campTime) + '</div>')
+      + '    <div class="tl-dot cold" id="wt-dot-cold" style="left:' + dots.cold.x.toFixed(1) + '%;top:' + dots.cold.y.toFixed(1) + '%" title="Coldest: ' + dots.cold.temp + '°C"><span class="tl-dot-lbl">' + dots.cold.temp + '°</span></div>'
+      + '    <div class="tl-dot hot" id="wt-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%" title="Hottest: ' + dots.hot.temp + '°C"><span class="tl-dot-lbl">' + dots.hot.temp + '°</span></div>'
+      + '    <div class="tl-scrub" id="tl-scrub"></div>'
+      + '    <div class="tl-xaxis">' + xLabels + '</div>'
+      + '  </div>'
+      // Detail strip: one column per hour, aligned 1:1 with the curve.
+      + '  <div class="tl-detail-strip" id="wt-hourly-grid"></div>'
+      // Scrub HUD.
+      + '  <div class="wt-scrub-hud" id="wt-scrub-hud">'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wt-sh-time">--:--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="wt-sh-temp">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wt-sh-rain" style="color:var(--ice)">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="wt-sh-gust" style="color:var(--purple)">--</strong></span>'
+      + '    <span class="sh sh-status"><span id="wt-sh-status" class="card-badge cyan">ON TRAIL</span></span>'
+      + '  </div>'
+      + '</div>'
+      + '</div>';
+
+    const band = wrap.querySelector('#wt-trek-band');
+    if (band) { band.style.left = bandLeft.toFixed(1) + '%'; band.style.width = Math.max(0, bandWidth).toFixed(1) + '%'; }
+    const pinD = wrap.querySelector('#wt-pin-depart'); if (pinD) pinD.style.left = bandLeft.toFixed(1) + '%';
+    const pinE = wrap.querySelector('#wt-pin-' + (d.quickTrip ? 'return' : 'camp'));
+    if (pinE) pinE.style.left = timePct(endTime).toFixed(1) + '%';
+
+    renderHourlyColumns(wrap, d);
+
+    // Mode toggle re-renders with the chosen detail set.
+    wrap.querySelectorAll('.tl-mode-toggle button').forEach(btn => {
+      btn.addEventListener('click', function () {
+        const m = btn.getAttribute('data-tl-mode');
+        if (m && m !== tlMode) { tlMode = m; renderTimeline(); }
+      });
+    });
+
+    // Scrubbing: moving the cursor anywhere across the stage scrubs the
+    // curve + strip + HUD to the hour under the cursor, so the temp graph
+    // and the hourly grid always stay linked.
+    const stage = wrap.querySelector('.tl-stage');
+    const hrs = fullHours(d);
+    if (stage) {
+      stage.addEventListener('mousemove', function (ev) {
+        const rect = stage.getBoundingClientRect();
+        const frac = (ev.clientX - rect.left) / rect.width;
+        const idx = Math.max(0, Math.min(23, Math.round(frac * 24 - 0.5)));
+        const cols = wrap.querySelectorAll('.tl-hour');
+        for (let ci = 0; ci < cols.length; ci++) cols[ci].classList.remove('active');
+        if (cols[idx]) cols[idx].classList.add('active');
+        updateScrub(wrap, hrs[idx], false);
+      });
+      stage.addEventListener('mouseleave', function () {
+        const cols = wrap.querySelectorAll('.tl-hour');
+        for (let ci = 0; ci < cols.length; ci++) cols[ci].classList.remove('active');
+        const dep = d.hours.find(o => o.depart) || hrs[12];
+        if (dep) updateScrub(wrap, dep, true);
+      });
+    }
+
+    // Default HUD state = the departure hour.
+    const dep = d.hours.find(o => o.depart) || hrs[12];
+    if (dep) updateScrub(wrap, dep, true);
+  }
+
+  // ── Hourly scrub: highlight the column, move the crosshair, fill the HUD ──
+  function updateScrub(wrap, item, isDefault) {
+    const hNum = parseInt(item.h, 10);
+    const scrub = wrap.querySelector('#tl-scrub');
+    if (scrub) {
+      scrub.style.left = (hourX(hNum) * 100).toFixed(1) + '%';
+      scrub.classList.toggle('on', !isDefault);
+    }
+    const shTime = wrap.querySelector('#wt-sh-time');
+    const shTemp = wrap.querySelector('#wt-sh-temp');
+    const shRain = wrap.querySelector('#wt-sh-rain');
+    const shGust = wrap.querySelector('#wt-sh-gust');
+    const shStatus = wrap.querySelector('#wt-sh-status');
+    if (shTime) shTime.textContent = item.h + ':00';
+    if (shTemp) shTemp.textContent = (item.t > 0 ? '+' : '') + item.t + '°C';
+    if (shRain) shRain.textContent = item.r + '% · ' + (item.r / 10).toFixed(1) + ' mm/h';
+    if (shGust) shGust.textContent = item.g + ' km/h';
+    if (shStatus) {
+      if (item.depart) { shStatus.textContent = 'DEPART'; shStatus.className = 'card-badge green'; }
+      else if (item.return) { shStatus.textContent = 'RETURN'; shStatus.className = 'card-badge green'; }
+      else if (item.camp) { shStatus.textContent = 'CAMP'; shStatus.className = 'card-badge purple'; }
+      else if (hNum >= 6 && hNum <= 18) { shStatus.textContent = 'ON TRAIL'; shStatus.className = 'card-badge cyan'; }
+      else { shStatus.textContent = 'IN CAMP / REST'; shStatus.className = 'card-badge purple'; }
+    }
+  }
+
+  function renderHourlyColumns(wrap, d) {
+    const grid = wrap.querySelector('#wt-hourly-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    fullHours(d).forEach(function (item) {
+      const hNum = parseInt(item.h, 10);
+      const col = document.createElement('div');
+      col.className = 'tl-hour' + ((item.depart || item.camp || item.return) ? ' active-trek' : '');
+      const rainH = Math.max(3, (item.r / 100) * 40);
+      const hasGust = item.g >= 25;
+      let ic = '☀️';
+      if (item.extreme === 'cold') ic = '🥶';
+      else if (item.extreme === 'hot') ic = '☀️';
+      else if (item.r >= 40) ic = '🌧️';
+      else if (item.r > 10) ic = '⛅';
+      else if (item.depart) ic = '🌅';
+      else if (item.return) ic = '🏁';
+      else if (item.camp) ic = '⛺';
+      else if (hNum < 6 || hNum >= 20) ic = '🌙';
+      col.innerHTML = '<span class="tl-hour-ico" aria-hidden="true">' + ic + '</span>'
+        + '<div class="tl-rain-track"><div class="tl-rain-bar' + (item.r >= 40 ? ' heavy' : (item.r > 10 ? ' light' : '')) + '" style="height:' + rainH.toFixed(1) + 'px;" title="Rain ' + item.r + '%"></div></div>'
+        + (hasGust ? '<span class="tl-gust-dot" title="Gusts ' + item.g + ' km/h"></span>' : '')
+        + '<span class="tl-hour-lbl">' + esc(item.h) + '</span>';
+      grid.appendChild(col);
+    });
+  }
+
+  function wireHazardIcon() {
+    const icon = document.getElementById('wt-haz');
+    if (!icon || typeof icon.addEventListener !== 'function') return;
+    function onActivate() { toggleHazard(); }
+    icon.addEventListener('click', onActivate);
+    icon.addEventListener('keydown', function (ev) {
+      if (ev && (ev.key === 'Enter' || ev.key === ' ')) { if (ev.preventDefault) ev.preventDefault(); onActivate(); }
+    });
+  }
+
+  renderDays();
+  renderGlance();
+  renderHazard();
+  renderList();
+  wireHazardIcon();
+</script>
+
+</body>
+</html>

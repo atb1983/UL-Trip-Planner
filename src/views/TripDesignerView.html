@@ -2428,6 +2428,36 @@
     }
   }
 
+  /* User request: a start date/time that has already passed flags the
+     WHOLE When section red (not just the range pill) — the mandatory
+     When plan is in an invalid state, so the section reads as
+     not-completed until a future start is picked and the Create/Update
+     CTA stays disabled. Placed after the amber attention rules so this
+     red pulse wins when both classes are present (the past start is
+     also a missing required field). */
+  @keyframes tdCriticalPulse {
+    0%, 100% { border-color: rgba(239, 68, 68, 0.6); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.18), 0 8px 32px rgba(0, 0, 0, 0.3); }
+    50%      { border-color: rgba(239, 68, 68, 0.95); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.12), 0 8px 32px rgba(0, 0, 0, 0.3); }
+  }
+  #td-sec-when.td-sec-past-start {
+    border-color: color-mix(in srgb, var(--td-critical, #ef4444) 75%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-critical, #ef4444) 18%, transparent), 0 12px 36px rgba(0, 0, 0, 0.35);
+    animation: tdCriticalPulse 1.8s ease-in-out infinite;
+  }
+  .td-form-section.td-sec-past-start .sec-h .badge {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+  .td-form-section.td-sec-past-start .sec-h .badge::after {
+    content: ' ⏰';
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-form-section.td-sec-past-start {
+      animation: none;
+    }
+  }
+
   /* ── Field labels (.td-field-label) ───────────────────────────── */    .td-field-label {
       display: block;
       font-size: 10px;
@@ -6670,6 +6700,7 @@
     // Preset-first reveal: a section whose required field is still missing
     // reads "Required" (amber) until the user fills it (A1 of the flow).
     'designer.badge.required': { en: 'Required', es: 'Obligatorio' },
+    'designer.badge.pastStart': { en: '⏰ In the past', es: '⏰ En el pasado' },
     // ── Collapsed-section quick peek ─────────────────────────────
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").

@@ -558,6 +558,42 @@ async function runTests() {
     t.assert(parent2._children[0].innerHTML === '', 'mountProfile: disabled-plugin slot cleared');
   });
 
+  await tester.group('WidgetRegistry: Insights is a base widget (system-owned, never gated by the insights plugin)', function (t) {
+    // User request: Trip Insights & Warnings is now a base Active-Trip
+    // widget — its widget/active surfaces moved to the always-on system
+    // plugin (fixtures/plugin-surfaces.json5), and the catalogue meta gates
+    // it on 'system'. Disabling the 'insights' plugin (which keeps only its
+    // rail tab + notifications) must NOT clear the widget slot.
+    var store = { 'plugin_insights': 'false' };
+    var sb = buildSandbox({
+      localStorage: {
+        getItem: function (k) { return store[k] !== undefined ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      },
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var mounts = [];
+    wr.register('Insights', { mount: function () { mounts.push('Insights'); } });
+    wr.registerMeta('Insights', { label: 'Trip Insights & Warnings', pluginId: 'system' });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Insights';
+    slot.innerHTML = '<div>stale</div>';
+    var parent = buildMockParent([slot]);
+    wr.mountSlots(parent);
+    t.assert(mounts.length === 1 && mounts[0] === 'Insights',
+      'Insights mounts with plugin_insights=false (base widget, system-owned)');
+
+    // The canonical meta must gate on system, not insights.
+    t.assert(wr._meta.Insights && wr._meta.Insights.pluginId === 'system',
+      'Insights meta pluginId is system (base, always on)');
+    t.assert(wr._pluginUnavailable('Insights') === false,
+      '_pluginUnavailable("Insights") is false with only plugin_insights disabled');
+  });
+
   await tester.group('WidgetRegistry: plugin gate falls back to localStorage plugin_<id> marker', function (t) {
     // No globalIsPluginEnabled in this sandbox → the registry reads the
     // canonical localStorage marker, same as widget-persistence's

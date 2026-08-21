@@ -89,15 +89,46 @@ Example: If you made 500 requests at 10:15AM and 500 requests at 10:25AM, your A
 [x] - also fix the toast Success{name} API key saved.
 [x] - is the nasa api even used? I entered it but I still get the same data. when are we calling it ? can you double check ?
 
-[ ] - my notes widget seems not to be shown on thte widget gallery, nor Trip Score, or Active Trip. 
+[x] - my notes widget seems not to be shown on thte widget gallery, nor Trip Score, or Active Trip. (done: gallery catalogue entry + system surface; AT profile/slot already shipped Notes)
 
-[ ] - my notes can you redo reskin it ? there are a lots of misalginments. see agents.md. .  the emoji part coudl be just a simple button that when we click we show a popover with teh available emojis.  so we save some real state.
-[ ] - Gear pack widget is shown on the active trip even when the plugin is disabledx
+[x] - my notes can you redo reskin it ? there are a lots of misalginments. see agents.md. .  the emoji part coudl be just a simple button that when we click we show a popover with teh available emojis.  so we save some real state. (done: emoji button + popover, aligned add row, canvas + inspector)
+[x] - Gear pack widget is shown on the active trip even when the plugin is disabledx (done: GearPack meta now gearManager-owned; layout guards keep the slot hidden)
 
-[ ] - canvas-filters ALL seems to always be highlighted, even when I select another filter, i.e. <button type="button" class="pill" data-filter="celestial" aria-pressed="false">🌙 <span data-i18n="dashboard.canvas.filter.celestial">Celestial</span> <span class="cat-count">1</span></button>.   in this case the currently selected blue border should be asign to this celestlial filter button.
-
-
-[ ] - add teh "dw-sec-tools to the active trip as well . same place, saem funtioantlity
+[x] - canvas-filters ALL seems to always be highlighted, even when I select another filter, i.e. <button type="button" class="pill" data-filter="celestial" aria-pressed="false">🌙 <span data-i18n="dashboard.canvas.filter.celestial">Celestial</span> <span class="cat-count">1</span></button>.   in this case the currently selected blue border should be asign to this celestlial filter button. (done: pill resolved via closest() so label/count clicks highlight the right pill)
 
 
 
+
+
+-  if in the past.  <button type="button" class="td-when-chip td-when-range-pill td-rng-past" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false" aria-invalid="true" title="Start date and time are in the past — pick a future start.">
+          <span class="td-when-range-ico">CUSTOM</span>
+          <span class="td-when-range-val" id="td-range-val"><span class="td-rng-start"><span class="td-rng-ico" aria-hidden="true">📅</span><span class="td-rng-day">Aug 21</span><span class="td-rng-time">15:03</span></span><span class="td-rng-arrow" aria-hidden="true">→</span><span class="td-rng-end"><span class="td-rng-ico" aria-hidden="true">🏁</span><span class="td-rng-day">08/21</span><span class="td-rng-time">17:27</span></span><span class="td-rng-chip td-rng-type">⚡ Quick Trip · 2h</span><span class="td-rng-chip td-rng-rel">⏳ started 3h ago</span><span class="td-rng-chip td-rng-past">⏰ in the past</span></span>
+          <span class="td-pill-chevron" aria-hidden="true">▾</span>
+        </button> we need to flag the whole section WHEN as not completed . it is mandatory so we set teh section as red and we cannot allow to enable the CTA start trip button
+Enter save · Esc cancel · emptying it deletes
+
+-  notes widget some elements are puhsed downwards see agents .md <div class="nt-add-row"><span class="nt-emoji-wrap"><button type="button" class="nt-emoji-btn" data-nt-emoji-btn="" aria-haspopup="listbox" aria-expanded="false" aria-lab
+
+- <div id="briefing-overview"><button type="button" data-br-action="confirm-weather" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,'Sora',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;"><span>✅</span> <span>Confirm Weather Briefing</span></button></div> remove teh confirm weather button form there
+
+
+
+
+this is all wrong. elements are pushed downwards see agents.  andd the add button is not fit to content. <div class="nt-add-row"><span class="nt-emoji-wrap"><button type="button" class="nt-emoji-btn" data-nt-emoji-btn="" aria-haspopup="listbox" aria-expanded="false" aria-label="Pick an emoji">📌</button><div class="nt-emoji-pop" data-nt-emoji-pop="" role="listbox" aria-label="Pick an emoji"><div class="nt-emoji-grid"><button type="button" class="nt-emoji-opt" data-nt-emoji="📌" aria-pressed="true" aria-label="📌">📌</button><button type="button" class="nt-emoji-opt" data-nt-emoji="✅" aria-label="✅">✅</button><button type="button" class="nt-emoji-opt" data-nt-emoji="⚠️" aria-label="⚠️">⚠️</button><button type="button" class="nt-emoji-opt" data-nt-emoji="🔥" aria-label="🔥">🔥</button><button type="button" class="nt-emoji-opt" data-nt-emoji="💧" aria-label="💧">💧</button><button type="button" class="nt-emoji-opt" data-nt-emoji="🎒" aria-label="🎒">🎒</button></div></div></span><input type="text" class="nt-input" id="nt-input" maxlength="140" placeholder="Add a note…" aria-label="Add a note…"><div class="nt-priority-segmented" id="nt-priority" role="group" aria-label="Note priority"><button type="button" class="nt-priority-seg active" data-priority="high" title="High">🔴</button><button type="button" class="nt-priority-seg" data-priority="medium" title="Medium">🟡</button><button type="button" class="nt-priority-seg" data-priority="low" title="Low">🟢</button></div><button type="button" class="ul-cta ul-cta--primary ul-cta--sm nt-add-btn" data-nt-add="">+ Add</button></div>. <span class="widget-actions"><span class="nt-sec-tools"><button type="button" class="nt-sec-tool" data-nt-sec-action="collapse" aria-label="Collapse" title="Collapse">▼</button></span></span> needs to be removed
+
+
+at-side-panel at-side-briefing add a section with the added notes (my notes widget info)
+
+
+<span class="trip-chip td-rng-chip td-rng-type" data-chip="duration"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt">Quick Trip · 2h</span></span> dont tint it green
+
+
+<h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">My location · Active Trip</h2> as a fallback is not a bad text but we need to show the name of the trip if its available . on the dashboard we show it correctly <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder" class="dashboard-greeting-evening">TODAY · OUTING (2h)</h1>
+
+
+id="sf-panel" let´s have less gap (left and right) make the card collasable / expandable (use the canonical button). and add soem tint to the cards 
+
+weather timeline. we need 
+
+
+Pitch guide. remove the plugin ,the widget belogns now to the Weather widget

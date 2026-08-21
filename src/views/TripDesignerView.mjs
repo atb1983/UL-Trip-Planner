@@ -1561,8 +1561,20 @@ function tdRequiredSectionForField(field) {
   return null;
 }
 
+/** True when the draft carries a start date/time that has already passed.
+ *  Invalid/missing dates are NOT "past" — they are simply unfilled and are
+ *  handled by the plain required-field rule. Used to keep the When section
+ *  red + the Create/Update CTA disabled until a future start is picked
+ *  (user request: a mandatory field in an invalid state is not complete). */
+function tdWhenStartIsPast(state) {
+  if (!state || !state.startDate) return false;
+  var ms = Date.parse(state.startDate);
+  return !isNaN(ms) && ms < Date.now();
+}
+
 /** List the active required fields still missing from state (same filled
- *  rules as tdRequiredComplete). */
+ *  rules as tdRequiredComplete). A start date in the past is treated as
+ *  missing: the section must be fixed before the trip can be created. */
 function tdMissingRequiredFields(state) {
   var missing = [];
   if (!state) return missing;
@@ -1572,6 +1584,9 @@ function tdMissingRequiredFields(state) {
     var v = state[f];
     var filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : !!v;
     if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
+      filled = false;
+    }
+    if (f === 'startDate' && tdWhenStartIsPast(state)) {
       filled = false;
     }
     if (!filled) missing.push(f);
@@ -1595,6 +1610,14 @@ function tdRefreshRequiredAttention(canvasEl, state) {
     var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[j]);
     if (!secEl || !secEl.classList) continue;
     secEl.classList.toggle('td-sec-needs-attention', !!missingSet[TD_FORM_SECTION_IDS[j]]);
+  }
+  // User request: a start date that has already passed turns the WHOLE
+  // When section red (td-sec-past-start) — the mandatory When plan is in
+  // an invalid state, so the section reads as not-completed until a
+  // future start is picked (the red pill flag alone was easy to miss).
+  var whenEl = canvasEl.querySelector('#td-sec-when');
+  if (whenEl && whenEl.classList) {
+    whenEl.classList.toggle('td-sec-past-start', tdWhenStartIsPast(state));
   }
 }
 
@@ -2704,6 +2727,12 @@ function tdRequiredComplete(state) {
     // briefing renders the generic "Custom activity" label instead of
     // the user's typed name — graceful but lossy).
     if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
+      filled = false;
+    }
+    // A start in the past is NOT a filled mandatory field: the Create/
+    // Update CTA stays disabled until the user picks a future start (the
+    // save-time guard remains as defense in depth).
+    if (f === 'startDate' && tdWhenStartIsPast(state)) {
       filled = false;
     }
     if (filled) n++;
@@ -6921,7 +6950,10 @@ function tdRefreshCompletion(canvasEl, state) {
     destination: !!state.destination, // optional — never blocks
     activity: !!state.activity,
     crew: !!state.crew,
-    startDate: !!state.startDate,
+    // A start in the past is not "filled" — the When section badge/chip
+    // must read as incomplete so the red section + disabled CTA stay
+    // consistent with tdRequiredComplete.
+    startDate: !!state.startDate && !tdWhenStartIsPast(state),
     durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
     forecastSource: !!state.forecastSource,
     apikey: tdHasOpenWeatherKey(),
@@ -6979,8 +7011,13 @@ function tdRefreshCompletion(canvasEl, state) {
         secEl.classList.toggle('td-sec-missing', !on);
       }
       const attentionOn = !!(secEl && secEl.classList && secEl.classList.contains('td-sec-needs-attention'));
+      // User request: a past start reads as a distinct error state on the
+      // When badge (⏰ In the past) instead of the generic Required label.
+      const whenPast = sec === 'when' && tdWhenStartIsPast(state);
       let badgeText = '';
-      if (attentionOn) {
+      if (whenPast) {
+        badgeText = tdResolveBadgeText('designer.badge.pastStart', '\u23F0 In the past');
+      } else if (attentionOn) {
         badgeText = tdResolveBadgeText('designer.badge.required', 'Required');
       } else if (sec === 'who') {
         // Section 3 (Who) partial state: crew count shown once selected.
