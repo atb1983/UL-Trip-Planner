@@ -333,6 +333,12 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var stats = _historyPanelReadStats(trips);
   var years = _historyPanelReadYearBuckets(trips);
   var hasTrips = trips.length > 0;
+  // Defense-in-depth NaN guards: ensure every rendered stat is a valid
+  // number so the HTML never leaks "NaN" text into the panel.
+  var _sTrips = (typeof stats.trips === 'number' && !isNaN(stats.trips)) ? stats.trips : 0;
+  var _sKm = (typeof stats.km === 'number' && !isNaN(stats.km)) ? stats.km : 0;
+  var _sElev = (typeof stats.elevation === 'number' && !isNaN(stats.elevation)) ? stats.elevation : 0;
+  var _sHrs = (typeof stats.hours === 'number' && !isNaN(stats.hours)) ? stats.hours : 0;
 
   var html = '<div class="sheet-condensed">';
 
@@ -340,9 +346,9 @@ function _historyPanelBuildBodyHtml(props, trips) {
   html += '<div class="mini-section hist-pad-16-20-12">'
     + '<div class="hist-mini-h"><span>⚡</span> Lifetime Performance</div>'
     + '<div class="hist-mini-stats">'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + stats.trips + '</div><div class="hist-stat-l">Trips</div></div>'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + stats.km + '</div><div class="hist-stat-l">Dist km</div></div>'
-    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">Elev km</div></div>'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + _sTrips + '</div><div class="hist-stat-l">Trips</div></div>'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + _sKm + '</div><div class="hist-stat-l">Dist km</div></div>'
+    +   '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (_sElev / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">Elev km</div></div>'
     + '</div>'
     + '</div>';
 
@@ -413,32 +419,32 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +     '</div>'
     +   '</div>'
     +   '<div class="hist-hero-right">'
-    +     '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
-    +             '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
-    +               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
-    +                 '<div class="panel-overflow-row">' +
-    +                   '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 Newest</button>' +
-    +                   '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 Oldest</button>' +
-    +                 '</div>' +
-    +                 '<div class="panel-overflow-row">' +
-    +                   '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>' +
-    +                   '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
-    +                 '</div>' +
-    +               '</div>' +
-    +               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
-    +                 '<div class="panel-overflow-row">' +
-    +                   '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by month</button>' +
-    +                 '</div>' +
-    +               '</div>' +
-    +             '</div>' +
-    +           '</div>' +
+    +     '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>'
+    +     '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>'
+    +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>'
+    +         '<div class="panel-overflow-row">'
+    +           '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 Newest</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 Oldest</button>'
+    +         '</div>'
+    +         '<div class="panel-overflow-row">'
+    +           '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>'
+    +           '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>'
+    +         '</div>'
+    +       '</div>'
+    +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>'
+    +         '<div class="panel-overflow-row">'
+    +           '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by month</button>'
+    +         '</div>'
+    +       '</div>'
+    +     '</div>'
     +   '</div>'
     + '</div>'
+    + '</div>'
     + '<div class="hist-hero-chips">'
-    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.trips + '</span> trips</span>'
-    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.km + '</span> km</span>'
-    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--warn">' + (isNaN(stats.elevation) ? '0.0' : (stats.elevation / 1000).toFixed(1)) + 'k</span> elev</span>'
-    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--success">' + stats.hours + '</span> hrs</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + _sTrips + '</span> trips</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + _sKm + '</span> km</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--warn">' + (_sElev / 1000).toFixed(1) + 'k</span> elev</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--success">' + _sHrs + '</span> hrs</span>'
     + '</div>'
     + '</div>'
     + '\n';

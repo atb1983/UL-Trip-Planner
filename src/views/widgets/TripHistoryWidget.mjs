@@ -162,8 +162,11 @@
     try {
       var diff = Date.now() - d.getTime();
       var day = 24 * 60 * 60 * 1000;
-      if (diff >= 0 && diff < day) return 'Today';
-      if (diff >= 0 && diff < 2 * day) return 'Yesterday';
+      var months3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      var pad3 = function (n) { return String(n).padStart(2, '0'); };
+      var hm3 = pad3(d.getHours()) + ':' + pad3(d.getMinutes());
+      if (diff >= 0 && diff < day) return 'Today \u00B7 ' + hm3;
+      if (diff >= 0 && diff < 2 * day) return 'Yesterday \u00B7 ' + hm3;
       var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       var pad = function (n) { return String(n).padStart(2, '0'); };
       var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());

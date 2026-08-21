@@ -1811,6 +1811,23 @@ function globalMountFooter(container) {
   // workspace is deployed (user request: the pill must always work). The
   // interval no-ops when the pill is absent so a torn-down/re-rendered
   // footer never leaks a tick.
+  // Footer clock format preference (user request): 24h by default; tapping
+  // the pill toggles to 12h AM/PM and back. Persisted under the td_ prefix
+  // (only '0' means 12h — an absent key defaults to 24h).
+  const CLOCK_24H_KEY = 'td_clock_24h';
+  const _footerClockIs24h = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return true;
+      return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
+    } catch (_) { return true; }
+  };
+  const _footerClockSet24h = function (use24) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(CLOCK_24H_KEY, use24 ? '1' : '0');
+      }
+    } catch (_) { /* best-effort */ }
+  };
   const _footerClockParts = function (d) {
     try {
       if (!d || isNaN(d.getTime())) return null;
@@ -1818,11 +1835,39 @@ function globalMountFooter(container) {
       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       const day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
       const h = d.getHours();
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      const h12 = h % 12 || 12;
-      const time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      let time;
+      if (_footerClockIs24h()) {
+        time = String(h).padStart(2, '0') + ':' + mm + ':' + ss;
+      } else {
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 || 12;
+        time = h12 + ':' + mm + ':' + ss + ' ' + ampm;
+      }
       return { day: day, time: time };
     } catch (_) { return null; }
+  };
+  // Tap-to-toggle (user request): clicking the pill (or Enter/Space) flips
+  // between 24h and 12h AM/PM, persists the choice, and refreshes the
+  // readout in the same tick. Defensive — best-effort in mocks.
+  const _wireFooterClockToggle = function () {
+    try {
+      const pill = container ? container.querySelector('#footer-datetime') : null;
+      if (!pill || typeof pill.addEventListener !== 'function') return;
+      const apply = function () {
+        const use24 = !_footerClockIs24h();
+        _footerClockSet24h(use24);
+        _refreshFooterClock();
+      };
+      pill.addEventListener('click', apply);
+      pill.addEventListener('keydown', function (e) {
+        if (e && (e.key === 'Enter' || e.key === ' ')) {
+          try { if (e.preventDefault) e.preventDefault(); } catch (_) {}
+          apply();
+        }
+      });
+    } catch (_) { /* best-effort */ }
   };
   const _refreshFooterClock = function () {
     try {
@@ -1946,7 +1991,7 @@ function globalMountFooter(container) {
              hero's now-clock moved here so the chrome strip always shows the
              clock while the workspace is in the deployed/trip-active mode.
              Ticks every second via the footer clock interval. -->
-        <span id="footer-datetime" class="footer-datetime" role="status" aria-live="polite" aria-atomic="true">
+        <span id="footer-datetime" class="footer-datetime" role="button" tabindex="0" title="Tap to switch 12h / 24h" aria-label="Current date and time — tap to switch 12h / 24h">
           <span class="footer-datetime-ico" aria-hidden="true">🕒</span>
           <span class="footer-datetime-day">—</span>
           <span class="footer-datetime-sep" aria-hidden="true">·</span>
@@ -2095,6 +2140,7 @@ function globalMountFooter(container) {
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
   _startFooterClock();
+  _wireFooterClockToggle();
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(function (mode) {
       render(mode);

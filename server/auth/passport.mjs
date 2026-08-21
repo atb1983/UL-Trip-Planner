@@ -8,9 +8,19 @@ export function getGoogleCallbackUrl({ port = 3000, appBaseUrl = '' } = {}) {
   return `${origin}/api/auth/google/callback`;
 }
 
-export function setupPassport(passport, { port = 3000, appBaseUrl = '' } = {}) {
+export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCrypto, apiKeyEncryptionKey } = {}) {
   const User = mongoose.model('User');
   const callbackURL = getGoogleCallbackUrl({ port, appBaseUrl });
+
+  // New accounts start with NASA's public DEMO_KEY (api.nasa.gov docs — not
+  // a user secret) so Celestial Outlook works out of the box and the API
+  // Keys panel shows the key as configured. Same storage rule as the local
+  // registration path in auth.service.mjs: encrypted through the api-key
+  // crypto seam when available, legacy plaintext otherwise (decryptApiKeys
+  // passes plaintext through transparently).
+  const defaultApiKeys = (apiKeyCrypto && typeof apiKeyCrypto.encryptApiKeys === 'function')
+    ? apiKeyCrypto.encryptApiKeys({ nasa: 'DEMO_KEY' }, apiKeyEncryptionKey)
+    : { nasa: 'DEMO_KEY' };
 
   // Local authentication strategy
   passport.use(new LocalStrategy(
@@ -58,6 +68,7 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '' } = {}) {
             email: profile.emails[0].value,
             photo: profile.photos[0].value,
             isEmailVerified: true, // Google-authenticated emails are already verified
+            apiKeys: defaultApiKeys,
           }).save();
           done(null, newUser);
         } catch (err) {

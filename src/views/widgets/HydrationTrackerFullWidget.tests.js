@@ -125,8 +125,8 @@ function assert(condition, message) {
     'htfp-root carries real padding');
   assert(source.indexOf('.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:10px') !== -1,
     'scenario card padding tightened to 10px');
-  assert(source.indexOf('.htfp-controls{display:grid;gap:10px}') !== -1,
-    'controls grid gap tightened to 10px');
+  assert(source.indexOf('.htfp-controls{display:grid;gap:8px}') !== -1,
+    'controls grid gap tightened to 8px');
   assert(source.indexOf('.htfp-picker-pill{width:100%;min-height:40px') !== -1,
     'scenario picker pills condensed to a 40px min-height');
 })();

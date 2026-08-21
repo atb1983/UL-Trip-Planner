@@ -6263,6 +6263,24 @@
   .ha-timer-stack.live .ha-timer {
     color: var(--accent, #06b6d4);
   }
+  /* Stale pre-deploy warning (user request): when the planned start time
+     has already passed, the sub label gets an orange tint + warning icon
+     overlay in the top-right corner. */
+  .ha-timer-stack.warn .ha-timer-sub {
+    color: var(--warning, #fbbf24);
+    position: relative;
+    padding-right: 14px;
+  }
+  .ha-timer-stack.warn .ha-timer-sub::after {
+    content: '\26A0';
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--warning, #fbbf24);
+    filter: drop-shadow(0 1px 3px rgba(251,191,36,0.4));
+  }
   /* Mount-time attention pulse (handoff UX doc Task 2): on landing in the
      pre-deploy workspace, the active step (Weather) gently glows once to
      guide the eye to the first checklist action. One-shot; the class is

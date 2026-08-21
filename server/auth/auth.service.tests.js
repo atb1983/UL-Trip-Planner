@@ -88,6 +88,8 @@ async function main() {
     const service = createAuthService({
       emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted,
       externalFetch, toPublicUser, db,
+      apiKeyCrypto: opts.apiKeyCrypto,
+      apiKeyEncryptionKey: opts.apiKeyEncryptionKey,
     });
     return { service, sentEmails, savedDocs, calls };
   }
@@ -162,7 +164,19 @@ async function main() {
     ok(stored.password !== 'secret123', 'register: password stored hashed, not plaintext');
     ok(await bcrypt.compare('secret123', stored.password), 'register: stored hash matches the password');
     ok(/^[0-9a-f]{64}$/.test(stored.emailVerifyToken), 'register: email-verify token stored as sha256 hex');
+    ok(stored.apiKeys && stored.apiKeys.nasa === 'DEMO_KEY',
+      'register: new account is pre-seeded with NASA\'s public DEMO_KEY');
     ok(okH.sentEmails.length === 1, 'register: verification email sent');
+
+    // Encryption seam present → the DEMO_KEY is stored through the same
+    // api-key-crypto path as POST /api/auth/api-keys (encrypted envelope).
+    const encH = makeHarness({
+      apiKeyCrypto: { encryptApiKeys: (obj, secret) => ({ nasa: 'enc:' + obj.nasa + ':' + secret }) },
+      apiKeyEncryptionKey: 'test-key',
+    });
+    const encOut = await encH.service.register(req({ body: { username: 'enc', email: 'enc@example.com', password: 'secret123' } }));
+    ok(encOut.user && encOut.user.apiKeys && encOut.user.apiKeys.nasa === 'enc:DEMO_KEY:test-key',
+      'register: DEMO_KEY stored via the encryption seam when available');
     const rawToken = /verify-email\/([0-9a-f]{64})/.exec(okH.sentEmails[0].html)[1];
     ok(sha256(rawToken) === stored.emailVerifyToken, 'register: email link carries the raw token whose hash is stored');
 

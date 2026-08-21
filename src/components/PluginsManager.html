@@ -31,17 +31,10 @@
       displayName: 'OpenWeather API Key',
       signUpUrl: 'https://openweathermap.org/api'
     },
+    // Only Celestial Outlook calls the NASA API (NeoWs NEO feed). Lunar
+    // Forecast + Sky Map compute locally via astronomy-engine — no key
+    // needed (user request), so they are not listed here.
     celestial: {
-      keyName: 'nasa',
-      displayName: 'NASA API Key',
-      signUpUrl: 'https://api.nasa.gov'
-    },
-    lunar: {
-      keyName: 'nasa',
-      displayName: 'NASA API Key',
-      signUpUrl: 'https://api.nasa.gov'
-    },
-    sky: {
       keyName: 'nasa',
       displayName: 'NASA API Key',
       signUpUrl: 'https://api.nasa.gov'

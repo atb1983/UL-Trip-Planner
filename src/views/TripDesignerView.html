@@ -965,45 +965,6 @@
     .td-hero-start { display: none; }
   }
 
-  /* ── Live now-clock (right of the trip preview/name) ── */
-  /* User request: current date + time INCLUDING seconds, ticking every
-     second (tdStartHeroNowClock). Violet glass so it reads as a distinct
-     surface from the green trip-start pill; tabular-nums keeps the ticking
-     seconds from jittering the pill width. Always visible. */
-  .td-hero-now {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 12px;
-    border-radius: 12px;
-    /* Token color-mixes only (no hardcoded brand washes — the designer
-       surface re-tints with html[data-color-tint]). */
-    background: linear-gradient(135deg,
-        color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent),
-        color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent));
-    border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 32%, transparent);
-    box-shadow: inset 0 0 16px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
-    white-space: nowrap;
-  }
-  .td-hero-now-ico { font-size: 14px; line-height: 1; }
-  .td-hero-now-day {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 12px;
-    color: var(--td-text-primary, #f8fafc);
-    letter-spacing: -0.01em;
-  }
-  .td-hero-now-sep { color: color-mix(in srgb, var(--td-text-primary, #f8fafc) 28%, transparent); font-size: 11px; }
-  .td-hero-now-time {
-    font-size: 11px;
-    font-weight: 700;
-    color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 82%, #f8fafc);
-    font-variant-numeric: tabular-nums;
-  }
-  @media (max-width: 720px) {
-    .td-hero-now { display: none; }
-  }
-
   /* ── Hero completion ring ──────────────────────────────────── */
   /* Canonical markup + styles: src/components/HeroRing.mjs + the shared
      .hr-* rules in _hero-ring.css (rebuilt via npm run sync:styles). The
@@ -5466,8 +5427,19 @@
       outline-offset: 2px;
     }
     .td-when-range-pill .td-when-range-ico {
-      font-size: 15px;
-      opacity: 0.85;
+      flex-shrink: 0;
+      font-size: 8.5px;
+      font-weight: 850;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 3px 6px;
+      border-radius: 6px;
+      /* Token color-mixes only (no hardcoded brand washes — the designer
+         surface re-tints with html[data-color-tint]). */
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 42%, transparent);
+      color: color-mix(in srgb, var(--td-accent, #06b6d4) 82%, var(--td-text-primary, #f8fafc));
+      line-height: 1;
     }
     .td-when-range-pill .td-when-range-val {
       flex: 1;
@@ -6818,6 +6790,7 @@
     'designer.when.startLabel': { en: 'Trip Start Date & Time', es: 'Fecha y hora de inicio' },
     'designer.when.durationLabel': { en: 'Trip Duration', es: 'Duración del viaje' },
     'designer.when.range': { en: 'Range', es: 'Rango' },
+    'designer.when.custom': { en: 'CUSTOM', es: 'PERSONALIZADO' },
     'designer.when.duration.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
     'designer.when.duration.weekend': { en: 'Weekend Trip', es: 'Fin de semana' },
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },

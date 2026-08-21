@@ -903,29 +903,34 @@ async function runTests() {
       'range pill shows a relative departure chip (got ' + pillSeg.slice(0, 160) + ')');
   });
 
-  // Hero Day + Time badge (right of the trip preview/name — the same
+  // Hero Departing badge (right of the trip preview/name — the same
   // surface the Active Trip hero reuses). The badge ships hidden and only
-  // shows once a startDate is set, then reads the friendly day + time.
-  await tester.group('hero Day + Time badge: hidden until a start is set, then day · time', (t) => {
-    // Markup: the header ships the badge + day/time nodes.
+  // shows once a startDate is set, then reads "🚀 Departing · 14:07" — a
+  // static DEPARTING label + a 24-hour clock (user request). The live
+  // now-clock was removed: the current time lives in the shell footer pill
+  // (#footer-datetime), never duplicated here.
+  await tester.group('hero Departing badge: hidden until a start is set, then Departing · 24h time', (t) => {
+    // Markup: the header ships the badge + day/time nodes, and NO now-clock.
     const sb0 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     runDesigner(sb0);
     sb0.sandbox.window.globalMountTripDesignerView(sb0.canvas, {});
     const h0 = sb0.canvas._innerHTML;
     t.assert(h0.indexOf('id="td-hero-start"') !== -1 && h0.indexOf('id="td-hero-start-day"') !== -1
       && h0.indexOf('id="td-hero-start-time"') !== -1,
-      'header ships the Day + Time badge nodes');
+      'header ships the Departing badge nodes');
+    t.assert(h0.indexOf('id="td-hero-now"') === -1,
+      'live now-clock removed from the designer hero (footer pill owns the current time)');
     // No startDate → badge stays hidden (direct refresh call, like the
     // mount completion refresh would after Reset).
     const badgeEmpty = sb0.canvas.querySelector('#td-hero-start');
     sb0.sandbox.tdRefreshHeroStart(sb0.canvas, {});
     t.assert(badgeEmpty && badgeEmpty.hidden === true, 'badge hidden when no start is set');
 
-    // With a future start → badge visible, day reads weekday + short date,
-    // time reads a friendly 12-hour clock (future date avoids the flaky
+    // With a future start → badge visible: day reads the static DEPARTING
+    // word, time reads a 24-hour clock (future date avoids the flaky
     // Today/Tomorrow relative branch).
     const future = new Date(Date.now() + 10 * 86400000);
-    future.setHours(6, 30, 0, 0);
+    future.setHours(14, 7, 0, 0);
     const pad2 = function (n) { return String(n).padStart(2, '0'); };
     const iso = future.getFullYear() + '-' + pad2(future.getMonth() + 1) + '-' + pad2(future.getDate())
       + 'T' + pad2(future.getHours()) + ':' + pad2(future.getMinutes());
@@ -935,49 +940,11 @@ async function runTests() {
     const badge = sb.canvas.querySelector('#td-hero-start');
     const dayEl = sb.canvas.querySelector('#td-hero-start-day');
     const timeEl = sb.canvas.querySelector('#td-hero-start-time');
-    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][future.getDay()];
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     t.assert(badge && badge.hidden === false, 'badge visible once a start is set');
-    t.assert(dayEl && dayEl.textContent === wd + ', ' + months[future.getMonth()] + ' ' + future.getDate(),
-      'badge day reads weekday + short date (got ' + (dayEl && dayEl.textContent) + ')');
-    t.assert(timeEl && timeEl.textContent === '6:30 AM',
-      'badge time is a friendly 12-hour clock (got ' + (timeEl && timeEl.textContent) + ')');
-  });
-
-  // Hero LIVE now-clock (user request): right now's date + time INCLUDING
-  // seconds, ticking every second — a distinct badge next to the trip-start
-  // one. Always visible (it's the current time, no start gate); mount starts
-  // the interval, unmount clears it.
-  await tester.group('hero live now-clock: current date + time incl. seconds, ticks while mounted', (t) => {
-    // Markup: the header ships the now-clock nodes (day · time with a
-    // seconds slot) next to the trip-start badge.
-    const sb0 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
-    runDesigner(sb0);
-    sb0.sandbox.window.globalMountTripDesignerView(sb0.canvas, {});
-    const h0 = sb0.canvas._innerHTML;
-    t.assert(h0.indexOf('id="td-hero-now"') !== -1 && h0.indexOf('id="td-hero-now-day"') !== -1
-      && h0.indexOf('id="td-hero-now-time"') !== -1,
-      'header ships the live now-clock nodes');
-    // No start gate: the badge is NOT hidden by markup and nothing hides it.
-    const badge = sb0.canvas.querySelector('#td-hero-now');
-    t.assert(badge && badge.hidden !== true,
-      'now-clock badge is always visible (no hidden attr, nothing hides it)');
-    // The direct refresh writes today's weekday + date and a 12-hour time
-    // that INCLUDES seconds (the whole point of the live clock).
-    sb0.sandbox.tdRefreshHeroNow(sb0.canvas);
-    const dayEl = sb0.canvas.querySelector('#td-hero-now-day');
-    const timeEl = sb0.canvas.querySelector('#td-hero-now-time');
-    t.assert(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/.test(dayEl.textContent),
-      'now-clock day reads weekday + short date (got "' + (dayEl && dayEl.textContent) + '")');
-    t.assert(/^\d{1,2}:\d{2}:\d{2} (AM|PM)$/.test(timeEl.textContent),
-      'now-clock time INCLUDES seconds (got "' + (timeEl && timeEl.textContent) + '")');
-    // Mount starts the per-second tick; unmount clears it (no stray
-    // interval may keep ticking against a torn-down view).
-    t.assert(!!sb0.canvas._tdNowInterval,
-      'mount starts the now-clock interval');
-    sb0.sandbox.window.globalUnmountTripDesignerView(sb0.canvas);
-    t.assert(sb0.canvas._tdNowInterval === null,
-      'unmount clears the now-clock interval');
+    t.assert(dayEl && dayEl.textContent === 'Departing',
+      'badge day reads the static DEPARTING word (got ' + (dayEl && dayEl.textContent) + ')');
+    t.assert(timeEl && timeEl.textContent === '14:07',
+      'badge time is a 24-hour clock (got ' + (timeEl && timeEl.textContent) + ')');
   });
 
   // Group 3b — UI/UX audit fixes: section-header keyboard collapse,
@@ -2297,8 +2264,8 @@ async function runTests() {
     const when2 = sb2.canvas.querySelector('#td-sec-when');
     const where2 = sb2.canvas.querySelector('#td-sec-where');
     const st2 = sb2.sandbox.window.__tripDesignerState;
-    t.assert(st2 && st2.destination === 'Scenic River Trail',
-      'suggested click: Relaxing Getaway filled destination');
+    t.assert(st2 && !st2.destination,
+      'suggested click: no fake destination without saved routes/favourites (got: ' + (st2 && st2.destination) + ')');
     // The preset did NOT fill origin (no home location in the sandbox) →
     // the Where section expands + gets the amber attention highlight (A1).
     // Filled sections (When: startDate + durationDays seeded) stay collapsed.
@@ -2476,6 +2443,25 @@ async function runTests() {
     t.assert(idsD.indexOf('custom-activity') >= 0,
       'activity-aware chips: custom-activity chip rendered when defined (got: ' + idsD.join(',') + ')');
 
+    // (d2) Plugin OFF + stale custom definition → the custom-activity chip
+    //     is NOT rendered (user request: customization unavailable = no
+    //     custom chip), while the archetype chips all stay.
+    const sbP = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbP.sandbox.window.localStorage.setItem('plugin_activities', 'false');
+    sbP.sandbox.window.localStorage.setItem('td_custom_activity',
+      JSON.stringify({ name: '🛶 Kayaking', intensity: 'high' }));
+    runDesigner(sbP);
+    sbP.sandbox.window.globalMountTripDesignerView(sbP.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const containerP = sbP.canvas.querySelector('#td-suggested-presets');
+    const idsP = (containerP && containerP._children || []).map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsP.indexOf('custom-activity') < 0,
+      'activity-aware chips: custom-activity chip hidden when activities plugin OFF (got: ' + idsP.join(',') + ')');
+    t.assert(idsP.indexOf('relax') >= 0 && idsP.indexOf('challenge') >= 0,
+      'activity-aware chips: archetype chips stay with plugin OFF');
+
     // (e) Surprise remap: a mood whose archetype activity is disabled
     //     generates with the first available activity instead. Plugin on,
     //     hike off → the peak-challenge mood (hike) remaps to walk.
@@ -2591,8 +2577,9 @@ async function runTests() {
       t.assert(desc === 'Hike · 6d · 60km',
         'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
     }
-    // relax (walk): base 2d/8km → tuned 3d; pool exhausted → static dest;
-    // distance scaled by the 4km/d pace → 12 → rounded 10.
+    // relax (walk): base 2d/8km → tuned 3d; pool exhausted → destination
+    // stays EMPTY (no fake place, user request); distance scaled by the
+    // 4km/d pace → 12 → rounded 10.
     const relax = byId['relax'];
     t.assert(relax, 'relax chip rendered');
     if (relax) {
@@ -2609,8 +2596,8 @@ async function runTests() {
         'relax click: tuned duration 3d applied (history avg 4 days)');
       t.assert(st && st.crew === 'alex,sam',
         'relax click: common crew alex,sam swapped in (got: ' + (st && st.crew) + ')');
-      t.assert(st && st.destination === 'Scenic River Trail',
-        'relax click: pool exhausted → archetype destination kept');
+      t.assert(st && !st.destination,
+        'relax click: pool exhausted → no fake destination (got: ' + (st && st.destination) + ')');
     }
     // challenge click: the saved route becomes the destination.
     sb.sandbox.tdSetPresetsBanner(sb.canvas, false);

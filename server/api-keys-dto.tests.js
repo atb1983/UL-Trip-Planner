@@ -38,6 +38,19 @@ assert.equal(dto.ipgeolocation.masked, '••••abcd', 'masked for ipgeoloca
 assert.ok(!Object.values(dto).some(entry => Object.prototype.hasOwnProperty.call(entry, 'value')),
   'status DTO has no raw value field');
 
+// ─── NASA demo fallback flag ────────────────────────────────────────────────
+const demoDto = buildApiKeyStatusDto({ nasa: 'DEMO_KEY' });
+assert.equal(demoDto.nasa.configured, true, 'DEMO_KEY counts as configured');
+assert.equal(demoDto.nasa.masked, '••••_KEY', 'DEMO_KEY masks to its last 4 characters');
+assert.equal(demoDto.nasa.demo, true, 'nasa entry flags the public DEMO_KEY fallback');
+const personalDto = buildApiKeyStatusDto({ nasa: 'AbCdEfGh1234' });
+assert.equal(personalDto.nasa.demo, false, 'a personal NASA key is not flagged as demo');
+const emptyNasaDto = buildApiKeyStatusDto({ nasa: '' });
+assert.equal(emptyNasaDto.nasa.demo, false, 'an unconfigured nasa entry is not flagged as demo');
+const otherDto = buildApiKeyStatusDto({ openweather: 'DEMO_KEY', nasa: 'DEMO_KEY' });
+assert.equal(otherDto.openweather.demo, false,
+  'the demo flag is NASA-specific (other providers never flag it)');
+
 // ─── Redaction guarantee ─────────────────────────────────────────────────────
 const serialized = JSON.stringify(dto);
 assert.ok(!serialized.includes('ow_real_key_1234'), 'DTO JSON never contains a full key value');

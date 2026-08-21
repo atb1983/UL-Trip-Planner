@@ -46,6 +46,11 @@ function buildApiKeyStatusDto(apiKeys) {
     out[name] = {
       configured: Boolean(trimmed),
       masked: trimmed ? maskKey(value) : '',
+      // True only for NASA's public demo fallback (new accounts are
+      // pre-seeded with it). The UI uses this to surface the rate-limit
+      // warning + the recommendation to get a personal key — it is a
+      // status signal, never a credential.
+      demo: name === 'nasa' && trimmed === 'DEMO_KEY',
     };
   }
   return out;

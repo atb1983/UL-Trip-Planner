@@ -114,15 +114,9 @@ var HEADER_TEMPLATE = `
         <span class="td-hero-start-sep" aria-hidden="true">·</span>
         <span class="td-hero-start-time" id="td-hero-start-time">—</span>
       </div>
-      <!-- Live now-clock (user request): right now's date + time INCLUDING
-           seconds, ticking every second via tdStartHeroNowClock. Always
-           visible — it's the current time, not the planned trip start. -->
-      <div class="td-hero-now" id="td-hero-now" aria-label="Current date and time">
-        <span class="td-hero-now-ico" aria-hidden="true">🕒</span>
-        <span class="td-hero-now-day" id="td-hero-now-day">—</span>
-        <span class="td-hero-now-sep" aria-hidden="true">·</span>
-        <span class="td-hero-now-time" id="td-hero-now-time">—:—:—</span>
-      </div>
+      <!-- The live now-clock was REMOVED (user request): the current date +
+           time belongs to the shared shell footer pill (#footer-datetime),
+           never duplicated in the designer hero. -->
       ${TD_HERO_RING_MARKUP}
     </div>
   </div>
@@ -536,7 +530,7 @@ var WHO_TEMPLATE = `
            CUSTOM chips: one control sets BOTH start AND duration. -->
       <div class="td-when-range-row">
         <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
-          <span class="td-when-range-ico" aria-hidden="true">📐</span>
+          <span class="td-when-range-ico" data-i18n="designer.when.custom">CUSTOM</span>
           <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
           <span class="td-pill-chevron" aria-hidden="true">▾</span>
         </button>
@@ -1010,7 +1004,10 @@ function tdHasCustomActivity() {
 // defined. With the plugin OFF every default activity is available
 // (unchanged behavior). Unknown ids stay visible (defensive).
 function tdActivityAvailable(activityId) {
-  if (activityId === 'custom') return tdHasCustomActivity();
+  // Custom-activity chips require the activities customization plugin to be
+  // ON (user request): a stale customActivityName in storage must not
+  // surface a custom-activity chip when customization is unavailable.
+  if (activityId === 'custom') return tdIsPluginEnabled('activities') && tdHasCustomActivity();
   var label = tdActivityStorageLabel(activityId);
   if (!label) return true;
   if (!tdIsPluginEnabled('activities')) return true;
@@ -1902,15 +1899,16 @@ function tdRenderSuggestedPresets(canvasEl) {
   container.innerHTML = '';
 
   // Define the 4 suggested trip presets (mirroring the Surprise Me modal data).
+  // Destinations are NEVER archetype placeholders (user request): a chip
+  // only ever carries a REAL place (saved route / favourite) filled below;
+  // with none available the destination stays empty and the form is never
+  // pre-filled with a made-up location. Same rule as crew — presets fill
+  // trip structure (activity/duration/distance), never fabricated data.
   var suggestions = [
-    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  dest: 'Scenic River Trail', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
-    // Crew is NEVER preset with demo names (a fabricated 'alex,sam' would
-    // surface in the Active Trip hero as if it were the user's crew) —
-    // presets fill trip structure only; crew stays 'solo' until the user
-    // picks their people in the form.
-    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo',  dest: 'Summit Ridge',        distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
-    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  dest: 'Lakeside Trail',       distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
-    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  dest: 'Wilderness Basin',     distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
+    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
+    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo',  distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
+    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
   ];
 
   // Quick presets are activity-aware (user request): with the activities
@@ -1935,7 +1933,7 @@ function tdRenderSuggestedPresets(canvasEl) {
     suggestions.push({
       id: 'custom-activity', icon: '✏️', name: customName,
       desc: customName + ' · 2d · 8km', activity: 'custom',
-      durationDays: 2, crew: 'solo', dest: 'Scenic River Trail',
+      durationDays: 2, crew: 'solo',
       distance: 8, packWeight: 5, tripName: customName
     });
   }
@@ -1974,9 +1972,10 @@ function tdRenderSuggestedPresets(canvasEl) {
   for (var si = 0; si < suggestions.length; si++) {
     var sug = suggestions[si];
     // Exhaust the pool in order (never repeat a destination in one row);
-    // chips past the pool keep their archetype destination.
+    // chips past the pool carry NO destination — never an archetype
+    // placeholder (user request: no fake destinations in suggested presets).
     var destPick = destPool[si] || null;
-    if (destPick) sug.dest = destPick.name;
+    sug.dest = destPick ? destPick.name : '';
     var tunedDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0)
       ? tdTuneSuggestionDuration(sug.durationDays, history.avgDuration)
       : sug.durationDays;
@@ -2981,9 +2980,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
 
-  // Live now-clock (user request): right now's date + time incl. seconds,
-  // ticking every second while the designer is mounted (unmount clears it).
-  tdStartHeroNowClock(canvasEl);
   tdWireWhere(canvasEl);
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
@@ -6519,36 +6515,21 @@ function tdRefreshHeroChips(canvasEl, state) {
   container.style.display = 'none';
 }
 
-// ── Hero Day + Time badge (right of the trip preview/name) ─────────────
-// Pretty green→cyan pill showing the trip start (day + time) from the
-// When section. Uses the shared TripSummaryChips.formatStartBadge
-// formatter (the SAME surface the Active Trip hero shows) with a local
-// fallback for sandbox/broken-include edges (views keep their legacy
-// equivalents — TripSummaryChips duplication note). Returns { day, time }
-// or null; day reads Today/Tomorrow when adjacent, else "Sat, Aug 14";
-// time is a friendly 12-hour clock.
+// ── Hero Departing badge (right of the trip preview/name) ─────────────
+// Green→cyan pill showing the trip start. User request: the day label is
+// the static DEPARTING word (the date itself lives in the trip preview
+// chips) and the time is a 24-hour clock — the badge reads
+// "🚀 Departing · 14:07". Hidden until a start is set. The shared
+// TripSummaryChips.formatStartBadge is only used as a validity probe for
+// the start date; day/time are formatted by this view's own helpers.
 function tdHeroStartParts(iso) {
   if (!iso) return null;
   try {
     var d = new Date(iso);
     if (isNaN(d.getTime())) return null;
-    var now = new Date();
-    var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    var diffDays = Math.round((dStart - dayStart) / 86400000);
-    var day;
-    if (diffDays === 0) day = 'Today';
-    else if (diffDays === 1) day = 'Tomorrow';
-    else {
-      var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
-    }
     var h = d.getHours();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12 || 12;
     var mins = String(d.getMinutes()).padStart(2, '0');
-    return { day: day, time: h12 + ':' + mins + ' ' + ampm };
+    return { day: 'Departing', time: String(h).padStart(2, '0') + ':' + mins };
   } catch (_) { return null; }
 }
 function tdRefreshHeroStart(canvasEl, state) {
@@ -6557,10 +6538,14 @@ function tdRefreshHeroStart(canvasEl, state) {
   var dayEl = canvasEl.querySelector('#td-hero-start-day');
   var timeEl = canvasEl.querySelector('#td-hero-start-time');
   if (!badge || !dayEl || !timeEl) return;
-  var parts = (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function')
-    ? window.TripSummaryChips.formatStartBadge(state.startDate)
-    : tdHeroStartParts(state.startDate);
-  if (parts) {
+  var valid = false;
+  if (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function') {
+    valid = !!window.TripSummaryChips.formatStartBadge(state.startDate);
+  } else {
+    valid = !!tdHeroStartParts(state.startDate);
+  }
+  if (valid) {
+    var parts = tdHeroStartParts(state.startDate);
     dayEl.textContent = parts.day;
     timeEl.textContent = parts.time;
     badge.hidden = false;
@@ -6569,64 +6554,7 @@ function tdRefreshHeroStart(canvasEl, state) {
   }
 }
 
-// ── Live now-clock (right of the trip preview/name) ───────────────────
-// User request: the hero shows right now's date + time INCLUDING seconds,
-// ticking every second (tdStartHeroNowClock). Day = weekday + short date;
-// time = friendly 12-hour clock with seconds. Always visible — it's the
-// current time, independent of the trip's planned start.
-function tdHeroNowParts(d) {
-  try {
-    if (!d || isNaN(d.getTime())) return null;
-    var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
-    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
-    var h = d.getHours();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12 || 12;
-    var time = h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ampm;
-    return { day: day, time: time };
-  } catch (_) { return null; }
-}
-function tdRefreshHeroNow(canvasEl) {
-  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  var dayEl = canvasEl.querySelector('#td-hero-now-day');
-  var timeEl = canvasEl.querySelector('#td-hero-now-time');
-  if (!dayEl || !timeEl) return;
-  var parts = tdHeroNowParts(new Date());
-  if (!parts) return;
-  dayEl.textContent = parts.day;
-  timeEl.textContent = parts.time;
-}
-// Starts the per-second tick for the live now-clock. Idempotent (clears any
-// previous interval on this canvas). The tick guard mirrors the Active Trip
-// hero-timer pattern: it self-clears as soon as the canvas leaves
-// #shell-canvas (or a sandbox document can't confirm containment), so a
-// torn-down view never leaks a ticking clock. Unmount clears it explicitly.
-function tdStartHeroNowClock(canvasEl) {
-  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  if (typeof setInterval !== 'function' || typeof document === 'undefined') {
-    tdRefreshHeroNow(canvasEl);
-    return;
-  }
-  tdRefreshHeroNow(canvasEl);
-  if (canvasEl._tdNowInterval) {
-    try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
-    canvasEl._tdNowInterval = null;
-  }
-  canvasEl._tdNowInterval = setInterval(function () {
-    try {
-      var c = document.getElementById('shell-canvas');
-      if (c && typeof c.contains === 'function' && c.contains(canvasEl)) tdRefreshHeroNow(canvasEl);
-      else {
-        try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
-        canvasEl._tdNowInterval = null;
-      }
-    } catch (_) {
-      try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
-      canvasEl._tdNowInterval = null;
-    }
-  }, 1000);
-}
+
 
 // ── Recent-change amber flash (diff-driven) ────────────────────────────
 // A short-lived amber glow on the elements that reflect a field the user
@@ -9619,12 +9547,6 @@ function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
-  // Stop the live now-clock tick — a stale interval must never fire against
-  // a torn-down view (or a later, different view on the same canvas).
-  if (canvasEl._tdNowInterval) {
-    try { clearInterval(canvasEl._tdNowInterval); } catch (_) {}
-    canvasEl._tdNowInterval = null;
-  }
   // Release the canonical location picker instance (rescues the shared map
   // modal) if the drawer is open when the view unmounts.
   if (_tdPickerApi && typeof _tdPickerApi.destroy === 'function') {

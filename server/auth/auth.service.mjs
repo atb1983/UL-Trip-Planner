@@ -8,8 +8,25 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 
-export function createAuthService({ emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted, externalFetch, toPublicUser, db }) {
+export function createAuthService({ emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted, externalFetch, toPublicUser, db, apiKeyCrypto, apiKeyEncryptionKey }) {
   const User = mongoose.model('User');
+
+  // NASA's public DEMO_KEY (published in api.nasa.gov docs — not a user
+  // secret) is the out-of-the-box Celestial Outlook fallback: the astro
+  // service resolves `key || 'DEMO_KEY'` server-side when a user has no
+  // key. Pre-seeding every NEW account with it makes the API Keys panel
+  // show the key as configured (masked) instead of "Missing", and flips
+  // the keyMissing signal off so the plugin actively fetches. Encrypt it
+  // through the same api-key-crypto seam the POST /api/auth/api-keys
+  // storage path uses; when the seam is absent (test harness / dev
+  // without API_KEY_ENCRYPTION_KEY) the legacy plaintext shape is stored,
+  // which decryptApiKeys passes through transparently.
+  function defaultApiKeys() {
+    if (apiKeyCrypto && typeof apiKeyCrypto.encryptApiKeys === 'function') {
+      return apiKeyCrypto.encryptApiKeys({ nasa: 'DEMO_KEY' }, apiKeyEncryptionKey);
+    }
+    return { nasa: 'DEMO_KEY' };
+  }
 
   /** Verify a Cloudflare Turnstile captcha token. */
   async function verifyTurnstileToken(req) {
@@ -83,6 +100,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = new User({ username, email, password: hashedPassword, authType: 'local', displayName: username });
+    newUser.apiKeys = defaultApiKeys();
 
     const verifyToken = crypto.randomBytes(32).toString('hex');
     newUser.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
