@@ -1286,12 +1286,14 @@
           if (typeof globalShowToast === 'function') globalShowToast('Verify the location first.', 'warning');
           return;
         }
+        var rawCat = (container.querySelector('#fav-add-cat') || {}).value;
+        var safeCat = (rawCat && ALL_CATS.indexOf(rawCat) >= 1) ? rawCat : 'Other';
         var updated = {
           id: 'fav-' + Date.now(),
           name: value.name,
           lat: value.lat,
           lon: value.lon,
-          category: (container.querySelector('#fav-add-cat') || {}).value || 'Other',
+          category: safeCat,
           notes: (container.querySelector('#fav-add-notes') || {}).value || '',
           description: (container.querySelector('#fav-add-desc') || {}).value || '',
           image: (container.querySelector('#fav-add-image') || {}).value || '',
@@ -1946,19 +1948,23 @@
       '<div class="fav-v2-detail-notes">' +
         '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
       '</div>' +
-      // ── Sticky actions bar (2 rows: primary + secondary) ──
+      // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
       '<div class="fav-v2-detail-actions">' +
-        // Row 1: Plan trip (full) + icon-only actions
-        '<div class="fav-v2-detail-actions-primary">' +
-          '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Open on map">🌍</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" aria-label="Share">🔗</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Set as home">🏠</button>' +
-        '</div>' +
-        // Row 2: Edit + Delete
-        '<div class="fav-v2-detail-actions-secondary">' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
-          '<button type="button" class="panel-btn panel-btn-danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🗑️ Delete</button>' +
+        '<button type="button" class="panel-btn fav-plan-btn fav-plan-btn--green" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
+        '<div class="fav-detail-overflow-wrap">' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-detail-more-btn" id="fav-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="More options">⋯</button>' +
+          '<div class="fav-detail-menu" id="fav-detail-menu" role="menu" hidden>' +
+            '<div class="fav-menu-group-label">Routing &amp; Map</div>' +
+            '<button type="button" class="fav-menu-item fav-create-route-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗺️</span> Create route</button>' +
+            '<button type="button" class="fav-menu-item fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🌍</span> Open on map</button>' +
+            '<div class="fav-menu-divider"></div>' +
+            '<div class="fav-menu-group-label">Location</div>' +
+            '<button type="button" class="fav-menu-item fav-edit-btn" data-id="' + (placeObj.id || '') + '" role="menuitem"><span>✎</span> Edit details</button>' +
+            '<button type="button" class="fav-menu-item fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" role="menuitem"><span>🔗</span> Share location</button>' +
+            '<button type="button" class="fav-menu-item fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🏠</span> Set as home</button>' +
+            '<div class="fav-menu-divider"></div>' +
+            '<button type="button" class="fav-menu-item fav-menu-item--danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '" role="menuitem"><span>🗑️</span> Delete location</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1974,9 +1980,62 @@
     setTimeout(function _wireDetailBtns() {
       var content = document.querySelector('[data-subpanel="fav-detail"] .inspector-subpanel-content') ||
                     document.querySelector('[data-subpanel="fav-detail"]');
-      if (!content || !content.querySelector('.fav-edit-btn')) {
+      if (!content || !content.querySelector('.fav-plan-btn')) {
         setTimeout(_wireDetailBtns, 150);
         return;
+      }
+
+      // Overflow menu toggle
+      var moreBtn = content.querySelector('.fav-detail-more-btn');
+      var menu = content.querySelector('.fav-detail-menu');
+      if (moreBtn && menu) {
+        moreBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var isHidden = menu.hidden;
+          menu.hidden = !isHidden;
+          moreBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        });
+        document.addEventListener('click', function _onDocClick(e) {
+          if (!menu.hidden && !menu.contains(e.target) && e.target !== moreBtn) {
+            menu.hidden = true;
+            moreBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      // Create route button — opens router with location as first waypoint
+      var createRouteBtn = content.querySelector('.fav-create-route-btn');
+      if (createRouteBtn) {
+        createRouteBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (menu) menu.hidden = true;
+          var lat = parseFloat(createRouteBtn.getAttribute('data-lat'));
+          var lon = parseFloat(createRouteBtn.getAttribute('data-lon'));
+          var name = createRouteBtn.getAttribute('data-name') || 'Starting Point';
+
+          // Close detail subpanel
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          }
+
+          var waypoints = !isNaN(lat) && !isNaN(lon)
+            ? [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+            : [];
+
+          if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('map', {
+              newRoute: true,
+              waypoints: waypoints,
+              transportMode: 'walk'
+            }, { push: true });
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
+            }
+          } else if (typeof globalShowToast === 'function') {
+            globalShowToast('Map router is not available.', 'warning');
+          }
+        });
       }
 
       // Map button
@@ -1984,16 +2043,18 @@
       if (mapBtn) {
         mapBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
-          var name = mapBtn.getAttribute('data-name');            if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
-              lat: lat,
-              lon: lon,
-              name: name,
-              waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
-            })) {
-              return;
-            } else if (typeof globalShowToast === 'function') {
+          var name = mapBtn.getAttribute('data-name');
+          if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
+            lat: lat,
+            lon: lon,
+            name: name,
+            waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+          })) {
+            return;
+          } else if (typeof globalShowToast === 'function') {
             globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
           }
         });
@@ -2004,6 +2065,7 @@
       if (editBtn) {
         editBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           _openEditPanel(null, null, false, placeObj);
         });
       }
@@ -2013,6 +2075,7 @@
       if (shareBtn) {
         shareBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           _sharePlace({
             name: shareBtn.getAttribute('data-name'),
             lat: shareBtn.getAttribute('data-lat'),
@@ -2103,6 +2166,7 @@
       if (setHomeBtn) {
         setHomeBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           var lat = parseFloat(setHomeBtn.getAttribute('data-lat'));
           var lon = parseFloat(setHomeBtn.getAttribute('data-lon'));
           var name = setHomeBtn.getAttribute('data-name') || 'Home';
@@ -2137,16 +2201,6 @@
       // ── Helper: write home to localStorage + toast ──
       function _setHomeLocation(name, lat, lon) {
         try {
-          // Canonical seam: route through globalLocationStore so the
-          // canonical keys are written AND location:changed fires —
-          // reactive consumers (SetLocationPanel, topbar chips, widgets)
-          // refresh immediately instead of showing a stale "no home"
-          // state. The legacy td_home_location write is kept for
-          // backward-compat readers that still read it.
-          // Coerce first: favourite place data can store coords as
-          // strings, and the store's guard requires typeof number — raw
-          // strings would silently skip the write + emit (the exact
-          // stale-banner failure this helper fixes).
           var fLat = parseFloat(lat);
           var fLon = parseFloat(lon);
           if (typeof window !== 'undefined' && window.globalLocationStore
@@ -2166,6 +2220,7 @@
       if (delBtn) {
         delBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           var id = delBtn.getAttribute('data-id');
           var name = delBtn.getAttribute('data-name') || 'favourite';
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
