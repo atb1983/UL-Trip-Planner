@@ -6581,6 +6581,7 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   // Realistic CTA mock: style.display + classList (warn tint classes) +
   // a queryable icon slot so atHydrateDeployBtn's warning sync is testable.
   const wxIcoEl = { textContent: '✅' };
+  const wxLblEl = { textContent: 'CONFIRM FORECAST' };
   const wxCta = {
     style: { display: 'none' },
     _classes: {},
@@ -6589,7 +6590,11 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
       remove: function () { for (var i = 0; i < arguments.length; i++) delete wxCta._classes[arguments[i]]; },
       contains: function (c) { return !!wxCta._classes[c]; },
     },
-    querySelector: function (sel) { return sel === '.cta-ico' ? wxIcoEl : null; },
+    querySelector: function (sel) {
+      if (sel === '.cta-ico') return wxIcoEl;
+      if (sel === '.cta-label') return wxLblEl;
+      return null;
+    },
   };
   // Gear CTA mock — display + warning state (classList tint classes, a
   // queryable icon + label slot, and the title tooltip) + wiring hooks.
@@ -6667,12 +6672,14 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
     'start step: both CTAs hidden, deploy button visible');
 
   // Warning states on the CTA (icon + tint follow the draft's advisories):
-  // 1) No draft → heuristic yellow (med) advisory → ⚠️ + amber tint.
+  // 1) No draft → heuristic yellow (med) advisory → ✅ + emerald tint, single-step confirm & start.
   sandbox.window.localStorage.removeItem('td_shell_designer_draft');
   clickStep('weather');
-  tester.assert(wxIcoEl.textContent === '⚠️' && wxCta._classes['warn-amber'] === true
-    && wxCta._classes['warn-red'] !== true,
-    'yellow advisory → CTA shows ⚠️ with amber tint (got "' + wxIcoEl.textContent + '")');
+  tester.assert(wxIcoEl.textContent === '✅' && wxCta._classes['emerald'] === true
+    && wxCta._classes['warn-red'] !== true && wxCta._classes['warn-amber'] !== true,
+    'yellow advisory → CTA shows ✅ with emerald tint (got "' + wxIcoEl.textContent + '")');
+  tester.assert(wxLblEl.textContent === 'CONFIRM WEATHER & START TRIP',
+    'yellow advisory → CTA label reads CONFIRM WEATHER & START TRIP (got "' + wxLblEl.textContent + '")');
   // 2) Red (high) advisory → 🚩 + red tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high' }));
@@ -6919,11 +6926,13 @@ tester.group('Group 33-C4 — advisories surface on the weather step state line'
   tester.assert(/^⚠️ \d+ Hazard/.test(wxState()),
     'red advisory → weather state line reads ⚠️ N Hazards (got "' + wxState() + '")');
 
-  // Yellow-only (intensity mod) → the state line still counts the advisory.
+  // Yellow-only (intensity mod) → the state line reads Ready to go because
+  // the CTA combines confirm + start in one green action (no separate
+  // "Confirm forecast" step for yellow-only).
   seedDraft('mod');
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(/^⚠️ \d+ Hazard/.test(wxState()),
-    'yellow advisory → weather state line counts it (got "' + wxState() + '")');
+  tester.assert(wxState() === 'Ready to go',
+    'yellow advisory → weather state line reads Ready to go (got "' + wxState() + '")');
 
   // No warnings (intensity low) → neutral Pending.
   seedDraft('low');
