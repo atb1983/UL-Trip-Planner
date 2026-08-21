@@ -4838,18 +4838,35 @@ function tdRenderCrewMembers(canvasEl, opts) {
   var members = tdReadCrewMembers();
 
   // Dedupe the self-entry: ModalsController seeds crew_explorers_list with
-  // the user under the placeholder id 'explorer_0', while CrewPanel also
-  // inserts the user as memberId '__self__' (which renders as id → name).
-  // Both are the same person, so the list would show them twice. Keep the
-  // first-seen real entry and drop the placeholder copy.
-  var seenNames = {};
-  members = members.filter(function (m) {
-    var nm = (m.name || '').trim();
-    if (!nm) return true;
-    var isPlaceholder = m.id === 'explorer_0' || m.memberId === 'explorer_0' || m.id === '__self__' || m.memberId === '__self__';
-    if (seenNames[nm] && isPlaceholder) return false;
-    seenNames[nm] = true;
-    return true;
+  // the user under the real per-user id, while CrewPanel also inserts the
+  // user as memberId '__self__'. Both are the same person (same name), so
+  // the list would show them twice. Prefer the real entry over the
+  // placeholder regardless of order — a placeholder is only kept when no
+  // real entry shares its name.
+  var realByName = {};  // name → first real entry (wins over placeholders)
+  var keepIdx = {};     // name → index of the single entry to keep
+  var keepIsPh = {};    // name → true when the kept entry is a placeholder
+  var drop = {};        // index → true for entries to remove
+  for (var di = 0; di < members.length; di++) {
+    var dm = members[di];
+    var dnm = (dm.name || '').trim();
+    if (!dnm) continue;
+    var isPh = dm.id === 'explorer_0' || dm.memberId === 'explorer_0' || dm.id === '__self__' || dm.memberId === '__self__';
+    if (isPh) {
+      if (realByName[dnm] || keepIsPh[dnm]) { drop[di] = true; continue; }
+      keepIdx[dnm] = di;
+      keepIsPh[dnm] = true;
+      continue;
+    }
+    // Real entry: wins over any placeholder with the same name.
+    if (realByName[dnm]) { drop[di] = true; continue; }
+    if (keepIsPh[dnm]) drop[keepIdx[dnm]] = true; // replace the placeholder
+    realByName[dnm] = dm;
+    keepIdx[dnm] = di;
+    keepIsPh[dnm] = false;
+  }
+  members = members.filter(function (m, i) {
+    return !drop[i];
   });
 
   const state = tdGetState();
@@ -5267,6 +5284,7 @@ function tdRefreshWhenSummary(canvasEl) {
 /** Keep the 📐 Start & End pill label in step with state. */
 function tdRefreshRangePillLabel(canvasEl) {
   if (!canvasEl) return;
+  var pill = canvasEl.querySelector('#td-range-pill');
   var pillVal = canvasEl.querySelector('#td-range-val');
   if (!pillVal) return;
   var state = tdGetState();
@@ -5274,6 +5292,12 @@ function tdRefreshRangePillLabel(canvasEl) {
   var days = state.durationDays;
   if (!start || typeof days !== 'number' || days < DURATION_MIN) {
     pillVal.textContent = 'Start & End';
+    if (pill && pill.classList && typeof pill.classList.remove === 'function') {
+      pill.classList.remove('td-rng-past');
+    }
+    if (pill && typeof pill.removeAttribute === 'function') {
+      pill.removeAttribute('aria-invalid');
+    }
     return;
   }
   var startMs = new Date(start).getTime();
@@ -5325,7 +5349,28 @@ function tdRefreshRangePillLabel(canvasEl) {
     + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + typeIco + ' ' + tdEscapeHtml(typeLabel)
         + (durStr ? ' \u00B7 ' + tdEscapeHtml(durStr) : '') + '</span>'
       : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
-    + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '');
+    + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '')
+    // User request: flag the pill while editing when the picked start has
+    // already passed — instead of only discovering it at Create/Update time
+    // (the ⏰ warning toast). The red chip + invalid pill styling surface
+    // the problem on the When section itself so it can be fixed earlier.
+    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past">\u23F0 in the past</span>' : '');
+  // Mirror the invalid state on the pill button itself (red ring + aria
+  // so screen readers announce the invalid start too).
+  if (pill && pill.classList && typeof pill.classList.toggle === 'function') {
+    pill.classList.toggle('td-rng-past', startMs < Date.now());
+  }
+  if (pill && typeof pill.setAttribute === 'function') {
+    if (startMs < Date.now()) {
+      pill.setAttribute('aria-invalid', 'true');
+      pill.setAttribute('title', 'Start date and time are in the past — pick a future start.');
+    } else {
+      pill.removeAttribute('aria-invalid');
+      if (pill.getAttribute && pill.getAttribute('title') === 'Start date and time are in the past — pick a future start.') {
+        pill.removeAttribute('title');
+      }
+    }
+  }
 }
 
 function tdRelativeStart(startDate) {

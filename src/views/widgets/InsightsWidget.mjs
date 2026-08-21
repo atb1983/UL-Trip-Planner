@@ -44,6 +44,16 @@
       '</div>' +
       '<div class="ov-advice-list" id="ov-advice-list">' +
         '<!-- Populated by mount -->' +
+      '</div>' +
+      // Review CTA (user request): when serious (high-severity) hazards
+      // exist, the card carries the same review button the hero footer's
+      // confirm-weather CTA does — it opens the shared hazard-review
+      // dialog (warnings list + "Acknowledge & Confirm Forecast"), so the
+      // review flow is reachable right where the warnings are listed.
+      '<div class="ov-review-row" id="ov-review-row" hidden>' +
+        '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="ov-review-hazards-btn">' +
+          '<span aria-hidden="true">🚩</span> Review serious hazards' +
+        '</button>' +
       '</div>',
       'insights-widget span-1',
       { labelledBy: 'insights-title' }
@@ -216,6 +226,24 @@
       advisories.push({ icon: '🌊', title: 'Flash flood risk', sub: 'Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.' });
     }
 
+    // ── Demo mode (no weather API key): surface a red demo advisory so
+    // the severe-warning scenario is testable without live data (user
+    // request). Only when no severe (red-icon) advisory already fired.
+    try {
+      var hasSevere = advisories.some(function (a) { return a && /🚩|⚠️|❄️|🐻/.test(a.icon); });
+      if (!hasSevere && typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var _st = window.PluginKeyAvailability.computeStatus('weather');
+        if (_st && (_st.available === false || _st.demo === true)) {
+          advisories.unshift({
+            icon: '🚩',
+            title: 'Severe weather watch (demo)',
+            sub: 'No weather API key configured — this red advisory is demo data so you can test the severe-warning flow.'
+          });
+        }
+      }
+    } catch (_) { /* best-effort — never break the advisory list */ }
+
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
       advisories.push({ icon: '💡', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
@@ -349,6 +377,40 @@
       }
       list.innerHTML = html;
     }
+
+    // Review CTA: shown only when high-severity advisories exist. Routes
+    // to the shared hazard-review dialog (atReviewHazards on the AT
+    // bridge) — the same warnings list + confirm-forecast dialog the hero
+    // footer CTA opens — so the review flow lives where the warnings are
+    // listed. Stop propagation so the tap doesn't also open the full panel.
+    var reviewRow = slotEl.querySelector('#ov-review-row');
+    var reviewBtn = slotEl.querySelector('#ov-review-hazards-btn');
+    var reviewHandler = null;
+    if (reviewRow && reviewBtn) {
+      if (highCount > 0) {
+        reviewRow.hidden = false;
+        reviewHandler = function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+            try { window.atReviewHazards(); } catch (_) {}
+          } else if (typeof window !== 'undefined' && typeof window.globalReviewHazards === 'function') {
+            try { window.globalReviewHazards(); } catch (_) {}
+          }
+        };
+        reviewBtn.onclick = reviewHandler;
+        if (typeof reviewBtn.addEventListener === 'function') {
+          reviewBtn.addEventListener('click', reviewHandler);
+        }
+      } else {
+        reviewRow.hidden = true;
+      }
+    }
+    // Keep the handler reachable for re-mounts and tests (the slot-level
+    // contract mirrors __insightsFullTap).
+    if (slotEl.__insightsReviewHandler && reviewHandler === null && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__insightsReviewHandler); } catch (_) {}
+    }
+    slotEl.__insightsReviewHandler = reviewHandler;
 
     // Card tap → full version in the right inspector (user request),
     // wired on every mount so re-renders keep the tap working.

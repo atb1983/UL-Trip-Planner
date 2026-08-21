@@ -325,6 +325,69 @@ async function runTests() {
   t.assert(typeof partialContent === 'string' && partialContent.length > 0,
     'getContent(partial props) returns HTML');
 
+  // ── 5b. Waypoint auto-name matches list position (user request) ────
+  console.log('\n5b. Waypoint auto-name matches list position');
+  // Editing a route with 2 waypoints, then adding a new one via the map
+  // right-click menu: the caller passes 'Waypoint N' numbered from ITS OWN
+  // marker count (often 0), which used to mislabel the row 'Waypoint 1'.
+  // The panel must renumber from the route list (mp-wp-num position).
+  var wpWin = loadMapPanel();
+  var wpSlot = createSlotEl();
+  var wpFull = { classList: { contains: function (n) { return n === 'fullscreen'; } } };
+  wpSlot.closest = function () { return wpFull; };
+  wpWin.MapPanel.mount(wpSlot, {
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Creek', type: 'waypt' }
+    ]
+  });
+  t.equal(wpWin.MapPanel.getWaypoints().length, 2, 'edit mount loads 2 waypoints');
+  wpWin.MapPanel.addWaypoint(40.2, -3.2, 'Waypoint 1');
+  var wps = wpWin.MapPanel.getWaypoints();
+  t.equal(wps.length, 3, 'addWaypoint appends a third waypoint');
+  t.equal(wps[2].name, 'Waypoint 3', 'auto-generated waypoint name matches list position (mp-wp-num)');
+  wpWin.MapPanel.addWaypoint(40.3, -3.3, 'Casa Rural');
+  t.equal(wpWin.MapPanel.getWaypoints()[3].name, 'Casa Rural', 'explicit waypoint name is preserved');
+  wpWin.MapPanel.unmount();
+
+  // ── 5c. Waypoint ETAs follow the selected transport mode (user request) ─
+  console.log('\n5c. Waypoint ETA follows transport mode');
+  // ~14 km leg: walk (4.5 km/h) ≈ 3h7m, car (45 km/h) ≈ 19m.
+  function etaSlot() {
+    var el = createSlotEl();
+    var capture = {
+      _innerHTML: '',
+      set innerHTML(v) { this._innerHTML = v; },
+      get innerHTML() { return this._innerHTML; },
+      querySelectorAll: function () { return []; }
+    };
+    el.querySelector = function (sel) { return sel === '#mp-wp-list' ? capture : null; };
+    el.capture = capture;
+    return el;
+  }
+  function mountEta(mode) {
+    var w = loadMapPanel();
+    var slot = etaSlot();
+    slot.closest = function () { return { classList: { contains: function (n) { return n === 'fullscreen'; } } }; };
+    w.MapPanel.mount(slot, {
+      transportMode: mode,
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+        { lat: 40.1, lon: -3.1, name: 'Mid', type: 'waypt' },
+        { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+      ]
+    });
+    w.MapPanel.unmount();
+    return slot.capture._innerHTML;
+  }
+  var walkHtml = mountEta('walk');
+  var carHtml = mountEta('car');
+  t.assert(walkHtml.indexOf('mp-wp-eta') !== -1, 'waypoint list renders ETA chips');
+  t.assert(walkHtml.indexOf('~3h') !== -1, 'walking mode shows an ~3h ETA for the ~14 km leg (got "' + walkHtml.replace(/\s+/g, ' ').slice(0, 200) + '")');
+  t.assert(carHtml.indexOf('~19m') !== -1, 'driving mode shows an ~19m ETA for the same leg (got "' + carHtml.replace(/\s+/g, ' ').slice(0, 200) + '")');
+  t.assert(walkHtml.indexOf('~3h') !== -1 && carHtml.indexOf('~19m') !== -1 && walkHtml !== carHtml,
+    'ETA output differs by transport mode');
+
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
   var i18nWin = loadMapPanel();

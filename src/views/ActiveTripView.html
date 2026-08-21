@@ -2569,6 +2569,17 @@
     margin-top: 3px;
   }
 
+  /* Review CTA (user request): the severe-hazard review button at the
+     bottom of the advisory list — same action as the hero footer CTA. */
+  .ov-review-row {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-start;
+  }
+  .ov-review-row[hidden] {
+    display: none;
+  }
+
   .ov-card .ov-open-link {
     display: inline-flex;
     align-items: center;
@@ -5640,56 +5651,8 @@
   @media (pointer: coarse) {
     .ha-tool-chip { min-height: 44px; }
   }
-  /* Mobile chip row: the tools cluster no longer lives inside the chip row
-     (it moved to the footer) — drop the row-scroll coupling entirely. */
-  .at-journal-nudge,
-  .at-wrap-audit {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-    padding: 10px 12px;
-    border: 1px solid rgba(245,158,11,0.34);
-    border-radius: 11px;
-    background: rgba(245,158,11,0.08);
-  }
-  .at-journal-nudge[hidden],
-  .at-wrap-audit[hidden] { display: none; }
-  .at-journal-nudge-icon { font-size: 18px; flex-shrink: 0; }
-  .at-journal-nudge-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .at-journal-nudge-copy strong { font-size: 11px; color: #fcd34d; }
-  .at-journal-nudge-copy span { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
-  .at-journal-nudge-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .at-journal-nudge-btn {
-    width: auto;
-    min-height: 44px;
-    margin: 0;
-    padding: 6px 10px;
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 8px;
-    background: rgba(255,255,255,0.05);
-    color: var(--text-secondary, #94a3b8);
-    font: inherit;
-    font-size: 10px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .at-journal-nudge-btn.primary { background: rgba(139,92,246,0.18); border-color: rgba(167,139,250,0.5); color: #c4b5fd; }
-  .at-journal-nudge-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.10); }
-  /* Dead-weight audit state (user request): while the user hasn't reviewed
-     the dead weight the block stays ORANGE-tinted; once they tap Review in
-     Gear Pack it flips to the green "done" treatment. */
-  .at-wrap-audit {
-    display: block;
-    border-color: rgba(245,158,11,0.4);
-    background: rgba(245,158,11,0.09);
-  }
-  .at-wrap-audit.at-wrap-audit--reviewed {
-    border-color: rgba(16,185,129,0.32);
-    background: rgba(16,185,129,0.07);
-  }
-  .at-wrap-audit.at-wrap-audit--unreviewed .at-wrap-audit-head { color: #fcd34d; }
-  .at-wrap-audit.at-wrap-audit--reviewed .at-wrap-audit-head { color: #6ee7b7; }
+  /* Journal nudge + legacy dead-weight audit moved into the Wrap hub
+     (post-finish checklist) — their hero CSS was removed with the blocks. */
   /* Locked Briefing details modal (user request): the read-only Forecast /
      Insights sections stay in the main (left) column and the REAL Briefing
      side panel (.at-side-panel at-side-briefing) mounts in the right column
@@ -5724,22 +5687,12 @@
     .at-locked-briefing-modal { grid-template-columns: minmax(0, 1fr); }
     .at-locked-briefing-modal .at-locked-briefing-copy { max-height: none; }
   }
-  .at-wrap-audit-head { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 850; color: #6ee7b7; }
-  .at-wrap-audit-sub { margin-top: 3px; font-size: 10px; color: var(--text-secondary, #94a3b8); }
-  .at-wrap-audit-items { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
-  .at-wrap-audit-item { padding: 3px 7px; border-radius: 99px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; font-size: 9.5px; font-weight: 700; }
-  .at-wrap-audit-cta { margin-left: auto; padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(245,158,11,0.4); background: rgba(245,158,11,0.12); color: #fcd34d; font-size: 9.5px; font-weight: 800; cursor: pointer; transition: background .15s; }
-  .at-wrap-audit-cta:hover { background: rgba(245,158,11,0.22); }
   @media (max-width: 640px) {
     .ha-tool-chip { flex: 0 0 auto; max-width: 150px; }
     /* Narrow hero (user request): the planned-start badge duplicates the
        telemetry countdown right beside it — drop the badge below 640px and
        let the timer carry the start context. */
     .at-hero-start { display: none !important; }
-    .at-journal-nudge { align-items: flex-start; flex-wrap: wrap; }
-    .at-journal-nudge-copy { flex-basis: calc(100% - 34px); }
-    .at-journal-nudge-actions { width: 100%; margin-left: 28px; }
-    .at-journal-nudge-btn { flex: 1 1 0; }
   }
   /* Mockup v2 chip highlight: the activity ("What") pill gets the green
      accent like the mockup's 🥾 Ultralight Thru-Hike chip. Scoped to the
@@ -6065,13 +6018,17 @@
     background: #ef4444;
     box-shadow: 0 0 8px rgba(239,68,68,0.60);
   }
-  /* Weather warning badge on the Brief step chip — hidden once the user
-     confirms the forecast. */
+  /* Weather warning badge on the Brief step chip — anchored to the top-right
+     corner of the step button, hidden once the user confirms the forecast.
+     Red warnings read as SEVERE; yellow ones are CAUTION/advice. */
   .rm-weather-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 2;
     display: none;
     align-items: center;
     gap: 3px;
-    margin-top: 3px;
     padding: 2px 7px;
     border-radius: 999px;
     font-size: 9px;
@@ -6079,6 +6036,7 @@
     letter-spacing: 0.3px;
     line-height: 1.2;
     white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
   }
   .ha-step:not(.done) .rm-weather-badge { display: inline-flex; }
   .ha-step.done .rm-weather-badge { display: none !important; }
@@ -6087,15 +6045,15 @@
     color: #fca5a5;
     border: 1px solid rgba(239,68,68,0.35);
   }
-  .rm-weather-badge.warn-med {
+  .rm-weather-badge.warn-caution {
     background: rgba(245,158,11,0.14);
     color: #fcd34d;
     border: 1px solid rgba(245,158,11,0.35);
   }
   .rm-weather-badge.warn-mixed {
-    background: rgba(245,158,11,0.14);
-    color: #fcd34d;
-    border: 1px solid rgba(245,158,11,0.35);
+    background: rgba(239,68,68,0.14);
+    color: #fca5a5;
+    border: 1px solid rgba(239,68,68,0.35);
   }
   .ha-step[data-rm-step="gear"].active {
     background: linear-gradient(180deg,
@@ -6433,6 +6391,32 @@
     min-width: 0;
     line-height: 1.4;
   }
+  /* User request: the "Add notes" action inside the live-trip hint is
+     highlighted and clickable — opens the Journal full panel. Inline
+     button (real <button> = Enter/Space), styled as a link. */
+  .hf-hint .hint-link {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    text-decoration: underline;
+    text-decoration-color: rgba(6, 182, 212, 0.45);
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .hf-hint .hint-link:hover {
+    color: #67e8f9;
+    text-decoration-color: rgba(103, 232, 249, 0.8);
+  }
+  .hf-hint .hint-link:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
   /* Footer Review Warnings action (user request): red pill next to the
      warning hint — RED when HIGH advisories exist, YELLOW when only MED
      (severity class set by atHydrateDeployBtn; mirrors the confirm-weather
@@ -6560,6 +6544,368 @@
     background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
     border-color: #f87171;
     box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     WRAP HUB: HORIZONTAL 4-CARD ACTION STRIP (Expedition Finished)
+     ═══════════════════════════════════════════════════════════════ */
+  .at-wrap-hub {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+    animation: atWrapFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes atWrapFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .at-wrap-hub-header {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, rgba(6, 182, 212, 0.07) 50%, rgba(168, 85, 247, 0.08) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.22);
+    border-radius: 12px;
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .at-wrap-header-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-wrap-trophy-icon {
+    font-size: 16px;
+    line-height: 1;
+  }
+  .at-wrap-header-text strong {
+    font-family: 'Sora', sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .at-wrap-progress-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-wrap-progress-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    white-space: nowrap;
+  }
+  .at-wrap-progress-label strong {
+    color: var(--accent-emerald, #10b981);
+    font-family: 'Sora', sans-serif;
+  }
+  .at-wrap-progress-bar-bg {
+    width: 80px;
+    height: 5px;
+    background: rgba(0, 0, 0, 0.4);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .at-wrap-progress-bar-fill {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, #10b981, #06b6d4);
+    border-radius: 99px;
+    transition: width 0.35s ease;
+  }
+
+  .at-wrap-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+  @media (max-width: 1024px) {
+    .at-wrap-actions-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 600px) {
+    .at-wrap-actions-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .at-wrap-card {
+    background: rgba(18, 28, 50, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+  .at-wrap-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: transparent;
+    transition: all 0.2s ease;
+  }
+  .at-wrap-card:hover {
+    background: rgba(24, 37, 66, 0.9);
+    border-color: rgba(255, 255, 255, 0.16);
+    transform: translateY(-1.5px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  .at-wrap-card:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-wrap-card.status-attention {
+    border-color: rgba(245, 158, 11, 0.3);
+  }
+  .at-wrap-card.status-attention::before {
+    background: #f59e0b;
+  }
+  .at-wrap-card.status-pending {
+    border-color: rgba(6, 182, 212, 0.25);
+  }
+  .at-wrap-card.status-pending::before {
+    background: #06b6d4;
+  }
+  .at-wrap-card.status-achievement {
+    border-color: rgba(168, 85, 247, 0.3);
+    background: linear-gradient(180deg, rgba(168, 85, 247, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+  }
+  .at-wrap-card.status-achievement::before {
+    background: #a855f7;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+  }
+  .at-wrap-card.status-done {
+    border-color: rgba(16, 185, 129, 0.25);
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, rgba(18, 28, 50, 0.7) 100%);
+  }
+  .at-wrap-card.status-done::before {
+    background: #10b981;
+  }
+
+  .at-wrap-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .at-wrap-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .at-wrap-card-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .at-wrap-card:hover .at-wrap-card-icon {
+    transform: scale(1.06);
+  }
+  .at-wrap-card-titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .at-wrap-card-name {
+    font-family: 'Sora', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .at-wrap-card-sub {
+    font-size: 10px;
+    color: var(--text-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .at-wrap-card-badge {
+    font-family: 'Sora', sans-serif;
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 99px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .at-wrap-card-badge.amber {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+  }
+  .at-wrap-card-badge.cyan {
+    background: rgba(6, 182, 212, 0.15);
+    color: #06b6d4;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+  }
+  .at-wrap-card-badge.purple {
+    background: rgba(168, 85, 247, 0.15);
+    color: #c084fc;
+    border: 1px solid rgba(168, 85, 247, 0.35);
+  }
+  .at-wrap-card-badge.emerald {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+
+  .at-wrap-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .at-wrap-card-pill {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-wrap-card-pill strong {
+    color: var(--text-primary, #f1f5f9);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+  }
+  .at-wrap-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .at-wrap-card-cta {
+    font-family: 'Sora', sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent, #06b6d4);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.18s ease;
+  }
+  .at-wrap-card:hover .at-wrap-card-cta {
+    color: #fff;
+    gap: 5px;
+  }
+  .at-wrap-card.status-achievement .at-wrap-card-cta { color: #c084fc; }
+  .at-wrap-card.status-done .at-wrap-card-cta { color: #34d399; }
+
+  /* Bottom Wrap Footer */
+  .at-wrap-hub-footer {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .at-wrap-footer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-wrap-footer-icon {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .at-wrap-footer-hint {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-wrap-footer-hint strong {
+    color: var(--text-primary, #f1f5f9);
+  }
+  .at-wrap-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-wrap-btn-secondary {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-primary, #f1f5f9);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: 'Sora', sans-serif;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    width: auto;
+    margin: 0;
+    transition: all 0.18s ease;
+  }
+  .at-wrap-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .at-wrap-btn-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff;
+    border: 1px solid rgba(52, 211, 153, 0.6);
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-family: 'Sora', sans-serif;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 12px rgba(16, 185, 129, 0.3);
+    width: auto;
+    margin: 0;
+    transition: all 0.18s ease;
+  }
+  .at-wrap-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.45);
+    filter: brightness(1.08);
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -6870,7 +7216,13 @@
   }
 
   /* ── Trip triggers quick list (briefing head button) ──────────────── */
-  .at-side-briefing { position: relative; }
+  .at-triggers-wrap {
+    position: relative;
+    flex-shrink: 0;
+    /* The pop is absolute below the wrap; the panel's sticky/overflow
+       context must not clip it — the wrap stays in-flow so the head row
+       keeps its height. */
+  }
   .at-triggers-btn {
     margin: 0; width: auto; min-width: 0; flex-shrink: 0;
     display: inline-flex; align-items: center; gap: 4px;
@@ -6889,8 +7241,13 @@
   }
   .at-triggers-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
   .at-triggers-pop {
-    position: absolute; top: calc(100% + 6px); left: 10px; right: 10px;
-    z-index: 60;
+    /* Anchored to .at-triggers-wrap (the button's position:relative
+       parent) — top:100%+6px drops it right under the button. Previously
+       the containing block was the whole .at-side-briefing panel, so the
+       pop rendered below the entire panel (off-view). */
+    position: absolute; top: calc(100% + 6px); right: 0;
+    width: 260px; max-width: 70vw;
+    z-index: 120;
     display: flex; flex-direction: column; gap: 2px;
     padding: 6px;
     background: color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent);

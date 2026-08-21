@@ -146,7 +146,11 @@
   // Persisted transport-mode selection ('walk' default). Written by the
   // header transport pill and used by the Calculate button + waypoint ETAs.
   var TRANSPORT_STORAGE_KEY = 'mp_transport_mode';
+  // Assumed average speeds (km/h) per transport mode for the waypoint
+  // arrival ETAs — user request: the estimation time must follow the mode
+  // selected in the header pill, not always walking.
   var WALK_SPEED_KPH = 4.5;  // assumed hiking pace for waypoint arrival ETAs
+  var TRANSPORT_SPEED_KPH = { walk: 4.5, cycle: 15, car: 45, bus: 25 };
   function _persistedTransport() {
     try {
       var raw = window.localStorage && window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
@@ -427,8 +431,10 @@
         var d = _haversineKm(wp.lat, wp.lon, wps[i + 1].lat, wps[i + 1].lon);
         segmentDist = '<div class="mp-wp-seg">→ ' + d.toFixed(0) + ' km</div>';
       }
-      // Arrival estimate from the origin at the assumed walking/hiking pace.
-      var etaMin = Math.round((cumKm / WALK_SPEED_KPH) * 60);
+      // Arrival estimate from the origin at the selected transport mode's
+      // assumed pace (walk default — user request: ETA follows the pill).
+      var speedKph = TRANSPORT_SPEED_KPH[_currentTransport()] || WALK_SPEED_KPH;
+      var etaMin = Math.round((cumKm / speedKph) * 60);
       var etaStr = etaMin < 60 ? '~' + Math.max(1, etaMin) + 'm' : '~' + Math.floor(etaMin / 60) + 'h ' + (etaMin % 60) + 'm';
       var coordTip = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
       h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="' + coordTip + ' — Click to center · Double-click name to edit">'
@@ -2574,9 +2580,16 @@
       _clearPendingWaypoint();  // clear any pending draft
       var n = _panelState.waypoints.length;
       var type = n === 0 ? 'origin' : 'waypt';
+      // Waypoint numbering must match the mp-wp-num badge (1-based list
+      // position). Callers that pass an auto-generated 'Waypoint N' name
+      // (e.g. the map right-click menu, which counts its OWN map markers —
+      // often 0 when editing an existing route) would otherwise mislabel
+      // the new row 'Waypoint 1'. Re-derive the number from the list.
+      var autoName = /^Waypoint \d+$/i.test(String(name || ''));
+      var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
       _panelState.waypoints.push({
         lat: lat, lon: lon,
-        name: name || _geocodedName || ('Waypoint ' + (n + 1)),
+        name: wpName,
         type: type
       });
       if (_slotEl) {

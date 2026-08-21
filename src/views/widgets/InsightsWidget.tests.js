@@ -243,6 +243,65 @@ async function runTests() {
       'med count includes MED label');
   });
 
+  await tester.group('demo mode surfaces a red (severe) advisory for testability', (t) => {
+    // User request: with the weather API key missing (demo mode), the
+    // Insights & Warnings widget must show a red/high advisory so the
+    // severe-warning flow can be tested without live data.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low"}' },
+      pluginKeyAvailability: {
+        computeStatus: function () { return { available: false, demo: true, keyName: 'OPENWEATHER_API_KEY' }; }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const high = slot._textByFingerprint['data-bind="ov-insight-high"'] || '';
+    const sub = slot._textByFingerprint['data-bind="ov-insight-sub"'] || '';
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(/[1-9]/.test(high) && high.indexOf('HIGH') !== -1,
+      'demo mode populates a non-zero HIGH count (got "' + high + '")');
+    t.assert(/[1-9]/.test(sub), 'demo mode raises the advisory count (got "' + sub + '")');
+    t.assert(list.indexOf('Severe weather watch (demo)') !== -1,
+      'demo mode lists the red demo advisory in the advice list');
+  });
+
+  await tester.group('severe hazards: card shows the review CTA that opens the hazard dialog', (t) => {
+    // User request: when serious (high-severity) advisories exist, the
+    // card carries the same review button the hero footer CTA does — it
+    // routes to window.atReviewHazards (the shared warnings-list +
+    // confirm-forecast dialog), so review is reachable where warnings are
+    // listed.
+    const reviewCalls = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low"}' },
+      pluginKeyAvailability: {
+        computeStatus: function () { return { available: false, demo: true, keyName: 'OPENWEATHER_API_KEY' }; }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.atReviewHazards = function () { reviewCalls.push('atReviewHazards'); };
+    const slot = buildMockSlot({ withEvents: true });
+    sb.sandbox.window.mountInsightsWidget(slot);
+    t.assert(slot._innerHTML.indexOf('ov-review-row') !== -1 && slot._innerHTML.indexOf('ov-review-hazards-btn') !== -1,
+      'card template carries the review CTA row');
+    t.assert(typeof slot.__insightsReviewHandler === 'function',
+      'review button handler is stored on the slot when high-severity advisories exist');
+    slot.__insightsReviewHandler({ stopPropagation: function () {} });
+    t.assert(reviewCalls.length === 1,
+      'review button click routes to window.atReviewHazards');
+    // No high advisories → row hidden (only MED + clear advisories).
+    const sb2 = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountInsightsWidget(slot2);
+    t.assert(slot2.__insightsReviewHandler === null || typeof slot2.__insightsReviewHandler === 'undefined',
+      'no review handler wired when no high-severity advisories exist');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

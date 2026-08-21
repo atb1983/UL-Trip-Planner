@@ -187,8 +187,6 @@ var AT_OV_SCORE_MARKUP =
       '</div>';
 
 var atHeroTimerInterval = null;
-var atJournalNudgeVisible = false;
-var atJournalNudgeDismissed = false;
 
 // AT-8: completed-trip CTA morph — a few seconds after a trip completes the
 // celebratory "EXPEDITION COMPLETED ✓" flips to "RETURN TO DASHBOARD" (the
@@ -318,25 +316,9 @@ var AT_HERO_TEMPLATE = `
     <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
   </div>
   </div><!-- /.ha-top-grid -->
-  <!-- Journal remains a soft, skippable finish nudge. It is intentionally
-       outside the roadmap: opening or dismissing it never changes phase. -->
-  <div class="at-journal-nudge" id="at-journal-nudge" hidden aria-live="polite">
-    <span class="at-journal-nudge-icon" aria-hidden="true">📓</span>
-    <div class="at-journal-nudge-copy">
-      <strong data-bind="at-journal-nudge-title">Add a trail note before wrapping?</strong>
-      <span data-bind="at-journal-nudge-sub">A short note makes the trip easier to remember. You can still wrap without one.</span>
-    </div>
-    <div class="at-journal-nudge-actions">
-      <button type="button" class="at-journal-nudge-btn primary" data-at-journal-nudge-open>Open Journal</button>
-      <button type="button" class="at-journal-nudge-btn" data-at-journal-nudge-skip>Wrap without notes</button>
-    </div>
-  </div>
-  <div class="at-wrap-audit" id="at-wrap-audit" hidden aria-live="polite">
-    <div class="at-wrap-audit-head"><span>🎒 Dead-weight audit</span><span data-bind="at-wrap-audit-weight">—</span></div>
-    <div class="at-wrap-audit-sub" data-bind="at-wrap-audit-sub">Only packed items can be marked as dead weight.</div>
-    <div class="at-wrap-audit-items" data-bind="at-wrap-audit-items"></div>
-    <button type="button" class="at-wrap-audit-cta" data-at-wrap-audit-open>Review in Gear Pack</button>
-  </div>
+  <!-- Journal and the dead-weight audit moved into the Wrap hub (post-
+       finish checklist) — the hero no longer hosts them. Finish-without-
+       notes completes directly. -->
   <!-- Compact three-phase roadmap. Gear and Journal remain available as
        tools through the existing rail/panel surfaces; they are deliberately
        not represented as mandatory nodes here. The explicit rails keep the
@@ -350,8 +332,8 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-step-col">
         <span class="ha-sl">Brief</span>
         <span class="ha-ss" data-bind="rm-step-state-weather">Pending</span>
-        <span class="rm-weather-badge" id="rm-weather-badge" hidden aria-label="Weather warnings"></span>
       </span>
+      <span class="rm-weather-badge" id="rm-weather-badge" hidden aria-label="Weather warnings"></span>
     </button>
     <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
     <button type="button" class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
@@ -375,6 +357,134 @@ var AT_HERO_TEMPLATE = `
         <span class="ha-ss" data-bind="rm-step-state-summary">Locked</span>
       </span>
     </button>
+  </div>
+  <!-- Wrap Hub: Horizontal 4-card action strip for finished expedition -->
+  <div class="at-wrap-hub" id="at-wrap-hub" hidden aria-label="Expedition wrap actions" style="display:none;">
+    <div class="at-wrap-hub-header">
+      <div class="at-wrap-header-info">
+        <span class="at-wrap-trophy-icon" aria-hidden="true">🏆</span>
+        <div class="at-wrap-header-text">
+          <strong data-bind="at-wrap-hub-title">Expedition Finished — Wrap Checklist</strong>
+        </div>
+      </div>
+      <div class="at-wrap-progress-cluster">
+        <span class="at-wrap-progress-label">Progress: <strong id="at-wrap-progress-text" data-bind="at-wrap-progress-text">2 / 4 Ready</strong></span>
+        <div class="at-wrap-progress-bar-bg" aria-hidden="true">
+          <div class="at-wrap-progress-bar-fill" id="at-wrap-progress-fill" style="width: 50%;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="at-wrap-actions-grid">
+      <!-- 1. Gear & Dead Weight -->
+      <button type="button" class="at-wrap-card status-attention" id="at-wrap-card-gear" data-at-wrap-action="gear" aria-label="Audit Gear and Dead Weight">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">🎒</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name">Gear &amp; Audit</span>
+              <span class="at-wrap-card-sub">Dead weight review</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-gear">⚠️ Review</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span>Audit:</span>
+            <strong data-bind="at-wrap-gear-weight">Dead weight</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta">Audit Gear →</span>
+        </div>
+      </button>
+
+      <!-- 2. Trail Journal -->
+      <button type="button" class="at-wrap-card status-pending" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Open Trail Journal">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name">Trail Journal</span>
+              <span class="at-wrap-card-sub">Notes &amp; Memories</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge cyan" id="at-wrap-badge-journal">✍️ Notes</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span>Entries:</span>
+            <strong data-bind="at-wrap-journal-count">Notes logged</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta">Open Journal →</span>
+        </div>
+      </button>
+
+      <!-- 3. Milestones & Badges -->
+      <button type="button" class="at-wrap-card status-achievement" id="at-wrap-card-badges" data-at-wrap-action="badges" aria-label="View Milestones and Badges">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">🎖️</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name">Milestones</span>
+              <span class="at-wrap-card-sub">Badges &amp; Records</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge purple" id="at-wrap-badge-badges">✨ Milestones</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span>Records:</span>
+            <strong data-bind="at-wrap-badge-count">Trail Badges</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta">View Badges →</span>
+        </div>
+      </button>
+
+      <!-- 4. Share & Export -->
+      <button type="button" class="at-wrap-card status-done" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name">Share &amp; Export</span>
+              <span class="at-wrap-card-sub">PDF, GPX &amp; Card</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge emerald" id="at-wrap-badge-export">✓ Ready</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span>Exports:</span>
+            <strong>PDF · GPX · Card</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta">Export Pack →</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Bottom Wrap Hub Footer with Tips and Summary / Return to Dashboard CTAs -->
+    <div class="at-wrap-hub-footer">
+      <div class="at-wrap-footer-left">
+        <span class="at-wrap-footer-icon" aria-hidden="true">💡</span>
+        <div class="at-wrap-footer-hint">
+          <strong>Tip:</strong> Complete optional wrap tasks above or proceed directly to review your full summary.
+        </div>
+      </div>
+      <div class="at-wrap-footer-actions">
+        <button type="button" class="at-wrap-btn-secondary" id="at-wrap-btn-summary" data-at-wrap-action="summary" aria-label="View Full Summary">
+          📊 View Full Summary
+        </button>
+        <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" aria-label="Return to Dashboard">
+          🏠 Return to Dashboard →
+        </button>
+      </div>
+    </div>
   </div>
   <!-- Hero warning teaser (AT-7): slim one-line pointer to the Insights
        card when high/med advisories exist. Hidden by default — shown by
@@ -658,9 +768,15 @@ var AT_CANVAS_TEMPLATE =
           // making this trip behave the way it does (gear profile, overnight
           // → pitch guide, activity/intensity, journal + gear pack on/off,
           // weather conditions picked up, warning severity, route state).
-          '<button type="button" class="at-triggers-btn" id="at-triggers-btn" aria-haspopup="true" aria-expanded="false" title="What is driving this trip">✨ Triggers</button>' +
+          // The pop lives INSIDE the head (the head is the positioning
+          // context — .at-side-head{position:relative}) so its absolute
+          // top:100%+6px lands right under the button, not below the whole
+          // side panel.
+          '<div class="at-triggers-wrap">' +
+            '<button type="button" class="at-triggers-btn" id="at-triggers-btn" aria-haspopup="true" aria-expanded="false" title="What is driving this trip">✨ Triggers</button>' +
+            '<div class="at-triggers-pop" id="at-triggers-pop" hidden role="list" aria-label="Trip triggers"></div>' +
+          '</div>' +
         '</div>' +
-        '<div class="at-triggers-pop" id="at-triggers-pop" hidden role="list" aria-label="Trip triggers"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
@@ -1536,6 +1652,24 @@ function atHydrateBriefingCards(canvas) {
 // exposed on window (post-P6.1 DI). Falls back to the deterministic
 // heuristics below when the service isn't wired (test sandbox, pre-load).
 
+// Demo mode (no weather API key): surface a SEVERE (red) advisory so the
+// red-warning flow is testable without live data (user request). Only when
+// no severe advisory already exists — real severe conditions take precedence.
+function _atDemoSevereAdvisoryList(advisories) {
+  if (!advisories || !advisories.length) return advisories;
+  var hasHigh = false;
+  for (var i = 0; i < advisories.length; i++) {
+    if (advisories[i] && advisories[i].severity === 'high') { hasHigh = true; break; }
+  }
+  if (hasHigh || !atIsWeatherDemo()) return advisories;
+  return [{
+    icon: '🚩',
+    title: 'Severe weather watch (demo)',
+    sub: 'No weather API key configured — this red advisory is demo data so you can test the severe-warning flow.',
+    severity: 'high'
+  }].concat(advisories);
+}
+
 function atDeriveAdvisories(draft) {
   if (!draft) draft = {};
   // Shared variable extraction — both the LogisticsEvaluator seam and the
@@ -1577,7 +1711,7 @@ function atDeriveAdvisories(draft) {
           { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
           { icon: '🌡', title: 'Temperature: ' + (result.minTemp || targetTemp) + '°C', sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
-        return serviceAdvisories.slice(0, 3);
+        return _atDemoSevereAdvisoryList(serviceAdvisories.slice(0, 3));
       }
     } catch (_) { /* LogisticsEvaluator call failed — fall through to heuristics */ }
   }
@@ -1612,7 +1746,7 @@ function atDeriveAdvisories(draft) {
   while (out.length < 3) {
     out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.', severity: 'low' });
   }
-  return out.slice(0, 3);
+  return _atDemoSevereAdvisoryList(out.slice(0, 3));
 }
 
 // Weather advisory counts for the current draft — shared by the
@@ -1987,7 +2121,6 @@ function atWriteJournalNotes(notes) {
     var activeCanvas = document.getElementById('shell-canvas');
     if (activeCanvas) {
       atHydrateHeroTools(activeCanvas);
-      atHydrateJournalNudge(activeCanvas);
     }
   } catch (_) {}
 }
@@ -3360,12 +3493,14 @@ function atHydrateStepper(canvas) {
       var showBadge = state === 'pre-deploy' && !wxConfirmed && (warnCounts.high > 0 || warnCounts.med > 0);
       if (showBadge) {
         weatherBadge.hidden = false;
-        weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-med'));
+        weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-caution'));
         var badgeParts = [];
         if (warnCounts.high > 0) badgeParts.push('🚩 ' + warnCounts.high);
         if (warnCounts.med > 0) badgeParts.push('⚠️ ' + warnCounts.med);
         weatherBadge.textContent = badgeParts.join(' · ');
-        weatherBadge.setAttribute('aria-label', (warnCounts.high > 0 ? warnCounts.high + ' high severity' : '') + (warnCounts.high > 0 && warnCounts.med > 0 ? ' and ' : '') + (warnCounts.med > 0 ? warnCounts.med + ' medium' : '') + ' weather advisories');
+        // Red warnings are SEVERE; yellow ones are CAUTION/advice (user
+        // request: never call them "medium").
+        weatherBadge.setAttribute('aria-label', (warnCounts.high > 0 ? warnCounts.high + ' severe' : '') + (warnCounts.high > 0 && warnCounts.med > 0 ? ' and ' : '') + (warnCounts.med > 0 ? warnCounts.med + ' caution' : '') + ' weather advisories');
       } else {
         weatherBadge.hidden = true;
         weatherBadge.className = 'rm-weather-badge';
@@ -3379,6 +3514,7 @@ function atHydrateStepper(canvas) {
   }
   try { atSyncRailHighlight(activeKey); } catch (_) {}
   try { atApplyStepperTapHighlight(canvas); } catch (_) {}
+  try { atHydrateWrapHub(canvas); } catch (_) {}
 }
 
 // ── Mission stepper: wire rm-step click handlers ────────────────────
@@ -3860,14 +3996,32 @@ function atHydrateDeployBtn(canvas) {
       : (wxConfirmed
         ? 'No major concerns. Ready to start.'
         : (warnCounts.high > 0
-          ? warnCounts.high + ' high-severity advisories — review required before starting.'
+          ? warnCounts.high + ' severe advisories — review required before starting.'
           : (warnCounts.med > 0
-            ? warnCounts.med + ' medium advisories — you can start now, or review them first.'
+            ? warnCounts.med + ' caution advisories — you can start now, or review them first.'
             : 'Review conditions, then confirm the forecast.')))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
-    if (hintTarget) hintTarget.textContent = hintText;
+    if (hintTarget) {
+      if (state === 'active') {
+        // User request: "Add notes" is highlighted + clickable — it opens
+        // the Journal full panel (notes/tool mode). Real <button> = keyboard
+        // access for free; scoped class so the action reads as a link.
+        hintTarget.innerHTML = 'Your trip is live. <button type="button" class="hint-link" id="at-hint-open-journal">Add notes</button> anytime, then finish when you are done.';
+        var hintLink = hint.querySelector ? hint.querySelector('#at-hint-open-journal') : null;
+        if (hintLink && hintLink.getAttribute('data-hint-wired') !== '1') {
+          hintLink.setAttribute('data-hint-wired', '1');
+          hintLink.addEventListener('click', function (ev) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal', { tool: true, opener: hintLink });
+          });
+        }
+      } else {
+        hintTarget.textContent = hintText;
+      }
+    }
   }
   if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : '👉');
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
@@ -3901,16 +4055,8 @@ function atHasJournalEntry() {
 // through the shared modal, then archives via globalFinishMission and
 // routes to the summary/debrief.
 function atCompleteTrip(canvas) {
-  // Journal is a tool, not a gate. The first finish attempt presents an
-  // inline, skippable nudge; the explicit "Wrap without notes" action calls
-  // this function again with the nudge dismissed.
-  if (!atHasJournalEntry() && !atJournalNudgeDismissed) {
-    atJournalNudgeVisible = true;
-    atHydrateJournalNudge(canvas);
-    return;
-  }
-  atJournalNudgeVisible = false;
-  atJournalNudgeDismissed = false;
+  // Journal is a tool, not a gate — finishing without notes completes
+  // directly (the Wrap hub's journal card offers the note afterward).
   var _completeTrip = function () {
     if (typeof window.globalFinishMission === 'function') {
       try { window.globalFinishMission(); } catch (_) {}
@@ -3933,40 +4079,169 @@ function atCompleteTrip(canvas) {
   _completeTrip();
 }
 
-function atWireJournalNudge(canvas) {
+function atHydrateWrapHub(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var nudge = canvas.querySelector('#at-journal-nudge');
-  if (!nudge || nudge.getAttribute('data-wired-nudge') !== null) return;
-  nudge.setAttribute('data-wired-nudge', '');
-  var openBtn = nudge.querySelector('[data-at-journal-nudge-open]');
-  var skipBtn = nudge.querySelector('[data-at-journal-nudge-skip]');
-  if (openBtn) openBtn.addEventListener('click', function () {
-    if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal', { tool: true, opener: openBtn });
-    atHydrateJournalNudge(canvas);
-  });
-  if (skipBtn) skipBtn.addEventListener('click', function () {
-    atJournalNudgeDismissed = true;
-    atJournalNudgeVisible = false;
-    atHydrateJournalNudge(canvas);
-    atCompleteTrip(canvas);
-  });
+  var wrapHub = canvas.querySelector('#at-wrap-hub');
+  var stepper = canvas.querySelector('#at-rm-stepper');
+  var heroFooter = canvas.querySelector('#at-hero-footer');
+  var scoreRing = canvas.querySelector('#at-ov-score');
+  var state = atDeriveTripState();
+  var isComplete = (state === 'complete');
+
+  if (wrapHub) {
+    wrapHub.hidden = !isComplete;
+    if (wrapHub.style) wrapHub.style.display = isComplete ? '' : 'none';
+  }
+  if (stepper) {
+    if (isComplete) {
+      if (stepper.setAttribute) stepper.setAttribute('hidden', '');
+      if (stepper.style) stepper.style.display = 'none';
+    } else {
+      if (stepper.removeAttribute) stepper.removeAttribute('hidden');
+      if (stepper.style) stepper.style.display = '';
+    }
+  }
+  if (heroFooter && heroFooter.style) {
+    if (isComplete) heroFooter.style.display = 'none';
+  }
+  if (scoreRing) {
+    if (isComplete && scoreRing.classList) scoreRing.classList.add('finished');
+  }
+
+  if (!isComplete || !wrapHub) return;
+
+  var readyCount = 0;
+  var totalCount = 4;
+
+  // 1. Gear / Dead Weight status
+  var dwCount = 0;
+  try {
+    if (typeof atGetDeadWeightAuditItems === 'function') {
+      var items = atGetDeadWeightAuditItems();
+      dwCount = (items && items.length) ? items.length : 0;
+    }
+  } catch (_) {}
+  var dwReviewed = false;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      dwReviewed = window.localStorage.getItem('td_active_trip_dead_weight_reviewed') === '1';
+    }
+  } catch (_) {}
+
+  var cardGear = wrapHub.querySelector('#at-wrap-card-gear');
+  var badgeGear = wrapHub.querySelector('#at-wrap-badge-gear');
+  if (cardGear && badgeGear) {
+    if (dwReviewed || dwCount === 0) {
+      cardGear.className = 'at-wrap-card status-done';
+      badgeGear.className = 'at-wrap-card-badge emerald';
+      badgeGear.textContent = '✓ Audited';
+      readyCount++;
+    } else {
+      cardGear.className = 'at-wrap-card status-attention';
+      badgeGear.className = 'at-wrap-card-badge amber';
+      badgeGear.textContent = '⚠️ ' + dwCount + ' Unused';
+    }
+  }
+  atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? 'Verified ✓' : (dwCount > 0 ? (dwCount + ' unused items') : 'Review dead weight'));
+
+  // 2. Journal status
+  var hasNotes = atHasJournalEntry();
+  var cardJournal = wrapHub.querySelector('#at-wrap-card-journal');
+  var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
+  if (cardJournal && badgeJournal) {
+    if (hasNotes) {
+      cardJournal.className = 'at-wrap-card status-done';
+      badgeJournal.className = 'at-wrap-card-badge emerald';
+      badgeJournal.textContent = '✓ Logged';
+      readyCount++;
+    } else {
+      cardJournal.className = 'at-wrap-card status-pending';
+      badgeJournal.className = 'at-wrap-card-badge cyan';
+      badgeJournal.textContent = '✍️ Notes';
+    }
+  }
+  atSetBind(canvas, 'at-wrap-journal-count', hasNotes ? 'Notes logged ✓' : 'Add trail note');
+
+  // 3. Milestones & Badges
+  readyCount++;
+  atSetBind(canvas, 'at-wrap-badge-count', 'Expedition Records');
+
+  // 4. Share & Export
+  readyCount++;
+  atSetBind(canvas, 'at-wrap-progress-text', readyCount + ' / ' + totalCount + ' Ready');
+  var progressFill = wrapHub.querySelector('#at-wrap-progress-fill');
+  if (progressFill && progressFill.style) {
+    progressFill.style.width = Math.round((readyCount / totalCount) * 100) + '%';
+  }
 }
 
-function atWireWrapAudit(canvas) {
+function atWireWrapHub(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var audit = canvas.querySelector('#at-wrap-audit');
-  if (!audit || audit.getAttribute('data-wired-audit') !== null) return;
-  audit.setAttribute('data-wired-audit', '');
-  var cta = audit.querySelector('[data-at-wrap-audit-open]');
-  if (cta) cta.addEventListener('click', function () {
-    // User request: reviewing the dead weight (tapping this CTA) flips the
-    // audit from the orange unreviewed tint to the green done state.
-    try { if (window.localStorage) window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1'); } catch (_) {}
-    if (audit.classList) {
-      audit.classList.remove('at-wrap-audit--unreviewed');
-      audit.classList.add('at-wrap-audit--reviewed');
-    }
-    if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
+  var wrapHub = canvas.querySelector('#at-wrap-hub');
+  if (!wrapHub || wrapHub.getAttribute('data-wired-wrap-hub') !== null) return;
+  wrapHub.setAttribute('data-wired-wrap-hub', '');
+
+  var wireAction = function (selector, handler) {
+    var el = wrapHub.querySelector(selector);
+    if (!el) return;
+    el.addEventListener('click', handler);
+    el.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        handler();
+      }
+    });
+  };
+
+  wireAction('#at-wrap-card-gear', function () {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
+      }
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
+      atHydrateWrapHub(canvas);
+    } catch (_) {}
+  });
+
+  wireAction('#at-wrap-card-journal', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
+    } catch (_) {}
+  });
+
+  wireAction('#at-wrap-card-badges', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+    } catch (_) {}
+  });
+
+  wireAction('#at-wrap-card-export', function () {
+    try {
+      if (typeof window.globalOpenExportDialog === 'function') {
+        window.globalOpenExportDialog();
+      } else if (typeof window.openExportDialog === 'function') {
+        window.openExportDialog();
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('summary');
+      }
+    } catch (_) {}
+  });
+
+  wireAction('#at-wrap-btn-summary', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+    } catch (_) {}
+  });
+
+  wireAction('#at-wrap-btn-dashboard', function () {
+    try {
+      if (typeof window.globalReturnToDashboard === 'function') {
+        window.globalReturnToDashboard();
+      } else if (typeof window.globalShellMode !== 'undefined' &&
+                 typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('dashboard');
+      }
+    } catch (_) {}
   });
 }
 
@@ -5287,11 +5562,10 @@ function globalActiveTripOnModeChange(mode) {
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
-  // Hero tools and the skippable Journal finish nudge.
+  // Hero tools + the Wrap hub (journal + dead-weight audit moved here).
   atWireHeroTools(canvas);
-  atWireJournalNudge(canvas);
-  atWireWrapAudit(canvas);
-  atHydrateJournalNudge(canvas);
+  atWireWrapHub(canvas);
+  atHydrateWrapHub(canvas);
   // Trip triggers quick list (briefing side-panel head).
   atWireTriggers(canvas);
   // Deploy button: hydrate state + wire click.
@@ -5864,47 +6138,10 @@ function atWireHeroTools(canvas) {
     if (typeof canvas.setAttribute === 'function') canvas.setAttribute('data-at-tools-events', '');
     window.addEventListener('journal:saved', function () {
       atHydrateHeroTools(canvas);
-      atHydrateJournalNudge(canvas);
+      atHydrateWrapHub(canvas);
     });
   }
   atHydrateHeroTools(canvas);
-}
-
-function atHydrateJournalNudge(canvas) {
-  if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var nudge = canvas.querySelector('#at-journal-nudge');
-  var audit = canvas.querySelector('#at-wrap-audit');
-  var state = atDeriveTripState();
-  if (nudge) {
-    var show = state === 'active' && !!atJournalNudgeVisible;
-    if (show) nudge.removeAttribute('hidden');
-    else nudge.setAttribute('hidden', '');
-    if (atJournalEntryCount() > 0) {
-      atSetBind(canvas, 'at-journal-nudge-title', 'Trail note captured');
-      atSetBind(canvas, 'at-journal-nudge-sub', 'Your note is saved. Wrap whenever you are ready.');
-    }
-  }
-  if (audit) {
-    if (state === 'complete') {
-      audit.removeAttribute('hidden');
-      var dead = atDeadWeightSnapshot();
-      atSetBind(canvas, 'at-wrap-audit-weight', dead.deadWeight > 0 ? dead.deadWeight.toFixed(2) + ' kg dead weight' : 'No dead weight');
-      atSetBind(canvas, 'at-wrap-audit-sub', dead.items.length ? 'Packed items marked unused — only packed items can be dead weight.' : 'Only packed items can be marked as dead weight.');
-      var itemHost = audit.querySelector('[data-bind="at-wrap-audit-items"]');
-      if (itemHost) itemHost.innerHTML = dead.items.map(function (name) { return '<span class="at-wrap-audit-item">' + escapeHtml(name) + '</span>'; }).join('');
-      // User request: orange tint until the user has actually reviewed the
-      // dead weight (tapped Review in Gear Pack); flips green once reviewed.
-      var reviewed = false;
-      try { reviewed = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_reviewed') === '1'; } catch (_) {}
-      var needsTint = dead.items.length > 0 && !reviewed;
-      if (audit.classList) {
-        audit.classList.toggle('at-wrap-audit--unreviewed', needsTint);
-        audit.classList.toggle('at-wrap-audit--reviewed', !needsTint);
-      }
-    } else {
-      audit.setAttribute('hidden', '');
-    }
-  }
 }
 
 function atDeadWeightSnapshot() {
@@ -6113,19 +6350,29 @@ function atHydrateHeroWeather(canvas, draft) {
  * DemoDataDialog.openApiKeyConfig, then the preferences API-keys section.
  * Returns '' when the key is configured (or the seam is unavailable).
  */
-function atWeatherDemoBadge() {
-  var isDemo = false;
-  var badgeKey = '';
+function atIsWeatherDemo() {
   try {
     var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
     if (PKA && typeof PKA.computeStatus === 'function') {
       var st = PKA.computeStatus('weather');
-      if (st && (st.available === false || st.demo === true)) {
-        isDemo = true;
-        badgeKey = st.keyName ? String(st.keyName) : '';
-      }
+      if (st && (st.available === false || st.demo === true)) return true;
     }
-  } catch (_) { /* seam unavailable — no badge */ }
+  } catch (_) { /* seam unavailable — treat as live */ }
+  return false;
+}
+
+function atWeatherDemoBadge() {
+  var isDemo = atIsWeatherDemo();
+  var badgeKey = '';
+  if (isDemo) {
+    try {
+      var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
+      if (PKA && typeof PKA.computeStatus === 'function') {
+        var st = PKA.computeStatus('weather');
+        badgeKey = st && st.keyName ? String(st.keyName) : '';
+      }
+    } catch (_) { /* best-effort badge key */ }
+  }
   if (!isDemo) return '';
 
   var onClickAttr = '';
@@ -7562,7 +7809,7 @@ function globalUpdateTripUI(canvas) {
 
   // Hero tools stay live when Gear or Journal changes.
   atHydrateHeroTools(canvas);
-  atHydrateJournalNudge(canvas);
+  atHydrateWrapHub(canvas);
   // Deploy button.
   atHydrateDeployBtn(canvas);
 
@@ -8373,6 +8620,8 @@ if (typeof window !== 'undefined') {
   window.atWireDeployBtn = atWireDeployBtn;
   window.atWireScoreRing = atWireScoreRing;
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
+  window.atHydrateWrapHub = atHydrateWrapHub;
+  window.atWireWrapHub = atWireWrapHub;
   // Deprecated pre-deploy trip (user request): stale start-time warning.
   window.atPreDeployDeprecated = atPreDeployDeprecated;
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;

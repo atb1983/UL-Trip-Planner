@@ -334,6 +334,35 @@ function run() {
     t.assert(openedOpts && openedOpts.lat === 40 && openedOpts.lon === -3 && openedOpts.name === 'Madrid',
       're-boot carries the original home opts through');
 
+    // Blank-map fix (user request: editing a saved route sometimes opens a
+    // black map): bootInlineMap wires a ResizeObserver on the inline
+    // container so a map that boots while the fullscreen sheet is still
+    // animating invalidates as soon as the container reaches its real size.
+    const resizeCbs = [];
+    const observed = [];
+    let containerProbe = null;
+    const roWin = loadMapLeafletV2({
+      getElementById: (id) => (id === 'map-inline-container' ? (containerProbe || (containerProbe = { isConnected: true })) : null)
+    });
+    roWin.window.ResizeObserver = function (cb) { resizeCbs.push(cb); };
+    roWin.window.ResizeObserver.prototype = {
+      observe: function (el) { observed.push(el); },
+      disconnect: function () {}
+    };
+    let mapInvalidates = 0;
+    roWin.mapLeaflet.registerMapOpener(() => 'opened');
+    roWin.mapLeaflet.bootInlineMap({ home: { lat: 40, lon: -3, name: 'Madrid' } });
+    t.assert(observed.length === 1 && observed[0] === containerProbe,
+      'bootInlineMap wires the resize observer on the inline container');
+    t.assert(containerProbe && containerProbe._tdResizeInvalidateWired === true,
+      'container is guarded so the observer is wired once');
+    // Container grows to its final size (sheet animation finishes) → the
+    // observer callback invalidates the map.
+    roWin.window.mapLeaflet.mapInstance = { invalidateSize: function () { mapInvalidates++; } };
+    if (resizeCbs.length) resizeCbs[0]();
+    t.assert(mapInvalidates === 1,
+      'resize callback invalidates the map (deterministic blank-map fix)');
+
     if (!t.report()) process.exit(1);
   })();
 }

@@ -22,13 +22,14 @@
 
   var FULL_CSS = ''
     + '.at-insp-notes{display:flex;flex-direction:column;gap:10px}'
-    + '.at-insp-notes .nt-add{display:flex;gap:6px;align-items:center}'
-    + '.at-insp-notes .nt-chips{display:flex;gap:3px;flex-shrink:0}'
-    + '.at-insp-notes .nt-emoji-chip{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);font-size:13px;cursor:pointer;padding:0;transition:all 0.15s ease}'
+    + '.at-insp-notes .nt-add{display:flex;flex-direction:column;gap:6px}'
+    + '.at-insp-notes .nt-chips{display:flex;gap:4px;flex-wrap:wrap}'
+    + '.at-insp-notes .nt-emoji-chip{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);font-size:15px;line-height:1;cursor:pointer;padding:0;transition:all 0.15s ease}'
     + '.at-insp-notes .nt-emoji-chip:hover{border-color:rgba(255,255,255,0.25);transform:translateY(-1px)}'
     + '.at-insp-notes .nt-emoji-chip[aria-pressed="true"]{border-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18);box-shadow:0 0 8px rgba(6,182,212,0.25)}'
     + '.at-insp-notes .nt-emoji-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
-    + '.at-insp-notes .nt-input{flex:1;min-width:0;height:32px;padding:0 10px;font-size:12px;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.12);border-radius:8px;transition:border-color 0.15s ease}'
+    + '.at-insp-notes .nt-add-row{display:flex;gap:6px;align-items:center}'
+    + '.at-insp-notes .nt-input{flex:1;min-width:0;height:36px;padding:0 10px;font-size:12px;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid rgba(255,255,255,0.12);border-radius:9px;transition:border-color 0.15s ease}'
     + '.at-insp-notes .nt-input:focus{outline:none;border-color:var(--accent,#06b6d4)}'
     + '.at-insp-notes .nt-input::placeholder{color:var(--text-tertiary,#64748b)}'
     + '.at-insp-notes .nt-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;padding-right:2px}'
@@ -170,8 +171,10 @@
     var html = ''
       + '<div class="nt-add">'
       + '<div class="nt-chips" role="group" aria-label="' + _esc(_t('widget.notes.emojiPick', 'Pick an emoji')) + '">' + chips + '</div>'
+      + '<div class="nt-add-row">'
       + '<input type="text" class="nt-input" id="at-insp-notes-input" maxlength="140" placeholder="' + _esc(_t('widget.notes.placeholder', 'Add a note…')) + '" aria-label="' + _esc(_t('widget.notes.placeholder', 'Add a note…')) + '">'
       + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" data-nt-add>+' + _esc(_t('widget.notes.add', 'Add')) + '</button>'
+      + '</div>'
       + '</div>';
 
     if (!sorted.length) {
