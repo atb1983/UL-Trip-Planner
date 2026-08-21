@@ -461,6 +461,10 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-focus-count">--</span>
+      <span class="dw-sec-tools">
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand Focus" title="Expand">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Focus" title="Collapse">⊟</button>
+      </span>
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
@@ -507,6 +511,10 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-secondary-count">0</span>
+      <span class="dw-sec-tools">
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand Everything else" title="Expand">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Everything else" title="Collapse">⊟</button>
+      </span>
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-secondary-grid"></div>
@@ -1081,6 +1089,32 @@ function globalArrangeDashboardWidgets() {
       _saveDwCollapse();
     });
   }
+
+  // ── Per-section expand/collapse buttons ──
+  var secTools = document.querySelectorAll('.dw-sec-tools');
+  secTools.forEach(function (tools) {
+    tools.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-dw-sec-action]') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      var head = tools.closest('.dw-section-head');
+      if (!head) return;
+      var wrapId = head.id.replace('-head', '-wrap');
+      var wrap = document.getElementById(wrapId);
+      if (!wrap) return;
+      var action = btn.getAttribute('data-dw-sec-action');
+      if (action === 'expand') {
+        wrap.classList.remove('collapsed');
+        wrap.setAttribute('aria-expanded', 'true');
+      } else if (action === 'collapse') {
+        wrap.classList.add('collapsed');
+        wrap.setAttribute('aria-expanded', 'false');
+      }
+      if (wrapId === 'dw-focus-wrap') _dwCollapsed.focus = wrap.classList.contains('collapsed');
+      else if (wrapId === 'dw-secondary-wrap') _dwCollapsed.secondary = wrap.classList.contains('collapsed');
+      _saveDwCollapse();
+    });
+  });
 
   // ── Global expand/collapse all widgets ──
   var globalTools = document.getElementById('dw-global-tools');

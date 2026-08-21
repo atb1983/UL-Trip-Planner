@@ -538,6 +538,34 @@
     transition: transform 0.2s;
   }
 
+  .dw-section-head .dw-sec-tools {
+    display: flex;
+    gap: 4px;
+    margin-left: 4px;
+  }
+
+  .dw-sec-tool {
+    font-size: 12px;
+    line-height: 1;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary,#94a3b8);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+
+  .dw-sec-tool:hover {
+    background: rgba(255,255,255,0.08);
+    color: var(--text-primary,#f8fafc);
+  }
+
+  .dw-sec-tool:focus-visible {
+    outline: 2px solid var(--accent,#06b6d4);
+    outline-offset: 2px;
+  }
+
   .dw-section.collapsed .dw-chevron {
     transform: rotate(-90deg);
   }
