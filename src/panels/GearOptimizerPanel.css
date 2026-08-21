@@ -129,7 +129,7 @@
 }
 .gop-hero::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-  border-radius: var(--radius, 14px) var(--radius, 14px) 0 0;
+  border-radius: 18px 18px 0 0;
   background: linear-gradient(90deg, #22d3ee 0%, #60a5fa 35%, #c084fc 65%, #fbbf24 100%); opacity: 0.85;
 }
 .gop-hero-top {
@@ -354,7 +354,7 @@
 .gop-bl-reuse  { color: #6ee7b7; background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); }
 
 /* ── Category rail (DYNAMIC — all 7 canonical categories) ── */
-.gop-cat-rail { display: flex; gap: 8px; overflow-x: auto; padding: 8px 20px 10px; }
+.gop-cat-rail { display: flex; gap: 10px; overflow-x: auto; padding: 8px 20px 4px; scrollbar-width: thin; }
 .gop-cat-tab {
   display: flex; align-items: center; gap: 9px; white-space: nowrap; cursor: pointer;
   background: var(--gop-bg-surface); border: 1px solid var(--gop-border); border-radius: 12px;
