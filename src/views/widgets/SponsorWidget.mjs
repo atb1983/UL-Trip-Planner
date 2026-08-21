@@ -24,7 +24,7 @@
 
 // ── Self-contained widget CSS matching v2 mockup design system ─────
 var SPONSOR_CSS = ''
-  + '.sp-compact-card{--item-accent:#06b6d4;position:relative;width:100%;box-sizing:border-box;min-height:302px;background:linear-gradient(160deg,#101726 0%,#090e17 100%);border:1px solid rgba(255,255,255,0.12);border-top:2px solid var(--item-accent,#06b6d4);border-radius:var(--radius-lg,18px);padding:16px 18px 18px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 40px rgba(0,0,0,0.6),0 0 24px color-mix(in srgb,var(--item-accent,#06b6d4) 8%,transparent);overflow:hidden;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);cursor:pointer}'
+  + '.sp-compact-card{--item-accent:#06b6d4;position:relative;width:100%;box-sizing:border-box;min-height:302px;background:linear-gradient(160deg,#1a2236 0%,#111827 100%);border:1px solid rgba(255,255,255,0.12);border-top:2px solid var(--item-accent,#06b6d4);border-radius:var(--radius-lg,18px);padding:16px 18px 18px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 40px rgba(0,0,0,0.6),0 0 24px color-mix(in srgb,var(--item-accent,#06b6d4) 8%,transparent);overflow:hidden;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);cursor:pointer}'
   + '.sp-compact-card:hover{transform:translateY(-2px);border-color:var(--item-accent,#06b6d4);box-shadow:0 20px 48px rgba(0,0,0,0.75),0 0 32px color-mix(in srgb,var(--item-accent,#06b6d4) 25%,transparent)}'
   + '.sp-compact-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}'
   + '.sp-compact-brand{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--item-accent,#06b6d4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
