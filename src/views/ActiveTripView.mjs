@@ -4710,7 +4710,7 @@ function atHydrateHeroTimer(canvas) {
   // amber is reserved for real advisories). No inline hex.
   var timerStack = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.ha-timer-stack') : null;
   if (timerStack && timerStack.classList) {
-    if (state === 'active') timerStack.classList.add('live');
+    if (state === 'active' || state === 'complete') timerStack.classList.add('live');
     else timerStack.classList.remove('live');
   }
   var badge = canvas.querySelector('[data-bind="at-hero-state-badge"]');
