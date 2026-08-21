@@ -37,7 +37,12 @@
     + '.ls-hero-total strong{font-family:Sora,sans-serif;font-size:25px;line-height:1;font-weight:900;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
     + '.ls-hero-total span{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:800;text-transform:uppercase}'
     + '.ls-hero-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.35;margin-top:5px}'
-    + '.ls-mini{display:none!important}'
+    + '.ls-mini-preview{display:none;align-items:center;gap:10px;padding:6px 4px}'
+    + '.ls-mini-level{font-size:9px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,.12);padding:2px 8px;border-radius:999px;white-space:nowrap}'
+    + '.ls-mini-dist{font-family:Sora,sans-serif;font-size:14px;font-weight:900;color:var(--text-primary,#f8fafc)}'
+    + '.ls-mini-unit{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:800;text-transform:uppercase;margin-left:2px}'
+    + '[data-widget-state="mini"] .ls-hero,[data-widget-state="mini"] .ls-pulse,[data-widget-state="mini"] .ls-metrics{display:none!important}'
+    + '[data-widget-state="mini"] .ls-mini-preview{display:flex!important}'
     + '.ls-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}'
     + '.ls-metric{position:relative;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));overflow:hidden;animation:lsMetricIn .5s ease both}'
     + '.ls-metric:nth-child(2){animation-delay:.08s}.ls-metric:nth-child(3){animation-delay:.16s}.ls-metric:nth-child(4){animation-delay:.24s}'
@@ -155,6 +160,10 @@
       { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
+      '<div class="widget-mini-preview ls-mini-preview" aria-hidden="true">' +
+        '<span class="ls-mini-level" data-bind="lifetime-stats-mini-level">Scout</span>' +
+        '<span class="ls-mini-dist"><strong data-bind="lifetime-stats-mini-dist">0</strong><span class="ls-mini-unit" data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></span>' +
+      '</div>' +
       '<div class="ls-hero">' +
         '<div class="ls-ring" aria-hidden="true">' +
           '<svg viewBox="0 0 100 100"><circle class="ls-ring-track" cx="50" cy="50" r="40"></circle><circle class="ls-ring-fill" data-bind="lifetime-stats-ring" cx="50" cy="50" r="40"></circle></svg>' +
