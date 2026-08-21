@@ -335,6 +335,7 @@ var AT_HERO_TEMPLATE = `
     <div class="at-wrap-audit-head"><span>🎒 Dead-weight audit</span><span data-bind="at-wrap-audit-weight">—</span></div>
     <div class="at-wrap-audit-sub" data-bind="at-wrap-audit-sub">Only packed items can be marked as dead weight.</div>
     <div class="at-wrap-audit-items" data-bind="at-wrap-audit-items"></div>
+    <button type="button" class="at-wrap-audit-cta" data-at-wrap-audit-open>Review in Gear Pack</button>
   </div>
   <!-- Compact three-phase roadmap. Gear and Journal remain available as
        tools through the existing rail/panel surfaces; they are deliberately
@@ -3774,6 +3775,17 @@ function atWireJournalNudge(canvas) {
   });
 }
 
+function atWireWrapAudit(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var audit = canvas.querySelector('#at-wrap-audit');
+  if (!audit || audit.getAttribute('data-wired-audit') !== null) return;
+  audit.setAttribute('data-wired-audit', '');
+  var cta = audit.querySelector('[data-at-wrap-audit-open]');
+  if (cta) cta.addEventListener('click', function () {
+    if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-checklist');
+  });
+}
+
 function atWireDeployBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -5076,6 +5088,7 @@ function globalActiveTripOnModeChange(mode) {
   // Hero tools and the skippable Journal finish nudge.
   atWireHeroTools(canvas);
   atWireJournalNudge(canvas);
+  atWireWrapAudit(canvas);
   atHydrateJournalNudge(canvas);
   // Deploy button: hydrate state + wire click.
   atHydrateDeployBtn(canvas);
