@@ -6,7 +6,7 @@
 [x]  2. editing
 [x] - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´ 
 
-[x] - Serious hazards require review before you can confirm the forecast. here we are missing the review button. it shows a dialog with the warnings and a confirm forecast button.  if the user clicks on <button type="button" class="btn-step-action confirm-cta confirm-weather warn-red amber" id="at-confirm-weather-cta" style="" aria-label="Review serious hazards and confirm the forecast" title="Review the serious hazards and explicitly confirm the forecast in one action" data-wired-wx-cta="">
+[x] - Serious hazards require review before you can confirm the forecast. shows a dialog with the warnings and a confirm forecast button.  if the user clicks on <button type="button" class="btn-step-action confirm-cta confirm-weather warn-red amber" id="at-confirm-weather-cta" style="" aria-label="Review serious hazards and confirm the forecast" title="Review the serious hazards and explicitly confirm the forecast in one action" data-wired-wx-cta="">
         <span class="cta-ico" aria-hidden="true">🚩</span>
         <span class="cta-label">REVIEW HAZARDS &amp; CONFIRM FORECAST</span>
       </button> we do the same thing
@@ -100,4 +100,4 @@ Example: If you made 500 requests at 10:15AM and 500 requests at 10:25AM, your A
 [ ] - add teh "dw-sec-tools to the active trip as well . same place, saem funtioantlity
 
 
-[ ] - do the # Trip Dialed Stack & Structure Audit
+

@@ -1763,7 +1763,7 @@ function globalUpdateCanvasTools() {
       if (!filter) return;
 
       // Toggle pill active states + aria-pressed.
-      var allPills = tools.querySelectorAll('.pill[data-filter]');
+      var allPills = toolsBar.querySelectorAll('.pill[data-filter]');
       for (var p = 0; p < allPills.length; p++) {
         var active = allPills[p] === t;
         allPills[p].classList.toggle('on', active);
