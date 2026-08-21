@@ -2915,7 +2915,7 @@ function atHydrateStepperLegacy(canvas) {
   } catch (_) {}
   var jrnDoneText = jrnEntries + ' Entries \u2713';
   var steps = [
-    { key: 'weather', afford: 'Weather briefing (click to view)', confirmed: wxConfirmed, state: wxConfirmed ? (wxWarnTotal > 0 ? 'Reviewed \u26A0\uFE0F \u2713' : 'Verified \u2713') : (weatherSkipped ? 'Skipped' : (wxWarnTotal > 0 ? '\u26A0\uFE0F ' + wxWarnTotal + ' Hazard' + (wxWarnTotal === 1 ? '' : 's') : 'Pending')), cls: wxConfirmed ? 'done' : (weatherSkipped ? 'skipped' : (state === 'pre-deploy' ? 'active' : '')) },
+    { key: 'weather', afford: 'Weather briefing (click to view)', confirmed: wxConfirmed, state: wxConfirmed ? (wxWarnTotal > 0 ? 'Reviewed \u26A0\uFE0F \u2713' : 'Verified \u2713') : (weatherSkipped ? 'Skipped' : (wxWarnTotal > 0 ? (wxWarnCounts.high > 0 ? '\u26A0\uFE0F ' + wxWarnTotal + ' Hazard' + (wxWarnTotal === 1 ? '' : 's') : 'Ready to go') : 'Pending')), cls: wxConfirmed ? 'done' : (weatherSkipped ? 'skipped' : (state === 'pre-deploy' ? 'active' : '')) },
     { key: 'gear',    afford: 'Gear list (click to view)', confirmed: gearDone, state: gearDone ? ('Packed' + (bpwG > 0 ? ' (' + (bpwG / 1000).toFixed(2) + 'kg)' : '') + ' \u2713') : (gearSkipped ? 'Skipped' : (wxConfirmed ? 'Ready to Pack' : 'Locked')), cls: gearDone ? 'done' : (gearSkipped ? 'skipped' : (wxConfirmed && state === 'pre-deploy' ? 'active' : '')) },
     // Trail & Depart: always unlocked (tapping it navigates to the Active
     // Trip panel — it never starts the trip or asks). Only the summary
@@ -3151,12 +3151,14 @@ function atHydrateStepper(canvas) {
   }
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var activeKey = state === 'complete' ? 'summary' : (state === 'active' ? 'ontrail' : 'weather');
-  var redPending = atHazardsNeedAcknowledgement(cs);
+   var activeKey = state === 'complete' ? 'summary' : (state === 'active' ? 'ontrail' : 'weather');
+   var redPending = atHazardsNeedAcknowledgement(cs);
   var forecastPending = !(cs && cs.weatherConfirmed);
+  var warnCounts = atWeatherWarningCounts();
+  var yellowOnly = !redPending && warnCounts.med > 0 && warnCounts.high === 0;
   var phaseDefs = [
     { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
-      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? 'Confirm forecast' : 'Ready to start')) : 'Brief complete ✓',
+      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? 'Ready to go' : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: 'On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
       state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
@@ -3657,9 +3659,13 @@ function atHydrateDeployBtn(canvas) {
     var counts = atWeatherWarningCounts();
     var wxLabel = wxCta.querySelector('.cta-label');
     var wxIcon = wxCta.querySelector('.cta-ico');
+    var yellowOnly = !redPending && counts.med > 0 && counts.high === 0;
     if (redPending) {
       if (wxLabel) wxLabel.textContent = 'REVIEW HAZARDS & CONFIRM FORECAST';
       if (wxIcon) wxIcon.textContent = '🚩';
+    } else if (yellowOnly) {
+      if (wxLabel) wxLabel.textContent = 'CONFIRM WEATHER & START TRIP';
+      if (wxIcon) wxIcon.textContent = '✅';
     } else {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0 ? 'REVIEW ADVISORIES & CONFIRM FORECAST' : 'CONFIRM FORECAST';
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
@@ -3667,11 +3673,20 @@ function atHydrateDeployBtn(canvas) {
     if (wxCta.classList) {
       wxCta.classList.remove('warn-red', 'warn-amber');
       if (redPending || counts.high > 0) wxCta.classList.add('warn-red');
+      else if (yellowOnly) wxCta.classList.add('emerald');
       else if (counts.med > 0) wxCta.classList.add('warn-amber');
     }
     if (typeof wxCta.setAttribute === 'function') {
-      wxCta.setAttribute('aria-label', redPending ? 'Review serious hazards and confirm the forecast' : 'Confirm forecast');
-      wxCta.setAttribute('title', redPending ? 'Review the serious hazards and explicitly confirm the forecast in one action' : 'Confirm the current forecast');
+      if (redPending) {
+        wxCta.setAttribute('aria-label', 'Review serious hazards and confirm the forecast');
+        wxCta.setAttribute('title', 'Review the serious hazards and explicitly confirm the forecast in one action');
+      } else if (yellowOnly) {
+        wxCta.setAttribute('aria-label', 'Confirm weather and start trip');
+        wxCta.setAttribute('title', 'Confirm the forecast and start your trip in one step');
+      } else {
+        wxCta.setAttribute('aria-label', 'Confirm forecast');
+        wxCta.setAttribute('title', 'Confirm the current forecast');
+      }
     }
   }
   var hint = canvas.querySelector('#at-footer-hint') || canvas.querySelector('[data-bind="at-footer-hint"]');
@@ -3884,8 +3899,17 @@ function atWireDeployBtn(canvas) {
     wxCta.setAttribute('data-wired-wx-cta', '');
     wxCta.addEventListener('click', function () {
       var current = tdTripConfirmState || atLoadConfirmState();
+      var counts = atWeatherWarningCounts();
+      var yellowOnly = !atHazardsNeedAcknowledgement(current) && counts.med > 0 && counts.high === 0;
       if (atHazardsNeedAcknowledgement(current)) {
         try { atReviewHazards(); } catch (_) {}
+      } else if (yellowOnly) {
+        if (typeof window.globalConfirmWeather === 'function') {
+          try { window.globalConfirmWeather(); } catch (_) {}
+        }
+        if (typeof window.globalDeployMission === 'function') {
+          try { window.globalDeployMission(); } catch (_) {}
+        }
       } else if (typeof window.globalConfirmWeather === 'function') {
         try { window.globalConfirmWeather(); } catch (_) {}
       }
