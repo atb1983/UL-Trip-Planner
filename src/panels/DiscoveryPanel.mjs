@@ -1130,6 +1130,54 @@
     }, 100);
   }
 
+  function _enrichWithWikiClient(name, lat, lon) {
+    var wiki = (typeof WikiService !== 'undefined' && WikiService) || (typeof window !== 'undefined' && window.WikiService) || null;
+    var cleanName = String(name || '').replace(/, [A-Za-z]{2}$/, '').trim();
+    if (!cleanName && (lat == null || lon == null)) return Promise.resolve(null);
+
+    function tryByName() {
+      if (!cleanName || !wiki || typeof wiki.getSummary !== 'function') return Promise.resolve(null);
+      return wiki.getSummary(cleanName).then(function (summary) {
+        if (summary && (summary.thumbnail || summary.summary)) return summary;
+        if (typeof wiki.search === 'function') {
+          return Promise.resolve(wiki.search(cleanName)).then(function (url) {
+            if (!url) return null;
+            var m = url.match(/\/wiki\/(.+?)(?:[?#]|$)/);
+            if (!m) return null;
+            var title = decodeURIComponent(m[1]);
+            return wiki.getSummary(title);
+          });
+        }
+        return null;
+      }).catch(function () { return null; });
+    }
+
+    function tryByCoords() {
+      if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return Promise.resolve(null);
+      var url = 'https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord='
+        + lat + '|' + lon + '&ggsradius=10000&ggslimit=1&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json&origin=*';
+      return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
+        if (!data || !data.query || !data.query.pages) return null;
+        var p = Object.values(data.query.pages)[0];
+        if (!p) return null;
+        return {
+          title: p.title || '',
+          summary: p.extract || '',
+          thumbnail: (p.thumbnail && p.thumbnail.source) || '',
+          url: p.fullurl || ''
+        };
+      }).catch(function () { return null; });
+    }
+
+    return tryByName().then(function (res) {
+      if (res && (res.thumbnail || res.summary)) return res;
+      return tryByCoords();
+    });
+  }
+
   function _wireEditForm(container, isNew, placeObj, slotEl) {
     if (!container) return;
     var step2 = container.querySelector('#panel-step-2');
@@ -1147,6 +1195,8 @@
         var nameEl = container.querySelector('#disc-field-name');
         var latEl = container.querySelector('#disc-field-lat');
         var lonEl = container.querySelector('#disc-field-lon');
+        var imageEl = container.querySelector('#disc-field-image');
+        var descEl = container.querySelector('#disc-field-description');
         var name = nameEl ? String(nameEl.value || '').trim() : '';
         var lat = parseFloat(latEl ? latEl.value : '');
         var lon = parseFloat(lonEl ? lonEl.value : '');
@@ -1163,6 +1213,28 @@
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Enter valid coordinates (lat: -90 to 90, lon: -180 to 180).', 'warning');
           return;
         }
+
+        // Auto-enrich photo + description from Wikipedia if not entered manually
+        _enrichWithWikiClient(name, lat, lon).then(function (wikiRes) {
+          if (!wikiRes) return;
+          if (imageEl && !imageEl.value && wikiRes.thumbnail) {
+            imageEl.value = wikiRes.thumbnail;
+            if (locPreview) {
+              locPreview.style.backgroundImage = 'url(\'' + _escUrl(wikiRes.thumbnail) + '\')';
+              locPreview.style.backgroundSize = 'cover';
+              locPreview.style.backgroundPosition = 'center';
+              locPreview.classList.add('panel-loc-preview-has-img');
+            }
+            var thumb = container.querySelector('#disc-image-thumb');
+            if (thumb) {
+              thumb.style.backgroundImage = 'url(\'' + _escUrl(wikiRes.thumbnail) + '\')';
+              thumb.classList.add('has-img');
+            }
+          }
+          if (descEl && !descEl.value && wikiRes.summary) {
+            descEl.value = wikiRes.summary.trim();
+          }
+        });
 
         _validated = true;
         if (locPreview) locPreview.classList.add('panel-loc-preview-validated');

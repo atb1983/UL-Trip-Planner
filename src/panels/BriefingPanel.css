@@ -180,57 +180,43 @@
 }
 
 /* ── Sun ─────────────────────────────────────────────────────────── */
-.br-sun-grid {
+.br-sun-row {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.br-sun-box {
-  flex: 1;
-  text-align: center;
-  padding: 10px 8px;
-  border-radius: 10px;
-  transition: transform 0.15s ease;
+.br-sun-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
-.br-sun-box.sunrise {
-  background: linear-gradient(165deg,
-    color-mix(in srgb, var(--warning, #f59e0b) 20%, transparent) 0%,
-    color-mix(in srgb, var(--warning, #f59e0b) 5%, transparent) 100%);
-  border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 32%, transparent);
+.br-sun-ico {
+  font-size: 12px;
+  line-height: 1;
 }
-.br-sun-box.sunset {
-  background: linear-gradient(165deg,
-    color-mix(in srgb, var(--accent-purple, #a78bfa) 20%, transparent) 0%,
-    color-mix(in srgb, var(--accent-purple, #a78bfa) 5%, transparent) 100%);
-  border: 1px solid color-mix(in srgb, var(--accent-purple, #a78bfa) 32%, transparent);
+.br-sun-sep {
+  color: var(--text-tertiary, #64748b);
+  font-size: 11px;
+  font-weight: 700;
 }
-.br-sun-box:hover {
-  transform: translateY(-1px);
-}
-.br-sun-label {
-  font-size: 8px;
-  font-weight: 800;
-  color: var(--text-secondary, #94a3b8);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.br-sun-value {
+.br-sun-val {
   font-family: 'Outfit', sans-serif;
   font-weight: 850;
-  font-size: 18px;
+  font-size: 14px;
 }
-.br-sun-value.amber {
+.br-sun-val.amber {
   color: var(--warning, #f59e0b);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--warning, #f59e0b) 25%, transparent);
 }
-.br-sun-value.purple {
+.br-sun-val.purple {
   color: var(--accent-purple, #a78bfa);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--accent-purple, #a78bfa) 35%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent-purple, #a78bfa) 25%, transparent);
 }
 .br-sun-daylight {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-secondary, #94a3b8);
-  margin-top: 8px;
-  text-align: center;
+  margin-left: auto;
 }
 
 /* ── Start Conditions ────────────────────────────────────────────── */

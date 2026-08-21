@@ -191,18 +191,19 @@
     function push(list, item, kind) {
       var label = item && item.name ? String(item.name).trim() : '';
       if (!label) return;
+      var itemLat = item.lat;
+      var itemLon = item.lon;
+      if ((itemLat == null || itemLon == null) && label) {
+        var parsed = _parseCoordInput(label);
+        if (parsed) { itemLat = parsed.lat; itemLon = parsed.lon; }
+      }
       var nameKey = label.toLowerCase();
-      // Strict "never repeat": a place must not appear twice even when one
-      // copy carries coords and the other doesn't ('Madrid' vs 'Madrid' with
-      // coords), or under different spellings ('Madrid' vs 'Madrid, Spain' —
-      // those also share rounded coords). Skip if the bare name OR the
-      // name+coords key was already seen.
-      var key = _placeKey(label, item.lat, item.lon);
+      var key = _placeKey(label, itemLat, itemLon);
       if (seenNames[nameKey] || seen[key]) return;
       if (exclude && (nameKey === exclude || key === exclude)) return;
       seenNames[nameKey] = true;
       seen[key] = true;
-      list.push({ name: label, lat: item.lat, lon: item.lon, kind: kind });
+      list.push({ name: label, lat: itemLat, lon: itemLon, kind: kind });
     }
     _loadHistory().forEach(function (h) {
       push(groups.recent, { name: h.name, lat: h.lat, lon: h.lon }, 'recent');
@@ -1212,8 +1213,46 @@
      *  across groups by name + coords in _buildChipData. */
     function renderChipGroup(container, groupEl, allBtn, items, expanded) {
       if (!container) return;
+      container.classList.toggle('sl-history--all', !!expanded);
       var visible = expanded ? items : items.slice(0, MAX_CHIPS);
       var html = '';
+
+      var home = null;
+      if (typeof window !== 'undefined') {
+        if (window.GlobalLocationStore && typeof window.GlobalLocationStore.getHomeLocation === 'function') {
+          var h = window.GlobalLocationStore.getHomeLocation();
+          if (h && typeof h.lat === 'number' && typeof h.lon === 'number') home = h;
+        }
+        if (!home && window.globalHomeLocation && typeof window.globalHomeLocation.lat === 'number') {
+          home = window.globalHomeLocation;
+        }
+        if (!home && typeof state === 'object' && state && typeof state.lat === 'number' && typeof state.lon === 'number') {
+          home = state;
+        }
+        if (!home) {
+          try {
+            var rawHome = window.localStorage.getItem('td_home_location');
+            if (rawHome) {
+              var parsedHome = JSON.parse(rawHome);
+              if (parsedHome && typeof parsedHome.lat === 'number' && typeof parsedHome.lon === 'number') {
+                home = parsedHome;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      function calcDist(lat1, lon1, lat2, lon2) {
+        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return '';
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        var d = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km';
+      }
+
       visible.forEach(function (item) {
         var cls = item.kind === 'recent' ? 'sl-chip history' : 'sl-chip';
         var iconHtml = item.kind === 'fav'
@@ -1223,8 +1262,13 @@
             : '<span class="sl-chip-icon" aria-hidden="true">🕐</span>');
         var title = item.kind === 'recent' ? 'Recently used'
           : (item.kind === 'fav' ? 'Favourite' : 'Discovery');
+        var distStr = '';
+        if (home && typeof item.lat === 'number' && typeof item.lon === 'number') {
+          var dist = calcDist(home.lat, home.lon, item.lat, item.lon);
+          if (dist) distStr = ' <span class="sl-chip-dist" style="opacity:0.6;font-size:9px;margin-left:2px;">(' + dist + ')</span>';
+        }
         html += '<button class="' + cls + '" type="button" title="' + title + '">'
-          + iconHtml + '<span>' + _esc(item.name) + '</span></button>';
+          + iconHtml + '<span>' + _esc(item.name) + distStr + '</span></button>';
       });
       container.innerHTML = html;
       if (groupEl) groupEl.style.display = items.length ? '' : 'none';

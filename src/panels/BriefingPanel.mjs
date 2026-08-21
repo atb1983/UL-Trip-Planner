@@ -430,17 +430,12 @@ function _brBuildOverview(draft, opts) {
       +   '<div class="br-card-head">'
       +     '<span class="br-card-title"><span class="br-chip">☀️</span> Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
       +   '</div>'
-      +   '<div class="br-sun-grid">'
-      +     '<div class="br-sun-box sunrise">'
-      +       '<div class="br-sun-label">🌅 Sunrise</div>'
-      +       '<div class="br-sun-value amber">' + sunrise + '</div>'
-      +     '</div>'
-      +     '<div class="br-sun-box sunset">'
-      +       '<div class="br-sun-label">🌇 Sunset</div>'
-      +       '<div class="br-sun-value purple">' + sunset + '</div>'
-      +     '</div>'
+      +   '<div class="br-sun-row">'
+      +     '<span class="br-sun-item"><span class="br-sun-ico">🌅</span> <span class="br-sun-val amber">' + sunrise + '</span></span>'
+      +     '<span class="br-sun-sep" aria-hidden="true">→</span>'
+      +     '<span class="br-sun-item"><span class="br-sun-ico">🌇</span> <span class="br-sun-val purple">' + sunset + '</span></span>'
+      +     '<span class="br-sun-daylight">☀️ ' + daylight + '</span>'
       +   '</div>'
-      +   '<div class="br-sun-daylight">☀️ ' + daylight + ' of daylight</div>'
       + '</div>'
     : '';
 
@@ -495,7 +490,8 @@ function _brBuildOverview(draft, opts) {
   return ''
     + '<div id="briefing-overview">'
 
-    // 1) Route Map
+    // 1) Route Map — hidden when no destination is set
+    + (draft && draft.destination ? ''
     + '<div class="br-card br-card--route">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🌍</span> Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
@@ -507,6 +503,7 @@ function _brBuildOverview(draft, opts) {
     +     '<div class="br-route-to"><span class="br-route-dot end">🏁</span>' + routeTo + '</div>'
     +   '</div>'
     + '</div>'
+    : '')
 
     // 2) Sun
     + sunCardHtml

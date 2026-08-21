@@ -291,8 +291,14 @@
 textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
 .panel-field-select {
+  margin: 0;
+  margin-top: 0;
   width: 100%;
-  padding: 10px 12px;
+  height: 38px;
+  min-height: 38px;
+  line-height: normal;
+  padding: 0 12px;
+  padding-right: 32px;
   border-radius: var(--radius-sm, 8px);
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.05);
@@ -301,6 +307,12 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   font-family: inherit;
   outline: none;
   cursor: pointer;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.panel-field-select option {
+  background-color: #1e293b;
+  color: #f8fafc;
 }
 
 .panel-edit-actions { display: flex; gap: 8px; margin-top: 8px; }
