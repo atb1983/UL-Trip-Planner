@@ -298,10 +298,23 @@
 .sl-history {
   display: flex;
   gap: 4px;
-  /* Pills fit their content; when a row overflows, chips wrap to the
-     next line (stacking vertically) instead of scrolling sideways. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.15) transparent;
+}
+.sl-history::-webkit-scrollbar {
+  height: 4px;
+}
+.sl-history::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+  border-radius: 4px;
+}
+.sl-history.sl-history--all {
   flex-wrap: wrap;
-  padding: 2px 2px 4px; /* room for the focus ring */
+  overflow-x: visible;
 }
 .sl-chip {
   flex: 0 0 auto;
@@ -331,6 +344,27 @@
 /* ── Extra fields slot (panel-owned fields between map + footer) ── */
 .sl-extra-fields { display: none; }
 .sl-extra-fields.revealed { display: block; }
+.sl-extra-fields .panel-field { margin-bottom: 8px; }
+.sl-extra-fields .panel-field:last-child { margin-bottom: 0; }
+.sl-extra-fields select,
+.sl-extra-fields .panel-field-select {
+  margin: 0 !important;
+  margin-top: 0 !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  line-height: normal !important;
+  padding: 0 12px !important;
+  padding-right: 32px !important;
+  font-size: 13px !important;
+  box-sizing: border-box !important;
+  display: block;
+}
+.sl-extra-fields select option,
+.sl-extra-fields .panel-field-select option {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  padding: 6px 10px;
+}
 
 /* ── Map preview ────────────────────────────────────────────────── */
 .sl-map-preview {

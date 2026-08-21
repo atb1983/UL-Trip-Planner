@@ -1192,7 +1192,7 @@
     for (var c = 0; c < SORTED_CATS.length; c++) {
       catOptions += '<option value="' + SORTED_CATS[c] + '">' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
     }
-    // Own fields (category / notes / description) — the canonical picker
+    // Own fields (category / photo URL / description / notes) — the canonical picker
     // renders them in its extraHtml slot, revealed once the location
     // verifies (revealExtra).
     var fieldsHtml =
@@ -1202,12 +1202,19 @@
         '<select class="panel-field-select" id="fav-add-cat">' + catOptions + '</select>' +
       '</div>' +
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-add-notes">Notes</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="Access notes, best season, water sources…"></textarea>' +
+        '<label class="panel-field-label" for="fav-add-image">Photo URL</label>' +
+        '<div class="fav-image-row">' +
+          '<input class="panel-field-input" id="fav-add-image" type="text" placeholder="https://images.unsplash.com/photo-…" autocomplete="off">' +
+          '<div class="fav-image-thumb" id="fav-add-image-thumb" aria-hidden="true"></div>' +
+        '</div>' +
       '</div>' +
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="fav-add-desc">Description</label>' +
         '<textarea class="panel-field-input panel-field-textarea" id="fav-add-desc" rows="3" placeholder="Short description of the spot…"></textarea>' +
+      '</div>' +
+      '<div class="panel-field">' +
+        '<label class="panel-field-label" for="fav-add-notes">Notes</label>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="Access notes, best season, water sources…"></textarea>' +
       '</div>';
 
     if (typeof window === 'undefined' || typeof window.globalGetSetLocationPickerHtml !== 'function') {
@@ -1235,7 +1242,45 @@
     // by the component (revealExtra). Save builds the favourite object
     // directly (duplicate check mirrors the edit-form save path).
     if (typeof window === 'undefined' || typeof window.globalInitSetLocationPicker !== 'function') return;
+
+    var imgInput = container.querySelector('#fav-add-image');
+    var imgThumb = container.querySelector('#fav-add-image-thumb');
+    if (imgInput && imgThumb) {
+      imgInput.addEventListener('input', function () {
+        var v = imgInput.value.trim();
+        if (v && v.indexOf('http') === 0) {
+          imgThumb.style.backgroundImage = 'url(\'' + _escUrl(v) + '\')';
+          imgThumb.classList.add('has-img');
+        } else {
+          imgThumb.style.backgroundImage = '';
+          imgThumb.classList.remove('has-img');
+        }
+      });
+    }
+
+    var _wikiUrl = '';
     window.globalInitSetLocationPicker('fav-add', {
+      onResolve: function (value) {
+        if (!value) return;
+        var descEl = container.querySelector('#fav-add-desc');
+        var imageEl = container.querySelector('#fav-add-image');
+        _enrichWithWikiClient(value.name, value.lat, value.lon).then(function (wikiRes) {
+          if (!wikiRes) return;
+          if (descEl && !descEl.value && wikiRes.summary) {
+            descEl.value = wikiRes.summary.trim();
+          }
+          if (imageEl && !imageEl.value && wikiRes.thumbnail) {
+            imageEl.value = wikiRes.thumbnail;
+            if (imgThumb) {
+              imgThumb.style.backgroundImage = 'url(\'' + _escUrl(wikiRes.thumbnail) + '\')';
+              imgThumb.classList.add('has-img');
+            }
+          }
+          if (wikiRes.url) {
+            _wikiUrl = wikiRes.url;
+          }
+        });
+      },
       onApply: function (value) {
         if (!value || value.lat == null || value.lon == null) {
           if (typeof globalShowToast === 'function') globalShowToast('Verify the location first.', 'warning');
@@ -1249,8 +1294,8 @@
           category: (container.querySelector('#fav-add-cat') || {}).value || 'Other',
           notes: (container.querySelector('#fav-add-notes') || {}).value || '',
           description: (container.querySelector('#fav-add-desc') || {}).value || '',
-          image: '',
-          wikipedia: ''
+          image: (container.querySelector('#fav-add-image') || {}).value || '',
+          wikipedia: _wikiUrl || ''
         };
         function _finish() {
           _savePlace(updated, function (success) {
@@ -1326,6 +1371,58 @@
       }
       _wireFavEditForm(container, isNew, placeObj);
     }, 80);
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Wikipedia live enrichment helper (name search / geosearch)
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _enrichWithWikiClient(name, lat, lon) {
+    var wiki = (typeof WikiService !== 'undefined' && WikiService) || (typeof window !== 'undefined' && window.WikiService) || null;
+    var cleanName = String(name || '').replace(/, [A-Za-z]{2}$/, '').trim();
+    if (!cleanName && (lat == null || lon == null)) return Promise.resolve(null);
+
+    function tryByName() {
+      if (!cleanName || !wiki || typeof wiki.getSummary !== 'function') return Promise.resolve(null);
+      return wiki.getSummary(cleanName).then(function (summary) {
+        if (summary && (summary.thumbnail || summary.summary)) return summary;
+        if (typeof wiki.search === 'function') {
+          return Promise.resolve(wiki.search(cleanName)).then(function (url) {
+            if (!url) return null;
+            var m = url.match(/\/wiki\/(.+?)(?:[?#]|$)/);
+            if (!m) return null;
+            var title = decodeURIComponent(m[1]);
+            return wiki.getSummary(title);
+          });
+        }
+        return null;
+      }).catch(function () { return null; });
+    }
+
+    function tryByCoords() {
+      if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return Promise.resolve(null);
+      var url = 'https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord='
+        + lat + '|' + lon + '&ggsradius=10000&ggslimit=1&prop=pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json&origin=*';
+      return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
+        if (!data || !data.query || !data.query.pages) return null;
+        var p = Object.values(data.query.pages)[0];
+        if (!p) return null;
+        return {
+          title: p.title || '',
+          summary: p.extract || '',
+          thumbnail: (p.thumbnail && p.thumbnail.source) || '',
+          url: p.fullurl || ''
+        };
+      }).catch(function () { return null; });
+    }
+
+    return tryByName().then(function (res) {
+      if (res && (res.thumbnail || res.summary)) return res;
+      return tryByCoords();
+    });
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1438,20 +1535,42 @@
           if (resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
             _latestDescription = resolvedDescription.trim();
           }
+
+          // Asynchronously enrich with Wikipedia photo + extract if not already provided
+          if (!resolvedImage || !resolvedDescription) {
+            _enrichWithWikiClient(resolvedName, resolvedLat, resolvedLon).then(function (wikiRes) {
+              if (!wikiRes) return;
+              if (imageEl && !imageEl.value && wikiRes.thumbnail) {
+                imageEl.value = wikiRes.thumbnail;
+                if (locPreview) {
+                  locPreview.style.background = '';
+                  locPreview.style.backgroundImage = 'url(\'' + _escUrl(wikiRes.thumbnail) + '\')';
+                  locPreview.style.backgroundSize = 'cover';
+                  locPreview.style.backgroundPosition = 'center';
+                  locPreview.classList.add('fav-v2-loc-preview-has-img');
+                }
+                var thumb = container.querySelector('#fav-image-thumb');
+                if (thumb) {
+                  thumb.style.backgroundImage = 'url(\'' + _escUrl(wikiRes.thumbnail) + '\')';
+                  thumb.classList.add('has-img');
+                }
+              }
+              var curDesc = container.querySelector('#fav-field-description');
+              if (curDesc && !curDesc.value && wikiRes.summary) {
+                curDesc.value = wikiRes.summary.trim();
+                _latestDescription = wikiRes.summary.trim();
+              }
+              if (wikipediaEl && !wikipediaEl.value && wikiRes.url) {
+                wikipediaEl.value = wikiRes.url;
+              }
+            });
+          }
+
           _validated = true;
           if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
           if (locBadge) locBadge.textContent = 'Validated';
           if (step2) step2.classList.add('revealed');
           if (typeof globalShowToast === 'function') globalShowToast('\u2713 Location validated.', 'success');
-          // Disable the validate button + relabel so a re-click can't
-          // fire a redundant RPC and the user visually sees the success
-          // state. The early-bail at the top of the click handler stays
-          // as defense-in-depth for any programmatic re-entry (e.g.
-          // synthetic .click() from a test stub). Both signals matter:
-          // disabled chrome is the visible signal; the bail is the
-          // behavioural signal that survives Chrome's "enabled-but-
-          // visually-disabled" quirks (Safari allows programmatic clicks
-          // on disabled buttons via dispatchEvent).
           if (validateBtn) {
             validateBtn.disabled = true;
             validateBtn.innerHTML = '\u2713 Validated';

@@ -5988,7 +5988,9 @@ function atWireHeroWeather(canvas) {
     if (!wx || !wx.addEventListener || wx.__atWxWired) return;
     wx.__atWxWired = true;
     var openBriefing = function () {
-      if (typeof window.globalShowPanel === 'function') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        try { window.globalOpenWidgetFullPanel('Forecast'); } catch (_) { /* defensive */ }
+      } else if (typeof window.globalShowPanel === 'function') {
         try { window.globalShowPanel('briefing'); } catch (_) { /* defensive */ }
       }
     };
