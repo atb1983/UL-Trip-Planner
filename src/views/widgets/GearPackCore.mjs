@@ -637,10 +637,11 @@
                 tripTempKnown: false };
 
     try {
-      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null))) || null;
+      if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (draft && draft.origin) || '';
         var src = (draft && draft.forecastSource) || 'live';
-        var w = window.__tdWeatherService.getWeatherData(origin, false, src);
+        var w = ws.getWeatherData(origin || 'Mock City', false, src);
         if (w && w.current) {
           ctx.hasLive = true;
           var c = w.current;

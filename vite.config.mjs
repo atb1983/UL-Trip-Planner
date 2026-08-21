@@ -305,7 +305,7 @@ const staticFilesPlugin = {
         fs.copyFileSync(path.join(widgetsSrc, wf), path.join(publicWidgetsDir, wf));
       }
     }
-    // Services: src/services/*.mjs → public/js/services/.
+    // Services: src/services/**/*.mjs → public/js/services/.
     // Services are real ESM modules imported by consumers via
     // `/js/services/<Name>.mjs` (root-absolute, same runtime contract as
     // `/js/widgets/*`). Consumers in the shell module blocks and the widgets
@@ -318,9 +318,38 @@ const staticFilesPlugin = {
     if (fs.existsSync(servicesSrc)) {
       const publicServicesDir = path.join(PUBLIC_DIR, 'js', 'services');
       fs.mkdirSync(publicServicesDir, { recursive: true });
-      for (const sf of fs.readdirSync(servicesSrc)) {
-        if (!sf.endsWith('.mjs') || sf.endsWith('.tests.js')) continue;
-        fs.copyFileSync(path.join(servicesSrc, sf), path.join(publicServicesDir, sf));
+      const copyServicesRecursive = (srcDir, destDir) => {
+        for (const sf of fs.readdirSync(srcDir)) {
+          const srcPath = path.join(srcDir, sf);
+          const destPath = path.join(destDir, sf);
+          if (fs.statSync(srcPath).isDirectory()) {
+            fs.mkdirSync(destPath, { recursive: true });
+            copyServicesRecursive(srcPath, destPath);
+          } else if (sf.endsWith('.mjs') && !sf.endsWith('.tests.js')) {
+            fs.copyFileSync(srcPath, destPath);
+          }
+        }
+      };
+      copyServicesRecursive(servicesSrc, publicServicesDir);
+    }
+    // Utils: src/utils/*.mjs → public/js/utils/
+    const utilsSrc = path.join(projectRoot, 'src', 'utils');
+    if (fs.existsSync(utilsSrc)) {
+      const publicUtilsDir = path.join(PUBLIC_DIR, 'js', 'utils');
+      fs.mkdirSync(publicUtilsDir, { recursive: true });
+      for (const uf of fs.readdirSync(utilsSrc)) {
+        if (!uf.endsWith('.mjs') || uf.endsWith('.tests.js')) continue;
+        fs.copyFileSync(path.join(utilsSrc, uf), path.join(publicUtilsDir, uf));
+      }
+    }
+    // Root Utils: Utils/*.mjs → public/Utils/
+    const rootUtilsSrc = path.join(projectRoot, 'Utils');
+    if (fs.existsSync(rootUtilsSrc)) {
+      const publicRootUtilsDir = path.join(PUBLIC_DIR, 'Utils');
+      fs.mkdirSync(publicRootUtilsDir, { recursive: true });
+      for (const uf of fs.readdirSync(rootUtilsSrc)) {
+        if (!uf.endsWith('.mjs') || uf.endsWith('.tests.js')) continue;
+        fs.copyFileSync(path.join(rootUtilsSrc, uf), path.join(publicRootUtilsDir, uf));
       }
     }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,

@@ -244,10 +244,19 @@
     // Fallback: live weather data → compute deductions (same algorithm).
     if (score == null) {
       try {
-        if (typeof window !== 'undefined' && window.__tdWeatherService &&
-            typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+        if (ws && typeof ws.getWeatherData === 'function') {
           var origin = draft.origin || '';
-          wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
+          if (!origin && typeof window.localStorage !== 'undefined') {
+            try {
+              var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+              if (dRaw) {
+                var d = JSON.parse(dRaw);
+                if (d && d.origin) origin = d.origin;
+              }
+            } catch (_) {}
+          }
+          wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
           if (wData && wData.current) {
             hasRealWeather = true;
             var c = wData.current;

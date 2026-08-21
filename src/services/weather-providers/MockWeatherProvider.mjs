@@ -265,3 +265,7 @@ export class MockWeatherProvider extends BaseWeatherProvider {
 
   reverseGeocode(lat, lon) { return "Mock City, MC"; }
 }
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.MockWeatherProvider = MockWeatherProvider;
+}

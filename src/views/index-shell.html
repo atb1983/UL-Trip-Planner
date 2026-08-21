@@ -1427,6 +1427,7 @@
   /* P2.1 closeout: WidgetRegistry must load BEFORE DashboardView.mjs
         so the profile registration at module init finds window.WidgetRegistry.
         BaseWidget + WidgetActionMenu follow before individual widgets. */
+    import '/js/services/WeatherService.mjs';
     import '/js/widgets/WidgetRegistry.mjs';
     import '/js/widgets/WidgetCatalogue.mjs';
     /* P2.1: BaseWidget helper — loaded BEFORE any widget that uses it

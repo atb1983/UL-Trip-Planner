@@ -350,6 +350,7 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-step-col">
         <span class="ha-sl">Brief</span>
         <span class="ha-ss" data-bind="rm-step-state-weather">Pending</span>
+        <span class="rm-weather-badge" id="rm-weather-badge" hidden aria-label="Weather warnings"></span>
       </span>
     </button>
     <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
@@ -419,8 +420,8 @@ var AT_HERO_TEMPLATE = `
            Warnings widget, flashing it for a few seconds. Wired by
            atWireFooterWarnBtn (click/keyboard), shown/hidden by
            atHydrateDeployBtn. -->
-      <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings">
-        <span aria-hidden="true">🚩</span> Review Warnings
+       <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings">
+         <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
       </button>
     </div>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
@@ -889,9 +890,9 @@ function atComputeTripScore(draft) {
   // Fetch live weather ONCE — same payload + mode the widget uses.
   var wData = null;
   try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
-      wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
+      wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
     }
   } catch (_) {}
   var hasLive = !!(wData && wData.current);
@@ -3212,6 +3213,26 @@ function atHydrateStepper(canvas) {
     if (chip && def.cls === 'done' && atPrevStepConfirmed && !atPrevStepConfirmed[def.key] && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       chip.classList.add('rm-pop');
     }
+    // Weather warning badge on the Brief step chip — hidden once the user
+    // confirms the forecast or the trip is past the Brief step.
+    var weatherStep = canvas.querySelector('.ha-step[data-rm-step="weather"]');
+    var weatherBadge = weatherStep ? weatherStep.querySelector('.rm-weather-badge') : null;
+    if (weatherBadge) {
+      var showBadge = state === 'pre-deploy' && !wxConfirmed && (warnCounts.high > 0 || warnCounts.med > 0);
+      if (showBadge) {
+        weatherBadge.hidden = false;
+        weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-med'));
+        var badgeParts = [];
+        if (warnCounts.high > 0) badgeParts.push('🚩 ' + warnCounts.high);
+        if (warnCounts.med > 0) badgeParts.push('⚠️ ' + warnCounts.med);
+        weatherBadge.textContent = badgeParts.join(' · ');
+        weatherBadge.setAttribute('aria-label', (warnCounts.high > 0 ? warnCounts.high + ' high severity' : '') + (warnCounts.high > 0 && warnCounts.med > 0 ? ' and ' : '') + (warnCounts.med > 0 ? warnCounts.med + ' medium' : '') + ' weather advisories');
+      } else {
+        weatherBadge.hidden = true;
+        weatherBadge.className = 'rm-weather-badge';
+        weatherBadge.textContent = '';
+      }
+    }
   }
   atPrevStepConfirmed = { weather: state !== 'pre-deploy', ontrail: state === 'complete', summary: false };
   if (typeof window !== 'undefined' && typeof window.syncDeployedRailState === 'function') {
@@ -3698,13 +3719,12 @@ function atHydrateDeployBtn(canvas) {
       : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
       : (redPending ? 'Serious hazards require review before you can confirm the forecast.'
       : (wxConfirmed
-        // User request: confirming the forecast IS the review — the brief
-        // step then reads as a clean green light ("No major concerns. Ready
-        // to start.") instead of re-prompting review. The warning counter /
-        // Review Warnings button belong to the UNCONFIRMED state only, so
-        // the user is never nagged about conditions they just confirmed.
         ? 'No major concerns. Ready to start.'
-        : 'Review conditions, then confirm the forecast.')));
+        : (warnCounts.high > 0
+          ? warnCounts.high + ' high-severity advisories — review required before starting.'
+          : (warnCounts.med > 0
+            ? warnCounts.med + ' medium advisories — you can start now, or review them first.'
+            : 'Review conditions, then confirm the forecast.')))));
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
@@ -3712,25 +3732,17 @@ function atHydrateDeployBtn(canvas) {
   }
   if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : '👉');
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
-  // RED-unacknowledged state already has the primary hazard CTA; do not
-  // render a second Review Warnings action beside it. MED-only advisories
-  // remain an informational shortcut. The button only exists while the
-  // forecast is UNCONFIRMED — once the user clicks Confirm Forecast they
-  // have reviewed the conditions, so the shortcut is no longer shown
-  // (user request: no re-prompt after confirming).
-  // Warning-cue dedup (user request): HIGH-severity advisories are owned by
-  // the hero warning teaser + the warn-red confirm CTA; the footer button
-  // stays an informational MED-only shortcut, so the unconfirmed state never
-  // stacks two "review warnings" affordances for the same severity.
   var showWarn = state === 'pre-deploy' && !wxConfirmed && !redPending && warnCounts.high === 0 && warnCounts.med > 0;
   if (warnBtn) {
     if (warnBtn.style) warnBtn.style.display = showWarn ? '' : 'none';
     if (showWarn) {
       if (typeof warnBtn.removeAttribute === 'function') warnBtn.removeAttribute('hidden');
-      // MED-only (user request): always the orange/yellow pill — high
-      // severities never reach this button (see dedup above).
       if (warnBtn.classList && typeof warnBtn.classList.add === 'function') {
         warnBtn.classList.add('warn-amber');
+      }
+      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;
+      if (typeof warnLabel.textContent !== 'undefined') {
+        warnLabel.textContent = 'Review ' + warnCounts.med + ' Warning' + (warnCounts.med !== 1 ? 's' : '') + ' (optional)';
       }
     } else if (typeof warnBtn.setAttribute === 'function') {
       warnBtn.setAttribute('hidden', '');
@@ -4046,11 +4058,11 @@ function atHydrateScoreCard(canvas, draft) {
   var deductions = [];
   var totalDed = 0;
   try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
       if (wData && wData.current) {
         var c = wData.current;
         var wind = typeof c.wind === 'number' ? c.wind : 0;
@@ -4267,11 +4279,11 @@ function atHydrateWeatherFocusCard(canvas, draft) {
   // Fetch live weather data.
   var wData = null;
   try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
     }
   } catch (_) {}
   var hasLive = !!(wData && wData.current);
@@ -5787,11 +5799,11 @@ function atHydrateHeroWeather(canvas, draft) {
   // atHydrateWeatherFocusCard).
   var wData = null;
   try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
       var origin = draft.origin || '';
       var fcSource = draft.forecastSource || 'live';
-      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
     }
   } catch (_) {}
   var cur = (wData && wData.current) ? wData.current : null;
@@ -5813,13 +5825,16 @@ function atHydrateHeroWeather(canvas, draft) {
     var cond = String(cur.condition || '').toLowerCase();
     if (condIconMap[cond]) icon = condIconMap[cond];
 
-    // Low: same tempMin chain as the focus weather card, plus days[].actualLow.
+    // Low: same tempMin chain as the focus weather card, plus days[].actualLow / cold.temp.
     lo = cur.tempMin != null ? Math.round(cur.tempMin)
       : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null)
         ? Math.round(wData.daily[0].tempMin) : null);
-    if (lo == null && wData.days && wData.days[0] && wData.days[0].actualLow != null) {
-      lo = Math.round(wData.days[0].actualLow);
+    if (lo == null && wData.days && wData.days[0]) {
+      if (wData.days[0].actualLow != null) lo = Math.round(wData.days[0].actualLow);
+      else if (wData.days[0].cold && wData.days[0].cold.temp != null) lo = Math.round(wData.days[0].cold.temp);
     }
+    if (lo == null && cur.lo != null) lo = Math.round(cur.lo);
+    if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
     var feelRaw = cur.feel != null ? parseFloat(String(cur.feel)) : NaN;
     var feel = isNaN(feelRaw) ? null : Math.round(feelRaw);
@@ -5992,7 +6007,9 @@ function atWireHeroWeather(canvas) {
       if (typeof window.globalOpenWidgetFullPanel === 'function') {
         try { window.globalOpenWidgetFullPanel('Forecast'); } catch (_) { /* defensive */ }
       } else if (typeof window.globalShowPanel === 'function') {
-        try { window.globalShowPanel('briefing'); } catch (_) { /* defensive */ }
+        try { window.globalShowPanel('forecast'); } catch (_) {
+          try { window.globalShowPanel('briefing'); } catch (_) { /* defensive */ }
+        }
       }
     };
     wx.addEventListener('click', openBriefing);

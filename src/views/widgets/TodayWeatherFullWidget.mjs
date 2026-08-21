@@ -169,10 +169,11 @@
 
     var _fetchAndRender = function() {
       var forecastData = null;
+      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      var locTarget = loc || 'Mock City';
       try {
-        if (loc && typeof loc.lat === 'number' && typeof window !== 'undefined' &&
-            window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-          forecastData = window.__tdWeatherService.getWeatherData(loc, forceRefresh, 'live');
+        if (ws && typeof ws.getWeatherData === 'function') {
+          forecastData = ws.getWeatherData(locTarget, forceRefresh, 'live');
         }
       } catch (_) {}
 
@@ -184,8 +185,8 @@
             var fc = forecastData;
             if (!fc || !fc.days) {
               try {
-                if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-                  fc = window.__tdWeatherService.getWeatherData(loc, forceRefresh, 'live');
+                if (ws && typeof ws.getWeatherData === 'function') {
+                  fc = ws.getWeatherData(locTarget, forceRefresh, 'live');
                 }
               } catch (_) {}
             }

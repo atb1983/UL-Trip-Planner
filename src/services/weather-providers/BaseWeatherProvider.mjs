@@ -52,3 +52,7 @@ export class BaseWeatherProvider {
     return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   }
 }
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.BaseWeatherProvider = BaseWeatherProvider;
+}

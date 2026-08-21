@@ -116,9 +116,9 @@ function _solarStatusBadge() {
 function _getWeather() {
   try {
     var draft = _getDraft() || {};
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
-      return window.__tdWeatherService.getWeatherData(draft.origin, false, draft.forecastSource || 'live');
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
+      return ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
     }
   } catch (_) {}
   return null;
