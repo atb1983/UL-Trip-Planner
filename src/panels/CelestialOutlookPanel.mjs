@@ -727,7 +727,7 @@ function _celestialPanelBuildBodyHtml(props) {
     mode: nextEvMode,
     stats: [
       { value: events.length, label: S.t('panel.celestial.events', 'Events'), icon: '🌌', accent: true, filter: 'all' },
-      { value: daysToNext, label: S.t('panel.celestial.daysToNext', 'Days to next'), icon: '⏳', filter: 'next' },
+      { value: nextEvCount || '—', label: S.t('panel.celestial.nextMainEvent', 'Next main event'), icon: '⭐', filter: 'next' },
       { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true, filter: 'meteor' }
     ],
     nextEvent: nextEv ? {
