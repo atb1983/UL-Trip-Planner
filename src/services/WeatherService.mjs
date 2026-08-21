@@ -166,27 +166,37 @@ export const WeatherInteractor = {
       if (!forceRefresh && type !== 'mock' && (data = _weatherDataCache.get(cacheKey))) {
         data = JSON.parse(data);
       } else {
-        const rawData = provider.fetch(locKey, mockScenario);
-        // Phase 13.1 — guard against the OpenWeatherMapProvider's
-        // `if (this.disabled) return null;` short-circuit (added in
-        // Phase 13 to suppress the old `🚨 SERVER ERROR /
-        // Communication Failure / OPENWEATHER_KEY is missing from
-        // Script Properties` overlay for non-dev users without a key).
-        // MissionPlanner.plan() relies on a null return to detect the
-        // missing-key state and fall back to manual-mode synthesis. If
-        // we hand null to _normalize, it crashes inside `const {
-        // current, forecast } = data;`, which ends up propagating
-        // through getGearData's planner orchestration and surfaces
-        // client-side as `Cannot destructure property 'current' of
-        // 'data' as it is null` — the regression the user just hit.
+        let actualProvider = provider;
+        let effectiveScenario = mockScenario;
+        let rawData = provider.fetch(locKey, mockScenario);
+        if (!rawData && provider.disabled) {
+          // Demo fallback when API key is missing: select among 6 scenarios (clear, rainy, cold, windy, hot, storm)
+          actualProvider = this.getProvider('mock');
+          const validScenarios = ['clear', 'rainy', 'cold', 'windy', 'hot', 'storm'];
+          let persistedSc = (typeof window !== 'undefined' && window.localStorage && (window.localStorage.getItem('td_demo_weather_scenario') || window.localStorage.getItem('mock_scenario')));
+          if (persistedSc && validScenarios.includes(persistedSc)) {
+            effectiveScenario = persistedSc;
+          } else if (mockScenario && validScenarios.includes(mockScenario)) {
+            effectiveScenario = mockScenario;
+          } else {
+            // Stable deterministic hash from location key
+            let hash = 0;
+            const str = locKey || 'default';
+            for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
+            effectiveScenario = validScenarios[Math.abs(hash) % validScenarios.length];
+          }
+          rawData = actualProvider.fetch(locKey, effectiveScenario);
+        }
         if (!rawData) return null;
-        data = this._normalize(rawData, provider);
+        data = this._normalize(rawData, actualProvider);
         data.rawOpenWeatherMapData = rawData; // Store raw data for debugging
-        if (weatherMode === 'mock') {
-          data.recentRain = (mockScenario === 'bad' || mockScenario === 'extreme');
+        data.isDemo = !provider || provider.disabled || weatherMode === 'mock';
+        data.demoScenario = effectiveScenario;
+        if (weatherMode === 'mock' || (provider && provider.disabled)) {
+          data.recentRain = (effectiveScenario === 'bad' || effectiveScenario === 'extreme' || effectiveScenario === 'rainy' || effectiveScenario === 'storm');
           data.autoDetectedRain = data.recentRain;
         }
-        if (type !== 'mock') { // Uses APP_CONSTANTS
+        if (type !== 'mock' && !data.isDemo) { // Uses APP_CONSTANTS
           _weatherDataCache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
         }
       }

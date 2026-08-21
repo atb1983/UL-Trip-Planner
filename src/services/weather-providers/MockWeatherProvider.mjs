@@ -34,7 +34,16 @@ export class MockWeatherProvider extends BaseWeatherProvider {
   }
 
   fetch(loc, scenario = "clear") {
-    const isNightScenario = scenario === 'night';
+    // Normalize scenario aliases
+    let sc = String(scenario || 'clear').toLowerCase().trim();
+    if (sc === 'sunny') sc = 'clear';
+    else if (sc === 'rain' || sc === 'rainy' || sc === 'wet') sc = 'bad';
+    else if (sc === 'freeze' || sc === 'freezing' || sc === 'snow') sc = 'cold';
+    else if (sc === 'wind' || sc === 'gale') sc = 'windy';
+    else if (sc === 'hot' || sc === 'very hot' || sc === 'heatwave') sc = 'heat';
+    else if (sc === 'storm' || sc === 'thunderstorm') sc = 'extreme';
+
+    const isNightScenario = sc === 'night';
     const now = Math.floor(Date.now() / 1000);
     const today = new Date(now * 1000);
     today.setHours(0, 0, 0, 0);
@@ -42,7 +51,6 @@ export class MockWeatherProvider extends BaseWeatherProvider {
 
     const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    // For Night scenario, we offset the start time to 10 PM
     // For Night scenario, we offset the start time to midnight (00:00 of the next day)
     const mockNow = isNightScenario ? (todayStart + (24 * 3600)) : now;
 
@@ -67,9 +75,10 @@ export class MockWeatherProvider extends BaseWeatherProvider {
       let windSpeed = 5 + (i % 5);
       let humidity = Math.round(60 + 10 * Math.sin(hour * Math.PI / 12));
       let clouds = 0;
+      let uvi = Math.max(0, Math.round(6 * Math.sin((hour - 6) * Math.PI / 12)));
 
-      // "CLEAR" scenario: Baseline is clear, but let's add some passing clouds for variety
-      if (scenario === 'clear') {
+      // 1. "CLEAR" scenario: Baseline is clear with occasional light clouds
+      if (sc === 'clear') {
         const cyclePos = i % 12;
         if (cyclePos >= 4 && cyclePos <= 6) {
           cond = "Clouds";
@@ -81,62 +90,89 @@ export class MockWeatherProvider extends BaseWeatherProvider {
         }
       }
 
-      // "BAD" scenario: Intermittent "Yellow" warnings (Mix of rain cells and clearer windows)
-      if (scenario === 'bad') {
-        // Alternate between 4-hour blocks of bad weather and 4-hour blocks of clearing
+      // 2. "RAINY" / "BAD" scenario: Intermittent rain cells (4h blocks) + clouds
+      if (sc === 'bad') {
         const isBadCell = (Math.floor(i / 4) % 2 === 0);
         if (isBadCell) {
-          temp = 7 + 2 * Math.sin((hour - 6) * Math.PI / 12);
-          pop = 0.6;
+          temp = 8 + 2 * Math.sin((hour - 6) * Math.PI / 12);
+          pop = 0.75;
           cond = "Rain";
           clouds = 95;
-          windSpeed = 24 + (i % 5);
+          windSpeed = 22 + (i % 6);
           humidity = 95;
+          uvi = 1;
         } else {
           temp = 13 + 3 * Math.sin((hour - 6) * Math.PI / 12);
-          pop = 0.15;
+          pop = 0.20;
           cond = "Clouds";
-          clouds = 45; // Partly Cloudy clearing
-          windSpeed = 12;
-          humidity = 75;
+          clouds = 60;
+          windSpeed = 14;
+          humidity = 80;
+          uvi = 2;
         }
       }
 
-      // "EXTREME" scenario: Intermittent survival conditions (Storm cells + brief windows)
-      if (scenario === 'extreme') {
+      // 3. "COLD" scenario: Freezing temperatures, snow showers, wind chill
+      if (sc === 'cold') {
+        temp = -4 + 3 * Math.sin((hour - 6) * Math.PI / 12); // -7°C to -1°C
+        pop = (i % 6 < 3) ? 0.45 : 0.10;
+        cond = (pop > 0.3) ? "Snow" : "Clouds";
+        clouds = 75;
+        windSpeed = 22 + (i % 8);
+        humidity = 85;
+        uvi = 1;
+      }
+
+      // 4. "WINDY" scenario: Strong sustained winds and gale gusts
+      if (sc === 'windy') {
+        temp = 15 + 3 * Math.sin((hour - 6) * Math.PI / 12);
+        pop = 0.15;
+        cond = "Wind";
+        clouds = 55;
+        windSpeed = 48 + (i % 15); // 48-63 km/h
+        humidity = 60;
+        uvi = 3;
+      }
+
+      // 5. "HEAT" / "VERY HOT" scenario: Extreme heatwave
+      if (sc === 'heat') {
+        temp = 33 + 6 * Math.sin((hour - 6) * Math.PI / 12); // 33°C to 39°C
+        pop = 0.0;
+        cond = "Clear";
+        windSpeed = 8 + (i % 4);
+        humidity = 35;
+        uvi = Math.max(0, Math.round(11 * Math.sin((hour - 6) * Math.PI / 12)));
+      }
+
+      // 6. "EXTREME" / "STORM" scenario: Severe thunderstorm & survival storm cells
+      if (sc === 'extreme') {
         const isExtremeCell = (Math.floor(i / 3) % 2 === 0);
         if (isExtremeCell) {
-          temp = -8 + 3 * Math.sin((hour - 6) * Math.PI / 12); // -11°C to -5°C
+          temp = 4 + 2 * Math.sin((hour - 6) * Math.PI / 12);
           pop = 1.0;
           cond = "Thunderstorm";
           clouds = 100;
-          windSpeed = 65 + (i % 20); // Storm force: 65-85 km/h
+          windSpeed = 68 + (i % 20); // 68-88 km/h storm force
           humidity = 100;
+          uvi = 0;
         } else {
-          temp = 2 + 2 * Math.sin((hour - 6) * Math.PI / 12); // 0°C to 4°C
+          temp = 8 + 3 * Math.sin((hour - 6) * Math.PI / 12);
           pop = 0.4;
-          cond = "Snow";
-          clouds = 40; // Partly Cloudy clearing
-          windSpeed = 25;
-          humidity = 85;
+          cond = "Rain";
+          clouds = 80;
+          windSpeed = 32;
+          humidity = 90;
+          uvi = 1;
         }
       }
 
       // "NIGHT" scenario: Cold and clear, starts at night
-      if (scenario === 'night') {
+      if (sc === 'night') {
         temp = 6 + 2 * Math.sin((hour - 6) * Math.PI / 12);
         pop = 0.0;
         cond = "Clear";
         windSpeed = 10;
-      }
-
-      // "HEAT" is the extreme heatwave scenario for testing
-      if (scenario === 'heat') {
-        temp = 32 + 6 * Math.sin((hour - 6) * Math.PI / 12); // Varied peak around 38C
-        pop = 0.0;
-        cond = "Clear";
-        windSpeed = 8 + (i % 3);
-        humidity = 72;
+        uvi = 0;
       }
 
       list.push({
@@ -149,32 +185,38 @@ export class MockWeatherProvider extends BaseWeatherProvider {
         weather: [{ main: cond }],
         clouds: { all: clouds },
         pop: pop,
+        uvi: uvi,
         wind: { speed: windSpeed, deg: Math.floor(Math.random() * 360) }
       });
     }
 
-    const isHeat = scenario === 'heat';
-    const isBad = scenario === 'bad';
-    const isExtreme = scenario === 'extreme';
-    const isNight = scenario === 'night';
+    const isHeat = sc === 'heat';
+    const isBad = sc === 'bad';
+    const isCold = sc === 'cold';
+    const isWindy = sc === 'windy';
+    const isExtreme = sc === 'extreme';
+    const isNight = sc === 'night';
+    const currentTemp = isHeat ? 36 : (isExtreme ? -8 : (isBad ? 9 : (isCold ? -3 : (isWindy ? 16 : (isNight ? 5 : 20)))));
+    const currentWind = isWindy ? 52 : (isExtreme ? 72 : (isCold ? 24 : (isBad ? 22 : 5)));
+    const currentCond = isNight ? "Clear" : (isBad ? "Rain" : (isCold ? "Snow" : (isExtreme ? "Thunderstorm" : "Clear")));
 
     return {
       current: {
         main: {
-          temp: isHeat ? 36 : (isExtreme ? -8 : (isBad ? 9 : (isNight ? 5 : 20))),
-          feels_like: isHeat ? 35 : (isExtreme ? -23 : (isBad ? 6 : (isNight ? 3 : 19))),
-          humidity: isHeat ? 75 : (isBad ? 90 : (isExtreme ? 100 : 60))
+          temp: currentTemp,
+          feels_like: Math.round(currentTemp - (currentWind * 0.2)),
+          humidity: isHeat ? 35 : (isBad ? 92 : (isExtreme ? 100 : (isCold ? 85 : 55)))
         },
         coord: { lat: 40.41, lon: -3.70 },
         id: 9999,
         name: "Mock City",
-        sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
+        sys: { sunrise: mockSunrise, sunset: mockSunset },
         moonrise: mockMoonrise, moonset: mockMoonset,
-        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clear")) }],
-        clouds: { all: (isBad || isExtreme) ? 100 : 0 },
+        weather: [{ main: currentCond }],
+        clouds: { all: (isBad || isExtreme) ? 100 : (isCold ? 80 : 15) },
         dt: mockNow,
-        uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2),
-        wind: { speed: 5, deg: Math.floor(Math.random() * 360) }
+        uvi: (isNight || isBad || isExtreme || isCold) ? 0 : (isHeat ? 10 : 4),
+        wind: { speed: currentWind, deg: Math.floor(Math.random() * 360) }
       },
       forecast: {
         list: list,

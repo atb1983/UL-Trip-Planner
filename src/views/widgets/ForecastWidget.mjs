@@ -504,6 +504,18 @@
   ];
 
   function _buildDemoWeather() {
+    try {
+      if (typeof window !== 'undefined' && window.__tdWeatherService &&
+          typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
+          ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
+        var w = window.__tdWeatherService.getWeatherData(origin || 'Mock City', false, 'live');
+        if (w && Array.isArray(w.days) && w.days.length > 0) {
+          return { current: w.current, days: w.days, demo: true };
+        }
+      }
+    } catch (_) {}
+
     var demoWeekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var today = new Date();
     var days = DEMO_DAYS.map(function (spec, dayIndex) {
