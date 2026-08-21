@@ -180,6 +180,21 @@ function buildActiveTripHero(draft, locale) {
   } else {
     out.sub = locale === 'es' ? '🔁 Continúa donde lo dejaste' : '🔁 Pick up right where you left off';
   }
+
+  if (draft.origin || draft.destination) {
+    var routeName = '';
+    if (draft.origin && draft.destination) {
+      routeName = (_friendlyTripName(draft.origin) || '') + ' → ' + (_friendlyTripName(draft.destination) || '');
+    } else if (draft.origin) {
+      routeName = _friendlyTripName(draft.origin);
+    } else if (draft.destination) {
+      routeName = _friendlyTripName(draft.destination);
+    }
+    if (routeName) {
+      out.sub = out.sub ? out.sub + ' · ' + routeName : routeName;
+    }
+  }
+
   return out;
 }
 
