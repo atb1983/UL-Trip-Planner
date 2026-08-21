@@ -271,11 +271,11 @@
         if (hint) hint.textContent = resolveText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
       }
     }
-    // Empty-state guidance layer — visible only until an origin is set, so
-    // the placeholder explains what the map will show (route, pins) instead
-    // of looking broken.
+    // Empty-state guidance layer — visible only until an origin is set or a
+    // route is applied, so the placeholder explains what the map will show
+    // (route, pins) instead of looking broken.
     var empty = mapCard.querySelector('#td-canvas-map-empty');
-    if (empty) empty.hidden = !!state.origin;
+    if (empty) empty.hidden = !!(!!state.origin || (route && routePts.length >= 2));
   }
 
   /** Fill the card's saved-route details strip (identity + stats). */
