@@ -961,7 +961,7 @@
         _insp.goBack = function (extraProps) {
           _confirmLeaveEdit(function () {
             if (typeof _inspGoBack === 'function') _insp.goBack = _inspGoBack;
-            _inspGoBack(extraProps);
+            _insp.goBack(extraProps);
           });
         };
       }
@@ -970,7 +970,7 @@
         _insp.close = function () {
           _confirmLeaveEdit(function () {
             if (typeof _inspClose === 'function') _insp.close = _inspClose;
-            _inspClose();
+            _insp.close();
           });
         };
       }
