@@ -4162,16 +4162,20 @@ function atHydrateTimerCard(canvas, draft) {
     // to the "Live on Trail" badge; label it live (countup starts when a
     // deploy timestamp lands).
     subText = 'Live on Trail';
-  } else if (state === 'complete' && _completedRaw) {
-    try {
-      var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
-      var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
-      if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
-        var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-        timerText = atFormatHeroTimer(dur);
-        subText = 'Total trip duration';
-      }
-    } catch (_) {}
+  } else if (state === 'complete') {
+    if (_completedRaw) {
+      try {
+        var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
+        var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
+        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
+          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
+          timerText = atFormatHeroTimer(dur);
+          subText = 'Total trip duration';
+        }
+      } catch (_) {}
+    } else {
+      subText = 'Finished';
+    }
   } else if (state === 'pre-deploy' && draft.startDate) {
     try {
       var startMs = new Date(draft.startDate).getTime();
@@ -4664,16 +4668,20 @@ function atHydrateHeroTimer(canvas) {
     // Item 22: live trip without a deploy timestamp must not read "Not
     // started yet" beside the "Live on Trail" state badge.
     subText = 'Live on Trail';
-  } else if (state === 'complete' && _completedRaw) {
-    try {
-      var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
-      var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
-      if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
-        var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
-        timerText = atFormatHeroTimer(dur);
-        subText = 'Total';
-      }
-    } catch (_) {}
+  } else if (state === 'complete') {
+    if (_completedRaw) {
+      try {
+        var completed = new Date(isNaN(Number(_completedRaw)) ? _completedRaw : Number(_completedRaw));
+        var dep = new Date(isNaN(Number(_deployedRaw)) ? (_deployedRaw || completed) : Number(_deployedRaw));
+        if (!isNaN(dep.getTime()) && !isNaN(completed.getTime())) {
+          var dur = Math.max(0, Math.floor((completed.getTime() - dep.getTime()) / 1000));
+          timerText = atFormatHeroTimer(dur);
+          subText = 'Total';
+        }
+      } catch (_) {}
+    } else {
+      subText = 'Finished';
+    }
   } else if (state === 'pre-deploy' && draft.startDate) {
     try {
       var startMs = new Date(draft.startDate).getTime();

@@ -180,7 +180,7 @@ function _celTimeLabel(d) {
  */
 function _celDateLabel(d) {
   if (!d) return '';
-  var base = _CEL_MONTHS[d.getMonth()] + ' ' + d.getDate();
+  var base = _CEL_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
   if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) {
     return base;
   }
