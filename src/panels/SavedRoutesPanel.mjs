@@ -474,8 +474,6 @@
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
       '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
       _buildIntensity(diff) +
-      '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm sr-course-use" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.use', 'Use') + ' ' + _esc(route.name) + '">' +
-      _t('panel.savedRoutes.use', 'Use') + ' →</button>' +
       '</div>' +
       '<div class="sr-course-meta">' +
       '<span class="sr-badge ' + act + '">' + (ACTIVITY_LABELS[act] || act) + '</span>' +
@@ -972,17 +970,6 @@
         _filterActivity = '';
         _filterMaxDist = 0;
         _rerender();
-      });
-    }
-
-    // ── Course row "Use →" quick-select ──
-    var useBtns = slotEl.querySelectorAll('.sr-course-use');
-    for (var ub = 0; ub < useBtns.length; ub++) {
-      useBtns[ub].addEventListener('click', function (e) {
-        e.stopPropagation();
-        _selectedRouteId = this.getAttribute('data-route-id');
-        _rerender();
-        _toast('✅ ' + _t('panel.savedRoutes.selected', 'Route selected'), 'success');
       });
     }
 
