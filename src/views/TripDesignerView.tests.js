@@ -2955,6 +2955,48 @@ async function runTests() {
       'range clamp: future pick passes through unchanged');
   });
 
+  // Group 23b6b — Past-start pill flag (user request): while editing, a
+  // start date/time that has already passed flags the whole 📐 pill red
+  // (td-rng-past class + aria-invalid + the ⏰ "in the past" chip) so the
+  // invalid When plan is caught on the section instead of only at
+  // Create/Update time. A future start clears the flag.
+  await tester.group('range pill: past start flags the pill invalid while editing', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // Simulate the edit-restore of a stale deployed draft: a start 3h in
+    // the past with a duration — the pill renderer reads state directly.
+    st.startDate = new Date(Date.now() - 3 * 3600000).toISOString();
+    st.durationDays = 2;
+    if (typeof sb.sandbox.tdRefreshRangePillLabel === 'function') {
+      sb.sandbox.tdRefreshRangePillLabel(sb.canvas);
+    } else {
+      sb.sandbox.window.tdRefreshRangePillLabel(sb.canvas);
+    }
+    const pill = sb.canvas.querySelector('#td-range-pill');
+    const pillVal = sb.canvas.querySelector('#td-range-val');
+    t.assert(pill && pill.classList && pill.classList.contains && pill.classList.contains('td-rng-past'),
+      'past start: pill carries the td-rng-past class');
+    t.assert(pill && pill.getAttribute && pill.getAttribute('aria-invalid') === 'true',
+      'past start: pill announces aria-invalid');
+    const pillHtml = sb.canvas._innerHTML || '';
+    t.assert(pillHtml.indexOf('in the past') !== -1 && pillHtml.indexOf('td-rng-past') !== -1,
+      'past start: pill shows the ⏰ in-the-past chip');
+    // A future start clears the flag.
+    st.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    if (typeof sb.sandbox.tdRefreshRangePillLabel === 'function') {
+      sb.sandbox.tdRefreshRangePillLabel(sb.canvas);
+    } else {
+      sb.sandbox.window.tdRefreshRangePillLabel(sb.canvas);
+    }
+    t.assert(!(pill.classList && pill.classList.contains && pill.classList.contains('td-rng-past')),
+      'future start: pill clears the td-rng-past class');
+    t.assert(!(pill.getAttribute && pill.getAttribute('aria-invalid') === 'true'),
+      'future start: aria-invalid removed');
+  });
+
   // Group 23b7 — Fresh-trip gear reset (user request): creating a NEW trip
   // clears the packed checklist (td_gear_checklist + used state + legacy) so
   // the previous trip's packed items never reload into the new trip. Editing
@@ -5169,6 +5211,61 @@ async function runTests() {
       'user-typed trip name counts as content (only auto names are excluded)');
     t.assert(sb4.sandbox.tdHasFormContent({ tripName: 'Outing in Madrid' }) === false,
       'auto-generated trip name does NOT count as content');
+  });
+
+  await tester.group('crew roster: same person under __self__ + real id renders ONCE (real entry wins)', (t) => {
+    // Regression: CrewPanel ensures the user as '__self__' at index 0, while
+    // ModalsController also seeds the same person under the real per-user
+    // id. Both share a name, so the list showed the same guy twice. The
+    // dedupe must prefer the real entry regardless of ORDER — placeholder
+    // first (the reported bug) or placeholder second.
+    const i18n = minimalI18nDict();
+
+    // (a) Placeholder first, real entry second — the reported layout.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: '__self__', name: 'atb1983', emoji: '👤', weight: 75 },
+      { id: 'atb1983', name: 'atb1983', emoji: 'A', weight: 75 },
+      { id: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const htmlA = sb.canvas._innerHTML;
+    // The mock canvas appends on nested innerHTML writes, so a re-render
+    // (mount + auto-seed refresh) doubles the list markup — exact counts
+    // are a mock artifact. The real contract is presence/absence: the
+    // __self__ placeholder must be gone, the real entry + others kept.
+    const realA = htmlA.indexOf('data-id="atb1983"');
+    const selfA = htmlA.indexOf('data-id="__self__"');
+    if (process.env.DEBUG_CREW) console.log('REGION A:', JSON.stringify(htmlA.substring(htmlA.indexOf('td-crew-members-list'), htmlA.indexOf('td-crew-members-list') + 800)));
+    t.assert(realA !== -1 && selfA === -1,
+      'the real entry is kept and the __self__ placeholder dropped');
+    t.assert(htmlA.indexOf('Sam') !== -1, 'other members unaffected');
+
+    // (b) Real entry first, placeholder second — the older shape.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb2.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { id: 'atb1983', name: 'atb1983', emoji: 'A', weight: 75 },
+      { memberId: '__self__', name: 'atb1983', emoji: '👤', weight: 75 },
+    ]));
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const htmlB = sb2.canvas._innerHTML;
+    if (process.env.DEBUG_CREW) console.log('REGION B:', JSON.stringify(htmlB.substring(htmlB.indexOf('td-crew-members-list'), htmlB.indexOf('td-crew-members-list') + 900)));
+    t.assert(htmlB.indexOf('data-id="atb1983"') !== -1 && htmlB.indexOf('data-id="__self__"') === -1,
+      'real-first duplicate roster keeps the real entry, drops the placeholder');
+
+    // (c) Placeholder-only roster (no real duplicate) keeps the self entry.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: '__self__', name: 'You', emoji: '👤', weight: 75 },
+      { id: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    runDesigner(sb3);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const htmlC = sb3.canvas._innerHTML;
+    t.assert(htmlC.indexOf('data-id="__self__"') !== -1 && htmlC.indexOf('data-id="sam"') !== -1,
+      'placeholder-only name keeps the self entry');
   });
 
   await tester.group('Progressive disclosure: real CrewPanel roster does NOT expand the roadmap on mount', (t) => {

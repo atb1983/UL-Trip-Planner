@@ -53,7 +53,6 @@ function _historyPanelReadStats(trips) {
       }
     } catch (_) {}
   }
-  // Hours aren't aggregated upstream — sum them from the trip rows directly.
   if (Array.isArray(trips)) {
     if (!tripsCount) tripsCount = trips.length;
     for (var i = 0; i < trips.length; i++) {
@@ -71,14 +70,16 @@ function _historyPanelReadStats(trips) {
         : (typeof t.hours === 'number' ? t.hours
           : (typeof t.durationDays === 'number' ? t.durationDays * 24
             : (t.missionParams && typeof t.missionParams.durationDays === 'number' ? t.missionParams.durationDays * 24 : 0)));
-      totalKm += k; totalElev += e; totalHrs += h;
+      if (typeof k === 'number' && !isNaN(k)) totalKm += k;
+      if (typeof e === 'number' && !isNaN(e)) totalElev += e;
+      if (typeof h === 'number' && !isNaN(h)) totalHrs += h;
     }
   }
   return {
-    trips: tripsCount,
-    km: Math.round(totalKm),
-    elevation: Math.round(totalElev),
-    hours: Math.round(totalHrs),
+    trips: tripsCount || 0,
+    km: Math.round(isNaN(totalKm) ? 0 : totalKm),
+    elevation: Math.round(isNaN(totalElev) ? 0 : totalElev),
+    hours: Math.round(isNaN(totalHrs) ? 0 : totalHrs),
   };
 }
 
@@ -436,7 +437,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     + '<div class="hist-hero-chips">'
     +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.trips + '</span> trips</span>'
     +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.km + '</span> km</span>'
-    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</span> elev</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--warn">' + (isNaN(stats.elevation) ? '0.0' : (stats.elevation / 1000).toFixed(1)) + 'k</span> elev</span>'
     +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--success">' + stats.hours + '</span> hrs</span>'
     + '</div>'
     + '</div>'

@@ -3693,8 +3693,14 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   function runHint(state, opts) {
     opts = opts || {};
     const hintBinds = {};
+    // The live-trip hint renders an inline clickable "Add notes" action via
+    // innerHTML (real DOM textContent would strip the markup) — capture both
+    // so the assertion output shows the readable text either way.
     const hintBindEl = function (key) {
-      return { set textContent(v) { hintBinds[key] = v; } };
+      return {
+        set textContent(v) { hintBinds[key] = v; },
+        set innerHTML(v) { hintBinds[key] = String(v).replace(/<[^>]+>/g, ''); }
+      };
     };
     const mkCta = function () { return { _attrs: {}, style: {}, setAttribute: function (k, v) { this._attrs[k] = String(v); } }; };
     const warnBtnEl = {
@@ -9067,6 +9073,43 @@ tester.group('Map plugin disabled: slot-water-radar-at hidden (inmap dependency)
   tester.assertEq(radarSlot.style.display, 'none', 'slot-water-radar-at hidden when plugin_map is false (no inmap surface)');
   tester.assert(radarSlot.style.display === 'none' && mapSlot.style.display !== 'none',
     'slot-map-at stays visible (map plugin renders inside its own slot)');
+});
+
+// ─── Wrap Hub: Finished expedition horizontal action strip ─────────────────
+tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip', function () {
+  const sandbox = runOrchestratorInSandbox();
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-hub', 'AT_HERO_TEMPLATE contains #at-wrap-hub');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-gear', 'AT_HERO_TEMPLATE contains gear card');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-journal', 'AT_HERO_TEMPLATE contains journal card');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-badges', 'AT_HERO_TEMPLATE contains milestones card');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-export', 'AT_HERO_TEMPLATE contains export card');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-summary', 'AT_HERO_TEMPLATE contains summary button');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-dashboard', 'AT_HERO_TEMPLATE contains dashboard return button');
+
+  const wrapHub = { style: { display: 'none' }, hidden: true, querySelector: function () { return { className: '', textContent: '', style: {} }; } };
+  const stepper = { style: { display: '' }, hidden: false, setAttribute: function (k, v) { this[k] = v; }, removeAttribute: function (k) { delete this[k]; } };
+  const heroFooter = { style: { display: '' } };
+  const scoreRing = { classList: { add: function () {} } };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-wrap-hub') return wrapHub;
+      if (sel === '#at-rm-stepper') return stepper;
+      if (sel === '#at-hero-footer') return heroFooter;
+      if (sel === '#at-ov-score') return scoreRing;
+      return null;
+    }
+  };
+
+  sandbox.window.tdTripState = 'complete';
+  sandbox.window.atHydrateWrapHub(canvas);
+  tester.assertEq(wrapHub.hidden, false, 'wrapHub is revealed when trip is complete');
+  tester.assertEq(stepper.style.display, 'none', 'stepper is hidden when trip is complete');
+  tester.assertEq(heroFooter.style.display, 'none', 'hero footer is hidden when trip is complete');
+
+  sandbox.window.tdTripState = 'active';
+  sandbox.window.atHydrateWrapHub(canvas);
+  tester.assertEq(wrapHub.hidden, true, 'wrapHub is hidden when trip is active');
+  tester.assertEq(stepper.style.display, '', 'stepper is visible when trip is active');
 });
 
 const out = tester.report();

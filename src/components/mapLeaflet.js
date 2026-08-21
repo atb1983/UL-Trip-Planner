@@ -413,6 +413,30 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       setTimeout(kick, 0);
     }
 
+    // Blank-map prevention (user request: editing a saved route sometimes
+    // opens the map black): the fullscreen sheet can still be animating when
+    // the map boots, so the timed invalidateSize retries may all fire while
+    // the container is 0-sized. A ResizeObserver invalidates deterministically
+    // on every real container size change (animation steps + final size),
+    // whatever the animation duration. Guarded — existing timed retries still
+    // cover environments without ResizeObserver.
+    function _wireInlineResizeInvalidate(container) {
+      try {
+        if (!container || typeof window === 'undefined' || typeof window.ResizeObserver !== 'function') return;
+        if (container._tdResizeInvalidateWired) return;
+        container._tdResizeInvalidateWired = true;
+        var ro = new window.ResizeObserver(function () {
+          try {
+            if (window.mapLeaflet && window.mapLeaflet.mapInstance &&
+                typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
+              window.mapLeaflet.mapInstance.invalidateSize();
+            }
+          } catch (_) {}
+        });
+        ro.observe(container);
+      } catch (_) { /* ResizeObserver unavailable — timed retries still cover it */ }
+    }
+
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
       var onReady = (opts && opts.onReady) || function () {};
@@ -442,6 +466,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');
         return null;
       }
+      // Deterministic blank-map fix — invalidate whenever the container's
+      // size actually changes (sheet reveal animation, panel resize, etc.).
+      _wireInlineResizeInvalidate(inlineContainer);
       try {
         // PR-A7: boot through the deep interface (mapLeaflet.openMap) — the
         // singleton map lifecycle no longer depends on the window global.

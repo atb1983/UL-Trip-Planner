@@ -72,12 +72,22 @@ assert(source.includes("typeof window.journalOpenEditModal === 'function'"),
   'journal modal path guards on the global existing (early-boot fallback keeps the side panel)');
 assert(source.includes('data-at-locked-forecast-mount') && source.includes('data-at-locked-insights-mount'),
   'locked Briefing opens Forecast Detail and Trip Insights & Warnings');
+// Triggers pop anchors INSIDE the head (at-triggers-wrap is the button's
+// position:relative parent): absolute top:100% drops it under the button.
+// A pop positioned against the whole .at-side-briefing panel would render
+// below the entire panel — the reported "button doesn't work" bug.
+const triggersIdx = source.indexOf('at-triggers-wrap');
+const popIdx = source.indexOf('at-triggers-pop');
+assert(triggersIdx !== -1 && popIdx !== -1 && triggersIdx < popIdx &&
+  popIdx < source.indexOf('at-side-briefing-content'),
+  'Triggers pop sits inside the head wrap (anchored to the button), before the briefing content');
 const railSource = fs.readFileSync(__dirname + '/../shell/chrome/RailMounts.mjs', 'utf8');
 assert(railSource.includes("DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary']") &&
   railSource.includes("DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal']"),
   'sidebar separates the mandatory journey from optional Gear and Journal tools');
-assert(source.includes('at-journal-nudge') && source.includes('at-wrap-audit'),
-  'hero exposes a skippable Journal nudge and Wrap audit surface');
+assert(!source.includes('at-journal-nudge') && !source.includes('at-wrap-audit'),
+  'the legacy Journal nudge and Wrap audit blocks are removed (the Wrap hub owns the finish checklist)');
+assert(source.includes('at-wrap-hub'), 'hero hosts the Wrap hub for the finished-trip checklist');
 assert(!source.includes('data-rm-step="gear"') && !source.includes('data-rm-step="trail"'),
   'mounted hero template contains no Gear or Journal roadmap nodes');
 assert(source.includes('packedComplete = true') && source.includes('Gear is a tool, not a phase gate'),
