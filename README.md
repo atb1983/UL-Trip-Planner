@@ -45,7 +45,7 @@ A modern, self-hostable trip planner application, migrated from a Google Apps Sc
 
 The application will be available at `http://localhost:3000`.
 
-For more detailed setup, deployment, and migration instructions, please see SETUP.md.
+For more detailed setup, deployment, and operational instructions, see [`docs/runbooks/local-development.md`](docs/runbooks/local-development.md) and the other runbooks under [`docs/runbooks/`](docs/runbooks/).
 
 ## Development
 
@@ -78,20 +78,22 @@ Full operational details live in [`docs/runbooks/local-development.md`](docs/run
 
 ## Project Structure
 
+The normative area map (ownership + rules per directory) lives in [`AGENTS.md`](AGENTS.md) §1.1. Summary:
+
 ```
 UL-Trip-Planner/
-├── server/                      # Node.js backend
-│   ├── index.js                # Express server + API routes
-│   ├── build-html.js           # HTML build script
-│   ├── package.json            # Dependencies
-│   └── .env.example            # Configuration template
-├── public/                      # Built static files (generated)
-├── js/                          # Client-side API service
-├── *.html                      # Source HTML files (with GAS includes)
-├── *.js                        # Original JavaScript files
-├── MIGRATION.md                # Detailed migration guide
-├── QUICKSTART.md               # Quick reference
-└── SETUP.md                    # Detailed setup guide
+├── server/          # Express backend: bootstrap/, auth/, rpc/ domain handlers,
+│                    #   security middleware, services, repositories
+├── src/             # Canonical frontend source: shell/, views/, panels/,
+│                    #   widgets/, services/, stores/, components/, styles/
+├── js/              # Shared browser modules (api.service, storage, i18n, …)
+├── fixtures/        # Configuration/data source files (treated as public)
+├── scripts/         # Build, migration, audit, and validation tooling
+├── desktop/         # Electron desktop shell (own package.json + CI job)
+├── mobile/          # Capacitor mobile shell (own dependency tree)
+├── docs/            # Engineering docs, runbooks, audits, plans
+├── proposal/        # UX mockups, design proposals, audit checklists
+└── public/          # Generated build output — never edit manually
 ```
 
 ## Supporting the Project
