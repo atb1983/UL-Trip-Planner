@@ -1,9 +1,7 @@
 🔭Near Events widget , can we redo/reskin to make it more interactive and visual ?
 
-- saved routes, do show not id="sr-new-btn" or id="sr-actions-overflow" if saved routed got 0 routes.
 
-- those 2 are pushed downwards and they should toggle the collapse or expand option of all the individual widgets not the sectin. so if we click on collapse all. all teh widgets should be automatically collapse for instance.
-
+- trip designer 
 - allow to finish a trip without notes
 
 - <div class="at-wrap-audit" id="at-wrap-audit" aria-live="polite">
@@ -15,36 +13,10 @@
 hasn´t review the dead weight. htis could be set as orange / tint.
 
 
-<div class="at-journal-nudge" id="at-journal-nudge" aria-live="polite" data-wired-nudge="">
-  <span class="at-journal-nudge-icon" aria-hidden="true">📓</span>
-  <div class="at-journal-nudge-copy">
-    <strong data-bind="at-journal-nudge-title">Add a trail note before wrapping?</strong>
-    <span data-bind="at-journal-nudge-sub">A short note makes the trip easier to remember. You can still wrap without
-      one.</span>
-  </div>
-  <div class="at-journal-nudge-actions">
-    <button type="button" class="at-journal-nudge-btn primary" data-at-journal-nudge-open="">Open Journal</button>
-    <button type="button" class="at-journal-nudge-btn" data-at-journal-nudge-skip="">Wrap without notes</button>
-  </div>
-</div>
-
-
-
-- if the trip is marked as finished, <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer"
-  aria-label="Back to Trip Designer" data-wired-head="" title="">← Trip Designer</button> should become ¨New trip"
-
-
-
-Trip Map Preview don´t says No trip map yet Set an origin to watch your route take shape. 📍 Start point ➖ Route line 🏁
-but we do have this information
 - active trip I think we are missing the map widget
 
-Message: ⚠️ can't access property "container", this is undefined
-Location: http://127.0.0.1:3000/ : Line 99268, col 15
 
-
-  - Celestial Outlook full panel, we need to add the year. to the cel-card-footer and cel-hero-spot-meta , cel-td-date
-  etc.
+celestial 
 
   - <div class="cel-hero-spotlight" data-mode="neo" role="button" tabindex="0" aria-label="Next Up: NEO: 2013 PO43">
     <span class="cel-hero-spot-ico" aria-hidden="true">☄️</span><span class="cel-hero-spot-body"><span
@@ -52,6 +24,8 @@ Location: http://127.0.0.1:3000/ : Line 99268, col 15
         class="cel-hero-spot-meta">📅 AUG 21 · 8:53 AM</span></span><span class="cel-hero-spot-count"
       id="cel-hero-countdown" data-ts="1787295180000">18m</span></div> add another one that says next main event, remove
   <button type="button" class="cel-hero-stat" data-filter="next">⏳ <strong>0</strong> Days to next</button>
+
+- saved routes
 
   - if we are on the saved routes, I click on edit route, it shows teh map full screen but sometimes the map shows blank
   (black)
@@ -65,16 +39,7 @@ Location: http://127.0.0.1:3000/ : Line 99268, col 15
   - when we click on calculate, don´t show the transport popover anymore. assume hiking for now
   ---
 
-
-  - remove <div class="dw-global-tools" id="dw-global-tools">
-    <button type="button" class="dw-tool-btn" data-dw-action="expand-all" aria-label="Expand all widgets"
-      title="Expand all">⊞</button>
-    <button type="button" class="dw-tool-btn" data-dw-action="collapse-all" aria-label="Collapse all widgets"
-      title="Collapse all">⊟</button>
-  </div>
-  - dw-sec-tools" those are pushed downwards . see agents.md. and the class="dw-sec-tool" or <button type="button"
-    class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Everything else" title="Collapse">⊟</button>.
-  hsould collapse or expand every single widget not the section itself.
+Widfet related
 
   - class="widget waypoint-checkin-widget" is not using canonical buttons or fonts. can you reskin it a bit?
   - trip history class="hist-card trip-item-clickable" we need to add teh activity type icon to the top left of this
@@ -86,13 +51,6 @@ Location: http://127.0.0.1:3000/ : Line 99268, col 15
   and max and min tempeture for each pont
   - id="mp-calc-route-btn" if api key is not available we need to use the demo / api key strategy (demo badge)
 
-  - id="crew-condensed-strip" show teh elements vertically . and remove <div class="cv2-cs-card cv2-cs-card--more"
-    data-action="open-full" title="Open Crew Manager">
-    <div class="cv2-cs-more-icon">⛶</div>
-    <div class="cv2-cs-info">
-      <div class="cv2-cs-role-trunc">All</div>
-    </div>
-  </div>
 
 
   - crew -> class="cv2-detail-footer" the inner hcild CTAS are pushed downwards see agents.md
@@ -153,6 +111,29 @@ Location: http://127.0.0.1:3000/ : Line 99268, col 15
   -  set location panel -> show a card or group for the id="fav-add-chips"
 
 
-- 
-- 
+<div class="sr-course-item hiking selected recent" data-route-id="sr-1787253059445"><div class="sr-course-header"><span class="sr-course-icon" aria-hidden="true">⛰️</span><div class="sr-course-name">Waypoint 1 → Waypoint 2</div><span class="sr-intensity easy" title="Easy difficulty"><span class="sr-intensity-ico" aria-hidden="true">⚡</span> Easy</span></div><div class="sr-course-meta"><span class="sr-badge hiking">Hiking</span><span>2.0 km</span><span class="meta-sep">·</span><span>--</span><span class="meta-sep">·</span><span>15h ago</span></div><div class="sr-route-preview"><svg class="sr-route-preview-svg" viewBox="0 0 100 40" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><path d="M5.0 5.0L95.0 35.0" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"></path><circle cx="5.0" cy="5.0" r="3" fill="var(--success, #10b981)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"></circle><circle cx="95.0" cy="35.0" r="3" fill="var(--sr-dest, #e67e22)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"></circle></svg></div></div> remove the blue dot
+- saved routes full panel sr-detail-actions add a ... overflow butotn at the right . it should allow us to delete route. 
+- saved routes add a New route actio at the sr-detail-actions . before Edit Route
+- delete <button type="button" class="ul-cta ul-cta--primary" id="sr-new-btn">＋ New Route</button> and <button type="button" class="ul-cta sr-actions-overflow-btn" id="sr-actions-overflow" aria-label="More actions" aria-haspopup="true" aria-expanded="false">⋯</button> 
 
+- crew panel -> <button type="button" class="cv2-plan-btn" id="crew-full-plan-trip">🧭 Plan Trip</button> this button should fit to content. isntead of streaching al the way 
+
+- <span class="rm-weather-badge warn-med" id="rm-weather-badge" aria-label="3 medium weather advisories">⚠️ 3</span> move this to the top right corner of the button
+- we have red warnings and yellow warnings, we call red warnings ´severe´ the other yellow ones are just advice or caution warning, . do not call them medium
+- if demo mode  active trip and Trip Insights & Warnings widget show a red warning too . so I can test that scenario
+- <span class="hint-txt" data-bind="at-footer-hint">Your trip is live. Add notes anytime, then finish when you are done.</span> when we say add notes. can you highlight it and make it cliclable ? it takes to the journal full panel´s notes section
+- when we start a new trip it seems that the gear pack is fully packed by default. we don´t wanna do that.
+- infoPDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now. fix this
+
+- when teh user clicks on finish trip - but no notes were added , allow to continue and finish teh trip do not show the nudgets.
+-  when we finish teh trip hide <div class="ha-roadmap"  
+
+
+  when  finish the trip  and then  show <div class="at-journal-nudge" id="at-journal-nudge" aria-live="polite" data-wired-nudge=""> stopper, you can complete the trip and show this 
+  the idea is we finish the trip and we show the summary teh user can evaluate the dead weight and journal.  those things are editable for a Trip
+
+
+
+
+
+<button type="button" class="at-wrap-audit-cta" data-at-wrap-audit-open="">Review in Gear Pack</button> this is pushed downwards and the button should fit to content

@@ -476,7 +476,14 @@
   box-shadow: 0 0 0 2px rgba(6,182,212,0.15);
 }
 .mp-wp-seg { font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700; font-family: 'Outfit', sans-serif; white-space: nowrap; flex-shrink: 0; }
-.mp-wp-coords { color: var(--text-tertiary, #64748b); font-size: 10px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.mp-wp-eta {
+  color: var(--text-tertiary, #64748b); font-size: 10px;
+  font-variant-numeric: tabular-nums; flex-shrink: 0;
+  font-family: 'Outfit', sans-serif; font-weight: 700; letter-spacing: 0.2px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+  padding: 1px 6px; border-radius: 5px; cursor: help;
+}
+.mp-wp-eta:hover { color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.3); }
 
 /* ── Waypoint context menu (⋮ button + popover) ───────────────── */
 .mp-wp-ctx-wrap { position: relative; flex-shrink: 0; }
@@ -586,9 +593,9 @@
 .mp-demo-badge:focus-visible { outline: 2px solid #f1c40f; outline-offset: 2px; }
 .mp-demo-badge .plugin-demo-badge-icon { font-size: 11px; line-height: 1; }
 
-/* ── Transport mode popover (triggered from Calculate Route) ── */
+/* ── Transport mode popover (header pill, drops below the pill) ── */
 .mp-transport-popover {
-  position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;
+  position: absolute; top: calc(100% + 8px); left: 0; right: auto; min-width: 158px;
   background: rgba(15,23,42,0.97); /* pre-color-mix fallback */
   background: color-mix(in srgb, var(--bg, #0b0f19) 97%, transparent);
   border: 1px solid rgba(255,255,255,0.12);
@@ -622,6 +629,20 @@
   transform: translateX(3px);
 }
 .mp-transport-item:active { transform: translateX(1px) scale(0.97); transition: all 0.06s ease; }
+.mp-transport-item.active { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }
+.mp-transport-default {
+  margin-left: auto; font-size: 8px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary, #64748b);
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+  padding: 1px 5px; border-radius: 4px;
+}
+/* "default" tag on the transport pill while walk (the default) is active */
+.mp-pill-tag {
+  font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+  color: #f1c40f; background: rgba(241,196,15,0.14);
+  border: 1px solid rgba(241,196,15,0.35); padding: 1px 5px; border-radius: 4px;
+  margin-left: 5px; line-height: 1;
+}
 
 /* ── Calculate Route button (disabled until 2 waypoints) ────────── */
 .mp-calc-route-btn:disabled {

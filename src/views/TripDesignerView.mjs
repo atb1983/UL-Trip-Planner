@@ -143,6 +143,7 @@ var PRESETS_BANNER_TEMPLATE = `
          aria-hidden: decorative; the banner header is the toggle. -->
     <span class="td-gate-hint" id="td-gate-hint" aria-hidden="true">👇 <span data-i18n="designer.presets.startHere">Start here</span></span>
     <span class="td-preset-picked" id="td-preset-picked" hidden></span>
+    <span class="td-preset-notset" id="td-preset-notset" hidden>— Not set</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
@@ -184,6 +185,7 @@ function tdShowPickedPreset(canvasEl, label) {
     el.setAttribute('hidden', '');
     el.textContent = '';
     el.classList.remove('td-preset-picked-pop');
+    tdRefreshPresetHeader(canvasEl);
     return;
   }
   el.textContent = label;
@@ -192,6 +194,27 @@ function tdShowPickedPreset(canvasEl, label) {
   el.classList.remove('td-preset-picked-pop');
   void el.offsetWidth;
   el.classList.add('td-preset-picked-pop');
+  tdRefreshPresetHeader(canvasEl);
+}
+
+// User request: with the banner collapsed and no preset picked, the header
+// shows a dim "— Not set" badge so the collapsed state still communicates
+// that the starting-point gate is open.
+function tdRefreshPresetHeader(canvasEl) {
+  if (!canvasEl) return;
+  var toggle = canvasEl.querySelector('#td-presets-toggle');
+  var picked = canvasEl.querySelector('#td-preset-picked');
+  var notset = canvasEl.querySelector('#td-preset-notset');
+  if (!toggle || !picked || !notset) return;
+  try {
+    var collapsed = (typeof toggle.getAttribute === 'function')
+      ? toggle.getAttribute('aria-expanded') === 'false' : false;
+    var hasPick = (typeof picked.hasAttribute === 'function')
+      ? !picked.hasAttribute('hidden') && !!picked.textContent
+      : !!picked.textContent;
+    if (collapsed && !hasPick) notset.removeAttribute('hidden');
+    else notset.setAttribute('hidden', '');
+  } catch (_) { /* best-effort header badge — never block the banner */ }
 }
 
 function tdSetPresetsBanner(canvasEl, collapsed) {
@@ -205,6 +228,7 @@ function tdSetPresetsBanner(canvasEl, collapsed) {
   // Picking a starting point collapses the banner — the Reset attention
   // flash has served its purpose, drop it so the hint can't linger.
   if (collapsedState && banner.classList) banner.classList.remove('td-presets-attention');
+  tdRefreshPresetHeader(canvasEl);
   // CSS rotation on .collapsed handles the visual toggle
   try {
     if (typeof localStorage !== 'undefined') {
@@ -5275,8 +5299,15 @@ function tdRefreshRangePillLabel(canvasEl) {
   // Trip-type icon mirrors the duration chips (⚡ quick / 🥾 day / ⛺ weekend
   // / 🏔️ multi-day / 🧭 extended).
   var typeIco = days < 1 ? '\u26A1' : days <= 1 ? '\u{1F97E}' : days <= 2 ? '\u26FA' : days <= 4 ? '\u{1F3D4}\uFE0F' : '\u{1F9ED}';
+  // User request: a start fine-tuned through the 📐 range picker is a
+  // CUSTOM plan — prefix the structured value with an ✨ Custom chip so it
+  // reads distinctly from the quick-start chips.
+  var customPrefix = state.startSource === 'custom'
+    ? '<span class="td-rng-chip td-rng-custom">\u2728 Custom</span>'
+    : '';
   pillVal.innerHTML =
-    '<span class="td-rng-start">'
+    customPrefix
+    + '<span class="td-rng-start">'
       + '<span class="td-rng-ico" aria-hidden="true">\u{1F4C5}</span>'
       + '<span class="td-rng-day">' + tdEscapeHtml(startDay) + '</span>'
       + (startTime ? '<span class="td-rng-time">' + tdEscapeHtml(startTime) + '</span>' : '')
@@ -5723,8 +5754,10 @@ function tdApplyInlineRange(canvasEl, range) {
   var state = tdGetState();
   // The range picker is an explicit precise pick — clear any 🛡️
   // Recommended intent flags so the chips re-derive from the concrete
-  // values only.
-  state.startSource = '';
+  // values only. The pick marks the plan as a CUSTOM start (the 📐 range
+  // pill then carries an ✨ Custom prefix chip; quick chips / presets do
+  // not).
+  state.startSource = 'custom';
   state.durationSource = '';
   if (range.startDate) {
     // Past-start guard (user request): the range-picker timeline starts at

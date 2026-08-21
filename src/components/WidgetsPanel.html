@@ -1906,7 +1906,8 @@
       'slot-near-events': 'NearEvents',
       'slot-achievements': 'Achievements',
       'slot-map': 'DashboardMap',
-      'slot-pitch': 'Pitch',
+      // User request: Pitch Guide is an Active-Trip widget ONLY — no
+      // dashboard slot, so no gallery preview mount entry here.
     };
 
     // Dummy data seeded onto the preview slot (data-widget-props) so the
@@ -1930,7 +1931,6 @@
       'slot-near-events': { data: { events: [{ name: 'Perseid Meteor Shower', date: '2026-08-12', type: 'meteor' }] } },
       'slot-achievements': { data: { achievements: [{ id: 'a1', name: 'First Trip', earned: true }, { id: 'a2', name: 'Century', earned: false, progress: 65 }] } },
       'slot-map': { data: { center: { lat: 36.5, lon: -118.5 }, zoom: 10 } },
-      'slot-pitch': { data: { name: 'Bighorn Plateau', elevation: 10400, distance: 58, difficulty: 'Moderate' } },
       'slot-hydration': { draft: { waterTarget: 3, electrolytes: 2, calories: 2200 } },
       'slot-saved-routes': { routes: [{ name: 'PCT Section J', distance: 42, elevation: 1200 }] },
     };

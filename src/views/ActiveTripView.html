@@ -5676,7 +5676,20 @@
   }
   .at-journal-nudge-btn.primary { background: rgba(139,92,246,0.18); border-color: rgba(167,139,250,0.5); color: #c4b5fd; }
   .at-journal-nudge-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.10); }
-  .at-wrap-audit { display: block; border-color: rgba(16,185,129,0.32); background: rgba(16,185,129,0.07); }
+  /* Dead-weight audit state (user request): while the user hasn't reviewed
+     the dead weight the block stays ORANGE-tinted; once they tap Review in
+     Gear Pack it flips to the green "done" treatment. */
+  .at-wrap-audit {
+    display: block;
+    border-color: rgba(245,158,11,0.4);
+    background: rgba(245,158,11,0.09);
+  }
+  .at-wrap-audit.at-wrap-audit--reviewed {
+    border-color: rgba(16,185,129,0.32);
+    background: rgba(16,185,129,0.07);
+  }
+  .at-wrap-audit.at-wrap-audit--unreviewed .at-wrap-audit-head { color: #fcd34d; }
+  .at-wrap-audit.at-wrap-audit--reviewed .at-wrap-audit-head { color: #6ee7b7; }
   /* Locked Briefing details modal (user request): the read-only Forecast /
      Insights sections stay in the main (left) column and the REAL Briefing
      side panel (.at-side-panel at-side-briefing) mounts in the right column
@@ -6855,6 +6868,46 @@
     margin: 0 0 10px;
     color: var(--text-tertiary, #94a3b8);
   }
+
+  /* ── Trip triggers quick list (briefing head button) ──────────────── */
+  .at-side-briefing { position: relative; }
+  .at-triggers-btn {
+    margin: 0; width: auto; min-width: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 4px;
+    min-height: 26px; padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(167, 139, 250, 0.12);
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    color: #c4b5fd;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .at-triggers-btn:hover {
+    background: rgba(167, 139, 250, 0.2);
+    border-color: rgba(167, 139, 250, 0.55);
+  }
+  .at-triggers-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+  .at-triggers-pop {
+    position: absolute; top: calc(100% + 6px); left: 10px; right: 10px;
+    z-index: 60;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 6px;
+    background: color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent);
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+  }
+  .at-triggers-pop[hidden] { display: none; }
+  .at-triggers-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 7px;
+    font-size: 11px; font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-triggers-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #f8fafc); }
+  .at-triggers-ico { flex-shrink: 0; font-size: 13px; }
 
   /* Active Trip side panel — reskinned to share the briefing chrome (user
      request: the activetrip panel was too dark and didn't match

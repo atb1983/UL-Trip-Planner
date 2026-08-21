@@ -107,6 +107,9 @@
     'nearby_inspiration_cache',
     'trip_dialed_pastLogs_cache',
     'td_discovery_places',
+    // My Notes list (base plugin) — user data that survives trip changes
+    // but must be wiped on logout / account reset.
+    'td_notes',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',

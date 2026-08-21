@@ -361,21 +361,6 @@
 .sr-intensity.moderate { color: var(--text-warning, #fbbf24); border-color: rgba(245,158,11,0.25); background: rgba(245,158,11,0.08); }
 .sr-intensity.strenuous { color: var(--critical, #ef4444); border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); }
 
-/* Recency glow — pulsing dot for routes created < 2 days ago */
-.sr-course-item.recent::after {
-  content: ''; position: absolute; top: 4px; right: 8px;
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--accent, #06b6d4);
-  box-shadow: 0 0 6px rgba(6,182,212,0.6);
-  z-index: 2;
-  animation: srRecentPulse 2.2s ease-out infinite;
-}
-@keyframes srRecentPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(6,182,212,0.45); }
-  70%  { box-shadow: 0 0 0 7px rgba(6,182,212,0); }
-  100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); }
-}
-
 /* Badges */
 .sr-badge {
   font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
@@ -737,6 +722,5 @@
   .sr-elev-chart svg{animation:none!important}
   /* New effects killed via later-in-cascade same-specificity rules
      (no important-declarations — audit-important stays at baseline). */
-  .sr-course-item.recent::after{animation:none}
   .sr-filter-popover.open,.sr-actions-overflow-menu.open{animation:none}
 }

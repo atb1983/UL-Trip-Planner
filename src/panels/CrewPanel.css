@@ -540,40 +540,9 @@
   background:currentColor;flex-shrink:0
 }
 
-/* ── Trip participation stats ────────────────────────────────── */
-.cv2-detail-trip-stats{
-  margin-bottom:12px
-}
-.cv2-detail-trip-label{
-  margin-bottom:8px;text-align:left
-}
-.cv2-detail-trip-grid{
-  display:grid;grid-template-columns:1fr 1fr;
-  gap:6px
-}
-.cv2-detail-trip-stat{
-  background:rgba(255,255,255,0.03);
-  border:1px solid rgba(255,255,255,0.06);
-  border-radius:10px;padding:10px 8px;
-  text-align:center
-}
-.cv2-detail-trip-val{
-  font-size:16px;font-weight:800;
-  color:var(--text-primary,#f8fafc);
-  font-family:Outfit,sans-serif;
-  margin-bottom:2px
-}
-.cv2-detail-trip-val.accent{color:var(--accent,#06b6d4)}
-.cv2-detail-trip-val.purple{color:#a78bfa}
-.cv2-detail-trip-val.amber{color:#f59e0b}
-.cv2-detail-trip-lbl{
-  font-size:8px;font-weight:700;text-transform:uppercase;
-  letter-spacing:0.3px;color:var(--text-tertiary,#64748b)
-}
-
 /* ── Stats grid ────────────────────────────────────────────────── */
 .cv2-detail-stats-grid{
-  display:grid;grid-template-columns:1fr 1fr;
+  display:grid;grid-template-columns:repeat(3,1fr);
   gap:8px;margin-bottom:12px
 }
 .cv2-detail-stat{
@@ -636,7 +605,7 @@
   padding:10px 0 4px;
   background:var(--card,#111a2e);
   border-top:1px solid rgba(255,255,255,0.06);
-  margin-top:auto
+  z-index:2
 }
 .cv2-detail-footer button{flex:1}
 

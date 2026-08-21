@@ -43,9 +43,7 @@ var WCI_CSS = ''
   + '.wci-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '.wci-meta{font-size:9.5px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px;font-family:var(--font-mono,monospace);}'
   + '.wci-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}'
-  + '.wci-check-btn{font-size:11px;font-weight:800;font-family:Inter,sans-serif;background:var(--accent,#06b6d4);color:#0f172a;border:none;border-radius:var(--radius-sm,6px);padding:5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(6,182,212,0.25);transition:background .15s,transform .15s;}'
-  + '.wci-check-btn:hover{background:#22d3ee;transform:translateY(-1px);}'
-  + '.wci-check-btn:active{transform:translateY(0);}'
+  + '.wci-check-btn{flex-shrink:0;}'
   + '.wci-time-tag{font-size:10px;font-family:var(--font-mono,monospace);font-weight:800;color:var(--success,#10b981);background:rgba(16,185,129,0.12);padding:2px 6px;border-radius:4px;}';
 
 var DEFAULT_WAYPOINTS = [
@@ -113,7 +111,7 @@ function _renderBody(waypoints) {
     if (w.checkedIn) {
       html += '<span class="wci-time-tag">✓ ' + _esc(w.checkTime) + ' (' + _esc(w.delta) + ')</span>';
     } else if (w.isCurrent) {
-      html += '<button type="button" class="wci-check-btn" data-wp-id="' + w.id + '"><span>⚡</span> Check-In</button>';
+      html += '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm wci-check-btn" data-wp-id="' + w.id + '"><span aria-hidden="true">⚡</span> Check-In</button>';
     } else {
       html += '<span style="font-size:10px;color:var(--text-tertiary,#64748b);font-family:var(--font-mono,monospace);">' + _esc(w.eta) + '</span>';
     }

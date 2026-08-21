@@ -95,6 +95,20 @@ for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
 absent(dashboard, "'slot-journal'", 'dashboard DW_ALL_SLOTS / plugin map');
 absent(dashboard, "'Journal': 'slot-journal'", 'dashboard name→slot map');
 
+// User request: Pitch Guide is an Active-Trip widget ONLY — its dashboard
+// surface was removed, so the gallery catalogue, the dashboard grid, and
+// the plugin widget surfaces must NOT declare a slot-pitch dashboard slot
+// (the AT mounts it in slot-pitch-at via its own profiles). The canonical
+// ESM metadata registry still carries the widget so the AT canvas can
+// mount it with its Pitch plugin ownership.
+for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
+  absent(source, "slot: 'slot-pitch'", 'pitch dashboard widget surface');
+  absent(source, "id: 'slot-pitch'", 'pitch gallery/grid slot entry');
+}
+absent(dashboard, "'Pitch': 'pitch'", 'dashboard name→plugin map no longer routes Pitch');
+absent(widgetsPanelSource, "'slot-pitch': 'Pitch'", 'dashboard gallery has no pitch preview mount');
+present(registryCatalogue, "WR.registerMeta('Pitch'", 'canonical Pitch metadata (AT canvas mount)');
+
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
 present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all toolbar action');
