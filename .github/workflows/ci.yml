@@ -32,11 +32,14 @@ jobs:
       - name: Validate tracked secrets
         run: npm run audit:secrets
 
-      # Current baseline has high/critical npm audit findings. Keep this
-      # visible as an artifact while PR-R0.1 tracks remediation separately;
-      # do not pretend the dependency graph is clean yet.
-      - name: Report dependency vulnerabilities
-        run: npm run audit:dependencies > npm-audit-report.txt 2>&1 || true
+      # Dependency vulnerabilities fail CI (PR-S1, docs/stack-structure-audit-2026-08.md).
+      # The report is printed and uploaded as an artifact for triage when the
+      # gate fails.
+      - name: Dependency vulnerability gate
+        run: |
+          npm run audit:dependencies > npm-audit-report.txt || status=$?
+          cat npm-audit-report.txt
+          exit ${status:-0}
 
       - name: Upload dependency audit report
         if: always()
