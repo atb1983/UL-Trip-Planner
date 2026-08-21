@@ -395,6 +395,14 @@ function _injectActiveTripStyles() {
     // Solar Horizon Hero & Timeline
     '.atf-solar-hero { background:linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(24, 33, 54, 0.82) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(0, 0, 0, 0.4); }' +
     '.atf-solar-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7); }' +
+    '.atf-solar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
+    '.atf-solar-toggle { font-size:10px; line-height:1; padding:4px 7px; border-radius:6px; border:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:background .15s, color .15s; }' +
+    '.atf-solar-toggle:hover { background:rgba(255,255,255,0.08); color:var(--text-primary,#f8fafc); }' +
+    '.atf-solar-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
+    '.atf-solar-body { display:flex; flex-direction:column; gap:12px; }' +
+    '.atf-solar-hero.collapsed .atf-solar-body { display:none; }' +
+    '.atf-solar-hero.collapsed .atf-solar-toggle::after { content:"▸"; }' +
+    '.atf-solar-toggle::after { content:"▾"; }' +
     '.atf-solar-bar { position:relative; height:28px; background:rgba(15, 23, 42, 0.55); border:1px solid rgba(255, 255, 255, 0.08); border-radius:8px; overflow:hidden; display:flex; }' +
     '.atf-band-dawn { width:12%; background:linear-gradient(90deg, rgba(24, 33, 54, 0.9), rgba(245, 158, 11, 0.3)); border-right:1px dashed rgba(255, 255, 255, 0.2); }' +
     '.atf-band-depart { width:16%; background:linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.2)); border-right:1px solid #10b981; box-shadow:0 0 14px rgba(16, 185, 129, 0.25) inset; }' +
@@ -413,6 +421,9 @@ function _injectActiveTripStyles() {
     '.atf-adv-time { font-family:var(--font-display, "Sora", sans-serif); font-weight:850; font-size:15px; letter-spacing:-0.02em; color:#fff; }' +
     '.atf-adv-pill { font-size:10px; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:5px; }' +
     '.atf-adv-pill strong { color:#f8fafc; }' +
+    '.atf-solar-use-btn { margin-top:8px; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; padding:5px 10px; border-radius:6px; border:1px solid rgba(16,185,129,0.4); background:rgba(16,185,129,0.12); color:#6ee7b7; cursor:pointer; transition:background .15s, color .15s; }' +
+    '.atf-solar-use-btn:hover { background:rgba(16,185,129,0.22); color:#f8fafc; }' +
+    '.atf-solar-use-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
 
     // Route & Waypoints
     '.atf-map-wrap { position:relative; height:130px; border-radius:10px; overflow:hidden; border:1px solid rgba(255, 255, 255, 0.08); background:#16203a; margin-bottom:8px; }' +
@@ -817,12 +828,14 @@ function mountActiveTripFull(slotEl, props) {
             '<div class="atf-info-box" id="atf-pillar-info-box"></div>' +
           '</div>' : '') +
 
-          // Solar Horizon & Departure Window Hero (real sunrise/sunset)
-          '<div class="atf-solar-hero">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center;">' +
-              '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
-              '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
-            '</div>' +
+           // Solar Horizon & Departure Window Hero (real sunrise/sunset)
+           '<div class="atf-solar-hero">' +
+             '<div class="atf-solar-head">' +
+               '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
+               '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
+               '<button type="button" class="atf-solar-toggle" aria-label="Toggle Daylight &amp; Departure Window" aria-expanded="true" title="Toggle">▾</button>' +
+             '</div>' +
+             '<div class="atf-solar-body">' +
             (hasSun
               ? '<div class="solar-timeline-track-wrap">' +
                   '<div class="atf-solar-bar">' +
@@ -841,15 +854,16 @@ function mountActiveTripFull(slotEl, props) {
                 '</div>'
               : '<div class="atf-solar-unavail">' + _solarStatusBadge() + '</div>') +
             '<div class="atf-adv-grid">' +
-              '<div class="atf-adv-card depart">' +
-                '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
-                '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
-                '<div class="adv-pills-list">' +
-                  '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
-                  '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
-                  '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
-                '</div>' +
-              '</div>' +
+               '<div class="atf-adv-card depart">' +
+                 '<div class="atf-adv-badge">🎯 SUGGESTED START</div>' +
+                 '<div class="atf-adv-time">' + (startT ? _esc(startT) : '—') + '</div>' +
+                 '<div class="adv-pills-list">' +
+                   '<span class="atf-adv-pill">🌡️ <strong>' + (highC != null ? _esc(Math.round(highC) + '°C') : '—') + '</strong> ' + (cur && cur.condition ? _esc(cur.condition) : 'Conditions') + '</span>' +
+                   '<span class="atf-adv-pill">💨 <strong>' + (windKmh != null ? _esc(Math.round(windKmh) + ' km/h') : '—') + '</strong> Wind</span>' +
+                   '<span class="atf-adv-pill">🛡️ <strong>' + (daylightTxt ? _esc(daylightTxt) : '—') + '</strong> Daylight</span>' +
+                 '</div>' +
+                 (hasSun ? '<button type="button" class="atf-solar-use-btn" data-solar-use="start" aria-label="Use suggested start time">Use Start Time</button>' : '') +
+               '</div>' +
               '<div class="atf-adv-card camp">' +
                 '<div class="atf-adv-badge">⏰ TARGET CAMP</div>' +
                 '<div class="atf-adv-time">' + (campT ? 'Before ' + _esc(campT) : '—') + '</div>' +
@@ -857,9 +871,10 @@ function mountActiveTripFull(slotEl, props) {
                   '<span class="atf-adv-pill">🌡️ <strong>' + (lowC != null ? _esc(Math.round(lowC) + '°C') : '—') + '</strong> Night low</span>' +
                   '<span class="atf-adv-pill">🌧️ <strong>' + (rainPct != null ? _esc(Math.round(rainPct) + '%') : '—') + '</strong> Rain chance</span>' +
                   '<span class="atf-adv-pill">🌅 <strong>' + (sunsetT ? _esc(sunsetT) : '—') + '</strong> Sunset</span>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
+               '</div>' +
+             '</div>' +
+             '</div>' +
+           '</div>' +
           '</div>' +
 
           // Route Map Mini Preview Card (real route / neutral empty state).
@@ -1012,6 +1027,41 @@ function mountActiveTripFull(slotEl, props) {
       }
     });
   });
+
+  // Solar hero collapse/expand toggle
+  var solarHero = slotEl.querySelector('.atf-solar-hero');
+  var solarToggle = slotEl.querySelector('.atf-solar-toggle');
+  if (solarHero && solarToggle) {
+    solarToggle.addEventListener('click', function () {
+      var isCollapsed = solarHero.classList.toggle('collapsed');
+      solarToggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      solarToggle.setAttribute('title', isCollapsed ? 'Expand' : 'Collapse');
+    });
+  }
+
+  // Solar hero USE suggested start time
+  var solarUseBtn = slotEl.querySelector('[data-solar-use="start"]');
+  if (solarUseBtn) {
+    solarUseBtn.addEventListener('click', function () {
+      try {
+        if (!wData || !wData.sunriseRaw) return;
+        var suggestedStart = new Date((wData.sunriseRaw + 3600) * 1000);
+        var iso = suggestedStart.toISOString();
+        var curDraft = _getDraft() || {};
+        curDraft.startDate = iso;
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(curDraft));
+        }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Start time updated', 'Trip start set to ' + _fmtTime(wData.sunriseRaw + 3600));
+        }
+        if (typeof window.globalUpdateTripUI === 'function') {
+          var canvas = document.getElementById('shell-canvas');
+          if (canvas) window.globalUpdateTripUI(canvas);
+        }
+      } catch (_) {}
+    });
+  }
 
   // Interactive Gear Checklist Math + PERSISTENCE (user request: toggles
   // here are real pack mutations — write through td_gear_checklist and
