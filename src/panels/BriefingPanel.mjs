@@ -555,13 +555,20 @@ function _brMount(slotEl) {
   var btn = slotEl.querySelector('[data-br-action="confirm-weather"]');
   if (btn) {
     btn.addEventListener('click', function () {
+      // Parity with AT deploy-row CTA (#at-confirm-weather-cta): serious
+      // hazards require an explicit review/acknowledgment before the
+      // forecast can be confirmed.
+      if (typeof window.atHazardsNeedAcknowledgement === 'function') {
+        try {
+          if (window.atHazardsNeedAcknowledgement()) {
+            try { window.atReviewHazards(); } catch (_) {}
+            return;
+          }
+        } catch (_) {}
+      }
       if (typeof window.globalConfirmWeather === 'function') {
         try { window.globalConfirmWeather(); } catch (_) {}
       }
-      // Parity with the AT deploy-row CTA (#at-confirm-weather-cta): after
-      // confirming, the CTA disappears instead of morphing into a pill in
-      // place — the panel shows its confirmed state on the next refresh
-      // (isConfirmed hides the CTA entirely).
       btn.style.display = 'none';
     });
   }

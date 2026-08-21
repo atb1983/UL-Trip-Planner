@@ -2370,6 +2370,10 @@ function globalArrangeActiveTripWidgets() {
         slot.style.display = 'none';
         continue;
       }
+      if (id === 'slot-gearpack-at' && !atIsPluginEnabled('gearManager')) {
+        slot.style.display = 'none';
+        continue;
+      }
       // On-Trail Water Radar renders on the in-app Map — it is map-plugin
       // owned, so hide it alongside the map card when the plugin is off
       // (the widget cannot show without an inmap surface).
