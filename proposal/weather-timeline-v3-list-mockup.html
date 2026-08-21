@@ -216,35 +216,6 @@
   }
   .day-tab .day-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 
-  /* ── At-a-glance summary strip (numbers first, story second) ── */
-  .glance-strip {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-  .glance-capsule {
-    background: rgba(255,255,255,0.025);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 7px 9px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .glance-capsule .g-ico { font-size: 15px; line-height: 1; flex-shrink: 0; }
-  .glance-capsule .g-lbl { font-size: 9px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-tertiary); }
-  .glance-capsule .g-val { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 2px; letter-spacing: -0.01em; }
-  .glance-capsule.depart { border-color: var(--success-border); background: linear-gradient(135deg, var(--success-soft) 0%, transparent 100%); }
-  .glance-capsule.camp { border-color: var(--purple-border); background: linear-gradient(135deg, var(--purple-soft) 0%, transparent 100%); }
-  .glance-capsule.return { border-color: var(--success-border); background: linear-gradient(135deg, var(--success-soft) 0%, transparent 100%); }
-  .glance-capsule.coldest { border-color: rgba(56,189,248,0.3); background: linear-gradient(135deg, var(--ice-soft) 0%, transparent 100%); }
-  .glance-capsule.hottest { border-color: var(--warning-border); background: linear-gradient(135deg, var(--warning-soft) 0%, transparent 100%); }
-  .glance-capsule.depart .g-lbl { color: var(--success); }
-  .glance-capsule.camp .g-lbl { color: var(--purple); }
-  .glance-capsule.return .g-lbl { color: var(--success); }
-  .glance-capsule.coldest .g-lbl { color: var(--ice); }
-  .glance-capsule.hottest .g-lbl { color: var(--warning); }
-  .glance-capsule .g-val small { font-size: 10px; color: var(--text-tertiary); font-weight: 500; }
 
   /* ── Hazard notice (single banner; rows use rail dots, not tags) ── */
   .hazard-note {
@@ -493,8 +464,8 @@
      for readability. */
   .wt-body { display: flex; flex-direction: column; gap: 8px; margin-top: 0; }
 
-  /* Both / Hourly / Temp — compact segmented that lives inline in the
-     scrub HUD row (first chip), so the timeline saves a whole row. */
+  /* Both / Hourly / Temp — compact segmented overlaid at the top-right of
+     the timeline stage (floating toolbar above the curve). */
   .tl-mode-toggle {
     display: inline-flex;
     align-self: center;
@@ -503,6 +474,15 @@
     background: rgba(255,255,255,0.03);
     overflow: hidden;
     flex-shrink: 0;
+  }
+  .tl-stage .tl-mode-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 7;
+    background: rgba(15,23,42,0.92);
+    border-color: var(--border-strong);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
   }
   .tl-mode-toggle button {
     border: none;
@@ -593,8 +573,68 @@
   .card-badge.purple { color: var(--purple); background: var(--purple-soft); border: 1px solid var(--purple-border); }
   .card-badge.green { color: var(--success); background: var(--success-soft); border: 1px solid var(--success-border); }
 
+  /* ── Variant labels (Mini / Standard / Full) ── */
+  .variant-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 26px 2px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .variant-label:first-child { margin-top: 0; }
+  .variant-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Mini widget: compact single-day at-a-glance (dashboard size) ── */
+  .mn-head { padding: 10px 14px; }
+  .mn-head .panel-icon { width: 26px; height: 26px; font-size: 13px; }
+  .mn-head .panel-title { font-size: 12.5px; }
+  .mn-body { padding: 10px 12px 12px; gap: 8px; }
+  .mn-stage {
+    position: relative;
+    height: 64px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.012) 100%), var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .mn-dot { position: absolute; transform: translate(-50%,-50%); width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; z-index: 3; pointer-events: none; }
+  .mn-dot.cold { background: var(--ice); box-shadow: 0 0 8px rgba(56,189,248,0.8); }
+  .mn-dot.hot { background: var(--warning); box-shadow: 0 0 8px rgba(245,158,11,0.8); }
+  .mn-scrub { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); opacity: 0; transition: opacity 0.15s ease; z-index: 4; pointer-events: none; box-shadow: 0 0 6px rgba(6,182,212,0.6); }
+  .mn-stage:hover .mn-scrub { opacity: 0.9; }
+  .mn-readout { position: absolute; top: 5px; right: 6px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--text-primary); background: rgba(0,0,0,0.72); padding: 2px 7px; border-radius: 99px; z-index: 5; pointer-events: none; }
+  .mn-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .mn-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px; border: 1px solid var(--border); border-radius: 7px; background: rgba(255,255,255,0.02); min-width: 0; }
+  .mn-stat i { font-style: normal; font-size: 12px; line-height: 1; }
+  .mn-stat b { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-primary); }
+  .mn-stat em { font-style: normal; font-size: 8px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-tertiary); }
+  .mn-stat.mn-camp em { color: var(--purple); }
+  .mn-stat.mn-return em { color: var(--success); }
+  .mn-stat.mn-cold em { color: var(--ice); }
+  .mn-stat.mn-hot em { color: var(--warning); }
+
+  /* ── Full widget: timeline + y-axis temp scale + day summary ── */
+  .ft-flex { display: flex; gap: 6px; }
+  .ft-yaxis { width: 28px; flex-shrink: 0; position: relative; height: 140px; }
+  .mode-temp .ft-yaxis { height: 210px; }
+  .mode-hourly .ft-yaxis { display: none; }
+  .ft-ylabel { position: absolute; right: 2px; transform: translateY(-50%); font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; color: var(--text-tertiary); }
+  .ft-main { flex: 1; min-width: 0; }
+  .ft-hgrid { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .ft-hgridline { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,0.05); }
+  .ft-day-marker { position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; }
+  .ft-day-marker.dawn { border-left: 1px dashed rgba(251,191,36,0.45); }
+  .ft-day-marker.dusk { border-left: 1px dashed rgba(168,85,247,0.45); }
+  .ft-day-ico { position: absolute; top: 30px; left: 1px; font-size: 10px; line-height: 1; transform: translateX(-50%); }
+  .ft-evchip { position: absolute; transform: translate(-50%,-50%); z-index: 4; pointer-events: none; display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-mono); font-size: 8.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,0.55); }
+  .ft-evchip.rain { background: rgba(8,47,73,0.92); color: #bae6fd; border: 1px solid rgba(56,189,248,0.4); }
+  .ft-evchip.wind { background: rgba(46,16,69,0.92); color: #e9d5ff; border: 1px solid rgba(168,85,247,0.4); }
+
   @media (max-width: 560px) {
-    .glance-strip { grid-template-columns: repeat(2, 1fr); }
     .event-row { grid-template-columns: 46px 18px 1fr; }
     .ev-val { grid-column: 3; margin-top: 4px; flex-direction: row; align-items: center; gap: 8px; text-align: left; }
     .ev-val .v-cap { order: 2; }
@@ -607,6 +647,10 @@
     .tl-rain-bar { width: 4px; }
     .tl-hour-lbl { font-size: 8px; }
     .wt-scrub-hud { gap: 5px 10px; }
+    /* Mini + full on narrow screens */
+    .mn-stats { grid-template-columns: repeat(2, 1fr); }
+    .ft-yaxis { height: 108px; }
+    .mode-temp .ft-yaxis { height: 160px; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
@@ -617,10 +661,27 @@
 
 <div class="page-header">
   <h1>24h Trekking Timeline — v3</h1>
-  <p>Polished list layout · chronologically ordered events on a time rail, grouped by phase · one number per row, hazards in one place</p>
+  <p>Three widget sizes — mini at-a-glance, standard list ⇄ timeline, and the full timeline with a temp scale, on-curve events &amp; day summary</p>
 </div>
 
 <div class="mockup-wrap">
+  <!-- ── Mini widget: single-day at-a-glance (dashboard size) ── -->
+  <div class="variant-label">Variant · Mini</div>
+  <div class="widget-frame" id="wt-mini">
+    <div class="panel-head mn-head">
+      <span class="panel-icon">📊</span>
+      <span class="panel-title">Today · Timeline</span>
+      <span class="panel-haz" id="mn-haz" role="button" tabindex="0" aria-expanded="true" title=""></span>
+    </div>
+    <div class="panel-body mn-body">
+      <div id="mn-spark"></div>
+      <div class="mn-stats" id="mn-stats"></div>
+      <div id="mn-hazard"></div>
+    </div>
+  </div>
+
+  <!-- ── Standard widget: list ⇄ timeline ── -->
+  <div class="variant-label">Variant · Standard</div>
   <div class="widget-frame" id="wt-widget">
     <div class="panel-head">
       <span class="panel-icon">📊</span>
@@ -635,11 +696,25 @@
     <div class="panel-body">
       <div class="day-tabs" id="wt-days" role="tablist" aria-label="Trekking Day"></div>
       <div id="view-list">
-        <div class="glance-strip" id="wt-glance"></div>
         <div id="wt-hazard" style="margin-top:10px;"></div>
         <div class="event-list" id="wt-events" style="margin-top:6px;"></div>
       </div>
       <div id="view-timeline" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- ── Full widget: the timeline view with extra detail ── -->
+  <div class="variant-label">Variant · Full</div>
+  <div class="widget-frame" id="wt-full">
+    <div class="panel-head">
+      <span class="panel-icon">📊</span>
+      <span class="panel-title">Timeline · Full</span>
+      <span class="panel-haz" id="ft-haz" role="button" tabindex="0" aria-expanded="true" title=""></span>
+      <span class="panel-badge demo" role="button" tabindex="0" title="Demo data — add API key">Demo data</span>
+    </div>
+    <div class="panel-body">
+      <div class="day-tabs" id="ft-days" role="tablist" aria-label="Trekking Day"></div>
+      <div id="ft-timeline"></div>
     </div>
   </div>
 </div>
@@ -794,17 +869,22 @@
   }
 
   function renderDays() {
-    const tabs = document.getElementById('wt-days');
-    tabs.innerHTML = Object.keys(DAYS).map(k => {
-      const d = DAYS[k];
-      const active = +k === currentDay ? ' active' : '';
-      const sel = +k === currentDay ? 'true' : 'false';
-      return `<button class="day-tab${active}" role="tab" aria-selected="${sel}" data-day="${k}"><span class="day-dot"></span> ${esc(d.date)}</button>`;
-    }).join('');
-    tabs.querySelectorAll('.day-tab').forEach(b => {
-      b.addEventListener('click', () => {
-        currentDay = +b.getAttribute('data-day');
-        renderDays(); renderGlance(); renderHazard(); renderList(); renderTimeline();
+    // Standard + full widgets share one day selection: switching in either
+    // re-renders both (the mini stays pinned to "today" = day 1).
+    ['wt-days', 'ft-days'].forEach(function (id) {
+      const tabs = document.getElementById(id);
+      if (!tabs) return;
+      tabs.innerHTML = Object.keys(DAYS).map(k => {
+        const d = DAYS[k];
+        const active = +k === currentDay ? ' active' : '';
+        const sel = +k === currentDay ? 'true' : 'false';
+        return `<button class="day-tab${active}" role="tab" aria-selected="${sel}" data-day="${k}"><span class="day-dot"></span> ${esc(d.date)}</button>`;
+      }).join('');
+      tabs.querySelectorAll('.day-tab').forEach(b => {
+        b.addEventListener('click', () => {
+          currentDay = +b.getAttribute('data-day');
+          renderDays(); renderHazard(); renderList(); renderTimeline(); renderFull(); syncFtHazard();
+        });
       });
     });
   }
@@ -832,20 +912,6 @@
       const n = (buildEvents(DAYS[currentDay]).hazards || []).length;
       if (n) icon.title = n + ' hazard' + (n > 1 ? 's' : '') + ' detected — tap to ' + (hazardOpen ? 'hide' : 'show');
     }
-  }
-
-  function renderGlance() {
-    const d = DAYS[currentDay];
-    const strip = document.getElementById('wt-glance');
-    // Quick trip: no camping — the Camp capsule becomes Return (🏁).
-    const mid = d.quickTrip
-      ? '<div class="glance-capsule return"><span class="g-ico" aria-hidden="true">🏁</span><div><div class="g-lbl">Return</div><div class="g-val">' + esc(d.returnTime) + '</div></div></div>'
-      : '<div class="glance-capsule camp"><span class="g-ico" aria-hidden="true">⛺</span><div><div class="g-lbl">Camp</div><div class="g-val">' + esc(d.campTime) + '</div></div></div>';
-    strip.innerHTML =
-      '<div class="glance-capsule depart"><span class="g-ico" aria-hidden="true">🚀</span><div><div class="g-lbl">Depart</div><div class="g-val">' + esc(d.departTime) + '</div></div></div>'
-      + mid
-      + '<div class="glance-capsule coldest"><span class="g-ico" aria-hidden="true">🥶</span><div><div class="g-lbl">Coldest</div><div class="g-val">' + esc(d.coldest.temp) + ' <small>' + esc(d.coldest.time) + '</small></div></div></div>'
-      + '<div class="glance-capsule hottest"><span class="g-ico" aria-hidden="true">☀️</span><div><div class="g-lbl">Hottest</div><div class="g-val">' + esc(d.hottest.temp) + ' <small>' + esc(d.hottest.time) + '</small></div></div></div>';
   }
 
   function renderHazard() {
@@ -1035,7 +1101,13 @@
     wrap.innerHTML =
       '<div class="wt-body">'
       // Curve hero: data-driven temp curve + trek band + pins + markers.
+      // The detail-mode toggle floats at the stage's top-right corner.
       + '<div class="tl-stage mode-' + tlMode + '">'
+      + '  <div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode">'
+      +   '<button type="button" data-tl-mode="both" aria-pressed="' + (tlMode === 'both' ? 'true' : 'false') + '" class="' + (tlMode === 'both' ? 'active' : '') + '">🟰 Both</button>'
+      +   '<button type="button" data-tl-mode="hourly" aria-pressed="' + (tlMode === 'hourly' ? 'true' : 'false') + '" class="' + (tlMode === 'hourly' ? 'active' : '') + '">💧 Hourly</button>'
+      +   '<button type="button" data-tl-mode="temp" aria-pressed="' + (tlMode === 'temp' ? 'true' : 'false') + '" class="' + (tlMode === 'temp' ? 'active' : '') + '">🌡️ Temp</button>'
+      + '  </div>'
       + '  <div class="tl-curve-zone">'
       + '    <svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
       + '      <defs><linearGradient id="wtTempGrad" x1="0" y1="0" x2="0" y2="1">'
@@ -1058,11 +1130,6 @@
       + '  <div class="tl-detail-strip" id="wt-hourly-grid"></div>'
       // Scrub HUD.
       + '  <div class="wt-scrub-hud" id="wt-scrub-hud">'
-      + '    <div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode">'
-      +   '<button type="button" data-tl-mode="both" aria-pressed="' + (tlMode === 'both' ? 'true' : 'false') + '" class="' + (tlMode === 'both' ? 'active' : '') + '">🟰 Both</button>'
-      +   '<button type="button" data-tl-mode="hourly" aria-pressed="' + (tlMode === 'hourly' ? 'true' : 'false') + '" class="' + (tlMode === 'hourly' ? 'active' : '') + '">💧 Hourly</button>'
-      +   '<button type="button" data-tl-mode="temp" aria-pressed="' + (tlMode === 'temp' ? 'true' : 'false') + '" class="' + (tlMode === 'temp' ? 'active' : '') + '">🌡️ Temp</button>'
-      + '    </div>'
       + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wt-sh-time">--:--</strong></span>'
       + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="wt-sh-temp">--</strong></span>'
       + '    <span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wt-sh-rain" style="color:var(--ice)">--</strong></span>'
@@ -1076,7 +1143,13 @@
     if (band) { band.style.left = bandLeft.toFixed(1) + '%'; band.style.width = Math.max(0, bandWidth).toFixed(1) + '%'; }
     const pinD = wrap.querySelector('#wt-pin-depart'); if (pinD) pinD.style.left = bandLeft.toFixed(1) + '%';
     const pinE = wrap.querySelector('#wt-pin-' + (d.quickTrip ? 'return' : 'camp'));
-    if (pinE) pinE.style.left = timePct(endTime).toFixed(1) + '%';
+    if (pinE) {
+      pinE.style.left = timePct(endTime).toFixed(1) + '%';
+      // Keep the end pin clear of the floating mode toggle (top-right):
+      // if it would land underneath, drop it below the toggle row.
+      const sw = (wrap.querySelector('.tl-stage') || {}).clientWidth || 0;
+      if (sw > 0 && (timePct(endTime) / 100) * sw + 36 > sw - 128) pinE.style.top = '34px';
+    }
 
     renderHourlyColumns(wrap, d);
 
@@ -1158,8 +1231,9 @@
     }
   }
 
-  function renderHourlyColumns(wrap, d) {
-    const grid = wrap.querySelector('#wt-hourly-grid');
+  // Shared hourly strip renderer: exactly 24 columns, used by both the
+  // standard and the full widgets so each stays aligned with its curve.
+  function renderHourlyGrid(grid, d) {
     if (!grid) return;
     grid.innerHTML = '';
     fullHours(d).forEach(function (item) {
@@ -1185,6 +1259,293 @@
     });
   }
 
+  function renderHourlyColumns(wrap, d) {
+    renderHourlyGrid(wrap.querySelector('#wt-hourly-grid'), d);
+  }
+
+  // ── Mini widget: single-day at-a-glance, pinned to "today" (day 1). ──
+  function renderMini() {
+    const d = DAYS[1];
+    const spark = document.getElementById('mn-spark');
+    const stats = document.getElementById('mn-stats');
+    if (!spark || !stats) return;
+    const path = buildTempPath(d);
+    const dots = tempDots(d);
+    const endTime = d.quickTrip ? d.returnTime : d.campTime;
+    const bandLeft = timePct(d.departTime);
+    const bandWidth = timePct(endTime) - bandLeft;
+    const { hazards } = buildEvents(d);
+
+    spark.innerHTML =
+      '<div class="mn-stage">'
+      + '<svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
+      +   '<defs><linearGradient id="mnTempGrad" x1="0" y1="0" x2="0" y2="1">'
+      +     '<stop offset="0%" stop-color="rgba(245,158,11,0.4)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
+      +   '<path d="' + path.area + '" fill="url(#mnTempGrad)"></path>'
+      +   '<path d="' + path.line + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"></path>'
+      + '</svg>'
+      + '<div class="wt-trek-window-band" id="mn-band"></div>'
+      + '<div class="mn-dot cold" id="mn-dot-cold" style="left:' + dots.cold.x.toFixed(1) + '%;top:' + dots.cold.y.toFixed(1) + '%"></div>'
+      + '<div class="mn-dot hot" id="mn-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%"></div>'
+      + '<div class="mn-scrub" id="mn-scrub"></div>'
+      + '<div class="mn-readout" id="mn-readout" hidden></div>'
+      + '</div>';
+
+    const band = spark.querySelector('#mn-band');
+    if (band) { band.style.left = bandLeft.toFixed(1) + '%'; band.style.width = Math.max(0, bandWidth).toFixed(1) + '%'; }
+
+    stats.innerHTML =
+      '<span class="mn-stat"><i>🚀</i><b>' + esc(d.departTime) + '</b><em>Depart</em></span>'
+      + '<span class="mn-stat ' + (d.quickTrip ? 'mn-return' : 'mn-camp') + '"><i>' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + esc(endTime) + '</b><em>' + (d.quickTrip ? 'Return' : 'Camp') + '</em></span>'
+      + '<span class="mn-stat mn-cold"><i>🥶</i><b>' + esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
+      + '<span class="mn-stat mn-hot"><i>☀️</i><b>' + esc(d.hottest.temp) + '</b><em>Hottest</em></span>';
+
+    // Compact single-line hazard banner + header chip.
+    const haz = document.getElementById('mn-hazard');
+    const chip = document.getElementById('mn-haz');
+    if (haz) {
+      if (!hazards.length) {
+        haz.innerHTML = '';
+        haz.style.display = 'none';
+        if (chip) { chip.classList.remove('show', 'yellow', 'red'); chip.title = ''; }
+      } else {
+        const sev = hazardSeverity(d);
+        const txts = hazards.map(h => h.text.replace(/<[^>]+>/g, '')).join(' · ');
+        haz.innerHTML = '<div class="hazard-note ' + (sev === 'red' ? 'red' : '') + '" style="padding:6px 10px;font-size:11px;"><span class="hi">⚠️</span><div><b>' + hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + '</b> — ' + esc(txts) + '</div></div>';
+        haz.style.display = '';
+        if (chip) { chip.classList.add('show', sev); chip.classList.remove(sev === 'red' ? 'yellow' : 'red'); chip.innerHTML = '⚠️ ' + hazards.length; chip.title = hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + ' detected'; }
+      }
+    }
+
+    // Sparkline scrub: hover shows a readout of the hour under the cursor.
+    const stage = spark.querySelector('.mn-stage');
+    const hrs = fullHours(d);
+    if (stage) {
+      stage.addEventListener('mousemove', function (ev) {
+        const rect = stage.getBoundingClientRect();
+        const frac = (ev.clientX - rect.left) / rect.width;
+        const idx = Math.max(0, Math.min(23, Math.round(frac * 24 - 0.5)));
+        const scrub = spark.querySelector('#mn-scrub');
+        if (scrub) scrub.style.left = (hourX(idx) * 100).toFixed(1) + '%';
+        const read = spark.querySelector('#mn-readout');
+        if (read) {
+          read.hidden = false;
+          read.textContent = hrs[idx].h + ':00 · ' + (hrs[idx].t > 0 ? '+' : '') + hrs[idx].t + '°';
+        }
+      });
+      stage.addEventListener('mouseleave', function () {
+        const scrub = spark.querySelector('#mn-scrub');
+        if (scrub) scrub.style.left = '';
+        const read = spark.querySelector('#mn-readout');
+        if (read) read.hidden = true;
+      });
+    }
+  }
+
+  // ── Full widget: the timeline with extra detail — a y-axis temp scale,
+  //    dawn/dusk markers, on-curve weather chips, an enriched HUD (UV +
+  //    cloud) and a per-day summary row. ──
+  let ftMode = 'both';
+
+  function enrich(hrs) {
+    return hrs.map(o => {
+      const hNum = parseInt(o.h, 10);
+      const cloud = o.r >= 40 ? 90 : o.r > 10 ? 70 : (hNum >= 6 && hNum < 20) ? 18 + ((hNum * 7) % 22) : 12;
+      let uv = 0;
+      if (hNum >= 9 && hNum <= 17) {
+        const base = 8 - Math.abs(hNum - 13);
+        uv = Math.max(0, Math.round(base * (cloud >= 70 ? 0.3 : cloud >= 45 ? 0.6 : 1)));
+      }
+      return Object.assign({}, o, { cloud, uv });
+    });
+  }
+
+  function renderFull() {
+    const d = DAYS[currentDay];
+    const wrap = document.getElementById('ft-timeline');
+    if (!wrap) return;
+
+    const path = buildTempPath(d);
+    const dots = tempDots(d);
+    const hrs = fullHours(d);
+    const sc = tempScale(hrs);
+    const endTime = d.quickTrip ? d.returnTime : d.campTime;
+    const bandLeft = timePct(d.departTime);
+    const bandWidth = timePct(endTime) - bandLeft;
+    const showBandLabel = bandWidth >= 16;
+    const bandLabel = d.quickTrip ? '🥾 Evening loop' : '🥾 Trekking window';
+
+    // Y-axis: 5° steps within the data range, aligned to the curve.
+    let yLines = '';
+    let yLabels = '';
+    const first = Math.ceil(sc.lo / 5) * 5;
+    for (let t = first; t <= sc.hi + 0.001; t += 5) {
+      const y = (tempY(t, sc) / 90) * 100;
+      yLines += '<div class="ft-hgridline" style="top:' + y.toFixed(1) + '%"></div>';
+      yLabels += '<span class="ft-ylabel" style="top:' + y.toFixed(1) + '%">' + (t > 0 ? '+' : '') + t + '°</span>';
+    }
+
+    // Vertical 2h gridlines + x labels.
+    let gridLines = '';
+    let xLabels = '';
+    for (let h = 0; h < 24; h += 2) {
+      const pct = hourX(h) * 100;
+      gridLines += '<span class="tl-gridline" style="left:' + pct.toFixed(1) + '%"></span>';
+      xLabels += '<span class="tl-xlabel" style="left:' + pct.toFixed(1) + '%">' + String(h).padStart(2, '0') + '</span>';
+    }
+
+    // On-curve weather chips (rain peak / gust peak), skipped when they'd
+    // sit exactly on a cold/hot dot (same hour → same point on the curve).
+    const chip = (o, label, cls) => {
+      if (!o) return '';
+      const x = hourX(parseInt(o.h, 10)) * 100;
+      const y = (tempY(o.t, sc) / 90) * 100;
+      return '<div class="ft-evchip ' + cls + '" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%">' + label + '</div>';
+    };
+    const rainPeakO = hrs.reduce((a, b) => (b.r > (a ? a.r : -1) ? b : a), null);
+    const gustPeakO = hrs.reduce((a, b) => (b.g > (a ? a.g : -1) ? b : a), null);
+    let cIdx = 0, hIdx = 0;
+    hrs.forEach((o, i) => { if (o.t < hrs[cIdx].t) cIdx = i; if (o.t > hrs[hIdx].t) hIdx = i; });
+    const dotHours = [hrs[cIdx].h, hrs[hIdx].h];
+    const weatherChips =
+      (rainPeakO && dotHours.indexOf(rainPeakO.h) === -1 ? chip(rainPeakO, '🌧️ ' + rainPeakO.r + '%', 'rain') : '')
+      + (gustPeakO && dotHours.indexOf(gustPeakO.h) === -1 ? chip(gustPeakO, '💨 ' + gustPeakO.g + ' km/h', 'wind') : '');
+
+    wrap.innerHTML =
+      '<div class="wt-body">'
+      + '<div class="tl-stage mode-' + ftMode + '" id="ft-stage">'
+      + '  <div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode">'
+      +   '<button type="button" data-ft-mode="both" aria-pressed="' + (ftMode === 'both' ? 'true' : 'false') + '" class="' + (ftMode === 'both' ? 'active' : '') + '">🟰 Both</button>'
+      +   '<button type="button" data-ft-mode="hourly" aria-pressed="' + (ftMode === 'hourly' ? 'true' : 'false') + '" class="' + (ftMode === 'hourly' ? 'active' : '') + '">💧 Hourly</button>'
+      +   '<button type="button" data-ft-mode="temp" aria-pressed="' + (ftMode === 'temp' ? 'true' : 'false') + '" class="' + (ftMode === 'temp' ? 'active' : '') + '">🌡️ Temp</button>'
+      + '  </div>'
+      + '  <div class="ft-flex">'
+      + '    <div class="ft-yaxis">' + yLabels + '</div>'
+      + '    <div class="ft-main">'
+      + '      <div class="tl-curve-zone">'
+      + '        <svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
+      + '          <defs><linearGradient id="ftTempGrad" x1="0" y1="0" x2="0" y2="1">'
+      + '            <stop offset="0%" stop-color="rgba(245,158,11,0.45)"/><stop offset="60%" stop-color="rgba(6,182,212,0.2)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
+      + '          <path d="' + path.area + '" fill="url(#ftTempGrad)"></path>'
+      + '          <path d="' + path.line + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"></path>'
+      + '        </svg>'
+      + '        <div class="ft-hgrid">' + yLines + '</div>'
+      + '        <div class="tl-gridlines">' + gridLines + '</div>'
+      + '        <div class="ft-day-marker dawn" style="left:' + timePct(d.dawn).toFixed(1) + '%" title="Dawn ' + esc(d.dawn) + '"><span class="ft-day-ico">🌅</span></div>'
+      + '        <div class="ft-day-marker dusk" style="left:' + timePct(d.dusk).toFixed(1) + '%" title="Dusk ' + esc(d.dusk) + '"><span class="ft-day-ico">🌇</span></div>'
+      + '        <div class="wt-trek-window-band">' + (showBandLabel ? '<span class="wt-trek-band-label">' + bandLabel + '</span>' : '') + '</div>'
+      + '        <div class="wt-timeline-pin depart">🚀 ' + esc(d.departTime) + '</div>'
+      + (d.quickTrip
+          ? '        <div class="wt-timeline-pin return">🏁 ' + esc(d.returnTime) + '</div>'
+          : '        <div class="wt-timeline-pin camp">⛺ ' + esc(d.campTime) + '</div>')
+      + weatherChips
+      + '        <div class="tl-dot cold" id="ft-dot-cold" style="left:' + dots.cold.x.toFixed(1) + '%;top:' + dots.cold.y.toFixed(1) + '%" title="Coldest: ' + dots.cold.temp + '°C"><span class="tl-dot-lbl">' + dots.cold.temp + '°</span></div>'
+      + '        <div class="tl-dot hot" id="ft-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%" title="Hottest: ' + dots.hot.temp + '°C"><span class="tl-dot-lbl">' + dots.hot.temp + '°</span></div>'
+      + '        <div class="tl-scrub" id="ft-scrub"></div>'
+      + '        <div class="tl-xaxis">' + xLabels + '</div>'
+      + '      </div>'
+      + '      <div class="tl-detail-strip" id="ft-hourly-grid"></div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="wt-scrub-hud" id="ft-hud">'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="ft-sh-time">--:--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="ft-sh-temp">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="ft-sh-rain" style="color:var(--ice)">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="ft-sh-gust" style="color:var(--purple)">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">☀️</span><strong id="ft-sh-uv" style="color:var(--warning)">--</strong></span>'
+      + '    <span class="sh"><span class="sh-ico" aria-hidden="true">☁️</span><strong id="ft-sh-cloud">--</strong></span>'
+      + '    <span class="sh sh-status"><span id="ft-sh-status" class="card-badge cyan">ON TRAIL</span></span>'
+      + '  </div>'
+      + '</div>'
+      + '</div>';
+
+    const band = wrap.querySelector('.wt-trek-window-band');
+    if (band) { band.style.left = bandLeft.toFixed(1) + '%'; band.style.width = Math.max(0, bandWidth).toFixed(1) + '%'; }
+    const pinD = wrap.querySelector('.wt-timeline-pin.depart'); if (pinD) pinD.style.left = bandLeft.toFixed(1) + '%';
+    const pinE = wrap.querySelector('.wt-timeline-pin.' + (d.quickTrip ? 'return' : 'camp'));
+    if (pinE) {
+      pinE.style.left = timePct(endTime).toFixed(1) + '%';
+      // Keep the end pin clear of the floating mode toggle (top-right).
+      const sw = (wrap.querySelector('.tl-stage') || {}).clientWidth || 0;
+      if (sw > 0 && (timePct(endTime) / 100) * sw + 36 > sw - 128) pinE.style.top = '34px';
+    }
+
+    renderHourlyGrid(wrap.querySelector('#ft-hourly-grid'), d);
+
+    // Mode toggle re-renders with the chosen detail set.
+    wrap.querySelectorAll('.tl-mode-toggle button').forEach(btn => {
+      btn.addEventListener('click', function () {
+        const m = btn.getAttribute('data-ft-mode');
+        if (m && m !== ftMode) { ftMode = m; renderFull(); }
+      });
+    });
+
+    // Stage-wide scrub (relative to the curve+strip column, not the y-axis).
+    const mainEl = wrap.querySelector('.ft-main');
+    const enriched = enrich(hrs);
+    if (mainEl) {
+      mainEl.addEventListener('mousemove', function (ev) {
+        const rect = mainEl.getBoundingClientRect();
+        const frac = (ev.clientX - rect.left) / rect.width;
+        const idx = Math.max(0, Math.min(23, Math.round(frac * 24 - 0.5)));
+        const cols = wrap.querySelectorAll('.tl-hour');
+        for (let ci = 0; ci < cols.length; ci++) cols[ci].classList.remove('active');
+        if (cols[idx]) cols[idx].classList.add('active');
+        updateScrubFt(wrap, d, enriched[idx], false);
+      });
+      mainEl.addEventListener('mouseleave', function () {
+        const cols = wrap.querySelectorAll('.tl-hour');
+        for (let ci = 0; ci < cols.length; ci++) cols[ci].classList.remove('active');
+        const dep = hrs.find(o => o.depart) || enriched[12];
+        if (dep) updateScrubFt(wrap, d, dep, true);
+      });
+    }
+
+    const dep = hrs.find(o => o.depart) || enriched[12];
+    if (dep) updateScrubFt(wrap, d, dep, true);
+  }
+
+  // ── Full HUD: same chips as the standard plus UV and cloud. ──
+  function updateScrubFt(wrap, d, item, isDefault) {
+    const hNum = parseInt(item.h, 10);
+    const scrub = wrap.querySelector('#ft-scrub');
+    if (scrub) {
+      scrub.style.left = (hourX(hNum) * 100).toFixed(1) + '%';
+      scrub.classList.toggle('on', !isDefault);
+    }
+    const set = (id, txt) => { const el = wrap.querySelector('#' + id); if (el) el.textContent = txt; };
+    set('ft-sh-time', item.h + ':00');
+    set('ft-sh-temp', (item.t > 0 ? '+' : '') + item.t + '°C');
+    set('ft-sh-rain', item.r + '% · ' + (item.r / 10).toFixed(1) + ' mm/h');
+    set('ft-sh-gust', item.g + ' km/h');
+    set('ft-sh-uv', String(item.uv != null ? item.uv : 0));
+    set('ft-sh-cloud', (item.cloud != null ? item.cloud : 0) + '%');
+    const shStatus = wrap.querySelector('#ft-sh-status');
+    if (shStatus) {
+      const s = statusFor(d, item);
+      shStatus.textContent = s.text;
+      shStatus.className = s.cls;
+    }
+  }
+
+  // ── Full header hazard chip (same severity logic as the standard). ──
+  function syncFtHazard() {
+    const d = DAYS[currentDay];
+    const { hazards } = buildEvents(d);
+    const icon = document.getElementById('ft-haz');
+    if (!icon) return;
+    if (!hazards.length) {
+      icon.classList.remove('show', 'yellow', 'red');
+      icon.title = '';
+      return;
+    }
+    const sev = hazardSeverity(d);
+    icon.classList.add('show', sev);
+    icon.classList.remove(sev === 'red' ? 'yellow' : 'red');
+    icon.innerHTML = '⚠️ ' + hazards.length;
+    icon.title = hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + ' detected';
+  }
+
   function wireHazardIcon() {
     const icon = document.getElementById('wt-haz');
     if (!icon || typeof icon.addEventListener !== 'function') return;
@@ -1196,10 +1557,12 @@
   }
 
   renderDays();
-  renderGlance();
   renderHazard();
   renderList();
   wireHazardIcon();
+  renderMini();
+  renderFull();
+  syncFtHazard();
 </script>
 
 </body>
