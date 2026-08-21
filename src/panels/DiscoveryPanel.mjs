@@ -874,19 +874,21 @@
       (place.wikipedia && String(place.wikipedia).indexOf('http') === 0
         ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link">📖 Wikipedia: ' + _esc(place.name || 'this location') + '</a>'
         : '') +
-      // ── Sticky actions bar (2 rows like Favourites) ──
+      // ── Sticky actions bar (Plan Trip + Overflow Menu) ──
       '<div class="disc-detail-actions">' +
-        // Row 1: Plan trip + icon-only actions
-        '<div class="disc-detail-actions-primary">' +
-          '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 Plan trip</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" aria-label="Open on map"><span aria-hidden="true">🌍</span></button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" aria-label="Share"><span aria-hidden="true">🔗</span></button>' +
-        '</div>' +
-        // Row 2: Save as favourite (full width, shows saved state)
-        '<div class="disc-detail-actions-secondary">' +
-          (place.saved
-            ? '<button type="button" class="disc-detail-fav-btn disc-detail-fav-btn--saved" id="disc-detail-fav-btn" data-id="' + place.id + '">⭐ Saved to favourites</button>'
-            : '<button type="button" class="disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '">⭐ Save as favourite</button>') +
+        '<button type="button" class="panel-btn disc-plan-btn disc-plan-btn--green" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 Plan trip</button>' +
+        '<div class="disc-detail-overflow-wrap">' +
+          '<button type="button" class="panel-btn panel-btn-ghost disc-detail-more-btn" id="disc-detail-more-btn" aria-haspopup="true" aria-expanded="false" title="More options">⋯</button>' +
+          '<div class="disc-detail-menu" id="disc-detail-menu" role="menu" hidden>' +
+            '<div class="disc-menu-group-label">Routing &amp; Map</div>' +
+            '<button type="button" class="disc-menu-item disc-create-route-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🗺️</span> Create route</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🌍</span> Open on map</button>' +
+            '<div class="disc-menu-divider"></div>' +
+            '<div class="disc-menu-group-label">Location</div>' +
+            '<button type="button" class="disc-menu-item disc-detail-fav-btn' + (place.saved ? ' disc-detail-fav-btn--saved' : '') + '" id="disc-detail-fav-btn" data-id="' + place.id + '" role="menuitem"><span>⭐</span> ' + (place.saved ? 'Saved to favourites' : 'Save as favourite') + '</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" role="menuitem"><span>🔗</span> Share location</button>' +
+            '<button type="button" class="disc-menu-item disc-detail-set-home-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" role="menuitem"><span>🏠</span> Set as home</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -912,6 +914,56 @@
     setTimeout(function () {
       var container = document.querySelector('[data-subpanel="disc-detail"] .insp-subpanel-body');
       if (!container) return;
+
+      // Overflow menu toggle
+      var moreBtn = container.querySelector('.disc-detail-more-btn');
+      var menu = container.querySelector('.disc-detail-menu');
+      if (moreBtn && menu) {
+        moreBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var isHidden = menu.hidden;
+          menu.hidden = !isHidden;
+          moreBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        });
+        document.addEventListener('click', function _onDocClick(e) {
+          if (!menu.hidden && !menu.contains(e.target) && e.target !== moreBtn) {
+            menu.hidden = true;
+            moreBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      // Create route button — opens router with location as first waypoint
+      var createRouteBtn = container.querySelector('.disc-create-route-btn');
+      if (createRouteBtn) {
+        createRouteBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (menu) menu.hidden = true;
+          var lat = parseFloat(createRouteBtn.getAttribute('data-lat'));
+          var lon = parseFloat(createRouteBtn.getAttribute('data-lon'));
+          var name = createRouteBtn.getAttribute('data-name') || 'Starting Point';
+
+          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+
+          var waypoints = !isNaN(lat) && !isNaN(lon)
+            ? [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+            : [];
+
+          if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('map', {
+              newRoute: true,
+              waypoints: waypoints,
+              transportMode: 'walk'
+            }, { push: true });
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
+            }
+          } else if (typeof globalShowToast === 'function') {
+            globalShowToast('Map router is not available.', 'warning');
+          }
+        });
+      }
 
       // Save / Unsave as favourite — toggle between save and unsave
       var favBtn = container.querySelector('#disc-detail-fav-btn');
@@ -1066,6 +1118,7 @@
       if (mapBtn) {
         mapBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
           var name = mapBtn.getAttribute('data-name') || '';
@@ -1101,6 +1154,7 @@
       if (shareBtn) {
         shareBtn.addEventListener('click', function (e) {
           e.stopPropagation();
+          if (menu) menu.hidden = true;
           _sharePlace({
             name: shareBtn.getAttribute('data-name'),
             lat: shareBtn.getAttribute('data-lat'),
@@ -1108,6 +1162,57 @@
             wiki: shareBtn.getAttribute('data-wiki')
           });
         });
+      }
+
+      // Set as home button
+      var setHomeBtn = container.querySelector('.disc-detail-set-home-btn');
+      if (setHomeBtn) {
+        setHomeBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (menu) menu.hidden = true;
+          var lat = parseFloat(setHomeBtn.getAttribute('data-lat'));
+          var lon = parseFloat(setHomeBtn.getAttribute('data-lon'));
+          var name = setHomeBtn.getAttribute('data-name') || 'Home';
+          if (isNaN(lat) || isNaN(lon)) {
+            if (typeof globalShowToast === 'function') globalShowToast('Cannot set home — invalid coordinates.', 'warning');
+            return;
+          }
+          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+            var currentHome = _readHomeLocation();
+            var hasCurrent = currentHome && currentHome.lat != null && currentHome.name;
+            window.globalShowConfirmDialogV2({
+              title: hasCurrent ? 'Change home location?' : 'Set home location?',
+              message: hasCurrent
+                ? 'Replace current home "' + _esc(currentHome.name) + '" with "' + _esc(name) + '"?'
+                : 'Set "' + _esc(name) + '" as your home base?',
+              confirmLabel: hasCurrent ? 'Change' : 'Set home',
+              cancelLabel: 'Cancel',
+              iconHtml: '🏠',
+              type: 'primary',
+              onConfirm: function () {
+                _setHomeLocation(name, lat, lon);
+              }
+            });
+          } else {
+            _setHomeLocation(name, lat, lon);
+          }
+        });
+      }
+
+      function _setHomeLocation(name, lat, lon) {
+        try {
+          var fLat = parseFloat(lat);
+          var fLon = parseFloat(lon);
+          if (typeof window !== 'undefined' && window.globalLocationStore
+            && typeof window.globalLocationStore.setHomeLocation === 'function'
+            && !isNaN(fLat) && !isNaN(fLon)) {
+            window.globalLocationStore.setHomeLocation({ lat: fLat, lon: fLon }, name);
+          }
+          window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
+          if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
+        } catch (_) {
+          if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+        }
       }
     }, 100);
   }
