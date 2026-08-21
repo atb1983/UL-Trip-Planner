@@ -296,14 +296,6 @@
   color: var(--text-primary, #f8fafc); flex: 1; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* Quick "Use →" reveal button — appears on hover / selected / focus. */
-.sr-course-use {
-  flex-shrink: 0; opacity: 0; transform: translateX(4px);
-  transition: opacity 0.15s, transform 0.15s;
-}
-.sr-course-item:hover .sr-course-use,
-.sr-course-item.selected .sr-course-use,
-.sr-course-use:focus-visible { opacity: 1; transform: translateX(0); }
 .sr-course-meta {
   font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600;
   display: flex; align-items: center; gap: 6px;
@@ -747,6 +739,4 @@
      (no important-declarations — audit-important stays at baseline). */
   .sr-course-item.recent::after{animation:none}
   .sr-filter-popover.open,.sr-actions-overflow-menu.open{animation:none}
-  .sr-course-use{transition:none}
-  .sr-course-item:hover .sr-course-use,.sr-course-item.selected .sr-course-use{opacity:1;transform:none}
 }

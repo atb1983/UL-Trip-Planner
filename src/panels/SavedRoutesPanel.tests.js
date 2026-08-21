@@ -246,9 +246,9 @@ async function runTests() {
       '⚡ intensity pill builder + markup present');
     t.assert(!/sr-difficulty/.test(mjsSrc) && !/_buildDifficulty/.test(mjsSrc),
       'difficulty dots removed from panel');
-    // Row "Use →" quick-select + no-results clear search.
-    t.assert(/sr-course-use/.test(mjsSrc),
-      'per-row Use → quick-select button present');
+    // Row "Use →" quick-select removed per TODO.
+    t.assert(!/sr-course-use/.test(mjsSrc),
+      'per-row Use → quick-select button removed');
     t.assert(/id="sr-no-results-clear"/.test(mjsSrc),
       'no-results clear-search button present');
     t.assert(!/sr-search-go/.test(mjsSrc),
@@ -277,8 +277,8 @@ async function runTests() {
       'intensity pill color grading present (easy/strenuous)');
     t.assert(/srRecentPulse/.test(cssSrc2),
       'recency pulse keyframes present');
-    t.assert(/\.sr-course-use/.test(cssSrc2),
-      'Use → reveal-button styles present');
+    t.assert(!/\.sr-course-use/.test(cssSrc2),
+      'Use → reveal-button styles removed');
     t.assert(!/\.sr-btn\b/.test(cssSrc2) && !/sr-new-btn/.test(cssSrc2),
       'dead sr-btn / sr-new-btn CSS removed');
     t.assert(!/sr-difficulty/.test(cssSrc2),
