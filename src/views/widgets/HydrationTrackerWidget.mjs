@@ -126,10 +126,11 @@
       if (!isNaN(num)) return num;
     }
     try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null))) || null;
+      if (ws && typeof ws.getWeatherData === 'function') {
         var origin = draft.origin || '';
         var fcSource = draft.forecastSource || 'live';
-        var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+        var wData = ws.getWeatherData(origin || 'Mock City', false, fcSource);
         if (wData && wData.current && typeof wData.current.temp === 'number') {
           return wData.current.temp;
         }

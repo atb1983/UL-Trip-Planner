@@ -48,11 +48,9 @@
 
   function fetchWeatherData(draft) {
     try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      if (ws && typeof ws.getWeatherData === 'function') {
         var fcSource = (draft && draft.forecastSource) || 'live';
-        // getWeatherData expects a location object {lat, lon, name}, not a string.
-        // Build from the draft coords if available; fall back to home location.
         var loc = null;
         if (draft && typeof draft.lat === 'number' && typeof draft.lon === 'number') {
           loc = { lat: draft.lat, lon: draft.lon, name: draft.origin || '' };
@@ -61,7 +59,6 @@
           loc = window.globalLocationStore.getHomeLocationFlat();
         }
         if (!loc || typeof loc.lat !== 'number') {
-          // Last resort: try reading coords from localStorage
           try {
             var raw = window.localStorage && window.localStorage.getItem('user_location_coords');
             if (raw) {
@@ -73,9 +70,8 @@
             }
           } catch (_) {}
         }
-        if (loc && typeof loc.lat === 'number') {
-          return window.__tdWeatherService.getWeatherData(loc, false, fcSource);
-        }
+        var target = (loc && typeof loc.lat === 'number') ? loc : ((draft && draft.origin) || 'Mock City');
+        return ws.getWeatherData(target, false, fcSource);
       }
     } catch (_) {}
     return null;

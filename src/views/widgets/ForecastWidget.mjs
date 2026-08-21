@@ -505,13 +505,29 @@
 
   function _buildDemoWeather() {
     try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)));
+      if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
           ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
-        var w = window.__tdWeatherService.getWeatherData(origin || 'Mock City', false, 'live');
+        if (!origin && typeof window.globalLocationStore !== 'undefined' && window.globalLocationStore.getHomeLocationFlat) {
+          var home = window.globalLocationStore.getHomeLocationFlat();
+          if (home && home.name) origin = home.name;
+        }
+        var w = ws.getWeatherData(origin || 'Mock City', false, 'live');
         if (w && Array.isArray(w.days) && w.days.length > 0) {
-          return { current: w.current, days: w.days, demo: true };
+          var mappedDays = w.days.map(function (d) {
+            return {
+              weekday: d.weekday,
+              dateLabel: d.dateLabel,
+              actualHigh: d.peak && typeof d.peak.temp === 'number' ? d.peak.temp : d.actualHigh,
+              actualLow: d.cold && typeof d.cold.temp === 'number' ? d.cold.temp : d.actualLow,
+              hourly: d.hourly,
+              start: d.start || (d.peak ? { condition: d.peak.condition } : null),
+              peak: d.peak,
+              cold: d.cold
+            };
+          });
+          return { current: w.current, days: mappedDays, demo: true };
         }
       }
     } catch (_) {}

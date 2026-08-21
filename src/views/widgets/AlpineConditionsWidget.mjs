@@ -367,10 +367,15 @@ function mountAlpineConditionsWidget(slotEl, props) {
   if (baseT == null) {
     try {
       if (typeof window !== 'undefined') {
-        if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+        if (ws && typeof ws.getWeatherData === 'function') {
           var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
             ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
-          var w = window.__tdWeatherService.getWeatherData(origin || 'Mock City', false, 'live');
+          if (!origin && typeof window.globalLocationStore !== 'undefined' && window.globalLocationStore.getHomeLocationFlat) {
+            var home = window.globalLocationStore.getHomeLocationFlat();
+            if (home && home.name) origin = home.name;
+          }
+          var w = ws.getWeatherData(origin || 'Mock City', false, 'live');
           if (w && w.current && w.current.temp != null) baseT = w.current.temp;
         } else if (window.lastApiResult && window.lastApiResult.current && window.lastApiResult.current.temp != null) {
           baseT = window.lastApiResult.current.temp;

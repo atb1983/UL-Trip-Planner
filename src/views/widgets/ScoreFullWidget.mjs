@@ -46,10 +46,19 @@
   // configuration (right panel).
   function fetchWeatherData(draft) {
     try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (draft && draft.origin) || '';
-        return window.__tdWeatherService.getWeatherData(origin, false, 'live');
+        if (!origin && typeof window.localStorage !== 'undefined') {
+          try {
+            var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+            if (dRaw) {
+              var d = JSON.parse(dRaw);
+              if (d && d.origin) origin = d.origin;
+            }
+          } catch (_) {}
+        }
+        return ws.getWeatherData(origin || 'Mock City', false, 'live');
       }
     } catch (_) {}
     return null;

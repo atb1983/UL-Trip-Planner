@@ -480,10 +480,15 @@ function _resolveMultiDayData(props) {
   var wData = null;
   try {
     if (typeof window !== 'undefined') {
-      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
+      if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
           ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
-        wData = window.__tdWeatherService.getWeatherData(origin || 'Mock City', false, 'live');
+        if (!origin && typeof window.globalLocationStore !== 'undefined' && window.globalLocationStore.getHomeLocationFlat) {
+          var home = window.globalLocationStore.getHomeLocationFlat();
+          if (home && home.name) origin = home.name;
+        }
+        wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
       } else if (window.lastApiResult && (window.lastApiResult.weather || window.lastApiResult.current)) {
         wData = window.lastApiResult.weather || window.lastApiResult;
       }

@@ -12,7 +12,16 @@
  * `globalThis.X` so unmigrated classic scripts (SituationReportPresenter,
  * etc.) keep finding `LogisticsEvaluator` as a bare identifier.
  */
-import { getThresholds } from '../utils/config-accessor.mjs';
+function getThresholds() {
+  if (typeof window !== 'undefined' && window.SCORE_THRESHOLDS) return window.SCORE_THRESHOLDS;
+  if (typeof globalThis !== 'undefined' && globalThis.SCORE_THRESHOLDS) return globalThis.SCORE_THRESHOLDS;
+  return {
+    THERMAL_ADVISORY_HIGH_INTENSITY: 28,
+    THERMAL_ADVISORY_HIGH_NORMAL: 30,
+    THERMAL_ADVISORY_LOW: 5,
+    THERMAL_CRITICAL_LOW: 0
+  };
+}
 
 export const LogisticsEvaluator = {
   prepare(weather, context) {

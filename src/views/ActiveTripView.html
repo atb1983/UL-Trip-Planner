@@ -6052,6 +6052,38 @@
     background: #ef4444;
     box-shadow: 0 0 8px rgba(239,68,68,0.60);
   }
+  /* Weather warning badge on the Brief step chip — hidden once the user
+     confirms the forecast. */
+  .rm-weather-badge {
+    display: none;
+    align-items: center;
+    gap: 3px;
+    margin-top: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .ha-step:not(.done) .rm-weather-badge { display: inline-flex; }
+  .ha-step.done .rm-weather-badge { display: none !important; }
+  .rm-weather-badge.warn-high {
+    background: rgba(239,68,68,0.14);
+    color: #fca5a5;
+    border: 1px solid rgba(239,68,68,0.35);
+  }
+  .rm-weather-badge.warn-med {
+    background: rgba(245,158,11,0.14);
+    color: #fcd34d;
+    border: 1px solid rgba(245,158,11,0.35);
+  }
+  .rm-weather-badge.warn-mixed {
+    background: rgba(245,158,11,0.14);
+    color: #fcd34d;
+    border: 1px solid rgba(245,158,11,0.35);
+  }
   .ha-step[data-rm-step="gear"].active {
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--success, #10b981) 22%, transparent) 0%,

@@ -138,3 +138,7 @@ export const EnvironmentUtils = {
     return { moonrise: format(riseHour), moonset: format(setHour) };
   }
 };
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.EnvironmentUtils = EnvironmentUtils;
+}

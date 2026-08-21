@@ -19,7 +19,15 @@
  * provider via `new WeatherService(provider)` and the re-exports here
  * will move to the new DI container.
  */
-import { createTtlCache } from '../../Utils/Cache.mjs';
+export function createTtlCache() {
+  const store = new Map();
+  return {
+    get(k) { const e = store.get(k); if (!e) return null; if (e.expiry && Date.now() > e.expiry) { store.delete(k); return null; } return e.value; },
+    put(k, v, ttl = 0) { store.set(k, { value: v, expiry: ttl > 0 ? Date.now() + (ttl * 1000) : 0 }); },
+    delete(k) { store.delete(k); },
+    clear() { store.clear(); }
+  };
+}
 
 // P6.0: providers now live in standalone files. Import locally so
 // WeatherInteractor can reference them in scope, AND re-export so
@@ -27,11 +35,31 @@ import { createTtlCache } from '../../Utils/Cache.mjs';
 import { BaseWeatherProvider } from './weather-providers/BaseWeatherProvider.mjs';
 import { OpenWeatherMapProvider } from './weather-providers/OpenWeatherMapProvider.mjs';
 import { MockWeatherProvider } from './weather-providers/MockWeatherProvider.mjs';
-// P6.1: import EnvironmentUtils + LogisticsEvaluator so we can expose them
-// on window for non-ESM consumers (ActiveTripView, TripDesignerView).
-import { EnvironmentUtils } from '../utils/EnvironmentUtils.mjs';
 import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
-export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider };
+
+export const EnvironmentUtils = {
+  calculateMoonPhase(dt) {
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarFrac) {
+      return window.LunarUtils.lunarFrac(dt * 1000);
+    }
+    return (dt % 2551443) / 2551443;
+  },
+  getMoonTimes(phase) {
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarRiseSet) {
+      return window.LunarUtils.lunarRiseSet(phase);
+    }
+    const riseHour = (6 + (phase * 24)) % 24;
+    const setHour = (riseHour + 12) % 24;
+    const format = (h) => {
+      const hh = Math.floor(h);
+      const mm = Math.round((h - hh) * 60);
+      return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+    };
+    return { moonrise: format(riseHour), moonset: format(setHour) };
+  }
+};
+
+export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, LogisticsEvaluator };
 
 /**
  * INTERNAL WEATHER CONSTANTS
@@ -465,7 +493,10 @@ export class WeatherService {
     if (!forceRefresh && (data = this._cache.get(cacheKey))) {
       data = JSON.parse(data);
     } else {
-      const rawData = this._provider.fetch(searchSource, mockScenario);
+      let rawData = this._provider.fetch(searchSource, mockScenario);
+      if (!rawData && (this._provider.disabled || weatherMode === 'mock')) {
+        return WeatherInteractor.getWeatherData(locationInfo, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario, missionWindow);
+      }
       if (!rawData) return null; // disabled provider (no API key)
       data = WeatherInteractor._normalize(rawData, this._provider);
       if (weatherMode !== 'mock') {
@@ -487,8 +518,12 @@ export class WeatherService {
 // globalThis via server.js — this block is the legacy explicit mirror).
 if (typeof globalThis !== 'undefined') {
   globalThis.WeatherService = WeatherService;
+  globalThis.WeatherInteractor = WeatherInteractor;
   globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;
   globalThis.MockWeatherProvider = MockWeatherProvider;
   globalThis.EnvironmentUtils = EnvironmentUtils;
   globalThis.LogisticsEvaluator = LogisticsEvaluator;
+  if (!globalThis.__tdWeatherService) {
+    globalThis.__tdWeatherService = WeatherInteractor;
+  }
 }

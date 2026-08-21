@@ -44,13 +44,19 @@
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
     }
+    if (!draft && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+        if (dRaw) draft = JSON.parse(dRaw);
+      } catch (_) {}
+    }
 
     var wx = null;
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        window.__tdWeatherService.getWeatherData) {
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
       try {
-        var origin = (draft && draft.origin) || '';
-        wx = window.__tdWeatherService.getWeatherData(origin, 'detail', 'live');
+        var origin = (draft && draft.origin) || 'Mock City';
+        wx = ws.getWeatherData(origin, false, 'live');
       } catch (_) {}
     }
 

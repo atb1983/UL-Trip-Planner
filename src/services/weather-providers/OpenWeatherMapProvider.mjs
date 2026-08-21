@@ -23,10 +23,33 @@
  *   - Geocode cache via createTtlCache() (6h TTL, lat/lon-3dp key)
  */
 
-import { getApiKey } from '../../../Utils/EnvKey.mjs';
-import { httpFetch } from '../../../Utils/Net.mjs';
-import { createTtlCache } from '../../../Utils/Cache.mjs';
 import { BaseWeatherProvider } from './BaseWeatherProvider.mjs';
+
+function createTtlCache() {
+  const store = new Map();
+  return {
+    get(k) { const e = store.get(k); if (!e) return null; if (e.expiry && Date.now() > e.expiry) { store.delete(k); return null; } return e.value; },
+    put(k, v, ttl = 0) { store.set(k, { value: v, expiry: ttl > 0 ? Date.now() + (ttl * 1000) : 0 }); },
+    delete(k) { store.delete(k); },
+    clear() { store.clear(); }
+  };
+}
+
+function getApiKey(name) {
+  if (typeof globalThis !== 'undefined' && typeof globalThis.getApiKey === 'function' && globalThis.getApiKey !== getApiKey) {
+    return globalThis.getApiKey(name);
+  }
+  if (typeof process !== 'undefined' && process.env && process.env[name]) return process.env[name];
+  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage.getItem(name.toLowerCase()) || '';
+  return '';
+}
+
+function httpFetch(url, options = {}) {
+  if (typeof globalThis !== 'undefined' && typeof globalThis.httpFetch === 'function') {
+    return globalThis.httpFetch(url, options);
+  }
+  return { getResponseCode: () => 500, getContentText: () => '' };
+}
 
 // Module-level geocode cache (Phase 24 replacement for CacheService.getScriptCache).
 // The shim's getScriptCache() returned the same shared instance behind _localCache
@@ -258,4 +281,8 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     globalThis._Logger?.info('[REVGEO-OWM] returning fallback:', fallback);
     return fallback;
   }
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;
 }

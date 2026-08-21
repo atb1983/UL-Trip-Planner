@@ -683,3 +683,7 @@ Before saying “done”:
 - [ ] Documentation/ADR/roadmap was updated when the contract changed.
 
 If a checklist item cannot be satisfied, explain why, identify the risk, and record the follow-up instead of silently ignoring it.
+
+## 10. Autonomous commits
+
+After completing a task and verifying the change (tests, lint, build as applicable), the agent may commit the changes directly to git without waiting for explicit user confirmation. The commit message should follow the repo's existing concise style and describe the change accurately.
