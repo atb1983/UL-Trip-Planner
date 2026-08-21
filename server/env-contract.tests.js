@@ -144,4 +144,45 @@ assert.equal(getRuntimeConfig({ ...base, PORT: '4310' }).port, 4310, 'port is no
 assert.equal(isPlaceholder('example-secret'), true);
 assert.equal(isPlaceholder('a'.repeat(64)), false);
 
+// ── PR-S2 drift gate ──────────────────────────────────────────────────────
+// Every process.env.* name read by server runtime code must appear in
+// .env.example so a new deployment variable cannot ship undocumented.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const templatePath = path.join(__dirname, '..', '.env.example');
+const template = fs.readFileSync(templatePath, 'utf8');
+
+const RUNTIME_FILE_RE = /\.(js|mjs|cjs)$/;
+const TEST_FILE_RE = /\.tests\.js$/;
+const ENV_NAME_RE = /process\.env\.([A-Z_][A-Z_0-9]*)/g;
+
+function collectRuntimeFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectRuntimeFiles(abs, out);
+    else if (entry.isFile() && RUNTIME_FILE_RE.test(entry.name) && !TEST_FILE_RE.test(entry.name)) {
+      out.push(abs);
+    }
+  }
+  return out;
+}
+
+const usedEnvNames = new Set();
+for (const file of collectRuntimeFiles(__dirname)) {
+  const source = fs.readFileSync(file, 'utf8');
+  for (const match of source.matchAll(ENV_NAME_RE)) usedEnvNames.add(match[1]);
+}
+
+const missingFromTemplate = [...usedEnvNames].filter((name) => !template.includes(name)).sort();
+assert.deepEqual(
+  missingFromTemplate,
+  [],
+  `variables read by server code but missing from .env.example: ${missingFromTemplate.join(', ')}`
+);
+assert.ok(!/#\s*SESSION_SECRET=/m.test(template), '.env.example must not ship SESSION_SECRET commented out (it is the primary production secret)');
+assert.ok(/^[^#\n]*MONGO_URI=mongodb:/m.test(template), '.env.example must provide a working local MONGO_URI default');
+
 console.log('env-contract.tests.js: all assertions passed');
+console.log(`env-contract.tests.js: .env.example drift gate covers ${usedEnvNames.size} environment variables`);
