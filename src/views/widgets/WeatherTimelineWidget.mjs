@@ -475,10 +475,86 @@ function _switchDay(slotEl, multiDayData, dayNum) {
   _renderHourlyColumns(slotEl, d);
 }
 
+function _resolveMultiDayData(props) {
+  if (props && props.multiDayData) return props.multiDayData;
+  var wData = null;
+  try {
+    if (typeof window !== 'undefined') {
+      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
+          ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
+        wData = window.__tdWeatherService.getWeatherData(origin || 'Mock City', false, 'live');
+      } else if (window.lastApiResult && (window.lastApiResult.weather || window.lastApiResult.current)) {
+        wData = window.lastApiResult.weather || window.lastApiResult;
+      }
+    }
+  } catch (_) {}
+
+  if (wData && Array.isArray(wData.days) && wData.days.length > 0) {
+    var result = {};
+    for (var dIdx = 0; dIdx < Math.min(3, wData.days.length); dIdx++) {
+      var d = wData.days[dIdx];
+      var dayNum = dIdx + 1;
+      var hourly = Array.isArray(d.hourly) ? d.hourly : [];
+      var hours = [];
+      var minT = 999;
+      var maxT = -999;
+      var minTime = '05:00';
+      var maxTime = '14:00';
+
+      for (var h = 0; h < 24; h++) {
+        var slotObj = hourly[h] ? (hourly[h].slot || hourly[h]) : null;
+        var t = slotObj && slotObj.temp != null ? slotObj.temp : (d.peak ? d.peak.temp : 18);
+        var r = slotObj && slotObj.rain != null ? slotObj.rain : 0;
+        var g = slotObj && slotObj.wind != null ? slotObj.wind : 12;
+        var hStr = (h < 10 ? '0' : '') + h;
+
+        var ic = '☀️';
+        if (h < 6 || h > 20) ic = '🌙';
+        else if (r > 40) ic = '🌧️';
+        else if (r > 10) ic = '⛅';
+        else if (t < 0) ic = '🥶';
+
+        if (t < minT) { minT = t; minTime = hStr + ':00'; }
+        if (t > maxT) { maxT = t; maxTime = hStr + ':00'; }
+
+        hours.push({
+          h: hStr,
+          icon: ic,
+          temp: t,
+          rain: r,
+          gust: g,
+          isDepart: h === 6,
+          isCamp: h === 18
+        });
+      }
+
+      result[dayNum] = {
+        date: 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
+        departTime: '06:00 AM',
+        departPct: 25,
+        campTime: '18:00 PM',
+        campPct: 75,
+        coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime },
+        hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime },
+        svgLine: 'M 0,70 Q 75,80 150,60 T 300,20 T 450,50 T 600,75',
+        svgArea: 'M 0,70 Q 75,80 150,60 T 300,20 T 450,50 T 600,75 L 600,90 L 0,90 Z',
+        dotColdPct: 22,
+        dotColdTop: 68,
+        dotHotPct: 58,
+        dotHotTop: 20,
+        hours: hours
+      };
+    }
+    return result;
+  }
+  return DEFAULT_MULTI_DAY;
+}
+
 function mountWeatherTimelineWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
-  var multiDayData = props.multiDayData || DEFAULT_MULTI_DAY;
+  var multiDayData = _resolveMultiDayData(props);
   var isDemo = _isDemoMode();
 
   var headerHtml = _renderHeader(isDemo);

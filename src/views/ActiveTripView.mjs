@@ -3158,7 +3158,7 @@ function atHydrateStepper(canvas) {
   var yellowOnly = !redPending && warnCounts.med > 0 && warnCounts.high === 0;
   var phaseDefs = [
     { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
-      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? 'Ready to go' : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
+      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? 'Ready to start' : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: 'On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
       state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
@@ -3671,10 +3671,11 @@ function atHydrateDeployBtn(canvas) {
       if (wxIcon) wxIcon.textContent = counts.high > 0 ? '🚩' : (counts.med > 0 ? '⚠️' : '✅');
     }
     if (wxCta.classList) {
-      wxCta.classList.remove('warn-red', 'warn-amber');
-      if (redPending || counts.high > 0) wxCta.classList.add('warn-red');
+      wxCta.classList.remove('warn-red', 'warn-amber', 'amber', 'emerald');
+      if (redPending || counts.high > 0) wxCta.classList.add('warn-red', 'amber');
       else if (yellowOnly) wxCta.classList.add('emerald');
-      else if (counts.med > 0) wxCta.classList.add('warn-amber');
+      else if (counts.med > 0) wxCta.classList.add('warn-amber', 'amber');
+      else wxCta.classList.add('amber');
     }
     if (typeof wxCta.setAttribute === 'function') {
       if (redPending) {
