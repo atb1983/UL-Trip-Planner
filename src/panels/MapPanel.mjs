@@ -47,6 +47,51 @@
     return fallback || key;
   }
 
+  // ── Unsaved-changes guard (edit mode) ───────────────────────────
+  // Snapshots the original waypoints when entering edit mode so back/close
+  // can warn before discarding changes.
+
+  function _snapshotWaypoints(wps) {
+    if (!Array.isArray(wps)) return null;
+    return wps.map(function (wp) {
+      return { lat: wp.lat, lon: wp.lon, name: wp.name || '', type: wp.type || 'waypt' };
+    });
+  }
+
+  function _waypointsEqual(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].lat !== b[i].lat || a[i].lon !== b[i].lon || a[i].name !== b[i].name) return false;
+    }
+    return true;
+  }
+
+  function _hasUnsavedChanges() {
+    if (!_originalWaypoints || !Array.isArray(_panelState.waypoints)) return false;
+    return !_waypointsEqual(_originalWaypoints, _panelState.waypoints);
+  }
+
+  function _confirmLeaveEdit(onConfirm) {
+    if (!_hasUnsavedChanges()) {
+      if (typeof onConfirm === 'function') onConfirm();
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: _t('panel.map.discardTitle', 'Discard route changes?'),
+        message: _t('panel.map.discardMsg', 'You have unsaved changes to this route.'),
+        confirmLabel: _t('panel.map.discardConfirm', 'Discard'),
+        cancelLabel: _t('panel.map.cancel', 'Cancel'),
+        iconHtml: '⚠️',
+        type: 'danger',
+        onConfirm: onConfirm
+      });
+    } else if (typeof onConfirm === 'function') {
+      onConfirm();
+    }
+  }
+
   /* ═══════════════════════════════════════════════════════════════
      HOME LOCATION RESOLVER
      ═══════════════════════════════════════════════════════════════ */
@@ -86,6 +131,10 @@
   var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
   var _editRouteId = null;         // saved-route id being edited (designer/SavedRoutes drill-in) — save overrides it
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
+  var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
+  var _inspGoBack = null;          // original globalRightInspector.goBack (restored on unmount)
+  var _inspClose = null;           // original globalRightInspector.close (restored on unmount)
+  var _beforeUnloadHandler = null; // stored beforeunload handler (removed on unmount)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
@@ -869,6 +918,10 @@
       } else {
         _routeFeature = null;
       }
+      // Snapshot the original waypoints so back/close can warn on unsaved edits.
+      _originalWaypoints = _snapshotWaypoints(_panelState.waypoints);
+    } else {
+      _originalWaypoints = null;
     }
     // Subscribe to location changes (re-render non-map parts when home location updates)
     _locationUnsub();
@@ -899,6 +952,34 @@
       setTimeout(function () {
         _toast(_t('panel.map.clickMapHint', 'click map to add'), 'info');
       }, 400);
+    }
+    // Unsaved-changes guard: intercept inspector back/close + browser back.
+    if (_editRouteId && typeof window !== 'undefined') {
+      var _insp = window.globalRightInspector;
+      if (_insp && typeof _insp.goBack === 'function') {
+        _inspGoBack = _insp.goBack;
+        _insp.goBack = function (extraProps) {
+          _confirmLeaveEdit(function () {
+            if (typeof _inspGoBack === 'function') _insp.goBack = _inspGoBack;
+            _inspGoBack(extraProps);
+          });
+        };
+      }
+      if (_insp && typeof _insp.close === 'function') {
+        _inspClose = _insp.close;
+        _insp.close = function () {
+          _confirmLeaveEdit(function () {
+            if (typeof _inspClose === 'function') _insp.close = _inspClose;
+            _inspClose();
+          });
+        };
+      }
+      window.addEventListener('beforeunload', _beforeUnloadHandler = function (e) {
+        if (_hasUnsavedChanges()) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
     }
   }
 
@@ -1013,6 +1094,21 @@
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }
+    // Restore inspector navigation + remove beforeunload guard.
+    if (typeof window !== 'undefined') {
+      var _insp = window.globalRightInspector;
+      if (_insp) {
+        if (_inspGoBack && typeof _insp.goBack === 'function') _insp.goBack = _inspGoBack;
+        if (_inspClose && typeof _insp.close === 'function') _insp.close = _inspClose;
+      }
+      if (_beforeUnloadHandler) {
+        window.removeEventListener('beforeunload', _beforeUnloadHandler);
+      }
+    }
+    _inspGoBack = null;
+    _inspClose = null;
+    _beforeUnloadHandler = null;
+    _originalWaypoints = null;
   }
 
   // ── Initialize the inline map via the deep interface ──
@@ -1527,7 +1623,11 @@
     if (clearBtn) {
       clearBtn.addEventListener('click', function (e) {
         e.stopPropagation();  // don't toggle route-details collapse
-        _clearRoute();
+        if (_hasUnsavedChanges()) {
+          _confirmLeaveEdit(function () { _clearRoute(); });
+        } else {
+          _clearRoute();
+        }
       });
     }
 

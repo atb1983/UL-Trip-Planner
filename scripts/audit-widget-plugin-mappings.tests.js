@@ -52,10 +52,10 @@ function tempCopy(sourcePath, mutate) {
 
   // ── Surface coverage: a declared surface slot needs a catalogue entry. ─
   const missingEntry = tempCopy(CATALOGUE_PATH, (src) =>
-    src.replace(/\s*\{ id: 'slot-pack-weight'[^\n]*\n/, '\n'));
+    src.replace(/\s*\{ id: 'slot-mission-tips'[^\n]*\n/, '\n'));
   const missingEntryResult = auditWidgetPluginMappings({ cataloguePath: missingEntry });
   assert.ok(
-    missingEntryResult.errors.some((e) => e.includes('slot-pack-weight') && e.includes('has no entry')),
+    missingEntryResult.errors.some((e) => e.includes('slot-mission-tips') && e.includes('has no entry')),
     'a surface slot missing from the catalogue must fail the audit (' + missingEntryResult.errors.join('; ') + ')'
   );
 

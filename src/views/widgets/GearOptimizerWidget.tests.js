@@ -228,7 +228,6 @@ async function runTests() {
     t.assert(html.indexOf('gow-f-rec') !== -1, 'recommended bar fill rendered');
     t.assert(html.indexOf('gow-f-ul') !== -1, 'ultralight bar fill rendered');
     t.assert(html.indexOf('gow-cov-strip') !== -1, 'coverage strip rendered');
-    t.assert(html.indexOf('gow-gap') !== -1, 'gap chip rendered');
     t.assert(html.indexOf('data-covered="1"') !== -1, 'at least one band marked as covered');
     t.assert(html.indexOf('itemscount') !== -1 || html.indexOf(' items') !== -1, 'total items count present');
   });

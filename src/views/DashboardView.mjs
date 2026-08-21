@@ -479,7 +479,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
-      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
       <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
     </div>
   </div>
@@ -503,7 +502,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
   'slot-mission-tips',
   'slot-support', 'slot-sponsor',
-  'slot-achievements', 'slot-map', 'slot-near-events', 'slot-pitch'];
+  'slot-achievements', 'slot-map', 'slot-near-events'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
@@ -524,7 +523,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-achievements': 'achievements',
   'slot-map': 'map',
   'slot-near-events': 'celestial',
-  'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearManager',
   'slot-hydration': 'weather',
 };
@@ -570,7 +568,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Achievements': 'slot-achievements',
   'Map': 'slot-map',
   'NearEvents': 'slot-near-events',
-  'Pitch': 'slot-pitch',
   'GearCloset': 'slot-gear-closet',
   'HydrationTracker': 'slot-hydration',
 };
@@ -919,7 +916,7 @@ function globalArrangeDashboardWidgets() {
       'slot-lunar-phase', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [
-      'slot-gear-closet', 'slot-pitch', 'slot-map',
+      'slot-gear-closet', 'slot-map',
       'slot-skyline', 'slot-near-events', 'slot-hydration',
       'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
@@ -931,14 +928,12 @@ function globalArrangeDashboardWidgets() {
 
   var DW_SCENARIO_HIDDEN_SLOTS = {
     'at-dashboard-welcome': [
-      'slot-history', 'slot-stats',
-      'slot-pitch'
+      'slot-history', 'slot-stats'
     ],
     'at-dashboard-active': [
       'slot-history', 'slot-inspiration', 'slot-gear-optimizer'
     ],
     'at-dashboard-returning': [
-      'slot-pitch'
     ]
   };
 
@@ -1502,15 +1497,7 @@ if (typeof window !== 'undefined') {
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();// ── P5.10 — Customize pill moved out of CANVAS_HEAD_TEMPLATE. It now lives
-//   inside CANVAS_FILTERS_BAR_TEMPLATE (defined below), nested in its own
-//   .canvas-tools / #dashboard-canvas-tools wrapper so the existing
-//   test assertions + globalUpdateCanvasTools() (which queries that ID)
-//   keep working without modification. The wrapper sits as the rightmost
-//   sibling of the .canvas-filters span inside the bar, so on the rendered
-//   right-aligned row the customize pill appears ~8px to the right of the
-//   filter pills (gap defined on .canvas-filters-bar).
-var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title">Overview</h2></div>';
+})();// Dashboard canvas head removed — no standalone title row.
 
 var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '<span class="canvas-filters">'
@@ -1815,11 +1802,11 @@ if (typeof window !== 'undefined') {
 // --- P2.12: Hero-to-header split ---
 // HERO_TEMPLATE is mounted into the shell's #shell-header slot (grid-area: "header").
 // DASHBOARD_HEADER_TEMPLATE  → just HERO_TEMPLATE (rendered into #shell-header).
-// DASHBOARD_CANVAS_TEMPLATE → CANVAS_HEAD + WIDGET_GRID (rendered into #shell-canvas).
-// DASHBOARD_TEMPLATE         → concatenation of both (kept for the no-shell fallback).
+// DASHBOARD_CANVAS_TEMPLATE → WIDGET_GRID (rendered into #shell-canvas).
+// DASHBOARD_TEMPLATE         → HERO + FILTERS_BAR + WIDGET_GRID (no-shell fallback).
 var DASHBOARD_HEADER_TEMPLATE = HERO_TEMPLATE;
-var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
-var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + CANVAS_FILTERS_BAR_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
+var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + WIDGET_GRID_TEMPLATE + '</div>';
+var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + HERO_TEMPLATE + CANVAS_FILTERS_BAR_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 
 // ─── Shell slot helpers ────────────────────────────────────────────────────
 // P2.12 cross-view helper: clear the shell's #shell-header slot so the

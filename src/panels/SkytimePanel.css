@@ -147,7 +147,7 @@
 .sky-condensed-simple-content{padding:0 12px 10px;box-sizing:border-box}
 
 /* ── Metrics row — three tinted stat pills (sunrise / sunset / moon) ── */
-.sky-condensed-metrics{display:flex;gap:6px;justify-content:center}
+.sky-condensed-metrics{display:flex;gap:6px;justify-content:center;padding:10px 0}
 /* Scoped to the condensed view: the shared .sky-stat class is also used by
    the full view's .sky-stat-row pills, which must keep block layout. */
 .sky-condensed-metrics .sky-stat{display:flex;flex-direction:column;align-items:center;gap:2px}
