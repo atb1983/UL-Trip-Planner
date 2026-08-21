@@ -149,7 +149,7 @@ function _hpCoordLabel(value) {
 function _historyPanelTripFields(t, idx) {
   var name = t.name || t.title || t.locationName || 'Trip';
   var nameCoords = _hpCoordLabel(name);
-  if (nameCoords) name = t.activity ? String(t.activity) : nameCoords;
+  if (nameCoords) name = t.activity ? String(t.activity) + ' · ' + nameCoords : nameCoords;
   var ts = t.endTs || t.startTs || t.date || t.timestamp;
   if (typeof ts !== 'number') {
     ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
@@ -411,6 +411,27 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +       '<div class="hist-hero-sub">Your complete adventure log — every trail, peak & journey</div>'
     +     '</div>'
     +   '</div>'
+    +   '<div class="hist-hero-right">'
+    +     '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+    +             '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
+    +               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
+    +                 '<div class="panel-overflow-row">' +
+    +                   '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 Newest</button>' +
+    +                   '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 Oldest</button>' +
+    +                 '</div>' +
+    +                 '<div class="panel-overflow-row">' +
+    +                   '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>' +
+    +                   '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
+    +                 '</div>' +
+    +               '</div>' +
+    +               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
+    +                 '<div class="panel-overflow-row">' +
+    +                   '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by month</button>' +
+    +                 '</div>' +
+    +               '</div>' +
+    +             '</div>' +
+    +           '</div>' +
+    +   '</div>'
     + '</div>'
     + '<div class="hist-hero-chips">'
     +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.trips + '</span> trips</span>'
@@ -432,26 +453,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
     +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
     +   '</div>'
     +   (viewToggleHtml ? '<div class="hist-view-toggle-slot">' + viewToggleHtml + '</div>' : '')
-    +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="Sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
-            '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
-              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
-                '<div class="panel-overflow-row">' +
-                  '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 Newest</button>' +
-                  '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 Oldest</button>' +
-                '</div>' +
-                '<div class="panel-overflow-row">' +
-                  '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>' +
-                  '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
-                '</div>' +
-              '</div>' +
-              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
-                '<div class="panel-overflow-row">' +
-                  '<button class="panel-overflow-row panel-overflow-toggle" id="hist-group-toggle" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by year</button>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-    '</div>';
+    + '</div>';
 
   // Horizontal Year filter chips
   if (years.length) {
@@ -464,66 +466,69 @@ function _historyPanelBuildBodyHtml(props, trips) {
     html += '</div>';
   }
 
-  // 3D Grid View Container
-  var groupByOn = false;
-  try { groupByOn = _tdsGet('td_hist_group', 'year') === 'year'; } catch (_) {}
-   html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container" style="display:' + (viewMode === 'grid' ? '' : 'none') + ';">';
-  var byYear = {};
-  for (var j = 0; j < trips.length; j++) {
-    var rf = _historyPanelTripFields(trips[j], j);
-    var yrVal = rf.year || (trips[j].date ? new Date(trips[j].date).getFullYear() : '2026');
-    var hasPhoto = !!rf.photo;
-    var coverStyle = hasPhoto
-      ? ' style="background-image:url(&quot;' + _escH(rf.photo) + '&quot;);"'
-      : '';
-    var tiles = '';
-    if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' km</span></div>';
-    if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⛰️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' m</span></div>';
-    if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' hrs</span></div>';
-    if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">🏔️</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
-    
-    var stageContent = '';
-    if (hasPhoto) {
-      stageContent = '<div class="hist-card-photo-badge" aria-hidden="true">' + rf.emoji + '</div>';
-    } else {
-      stageContent = '<div class="hist-card-glow" aria-hidden="true"></div>'
-        + '<div class="hist-card-pedestal" aria-hidden="true"></div>'
-        + '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>';
-    }
+   // 3D Grid View Container
+   var groupByOn = false;
+   try { groupByOn = _tdsGet('td_hist_group', 'month') === 'month'; } catch (_) {}
+    html += '<div class="hist-grid-cont' + (groupByOn ? ' hist-grouping-on' : '') + '" id="hist-view-grid-container" style="display:' + (viewMode === 'grid' ? '' : 'none') + ';">';
+   var byYearMonth = {};
+   for (var j = 0; j < trips.length; j++) {
+     var rf = _historyPanelTripFields(trips[j], j);
+     var yrVal = rf.year || (trips[j].date ? new Date(trips[j].date).getFullYear() : '2026');
+     var ymKey = yrVal + '-' + (rf.month || 'Jan');
+     var hasPhoto = !!rf.photo;
+     var coverStyle = hasPhoto
+       ? ' style="background-image:url(&quot;' + _escH(rf.photo) + '&quot;);"'
+       : '';
+     var tiles = '';
+     if (rf.km !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">📏</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.km)) + ' km</span></div>';
+     if (rf.elev !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⛰️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.elev)) + ' m</span></div>';
+     if (rf.hrs !== null) tiles += '<div class="hist-card-tile"><span class="hct-ico">⏱️</span><span class="hct-val">' + _escH(_historyPanelFmtNum(rf.hrs)) + ' hrs</span></div>';
+     if (!tiles) tiles = '<div class="hist-card-tile hist-card-tile--full"><span class="hct-ico">🏔️</span><span class="hct-val">' + _escH(rf.name) + '</span></div>';
+     
+     var stageContent = '';
+     if (hasPhoto) {
+       stageContent = '<div class="hist-card-photo-badge" aria-hidden="true">' + rf.emoji + '</div>';
+     } else {
+       stageContent = '<div class="hist-card-glow" aria-hidden="true"></div>'
+         + '<div class="hist-card-pedestal" aria-hidden="true"></div>'
+         + '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>';
+     }
 
-    var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
-      +   '<div class="hist-card-cover' + (hasPhoto ? ' has-photo' : '') + '"' + coverStyle + '>'
-      +     '<div class="hist-card-cover-shade"></div>'
-      +     stageContent
-      +     (yrVal ? '<span class="hist-card-cover-year">' + _escH(String(yrVal)) + '</span>' : '')
-      +     '<div class="hist-card-date">'
-      +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
-      +       '<span class="hist-card-date-mon">' + _escH(rf.month) + '</span>'
-      +       (rf.time ? '<span class="hist-card-date-time">' + _escH(rf.time) + '</span>' : '')
-      +     '</div>'
-      +   '</div>'
-      +   '<div class="hist-card-body">'
-      +     '<h4 class="hist-card-title">' + _escH(rf.name) + '</h4>'
-      +     (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
-      +   '</div>'
-      +   '<div class="hist-card-tiles">' + tiles + '</div>'
-      +   '<div class="hist-card-footer">'
-      +     '<span class="hist-card-cta">View details →</span>'
-      +   '</div>'
-      + '</div>';
-    if (!byYear[yrVal]) byYear[yrVal] = [];
-    byYear[yrVal].push(cardHtml);
-  }
-  var groupYears = Object.keys(byYear).sort(function (a, b) { return Number(b) - Number(a); });
-  for (var gy = 0; gy < groupYears.length; gy++) {
-    var gYear = groupYears[gy];
-    var gCount = byYear[gYear].length;
-    html += '<div class="hist-group-head" data-group-year="' + _escH(gYear) + '">'
-      + '<span class="hgh-year">' + _escH(gYear) + '</span>'
-      + '<span class="hgh-count">' + gCount + ' ' + (gCount === 1 ? 'trip' : 'trips') + '</span>'
-      + '</div>';
-    html += byYear[gYear].join('');
-  }
+     var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" data-year-month="' + _escH(ymKey) + '" role="button" tabindex="0" aria-label="View details for ' + _escH(rf.name) + '">'
+       +   '<div class="hist-card-cover' + (hasPhoto ? ' has-photo' : '') + '"' + coverStyle + '>'
+       +     '<div class="hist-card-cover-shade"></div>'
+       +     stageContent
+       +     (yrVal ? '<span class="hist-card-cover-year">' + _escH(String(yrVal)) + '</span>' : '')
+       +     '<div class="hist-card-date">'
+       +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
+       +       '<span class="hist-card-date-mon">' + _escH(rf.month) + '</span>'
+       +       (rf.time ? '<span class="hist-card-date-time">' + _escH(rf.time) + '</span>' : '')
+       +     '</div>'
+       +   '</div>'
+       +   '<div class="hist-card-activity-badge" aria-hidden="true">' + _escH(rf.emoji) + '</div>'
+       +   '<div class="hist-card-body">'
+       +     '<h4 class="hist-card-title">' + _escH(rf.name) + '</h4>'
+       +     (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
+       +   '</div>'
+       +   '<div class="hist-card-tiles">' + tiles + '</div>'
+       +   '<div class="hist-card-footer">'
+       +     '<span class="hist-card-cta">View details →</span>'
+       +   '</div>'
+       + '</div>';
+     if (!byYearMonth[ymKey]) byYearMonth[ymKey] = [];
+     byYearMonth[ymKey].push(cardHtml);
+   }
+   var groupKeys = Object.keys(byYearMonth).sort(function (a, b) { return b.localeCompare(a); });
+   for (var gy = 0; gy < groupKeys.length; gy++) {
+     var gKey = groupKeys[gy];
+     var gCount = byYearMonth[gKey].length;
+     var gLabel = gKey.replace(/^(.*?)-/, function (_, y, m) { return m + ' ' + y; });
+     html += '<div class="hist-group-head" data-group-year-month="' + _escH(gKey) + '">'
+       + '<span class="hgh-year">' + _escH(gLabel) + '</span>'
+       + '<span class="hgh-count">' + gCount + ' ' + (gCount === 1 ? 'trip' : 'trips') + '</span>'
+       + '</div>';
+     html += byYearMonth[gKey].join('');
+   }
   html += '</div>';
 
   // Table View Container
@@ -680,8 +685,8 @@ function _histSyncGroupHeaders(slotEl) {
   var heads = slotEl.querySelectorAll('.hist-group-head');
   for (var i = 0; i < heads.length; i++) {
     var h = heads[i];
-    var year = h.getAttribute('data-group-year');
-    var cards = year ? slotEl.querySelectorAll('.hist-grid-cont .trip-item-clickable[data-year="' + year + '"]') : [];
+    var ymKey = h.getAttribute('data-group-year-month');
+    var cards = ymKey ? slotEl.querySelectorAll('.hist-grid-cont .trip-item-clickable[data-year-month="' + ymKey + '"]') : [];
     var visible = false;
     for (var c = 0; c < cards.length; c++) {
       if (cards[c].style.display !== 'none') { visible = true; break; }
@@ -717,12 +722,12 @@ function _wireOverflowMenu(slotEl) {
   var popover = slotEl.querySelector('#hist-overflow-popover');
   if (!btn || !popover) return;
 
-  var sortOrder = 'newest';
-  var groupBy = 'year';
-  try {
-    sortOrder = _tdsGet('td_hist_sort', 'newest');
-    groupBy = _tdsGet('td_hist_group', 'year');
-  } catch (_) {}
+   var sortOrder = 'newest';
+   var groupBy = 'month';
+   try {
+     sortOrder = _tdsGet('td_hist_sort', 'newest');
+     groupBy = _tdsGet('td_hist_group', 'month');
+   } catch (_) {}
 
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -777,11 +782,11 @@ function _wireOverflowMenu(slotEl) {
 
   var groupToggle = slotEl.querySelector('#hist-group-toggle');
   if (groupToggle) {
-    groupToggle.setAttribute('aria-checked', groupBy === 'year' ? 'true' : 'false');
+    groupToggle.setAttribute('aria-checked', groupBy === 'month' ? 'true' : 'false');
     groupToggle.addEventListener('click', function (e) {
       e.stopPropagation();
-      var val = groupToggle.getAttribute('aria-checked') === 'true' ? 'none' : 'year';
-      groupToggle.setAttribute('aria-checked', val === 'year' ? 'true' : 'false');
+      var val = groupToggle.getAttribute('aria-checked') === 'true' ? 'none' : 'month';
+      groupToggle.setAttribute('aria-checked', val === 'month' ? 'true' : 'false');
       _tdsSet('td_hist_group', val);
       if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
         historyPanelMount(slotEl, {});

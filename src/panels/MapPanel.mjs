@@ -290,9 +290,10 @@
       // Actions
       + '<div>'
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
-      + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
-      + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
-      + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
+       + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
+       + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
+       + '<span class="mp-demo-badge" id="mp-demo-badge" role="status" title="' + _t('panel.map.demoBadgeTitle', 'OpenRouteService API key required for real routes — showing demo route. Click to manage API keys.') + '" style="display:none"><span class="plugin-demo-badge-icon" aria-hidden="true">🎭</span> Demo</span>'
+       + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
       + '<div class="mp-transport-popover-label" data-i18n="panel.map.transportLabel">Transport</div>'
       + '<div class="mp-transport-item" data-transport="walk" role="menuitem" tabindex="0"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span></div>'
       + '<div class="mp-transport-item" data-transport="cycle" role="menuitem" tabindex="0"><span aria-hidden="true">🚴</span> <span data-i18n="panel.map.transportCycle">Cycle</span></div>'
@@ -1575,12 +1576,40 @@
     var calcWrap = slotEl.querySelector('#mp-calc-wrap');
     var calcBtn = slotEl.querySelector('#mp-calc-route-btn');
     var transportPopover = slotEl.querySelector('#mp-transport-popover');
+    var demoBadge = slotEl.querySelector('#mp-demo-badge');
+    var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+    var hasOrsKey = !!(status.openrouteservice && status.openrouteservice.configured);
+    if (demoBadge) {
+      demoBadge.style.display = hasOrsKey ? 'none' : 'inline-flex';
+      if (!hasOrsKey) {
+        demoBadge.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('apikeys');
+          }
+        });
+        demoBadge.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal('apikeys');
+            }
+          }
+        });
+      }
+    }
     if (calcBtn && calcWrap && transportPopover) {
-      // Clicking the button toggles the transport mode popover
+      // Clicking the button toggles the transport mode popover (or opens API keys if missing)
       calcBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (_panelState.waypoints.length < 2) {
           _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
+          return;
+        }
+        if (!hasOrsKey) {
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('apikeys');
+          }
           return;
         }
         var isHidden = transportPopover.hidden;

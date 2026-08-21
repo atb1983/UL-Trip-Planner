@@ -451,10 +451,6 @@ var HERO_TEMPLATE = `
 // Order in the DOM = display priority order.
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-zone" id="dashboard-widget-zone">
-  <div class="dw-global-tools" id="dw-global-tools">
-    <button type="button" class="dw-tool-btn" data-dw-action="expand-all" aria-label="Expand all widgets" title="Expand all">⊞</button>
-    <button type="button" class="dw-tool-btn" data-dw-action="collapse-all" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
-  </div>
   <!-- 🎯 Focus section -->
   <div class="dw-section" id="dw-focus-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-focus-head">
@@ -462,8 +458,8 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-focus-count">--</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand Focus" title="Expand">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Focus" title="Collapse">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
       </span>
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
@@ -1090,7 +1086,7 @@ function globalArrangeDashboardWidgets() {
     });
   }
 
-  // ── Per-section expand/collapse buttons ──
+  // ── Per-section widget expand/collapse ──
   var secTools = document.querySelectorAll('.dw-sec-tools');
   secTools.forEach(function (tools) {
     tools.addEventListener('click', function (e) {
@@ -1099,48 +1095,20 @@ function globalArrangeDashboardWidgets() {
       e.stopPropagation();
       var head = tools.closest('.dw-section-head');
       if (!head) return;
-      var wrapId = head.id.replace('-head', '-wrap');
-      var wrap = document.getElementById(wrapId);
-      if (!wrap) return;
+      var gridId = head.id.replace('-head', '-grid');
+      var grid = document.getElementById(gridId);
+      if (!grid) return;
       var action = btn.getAttribute('data-dw-sec-action');
-      if (action === 'expand') {
-        wrap.classList.remove('collapsed');
-        wrap.setAttribute('aria-expanded', 'true');
-      } else if (action === 'collapse') {
-        wrap.classList.add('collapsed');
-        wrap.setAttribute('aria-expanded', 'false');
-      }
-      if (wrapId === 'dw-focus-wrap') _dwCollapsed.focus = wrap.classList.contains('collapsed');
-      else if (wrapId === 'dw-secondary-wrap') _dwCollapsed.secondary = wrap.classList.contains('collapsed');
-      _saveDwCollapse();
+      var widgets = grid.querySelectorAll('[data-widget]');
+      widgets.forEach(function (w) {
+        if (action === 'collapse') {
+          w.classList.add('collapsed');
+        } else {
+          w.classList.remove('collapsed');
+        }
+      });
     });
   });
-
-  // ── Global expand/collapse all widgets ──
-  var globalTools = document.getElementById('dw-global-tools');
-  if (globalTools) {
-    globalTools.addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('[data-dw-action]') : null;
-      if (!btn) return;
-      var action = btn.getAttribute('data-dw-action');
-      var focusWrap = document.getElementById('dw-focus-wrap');
-      var secWrap = document.getElementById('dw-secondary-wrap');
-      var focusHead = document.getElementById('dw-focus-head');
-      var secHead = document.getElementById('dw-secondary-head');
-      if (action === 'expand-all') {
-        if (focusWrap) { focusWrap.classList.remove('collapsed'); focusWrap.setAttribute('aria-expanded', 'true'); }
-        if (secWrap) { secWrap.classList.remove('collapsed'); secWrap.setAttribute('aria-expanded', 'true'); }
-        _dwCollapsed.focus = false;
-        _dwCollapsed.secondary = false;
-      } else if (action === 'collapse-all') {
-        if (focusWrap) { focusWrap.classList.add('collapsed'); focusWrap.setAttribute('aria-expanded', 'false'); }
-        if (secWrap) { secWrap.classList.add('collapsed'); secWrap.setAttribute('aria-expanded', 'false'); }
-        _dwCollapsed.focus = true;
-        _dwCollapsed.secondary = true;
-      }
-      _saveDwCollapse();
-    });
-  }
 
   // B12: Show empty state when all widgets are hidden
   // (all plugins disabled + all user-hidden).

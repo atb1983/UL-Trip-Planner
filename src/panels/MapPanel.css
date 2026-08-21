@@ -580,7 +580,11 @@
 .leaflet-tooltip.mp-pending-tooltip::before { border-top-color: rgba(255,255,255,0.15) !important; }
 
 /* ── Calculate Route wrapper (relative for transport popover) ── */
-.mp-calc-wrap { position: relative; }
+.mp-calc-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+.mp-demo-badge { display: none; align-items: center; gap: 4px; font-size: 9px; font-weight: 800; background: rgba(241,196,15,0.18); color: #f1c40f; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(241,196,15,0.4); cursor: pointer; user-select: none; transition: background .15s ease, transform .15s ease; letter-spacing: 0.3px; text-transform: uppercase; }
+.mp-demo-badge:hover { background: rgba(241,196,15,0.28); transform: translateY(-1px); }
+.mp-demo-badge:focus-visible { outline: 2px solid #f1c40f; outline-offset: 2px; }
+.mp-demo-badge .plugin-demo-badge-icon { font-size: 11px; line-height: 1; }
 
 /* ── Transport mode popover (triggered from Calculate Route) ── */
 .mp-transport-popover {

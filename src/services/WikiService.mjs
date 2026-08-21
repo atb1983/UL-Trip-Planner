@@ -126,8 +126,14 @@ export const WikiService = {
           return null;
         }
       }
-      // Client-side path
-      return fetch(url, { headers: { 'Accept': 'application/json' } })
+      // Client-side & server-side fetch path (Wikimedia requires a descriptive User-Agent)
+      return fetch(url, {
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)',
+          'Api-User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)'
+        }
+      })
         .then(function(res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();

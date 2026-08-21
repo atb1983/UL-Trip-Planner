@@ -35,8 +35,10 @@
     + '.fc-hero-right{flex-shrink:0;text-align:right;}'
     + '.fc-hero-temp{font-family:Outfit,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fc-trend-wrap{margin:0 0 10px;}'
+    + '.fc-trend-wrap{margin:0 0 10px;position:relative;}'
     + '.fc-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
+    + '.fc-trend-tooltip{position:absolute;top:0;left:0;padding:6px 10px;background:rgba(15,23,42,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.4);}'
+    + '.fc-trend-tooltip.visible{opacity:1;}'
     + '.fc-card-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}'
     + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease}'
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-1px)}'
@@ -184,16 +186,19 @@
     for (var i2 = 0; i2 < n; i2++) {
       var xi = x(i2).toFixed(1);
       var label = (i2 === 0 ? 'Today' : (days[i2].weekday || ''));
+      var dayDate = days[i2].dateLabel || label;
+      var hiTitle = highs[i2] !== null ? dayDate + '\nHigh: ' + Math.round(highs[i2]) + '°' : null;
+      var loTitle = lows[i2] !== null ? dayDate + '\nLow: ' + Math.round(lows[i2]) + '°' : null;
       labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? 'var(--accent,#06b6d4)' : 'var(--text-tertiary,#64748b)') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + _esc(label) + '</text>';
       if (highs[i2] !== null) {
         var yh = y(highs[i2]).toFixed(1);
         hiPts.push(xi + ',' + yh);
-        dots += '<circle cx="' + xi + '" cy="' + yh + '" r="3" fill="#fbbf24" stroke="rgba(11,15,25,0.7)" stroke-width="1"/>';
+        dots += '<circle cx="' + xi + '" cy="' + yh + '" r="3" fill="#fbbf24" stroke="rgba(11,15,25,0.7)" stroke-width="1">' + (hiTitle ? '<title>' + _esc(hiTitle) + '</title>' : '') + '</circle>';
       }
       if (lows[i2] !== null) {
         var yl = y(lows[i2]).toFixed(1);
         loPts.push(xi + ',' + yl);
-        dots += '<circle cx="' + xi + '" cy="' + yl + '" r="2.6" fill="#60a5fa" stroke="rgba(11,15,25,0.7)" stroke-width="1"/>';
+        dots += '<circle cx="' + xi + '" cy="' + yl + '" r="2.6" fill="#60a5fa" stroke="rgba(11,15,25,0.7)" stroke-width="1">' + (loTitle ? '<title>' + _esc(loTitle) + '</title>' : '') + '</circle>';
       }
     }
     var hiPath = hiPts.length > 1 ? 'M ' + hiPts.join(' L ') : '';
@@ -272,7 +277,7 @@
       '</div>';
 
     // Temperature trend band chart (filled in by _renderData)
-    var trendHtml = '<div class="fc-trend-wrap" id="fc-trend-chart"></div>';
+    var trendHtml = '<div class="fc-trend-wrap" id="fc-trend-chart"><div class="fc-trend-tooltip" id="fc-trend-tooltip" hidden></div></div>';
 
     // Build 5 placeholder day cards in a compact 5-column grid
     var cardsHtml = '';
@@ -400,6 +405,49 @@
     var chartEl = slotEl.querySelector('#fc-trend-chart');
     if (chartEl && typeof chartEl.innerHTML !== 'undefined') {
       chartEl.innerHTML = _buildTrendSvg(days, 'fcTrend');
+      var svg = chartEl.querySelector && chartEl.querySelector('svg');
+      var tooltip = chartEl.querySelector && chartEl.querySelector('#fc-trend-tooltip');
+      if (svg && tooltip && days.length > 0) {
+        var circleEls = svg.querySelectorAll('circle');
+        var padL = 30, padR = 8, padT = 12, padB = 22;
+        var w = 340, h = 96;
+        var plotW = w - padL - padR;
+        var n = Math.min(days.length, 5);
+        var stepX = n > 1 ? plotW / (n - 1) : 0;
+        function getDayInfo(idx) {
+          if (idx < 0 || idx >= days.length || !days[idx]) return null;
+          var d = days[idx];
+          var label = idx === 0 ? 'Today' : (d.weekday || 'Day ' + (idx + 1));
+          var date = d.dateLabel || label;
+          var high = typeof d.actualHigh === 'number' ? Math.round(d.actualHigh) + '°' : '--';
+          var low = typeof d.actualLow === 'number' ? Math.round(d.actualLow) + '°' : '--';
+          return { label: label, date: date, high: high, low: low, x: padL + idx * stepX };
+        }
+        circleEls.forEach(function (circle) {
+          circle.addEventListener('mouseenter', function (e) {
+            var cx = parseFloat(circle.getAttribute('cx'));
+            var cy = parseFloat(circle.getAttribute('cy'));
+            var idx = Math.round((cx - padL) / (stepX || 1));
+            var info = getDayInfo(idx);
+            if (!info) return;
+            tooltip.innerHTML = '<div style="font-weight:800;margin-bottom:2px;">' + _esc(info.date) + '</div>' +
+              '<div style="color:#fbbf24;">High: ' + _esc(info.high) + '</div>' +
+              '<div style="color:#60a5fa;">Low: ' + _esc(info.low) + '</div>';
+            tooltip.classList.add('visible');
+            var rect = chartEl.getBoundingClientRect();
+            var svgRect = svg.getBoundingClientRect();
+            var scaleX = svgRect.width / w;
+            var scaleY = svgRect.height / h;
+            var tx = (info.x * scaleX) + 8;
+            var ty = (cy * scaleY) - 40;
+            tooltip.style.left = tx + 'px';
+            tooltip.style.top = ty + 'px';
+          });
+          circle.addEventListener('mouseleave', function () {
+            tooltip.classList.remove('visible');
+          });
+        });
+      }
     }
 
     for (var di = 0; di < days.length; di++) {

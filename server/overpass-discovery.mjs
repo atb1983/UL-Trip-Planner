@@ -74,14 +74,14 @@ const { logOperationalEvent } = require('./operational-log.js');
 const OVERPASS_MAX_BYTES = 10 * 1024 * 1024; // Overpass area scans can be large
 
 // ── Overpass endpoints ──────────────────────────────────────────────
-// Primary: kumi.systems (community instance, typically faster than the
-// overloaded main instance). Fallback: overpass-api.de (the official
-// public instance). Both are free, no API key required.
+// Primary: official Overpass API server. Fallbacks: lz4 instance & Swiss mirror.
 const OVERPASS_ENDPOINTS = [
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass-api.de/api/interpreter'
+  'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.osm.ch/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter'
 ];
-const OVERPASS_TIMEOUT_MS = 20000;  // 20s per endpoint attempt
+const OVERPASS_TIMEOUT_MS = 15000;
 
 // ── Public API ──────────────────────────────────────────────────────
 export async function fetchNearbyLocations(
@@ -204,7 +204,15 @@ export async function fetchNearbyLocations(
 
       }
     }
-    // All endpoints failed
+    // All Overpass endpoints failed — attempt Wikipedia Geosearch fallback
+    try {
+      var geoFallbacks = await _fetchWikipediaGeosearch(lat, lon, r, _regionLangFor(lat, lon));
+      if (geoFallbacks && geoFallbacks.length) {
+        _cachePut(cacheKey, geoFallbacks);
+        return geoFallbacks;
+      }
+    } catch (_) {}
+
     logOperationalEvent({
       event: 'discovery_provider_failed',
       code: lastError || 'PROVIDER_ERROR',
@@ -501,6 +509,11 @@ function _wikiLangFromUrl(url) {
   return m ? m[1].toLowerCase() : null;
 }
 
+const WIKI_HEADERS = {
+  'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)',
+  'Api-User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)'
+};
+
 /** Searches Wikipedia (lang.wikipedia.org) by name → best-matching title. */
 async function _searchWikipediaTitle(name, lang) {
   try {
@@ -508,7 +521,7 @@ async function _searchWikipediaTitle(name, lang) {
     var encoded = encodeURIComponent(name);
     var url = 'https://' + language + '.wikipedia.org/w/api.php?action=opensearch&search=' + encoded + '&limit=1&format=json&origin=*';
     var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
-    var resp = await fetchFn(url);
+    var resp = await fetchFn(url, { headers: WIKI_HEADERS });
     if (!resp.ok) return null;
     var data = await resp.json();
     // opensearch returns [query, [titles], [descriptions], [urls]]
@@ -531,7 +544,7 @@ async function _wikiTitleFromUrl(url) {
   if (/^Q\d+$/i.test(raw)) {
     try {
       var wdUrl = 'https://www.wikidata.org/wiki/Special:EntityData/' + raw + '.json';
-      var resp = await ((typeof globalThis !== 'undefined' && globalThis.fetch) || fetch)(wdUrl);
+      var resp = await ((typeof globalThis !== 'undefined' && globalThis.fetch) || fetch)(wdUrl, { headers: WIKI_HEADERS });
       if (resp.ok) {
         var data = await resp.json();
         var entity = data && data.entities && data.entities[raw];
@@ -547,6 +560,41 @@ async function _wikiTitleFromUrl(url) {
     return null;
   }
   return raw;
+}
+
+/**
+ * Fallback / supplementary discovery using Wikipedia Geosearch API.
+ * Guarantees real photos, descriptions, and Wikipedia links for nearby places.
+ */
+async function _fetchWikipediaGeosearch(lat, lon, radius, lang) {
+  try {
+    var language = (lang && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
+    var r = Math.min(Math.max(radius, 1000), 10000);
+    var url = 'https://' + language + '.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord='
+      + lat + '|' + lon + '&ggsradius=' + r + '&ggslimit=25&prop=coordinates|pageimages|extracts|info&inprop=url&exintro=1&explaintext=1&exchars=300&pithumbsize=600&format=json';
+    var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+    var resp = await fetchFn(url, { headers: WIKI_HEADERS });
+    if (!resp.ok) return [];
+    var data = await resp.json();
+    if (!data || !data.query || !data.query.pages) return [];
+    var pages = Object.values(data.query.pages);
+    return pages.map(function (p) {
+      var coords = p.coordinates && p.coordinates[0];
+      if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) return null;
+      return {
+        name: p.title || 'Landmark',
+        lat: coords.lat,
+        lon: coords.lon,
+        category: 'landmark',
+        details: '📖 Wikipedia landmark',
+        desc: p.extract || '',
+        image: (p.thumbnail && p.thumbnail.source) || '',
+        wiki: p.fullurl || ('https://' + language + '.wikipedia.org/wiki/' + encodeURIComponent(p.title || ''))
+      };
+    }).filter(Boolean);
+  } catch (_) {
+    return [];
+  }
 }
 
 function mapElementToItem(el, category) {

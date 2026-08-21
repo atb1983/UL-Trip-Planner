@@ -3,8 +3,179 @@
 🔭Near Events widget , can we redo/reskin to make it more interactive and visual ? 
 - trip history widget show  the trip them in order of newest
 - Pitch guide widget don´t show it on teh dashboard. only on the active trip
-- Trail Tips widget we need to add a lof of tips, we only got 10.  full version shouldn´t be called Mission Tips Full but Trail Trips Full
+
 - class="sky-condensed-metrics" add some top and bottom padding
 - Skyline & Sun Curve widget can we make it a bit more interactive when the user hover over it ?
 
 - trip designer <span class="td-sec-chevron" aria-hidden="true">▾</span> this should be shown at the right margin (liek with the others chevrons)
+
+
+- saved routes, do show id="sr-new-btn" or id="sr-actions-overflow" if saved routed got 0 routes.
+
+- map <button type="button" class="map-ctx-item" data-ctx-action="copy-coords" role="menuitem">
+              <span aria-hidden="true">📋</span> Copy Coordinates
+            </button> this is pushed downwards . see agents.md how to fix 
+
+
+- route full panel class="sr-detail-actions" move the buttons to the right all teh way 
+- route edit map mode if the user tries to go back or click on X we need a confirm dialog if there are some changes detected.
+- dashboard remove <div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title">Dashboard</h2></div>
+- achivements condesed version we repeat some data. you can replace it with other useful inf.
+
+
+- remove <div class="gow-gap"><div><strong>4</strong> Closet gaps · 31 items</div><div style="text-align:right">4/8 <div class="gow-gap-hint">tap to see suggestions</div></div></div> 
+
+
+- id="slot-inspiration" make it 1 column , adapt the inspiration widget to 1 column
+- remove <button type="button" class="ul-cta ul-cta--primary ul-cta--sm sr-course-use" data-route-id="sr-1787253059445" aria-label="Use Waypoint 1 → Waypoint 2">Use →</button>
+
+- cthe sponsord widget compact-card  div. the bg is a bit dark
+- Lifetime Telemetry widget mini version needs to show some info  as well so we can see it in 1 glance without expanding
+
+- add 2 subtle buttons at the focus and everything section. it expands or collapse all the widgets at once
+
+- dashboard-hero-meta this hsould be in 1 row if espace is available
+- dashboard-hero-sub if a trip is active. show here some info about the trip i.e. start and end point
+
+- active trip if only yellow warnings we need to rename the  at-confirm-weather-cta and just say CONFIRM WEATHER & START TRIP (maybe find better warding) and it needs to be in green , we need to update the <span class="ha-ss" data-bind="rm-step-state-weather">Confirm forecast</span> too as we don´t require to confirm forecast when yello warnings.   this way we don´t need to review & confirm weather + start . we do it all in 1 step .  if red warning we do as we are currently doing (review warnings & confirm weather)
+
+- allow to finish a trip without notes 
+
+- <div class="at-wrap-audit" id="at-wrap-audit" aria-live="polite">
+    <div class="at-wrap-audit-head"><span>🎒 Dead-weight audit</span><span data-bind="at-wrap-audit-weight">No dead weight</span></div>
+    <div class="at-wrap-audit-sub" data-bind="at-wrap-audit-sub">Only packed items can be marked as dead weight.</div>
+    <div class="at-wrap-audit-items" data-bind="at-wrap-audit-items"></div>
+  </div> this is good but show a shortcut to the edit pack full panel so the user can check the dead weight.  if the user hasn´t review the dead weight. htis could be set as orange / tint. 
+
+
+  <div class="at-journal-nudge" id="at-journal-nudge" aria-live="polite" data-wired-nudge="">
+    <span class="at-journal-nudge-icon" aria-hidden="true">📓</span>
+    <div class="at-journal-nudge-copy">
+      <strong data-bind="at-journal-nudge-title">Add a trail note before wrapping?</strong>
+      <span data-bind="at-journal-nudge-sub">A short note makes the trip easier to remember. You can still wrap without one.</span>
+    </div>
+    <div class="at-journal-nudge-actions">
+      <button type="button" class="at-journal-nudge-btn primary" data-at-journal-nudge-open="">Open Journal</button>
+      <button type="button" class="at-journal-nudge-btn" data-at-journal-nudge-skip="">Wrap without notes</button>
+    </div>
+  </div>
+
+  
+
+- if the trip is marked as finished,  <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" aria-label="Back to Trip Designer" data-wired-head="" title="">← Trip Designer</button> should become ¨New trip"
+
+
+
+  Trip Map Preview don´t says No trip map yet Set an origin to watch your route take shape. 📍 Start point ➖ Route line 🏁  but we do have this information
+  - active trip I think we are missing the map widget 
+
+  Message: ⚠️ can't access property "container", this is undefined
+Location: http://127.0.0.1:3000/ : Line 99268, col 15
+
+Failing snippet:
+Line 99268, col 15
+
+Full stack:
+goBack@http://127.0.0.1:3000/:99268:15
+mount/_insp.goBack/<@http://127.0.0.1:3000/:106091:24
+_confirmLeaveEdit@http://127.0.0.1:3000/:105204:44
+mount/_insp.goBack@http://127.0.0.1:3000/:106089:28
+backWithAnimation/<@http://127.0.0.1:3000/:99255:12
+setTimeout handler*backWithAnimation@http://127.0.0.1:3000/:99254:15
+_ensureSheetChrome/<@http://127.0.0.1:3000/:99014:63
+EventListener.handleEvent*_ensureSheetChrome@http://127.0.0.1:3000/:99014:26
+mountPanel@http://127.0.0.1:3000/:99094:23
+globalMountRail/renderRail/<@http://127.0.0.1:3000/:103354:59
+EventListener.handleEvent*renderRail@http://127.0.0.1:3000/:103321:13
+renderRailIfChanged@http://127.0.0.1:3000/:103545:15
+globalMountRail/<@http://127.0.0.1:3000/:103575:28
+_notify@http://127.0.0.1:3000/:98597:15
+set@http://127.0.0.1:3000/:98503:10
+globalMountDashboardView@http://127.0.0.1:3000/:143541:28
+executeAll@http://127.0.0.1:3000/:98153:16
+globalMountShell@http://127.0.0.1:3000/:165379:38
+runMount/<@http://127.0.0.1:3000/:165409:47
+promise callback*runMount@http://127.0.0.1:3000/:165409:29
+@http://127.0.0.1:3000/:165414:9
+
+- gear closet full panel class="gc-search-wrap"  repalce it for the canonical search component
+- gear optimizer gop-hero to top line which is a granual color line, needs some rounded corner
+- gear optimizer the gop-cat-rail  doesn´t match the mockup  category-rail" file:///Users/alex/Documents/UL%20Trip%20Planner/UL-Trip-Planner/proposal/gear-optimizer-v3-mockup.html
+- inspiration widget, right now it uses 2 columns or slots . can you make it in a way that only uses 1 spot?. do not remove the 2 spot version. we might configure this on the settigns in the future. 
+
+- if a trip is finished, do not show Not started yet  . show the time elapsted and say finished or something ha-timer-stack live
+
+
+- id="at-insp-insights" the bg is a bit dark fix that
+
+-  atf-solar-hero Daylight & Departure Window   we need an option to collapse / expand this card. as well as atf-card" and atf-card
+
+-  atf-solar-hero Daylight & Departure Window  need a button that allow us to USE the suggested depart or arrival times. (this updates the trip´s start and duration). in the trip designer we have a recommended start and recommended arrival, we need to use the same service, 1 source of truth
+
+-  Daylight & Departure Window   Route Map & Leg 1 Itinerary (needs to show real data )
+- this is using dummy data id="atf-pane-route"
+
+- "atf-body" this needs to be wrapped as a card, and we can make it collapsable and expandable
+- <button type="button" class="atf-tab active" data-atf-tab="gear">🎒 Gear Pack</button> here we need a another card that shows us a quick list of the gear pack´s checklist. and it is interactive.
+- this is showing too much dummy data <div id="at-canvas-inspector-activetrip"><div class="atf-widget"><div class="atf-head"><div class="atf-title"><span class="emoji">🚀</span> Lakeside Trail</div><span class="atf-badge"><span class="dot" aria-hidden="true"></span> Active Trail</span></div><div class="atf-tabs-bar"><button type="button" class="atf-tab active" data-atf-tab="briefing">📋 Briefing</button><button type="button" class="atf-tab" data-atf-tab="gear">🎒 Gear Pack</button><button type="button" class="atf-tab" data-atf-tab="route">🌍 Route &amp; Waypoints</button></div><div class="atf-body"><div class="atf-tab-pane active" id="atf-pane-briefing"><div class="atf-card" style="--atf-acc:#06b6d4;"><div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">🧭</span> Trip Status</span></div><div class="atf-status-hero"><div class="atf-status-big" id="atf-status-big">⏱ Live</div><div class="atf-status-sub" id="atf-status-sub">On trail</div></div><div class="atf-status-chips" id="atf-status-chips"><span class="atf-status-chip">📍 25.0 km</span><span class="atf-status-chip">💧 3.5L</span><span class="atf-status-chip">🍎 3.900 kcal</span><span class="atf-status-chip">🧂 6 tabs</span></div></div><div class="atf-solar-hero"><div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span><span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">—</span></div><div class="atf-solar-unavail"><span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status" onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();" title="Weather API key required for live data — showing demo data. Click to manage API keys"><span class="plugin-demo-badge-icon" aria-hidden="true">⚠️</span> Demo data</span></div><div class="atf-adv-grid"><div class="atf-adv-card depart"><div class="atf-adv-badge">🎯 SUGGESTED START</div><div class="atf-adv-time">—</div><div class="adv-pills-list"><span class="atf-adv-pill">🌡️ <strong>—</strong> Conditions</span><span class="atf-adv-pill">💨 <strong>—</strong> Wind</span><span class="atf-adv-pill">🛡️ <strong>—</strong> Daylight</span></div></div><div class="atf-adv-card camp"><div class="atf-adv-badge">⏰ TARGET CAMP</div><div class="atf-adv-time">—</div><div class="adv-pills-list"><span class="atf-adv-pill">🌡️ <strong>—</strong> Night low</span><span class="atf-adv-pill">🌧️ <strong>—</strong> Rain chance</span><span class="atf-adv-pill">🌅 <strong>—</strong> Sunset</span></div></div></div></div><div class="atf-card" style="--atf-acc:#06b6d4;"><div class="atf-card-head"><span class="atf-card-title"><span class="atf-chip">🌍</span> Route Map &amp; Leg 1 Itinerary</span><span class="atf-card-action" data-jump-tab="route">Details →</span></div><div class="atf-map-wrap"><svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none"><defs><linearGradient id="atfMapGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10b981"></stop><stop offset="50%" stop-color="#06b6d4"></stop><stop offset="100%" stop-color="#a855f7"></stop></linearGradient></defs><path d="M 30,105 C 90,90 130,40 190,50 S 290,105 370,30" fill="none" stroke="url(#atfMapGrad)" stroke-width="3.5" stroke-linecap="round"></path><circle cx="30" cy="105" r="5" fill="#10b981" stroke="#fff" stroke-width="2"></circle><circle cx="150" cy="45" r="4.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"></circle><circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"></circle><circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"></circle><text x="38" y="108" fill="#fff" font-size="9" font-weight="700">38.9840, -3.9298</text></svg><div class="atf-map-badge">📍 25.0 km</div></div><div style="font-size:10.5px; color:#94a3b8; margin-top:6px; line-height:1.5;">No saved route applied — add waypoints in the Trip Designer to see the full itinerary here.</div></div></div><div class="atf-tab-pane" id="atf-pane-gear"><div class="atf-gear-metrics"><div class="atf-gear-box"><div class="lbl">Total Pack</div><div class="val" id="atf-g-tot" style="color:#06b6d4;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Base Wt</div><div class="val" id="atf-g-base" style="color:#10b981;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Worn</div><div class="val" id="atf-g-worn" style="color:#f59e0b;">0 g</div></div><div class="atf-gear-box"><div class="lbl">Consumables</div><div class="val" id="atf-g-cons" style="color:#a855f7;">0 g</div></div></div><div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; gap:6px;"><div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;"><span style="font-weight:700; color:#fff;">Pack Verification</span><span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">0% Packed (0/0)</span></div><div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:0%;"></div></div></div><div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No gear items yet — plan your pack in the Gear Pack step.</div><div style="display:flex; gap:8px; margin-top:4px;"><button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button><button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button></div></div><div class="atf-tab-pane" id="atf-pane-route"><div class="atf-map-wrap"><svg class="atf-map-svg" viewBox="0 0 400 130" preserveAspectRatio="none"><path d="M 30,105 C 90,90 130,40 190,50 S 290,105 370,30" fill="none" stroke="url(#atfMapGrad)" stroke-width="3.5" stroke-linecap="round"></path><circle cx="30" cy="105" r="5" fill="#10b981" stroke="#fff" stroke-width="2"></circle><circle cx="150" cy="45" r="4.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"></circle><circle cx="230" cy="80" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"></circle><circle cx="370" cy="30" r="5" fill="#a855f7" stroke="#fff" stroke-width="2"></circle></svg><div class="atf-map-badge">📍 25.0 km</div></div><div style="font-size:11.5px; font-weight:700; color:#fff; margin-bottom:2px;">📍 Route Waypoints</div><div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">No route waypoints yet — create the trip from a saved route to see the full itinerary.</div></div></div><div class="atf-footer"><div style="display:flex; gap:8px;"><button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button></div><button type="button" class="atf-launch-btn atf-launch-btn--active"><span>📓</span><span>LOG MY TRIP</span></button></div></div></div>
+- <div class="dw-global-tools" id="dw-global-tools">
+    <button type="button" class="dw-tool-btn" data-dw-action="expand-all" aria-label="Expand all widgets" title="Expand all">⊞</button>
+    <button type="button" class="dw-tool-btn" data-dw-action="collapse-all" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+  </div> this is ok, but we need to add it to the "dw-focus-head and dw-secondary-head so it is applicable per section.  the buttons should be fit to content. and put it next to the dw-focus-count perhaps . both should be grouped in a badge or something
+
+<div class="w-h"><span class="w-emoji" aria-hidden="true">🔭</span><span class="w-title" id="ne-widget-title">Near Events</span><button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options"><span aria-hidden="true" class="wam-dots">⋯</span></button><div class="wam-menu" role="menu" aria-label="NearEvents widget options" hidden=""><button type="button" class="wam-item" data-wam-action="toggle" role="menuitem"><span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span></button><button type="button" class="wam-item" data-wam-action="hide" role="menuitem"><span class="wam-item-ico">👁️</span> Hide widget</button><button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem"><span class="wam-item-ico">⚙️</span> Settings</button></div></div><div class="widget-mini-preview ne-mini"><span class="ne-mini-visual" data-bind="ne-mini-visual" data-mode="eclipse" aria-hidden="true">🌑</span><span class="ne-mini-first" data-bind="ne-first-event">Partial Lunar Eclipse</span></div><div class="ne-hero" data-mode="eclipse"><div class="ne-hero-scene" aria-hidden="true"></div><span class="ne-medal" aria-hidden="true" style="">🌑</span><div class="ne-hero-body"><div class="ne-hero-tag">Sky Watch</div><div class="ne-hero-name" data-bind="ne-first-event">Partial Lunar Eclipse</div><div class="ne-hero-when" data-bind="ne-first-when">In 8 days</div></div><span class="ne-hero-count" aria-label="Events in the planning horizon"><strong class="ne-hero-count-value" data-bind="ne-count">53</strong><small class="ne-hero-count-label">events ahead</small></span></div><div class="ne-list" data-bind="ne-list" role="list" aria-live="polite" aria-busy="false"><div class="ne-card ne-card-eclipse ne-card-featured" role="listitem"><div class="ne-card-main"><span class="ne-tile ne-tile-eclipse" data-img-name="Partial Lunar Eclipse" data-img-q="Partial Lunar Eclipse astronomy" aria-hidden="true"><img class="ne-tile-img" src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Lunar_eclipse_04-15-2014_by_R_Jay_GaBany.jpg/330px-Lunar_eclipse_04-15-2014_by_R_Jay_GaBany.jpg" alt="" loading="lazy"></span><div class="ne-body"><span class="ne-priority">✦ Featured</span><div class="ne-title">Partial Lunar Eclipse</div><div class="ne-desc">In 8 days</div><div class="ne-expand-hint" aria-hidden="true"></div></div></div><span class="ne-urgency future" aria-label="In 8 days">In 8 days</span></div><div class="ne-card ne-card-meteor ne-card-featured" role="listitem"><div class="ne-card-main"><span class="ne-tile ne-tile-meteor" data-img-name="Meteor Shower: Orionids" data-img-q="Meteor Shower: Orionids astronomy" aria-hidden="true">🌠</span><div class="ne-body"><span class="ne-priority">✦ Featured</span><div class="ne-title">Meteor Shower: Orionids</div><div class="ne-desc">In 62 days</div><div class="ne-expand-hint" aria-hidden="true"></div></div></div><span class="ne-urgency future" aria-label="In 62 days">In 62 days</span></div><div class="ne-card ne-card-meteor ne-card-featured" role="listitem"><div class="ne-card-main"><span class="ne-tile ne-tile-meteor" data-img-name="Meteor Shower: Leonids" data-img-q="Meteor Shower: Leonids astronomy" aria-hidden="true">🌠</span><div class="ne-body"><span class="ne-priority">✦ Featured</span><div class="ne-title">Meteor Shower: Leonids</div><div class="ne-desc">In 89 days</div><div class="ne-expand-hint" aria-hidden="true"></div></div></div><span class="ne-urgency future" aria-label="In 89 days">In 89 days</span></div></div>  just show the nearest event. 
+
+- Celestial Outlook full panel, we need to add the year. to the cel-card-footer and cel-hero-spot-meta , cel-td-date etc. 
+
+- <div class="cel-hero-spotlight" data-mode="neo" role="button" tabindex="0" aria-label="Next Up: NEO: 2013 PO43"><span class="cel-hero-spot-ico" aria-hidden="true">☄️</span><span class="cel-hero-spot-body"><span class="cel-hero-spot-label">Next Up</span><span class="cel-hero-spot-name">NEO: 2013 PO43</span><span class="cel-hero-spot-meta">📅 AUG 21 · 8:53 AM</span></span><span class="cel-hero-spot-count" id="cel-hero-countdown" data-ts="1787295180000">18m</span></div> add another one that says next main event, remove <button type="button" class="cel-hero-stat" data-filter="next">⏳ <strong>0</strong> Days to next</button>
+
+- if we are on the saved routes, I click on edit route, it shows teh map full screen but sometimes the map shows blank (black)
+- if I edit a route with 2 way points and I add a new one. the new one is called Waypoint 1. it would be better that matches class="mp-wp-num waypt"
+- mp-wp-list dont´show teh coordinates (only if the user hover over the waypoint and we show a tooltiop) instead of the coordinates, add the estimation time. (assume  walking)
+- add another pill next to the mp-overlay-pill. it shows id="mp-transport-popover". add a badge to the walk transport as it would be default. we need to persist the selection .
+- waypoints estimation time is based on transport. 
+- when we click on calculate, don´t show the transport popover anymore. assume hiking for now
+---
+
+
+- remove <div class="dw-global-tools" id="dw-global-tools">
+    <button type="button" class="dw-tool-btn" data-dw-action="expand-all" aria-label="Expand all widgets" title="Expand all">⊞</button>
+    <button type="button" class="dw-tool-btn" data-dw-action="collapse-all" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+  </div>
+- dw-sec-tools" those are pushed downwards . see agents.md. and the class="dw-sec-tool" or <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse Everything else" title="Collapse">⊟</button>.  hsould collapse or expand every single widget not the section itself.
+
+- class="widget waypoint-checkin-widget" is not using canonical buttons or fonts. can you reskin it a bit?
+- trip history class="hist-card trip-item-clickable" we need to add teh activity type icon to the top left of this card
+- trip history, instead of group by year, let´s gorup by date, (year and month)
+- <td class="hist-td-name">walk</td> it seems that we either don´t capture the name 
+- move the id="hist-overflow-wrap" inside the hist-hero (right side of the hero as we do with other full panels)
+- forecast widget make fc-trend-chart more interactive. maybe when we hover over. we could see the exact date and time and max and min tempeture for each pont 
+- id="mp-calc-route-btn" if api key is not available we need to use the demo / api key strategy (demo badge)
+
+- id="crew-condensed-strip" show teh elements vertically . and remove <div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="Open Crew Manager"><div class="cv2-cs-more-icon">⛶</div><div class="cv2-cs-info"><div class="cv2-cs-role-trunc">All</div></div></div>
+
+
+- crew -> class="cv2-detail-footer" the inner hcild CTAS are pushed downwards see agents.md
+- remove the class="cv2-detail-trip-stat", and <div class="cv2-detail-stat"><div class="cv2-detail-stat-val">🧍</div><div class="cv2-detail-stat-lbl">Explorer</div></div>
+- dashboard-hero add some top padding
+- if class="br-card br-card--route" but the trip doesn´t have destination . w eneed to hide this section
+- if this showing real data? <div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel('lunar')"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">🌙</span> Lunar &amp; Celestial</span><span class="br-card-action">View details →</span></div><div class="br-lunar-row"><div class="br-moon-icon" style="background:linear-gradient(135deg,var(--br-moon1, #f5f3ce) 0%,var(--br-moon2, #c9c5a0) 50%,var(--br-moon3, #1a1a1a) 50%)"></div><div class="br-lunar-info"><div class="br-lunar-name">First Quarter</div><div class="br-lunar-illum">51% illumination</div></div></div><div class="br-lunar-tip"><strong>Best night:</strong> Check lunar calendar for optimal stargazing conditions.</div></div>
+- active trip -> demo data for weather conditions when api key is missing, can we randomize it ? perhaps we can have 5 o 6 scenarios,  clear, rainy, cold, windy, very hot. 
+- active trip -> once have some data . we widgets that are 
+
+- Pitch Guide´s right panel doesn´t show any data. we used to have it <div class="widget-subpanel-body" style="flex:1;overflow-y:auto;padding:16px;"></div>
+
+- class="at-side-panel at-side-briefing" we need a button that opens a quick list with the ´triggers´ of this trip.
+    i.e. - the gear optimizer profile, if overnight or camping (so we show the pitch guide and if its a quick trip in this case this trigger don´t be enabled.
+            hiking activity,  low intensity, journal enabled, gear pack enabled or not 
+            weather conditions picked up cold, rain, wind. mid warnings or serious warnings.
+            all those ´triggers´ make the active trip behave in a way or anotehr. that is why we shoudl list then 
+          - no route loaded or not not. etc
+
+- widget My notes or My list(base plugin) this simple widget allows the user to add, remove simple notes.  so it would be a list of rows. with a emoji and text and a checkbox (the checkbox srikes out the line). a reset button. this is shown on the active trip. this could allow the user for example to create a list of things todo during the trip or before the trip so he doesn´t forget. the full widget version of it listed all the notes with a date. and it is persisted with the user and it doesn´t reset with a new trip .
+- add to the agents.md a note that after a task is completed the agent can commit the changes directly on git
+- if uset taps on id="at-hero-weather", we need to show the forecast full modal panel. (we already have this function we just need to reuse it)
+- <div class="br-card br-card--sun"><div class="br-card-head"><span class="br-card-title"><span class="br-chip">☀️</span> Sun<span class="br-card-sub"> · Aug 21</span></span></div><div class="br-sun-grid"><div class="br-sun-box sunrise"><div class="br-sun-label">🌅 Sunrise</div><div class="br-sun-value amber">07:37</div></div><div class="br-sun-box sunset"><div class="br-sun-label">🌇 Sunset</div><div class="br-sun-value purple">20:55</div></div></div><div class="br-sun-daylight">☀️ 13h 18m of daylight</div></div> can we save some height? maybe reskin it abit and condesning it a bit?
+
+
+-  [DONE] Discovery API: Using built-in OpenStreetMap Overpass API + Wikipedia REST API (100% free, no API key required, live OSM POIs + Wikipedia photos & summaries). Removed obsolete OpenTripMap key requirement.
