@@ -1242,6 +1242,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.removeWaypoint': 'Remove waypoint',
     'panel.map.dragToReorder': 'Drag to reorder',
     'panel.map.searchLabel': 'Location search',
+    'panel.map.discardTitle': 'Discard changes?',
+    'panel.map.discardMsg': 'Unsaved changes.',
+    'panel.map.discardConfirm': 'Discard',
+    'panel.map.cancel': 'Cancel',
     // Canonical LocationInput status labels (shared by Set Location and Trip Designer).
     'locationInput.status.search': 'Search',
     'locationInput.status.searchAria': 'Search for a location',
@@ -2531,6 +2535,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.removeWaypoint': 'Eliminar waypoint',
     'panel.map.dragToReorder': 'Arrastrar para reordenar',
     'panel.map.searchLabel': 'Búsqueda de ubicación',
+    'panel.map.discardTitle': '¿Descartar cambios?',
+    'panel.map.discardMsg': 'Cambios sin guardar.',
+    'panel.map.discardConfirm': 'Descartar',
+    'panel.map.cancel': 'Cancelar',
     // Etiquetas de estado del componente de ubicación canónico.
     'locationInput.status.search': 'Buscar',
     'locationInput.status.searchAria': 'Buscar una ubicación',
