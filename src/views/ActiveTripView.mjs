@@ -2002,7 +2002,9 @@ function atSyncCanvasHeadLock(canvas) {
   var designerBtn = canvas.querySelector('#at-btn-back-designer');
   if (!designerBtn) return;
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var locked = !!(cs && cs.tripState === 'active');
+  var state = cs && cs.tripState ? cs.tripState : '';
+  var locked = state === 'active';
+  var finished = state === 'complete';
   try {
     if (locked) {
       designerBtn.setAttribute('aria-disabled', 'true');
@@ -2012,6 +2014,14 @@ function atSyncCanvasHeadLock(canvas) {
       designerBtn.textContent = '\uD83D\uDD12 Trip started';
       designerBtn.title = 'Trip has started — the itinerary is locked';
       designerBtn.setAttribute('aria-label', 'Trip has started — editing is locked');
+    } else if (finished) {
+      designerBtn.removeAttribute('aria-disabled');
+      if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
+        designerBtn.classList.remove('at-qa-btn--locked');
+      }
+      designerBtn.textContent = 'New trip';
+      designerBtn.title = 'Start a new trip';
+      designerBtn.setAttribute('aria-label', 'Start a new trip');
     } else {
       designerBtn.removeAttribute('aria-disabled');
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
