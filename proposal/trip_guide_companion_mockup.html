@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip Dialed — Smart Trip Guide (1-Slot &amp; 2-Slot Adaptive Mockup)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ═══ Canonical Design Tokens (matches _tokens.css & AGENTS.md) ═══ */
+    :root {
+      --bg: #090d16;
+      --card: #111a2e;
+      --card-elevated: #15223c;
+      --surface: rgba(255, 255, 255, 0.035);
+      --surface-hover: rgba(255, 255, 255, 0.07);
+      --glass: rgba(15, 23, 42, 0.65);
+      --glass-strong: rgba(9, 13, 22, 0.9);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --border-accent: rgba(6, 182, 212, 0.4);
+
+      --accent: #06b6d4;
+      --text-accent: #22d3ee;
+      --accent-glow: rgba(6, 182, 212, 0.25);
+      --accent-blue: #3b82f6;
+      --accent-purple: #a78bfa;
+      --accent-green: #10b981;
+      --success: #10b981;
+      --text-success: #34d399;
+      --warning: #f59e0b;
+      --text-warning: #fbbf24;
+      --critical: #ef4444;
+      --text-critical: #f87171;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+
+      --shadow-card: 0 12px 36px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 70% 40% at 50% -5%, rgba(6, 182, 212, 0.12), transparent 60%),
+        radial-gradient(circle at 90% 85%, rgba(167, 139, 250, 0.06), transparent 50%),
+        radial-gradient(circle at 10% 75%, rgba(16, 185, 129, 0.06), transparent 50%);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* ═══ Top Simulator Bar ═══ */
+    .sim-bar {
+      background: var(--glass-strong);
+      border-bottom: 1px solid var(--border-medium);
+      backdrop-filter: blur(20px);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+    .sim-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sim-logo {
+      font-size: 17px;
+      font-family: var(--font-display);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--success));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.3px;
+    }
+    .sim-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: var(--text-accent);
+    }
+
+    .phase-pills {
+      display: flex;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 3px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-subtle);
+      gap: 3px;
+    }
+    .phase-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .phase-btn:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.05); }
+    .phase-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.25));
+      border: 1px solid rgba(6, 182, 212, 0.5);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.3);
+    }
+
+    /* Slot Size Switcher */
+    .slot-size-picker {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      gap: 3px;
+    }
+    .size-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-weight: 750;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .size-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(59, 130, 246, 0.3));
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #fff;
+    }
+
+    .plugin-chips {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .p-chip {
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+    .p-chip.enabled {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--text-success);
+    }
+    .p-chip.disabled {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+
+    /* ═══ Main App Layout ═══ */
+    .app-workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .main-viewport {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Active Trip Hero Banner Preview */
+    .at-hero-preview {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(17, 26, 46, 0.85) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .at-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .at-hero-emoji { font-size: 26px; }
+    .at-hero-title h1 {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 850;
+      letter-spacing: -0.3px;
+    }
+    .at-hero-title p {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+    .at-hero-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .at-chip {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .at-chip span { color: var(--text-primary); }
+
+    /* ═══ 3-Column Dashboard Grid Layout ═══ */
+    .widget-grid-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    /* Dynamic Slot Sizing */
+    .widget-slot-wrapper {
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .widget-slot-wrapper.span-2 {
+      grid-column: span 2;
+    }
+    .widget-slot-wrapper.span-1 {
+      grid-column: span 1;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       THE GUIDE WIDGET CARD (ADAPTIVE 1-SLOT OR 2-SLOT)
+       ═══════════════════════════════════════════════════════════════════════ */
+    .guide-card-shell {
+      background:
+        linear-gradient(155deg, rgba(17, 26, 46, 0.95) 0%, rgba(10, 15, 26, 0.98) 100%),
+        var(--card);
+      border: 1px solid rgba(6, 182, 212, 0.32);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card), 0 0 20px rgba(6, 182, 212, 0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 185px;
+      transition: all 0.25s ease;
+    }
+    .guide-card-shell::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--success));
+      opacity: 0.95;
+    }
+    .guide-card-shell:hover {
+      border-color: rgba(6, 182, 212, 0.5);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 20px rgba(6, 182, 212, 0.15);
+    }
+
+    /* Header */
+    .gc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .gc-identity {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .gc-icon { font-size: 16px; flex-shrink: 0; }
+    .gc-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 850;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gc-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .gc-status-pill {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--text-success);
+    }
+    .gc-status-pill.warning {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: var(--text-warning);
+    }
+    .gc-status-pill.pulse {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: rgba(6, 182, 212, 0.45);
+      color: var(--text-accent);
+      animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 0.95; }
+      50% { opacity: 0.4; }
+    }
+
+    .gc-btn-inspector {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-medium);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .gc-btn-inspector:hover {
+      color: #fff;
+      background: rgba(6, 182, 212, 0.14);
+      border-color: var(--accent);
+    }
+
+    /* ═══ 1-Slot vs 2-Slot Layout Modes ═══ */
+
+    /* 2-Slot Mode Layout: Split Columns */
+    .span-2 .gc-body-wrapper {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    /* 1-Slot Mode Layout: Vertical Stack */
+    .span-1 .gc-body-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Proactive Suggestion Boxes */
+    .gc-suggestion-box {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.09) 0%, rgba(0, 0, 0, 0.35) 100%);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+    }
+    .gc-suggestion-box.warning {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.09) 0%, rgba(0, 0, 0, 0.35) 100%);
+      border-color: rgba(245, 158, 11, 0.32);
+      border-left-color: var(--warning);
+    }
+    .gc-suggestion-box.success {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.09) 0%, rgba(0, 0, 0, 0.35) 100%);
+      border-color: rgba(16, 185, 129, 0.32);
+      border-left-color: var(--success);
+    }
+
+    .gc-sug-content {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+    }
+    .gc-sug-icon { font-size: 15px; flex-shrink: 0; }
+    .gc-sug-text {
+      font-size: 11.5px;
+      color: var(--text-primary);
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .span-2 .gc-sug-text {
+      white-space: normal;
+    }
+    .gc-sug-text strong { color: #fff; font-weight: 700; }
+
+    .gc-sug-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .btn-gc-action {
+      background: linear-gradient(135deg, var(--accent), var(--accent-blue));
+      color: #fff;
+      border: none;
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn-gc-action:hover { transform: translateY(-1px); filter: brightness(1.15); }
+    .btn-gc-action.warn { background: linear-gradient(135deg, var(--warning), #d97706); }
+    .btn-gc-action.sec {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-medium);
+      color: var(--text-secondary);
+    }
+    .btn-gc-action.sec:hover { color: #fff; background: rgba(255, 255, 255, 0.15); }
+
+    .btn-gc-dismiss {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+    .btn-gc-dismiss:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.1); }
+
+    .gc-all-clear-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Tracker Column / Centerpiece */
+    .gc-tracker-container {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .gc-readiness-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .gc-readiness-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .gc-readiness-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-accent);
+    }
+    .gc-progress-track {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+    }
+    .gc-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--success));
+      border-radius: var(--radius-full);
+      transition: width 0.4s ease;
+    }
+
+    /* Waypoint Stepper */
+    .gc-pip-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      padding: 3px 6px;
+    }
+    .gc-pip-line {
+      position: absolute;
+      top: 50%; left: 14px; right: 14px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.1);
+      z-index: 1;
+      transform: translateY(-50%);
+    }
+    .gc-pip-line-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--success), var(--accent));
+      width: 50%;
+      transition: width 0.4s;
+    }
+    .gc-pip {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .gc-pip-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-full);
+      background: #111a2e;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8px;
+      font-weight: 800;
+      color: transparent;
+      transition: all 0.2s;
+    }
+    .gc-pip.done .gc-pip-dot {
+      background: var(--success);
+      border-color: var(--text-success);
+      color: #000;
+    }
+    .gc-pip.current .gc-pip-dot {
+      background: var(--accent);
+      border-color: #fff;
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .gc-pip-text {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      max-width: 65px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gc-pip.current .gc-pip-text { color: #fff; font-weight: 800; }
+
+    /* Telemetry metrics */
+    .gc-metrics-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .gc-metric-chip {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .gc-metric-chip strong {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-primary);
+      font-weight: 750;
+    }
+
+    /* Footer Navigation */
+    .gc-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .gc-tools-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-gc-tool {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-medium);
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+    .btn-gc-tool:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .gc-deeplink-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .gc-deeplink-label a {
+      color: var(--text-accent);
+      text-decoration: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gc-deeplink-label a:hover { text-decoration: underline; }
+
+    /* Sibling Card */
+    .dummy-card {
+      background: var(--card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      opacity: 0.75;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 185px;
+    }
+    .dummy-head {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ═══ Rich Right Inspector Panel ═══ */
+    .inspector-panel {
+      width: 440px;
+      background: var(--card);
+      border-left: 1px solid var(--border-medium);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+      z-index: 90;
+    }
+    .insp-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-medium);
+      background: var(--glass-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .insp-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 850;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .insp-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+    }
+    .insp-close-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+    .insp-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .insp-box {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+    }
+    .insp-box-head {
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-accent);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .insp-check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .insp-check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.15s ease;
+    }
+    .insp-check-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 1px;
+      transition: all 0.2s;
+    }
+    .insp-check-item.done .insp-check-box {
+      background: var(--success);
+      border-color: var(--text-success);
+      color: #000;
+    }
+    .insp-check-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .insp-check-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .plugin-status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .plugin-status-card {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .plugin-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--radius-full);
+      background: var(--success);
+      box-shadow: 0 0 7px var(--success);
+    }
+    .plugin-status-card.disabled .plugin-status-dot {
+      background: var(--text-muted);
+      box-shadow: none;
+    }
+    .plugin-status-name {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* Toast */
+    .toast-box {
+      position: fixed;
+      bottom: 20px;
+      right: 470px;
+      background: var(--card-elevated);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 10px 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55), 0 0 16px var(--accent-glow);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(15px);
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .toast-box.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  </style>
+</head>
+<body>
+
+  <!-- ═══ Top Simulator Bar ═══ -->
+  <div class="sim-bar">
+    <div class="sim-brand">
+      <span class="sim-logo">TRIP DIALED</span>
+      <span class="sim-badge">Guide Simulator</span>
+    </div>
+
+    <!-- Phase Selector -->
+    <div class="phase-pills">
+      <button class="phase-btn active" id="btn-p-prep" onclick="setPhase('prep')">
+        <span>🚀</span> Pre-Trip
+      </button>
+      <button class="phase-btn" id="btn-p-active" onclick="setPhase('active')">
+        <span>🥾</span> On-Trail
+      </button>
+      <button class="phase-btn" id="btn-p-wrap" onclick="setPhase('wrap')">
+        <span>🏁</span> Wrap
+      </button>
+      <button class="phase-btn" id="btn-p-idle" onclick="setPhase('idle')">
+        <span>⏸️</span> Idle
+      </button>
+    </div>
+
+    <!-- 1-Slot vs 2-Slot Switcher -->
+    <div class="slot-size-picker">
+      <button class="size-btn" id="btn-size-1" onclick="setSlotSize(1)">1-Slot Compact</button>
+      <button class="size-btn active" id="btn-size-2" onclick="setSlotSize(2)">2-Slot Wide</button>
+    </div>
+
+    <!-- Plugin Switches -->
+    <div class="plugin-chips">
+      <div class="p-chip enabled" id="chip-weather" onclick="togglePlugin('weather')">🌤️ Weather</div>
+      <div class="p-chip enabled" id="chip-pitch" onclick="togglePlugin('pitch')">🏕️ Pitch</div>
+      <div class="p-chip enabled" id="chip-gearManager" onclick="togglePlugin('gearManager')">🎒 Gear</div>
+      <div class="p-chip enabled" id="chip-map" onclick="togglePlugin('map')">🗺️ Map</div>
+      <div class="p-chip enabled" id="chip-journal" onclick="togglePlugin('journal')">📓 Journal</div>
+    </div>
+  </div>
+
+  <!-- ═══ Main App Workspace ═══ -->
+  <div class="app-workspace">
+    
+    <div class="main-viewport">
+      
+      <!-- Active Trip Hero Banner Preview -->
+      <div class="at-hero-preview">
+        <div class="at-hero-left">
+          <span class="at-hero-emoji">🏔️</span>
+          <div class="at-hero-title">
+            <h1 id="hero-title-text">John Muir Trail — Section A (Yosemite → Tuolumne)</h1>
+            <p id="hero-meta-text">28.4 km total · 4 Waypoints · Start: Yosemite Valley</p>
+          </div>
+        </div>
+        <div class="at-hero-chips">
+          <div class="at-chip">🎒 Pack: <span id="hero-gear-chip">18/21 (4.8 kg)</span></div>
+          <div class="at-chip">🌤️ Forecast: <span>16°C · Clear</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
+        <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-accent); letter-spacing: 0.8px;">
+          🎯 Focus Section &amp; Workspace Canvas
+        </div>
+        <div style="font-size: 11px; color: var(--text-muted);" id="slot-mode-indicator">
+          Displaying in: <strong>2-Slot Wide Mode</strong>
+        </div>
+      </div>
+
+      <!-- ═══ 3-Column Grid Container ═══ -->
+      <div class="widget-grid-container" id="grid-container">
+        
+        <!-- ═════════════════════════════════════════════════════════════════
+             ADAPTIVE GUIDE WIDGET (1-SLOT OR 2-SLOT)
+             ═════════════════════════════════════════════════════════════════ -->
+        <div class="widget-slot-wrapper span-2" id="guide-slot-wrapper">
+          
+          <div class="guide-card-shell" id="guide-card">
+            
+            <!-- Header -->
+            <div class="gc-head">
+              <div class="gc-identity">
+                <span class="gc-icon" id="gc-icon">🚀</span>
+                <span class="gc-title" id="gc-title">Trip Preparation &amp; Readiness</span>
+              </div>
+              <div class="gc-right-controls">
+                <div class="gc-status-pill" id="gc-pill">80% Ready</div>
+                <button class="gc-btn-inspector" onclick="toggleInspector()">
+                  <span>🎛️</span> Inspector
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Body Wrapper (Split for 2-Slot, Stacked for 1-Slot) -->
+            <div class="gc-body-wrapper" id="gc-body-wrapper">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Footer Deep-Link Navigation -->
+            <div class="gc-footer-row">
+              <div class="gc-tools-group" id="gc-tools-box">
+                <!-- Populated by JS -->
+              </div>
+              <div class="gc-deeplink-label" id="gc-phase-link">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Sibling Slot 1 (Weather Timeline) -->
+        <div class="dummy-card" id="sibling-card-1">
+          <div class="dummy-head"><span>🌤️</span> Weather Timeline</div>
+          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.4;">
+            24h Atmospheric curve &amp; freezing isotherm line.
+          </div>
+          <div style="font-size: 11px; color: var(--text-accent); font-family: var(--font-mono); margin-top: auto;">
+            Next 24h: 4°C - 19°C · Calm
+          </div>
+        </div>
+
+        <!-- Sibling Slot 2 (Pitch Guide - visible when 1-slot is active) -->
+        <div class="dummy-card" id="sibling-card-2" style="display: none;">
+          <div class="dummy-head"><span>🏕️</span> Pitch Guide</div>
+          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.4;">
+            Wind-optimized campsite simulator &amp; quality score.
+          </div>
+          <div style="font-size: 11px; color: var(--text-success); font-family: var(--font-mono); margin-top: auto;">
+            Camp 1 Score: 92/100
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ═══ Rich Right Inspector Panel ═══ -->
+    <div class="inspector-panel" id="inspector-panel">
+      
+      <div class="insp-header">
+        <div class="insp-title">
+          <span>🎛️</span> Mission Navigator Inspector
+        </div>
+        <button class="insp-close-btn" onclick="toggleInspector()">✕</button>
+      </div>
+
+      <div class="insp-scroll" id="insp-body">
+        <!-- Dynamically rendered diagnostics -->
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-box" id="toast">
+    <span id="toast-icon">⚡</span>
+    <span id="toast-msg">Action updated</span>
+  </div>
+
+  <!-- ═══ Simulation Script ═══ -->
+  <script>
+    const state = {
+      phase: 'prep', // 'prep' | 'active' | 'wrap' | 'idle'
+      slotSpan: 2,   // 1 or 2
+      departureOptimized: false,
+      gearPacked: 18,
+      gearTotal: 21,
+      campPitchChecked: false,
+      waypointIndex: 1, // 0 = Trailhead, 1 = Pass, 2 = Camp 1
+      waterLitres: 2.0,
+      inspectorOpen: true,
+      dismissedSuggestions: {
+        weather_shift: false,
+        gear_pack: false,
+        camp_pitch: false,
+        sunset_pitch: false,
+        water_refill: false,
+        dead_weight: false
+      },
+      plugins: {
+        weather: true,
+        pitch: true,
+        gearManager: true,
+        map: true,
+        journal: true
+      },
+      deadWeightItems: [
+        { name: 'Spare Heavy Fleece (420g)', unused: true },
+        { name: 'Camp Shoes / Crocs (340g)', unused: true },
+        { name: 'Second Powerbank 10k (180g)', unused: true },
+        { name: 'Stainless Steel Mug (110g)', unused: false }
+      ]
+    };
+
+    function isPluginEnabled(id) { return !!state.plugins[id]; }
+
+    function togglePlugin(id) {
+      state.plugins[id] = !state.plugins[id];
+      const chip = document.getElementById(`chip-${id}`);
+      chip.className = state.plugins[id] ? 'p-chip enabled' : 'p-chip disabled';
+      showToast(state.plugins[id] ? '🔌' : '⚪', `${id.toUpperCase()} ${state.plugins[id] ? 'enabled' : 'disabled'}`);
+      render();
+    }
+
+    function setPhase(p) {
+      state.phase = p;
+      document.querySelectorAll('.phase-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`btn-p-${p}`).classList.add('active');
+      render();
+    }
+
+    function setSlotSize(span) {
+      state.slotSpan = span;
+      document.getElementById('btn-size-1').className = span === 1 ? 'size-btn active' : 'size-btn';
+      document.getElementById('btn-size-2').className = span === 2 ? 'size-btn active' : 'size-btn';
+      
+      const wrapper = document.getElementById('guide-slot-wrapper');
+      const sibling2 = document.getElementById('sibling-card-2');
+      const ind = document.getElementById('slot-mode-indicator');
+      
+      if (span === 2) {
+        wrapper.className = 'widget-slot-wrapper span-2';
+        sibling2.style.display = 'none';
+        ind.innerHTML = 'Displaying in: <strong>2-Slot Wide Mode</strong>';
+      } else {
+        wrapper.className = 'widget-slot-wrapper span-1';
+        sibling2.style.display = 'flex';
+        ind.innerHTML = 'Displaying in: <strong>1-Slot Compact Mode</strong>';
+      }
+      render();
+    }
+
+    function toggleInspector() {
+      state.inspectorOpen = !state.inspectorOpen;
+      document.getElementById('inspector-panel').style.display = state.inspectorOpen ? 'flex' : 'none';
+    }
+
+    function showToast(icon, msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ═══ Actions ═══
+    function dismissSuggestion(id) {
+      state.dismissedSuggestions[id] = true;
+      showToast('✕', 'Suggestion dismissed');
+      render();
+    }
+
+    function restoreSuggestions() {
+      Object.keys(state.dismissedSuggestions).forEach(k => state.dismissedSuggestions[k] = false);
+      showToast('🔄', 'All suggestions restored');
+      render();
+    }
+
+    function applyDepartShift() {
+      state.departureOptimized = true;
+      showToast('🌤️', 'Departure updated to 06:45 AM');
+      render();
+    }
+
+    function packRemainingGear() {
+      state.gearPacked = state.gearTotal;
+      showToast('🎒', 'All items marked packed');
+      render();
+    }
+
+    function checkInWaypoint() {
+      if (state.waypointIndex < 2) {
+        state.waypointIndex++;
+        showToast('📍', 'Cathedral Pass check-in verified!');
+      } else {
+        showToast('⛺', 'Arrived at Camp 1');
+      }
+      render();
+    }
+
+    function checkPitchGuide() {
+      state.campPitchChecked = true;
+      showToast('🏕️', 'Pitch orientation NW 315° verified');
+      render();
+    }
+
+    // ═══ Render Engine ═══
+    function render() {
+      const icon = document.getElementById('gc-icon');
+      const title = document.getElementById('gc-title');
+      const pill = document.getElementById('gc-pill');
+      const bodyWrapper = document.getElementById('gc-body-wrapper');
+      const toolsBox = document.getElementById('gc-tools-box');
+      const phaseLink = document.getElementById('gc-phase-link');
+
+      bodyWrapper.innerHTML = '';
+      toolsBox.innerHTML = '';
+
+      const is2Slot = state.slotSpan === 2;
+
+      // ─── IDLE PHASE ───
+      if (state.phase === 'idle') {
+        icon.textContent = '🚀';
+        title.textContent = 'Trip Preparation &amp; Readiness';
+        pill.textContent = 'Idle';
+        pill.className = 'gc-status-pill';
+
+        bodyWrapper.innerHTML = `
+          <div class="gc-all-clear-box">
+            <span>✨</span>
+            <div>No active trip draft loaded. Open Trip Designer to begin.</div>
+          </div>
+        `;
+
+        toolsBox.innerHTML = `
+          <button class="btn-gc-tool" onclick="setPhase('prep')"><span>✨</span> New Trip Draft</button>
+        `;
+
+        phaseLink.innerHTML = '<span>Status: No active journey</span>';
+        renderInspector();
+        return;
+      }
+
+      // ─── PRE-TRIP PHASE ───
+      if (state.phase === 'prep') {
+        icon.textContent = '🚀';
+        title.textContent = is2Slot ? 'Trip Preparation &amp; Readiness' : 'Trip Preparation';
+
+        const readiness = Math.round(((state.departureOptimized ? 1 : 0.5) + (state.gearPacked / state.gearTotal * 2) + (state.campPitchChecked ? 1 : 0.5) + 1) / 5 * 100);
+        pill.textContent = `${readiness}% Ready`;
+        pill.className = readiness === 100 ? 'gc-status-pill' : 'gc-status-pill warning';
+
+        // Build Suggestions HTML
+        let sugHtml = '';
+        let sugCount = 0;
+
+        if (isPluginEnabled('weather') && !state.departureOptimized && !state.dismissedSuggestions.weather_shift) {
+          sugCount++;
+          sugHtml += `
+            <div class="gc-suggestion-box warning">
+              <div class="gc-sug-content">
+                <span class="gc-sug-icon">🌤️</span>
+                <div class="gc-sug-text">
+                  Rain at 08:30. <strong>06:45 AM</strong> avoids 90% rain.
+                </div>
+              </div>
+              <div class="gc-sug-actions">
+                <button class="btn-gc-action warn" onclick="applyDepartShift()">⚡ Shift 06:45</button>
+                <button class="btn-gc-dismiss" onclick="dismissSuggestion('weather_shift')" title="Dismiss">✕</button>
+              </div>
+            </div>
+          `;
+        }
+
+        if (isPluginEnabled('gearManager') && state.gearPacked < state.gearTotal && !state.dismissedSuggestions.gear_pack) {
+          if (sugCount === 0 || is2Slot) {
+            sugCount++;
+            const rem = state.gearTotal - state.gearPacked;
+            sugHtml += `
+              <div class="gc-suggestion-box">
+                <div class="gc-sug-content">
+                  <span class="gc-sug-icon">🎒</span>
+                  <div class="gc-sug-text">
+                    <strong>${rem} items</strong> unpacked in checklist.
+                  </div>
+                </div>
+                <div class="gc-sug-actions">
+                  <button class="btn-gc-action" onclick="packRemainingGear()">⚡ Pack (${rem})</button>
+                  <button class="btn-gc-dismiss" onclick="dismissSuggestion('gear_pack')" title="Dismiss">✕</button>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        if (sugCount === 0) {
+          sugHtml = `
+            <div class="gc-all-clear-box">
+              <span>🛡️</span>
+              <div>All verification recommendations applied. Ready!</div>
+            </div>
+          `;
+        }
+
+        // Build Tracker HTML
+        const trackerHtml = `
+          <div class="gc-tracker-container">
+            <div class="gc-readiness-row">
+              <div class="gc-readiness-meta">
+                <span>🛡️ Verification Radar</span>
+                <span class="gc-readiness-val">${readiness}%</span>
+              </div>
+              <div class="gc-progress-track"><div class="gc-progress-fill" style="width: ${readiness}%;"></div></div>
+            </div>
+            <div class="gc-metrics-row">
+              <div class="gc-metric-chip"><span>⏰</span> <strong>${state.departureOptimized ? '06:45 AM' : '08:00 AM'}</strong></div>
+              <div class="gc-metric-chip"><span>🎒</span> <strong>${state.gearPacked}/${state.gearTotal} pkd</strong></div>
+              <div class="gc-metric-chip"><span>🌤️</span> <strong>${state.departureOptimized ? 'Clear' : 'Rain 08:30'}</strong></div>
+            </div>
+          </div>
+        `;
+
+        if (is2Slot) {
+          bodyWrapper.innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 7px;">${sugHtml}</div>
+            ${trackerHtml}
+          `;
+        } else {
+          bodyWrapper.innerHTML = `
+            ${sugHtml}
+            ${trackerHtml}
+          `;
+        }
+
+        toolsBox.innerHTML = `
+          <button class="btn-gc-tool" onclick="showToast('🎒', 'Gear Checklist opened')"><span>🎒</span> Gear</button>
+          <button class="btn-gc-tool" onclick="showToast('🌤️', 'Forecast timeline opened')"><span>🌤️</span> Weather</button>
+          <button class="btn-gc-tool" onclick="checkPitchGuide()"><span>🏕️</span> Pitch</button>
+        `;
+
+        phaseLink.innerHTML = `
+          <span>View in <a onclick="showToast('🚀', 'Navigating to Launch Briefing...')">Launch Briefing →</a></span>
+        `;
+      }
+
+      // ─── ON-TRAIL (LIVE) PHASE ───
+      else if (state.phase === 'active') {
+        icon.textContent = '🥾';
+        title.textContent = is2Slot ? 'Trail Companion · Day 1 Live' : 'Trail Companion';
+        pill.textContent = '🟢 On Trail · 04:15';
+        pill.className = 'gc-status-pill pulse';
+
+        let sugHtml = '';
+        let sugCount = 0;
+
+        if (isPluginEnabled('pitch') && isPluginEnabled('weather') && !state.dismissedSuggestions.sunset_pitch) {
+          sugCount++;
+          sugHtml += `
+            <div class="gc-suggestion-box warning">
+              <div class="gc-sug-content">
+                <span class="gc-sug-icon">🌅</span>
+                <div class="gc-sug-text">
+                  Sunset in <strong>1h 00m</strong>. Wind NW 22 km/h at Camp 1.
+                </div>
+              </div>
+              <div class="gc-sug-actions">
+                <button class="btn-gc-action warn" onclick="checkPitchGuide()">Camp Pitch</button>
+                <button class="btn-gc-dismiss" onclick="dismissSuggestion('sunset_pitch')" title="Dismiss">✕</button>
+              </div>
+            </div>
+          `;
+        }
+
+        if (isPluginEnabled('map') && !state.dismissedSuggestions.water_refill) {
+          if (sugCount === 0 || is2Slot) {
+            sugCount++;
+            sugHtml += `
+              <div class="gc-suggestion-box">
+                <div class="gc-sug-content">
+                  <span class="gc-sug-icon">💧</span>
+                  <div class="gc-sug-text">
+                    Water at <strong>Lyell Fork</strong> (1.2 km ahead).
+                  </div>
+                </div>
+                <div class="gc-sug-actions">
+                  <button class="btn-gc-action" onclick="showToast('💧', 'Refill logged')">Log Refill</button>
+                  <button class="btn-gc-dismiss" onclick="dismissSuggestion('water_refill')" title="Dismiss">✕</button>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        if (sugCount === 0) {
+          sugHtml = `
+            <div class="gc-all-clear-box">
+              <span>🥾</span>
+              <div>Pace 3.8 km/h (+12m ahead of planned ETA).</div>
+            </div>
+          `;
+        }
+
+        const trackerHtml = `
+          <div class="gc-tracker-container">
+            <div class="gc-pip-stepper">
+              <div class="gc-pip-line">
+                <div class="gc-pip-line-fill" style="width: ${state.waypointIndex === 0 ? '0%' : state.waypointIndex === 1 ? '50%' : '100%'};"></div>
+              </div>
+              <div class="gc-pip done" onclick="checkInWaypoint()">
+                <div class="gc-pip-dot">✓</div>
+                <span class="gc-pip-text">Trailhead</span>
+              </div>
+              <div class="gc-pip ${state.waypointIndex >= 1 ? (state.waypointIndex === 1 ? 'current' : 'done') : ''}" onclick="checkInWaypoint()">
+                <div class="gc-pip-dot">${state.waypointIndex > 1 ? '✓' : '●'}</div>
+                <span class="gc-pip-text">Cathedral</span>
+              </div>
+              <div class="gc-pip ${state.waypointIndex === 2 ? 'current' : ''}" onclick="checkInWaypoint()">
+                <div class="gc-pip-dot">${state.waypointIndex === 2 ? '●' : '○'}</div>
+                <span class="gc-pip-text">Camp 1</span>
+              </div>
+            </div>
+            <div class="gc-metrics-row">
+              <div class="gc-metric-chip"><span>⏱️</span> <strong>3.8 km/h</strong></div>
+              <div class="gc-metric-chip"><span>☀️</span> <strong>1h 00m Sun</strong></div>
+              <div class="gc-metric-chip"><span>💧</span> <strong>2.0L Logged</strong></div>
+            </div>
+          </div>
+        `;
+
+        if (is2Slot) {
+          bodyWrapper.innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 7px;">${sugHtml}</div>
+            ${trackerHtml}
+          `;
+        } else {
+          bodyWrapper.innerHTML = `
+            ${sugHtml}
+            ${trackerHtml}
+          `;
+        }
+
+        toolsBox.innerHTML = `
+          <button class="btn-gc-tool" onclick="checkInWaypoint()"><span>📍</span> Check-in</button>
+          <button class="btn-gc-tool" onclick="showToast('📓', 'Trail note saved')"><span>📓</span> Note</button>
+          <button class="btn-gc-tool" onclick="showToast('💧', 'Water logged')"><span>💧</span> Water</button>
+        `;
+
+        phaseLink.innerHTML = `
+          <span>Open <a onclick="showToast('🗺️', 'Opening Full Map...')">Trail Navigator →</a></span>
+        `;
+      }
+
+      // ─── POST-TRIP (WRAP) PHASE ───
+      else if (state.phase === 'wrap') {
+        icon.textContent = '🏁';
+        title.textContent = is2Slot ? 'Trip Debrief &amp; Wrap-Up' : 'Trip Debrief';
+        pill.textContent = 'Completed';
+        pill.className = 'gc-status-pill';
+
+        let sugHtml = '';
+        if (isPluginEnabled('gearManager') && !state.dismissedSuggestions.dead_weight) {
+          sugHtml = `
+            <div class="gc-suggestion-box success">
+              <div class="gc-sug-content">
+                <span class="gc-sug-icon">⚖️</span>
+                <div class="gc-sug-text">
+                  3 unused items (<strong>940g</strong> dead wt). Trim base wt.
+                </div>
+              </div>
+              <div class="gc-sug-actions">
+                <button class="btn-gc-action" onclick="showToast('⚖️', 'Base weight optimized to 3.86 kg')">⚡ Trim 940g</button>
+                <button class="btn-gc-dismiss" onclick="dismissSuggestion('dead_weight')" title="Dismiss">✕</button>
+              </div>
+            </div>
+          `;
+        } else {
+          sugHtml = `
+            <div class="gc-all-clear-box">
+              <span>🏆</span>
+              <div>All 28.4 km logged. Journey data synchronized.</div>
+            </div>
+          `;
+        }
+
+        const trackerHtml = `
+          <div class="gc-tracker-container">
+            <div style="font-size: 11px; color: var(--text-secondary); display: flex; justify-content: space-between;">
+              <span>🚶 <strong>28.4 km</strong></span>
+              <span>⏱️ <strong>18h 40m</strong></span>
+              <span>⛰️ <strong>+1,420m</strong></span>
+            </div>
+            <div class="gc-metrics-row">
+              <div class="gc-metric-chip"><span>🏆</span> <strong>All Wpts ✓</strong></div>
+              <div class="gc-metric-chip"><span>⚖️</span> <strong>940g Unused</strong></div>
+              <div class="gc-metric-chip"><span>📓</span> <strong>3 Logs</strong></div>
+            </div>
+          </div>
+        `;
+
+        if (is2Slot) {
+          bodyWrapper.innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 7px;">${sugHtml}</div>
+            ${trackerHtml}
+          `;
+        } else {
+          bodyWrapper.innerHTML = `
+            ${sugHtml}
+            ${trackerHtml}
+          `;
+        }
+
+        toolsBox.innerHTML = `
+          <button class="btn-gc-tool" onclick="showToast('📤', 'GPX exported')"><span>📤</span> Export GPX</button>
+          <button class="btn-gc-tool" onclick="showToast('📓', 'Journal opened')"><span>📓</span> Journal</button>
+        `;
+
+        phaseLink.innerHTML = `
+          <span>Open <a onclick="showToast('📁', 'Opening Trip History...')">Trip Wrap Hub →</a></span>
+        `;
+      }
+
+      renderInspector();
+    }
+
+    // ═══ Inspector Render ═══
+    function renderInspector() {
+      const body = document.getElementById('insp-body');
+      body.innerHTML = '';
+
+      if (state.phase === 'idle') {
+        body.innerHTML = `
+          <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
+            <div style="font-size: 36px; margin-bottom: 12px;">🎛️</div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-secondary);">No Active Mission Loaded</div>
+            <div style="font-size: 12px; margin-top: 6px;">Select a phase above or start a trip draft to view diagnostics.</div>
+          </div>
+        `;
+        return;
+      }
+
+      let section1Html = '';
+      if (state.phase === 'prep') {
+        section1Html = `
+          <div class="insp-box">
+            <div class="insp-box-head">
+              <span>🛡️ Pre-Trail Go / No-Go Radar</span>
+              <span style="color: var(--text-accent); font-family: var(--font-mono);">4 / 5 Pillars</span>
+            </div>
+            <div class="insp-check-list">
+              <div class="insp-check-item done">
+                <div class="insp-check-box">✓</div>
+                <div>
+                  <div class="insp-check-title">🗺️ Route &amp; Waypoint GPS Loaded</div>
+                  <div class="insp-check-desc">Cathedral Lakes Loop (28.4 km, 4 waypoints, +1,420m gain).</div>
+                </div>
+              </div>
+              <div class="insp-check-item ${state.departureOptimized ? 'done' : ''}">
+                <div class="insp-check-box" onclick="applyDepartShift()">${state.departureOptimized ? '✓' : ''}</div>
+                <div>
+                  <div class="insp-check-title">🌤️ Atmospheric Departure Window</div>
+                  <div class="insp-check-desc">${state.departureOptimized ? 'Optimized for 06:45 AM (0% rain hazard).' : 'Rain forecast at planned 08:00 AM start.'}</div>
+                </div>
+              </div>
+              <div class="insp-check-item ${state.gearPacked === state.gearTotal ? 'done' : ''}">
+                <div class="insp-check-box" onclick="packRemainingGear()">${state.gearPacked === state.gearTotal ? '✓' : ''}</div>
+                <div>
+                  <div class="insp-check-title">🎒 Gear Checklist &amp; Pack Weight</div>
+                  <div class="insp-check-desc">${state.gearPacked}/${state.gearTotal} packed · 4.8 kg Base Weight target.</div>
+                </div>
+              </div>
+              <div class="insp-check-item ${state.campPitchChecked ? 'done' : ''}">
+                <div class="insp-check-box" onclick="checkPitchGuide()">${state.campPitchChecked ? '✓' : ''}</div>
+                <div>
+                  <div class="insp-check-title">🏕️ Camp 1 Pitch Guide &amp; Wind Model</div>
+                  <div class="insp-check-desc">${state.campPitchChecked ? 'Wind orientation verified (NW 315°, Score 92).' : 'Wind gusts 24 km/h forecast at Upper Lake.'}</div>
+                </div>
+              </div>
+              <div class="insp-check-item done">
+                <div class="insp-check-box">✓</div>
+                <div>
+                  <div class="insp-check-title">👥 Crew &amp; Emergency SOS Protocol</div>
+                  <div class="insp-check-desc">2 Members synced · Garmin InReach Satellite check complete.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.phase === 'active') {
+        section1Html = `
+          <div class="insp-box">
+            <div class="insp-box-head">
+              <span>📍 Live Trail Milestones</span>
+              <span style="color: var(--text-accent); font-family: var(--font-mono);">${state.waypointIndex} / 3 Complete</span>
+            </div>
+            <div class="insp-check-list">
+              <div class="insp-check-item done">
+                <div class="insp-check-box">✓</div>
+                <div>
+                  <div class="insp-check-title">Trailhead (Yosemite Valley)</div>
+                  <div class="insp-check-desc">Departed at 06:45 AM · 1,220m elevation.</div>
+                </div>
+              </div>
+              <div class="insp-check-item ${state.waypointIndex >= 1 ? 'done' : ''}">
+                <div class="insp-check-box" onclick="checkInWaypoint()">${state.waypointIndex >= 1 ? '✓' : ''}</div>
+                <div>
+                  <div class="insp-check-title">Cathedral Pass Summit</div>
+                  <div class="insp-check-desc">3,015m elevation · +840m gain · ETA 16:30.</div>
+                </div>
+              </div>
+              <div class="insp-check-item ${state.waypointIndex >= 2 ? 'done' : ''}">
+                <div class="insp-check-box" onclick="checkInWaypoint()">${state.waypointIndex >= 2 ? '✓' : ''}</div>
+                <div>
+                  <div class="insp-check-title">Upper Cathedral Lake (Camp 1)</div>
+                  <div class="insp-check-desc">2,920m elevation · Target campsite pitch before 18:45.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        section1Html = `
+          <div class="insp-box">
+            <div class="insp-box-head">
+              <span>⚖️ Dead-Weight Gear Audit</span>
+              <span style="color: var(--text-warning); font-family: var(--font-mono);">940g Potential Savings</span>
+            </div>
+            <div class="insp-check-list">
+              ${state.deadWeightItems.map(item => `
+                <div class="insp-check-item ${item.unused ? '' : 'done'}">
+                  <div class="insp-check-box">${item.unused ? '✗' : '✓'}</div>
+                  <div>
+                    <div class="insp-check-title">${item.name}</div>
+                    <div class="insp-check-desc">${item.unused ? 'Carried but never used on trail.' : 'Essential item used.'}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      const dismissedCount = Object.values(state.dismissedSuggestions).filter(Boolean).length;
+      const section2Html = `
+        <div class="insp-box">
+          <div class="insp-box-head">
+            <span>💡 Proactive Advisor Controls</span>
+            ${dismissedCount > 0 ? `<span style="color: var(--text-accent); cursor: pointer;" onclick="restoreSuggestions()">Restore (${dismissedCount})</span>` : ''}
+          </div>
+          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.4;">
+            ${dismissedCount > 0 ? `You have dismissed ${dismissedCount} suggestion(s). Click Restore above to review them.` : 'Suggestions adapt in real-time to GPS, weather, and checklist state.'}
+          </div>
+        </div>
+      `;
+
+      const section3Html = `
+        <div class="insp-box">
+          <div class="insp-box-head">
+            <span>🔌 Connected Plugin Matrix</span>
+            <span style="font-size: 10px; color: var(--text-muted);">AUTO-GATED</span>
+          </div>
+          <div class="plugin-status-grid">
+            <div class="plugin-status-card ${isPluginEnabled('weather') ? '' : 'disabled'}">
+              <div class="plugin-status-dot"></div>
+              <span class="plugin-status-name">Weather &amp; Solar</span>
+            </div>
+            <div class="plugin-status-card ${isPluginEnabled('pitch') ? '' : 'disabled'}">
+              <div class="plugin-status-dot"></div>
+              <span class="plugin-status-name">Pitch Guide</span>
+            </div>
+            <div class="plugin-status-card ${isPluginEnabled('gearManager') ? '' : 'disabled'}">
+              <div class="plugin-status-dot"></div>
+              <span class="plugin-status-name">Gear Manager</span>
+            </div>
+            <div class="plugin-status-card ${isPluginEnabled('map') ? '' : 'disabled'}">
+              <div class="plugin-status-dot"></div>
+              <span class="plugin-status-name">Maps &amp; GPS</span>
+            </div>
+            <div class="plugin-status-card ${isPluginEnabled('journal') ? '' : 'disabled'}">
+              <div class="plugin-status-dot"></div>
+              <span class="plugin-status-name">Trip Journal</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      body.innerHTML = section1Html + section2Html + section3Html;
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -197,6 +197,34 @@ async function runTests() {
       'no demo banner when live weather is available');
   });
 
+  await tester.group('celestial plugin OFF: moon phase not fetched for the full pitch guide', (t) => {
+    // User request (extended gate): moon phase/illumination is celestial-
+    // owned — with the celestial plugin disabled the full guide must not
+    // call atComputeLunarPhase, even though it is on window.
+    const calls = [];
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; } });
+    sb.sandbox.window.localStorage = {
+      getItem: function (k) { return k === 'plugin_celestial' ? 'false' : null; },
+      setItem: function () {}, removeItem: function () {},
+    };
+    sb.sandbox.window.atComputeLunarPhase = function () { calls.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(calls.length === 0, 'atComputeLunarPhase NOT called when the celestial plugin is off');
+
+    // Plugin on → the moon factor is fetched for the sleep-quality score.
+    const calls2 = [];
+    const sb2 = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-14T06:00' }; } });
+    sb2.sandbox.window.atComputeLunarPhase = function () { calls2.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    slot2.innerHTML = sb2.sandbox.window.PitchFullTemplate;
+    sb2.sandbox.window.mountPitchFull(slot2);
+    t.assert(calls2.length > 0, 'atComputeLunarPhase called when the celestial plugin is on');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

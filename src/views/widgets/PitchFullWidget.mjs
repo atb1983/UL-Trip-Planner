@@ -35,6 +35,23 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Celestial-plugin gate (user request): moon phase/illumination is
+  // celestial-owned — it must not flow into the full pitch guide when the
+  // celestial plugin is disabled.
+  function _isCelestialEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_celestial');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   // ─── Wind direction helpers ─────────────────────────────────────
   var WIND_DIR_NAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
     'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -151,10 +168,10 @@
     // Rain
     var rain = (wx && typeof wx.current.rain === 'number') ? wx.current.rain : 20;
 
-    // Moon
+    // Moon — celestial-plugin gated (user request).
     var moonPhase = null;
     var moonIllum = null;
-    if (typeof window !== 'undefined' && window.atComputeLunarPhase) {
+    if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
       try {
         var moon = window.atComputeLunarPhase(draft);
         if (moon) {

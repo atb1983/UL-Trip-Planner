@@ -310,6 +310,58 @@ async function runTests() {
       'no review handler wired when no high-severity advisories exist');
   });
 
+  await tester.group('weather plugin OFF: no weather-derived advisories surface', (t) => {
+    // User request: with the weather plugin disabled, the card must not
+    // show weather-derived advisories (freezing/heat/gale from the
+    // forecast or demo scenario) — fetchWeatherData is gated on
+    // plugin_weather, so the card falls back to its non-weather
+    // advisories even though the service would return freezing data.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}',
+        'plugin_weather': 'false'
+      },
+      weatherService: {
+        getWeatherData: function () {
+          return { current: { wind: 45, temp: -3, rain: 5, condition: 'Snow' } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const sub = slot._textByFingerprint['data-bind="ov-insight-sub"'] || '';
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    const all = sub + ' ' + list;
+    t.assert(all.indexOf('Freezing') === -1 && all.indexOf('Gale') === -1,
+      'no weather-derived Freezing/Gale advisory when the weather plugin is off');
+    t.assert(all.indexOf('-3') === -1, 'no scenario temperature leaks into the advice list');
+    t.assert(all.indexOf('Bear') !== -1 || all.indexOf('moon') !== -1 || all.length > 0,
+      'card still renders non-weather advisories (lunar/seasonal/gear)');
+  });
+
+  await tester.group('celestial plugin OFF: no lunar-derived advisories surface', (t) => {
+    // User request (extended gate): moon-phase advisories are celestial-
+    // owned — with the celestial plugin disabled the card must not derive
+    // moonlight advisories from the phase, even though the computation is
+    // available on window.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-14T06:00","intensity":"mod"}',
+        'plugin_celestial': 'false'
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.atComputeLunarPhase = function () {
+      return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 };
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Bright moonlight') === -1 && list.indexOf('Dark skies') === -1,
+      'no lunar-derived advisory when the celestial plugin is off');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

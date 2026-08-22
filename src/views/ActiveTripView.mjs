@@ -1039,11 +1039,17 @@ function atComputeTripScore(draft) {
   var fcSource = draft.forecastSource || 'live';
 
   // Fetch live weather ONCE — same payload + mode the widget uses.
+  // Weather-plugin gate (user request): with the weather plugin disabled
+  // the score must not use weather data at all — it falls back to the
+  // intensity heuristic (+ gear penalty below), exactly like the advisory
+  // derivation seam.
   var wData = null;
   try {
-    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
-    if (ws && typeof ws.getWeatherData === 'function') {
-      wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
+    if (atIsPluginEnabled('weather')) {
+      var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+      if (ws && typeof ws.getWeatherData === 'function') {
+        wData = ws.getWeatherData(origin || 'Mock City', false, 'live');
+      }
     }
   } catch (_) {}
   var hasLive = !!(wData && wData.current);
@@ -1089,7 +1095,7 @@ function atComputeTripScore(draft) {
   // affect tent pitch quality also influence the overall readiness score.
   // Only applies when both the pitch function and live weather exist;
   // the intensity-heuristic fallback path stays weather-only.
-  if (hasLive && typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
+  if (hasLive && atIsPluginEnabled('pitch') && typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
     try {
       var pitchInput = {
         windSpeed: (wData && wData.current && typeof wData.current.wind === 'number') ? wData.current.wind : 18,
@@ -1098,7 +1104,9 @@ function atComputeTripScore(draft) {
         moonIllum: null
       };
       // Fetch moon illumination for the pitch score (sleep quality factor).
-      if (typeof window.atComputeLunarPhase === 'function') {
+      // Celestial-plugin gate (user request): moon data is celestial-owned,
+      // so it must not flow in when the celestial plugin is disabled.
+      if (atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
         try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
       }
       var pitchScore = window._computePitchScore(pitchInput);
@@ -1116,7 +1124,11 @@ function atComputeTripScore(draft) {
   // (trip designer goal) → 0 (no data = no penalty).
   var gearWeightKg = 0;
   try {
-    if (typeof window !== 'undefined' && window.appDataStore &&
+    // Gear-manager gate (user request): the packed gear list is
+    // gearManager-owned — with the plugin disabled no gear weight can be
+    // derived from it (the trip-designer packWeight goal below is
+    // designer-owned and still applies).
+    if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
         typeof window.appDataStore.getGearList === 'function') {
       var gearList = window.appDataStore.getGearList();
       if (Array.isArray(gearList)) {
@@ -1803,6 +1815,7 @@ function _atBriefingT(key, fallback) {
 
 function atDeriveAdvisories(draft) {
   if (!draft) draft = {};
+  if (!atIsPluginEnabled('insights')) return [];
   // Shared variable extraction — both the LogisticsEvaluator seam and the
   // fallback heuristics use these, so declare them once at function scope.
   const intensity = draft.intensity || 'mod';
@@ -1829,9 +1842,16 @@ function atDeriveAdvisories(draft) {
       // constants below so behavior is unchanged.
       var wData = null;
       try {
-        var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
-        if (ws && typeof ws.getWeatherData === 'function') {
-          wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+        // Weather-plugin gate (user request): weather-derived advisories
+        // must NEVER appear when the weather plugin is disabled. The
+        // forecast/demo data is plugin-owned, so without it this seam
+        // falls back to the intensity constants below (identical to the
+        // "no weather data" state).
+        if (atIsPluginEnabled('weather')) {
+          var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
+          if (ws && typeof ws.getWeatherData === 'function') {
+            wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+          }
         }
       } catch (_) { /* weather fetch failed — intensity fallback below */ }
       var cur = (wData && wData.current) ? wData.current : null;
@@ -2450,7 +2470,12 @@ function atWireCanvasHead(canvas) {
     custBtn.addEventListener('click', function () {
       try {
         if (typeof window.globalOpenDashboardCustomize === 'function') {
-          window.globalOpenDashboardCustomize(custBtn);
+          // Trip context: the shared popover is retitled so it doesn't say
+          // "Customize dashboard" inside the Active Trip canvas.
+          window.globalOpenDashboardCustomize(custBtn, {
+            titleKey: 'activeTrip.customize.title',
+            titleFallback: "Customize Trip's Widgets"
+          });
         }
       } catch (_) { /* defensive */ }
     });
@@ -2637,6 +2662,21 @@ function globalArrangeActiveTripWidgets() {
       }
     }
   }
+  // Briefing strip: My Notes (#slot-briefing-notes-at) lives in
+  // #at-briefing-grid, outside the ov focus/secondary grids. Honor the
+  // same persisted visibility so the ⚙️ Customize toggle for the briefing
+  // section works (absent key = template default = visible).
+  try {
+    var briefingGrid = document.getElementById('at-briefing-grid');
+    if (briefingGrid && typeof briefingGrid.querySelectorAll === 'function') {
+      var bSlots = briefingGrid.querySelectorAll('[data-widget]');
+      for (var bi = 0; bi < bSlots.length; bi++) {
+        var bSlot = bSlots[bi];
+        if (!bSlot || !bSlot.id || !bSlot.style) continue;
+        bSlot.style.display = vis[bSlot.id] === false ? 'none' : '';
+      }
+    }
+  } catch (_) { /* best-effort — briefing strip may not be mounted */ }
   // Keep the filter pills/counts in sync with the arranged visibility.
   try { atUpdateCanvasTools(); } catch (_) {}
   // AT-37: the arrange pass can hide the last visible widget (plugin
@@ -3017,6 +3057,22 @@ function atSyncSectionEmptyStates(canvas) {
     for (var i = 0; i < slots.length; i++) {
       if (_atSlotHasWidgetVisible(slots[i])) { anyVisible = true; break; }
     }
+    // The briefing strip (#at-briefing-grid, My Notes) renders directly
+    // below the Everything Else section as part of the same visual area —
+    // a visible briefing card means the section must not claim "No …
+    // configured" (user request). Hidden (user-toggled) briefing slots
+    // have display:none, so _atSlotHasWidgetVisible already excludes them.
+    if (!anyVisible && p === 1) {
+      try {
+        var briefingGrid = canvas.querySelector('#at-briefing-grid');
+        if (briefingGrid && typeof briefingGrid.querySelectorAll === 'function') {
+          var bSlots = briefingGrid.querySelectorAll('[data-widget]');
+          for (var bi = 0; bi < bSlots.length; bi++) {
+            if (_atSlotHasWidgetVisible(bSlots[bi])) { anyVisible = true; break; }
+          }
+        }
+      } catch (_) { /* best-effort — briefing strip may not be mounted */ }
+    }
     if (anyVisible) {
       if (typeof empty.setAttribute === 'function') {
         empty.setAttribute('hidden', '');
@@ -3164,7 +3220,11 @@ function atUpdateCanvasTools() {
     if (focusCntEl) focusCntEl.textContent = String(focusCount);
   }
 
-  // Everything Else section badge: count of VISIBLE secondary slots.
+  // Everything Else section badge: count of VISIBLE secondary slots +
+  // the briefing strip (My Notes) that renders directly below the section
+  // as part of the same visual area (user request — the badge must match
+  // what the section shows, so it can't read 0 while a briefing card is
+  // on screen).
   if (secGrid) {
     var secCount = 0;
     var secSlots = secGrid.querySelectorAll('[data-widget-cat]');
@@ -3172,6 +3232,16 @@ function atUpdateCanvasTools() {
       var sslot = secSlots[sg];
       if (_atSlotHasVisibleWidget(sslot) && visOverride[sslot.id] !== false) secCount++;
     }
+    try {
+      var briefingCntGrid = document.getElementById('at-briefing-grid');
+      if (briefingCntGrid && typeof briefingCntGrid.querySelectorAll === 'function') {
+        var bCntSlots = briefingCntGrid.querySelectorAll('[data-widget]');
+        for (var bci = 0; bci < bCntSlots.length; bci++) {
+          var bSlot = bCntSlots[bci];
+          if (_atSlotHasVisibleWidget(bSlot) && visOverride[bSlot.id] !== false) secCount++;
+        }
+      }
+    } catch (_) { /* best-effort — briefing strip may not be mounted */ }
     var secCntEl = document.getElementById('ov-secondary-count');
     if (secCntEl) secCntEl.textContent = String(secCount);
   }
@@ -3779,9 +3849,13 @@ function atHydrateStepper(canvas) {
   var forecastPending = !(cs && cs.weatherConfirmed);
   var warnCounts = atWeatherWarningCounts();
   var yellowOnly = !redPending && warnCounts.med > 0 && warnCounts.high === 0;
+  // User request: with only caution (MED) advisories pending, the Brief
+  // step state line names them instead of claiming "Ready to start" (the
+  // deploy CTA is the green confirm+start action for that case).
+  var cautionLabel = warnCounts.med === 1 ? '1 Advisory' : (warnCounts.med || 0) + ' Advisories';
   var phaseDefs = [
     { key: 'weather', label: 'Brief', icon: '🌤️', title: 'Brief — review conditions, hazards, and forecast',
-      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? 'Ready to start' : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
+      state: state === 'pre-deploy' ? (redPending ? 'Review hazards' : (forecastPending ? (yellowOnly ? cautionLabel : 'Confirm forecast') : 'Ready to start')) : 'Brief complete ✓',
       cls: state === 'pre-deploy' ? 'active' : 'done' },
     { key: 'ontrail', label: 'On Trail', icon: '🥾', title: 'On Trail — monitor the live trip and record notes',
       state: state === 'active' ? 'In progress' : (state === 'complete' ? 'Trip complete ✓' : 'Locked'),
@@ -4930,6 +5004,9 @@ function atHydrateScoreCard(canvas, draft) {
   // ── Breakdown: replicate heuristic penalties ──────────────────
   var deductions = [];
   var totalDed = 0;
+  // Weather-plugin gate (user request): mirrors atComputeTripScore — no
+  // weather-derived deductions when the weather plugin is disabled.
+  if (atIsPluginEnabled('weather')) {
   try {
     var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
     if (ws && typeof ws.getWeatherData === 'function') {
@@ -4965,10 +5042,13 @@ function atHydrateScoreCard(canvas, draft) {
       }
     }
   } catch (_) {}
+  } // end weather-plugin gate
   // ── Gear weight deduction (mirrors atComputeTripScore) ────────
+  // Gear-manager gate (user request): packed gear list is
+  // gearManager-owned — the designer's packWeight goal still applies.
   var _scGearKg = 0;
   try {
-    if (typeof window !== 'undefined' && window.appDataStore &&
+    if (atIsPluginEnabled('gearManager') && typeof window !== 'undefined' && window.appDataStore &&
         typeof window.appDataStore.getGearList === 'function') {
       var _scGl = window.appDataStore.getGearList();
       if (Array.isArray(_scGl)) {
@@ -5724,12 +5804,16 @@ function atWireInsightsCard(canvas) {
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-insights') !== null) return;
   btn.setAttribute('data-wired-insights', '');
   btn.addEventListener('click', function () {
-    // Open the insights inspector panel + scroll to advisory briefing card.
+    // Open the real Trip Insights & Warnings full panel (WidgetRegistry
+    // 'InsightsFull'). 'advisory'/'insights' are not registered panel ids,
+    // so the old globalShowPanel calls were silent no-ops; the grid-card
+    // scroll below remains as the fallback when the panel can't open.
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('insights');
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Insights');
+      }
     } catch (_) {}
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
       var target = canvas.querySelector('#slot-insights-at');
       if (target && typeof target.scrollIntoView === 'function') {
         target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -5749,7 +5833,15 @@ function atWireFooterWarnBtn(canvas) {
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-footer-warn') !== null) return;
   btn.setAttribute('data-wired-footer-warn', '');
   function goWarnings() {
-    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
+    // Open the real Trip Insights & Warnings full panel (WidgetRegistry
+    // 'InsightsFull'). 'advisory' was never a registered panel id, so the
+    // old globalShowPanel('advisory') call logged 'panel not registered'
+    // and did nothing; the scroll+flash below stays as the fallback.
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Insights');
+      }
+    } catch (_) {}
     try {
       if (typeof window.globalScrollToInsights === 'function') {
         // Severity-colored pulse (user request): RED for HIGH advisories,
@@ -7897,9 +7989,11 @@ function globalConfirmWeather() {
     // step. Sync the shell rail + right inspector exactly like a chip click
     // on the gear step (user request: gear tab selected + panel open).
     try { atSyncStepChrome(atResolveActiveStep()); } catch (_) {}
-    // Also show a toast for feedback.
+    // Also show a toast for feedback. Generic wording: the briefing flow
+    // runs even when the weather plugin / forecast is disabled, so the
+    // message must not claim a forecast was confirmed (user request).
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\u2713 Weather acknowledged', 'Forecast confirmed. You can now proceed with gear and deployment.'); } catch (_) {}
+      try { window.globalShowToast('\u2713 Conditions acknowledged', 'You can now proceed with gear and deployment.'); } catch (_) {}
     }
   }
 }

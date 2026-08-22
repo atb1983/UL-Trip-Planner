@@ -5753,13 +5753,62 @@ async function runTests() {
     }
     (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(surpriseCalls === 1,
-      'Discovery off: clicking Surprise Me still opens the modal (got ' + surpriseCalls + ' calls)');
-
-    // (e) Source contract: no discovery gate remains in the designer
+      'Discovery off: clicking Surprise Me still opens the modal (got ' + surpriseCalls + ' calls)');    // (e) Source contract: no discovery gate remains in the designer
     //     (both the sync-gate and the click-handler guard are gone).
     t.assert(!/tdIsPluginEnabled\('discovery'\)/.test(mjsSrc),
       'source: no plugin_discovery gate remains in TripDesignerView.mjs');
   });
+
+  // User request: the 🪄 recommended START / DURATION WHEN chips derive
+  // their "safest departure" from the weather forecast — with the weather
+  // plugin off there is no forecast to recommend from, so tdSyncPluginSections
+  // hides both chips (the NOW/TODAY/TOMORROW + duration presets remain).
+  // Re-enabling weather restores them.
+  await tester.group('Recommended WHEN chips hide when the Weather plugin is off', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.win.localStorage.setItem('plugin_weather', 'false');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    const startChips = sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
+    const recStart = startChips.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-start-segment') === 'recommended';
+    })[0];
+    const durChips = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]');
+    const recDur = durChips.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-duration-days') === 'recommended';
+    })[0];
+
+    // (a) Weather off: both recommended chips hidden at mount.
+    t.assert(recStart && recStart.style.display === 'none',
+      'Weather off: recommended START chip (🪄) hidden (got display="' +
+      (recStart && recStart.style.display) + '")');
+    t.assert(recDur && recDur.style.display === 'none',
+      'Weather off: recommended DURATION chip (🪄) hidden (got display="' +
+      (recDur && recDur.style.display) + '")');
+
+    // (b) The plain presets survive — NOW / TODAY chips still visible.
+    const nowChip = startChips.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-start-segment') === 'now';
+    })[0];
+    t.assert(nowChip && nowChip.style.display !== 'none',
+      'Weather off: ⚡ NOW chip stays visible');
+
+    // (c) Live re-sync keeps them hidden.
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(recStart.style.display === 'none' && recDur.style.display === 'none',
+      'Weather off: recommended chips stay hidden after tdSyncPluginSections');
+
+    // (d) Re-enable weather → chips return.
+    sb.win.localStorage.setItem('plugin_weather', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(recStart.style.display !== 'none' && recDur.style.display !== 'none',
+      're-enable: recommended START + DURATION chips visible again');
+  });
+
+
+
 
   await tester.group('Preview cards show empty-state guidance until input arrives (map + conditions)', async (t) => {
     const sb = buildSandbox();

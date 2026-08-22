@@ -83,7 +83,6 @@ function scanLines(src, pattern, includeComments = false) {
   await tester.group('1. No dangerous URL schemes in href/src/CSS url() sinks', async (t) => {
     const files = [
       'src/legacy/AllGearManagerComponent.mjs',
-      'src/views/SituationReportView.mjs',
       'src/panels/GearClosetPanel.mjs',
       'src/components/gearClosetDialogs.mjs',
       'src/panels/LunarForecastPanel.mjs',
@@ -136,37 +135,6 @@ function scanLines(src, pattern, includeComments = false) {
       'delete onclick escapes layerKey with _escJsAttr');
   });
 
-  // ── Group 4: SituationReportView loc.* raw interpolation ──────────────
-  await tester.group('4. SituationReportView escapes loc.name/details/category + validates URLs', async (t) => {
-    const src = readSource('src/views/SituationReportView.mjs');
-    // Raw HTML-text / attribute interpolations are gone.
-    t.assert(scanLines(src, /data-name="\$\{loc\.name\}"/).length === 0,
-      'no raw loc.name in data-name attribute');
-    t.assert(scanLines(src, />\$\{loc\.name\}</).length === 0,
-      'no raw loc.name in HTML text');
-    t.assert(scanLines(src, />\$\{loc\.details/).length === 0,
-      'no raw loc.details in HTML text');
-    t.assert(scanLines(src, />\$\{loc\.category\}</).length === 0,
-      'no raw loc.category in HTML text');
-    t.assert(scanLines(src, /href="\$\{loc\.wiki\}"/).length === 0,
-      'no raw loc.wiki in href (protocol-validated instead)');
-    // The CSS url() template still interpolates ${bgImg}, but bgImg is the
-    // _cssSafeUrl(rawBg) transform — a crafted user img cannot break out of
-    // the url('...') string. Pin that the safe transform is in the pipeline.
-    t.assert(/_cssSafeUrl\(rawBg\)/.test(src),
-      'CSS url() value flows through _cssSafeUrl (quote-encoded)');
-    t.assert(scanLines(src, /url\('\$\{rawBg\}'\)/).length === 0,
-      'raw user img never lands directly in CSS url()');
-    // Helpers applied.
-    t.assert(/nameHtml = _escHtml\(loc\.name\)/.test(src), 'loc.name HTML-escaped');
-    t.assert(/nameJs = _escJsAttr\(loc\.name\)/.test(src), 'loc.name JS-attr-escaped');
-    t.assert(/_isSafeHttpUrl\(loc\.wiki\)/.test(src), 'loc.wiki protocol-validated');
-    t.assert(/_isSafeImageUrl\(loc\.img\)/.test(src), 'loc.img protocol-validated');
-    // The recent-location chip onclick cannot double-decode.
-    t.assert(/_escJsonAttr\(nameJs\)/.test(src),
-      'recent-location onclick uses _escJsonAttr (& first, then ")');
-  });
-
   // ── Group 5: StatsPanel tooltip + chart labels ────────────────────────
   await tester.group('5. StatsPanel escapes tooltip interpolation', async (t) => {
     const src = readSource('src/panels/StatsPanel.mjs');
@@ -203,12 +171,10 @@ function scanLines(src, pattern, includeComments = false) {
     t.assert(ml.includes('.bindTooltip(_escHtml(relName)'), 'mapLeaflet: Overpass relation name escaped');
     t.assert(!ml.includes('.bindTooltip(name,'), 'mapLeaflet: no raw unescaped tooltip name');
     // data:image allowlists must stay raster-only — svg+xml can carry scripts.
-    for (const rel of ['src/views/SituationReportView.mjs', 'src/legacy/AllGearManagerComponent.mjs']) {
-      const src = readSource(rel);
-      t.assert(src.includes(String.raw`data:image\/(?:png|jpe?g|gif|webp|avif)`),
-        `${rel}: data:image allowlist is raster-only`);
-      t.assert(!src.includes("data:image/svg+xml'"), `${rel}: no broadened svg+xml allowlist`);
-    }
+    const srg = readSource('src/legacy/AllGearManagerComponent.mjs');
+    t.assert(srg.includes(String.raw`data:image\/(?:png|jpe?g|gif|webp|avif)`),
+      'AllGearManagerComponent: data:image allowlist is raster-only');
+    t.assert(!srg.includes("data:image/svg+xml'"), 'AllGearManagerComponent: no broadened svg+xml allowlist');
   });
 
   const ok = tester.report();

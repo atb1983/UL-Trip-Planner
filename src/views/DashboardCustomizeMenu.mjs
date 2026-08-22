@@ -129,9 +129,15 @@
   // globalArrangeActiveTripWidgets when the ov grids are live, else
   // globalArrangeDashboardWidgets.
   function _resolveGrids() {
+    // The Active Trip's My Notes slot lives in the briefing strip
+    // (#at-briefing-grid), NOT the ov focus/secondary grids — include it
+    // so the ⚙️ Customize list on the trip shows My Notes too. Absent on
+    // the dashboard (no at-briefing-grid), so the dashboard menu is
+    // unchanged.
     return {
       focus: document.getElementById('dw-focus-grid') || document.getElementById('ov-focus-grid'),
-      sec: document.getElementById('dw-secondary-grid') || document.getElementById('ov-secondary-grid')
+      sec: document.getElementById('dw-secondary-grid') || document.getElementById('ov-secondary-grid'),
+      briefing: document.getElementById('at-briefing-grid') || null
     };
   }
 
@@ -444,17 +450,22 @@
     return opened;
   }
 
-  function _buildMenu() {
+  function _buildMenu(opts) {
+    // Title is context-aware: the dashboard's ⚙️ pill says "Customize
+    // dashboard"; the Active Trip's ⚙️ pill passes its own label
+    // (activeTrip.customize.title) via globalOpenDashboardCustomize(anchor, opts).
+    var titleKey = (opts && opts.titleKey) || 'dashboard.customize.title';
+    var titleFallback = (opts && opts.titleFallback) || 'Customize dashboard';
     var vis = _readVis();
     var menu = document.createElement('div');
     menu.id = MENU_ID;
     menu.className = 'rail-ctx-menu';
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', _t('dashboard.customize.title', 'Customize dashboard'));
+    menu.setAttribute('aria-label', _t(titleKey, titleFallback));
 
     var title = document.createElement('div');
     title.className = 'rail-ctx-title';
-    title.textContent = _t('dashboard.customize.title', 'Customize dashboard');
+    title.textContent = _t(titleKey, titleFallback);
     menu.appendChild(title);
 
     // NOTE: the dashboard Customize popover intentionally carries NO sidebar
@@ -472,7 +483,13 @@
     var secCount = _appendSection(
       menu, _t('dashboard.customize.everything', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
     );
-    if (!focusCount && !secCount) {
+    // Active Trip only: the briefing strip (My Notes) gets its own section
+    // so the widget is discoverable + toggleable from the trip customize
+    // menu (it is not part of the ov focus/secondary grids).
+    var briefCount = _appendSection(
+      menu, _t('dashboard.customize.briefing', '📋 Briefing'), grids.briefing, vis, false, pluginMap, 'briefing', dragState
+    );
+    if (!focusCount && !secCount && !briefCount) {
       var empty = document.createElement('div');
       empty.className = 'rail-ctx-title';
       empty.textContent = _t('dashboard.customize.empty', 'No widgets available');
@@ -583,12 +600,15 @@
   }
 
   /**
-   * Open the dashboard widget-visibility popover.
+   * Open the widget-visibility popover (shared by Dashboard + Active Trip).
    * @param {HTMLElement} [anchorEl] — button to anchor below (the ⚙️ pill)
+   * @param {Object} [opts] — optional context overrides:
+   *   titleKey / titleFallback — popover title when the caller is not the
+   *   dashboard (Active Trip passes activeTrip.customize.title).
    * @returns {boolean} true when the popover opened; false when the
-   *   dashboard grids are missing (caller falls back to the panel).
+   *   grids are missing (caller falls back to the panel).
    */
-  function globalOpenDashboardCustomize(anchorEl) {
+  function globalOpenDashboardCustomize(anchorEl, opts) {
     if (typeof document === 'undefined' || !document.body) return false;
     var grids = _resolveGrids();
     if (!grids.focus || !grids.sec) return false;
@@ -596,7 +616,7 @@
     var stale = document.getElementById(MENU_ID);
     if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
 
-    var menu = _buildMenu();
+    var menu = _buildMenu(opts);
     document.body.appendChild(menu);
     _positionMenu(menu, anchorEl);
     // Attach the dismiss fn to the menu element so in-menu actions

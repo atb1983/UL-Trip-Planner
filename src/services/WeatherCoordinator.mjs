@@ -7,10 +7,10 @@
  * (Utils/Net.mjs#httpFetch shells out to curl via execFileSync), so
  * the /api/rpc call sites don't cascade async refactors.
  *
- * `ErrorHandler.format`, `SituationReportView`, and `WeatherInteractor`
- * below are bare-global reads — those exports are mirrored onto
- * `globalThis` by server.js's MIGRATED_FILES loop during boot, so they
- * resolve correctly without any shim attachment.
+ * `ErrorHandler.format` and `WeatherInteractor` below are bare-global reads
+ * — those exports are mirrored onto `globalThis` by server.js's
+ * MIGRATED_FILES loop during boot, so they resolve correctly without any
+ * shim attachment.
  *
  * Location logic (reverseGeocode, getIpLocation) was extracted to
  * `LocationCoordinator.mjs` in Phase 25 / PR-W (location_coordinator).
@@ -27,7 +27,4 @@ export const WeatherCoordinator = {
     } catch (e) { return ErrorHandler.format(e); }
   },
 
-  renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
-    return SituationReportView.renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
-  },
 };

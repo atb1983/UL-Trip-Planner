@@ -249,6 +249,29 @@ async function runTests() {
     t.assert(items[2] && items[2].getAttribute('data-slot') === 'slot-skyline', 'last item is last secondary slot');
   });
 
+  await tester.group('title is context-aware: dashboard default vs Active Trip label', (t) => {
+    const { sandbox, doc } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    // Dashboard: no opts → the default "Customize dashboard" title.
+    sandbox.window.globalOpenDashboardCustomize({ getBoundingClientRect: function () {
+      return { left: 10, top: 10, bottom: 40, right: 60, width: 50, height: 30 };
+    } });
+    const menu1 = doc.body._children[doc.body._children.length - 1];
+    const title1 = (menu1._children || []).filter(c => c.className === 'rail-ctx-title')[0];
+    t.assert(title1 && title1.textContent === 'Customize dashboard',
+      'dashboard open keeps the default \'Customize dashboard\' title (got: ' + (title1 && title1.textContent) + ')');
+    // Active Trip: passes titleKey/titleFallback → popover is retitled.
+    sandbox.window.globalOpenDashboardCustomize({ getBoundingClientRect: function () {
+      return { left: 10, top: 10, bottom: 40, right: 60, width: 50, height: 30 };
+    } }, { titleKey: 'activeTrip.customize.title', titleFallback: "Customize Trip's Widgets" });
+    const menu2 = doc.body._children[doc.body._children.length - 1];
+    const title2 = (menu2._children || []).filter(c => c.className === 'rail-ctx-title')[0];
+    t.assert(title2 && title2.textContent === "Customize Trip's Widgets",
+      'Active Trip open retitles the popover to \'Customize Trip\'s Widgets\' (got: ' + (title2 && title2.textContent) + ')');
+    t.assert(title2 && title2.parentNode && title2.parentNode.getAttribute('aria-label') === "Customize Trip's Widgets",
+      'menu aria-label follows the context title');
+  });
+
   await tester.group('toggling a widget persists + re-arranges', (t) => {
     const { sandbox, doc, storage, arrangeCalls } = buildSandbox({});
     vm.runInContext(mjsSrc, sandbox);
@@ -438,6 +461,40 @@ async function runTests() {
     t.assert(atArrange.count === 1, 'toggle calls globalArrangeActiveTripWidgets (not the dashboard arrange)');
     const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
     t.assert(vis['slot-insights-at'] === false, 'persists the AT slot hide under its namespaced id');
+  });
+
+  await tester.group('Active Trip list includes the briefing strip (My Notes)', (t) => {
+    // User request: My Notes mounts in #at-briefing-grid, outside the ov
+    // focus/secondary grids — the trip customize menu must still list +
+    // toggle it (as a third "Briefing" section).
+    const { sandbox, doc, storage } = buildSandbox({ noGrids: true });
+    doc._byId['ov-focus-grid'] = _mkGrid('ov-focus-grid', [_mkSlot('slot-insights-at', 'Insights')]);
+    doc._byId['ov-secondary-grid'] = _mkGrid('ov-secondary-grid', [_mkSlot('slot-weather-at', 'Weather')]);
+    doc._byId['at-briefing-grid'] = _mkGrid('at-briefing-grid', [_mkSlot('slot-briefing-notes-at', 'Notes')]);
+    const atArrange = { count: 0 };
+    sandbox.window.globalArrangeActiveTripWidgets = function () { atArrange.count++; };
+    const origMeta = sandbox.window.WidgetRegistry.getMeta;
+    sandbox.window.WidgetRegistry.getMeta = function (name) {
+      if (name === 'Notes') return { label: 'My Notes', icon: '📝' };
+      return origMeta(name);
+    };
+    vm.runInContext(mjsSrc, sandbox);
+    const opened = sandbox.window.globalOpenDashboardCustomize();
+    t.assert(opened === true, 'popover opens with the briefing grid present');
+    const menu = doc.body._children[doc.body._children.length - 1];
+    const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    const labels = items.map(c => c.getAttribute('data-widget'));
+    t.assert(labels.indexOf('Notes') !== -1, 'My Notes row appears in the trip customize list (got: ' + labels.join(', ') + ')');
+    const notesRow = items.find(c => c.getAttribute('data-widget') === 'Notes');
+    t.assert(notesRow.getAttribute('data-dwc-section') === 'briefing', 'Notes row belongs to the Briefing section');
+    t.assert(notesRow._children.some(c => c.className === 'rail-ctx-label' && c.textContent === 'My Notes'),
+      'Notes row shows the My Notes label');
+    // Toggling the briefing slot persists under its namespaced id.
+    notesRow._listeners.click[0]({ stopPropagation: function () {} });
+    const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
+    t.assert(vis['slot-briefing-notes-at'] === false,
+      'briefing Notes toggle persists td_widget_visibility[slot-briefing-notes-at]');
+    t.assert(atArrange.count === 1, 'toggle calls globalArrangeActiveTripWidgets');
   });
 
   await tester.group('reorder merge keeps other views order entries in shared td_widget_order', (t) => {

@@ -36,23 +36,65 @@ function loadHelper(options) {
     }
   };
   const sandbox = { window, Promise, console };
-  // EventImageHelper reads WikiService as a bare module binding (imported in
-  // the shell module block); the vm sandbox strips the import, so expose the
-  // stub on the context's global object (not just window).
   sandbox.WikiService = window.WikiService;
   vm.createContext(sandbox);
   vm.runInContext(helperSrc, sandbox);
   return { helper: window.EventImageHelper, wikiCalls, unsplashCalls, storage, options };
 }
 
+function isLocalSvg(url) {
+  return typeof url === 'string' && url.indexOf('data:image/svg+xml;charset=utf-8,') === 0;
+}
+
 async function run() {
-  // Four consumers asking for the same event should share one Wikipedia call.
+  // Local SVG assets resolve instantly, no network calls.
+  {
+    const ctx = loadHelper();
+    var eclipse = await ctx.helper.resolveEventImage('Solar Eclipse of 2024', 'Solar Eclipse of 2024 astronomy');
+    assert.strictEqual(isLocalSvg(eclipse), true, 'eclipse resolves to a local SVG data URI');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'local SVG does not call Wikipedia');
+    assert.strictEqual(ctx.unsplashCalls.length, 0, 'local SVG does not call Unsplash');
+  }
+
+  {
+    const ctx = loadHelper();
+    var meteor = await ctx.helper.resolveEventImage('Perseid meteor shower', 'Perseid meteor shower astronomy');
+    assert.strictEqual(isLocalSvg(meteor), true, 'meteor shower resolves to a local SVG data URI');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'meteor local SVG does not call Wikipedia');
+  }
+
+  {
+    const ctx = loadHelper();
+    var planet = await ctx.helper.resolveEventImage('Jupiter at opposition', 'Jupiter at opposition astronomy');
+    assert.strictEqual(isLocalSvg(planet), true, 'planet event resolves to a local SVG data URI');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'planet local SVG does not call Wikipedia');
+  }
+
+  {
+    const ctx = loadHelper({ unsplashUrl: 'https://img.example/neo.jpg' });
+    var neo = await ctx.helper.resolveEventImage('NEO: 2020 BK13', 'NEO: 2020 BK13 astronomy');
+    assert.strictEqual(isLocalSvg(neo), true, 'NEO resolves to a local SVG data URI, not Unsplash');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'NEO local SVG does not call Wikipedia');
+    assert.strictEqual(ctx.unsplashCalls.length, 0, 'NEO local SVG does not call Unsplash');
+  }
+
+  // Four consumers asking for the same local asset should share the same promise.
+  {
+    const ctx = loadHelper();
+    var requests = [1, 2, 3, 4].map(() => ctx.helper.resolveEventImage('Lunar Eclipse', 'Lunar Eclipse astronomy'));
+    var results = await Promise.all(requests);
+    assert.ok(isLocalSvg(results[0]), 'local asset coalescing returns a valid SVG');
+    assert.deepStrictEqual(results, [results[0], results[0], results[0], results[0]], 'coalesced local assets are identical');
+    assert.strictEqual(ctx.wikiCalls.length, 0, 'local asset coalescing never calls Wikipedia');
+  }
+
+  // Non-astronomy names still flow through the Wikipedia/Unsplash chain.
   {
     const ctx = loadHelper({ pendingWiki: true });
-    const requests = [1, 2, 3, 4].map(() => ctx.helper.resolveEventImage('Moon', 'Moon astronomy'));
-    assert.strictEqual(ctx.wikiCalls.length, 1, 'identical concurrent lookups coalesce to one Wikipedia request');
+    var requests = [1, 2, 3, 4].map(() => ctx.helper.resolveEventImage('Moon', 'Moon astronomy'));
+    assert.strictEqual(ctx.wikiCalls.length, 1, 'identical non-local lookups coalesce to one Wikipedia request');
     ctx.options.resolveWiki({ thumbnail: 'https://img.example/moon.jpg' });
-    const results = await Promise.all(requests);
+    var results = await Promise.all(requests);
     assert.deepStrictEqual(results, [
       'https://img.example/moon.jpg',
       'https://img.example/moon.jpg',
@@ -68,15 +110,6 @@ async function run() {
     assert.strictEqual(await ctx.helper.resolveEventImage('Unknown Event', 'Unknown Event astronomy'), null);
     assert.strictEqual(ctx.wikiCalls.length, 1, 'failed Wikipedia lookup is negatively cached');
     assert.strictEqual(ctx.unsplashCalls.length, 1, 'failed image chain does not repeat Unsplash fallback');
-  }
-
-  // NEO catalog identifiers are not Wikipedia page titles and must skip REST calls.
-  {
-    const ctx = loadHelper({ unsplashUrl: 'https://img.example/neo.jpg' });
-    const result = await ctx.helper.resolveEventImage('NEO: 2020 BK13', 'NEO: 2020 BK13 astronomy');
-    assert.strictEqual(result, 'https://img.example/neo.jpg', 'NEO uses the image-search fallback');
-    assert.deepStrictEqual(ctx.wikiCalls, [], 'NEO does not call Wikipedia');
-    assert.strictEqual(ctx.unsplashCalls.length, 1, 'NEO makes one fallback image request');
   }
 
   // Keep the widget contract explicit: stringified null images are treated as missing.

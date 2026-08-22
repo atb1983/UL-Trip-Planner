@@ -86,8 +86,40 @@
     return null;
   }
 
+  function isWeatherPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('weather');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_weather');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function isCelestialPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_celestial');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   function fetchWeatherData(draft) {
     try {
+      // Weather-plugin gate (user request): the widget must not surface
+      // weather-derived advisories when the weather plugin is disabled —
+      // forecast/demo data is plugin-owned.
+      if (!isWeatherPluginEnabled()) return null;
       var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
       if (ws && typeof ws.getWeatherData === 'function') {
         var origin = (draft && draft.origin) || '';
@@ -109,7 +141,10 @@
 
   function fetchLunarData(draft) {
     try {
-      if (typeof window !== 'undefined' && window.atComputeLunarPhase) {
+      // Celestial-plugin gate (user request): moon-phase advisories are
+      // celestial-owned — they must not surface when the celestial
+      // plugin is disabled.
+      if (isCelestialPluginEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
         return window.atComputeLunarPhase(draft || {});
       }
     } catch (_) {}
