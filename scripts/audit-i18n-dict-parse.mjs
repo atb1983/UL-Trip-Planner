@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   165_000, // raised from 160K → 162K after continued catalog growth; Notes v2 reskin keys brought baseline ≈163K
+  charcountMax:   175_000, // raised 165K → 175K for the Pitch Guide v2 simulator catalog (time-engine chrome, surface scenarios, layers/presets menus, staking HUD); baseline ≈170.5K
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

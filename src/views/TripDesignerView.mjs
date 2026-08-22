@@ -9202,6 +9202,17 @@ function resetDraft(canvasEl) {
   if (typeof tdClearRoute === 'function') tdClearRoute(canvasEl);
   tdClearForm(canvasEl);
   try { localStorage.removeItem(DESIGNER_DRAFT_KEY); } catch (err) { console.warn('[TripDesignerView.resetDraft] localStorage.removeItem threw:', err); }
+  // New trip in demo mode → pick a fresh random weather scenario so this
+  // trip doesn't inherit the previous trip's mock conditions.
+  try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+        window.WeatherDemoState.isWeatherDemo() &&
+        typeof window.WeatherDemoState.setRandomDemoScenario === 'function') {
+      console.warn('[DEMO MODE] New trip — picking random scenario');
+      window.WeatherDemoState.setRandomDemoScenario();
+    }
+  } catch (_) {}
   if (typeof tdGetState === 'function') {
     var state = tdGetState();
     if (state && typeof state === 'object') state.activePreset = null;

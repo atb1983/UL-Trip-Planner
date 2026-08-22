@@ -55,6 +55,7 @@
       var filter = (opts.filter || '').toLowerCase();
       var view = opts.view || persistedView || 'grid';
       var activeCat = opts.category || persistedCategory || 'all';
+      var surface = opts.surface || 'all'; // 'all' | 'dash' | 'trip' | 'hidden'
       var groupBy = opts.groupBy || window._wgGroupBy || 'category';
       window._wgGroupBy = groupBy;
       var categories = _buildCategories(groupBy);
@@ -65,11 +66,14 @@
       var available = (typeof window.__wg.enabledWidgets === 'function')
         ? window.__wg.enabledWidgets() : WIDGETS;
 
-      // Filter — matching field depends on group-by mode
+      // Filter — matching field depends on group-by mode, plus the
+      // per-surface scope filter (All / On Dashboard / In Active Trip /
+      // Hidden everywhere).
       var filtered = available.filter(function (w) {
         var matchSearch = !filter || w.label.toLowerCase().indexOf(filter) >= 0 || w.id.toLowerCase().indexOf(filter) >= 0 || (w.desc && w.desc.toLowerCase().indexOf(filter) >= 0) || (w.pluginId && w.pluginId.toLowerCase().indexOf(filter) >= 0);
         var matchCat = activeCat === 'all' || (groupBy === 'plugin' ? (w.pluginId || 'standalone') === activeCat : w.category === activeCat);
-        return matchSearch && matchCat;
+        var matchSurface = _matchSurface(w, visState, surface);
+        return matchSearch && matchCat && matchSurface;
       });
 
       // Sort for table view
@@ -91,7 +95,7 @@
       // ── Items ──
       var itemsHtml = '';
       if (filtered.length === 0) {
-        itemsHtml = _buildEmptyState(activeCat, filter, groupBy);
+        itemsHtml = _buildEmptyState(activeCat, filter, groupBy, surface);
       } else if (view === 'table') {
         itemsHtml = _buildTableView(filtered, visState, activeCat, groupBy);
       } else {
@@ -145,6 +149,10 @@
         + '</div>'
         // ── Categories ──
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
+        // ── Surface scope filter (mockup: widget-gallery-v2) ──
+        // One chip per surface + a "hidden everywhere" chip. Filtering by
+        // surface never persists — it is a view filter like search.
+        + '<div class="wg-surface-chips" id="wg-surface-chips" role="group" aria-label="' + S.t('widget.gallery.surfaces', 'Surfaces') + '">' + _buildSurfaceChips(surface) + '</div>'
         // ── Filter-active indicator (icon/label source matches group-by mode) ──
         + (activeCat !== 'all' ? '<div class="wg-filter-indicator" id="wg-filter-indicator"><span class="wg-fi-label">' + S.t('widget.gallery.showing', 'Showing') + '</span> <span class="wg-fi-name">' + (chipIcons[activeCat] || '\u25a6') + ' ' + (groupBy === 'plugin' ? (PLUGIN_LABELS[activeCat] || activeCat) : (CAT_LABELS[activeCat] || activeCat)) + '</span><span class="wg-fi-count">' + filtered.length + '</span><button type="button" class="wg-filter-clear" id="wg-filter-clear" aria-label="' + S.t('widget.gallery.clearFilter', 'Clear filter') + '">\u2715</button></div>' : '')
       // ── Body (flex: gallery main + preview overlay) ──
@@ -232,7 +240,6 @@
     function _buildGridCards(widgets, visState) {
       if (!S) { console.warn('[WidgetGallery] S (window._sharedPanel) is undefined — i18n unavailable.'); return ''; }
       return widgets.map(function (w, i) {
-        var on = !!visState[w.id];
         var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
         // Pro-tier widgets are locked (badge + disabled toggle) for
         // Basic users — shown, not hidden, so the gate is discoverable.
@@ -259,13 +266,14 @@
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>'
           // Mockup parity (proposal/widget-gallery-v2-mockup.html): a
-          // dedicated preview affordance next to the toggle — the whole
+          // dedicated preview affordance next to the card info — the whole
           // card still opens the preview on tap.
           + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + w.label + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
-          + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '>'
-          + '<span class="wg-card-toggle-dot"></span>'
-          + '</button>'
           + '</div>'
+          // Surface scopes — two explicitly-labeled switches (Dashboard /
+          // Active Trip), availability-aware. Unavailable surfaces render
+          // a greyed n/a chip instead of a switch.
+          + _buildScopesBlock(w, visState, locked)
           + '</div>';
       }).join('');
     }
@@ -287,7 +295,8 @@
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-          + '<th class="wg-th-on">' + S.t('widget.gallery.on', 'On') + '</th>'
+          + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
+          + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
@@ -297,7 +306,8 @@
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-          + '<th class="wg-th-on">' + S.t('widget.gallery.on', 'On') + '</th>'
+          + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
+          + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
@@ -329,12 +339,13 @@
         + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
         + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
         + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">' + S.t('widget.gallery.category', 'Category') + '<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-        + '<th class="wg-th-on">' + S.t('widget.gallery.on', 'On') + '</th>'
+        + '<th class="wg-th-dash">' + S.t('widget.gallery.dashShort', 'Dash') + '</th>'
+        + '<th class="wg-th-trip">' + S.t('widget.gallery.tripShort', 'Trip') + '</th>'
         + '</tr></thead><tbody>';
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="4">'
+        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="5">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
@@ -351,7 +362,6 @@
     function _buildTableRows(widgets, visState, isGrouped) {
       var showPluginCol = !isGrouped;
       return widgets.map(function (w) {
-        var on = !!visState[w.id];
         var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
         // The plugin gate lives in _render (available = enabledWidgets), so
@@ -370,13 +380,14 @@
           + '<td class="wg-td-name">' + w.label + proBadge + '</td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + (PLUGIN_LABELS[w.pluginId] || w.pluginId || '') + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
-          + '<td><button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-card-toggle-dot"></span></button></td>';
+          + '<td>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</td>'
+          + '<td>' + _surfaceSwitchHtml(w, visState, 'trip', locked) + '</td>';
       }).join('');
     }
 
     // ── Empty state builder ─────────────────────────────────────────
 
-    function _buildEmptyState(activeCat, filter, groupBy) {
+    function _buildEmptyState(activeCat, filter, groupBy, surface) {
       groupBy = groupBy || 'category';
       var emptyIcons = groupBy === 'plugin' ? PLUGIN_ICONS : CAT_ICONS;
       var emptyLabels = groupBy === 'plugin' ? PLUGIN_LABELS : CAT_LABELS;
@@ -389,6 +400,10 @@
         title = S.t('widget.gallery.emptyFilterPrefix', 'No matches for') + ' "' + filter + '"';
         sub = S.t('widget.gallery.emptyFilterSub', 'Try a different search term or clear the filter.');
         actionLabel = '\u2715 ' + S.t('widget.gallery.clearSearch', 'Clear search');
+      } else if (surface && surface !== 'all') {
+        title = S.t('widget.gallery.emptySurfacePrefix', 'No widgets match this surface filter');
+        sub = S.t('widget.gallery.emptySurfaceSub', 'Try another surface, or toggle a widget on to show it there.');
+        actionLabel = '\u25a6 ' + S.t('widget.gallery.surfaceAll', 'All');
       } else if (activeCat !== 'all') {
         icon = emptyIcons[activeCat] || '\u25a6';
         title = S.t('widget.gallery.emptyCategoryPrefix', 'No widgets in') + ' ' + (emptyLabels[activeCat] || activeCat);
@@ -407,6 +422,60 @@
         + (sub ? '<p class="wg-empty-sub">' + sub + '</p>' : '')
         + actionHtml
         + '</div>';
+    }
+
+    // ── Surface scope helpers ──────────────────────────────────────
+
+    /** True when a widget matches the surface scope filter. 'hidden'
+     *  matches widgets that are not shown on ANY surface they support
+     *  (unavailable surfaces count as hidden). */
+    function _matchSurface(w, visState, surface) {
+      if (surface === 'all') return true;
+      var wg = window.__wg;
+      var isDash = wg.isVisibleOnSurface(w, 'dash', visState);
+      var isTrip = wg.isVisibleOnSurface(w, 'trip', visState);
+      if (surface === 'dash') return isDash === true;
+      if (surface === 'trip') return isTrip === true;
+      return isDash !== true && isTrip !== true;
+    }
+
+    /** The four surface filter chips (All / On Dashboard / In Active Trip /
+     *  Hidden everywhere). */
+    function _buildSurfaceChips(surface) {
+      var chips = [
+        { id: 'all', label: S.t('widget.gallery.surfaceAll', 'All') },
+        { id: 'dash', label: '\ud83d\udcca ' + S.t('widget.gallery.surfaceDash', 'On Dashboard') },
+        { id: 'trip', label: '\ud83e\udd94 ' + S.t('widget.gallery.surfaceTrip', 'In Active Trip') },
+        { id: 'hidden', label: '\ud83d\ude48 ' + S.t('widget.gallery.surfaceHidden', 'Hidden everywhere') },
+      ];
+      return chips.map(function (c) {
+        var active = c.id === surface ? ' wg-surface-active' : '';
+        return '<button type="button" class="wg-surface-chip' + active + '" data-surface="' + c.id + '" aria-pressed="' + (c.id === surface) + '">' + c.label + '</button>';
+      }).join('');
+    }
+
+    /** The grid card's two-surface scopes block. */
+    function _buildScopesBlock(w, visState, locked) {
+      return '<div class="wg-scopes">'
+        + '<div class="wg-scope-grid">'
+        + '<div class="wg-scope wg-scope--dash"><span class="wg-scope-label"><span class="si" aria-hidden="true">\ud83d\udcca</span> ' + S.t('widget.gallery.dash', 'Dashboard') + '</span>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</div>'
+        + '<div class="wg-scope wg-scope--trip"><span class="wg-scope-label"><span class="si" aria-hidden="true">\ud83e\udd94</span> ' + S.t('widget.gallery.trip', 'Active Trip') + '</span>' + _surfaceSwitchHtml(w, visState, 'trip', locked) + '</div>'
+        + '</div>'
+        + '</div>';
+    }
+
+    /** One availability-aware surface switch ('dash' | 'trip'). Renders a
+     *  greyed n/a chip when the widget has no slot on that surface. */
+    function _surfaceSwitchHtml(w, visState, surface, locked) {
+      var wg = window.__wg;
+      var avail = wg.surfaceKeys(w, surface).length > 0;
+      if (!avail) {
+        return '<span class="wg-scope-na" aria-hidden="true">' + S.t('widget.gallery.na', 'n/a') + '</span>';
+      }
+      var on = wg.isVisibleOnSurface(w, surface, visState);
+      var attr = surface === 'trip' ? 'data-toggle-trip' : 'data-toggle-dash';
+      var label = surface === 'trip' ? S.t('widget.gallery.trip', 'Active Trip') : S.t('widget.gallery.dash', 'Dashboard');
+      return '<button type="button" class="wg-scope-switch' + (on ? ' on' : '') + '" ' + attr + '="' + w.id + '" role="switch" aria-checked="' + on + '" aria-label="' + label + ' \u00b7 ' + w.label + '" title="' + label + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-scope-switch-dot"></span></button>';
     }
 
     // ── Expose to window ──────────────────────────────────────────

@@ -118,15 +118,30 @@ async function runTests() {
     t.assert(/WidgetRegistry\.register\('PitchFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
-  await tester.group('mount renders panel markup into the template body', (t) => {
+  await tester.group('mount renders the mockup drawer into the template body', (t) => {
     const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     slot.innerHTML = sb.sandbox.window.PitchFullTemplate; // shell renders the header template first
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
-    t.assert(body.indexOf('Pitch Guide') !== -1, 'renders panel hero');
-    t.assert(body.indexOf('pg-compass-svg') !== -1, 'renders compass rose');
+    t.assert(body.indexOf('Pitch Guide Inspector') !== -1, 'renders drawer status row');
+    t.assert(body.indexOf('pg-drawer-svg') !== -1, 'renders the campsite blueprint canvas');
+    t.assert(body.indexOf('pg-drawer-windbar') !== -1, 'renders the weather & wind bar');
+  });
+
+  await tester.group('drawer interactive controls are emitted', (t) => {
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('data-pg-rotate') !== -1, 'rotation slider emitted');
+    t.assert(body.indexOf('data-pg-align') !== -1, 'auto-align button emitted');
+    t.assert(body.indexOf('data-pg-shelter="normal"') !== -1, 'shelter quick-selector emitted');
+    t.assert(body.indexOf('data-pg-collapse') !== -1, 'tactical advice + staking collapsibles emitted');
+    t.assert(body.indexOf('data-pg-full-day="0"') !== -1, 'day scrubber chips emitted');
   });
 
   await tester.group('mount fallback path fills the bare slot', (t) => {
@@ -134,7 +149,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot(); // no template wrapper
     sb.sandbox.window.mountPitchFull(slot);
-    t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'fallback renders the full panel html');
+    t.assert(slot._innerHTML.indexOf('Pitch Guide Inspector') !== -1, 'fallback renders the drawer html');
   });
 
   await tester.group('demo/API-key strategy: missing weather key inserts Add API key banner', (t) => {
@@ -150,8 +165,8 @@ async function runTests() {
     t.assert(banner.indexOf('data-wf-demo-action="apikeys"') !== -1,
       'Add API key CTA banner inserted when weather key missing');
     t.assert(banner.indexOf('Add API key') !== -1, 'CTA label rendered');
-    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-compass-svg') !== -1,
-      'panel still rendered behind the honest banner');
+    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-drawer-svg') !== -1,
+      'drawer still rendered behind the honest banner');
   });
 
   await tester.group('demo/API-key strategy: no live data → banner without CTA', (t) => {
@@ -165,8 +180,8 @@ async function runTests() {
       'banner explains sample conditions when no live weather came back');
     t.assert(banner.indexOf('data-wf-demo-action') === -1,
       'no Add API key CTA when the key state is unknown (just unavailable)');
-    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('Preview') !== -1,
-      'score ring label reads Preview instead of a synthetic quality grade');
+    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-drawer-svg') !== -1,
+      'drawer still rendered behind the honest banner');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps no banner', (t) => {

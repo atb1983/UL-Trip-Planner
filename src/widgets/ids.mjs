@@ -42,6 +42,19 @@
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
       'slot-near-events', 'slot-pitch', 'slot-waypoint',
       'slot-water-radar', 'slot-weather-timeline', 'slot-alpine-conditions',
+      // ── Active Trip grid slots (`slot-*-at`) ─────────────────────
+      // The AT canvas mounts these in AT_STEP_FOCUS_SLOTS / AT_STEP_SECONDARY_SLOTS
+      // (ActiveTripView.mjs). They are canonical so the gallery's per-surface
+      // toggles persist through WidgetPersistence. Unlike dashboard slots they
+      // are NEVER default-filled on load() — an absent key means "follow the AT
+      // step layout" (the template default), and only an explicit user toggle
+      // (true/false) overrides it. Kept in sync with atAllMovableSlots().
+      'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at',
+      'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-waypoint-at', 'slot-today-at',
+      'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
+      'slot-water-radar-at', 'slot-debrief-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at',
+      'slot-mission-tips-at', 'slot-advice-at', 'slot-trip-prep-at', 'slot-journal-at', 'slot-notes-at',
+      'slot-briefing-notes-at',
     ];
 
     /** Check if an ID is a known canonical widget slot. */
@@ -79,11 +92,17 @@
       } catch (_) { /* malformed — start fresh */ }
 
       // Fill defaults for any missing canonical IDs
-      // (default: visible unless explicitly hidden by catalogue hideDefault)
+      // (default: visible unless explicitly hidden by catalogue hideDefault).
+      // Active Trip slots (`slot-*-at`) are exempt: their visibility is owned
+      // by the AT step layout unless the user explicitly persisted a toggle,
+      // so an absent AT key is returned as undefined (callers treat it as
+      // "follow the template default") — exactly what the AT arrange passes
+      // expect today.
       var catalogue = (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE) ? window.__WIDGETS_CATALOGUE : [];
       for (var j = 0; j < CANONICAL_IDS.length; j++) {
         var cid = CANONICAL_IDS[j];
         if (!(cid in state)) {
+          if (cid.indexOf('-at') !== -1) continue;
           // Look up hideDefault from catalogue
           var widget = null;
           for (var k = 0; k < catalogue.length; k++) {

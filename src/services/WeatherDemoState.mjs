@@ -89,6 +89,19 @@ function _isValidScenario(key) {
   return key && VALID_KEYS.indexOf(key) !== -1;
 }
 
+function _describeScenario(key) {
+  var descriptions = {
+    clear:   '20°C, wind 5 km/h, rain 0%, UV 4, Clear — no hazards',
+    bad:     '9°C, wind 22 km/h, rain 75%, UV 1, Rain — 🌧️ Rain hazard',
+    cold:    '-3°C, wind 24 km/h, snow showers, UV 0 — ❄️ Cold hazard',
+    windy:   '16°C, wind 52 km/h, rain 15%, UV 3, Wind — 🚩 Wind hazard',
+    heat:    '36°C, wind 8 km/h, rain 0%, UV 10, Clear — ☀️ UV hazard',
+    extreme: '-8°C / 4°C, wind 72 km/h, thunderstorm, UV 0 — 🚩 Wind + ❄️ Cold + 🌧️ Rain hazards',
+    night:   '5°C, wind 10 km/h, rain 0%, UV 0, Clear — no hazards'
+  };
+  return descriptions[key] || 'unknown scenario';
+}
+
 /**
  * Stable deterministic hash from a location key string.
  * Used to pick a consistent default scenario when the user
@@ -173,6 +186,12 @@ export const WeatherDemoState = {
   setDemoScenario(scenario) {
     if (!_isValidScenario(scenario)) return false;
     _writeLS(LS_CANONICAL, scenario);
+    console.warn('[DEMO MODE] Scenario set:', scenario, _describeScenario(scenario));
+    try {
+      if (typeof globalThis !== 'undefined' && globalThis.WeatherInteractor && typeof globalThis.WeatherInteractor.clearCache === 'function') {
+        globalThis.WeatherInteractor.clearCache();
+      }
+    } catch (_) {}
     return true;
   },
 
@@ -216,6 +235,22 @@ export const WeatherDemoState = {
         window.localStorage.removeItem(LS_CANONICAL);
       }
     } catch (_) { /* localStorage unavailable */ }
+  },
+
+  /**
+   * Pick a random demo scenario (excluding 'clear') and persist it as the
+   * global override. All surfaces that consume WeatherDemoState will now
+   * show the same unified scenario until the user picks a specific one
+   * or resets.
+   *
+   * @returns {string} the chosen scenario key
+   */
+  setRandomDemoScenario() {
+    var keys = VALID_KEYS.filter(function (k) { return k !== 'clear'; });
+    var pick = keys[Math.floor(Math.random() * keys.length)];
+    console.warn('[DEMO MODE] Random scenario picked:', pick, _describeScenario(pick));
+    this.setDemoScenario(pick);
+    return pick;
   },
 
   /**

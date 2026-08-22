@@ -115,6 +115,13 @@
         // Gear Optimizer lives under the gearManager plugin below (it reads
         // the closet — when gearManager is off there's no closet to
         // optimize). Focus restricts to returning + active scenarios only.
+        // Active-Trip-only widgets surfaced in the gallery for per-surface
+        // visibility (2026-08): these mount on the AT canvas via their
+        // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
+        { slot: 'slot-trip-prep-at', span: 1, tint: 'teal',  label: 'Trip Preparation', focus: ['active'] },
+        { slot: 'slot-debrief-at',   span: 1, tint: 'green', label: 'Trip Debrief',     focus: ['active'] },
+        { slot: 'slot-timer-at',     span: 1, tint: 'blue',  label: 'Timer',            focus: ['active'] },
+        { slot: 'slot-today-at',     span: 1, tint: 'cyan',  label: 'Today',            focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -217,22 +224,10 @@
         // (it was span 2 — too wide for a compact hourly strip).
         { slot: 'slot-weather-timeline',  span: 1, tint: 'blue',  label: 'Timeline',              focus: ['active'] },
         { slot: 'slot-water-radar',       span: 1, tint: 'cyan',  label: 'On-Trail Water Radar',   focus: ['active'] },
-        // Pitch Guide is weather-owned (user request 2026-08): the
-        // standalone `pitch` plugin folded under weather. The AT mounts
-        // it in slot-pitch-at; the gallery entry uses the same slot so
-        // the toggle writes td_widget_visibility for it.
-        { slot: 'slot-pitch-at',          span: 1, tint: 'cyan',  label: 'Pitch Guide',            focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
         { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
-        // User request (2026-08): Pitch Guide is no longer a separate
-        // plugin — it folds under the weather plugin (the widget reads
-        // live weather, shares the OpenWeather key, and its camp-comfort
-        // notifications are weather safety alerts). The AT-30 inspector
-        // panel + pitch notifications are declared here, gated by the
-        // weather toggle, not a separate pitch toggle.
-        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
       ],
       designer: [],
       inspector: [],
@@ -247,10 +242,52 @@
       { type: 'lightningRisk',   label: 'Lightning risk',         icon: '⚡',  desc: 'Thunderstorm probability > 40% near exposed terrain.',         tier: 'pro',   defaultOn: false, dedupMs: 21600000 },
       { type: 'hydrationShort',  label: 'Water shortage risk',    icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
       { type: 'electrolyteRisk', label: 'Electrolyte depletion',  icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
-      // Pitch notifications (folded under weather — user request
-      // 2026-08): camp comfort alerts that depend on live weather data.
-      // They moved from the retired `pitch` plugin so disabling weather
-      // (or the Notifications master) is the single gate.
+    ],
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ⛺ PITCH GUIDE (PRO)
+  // ══════════════════════════════════════════════════════════════════════
+  // Standalone plugin (2026-08 restore): the Pitch Guide was folded under
+  // weather for a season, but it is its own Pro product surface — the
+  // AT-30 inspector panel, the slot-pitch-at gallery widget, the deployed
+  // sidebar tab, and the camp-comfort notifications are all gated by the
+  // pitch toggle alone. It still READS live weather (shares the OpenWeather
+  // key via the weather plugin's service), so disabling weather degrades
+  // the simulator to sample data, but the pitch surfaces stay.
+
+  {
+    id: 'pitch',
+    tier: 'pro',
+    category: 'Meteorology',
+    label: 'Pitch Guide',
+    shortLabel: 'Pitch',
+    icon: '⛺',
+    desc: 'Wind-optimized campsite planner with a live simulator, surface scenarios, and staking advice.',
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'pitch', label: 'Pitch Guide' },
+      ],
+      widget: [
+        // Active-Trip widget (catalogue gallery entry — mounted on the
+        // Active Trip via slot-pitch-at in ActiveTripView.mjs; the gallery
+        // entry uses the same slot so the toggle writes
+        // td_widget_visibility for it).
+        { slot: 'slot-pitch-at', span: 1, tint: 'cyan', label: 'Pitch Guide', focus: ['active'] },
+      ],
+      active: [
+        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+    // Camp-comfort notifications — Pro, ON by default. They depend on live
+    // weather data (the widget reads the weather plugin's service), but the
+    // pitch toggle is the gate, not the weather toggle.
+    notifications: [
       { type: 'pitchWind', label: 'Windy camp alerts',    icon: '💨', desc: 'Wind speeds >25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
       { type: 'pitchCold', label: 'Cold camp warnings',   icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.',    tier: 'pro', defaultOn: true, dedupMs: 21600000 },
     ],
@@ -468,6 +505,9 @@
         // Active-Trip widget (catalogue gallery entry — mounted on the Active
         // Trip via its slot-waypoint-at slot in ActiveTripView.mjs).
         { slot: 'slot-waypoint', span: 2, tint: 'green', label: 'Waypoint Check-In', focus: ['active'] },
+        // Elevation Profile is an Active-Trip-only widget (2026-08): its
+        // gallery card uses the AT slot so the per-surface switch persists.
+        { slot: 'slot-elevation-at', span: 1, tint: 'slate', label: 'Elevation Profile', focus: ['active'] },
       ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
@@ -511,7 +551,9 @@
         { slot: 'slot-gear-optimizer',  span: 1, tint: 'indigo',  label: 'Gear Optimizer',  focus: ['returning', 'active'] },
         // User requests: Gear Pack AND Pack Weight are Active-Trip widgets
         // ONLY — their surfaces live in the AT canvas (slot-gearpack-at /
-        // at-insp-pack-weight), never on the dashboard grid.
+        // at-insp-pack-weight), never on the dashboard grid. Gear Pack's
+        // gallery card (slot-gearpack-at) shows a disabled Dashboard switch.
+        { slot: 'slot-gearpack-at', span: 1, tint: 'amber', label: 'Gear Pack', focus: ['active'] },
       ],
       active: [
         { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
@@ -615,6 +657,9 @@
       widget: [
         { slot: 'slot-tips',         span: 1, tint: 'teal',  label: 'Tips',         focus: ['first-time'] },
         { slot: 'slot-mission-tips', span: 1, tint: 'amber', label: 'Mission Tips', focus: [] },
+        // Active-Trip-only Advice widget (2026-08): gallery card uses the AT
+        // slot for per-surface visibility.
+        { slot: 'slot-advice-at',    span: 1, tint: 'amber', label: 'Advice',       focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -690,6 +735,9 @@
       ],
       widget: [
         { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
+        // Active-Trip-only Trends widget (2026-08): gallery card uses the AT
+        // slot for per-surface visibility.
+        { slot: 'slot-trends-at', span: 1, tint: 'purple', label: 'Trends', focus: ['active'] },
       ],
       active: [],
       designer: [],
@@ -774,7 +822,11 @@
       // User request: Trip Journal is an Active-Trip widget ONLY — its
       // canvas surface lives in the AT (slot-journal-at), never on the
       // dashboard grid. The rail + hero 📓 chip remain its tool surfaces.
-      widget: [],
+      // Declared here so the gallery's per-surface switch (2026-08) can
+      // persist visibility for slot-journal-at.
+      widget: [
+        { slot: 'slot-journal-at', span: 1, tint: 'cyan', label: 'Trip Journal', focus: ['active'] },
+      ],
       active: [],
       designer: [],
       inspector: [],

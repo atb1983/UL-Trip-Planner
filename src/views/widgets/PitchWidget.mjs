@@ -46,12 +46,35 @@
     + '.pw-tip-body{flex:1;min-width:0}'
     + '.pw-tip-title{font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.pw-tip-desc{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
-    + '.pw-open-btn{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s ease;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}'
+    + '.pw-open-btn{margin:0;width:100%;padding:8px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s ease;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}'
     + '.pw-open-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
     + '.pw-open-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.pw-empty{padding:14px;text-align:center}'
     + '.pw-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
-    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg{transition:none!important}}';
+    // ── Multiday day scrubber + mini campsite visual (mockup parity) ──
+    + '.pw-days{display:flex;gap:6px;margin-bottom:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:4px}'
+    // margin:0 neutralizes the legacy `button { margin-top: 25px }` leak
+    // (Styles.html _forms.css) that pushes every button down 25px.
+    + '.pw-day{margin:0;flex:1;padding:6px 4px;min-height:36px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
+    + '.pw-day:hover{background:rgba(255,255,255,0.05)}'
+    + '.pw-day.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
+    + '.pw-day:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.pw-day-name{font-size:10px;font-weight:800}'
+    + '.pw-day.active .pw-day-name{color:var(--accent,#06b6d4)}'
+    + '.pw-day-score{font-size:9px;font-family:var(--font-mono,monospace);font-weight:700}'
+    + '.pw-mini-box{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06)}'
+    + '.pw-mini-svg{width:52px;height:52px;flex-shrink:0;background:#0a1120;border-radius:6px;border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center}'
+    + '.pw-mini-desc{flex:1;min-width:0}'
+    + '.pw-mini-title{font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);display:flex;align-items:center;gap:4px}'
+    + '.pw-mini-text{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
+    + '.pw-actions{display:flex;gap:8px}'
+    + '.pw-btn{margin:0;flex:1;padding:8px 7px;min-height:34px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:5px}'
+    + '.pw-btn-full{flex:1.4}'
+    + '.pw-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
+    + '.pw-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.pw-btn-drawer{border-color:rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc)}'
+    + '.pw-btn-drawer:hover{border-color:rgba(255,255,255,0.25);background:rgba(255,255,255,0.06)}'
+    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
   var WIND_DIR_NAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
@@ -81,7 +104,47 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function _fetchPitchData() {
+  // ── Multiday itinerary (mockup widget parity: D1–D4 day scrubber) ──
+  var _pwActiveDay = 0;
+
+  function _fetchPitchDays() {
+    var draft = null;
+    if (typeof window !== 'undefined' && window.atReadTripDraft) {
+      try { draft = window.atReadTripDraft(); } catch (_) {}
+    }
+    var wx = null;
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
+      try { wx = ws.getWeatherData((draft && draft.origin) || 'Mock City', false, 'live'); } catch (_) {}
+    }
+
+    var days = [
+      { campName: 'Lake Serene Shore', windSpeed: 16, windDeg: 225, gust: 24, temp: 7, rain: 20, moonIllum: 35 },
+      { campName: 'Granite Pass Ridge', windSpeed: 34, windDeg: 340, gust: 48, temp: 2, rain: 10, moonIllum: 72 },
+      { campName: 'Pine Valley Basin', windSpeed: 9, windDeg: 180, gust: 14, temp: 11, rain: 5, moonIllum: 98 },
+      { campName: 'Emerald Tarn Bench', windSpeed: 20, windDeg: 290, gust: 28, temp: 5, rain: 15, moonIllum: 88 }
+    ];
+
+    if (wx && wx.days && wx.days.length) {
+      for (var i = 0; i < Math.min(days.length, wx.days.length); i++) {
+        var wd = wx.days[i];
+        if (wd && wd.current) {
+          if (typeof wd.current.wind === 'number') days[i].windSpeed = Math.round(wd.current.wind);
+          if (typeof wd.current.windDeg === 'number') days[i].windDeg = wd.current.windDeg;
+          if (typeof wd.current.gust === 'number') days[i].gust = Math.round(wd.current.gust);
+          if (typeof wd.current.temp === 'number') days[i].temp = Math.round(wd.current.temp);
+          if (typeof wd.current.rain === 'number') days[i].rain = Math.round(wd.current.rain);
+        }
+      }
+    }
+
+    for (var di = 0; di < days.length; di++) {
+      days[di].score = _computePitchScore(days[di]);
+    }
+    return days;
+  }
+
+  function _fetchPitchData(dayIndex) {
     var draft = null;
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
@@ -126,11 +189,14 @@
       } catch (_) {}
     }
 
-    return {
+    var gust = (wx && typeof wx.current.gust === 'number') ? Math.round(wx.current.gust) : Math.round(windSpeed * 1.4);
+
+    var result = {
       draft: draft,
       windDeg: windDeg,
       windSpeed: windSpeed,
       windDirName: _windDirName(windDeg),
+      gust: gust,
       temp: temp,
       rain: rain,
       moonIllum: moonIllum,
@@ -141,6 +207,62 @@
       hasWeather: !!(wx && wx.current),
       weather: wx
     };
+
+    // Day scrubber parity: overlay the selected itinerary day's conditions.
+    if (dayIndex != null) {
+      var itDays = _fetchPitchDays();
+      var day = itDays[dayIndex] || itDays[0];
+      result.windSpeed = day.windSpeed;
+      result.windDeg = day.windDeg;
+      result.windDirName = _windDirName(day.windDeg);
+      result.gust = day.gust;
+      result.temp = day.temp;
+      result.rain = day.rain;
+      if (day.moonIllum != null) result.moonIllum = day.moonIllum;
+      result.locName = day.campName;
+    }
+
+    return result;
+  }
+
+  // ── Day scrubber + mini campsite visual (mockup parity) ─────────
+  // Native buttons with aria-pressed (AGENTS.md §5.2): a single-select
+  // day switcher, not a tabpanel — aria-pressed is the honest semantic.
+  function _renderDayScrubber(days, activeIdx) {
+    var html = '<div class="pw-days" role="group" aria-label="Trip days">';
+    for (var i = 0; i < days.length; i++) {
+      var dd = days[i];
+      html += '<button type="button" class="pw-day' + (i === activeIdx ? ' active' : '') + '" data-pw-day="' + i + '" aria-pressed="' + (i === activeIdx ? 'true' : 'false') + '">' +
+        '<span class="pw-day-name">Day ' + (i + 1) + '</span>' +
+        '<span class="pw-day-score" style="color:' + _scoreColor(dd.score) + ';">' + dd.score + '</span>' +
+      '</button>';
+    }
+    return html + '</div>';
+  }
+
+  function _renderMiniCampsite(d) {
+    var optimal = Math.round(((d.windDeg + 180) % 360 + 360) % 360);
+    var tip = 'Tail pegged into ' + _esc(d.windDirName) + ' wind. Door sheltered facing ' + _esc(_windDirName(optimal)) + ' (' + optimal + '°).';
+    if (d.windSpeed > 25) tip = '⚠️ High wind! Aero-aligned door at ' + _esc(_windDirName(optimal)) + ' (' + optimal + '°) — storm-guy the windward side.';
+    return '' +
+      '<div class="pw-mini-box">' +
+        '<div class="pw-mini-svg">' +
+          '<svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="Campsite preview with tent orientation">' +
+            '<defs><marker id="pw-m-wind" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,1 L5,3 L0,5" fill="#f87171"/></marker></defs>' +
+            '<circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.25)" stroke="#10b981" stroke-width="1"/>' +
+            '<text x="16" y="21" font-size="10" text-anchor="middle">🌲</text>' +
+            '<g id="pwMiniTent" transform="translate(30,34) rotate(' + optimal + ')">' +
+              '<polygon points="0,-12 -8,8 8,8" fill="rgba(6,182,212,0.35)" stroke="#06b6d4" stroke-width="1.5"/>' +
+              '<line x1="0" y1="-12" x2="0" y2="8" stroke="#22d3ee" stroke-width="1"/>' +
+            '</g>' +
+            '<path d="M5,8 Q20,14 35,8" fill="none" stroke="#f87171" stroke-width="1.5" marker-end="url(#pw-m-wind)"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="pw-mini-desc">' +
+          '<div class="pw-mini-title"><span>⛺ Pitch Aerodynamics</span></div>' +
+          '<div class="pw-mini-text">' + tip + '</div>' +
+        '</div>' +
+      '</div>';
   }
 
   function _computePitchScore(d) {
@@ -322,7 +444,7 @@
     props = props || {};
     if (!slotEl) return;
 
-    var data = props.pitchData || _fetchPitchData();
+    var data = props.pitchData || _fetchPitchData(_pwActiveDay);
     var score = _computePitchScore(data);
     var scoreColor = _scoreColor(score);
     var scoreLabel = _scoreLabel(score);
@@ -368,8 +490,11 @@
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
     '</div>';
 
-    // Main content
+    // Main content (mockup card order: day scrubber → hero → mini
+    // campsite visual → quick actions)
+    var days = _fetchPitchDays();
     var bodyHtml = '' +
+      _renderDayScrubber(days, _pwActiveDay) +
       '<div class="pw-hero">' +
         _renderScoreRing(score, demoReason) +
         '<div class="pw-info">' +
@@ -377,7 +502,12 @@
           _renderCondChips(data) +
         '</div>' +
       '</div>' +
-      _renderTopTip(data);
+      _renderMiniCampsite(data) +
+      '<div class="pw-actions">' +
+        '<button type="button" class="pw-btn" id="pwBtnAutoAlign"><span aria-hidden="true">⚡</span> Auto-Align</button>' +
+        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">🏕️</span> Full Guide</button>' +
+        '<button type="button" class="pw-btn pw-btn-drawer" id="pwBtnDrawer"><span aria-hidden="true">📱</span> Drawer View</button>' +
+      '</div>';
 
     slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
       window.BaseWidget.container(
@@ -402,24 +532,77 @@
     // subpanel overlay (does not replace the inspector beneath it).
     // Generic pattern: any widget can call openWidgetSubPanel with its
     // own mount/unmount functions.
+    function openDrawer() {
+      if (typeof window === 'undefined') return;
+      if (typeof window.openWidgetSubPanel === 'function') {
+        window.openWidgetSubPanel('pitch', {
+          title: 'Pitch Guide',
+          icon: '🏕️',
+          mount: window.mountPitchSubPanel,
+          unmount: window.unmountPitchSubPanel
+        });
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('pitch');
+      }
+    }
     if (typeof window !== 'undefined') {
       var pitchWidgetEl = slotEl.querySelector('.widget');
       if (pitchWidgetEl) {
         pitchWidgetEl.style.cursor = 'pointer';
         pitchWidgetEl.addEventListener('click', function (ev) {
           if (ev && ev.target && ev.target.closest && ev.target.closest('button, input, a, select, textarea, [data-bind="pw-demo-cta"]')) return;
-          if (typeof window.openWidgetSubPanel === 'function') {
-            window.openWidgetSubPanel('pitch', {
-              title: 'Pitch Guide',
-              icon: '🏕️',
-              mount: window.mountPitchSubPanel,
-              unmount: window.unmountPitchSubPanel
-            });
-          } else if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('pitch');
-          }
+          openDrawer();
         });
       }
+    }
+
+    // Day scrubber — selecting a day re-mounts with that day's conditions.
+    var pwDayBtns = slotEl.querySelectorAll('[data-pw-day]');
+    for (var pdi = 0; pdi < pwDayBtns.length; pdi++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _pwActiveDay = parseInt(btn.getAttribute('data-pw-day'), 10) || 0;
+          mountPitchWidget(slotEl, props);
+        });
+      })(pwDayBtns[pdi]);
+    }
+
+    // Auto-Align — snap the preview to the optimal heading.
+    var pwAutoBtn = slotEl.querySelector('#pwBtnAutoAlign');
+    if (pwAutoBtn) {
+      pwAutoBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        mountPitchWidget(slotEl, props);
+      });
+    }
+
+    // Full Guide — opens the full Campsite Simulator inspector panel
+    // (PitchGuidePanel, registered as 'pitch-guide' in index-shell.html).
+    // Falls back to the drawer subpanel when the panel isn't registered.
+    function openFullGuide() {
+      if (typeof window === 'undefined') return;
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('pitch-guide');
+      } else {
+        openDrawer();
+      }
+    }
+    var pwFullBtn = slotEl.querySelector('#pwBtnFullGuide');
+    if (pwFullBtn) {
+      pwFullBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        openFullGuide();
+      });
+    }
+
+    // Drawer View — explicit shortcut to the full inspector subpanel.
+    var pwDrawerBtn = slotEl.querySelector('#pwBtnDrawer');
+    if (pwDrawerBtn) {
+      pwDrawerBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        openDrawer();
+      });
     }
 
     // Keyboard-accessible setup CTA (repo a11y baseline — a clickable

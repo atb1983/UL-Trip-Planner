@@ -468,6 +468,60 @@
     margin-left: 4px;
   }
 
+  /* ── Surface scope chips (All / On Dashboard / In Active Trip / Hidden) ── */
+  .wg-surface-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0 0 12px;
+    margin-bottom: 4px;
+  }
+
+  .wg-surface-chip {
+    width: auto;
+    padding: 7px 14px;
+    border-radius: var(--radius-full, 20px);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: var(--surface-card, rgba(255, 255, 255, 0.03));
+    color: var(--text-secondary, #94a3b8);
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    outline: none;
+    margin: 0;
+  }
+
+  .wg-surface-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-surface-chip:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .wg-surface-chip.wg-surface-active {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.4);
+    color: var(--accent, #67e8f9);
+  }
+
+  /* Active Trip chip reads green (the AT surface's accent) so the two
+     scopes are visually distinct at a glance. */
+  .wg-surface-chip[data-surface="trip"].wg-surface-active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: var(--success, #34d399);
+  }
+
   /* ── Filter-active indicator ──────────────────────────────────── */
   .wg-filter-indicator {
     display: inline-flex;
@@ -883,6 +937,144 @@
     color: var(--warning, #f59e0b);
   }
 
+  /* ── Surface scopes (two-switch card, mockup parity) ───────────── */
+  .wg-scopes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .wg-scope-grid {
+    display: flex;
+    gap: 8px;
+  }
+
+  .wg-scope {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .wg-scope-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    white-space: nowrap;
+  }
+
+  .wg-scope-label .si {
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .wg-scope--dash .si {
+    filter: drop-shadow(0 0 4px rgba(6, 182, 212, 0.5));
+  }
+
+  .wg-scope--trip .si {
+    filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.5));
+  }
+
+  .wg-scope-na {
+    font-size: 10px;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--text-tertiary, #64748b);
+    opacity: 0.55;
+    padding: 0 6px;
+  }
+
+  /* Per-surface switch — compact pill, same visual language as
+     .wg-card-toggle but sized for the scopes row. */
+  .wg-scope-switch {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    cursor: pointer;
+    outline: none;
+    transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+  }
+
+  .wg-scope-switch:hover {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .wg-scope-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--text-tertiary, #64748b);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+    pointer-events: none;
+  }
+
+  .wg-scope-switch[aria-checked="true"] {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.6);
+  }
+
+  .wg-scope-switch[aria-checked="true"]::after {
+    background: #10b981;
+    transform: translateX(16px);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+    content: '✓';
+    color: #0f1225;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 14px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wg-scope-switch:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-color: var(--accent, #06b6d4);
+  }
+
+  .wg-scope-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    filter: grayscale(0.6);
+  }
+
+  .wg-scope-switch-dot {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wg-scope-switch,
+    .wg-scope-switch::after {
+      transition: none !important;
+    }
+  }
+
   /* ── Table view ────────────────────────────────────────────────── */
   /* Scrollable wrapper — prevents the table from breaking layout on
      narrow screens. The wrapper scrolls horizontally when the table
@@ -1025,6 +1217,31 @@
 
   .wg-table .wg-card-toggle-dot {
     display: none;
+  }
+
+  /* Table surface columns — compact switches + narrow headers */
+  .wg-table .wg-th-dash,
+  .wg-table .wg-th-trip {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    text-align: center;
+    width: 74px;
+    white-space: nowrap;
+  }
+
+  .wg-table td:nth-last-child(-n+2) {
+    text-align: center;
+  }
+
+  .wg-table .wg-scope-switch {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+
+  .wg-table .wg-scope-na {
+    display: inline-block;
+    vertical-align: middle;
   }
 
   .wg-table .wg-plugin-label {
@@ -1861,6 +2078,7 @@
     var _loadVis = window.__wg.loadVis;
     var _saveVis = window.__wg.saveVis;
     var _softToggle = window.__wg.softToggle;
+    var _softToggleSurface = window.__wg.softToggleSurface;
     var _isGridWidget = window.__wg.isGridWidget;
     var _syncDashboard = window.__wg.syncDashboard;
     var _showSavedBadge = window.__wg.showSavedBadge;
@@ -2642,12 +2860,17 @@
     function _setAllVisibility(container, opts, on) {
       if (!container) return;
       var vis = _loadVis();
+      var atKeys = [];
       (typeof window.__wg.enabledWidgets === 'function' ? window.__wg.enabledWidgets() : []).forEach(function (w) {
         if (typeof window.__wg.isLocked === 'function' && window.__wg.isLocked(w)) return;
         if (typeof window.__wg.isPluginUnavailable === 'function' && window.__wg.isPluginUnavailable(w)) return;
         vis[w.id] = on;
+        // Bulk actions also govern Active Trip surfaces: surface slots are
+        // persisted explicitly so Show All / Hide All override any pinned
+        // AT toggle (absent keys would be dropped by _saveVis's AT guard).
+        if (typeof window.__wg.isAtSlot === 'function' && window.__wg.isAtSlot(w.id)) atKeys.push(w.id);
       });
-      _saveVis(vis);
+      _saveVis(vis, atKeys);
       _applyFloatingVis(vis);
       _syncDashboard();
       _render(container, opts);
@@ -2695,6 +2918,16 @@
         });
       });
 
+      // Surface scope chips (All / On Dashboard / In Active Trip / Hidden
+      // everywhere) — a view filter like search, never persisted.
+      container.querySelectorAll('.wg-surface-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          opts.surface = chip.getAttribute('data-surface');
+          _render(container, opts);
+          _scrollGalleryToTop(container);
+        });
+      });
+
       // Filter clear button — resets to "All"
       var clearFilter = container.querySelector('#wg-filter-clear');
       if (clearFilter) {
@@ -2713,6 +2946,19 @@
           e.stopPropagation(); // prevent card click from opening preview modal
           var id = btn.getAttribute('data-toggle');
           _softToggle(container, id);
+        });
+      });
+
+      // Per-surface toggle switches (mockup parity: one switch per surface).
+      // data-toggle-dash / data-toggle-trip persist only the touched
+      // surface's slot(s) and re-arrange both the dashboard grid and the
+      // Active Trip canvas.
+      container.querySelectorAll('[data-toggle-dash],[data-toggle-trip]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation(); // prevent card click from opening preview modal
+          var surface = btn.hasAttribute('data-toggle-dash') ? 'dash' : 'trip';
+          var id = surface === 'dash' ? btn.getAttribute('data-toggle-dash') : btn.getAttribute('data-toggle-trip');
+          _softToggleSurface(container, id, surface);
         });
       });
 
@@ -2769,7 +3015,7 @@
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2814,7 +3060,7 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-scope-switch') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2930,7 +3176,9 @@
         resetBtn.addEventListener('click', function () {
           var vis = {};
           WIDGETS.forEach(function (w) { vis[w.id] = w.hideDefault !== true; });
-          _saveVis(vis);
+          // clearAt: reset also forgets every explicit AT pin so the Active
+          // Trip canvas returns to its step-layout template defaults.
+          _saveVis(vis, [], { clearAt: true });
           _applyFloatingVis(vis);
           _syncDashboard();
           var pop = container.querySelector('#wg-overflow-popover');
@@ -2946,6 +3194,7 @@
         emptyAction.addEventListener('click', function () {
           opts.filter = '';
           opts.category = 'all';
+          opts.surface = 'all';
           _render(container, opts);
         });
       }

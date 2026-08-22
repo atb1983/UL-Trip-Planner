@@ -1544,7 +1544,7 @@ function atBuildTripTriggers() {
   var days = (typeof draft.durationDays === 'number') ? draft.durationDays : null;
   if (days != null) {
     if (days >= 1) {
-      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('weather') ? ' — Pitch Guide active' : '') });
+      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('pitch') ? ' — Pitch Guide active' : '') });
     } else {
       out.push({ icon: '⚡', label: 'Quick trip — no pitch guide' });
     }
@@ -2454,6 +2454,11 @@ function atSyncCanvasHeadLock(canvas) {
 // explicit user pin (Customize) exactly like the arrange pass does.
 function atSlotPluginHidden(slotId, vis) {
   if (slotId === 'slot-hydration-at') return !atIsPluginEnabled('weather');
+  // Pitch Guide is its own Pro plugin (2026-08 restore): the pitch toggle
+  // gates the slot in every arrange/layout/filter path (catalogue + registry
+  // meta pluginId 'pitch'). Disabling weather only degrades the widget to
+  // sample data — it does not hide the slot.
+  if (slotId === 'slot-pitch-at') return !atIsPluginEnabled('pitch');
   // Trip Score is insights-owned (user request 2026-08): the score derives
   // from the same advisories as Trip Insights & Warnings, so the `insights`
   // plugin toggle is the single gate (catalogue + registry meta pluginId
@@ -8699,6 +8704,25 @@ function atRoutePanelToSideInspector(panelName, options) {
       _atAppendPanelPluginCredit(gearPanel, 'gear-checklist');
       return true;
     }
+  }
+  // Pitch Guide tool tab → FULL simulator modal (user request — same
+  // pattern as the Gear Pack edit modal): clicking the sidebar ⛺ Pitch
+  // Guide tab opens the full Campsite Simulator panel (PitchGuidePanel)
+  // directly in a full-screen overlay, not the compact drawer. MOUNT-time
+  // defaults pass { noModal: true } and fall through to the side-panel
+  // drawer below; 'pitch-guide' is the same surface (the dashboard Full
+  // Guide CTA + AT widget button route here too).
+  if (panelName === 'pitch' || panelName === 'pitch-guide') {
+    if (!(options && options.noModal) && typeof window.pitchGuideOpenFullPanel === 'function') {
+      try {
+        var pitchSlot = document.getElementById('slot-pitch-at');
+        if (window.pitchGuideOpenFullPanel(pitchSlot, Object.assign(
+          {}, options && options.opener ? { opener: options.opener } : {}))) return true;
+      } catch (_) {}
+    }
+    // Early boot / noModal fallback: fall through to the generic path,
+    // which mounts the registered 'pitch' panel (PitchFullWidget drawer)
+    // into the AT side panel.
   }
   // Any non-gear, non-journal, non-activetrip, non-map panel: restore the briefing panel, hide the
   // gear + journal + activetrip panels, and bring the Trip Map Preview card back.

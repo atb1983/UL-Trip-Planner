@@ -55,13 +55,14 @@ var _FALLBACK_NOTIF_MAP = {
 var _PLUGIN_RENDER_ORDER = {
   'system':     0,
   'weather':    1,
+  // Pitch Guide is its own Pro plugin (2026-08 restore): its
+  // pitchWind/pitchCold notifications render under the pitch group.
+  'pitch':      7,
   'celestial':  2,
   'lunar':      3,
   'map':        4,
   'gearManager': 5,
   'insights':   6,
-  // Pitch Guide folded under the weather plugin (2026-08); its
-  // pitchWind/pitchCold notifications render in the weather group.
   'nutrition':  8,
   'lifetime':   9,
   'achievements': 10,
@@ -83,12 +84,13 @@ function _getPluginMap() {
     var map = {};
     window.pluginList.forEach(function (p) { map[p.id] = p; });
     return map;
-  }    // Minimal fallback for the known plugin IDs. Pitch Guide is gone
-  // (folded under weather in 2026-08); its pitchWind/pitchCold
-  // notifications render under the weather group via NOTIFICATION_TYPE_MAP.
+  }    // Minimal fallback for the known plugin IDs. Pitch Guide is its own
+  // Pro plugin (2026-08 restore); pitchWind/pitchCold notifications render
+  // under the pitch group via NOTIFICATION_TYPE_MAP.
   return {
     'system':        { id: 'system',        label: 'System Core',           icon: '🔧' },
     'weather':       { id: 'weather',       label: 'Detailed Forecast',     icon: '🌤️' },
+    'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '⛺' },
     'celestial':     { id: 'celestial',     label: 'Celestial Outlook',     icon: '🔭' },
     'lunar':         { id: 'lunar',         label: 'Lunar Forecast',        icon: '🌙' },
     'sky':           { id: 'sky',           label: 'Sky Map',               icon: '🌌' },

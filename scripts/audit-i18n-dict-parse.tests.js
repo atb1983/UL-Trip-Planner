@@ -87,10 +87,10 @@ test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async
   assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
 });
 
-test('current charcount is within EXPECTED range (20000 - 165000)', async () => {
+test('current charcount is within EXPECTED range (20000 - 175000)', async () => {
   const { readFile } = await import('node:fs/promises');
   const src = await readFile('js/i18n-dict.mjs', 'utf-8');
-  assert.ok(src.length >= 20_000 && src.length <= 165_000,
+  assert.ok(src.length >= 20_000 && src.length <= 175_000,
     `charcount = ${src.length} (out of bounds)`);
 });
 

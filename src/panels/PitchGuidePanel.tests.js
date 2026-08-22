@@ -1,0 +1,170 @@
+/**
+ * PitchGuidePanel.tests.js — Full Campsite Pitch Guide & Simulator Panel tests.
+ * ==============================================================================
+ *
+ * Run: node src/panels/PitchGuidePanel.tests.js
+ */
+
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const panelPath = path.join(__dirname, 'PitchGuidePanel.mjs');
+const cssPath = path.join(__dirname, 'PitchGuidePanel.css');
+const panelSrc = fs.readFileSync(panelPath, 'utf8');
+const cssSrc = fs.readFileSync(cssPath, 'utf8');
+
+function stripEsm(src) {
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+}
+
+// 1. Static source checks
+assert.match(panelSrc, /window\.PitchGuidePanel\s*=/, 'PitchGuidePanel attached to window');
+assert.match(panelSrc, /mount:\s*pitchGuidePanelMount/, 'mount method exported on PitchGuidePanel');
+assert.match(panelSrc, /unmount:\s*pitchGuidePanelUnmount/, 'unmount method exported on PitchGuidePanel');
+assert.match(panelSrc, /refresh:\s*pitchGuidePanelRefresh/, 'refresh method exported on PitchGuidePanel');
+assert.match(panelSrc, /_pgRenderShelterCad/, 'shelter CAD renderer present');
+assert.match(panelSrc, /Lanshan 1 Pro/, 'Lanshan 1 Pro shelter model included');
+assert.match(panelSrc, /SURFACE_SCENARIOS/, 'surface scenarios present');
+assert.match(panelSrc, /rocky|grass|river|shale|dirt/, 'all 5 surface scenarios defined');
+assert.match(panelSrc, /_pgSetTimeOfDay/, 'time-of-day engine present');
+assert.match(panelSrc, /_pgAeroStatus/, 'aerodynamic scoring present');
+assert.match(panelSrc, /_pgComputePitchScore/, 'canonical pitch scorer used');
+assert.match(panelSrc, /window\.pitchGuideOpenFullPanel\s*=/, 'full-modal opener attached to window');
+assert.match(panelSrc, /window\.pitchGuideCloseFullPanel\s*=/, 'full-modal closer attached to window');
+assert.match(panelSrc, /pitchGuideOpenFullPanel\(slotEl, props\)/, 'pitchGuideOpenFullPanel defined');
+
+// 2. CSS checks
+assert.match(cssSrc, /\.pg-full-modal/, 'full-screen modal class defined in CSS');
+assert.match(cssSrc, /\.pg-panel-wrap/, 'wrapper class defined in CSS');
+assert.match(cssSrc, /\.pg-sim-container/, 'simulator container class defined in CSS');
+assert.match(cssSrc, /\.pg-canvas-svg/, 'canvas SVG class defined in CSS');
+assert.match(cssSrc, /\.pg-hud-br/, 'staking HUD class defined in CSS');
+assert.match(cssSrc, /\.pg-env-grid/, 'env grid class defined in CSS');
+assert.match(cssSrc, /data-pg-surface/, 'surface scenario tints defined in CSS');
+
+// Canonical components (AGENTS.md §5.1/§5.2):
+// - toolbar buttons reuse the canonical .ul-cta CTA primitive
+// - range sliders are panel-scoped with a proper track/thumb + flex:1
+// - every interactive control has a visible :focus-visible state
+assert.match(cssSrc, /\.pg-tool-btn/, 'dense-toolbar sizing modifier defined');
+assert.match(cssSrc, /\.time-slider/, 'time-of-day slider styled (flex:1 fills the bar)');
+assert.match(cssSrc, /\.orient-range/, 'heading slider styled (flex:1 fills the strip)');
+assert.match(cssSrc, /\.time-slider::-webkit-slider-thumb/, 'slider thumb styled');
+assert.match(cssSrc, /\.pg-day-card:focus-visible/, 'day-card focus ring (native button)');
+assert.match(cssSrc, /\.pg-accordion-head:focus-visible/, 'accordion head focus ring');
+assert.match(cssSrc, /\.pg-overflow-item:focus-visible/, 'overflow item focus ring');
+assert.match(cssSrc, /\.pg-time-preset:focus-visible/, 'time preset focus ring');
+assert.match(cssSrc, /\.pg-picker select:focus-visible/, 'picker select focus ring');
+assert.match(cssSrc, /\.pg-hud-label/, 'HUD label typography class');
+assert.match(cssSrc, /\.pg-aero-badge/, 'aero badge class (no inline styles)');
+
+// Reduced motion covers the new transitions too (AGENTS.md §5.2)
+assert.match(cssSrc, /prefers-reduced-motion: reduce[\s\S]*\.pg-day-card,/, 'reduced-motion kills day-card transition');
+
+// Legacy _forms.css leak neutralization (AGENTS.md §5.2): the unscoped
+// `input, select, button { padding:20px; margin-top:10px; width:100% }`
+// + `button { margin-top:25px }` + global `select { height:48px }` rules
+// in Styles.html push every un-reset control down / blow it up. The panel
+// controls must self-neutralize.
+// The selector-to-body gap may carry a comment, so tolerate it with [\s\S].
+assert.match(cssSrc, /\.pg-picker select \{[\s\S]{0,400}margin: 0;[\s\S]{0,400}padding: 0;[\s\S]{0,400}width: auto;[\s\S]{0,400}height: auto;[\s\S]{0,400}line-height: normal;/, 'picker select neutralizes the 48px/full-width/padding leak');
+assert.match(cssSrc, /appearance: none;/, 'picker select strips native arrow so it sits in the pill');
+assert.match(cssSrc, /\.time-slider,\s*\.orient-range \{[\s\S]{0,400}padding: 0;[\s\S]{0,400}border: none;[\s\S]{0,400}width: auto;/, 'sliders neutralize the padding/border/width leak (stay 6px)');
+assert.match(cssSrc, /\.pg-time-preset \{[\s\S]{0,400}margin: 0;/, 'time presets neutralize the button margin-top leak');
+assert.match(cssSrc, /\.pg-overflow-item \{[\s\S]{0,400}margin: 0;/, 'overflow items neutralize the button margin-top leak');
+
+// 3. Execution checks with sandbox
+const sandbox = {
+  window: {
+    atReadTripDraft: function () {
+      return { origin: 'Mount Whitney High Camp', startDate: '2026-08-22' };
+    },
+    __tdWeatherService: {
+      getWeatherData: function () {
+        return {
+          current: { wind: 24, windDeg: 270, temp: 4, rain: 0 },
+          days: [
+            { current: { wind: 24, windDeg: 270, temp: 4, rain: 0 } },
+            { current: { wind: 36, windDeg: 340, temp: 1, rain: 10 } }
+          ]
+        };
+      }
+    },
+    globalRightInspector: {
+      registerPanel: function (id, p) {
+        sandbox.window._registeredPanel = { id, p };
+      }
+    }
+  },
+  console: console,
+  document: {},
+  Date: Date
+};
+
+vm.createContext(sandbox);
+vm.runInContext(stripEsm(panelSrc), sandbox);
+
+assert.ok(sandbox.window.PitchGuidePanel, 'PitchGuidePanel exists on window in sandbox');
+assert.equal(typeof sandbox.window.PitchGuidePanel.mount, 'function', 'mount is a function');
+assert.equal(typeof sandbox.window.PitchGuidePanel.unmount, 'function', 'unmount is a function');
+
+// Test getContent / HTML structure
+const html = sandbox.window.PitchGuidePanel.getContent();
+assert.ok(html.includes('Interactive Campsite Blueprint'), 'HTML includes Interactive Campsite Blueprint');
+assert.ok(html.includes('pg-day-card'), 'HTML includes multiday cards');
+assert.ok(html.includes('pgShelterSelect'), 'HTML includes shelter picker');
+assert.ok(html.includes('pgSurfaceSelect'), 'HTML includes surface scenario picker');
+assert.ok(html.includes('Rocky Terrain'), 'HTML includes Rocky Terrain surface option');
+assert.ok(html.includes('Exposed Dirt'), 'HTML includes Exposed Dirt surface option');
+assert.ok(html.includes('pgTimeSlider'), 'HTML includes time-of-day slider');
+assert.ok(html.includes('pgLayersDropdown'), 'HTML includes Layers overflow menu');
+assert.ok(html.includes('pgPresetDropdown'), 'HTML includes Presets overflow menu');
+assert.ok(html.includes('pgStakingHud'), 'HTML includes staking HUD');
+assert.ok(html.includes('pg-env-grid'), 'HTML includes env grid');
+
+// Canonical components in the HTML:
+// - day cards are native <button>s (keyboard a11y, AGENTS.md §5.2)
+// - accordion heads are native <button>s with aria-controls
+// - toolbar buttons use the canonical .ul-cta primitive
+assert.ok(html.includes('<button type="button" class="pg-day-card'), 'day cards are native buttons');
+assert.ok(html.includes('aria-pressed="true"'), 'day card carries aria-pressed state');
+assert.ok(html.includes('class="pg-accordion-head"'), 'accordion head is a native button');
+assert.ok(html.includes('aria-controls="pgAccTactical"'), 'accordion head has aria-controls');
+assert.ok(html.includes('ul-cta ul-cta--sm pg-tool-btn'), 'Layers/Presets use canonical .ul-cta');
+assert.ok(html.includes('ul-cta ul-cta--primary ul-cta--sm'), 'Auto-Align uses canonical primary .ul-cta');
+
+// Surface scenario data: each scenario has anchor, groundType, env, advice
+assert.match(panelSrc, /anchor:\s*\{\s*x:\s*300,\s*y:\s*320\s*\}/, 'river scenario has its own shelter anchor');
+assert.match(panelSrc, /dirt:\s*\{/, 'dirt scenario defined');
+
+// Mount test with mock slot
+let innerHTML = '';
+const mockSlot = {
+  get innerHTML() { return innerHTML; },
+  set innerHTML(v) { innerHTML = v; },
+  querySelectorAll: function () { return []; },
+  querySelector: function () { return null; }
+};
+
+sandbox.window.PitchGuidePanel.mount(mockSlot);
+assert.ok(innerHTML.length > 100, 'mount populated slot with markup');
+assert.ok(innerHTML.includes('pgBtnAutoAlign'), 'Auto-Align button mounted');
+assert.ok(innerHTML.includes('pgAngleSlider'), 'rotation slider mounted');
+assert.ok(innerHTML.includes('pgTimeSlider'), 'time slider mounted');
+
+sandbox.window.PitchGuidePanel.unmount(mockSlot);
+assert.equal(innerHTML, '', 'unmount cleared the slot');
+
+// Full-modal opener: guards against a bare document (no body) — returns
+// false instead of throwing (mirrors the Gear Pack modal contract).
+assert.equal(sandbox.window.pitchGuideOpenFullPanel(null, {}), false,
+  'pitchGuideOpenFullPanel returns false without a real DOM');
+assert.equal(typeof sandbox.window.pitchGuideCloseFullPanel, 'function',
+  'pitchGuideCloseFullPanel is a function (safe no-op without a DOM)');
+sandbox.window.pitchGuideCloseFullPanel(); // must not throw
+
+console.log('PitchGuidePanel.tests.js: All tests passed successfully.');

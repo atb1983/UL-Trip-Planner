@@ -43,7 +43,9 @@ function tempCopy(sourcePath, mutate) {
 
   // ── Ownership parity: catalogue must agree with the surface map. ────
   const wrongOwner = tempCopy(CATALOGUE_PATH, (src) =>
-    src.replace("pluginId: 'sky', tier: 'pro', desc: 'Sunrise/sunset timeline", "pluginId: 'celestial', tier: 'pro', desc: 'Sunrise/sunset timeline"));
+    // (the tripSlot field sits between tier and desc in the real catalogue
+    // line — the mutation must span it or the replace silently no-ops)
+    src.replace("pluginId: 'sky', tier: 'pro', tripSlot: 'slot-celestial-at', desc: 'Sunrise/sunset timeline", "pluginId: 'celestial', tier: 'pro', tripSlot: 'slot-celestial-at', desc: 'Sunrise/sunset timeline"));
   const wrongOwnerResult = auditWidgetPluginMappings({ cataloguePath: wrongOwner });
   assert.ok(
     wrongOwnerResult.errors.some((e) => e.includes('slot-skyline') && e.includes('surface map')),

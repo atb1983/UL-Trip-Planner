@@ -534,7 +534,24 @@ window.addEventListener('load', function() {
           globalSetStartDate(p.startDate || "0");
           globalSetDuration(p.duration || "quick");
           const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
-          globalSetMockScenario(p.mockScenario || "clear");
+          // Weather scenario is managed by WeatherDemoState (random on new trip,
+          // explicit picker choice when user selects). Do NOT restore the stale
+          // mockScenario from last_mission_params — it would overwrite the
+          // current random/scenario-selected state with a previous trip's value.
+          try {
+            if (typeof window !== 'undefined' && window.WeatherDemoState &&
+                typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+                window.WeatherDemoState.isWeatherDemo()) {
+              // In demo mode: sync the UI to the current WeatherDemoState scenario
+              // without changing the scenario itself.
+              var currentScenario = window.WeatherDemoState.getDemoScenario('');
+              if (currentScenario && typeof window.globalSetMockScenario === 'function') {
+                window.globalSetMockScenario(currentScenario);
+              }
+            } else if (p.mockScenario && typeof window.globalSetMockScenario === 'function') {
+              window.globalSetMockScenario(p.mockScenario);
+            }
+          } catch (_) {}
           const userWeightInput = document.getElementById('user-weight-in');
           if (userWeightInput) userWeightInput.value = p.userWeight || 68;
           globalSetDogComing(p.dogComing === undefined ? false : p.dogComing); // Default to solo (no dog) if no persistence
@@ -954,9 +971,21 @@ window.globalConfirmStartFreshTrip = function() {
   window.missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  localStorage.removeItem('td_shell_designer_draft'); // Fresh trip, fresh designer draft
   // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed.
   localStorage.removeItem('nearby_inspiration_cache');
   localStorage.removeItem('active_mission_photo_url');
+
+  // New trip in demo mode → pick a fresh random weather scenario.
+  try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+        window.WeatherDemoState.isWeatherDemo() &&
+        typeof window.WeatherDemoState.setRandomDemoScenario === 'function') {
+      console.warn('[DEMO MODE] New trip from dashboard — picking random scenario');
+      window.WeatherDemoState.setRandomDemoScenario();
+    }
+  } catch (_) {}
 
   // Preserve wizard preferences (weight, activity, etc.) if the previous trip was completed.
   // If it was a forced mid-mission reset, we clear them to respect the "reset to defaults" warning.
@@ -1119,7 +1148,22 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const sleepMode = document.getElementById('sleep-mode-in')?.value || SLEEP_MODE_COMFORT;
   const weatherMode = document.getElementById('logic-in')?.value || 'live';
   const startDate = document.getElementById('start-date-in')?.value || '0';
-  const mockScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
+  // In demo mode, the weather scenario is managed by WeatherDemoState
+  // (random on new trip, explicit picker when user selects). Read from
+  // there instead of the DOM fallback which defaults to 'clear'.
+  var mockScenario = 'clear';
+  try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+        window.WeatherDemoState.isWeatherDemo() &&
+        typeof window.WeatherDemoState.getDemoScenario === 'function') {
+      mockScenario = window.WeatherDemoState.getDemoScenario('');
+    } else {
+      mockScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
+    }
+  } catch (_) {
+    mockScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
+  }
 
   const weightOverrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
   const logicOverrides = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');

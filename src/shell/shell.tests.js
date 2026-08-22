@@ -2356,10 +2356,11 @@ async function runTests() {
     // Rail cleanup (user requests): pinned nav (td-back / exit-dashboard)
     // moved to the Active Trip canvas-head breadcrumbs, and the Route Map
     // tab was removed (map stays reachable as a panel). Deployed rail =
-    // 5 middle tabs + Preferences bottom = 6 rail tabs.
-    t.assert(tabRoleMatches.length === 6,
-      `rail renders exactly 6 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'summary', 'preferences']) {
+    // 6 middle tabs (incl. the Pitch Guide tool, gated on the pitch plugin)
+    // + Preferences bottom = 7 rail tabs.
+    t.assert(tabRoleMatches.length === 7,
+      `rail renders exactly 7 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['briefing', 'gear-checklist', 'active', 'journal', 'pitch', 'summary', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
@@ -2861,10 +2862,10 @@ async function runTests() {
       sbDeployed
     );
     const deployedTabs = sbDeployed.buildDeployedTabs();
-    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 6,
-      'buildDeployedTabs returns the 6 Active Trip sidebar tabs (got ' + (deployedTabs && deployedTabs.length) + ')');
+    t.assert(Array.isArray(deployedTabs) && deployedTabs.length === 7,
+      'buildDeployedTabs returns the 7 Active Trip sidebar tabs (got ' + (deployedTabs && deployedTabs.length) + ')');
     const deployedIds = deployedTabs.map(function (tab) { return tab.id; });
-    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,summary,preferences',
+    t.assert(deployedIds.join(',') === 'briefing,gear-checklist,active,journal,pitch,summary,preferences',
       'buildDeployedTabs lists the Active Trip buttons in rail order (got ' + deployedIds.join(',') + ')');
     t.assert(deployedTabs.every(function (tab) { return tab.pinned === true; }),
       'buildDeployedTabs marks every Active Trip tab pinned (fixed trip list — read-only in the menu)');

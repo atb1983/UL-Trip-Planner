@@ -1085,404 +1085,52 @@
     line-height: 1.45;
   }
 
-  /* ── Pitch Guide v2: Compass Rose, Tent View, Score, Tips ──────── */
-  .pg-hero {
+  /* Demo / sample-data honesty banner (drawer + subpanel) — same
+     amber treatment as the full panel's .pg-demo-banner so all three
+     Pitch surfaces read identically when live weather is missing. */
+  .pg-demo-banner {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 16px 18px;
-    margin-bottom: 14px;
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(15, 23, 42, 0.4));
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-  }
-  .pg-hero-icon {
-    font-size: 38px;
-    line-height: 1;
-    flex-shrink: 0;
-  }
-  .pg-hero-info {
-    flex: 1;
-    min-width: 0;
-  }
-  .pg-hero-title {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 16px;
-    color: var(--text-primary, #f8fafc);
-    letter-spacing: -0.2px;
-  }
-  .pg-hero-sub {
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
-    margin-top: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .pg-hero-badge {
-    font-size: 9px;
-    font-weight: 800;
-    padding: 4px 10px;
-    border-radius: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border: 1px solid;
-    flex-shrink: 0;
-  }
-
-  /* Top row: compass + score side by side */
-  .pg-top-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 14px;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
     margin-bottom: 12px;
-    align-items: start;
-  }
-  .pg-compass-col {
-    min-width: 0;
-  }
-  .pg-score-col {
-    flex-shrink: 0;
-  }
-
-  /* Compass rose */
-  .pg-compass-wrap {
-    position: relative;
-    width: 100%;
-    max-width: 240px;
-  }
-  .pg-compass-svg {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-  .pg-compass-info {
-    position: absolute;
-    bottom: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    text-align: center;
-    pointer-events: none;
-  }
-  .pg-wind-label {
-    margin-bottom: 2px;
-  }
-  .pg-wind-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 8px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border: 1px solid;
-  }
-  .pg-wind-speed {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 3px;
-  }
-  .pg-wind-val {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 22px;
-    color: var(--text-primary, #f8fafc);
-    line-height: 1;
-  }
-  .pg-wind-unit {
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-  }
-  .pg-wind-dir {
-    font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
-    margin-top: 1px;
-  }
-  .pg-dir-name {
-    font-weight: 800;
-    color: var(--text-primary, #f8fafc);
-  }
-
-  /* Score ring */
-  .pg-score-wrap {
-    position: relative;
-    width: 110px;
-    height: 110px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .pg-score-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .pg-score-center {
-    position: relative;
-    z-index: 1;
-    text-align: center;
-  }
-  .pg-score-num {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 28px;
-    line-height: 1;
-  }
-  .pg-score-label {
-    font-size: 8px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 2px;
-  }
-
-  /* Orientation guide */
-  .pg-orient-wrap {
-    margin-bottom: 14px;
-    padding: 14px 16px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-  }
-  .pg-orient-head {
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    margin-bottom: 10px;
-  }
-  .pg-orient-vis {
-    margin-bottom: 10px;
-  }
-  .pg-orient-svg {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-  .pg-orient-tips {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-  .pg-orient-tip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
-  }
-  .pg-tip-ico {
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-  .pg-tip-txt {
-    line-height: 1.3;
-  }
-  .pg-tip-txt strong {
-    color: var(--accent, #06b6d4);
-    font-weight: 800;
-  }
-  .pg-caution {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid;
-    font-size: 10.5px;
-    line-height: 1.4;
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  /* Conditions grid */
-  .pg-conditions-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-  .pg-cond-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 10px 6px;
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 10px;
-  }
-  .pg-cond-ico {
-    font-size: 18px;
-    line-height: 1;
-  }
-  .pg-cond-val {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 16px;
-    color: var(--text-primary, #f8fafc);
-  }
-  .pg-cond-label {
-    font-size: 8px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    text-align: center;
-  }
-
-  /* Campsite conditions section */
-  .pg-campsite-section {
-    margin-bottom: 14px;
-    padding: 14px 16px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-  }
-  .pg-campsite-head {
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    margin-bottom: 10px;
-  }
-  .pg-campsite-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .pg-campsite-cell {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 9px 11px;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    transition: border-color 0.15s ease;
-  }
-  .pg-campsite-cell:hover {
-    border-color: rgba(255, 255, 255, 0.10);
-  }
-  .pg-cs-icon {
-    font-size: 18px;
-    line-height: 1.3;
-    flex-shrink: 0;
-    width: 26px;
-    text-align: center;
-  }
-  .pg-cs-info {
-    flex: 1;
-    min-width: 0;
-  }
-  .pg-cs-label {
-    font-size: 8px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin-bottom: 2px;
-  }
-  .pg-cs-value {
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 12px;
-    color: var(--text-primary, #f8fafc);
-    line-height: 1.3;
-  }
-  .pg-cs-badge {
-    display: inline-block;
-    font-size: 8.5px;
-    font-weight: 800;
-    padding: 1px 7px;
-    border-radius: 4px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    font-family: 'Sora', sans-serif;
-  }
-  .pg-cs-note {
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.25);
     font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
-    line-height: 1.4;
-    margin-top: 3px;
+    font-weight: 600;
+    color: #fcd34d;
   }
-  .pg-cs-footer {
+  .pg-demo-action {
+    margin: 0; /* neutralizes the legacy `button { margin-top: 25px }` leak */
+    padding: 4px 10px;
+    min-height: 28px;
+    border-radius: 6px;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.12);
+    color: #fcd34d;
     font-size: 9px;
-    color: var(--text-tertiary, #64748b);
-    text-align: center;
-    margin-top: 10px;
-    opacity: 0.55;
-  }
-
-  /* Tips section */
-  .pg-tips-section {
-    margin-bottom: 10px;
-  }
-  .pg-tips-head {
-    font-family: 'Sora', sans-serif;
     font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    margin-bottom: 10px;
-  }
-  .pg-tips-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .pg-tip-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 10px;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  .pg-tip-card:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.10);
-  }
-  .pg-tip-ico {
-    font-size: 18px;
-    line-height: 1.3;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
     flex-shrink: 0;
   }
-  .pg-tip-body {
-    flex: 1;
-    min-width: 0;
+  .pg-demo-action:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.6);
   }
-  .pg-tip-title {
-    font-weight: 800;
-    font-size: 11.5px;
-    color: var(--text-primary, #f8fafc);
-    margin-bottom: 2px;
-  }
-  .pg-tip-desc {
-    font-size: 10.5px;
-    color: var(--text-secondary, #94a3b8);
-    line-height: 1.4;
+  .pg-demo-action:focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
   }
 
-  /* Footer */
-  .pg-footer {
-    font-size: 9px;
-    color: var(--text-tertiary, #64748b);
-    padding: 8px 0 0;
-    text-align: center;
-    opacity: 0.6;
+  /* AGENTS.md §5.2 — reduced motion for the Pitch drawer chrome */
+  @media (prefers-reduced-motion: reduce) {
+    .pg-demo-action {
+      transition: none !important;
+    }
   }
 
   /* ── AT-23: Weather detail inspector panel ─────────────────────── */
