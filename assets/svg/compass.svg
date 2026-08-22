@@ -20,7 +20,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#cmp-bg)"/>
   <g id="compass" filter="url(#cmp-shadow)">
     <!-- Top Attachment Loop -->
     <circle cx="256" cy="80" r="26" fill="none" stroke="#f59e0b" stroke-width="12"/>

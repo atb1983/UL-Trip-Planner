@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#spk-bg)"/>
   <g id="sparkles" filter="url(#spk-shadow)">
     <!-- Main Center Star -->
     <path d="M220 70 Q220 200 90 200 Q220 200 220 330 Q220 200 350 200 Q220 200 220 70 Z" fill="url(#spk-star)"/>

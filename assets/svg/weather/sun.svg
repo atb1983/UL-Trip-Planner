@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-sun-bg)"/>
   <g id="weather-sun" filter="url(#w-sun-sh)">
     <!-- Sun Rays -->
     <g stroke="#fbbf24" stroke-width="12" stroke-linecap="round" opacity="0.9">

@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#mnt-bg)"/>
   <g id="mountain" filter="url(#mnt-shadow)">
     <!-- Back Peak (Right) -->
     <polygon points="340,160 210,390 470,390" fill="#334155"/>

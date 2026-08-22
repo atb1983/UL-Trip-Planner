@@ -8,7 +8,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-rb-bg)"/>
   <g id="weather-rainbow" filter="url(#w-rb-sh)">
     <!-- Rainbow Arcs -->
     <g fill="none" stroke-linecap="round">

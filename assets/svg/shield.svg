@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#sh-bg)"/>
   <g id="shield" filter="url(#sh-shadow)">
     <!-- Outer Shield Border -->
     <path d="M256 80 L390 130 C390 280 256 395 256 420 C256 395 122 280 122 130 Z" fill="#334155"/>

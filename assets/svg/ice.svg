@@ -20,7 +20,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#ice-bg)"/>
   <g id="ice-cube" filter="url(#ice-shadow)">
     <!-- Top Face -->
     <polygon points="256,100 390,175 256,250 122,175" fill="url(#ice-top)"/>

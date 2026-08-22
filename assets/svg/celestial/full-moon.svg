@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#c-fm-bg)"/>
   <g id="celestial-full-moon" filter="url(#c-fm-sh)">
     <!-- Moon Halo Glow -->
     <circle cx="256" cy="256" r="145" fill="#f8fafc" opacity="0.12"/>
