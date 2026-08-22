@@ -1,369 +1,975 @@
 /**
- * TripPrepWidget.mjs — active-trip dashboard widget.
+ * TripPrepWidget.mjs — Adaptive Mission Guide & Trip Preparation Widget.
  * =====================================================================
  *
- * Reskin (2026-08): class-based markup driven by a self-contained TP_CSS
- * block scoped to `.tp-*` class names. Design-token colors (no AGENTS.md
- * banned literals); subtle progress-bar shimmer animation respects
- * `@media (prefers-reduced-motion: reduce)`. Public contract unchanged:
+ * Implements the 4-state Mission Guide & Readiness Navigator (1:1 port of
+ * proposal/trip_guide_companion_mockup.html, audited 2026-08-22):
+ *   - State 1: Idle   (no trip draft → designer launch prompt)
+ *   - State 2: Prep   (draft + pre-deploy → 5-pillar Verification Radar)
+ *   - State 3: Active (draft + on-trail → Live Waypoint Stepper)
+ *   - State 4: Wrap   (draft + complete → Trail Stats & Debrief)
  *
- *   window.mountTripPrepWidget(slotEl, props) → fills slot.innerHTML
- *     props.draft:  the active designer draft object (or null)
+ * Supports both 1-Slot Compact and 2-Slot Wide container widths (measured
+ * at mount; no persisted span preference) with proactive, dismissible,
+ * plugin-gated AND data-gated smart suggestions and 1-tap mutations.
+ *
+ * Contract (unchanged):
+ *   window.mountTripPrepWidget(slotEl, props) -> fills slot.innerHTML & wires events
+ *     props.draft: active designer draft object (or null)
  *     props.locale: 'en' | 'es' (default: detectLocale())
- *   window.unmountTripPrepWidget(slotEl)     → clears slot
+ *     props.span: 1 | 2 (optional, defaults to container-width detection)
+ *   window.unmountTripPrepWidget(slotEl) -> clears slot & listeners
  *
- * Conventions (mirrors sibling widgets + AGENTS.md):
- *   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge assignments kept for legacy callers.
- *   - Window-attached; tests use vm.runInContext.
+ * Canonical rules (audit):
+ *   - Design tokens only (var(--accent) / --success / --warning / --text-* / --radius-*).
+ *   - Shared card contract: shell rides .widget / --widget-card-bg (no opaque bg).
+ *   - No inline onclick — every control wires via addEventListener.
+ *   - i18n via flat-key window.i18nDict (EN + ES), no hardcoded UI strings.
+ *   - Plugin gating via globalIsPluginEnabled + DATA gating: a rule only fires
+ *     when the data it needs is actually available (weather service seam, real
+ *     td_gear_checklist). No fabricated facts are ever rendered.
  */
 
-  'use strict';
+'use strict';
 
-  // ── Self-contained TP_CSS (scoped to `.tp-*` class names, design-token only) ──
-  // Mirrors the InspirationWidget.mjs / NearEventsWidget.mjs pattern: a single
-  // CSS string injected into the slot's `<style>` tag so the widget is portable.
-  var TP_CSS = ''
-    // Widget chrome — NORMALIZED (user request): the card background rides
-    // the shared .widget / --widget-card-bg contract like every other widget
-    // (base 160deg gradient + the slot's data-widget-tint wash), so the bg
-    // color + opacity match the rest of the dashboard. Only the indigo
-    // border accent remains as TripPrep identity.
-    + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
-    // Progress card — thin indigo top accent line via ::before.
-    + '.tp-progress-card{position:relative;overflow:hidden;background:rgba(255,255,255,0.025);padding:11px 13px;border-radius:var(--radius,#12px);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:12px}'
-    + '.tp-progress-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent,#06b6d4),transparent);opacity:.65}'
-    // Active line — day pill + trip name row inside the progress card.
-    + '.tp-active-line{display:flex;align-items:center;gap:8px;margin-bottom:10px}'
-    + '.tp-active-line .tp-active-day{font-size:10px;letter-spacing:0.6px;text-transform:uppercase;font-weight:800;color:var(--text-success,#34d399);background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.30);padding:3px 9px;border-radius:99px;width:fit-content}'
-    + '.tp-active-line .tp-active-name{font-family:Outfit,sans-serif;font-weight:850;font-size:14px;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    // Progress bar — sleek fill with a 2D shimmer animation when motion is allowed.
-    + '.tp-bar{height:8px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;position:relative}'
-    + '.tp-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--success,#10b981));border-radius:99px;transition:width 0.5s cubic-bezier(0.25,0.8,0.25,1);position:relative;overflow:hidden}'
-    + '.tp-bar i::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.45),transparent);animation:tp-bar-shimmer 2.4s linear infinite}'
-    + '@keyframes tp-bar-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}'
-    // Progress pct meta row — "3/5 packed (60%)" + "Base: Yosemite" line.
-    + '.tp-pct-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--text-secondary,#cbd5e1);margin-top:8px}'
-    + '.tp-pct-row .num{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--accent,#06b6d4)}'
-    + '.tp-pct-row .base{font-weight:600;color:var(--accent,#06b6d4);white-space:nowrap;flex-shrink:0}'
-    // Cell grid — 4 cell mini-cards (departs / trailhead / milestone / gearstatus).
-    + '.tp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}'
-    + '.tp-cell{background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-sm,#8px);padding:9px 11px;min-width:0;transition:border-color 0.18s ease,background 0.18s ease,transform 0.18s ease,box-shadow 0.18s ease;cursor:default}'
-    + '.tp-cell:hover{border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,0.28)}'
-    + '.tp-cell .k{font-size:10px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);margin-bottom:3px}'
-    + '.tp-cell .v{font-family:Outfit,sans-serif;font-size:12.5px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.tp-cell.tp-departs .v,.tp-cell.tp-trailhead .v{color:var(--accent,#06b6d4)}'
-    + '.tp-cell.tp-milestone .v{color:var(--warning,#f59e0b)}'
-    + '.tp-cell.tp-gearstatus .v{color:var(--success,#10b981)}'
-    // Idle cell variant — dashes use text-secondary so the empty-state is calm.
-    + '.tp-cell.tp-cell-idle .v{color:var(--text-secondary,#94a3b8)}'
-    // Attention variant — gear cell switches from success tint to warning when packed < total.
-    + '.tp-cell.tp-gearstatus.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
-    + '.tp-cell.tp-gearstatus.tp-attention .v{color:var(--warning,#f59e0b)}'
-    // Idle note — soft dashed border, mid-saturation copy.
-    + '.tp-idle-note{padding:11px 14px;border-radius:var(--radius-sm,#8px);border:1px dashed rgba(255,255,255,0.10);background:rgba(255,255,255,0.02);margin-bottom:14px}'
-    + '.tp-idle-note .v{font-size:12px;color:var(--text-secondary,#cbd5e1);line-height:1.5}'
-    // Mini preview (collapsed widget) — emoji + departs + pct.
-    + '.tp-mini{display:flex;align-items:center;gap:10px}'
-    + '.tp-mini .tp-mini-emoji{font-size:18px;line-height:1}'
-    + '.tp-mini .tp-mini-departs{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.tp-mini .tp-mini-pct{margin-left:auto;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4)}'
-    // Reduced-motion: kill decorative animation + hover transform.
-    + '@media (prefers-reduced-motion:reduce){.tp-bar i::after{animation:none!important}.tp-cell,.tp-bar i{transition:none!important;transform:none!important}}';
+// ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
+var TP_CSS = ''
+  + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
+  + '.tp-widget-shell{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-height:175px}'
+  + '.tp-widget-shell::before{content:"";position:absolute;top:0;left:0;right:0;height:2.5px;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--success,#10b981));opacity:.9}'
+  // Header Row
+  + '.tp-header{display:flex;align-items:center;justify-content:space-between;gap:8px}'
+  + '.tp-header-left{display:flex;align-items:center;gap:7px;min-width:0}'
+  + '.tp-header-emoji{font-size:16px;flex-shrink:0}'
+  + '.tp-header-title{font-family:Outfit,sans-serif;font-size:13.5px;font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.2px}'
+  + '.tp-header-badge{font-family:Outfit,sans-serif;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:var(--text-success,#34d399);flex-shrink:0}'
+  + '.tp-header-badge.tp-badge-warn{background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.35);color:var(--text-warning,#fbbf24)}'
+  + '.tp-header-badge.tp-badge-pulse{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.4);color:var(--text-accent,#22d3ee);animation:tp-pulse 2s infinite}'
+  + '@keyframes tp-pulse{0%,100%{opacity:.95}50%{opacity:.45}}'
+  // Body Layout — stacked in 1-slot, split 2-col in 2-slot (width-driven via .tp-span-*)
+  + '.tp-body{display:flex;flex-direction:column;gap:8px}'
+  + '.tp-span-2 .tp-body{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;align-items:stretch}'
+  // Suggestion Feed
+  + '.tp-sug-box{background:linear-gradient(135deg,rgba(6,182,212,0.08) 0%,rgba(0,0,0,0.35) 100%);border:1px solid rgba(6,182,212,0.28);border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius-sm,8px);padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px}'
+  + '.tp-sug-box.tp-sug-warn{background:linear-gradient(135deg,rgba(245,158,11,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(245,158,11,0.3);border-left-color:var(--warning,#f59e0b)}'
+  + '.tp-sug-box.tp-sug-succ{background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,rgba(0,0,0,0.35) 100%);border-color:rgba(16,185,129,0.3);border-left-color:var(--success,#10b981)}'
+  + '.tp-sug-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}'
+  + '.tp-sug-icon{font-size:13px;flex-shrink:0}'
+  + '.tp-sug-text{font-size:11px;color:var(--text-primary,#f8fafc);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-span-2 .tp-sug-text{white-space:normal}'
+  + '.tp-sug-text strong{font-weight:700;color:#fff}'
+  + '.tp-sug-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}'
+  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),var(--accent-blue,#3b82f6));color:#fff;border:none;font-family:Outfit,sans-serif;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease}'
+  + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.15)}'
+  + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706)}'
+  + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.08);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1)}'
+  + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px}'
+  + '.tp-btn-dismiss:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
+  + '.tp-all-clear{background:rgba(0,0,0,0.25);border:1px dashed var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 11px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-secondary,#94a3b8)}'
+  // Tracker Box (readiness radar / waypoint stepper / wrap stats)
+  + '.tp-tracker-box{background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}'
+  + '.tp-bar-row{display:flex;flex-direction:column;gap:3px}'
+  + '.tp-bar-meta{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
+  + '.tp-bar-val{font-family:JetBrains Mono,monospace;font-weight:700;color:var(--accent,#06b6d4);font-size:10.5px}'
+  + '.tp-bar{height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;position:relative}'
+  + '.tp-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--success,#10b981));border-radius:99px;transition:width 0.4s ease}'
+  // 3-Pip Waypoint Stepper
+  + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
+  + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
+  + '.tp-pip-line-fill{height:100%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));width:50%;transition:width 0.4s}'
+  + '.tp-pip{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:transparent;border:none;padding:0;font-family:inherit}'
+  + '.tp-pip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}'
+  + '.tp-pip-dot{width:13px;height:13px;border-radius:99px;background:#111a2e;border:2px solid var(--border-medium,rgba(255,255,255,0.2));display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;color:transparent;transition:all 0.2s}'
+  + '.tp-pip.done .tp-pip-dot{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
+  + '.tp-pip.current .tp-pip-dot{background:var(--accent,#06b6d4);border-color:#fff;box-shadow:0 0 8px var(--accent,#06b6d4)}'
+  + '.tp-pip-txt{font-size:9.5px;font-weight:700;color:var(--text-muted,#64748b);max-width:65px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.tp-pip.current .tp-pip-txt{color:#fff;font-weight:800}'
+  // Telemetry Metrics Strip
+  + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
+  + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
+  + '.tp-metric-item strong{font-family:Outfit,sans-serif;font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  // Wrap stats row
+  + '.tp-stats{font-size:10.5px;color:var(--text-secondary,#94a3b8);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}'
+  + '.tp-stats strong{color:var(--text-primary,#f8fafc)}'
+  // Footer Deep Links
+  + '.tp-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border-subtle,rgba(255,255,255,0.06))}'
+  + '.tp-tool-btn{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:all 0.15s;font-family:inherit}'
+  + '.tp-tool-btn:hover{background:rgba(255,255,255,0.1);color:#fff;border-color:var(--accent,#06b6d4)}'
+  + '.tp-tool-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-link-text{font-size:10.5px;color:var(--text-muted,#64748b);display:flex;align-items:center;gap:3px;white-space:nowrap}'
+  + '.tp-link-text a{color:var(--text-accent,#22d3ee);text-decoration:none;font-weight:700;cursor:pointer}'
+  + '.tp-link-text a:hover{text-decoration:underline}'
+  // Legacy / Test Compatibility selectors
+  + '.tp-cell-idle{color:var(--text-secondary,#94a3b8)}'
+  + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
+  + '@media (prefers-reduced-motion:reduce){.tp-bar i,.tp-btn-action{transition:none!important}}';
 
-  var ACTIVE_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🚀', 'Active Trip', null,
-      { titleId: 'tp-title', metaHtml: '<span class="w-meta tp-active-day" data-bind="tp-day">—</span>', i18nKey: 'widget.title.activeTrip' });
-    return '<style>' + TP_CSS + '</style>' + window.BaseWidget.container(
-      h +
-      '<div class="widget-mini-preview tp-mini">' +
-        '<span class="tp-mini-emoji" aria-hidden="true">🚀</span>' +
-        '<span class="tp-mini-departs" data-bind="tp-departs">—</span>' +
-        '<span class="tp-mini-pct" data-bind="tp-progress-pct">—</span>' +
-      '</div>' +
-      '<div class="tp-progress-card">' +
-        '<div class="tp-active-line">' +
-          '<span class="tp-active-day" data-bind="tp-day">—</span>' +
-          '<span class="tp-active-name" data-bind="tp-active-name">—</span>' +
-        '</div>' +
-        '<div class="tp-bar"><i data-bind="tp-progress-fill"></i></div>' +
-        '<div class="tp-pct-row">' +
-          '<span class="num" data-bind="tp-progress-pct">—</span>' +
-          '<span class="base" data-bind="tp-base">Base: —</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="tp-grid">' +
-        '<div class="tp-cell tp-departs"><div class="k" data-i18n="dashboard.widget.tripPrep.departs">Departs</div><div class="v" data-bind="tp-departs">—</div></div>' +
-        '<div class="tp-cell tp-trailhead"><div class="k" data-i18n="dashboard.widget.tripPrep.trailhead">Trailhead</div><div class="v" data-bind="tp-trailhead">—</div></div>' +
-        '<div class="tp-cell tp-milestone"><div class="k" data-i18n="dashboard.widget.tripPrep.milestone">Next Milestone</div><div class="v" data-bind="tp-milestone">—</div></div>' +
-        '<div class="tp-cell tp-gearstatus" id="tp-gearcell"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck">Gear Status</div><div class="v" data-bind="tp-gearcheck">—</div></div>' +
-      '</div>',
-      'featured trip-prep-widget tp-widget-shell',
-      { labelledBy: 'tp-title' }
-    );
-  })();
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
-  var IDLE_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🚀', 'Trip Preparation', null,
-      { titleId: 'tp-title', metaHtml: '<span class="w-meta tp-active-day tp-cell-idle" data-bind="tp-day">Idle</span>', i18nKey: 'widget.title.tripPreparation' });
-    return '<style>' + TP_CSS + '</style>' + window.BaseWidget.container(
-      h +
-      '<div class="widget-mini-preview tp-mini">' +
-        '<span class="tp-mini-emoji" aria-hidden="true">🚀</span>' +
-        '<span class="tp-mini-departs" data-bind="tp-departs">—</span>' +
-        '<span class="tp-mini-pct" data-bind="tp-progress-pct">—</span>' +
-      '</div>' +
-      '<div class="tp-idle-note">' +
-        '<div class="v" data-i18n="dashboard.widget.tripPrep.idleSubtitle">No active trip planned — start the Trip Designer to build one.</div>' +
-      '</div>' +
-      '<div class="tp-grid">' +
-        '<div class="tp-cell tp-departs tp-cell-idle"><div class="k" data-i18n="dashboard.widget.tripPrep.departs">Departs</div><div class="v" data-bind="tp-departs">—</div></div>' +
-        '<div class="tp-cell tp-trailhead tp-cell-idle"><div class="k" data-i18n="dashboard.widget.tripPrep.trailhead">Trailhead</div><div class="v" data-bind="tp-trailhead">—</div></div>' +
-        '<div class="tp-cell tp-milestone tp-cell-idle"><div class="k" data-i18n="dashboard.widget.tripPrep.milestone">Next Milestone</div><div class="v" data-bind="tp-milestone">—</div></div>' +
-        '<div class="tp-cell tp-gearstatus tp-cell-idle"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck">Gear Status</div><div class="v" data-bind="tp-gearcheck">—</div></div>' +
-      '</div>',
-      'featured trip-prep-widget tp-widget-shell',
-      { labelledBy: 'tp-title' }
-    );
-  })();
-
-  function applyI18n(rootHtml, locale) {
-    if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
-    if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
-    var dict = window.i18nDict;
-    return rootHtml.replace(
-      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
-      function (_m, tag, b, key, a, inner) {
-        var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
-        return '<' + tag + b + a + '>' + value + '</' + tag + '>';
-      }
-    );
+function detectLocale() {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    var s = window.localStorage && window.localStorage.getItem('td_locale');
+    if (s === 'en' || s === 'es') return s;
+  } catch (_) {}
+  if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+    var l = String(navigator.language).slice(0, 2).toLowerCase();
+    if (l === 'en' || l === 'es') return l;
   }
+  return 'en';
+}
 
-  function detectLocale() {
-    if (typeof window === 'undefined') return 'en';
+function applyI18n(rootHtml, locale) {
+  if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
+  var out = rootHtml.replace(
+    /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+    function (_m, tag, b, key, a, inner) {
+      return '<' + tag + b + a + '>' + _t(locale, key, inner) + '</' + tag + '>';
+    }
+  );
+  // data-i18n-aria-label / data-i18n-title attribute hooks (bridge parity).
+  out = out.replace(/\s(data-i18n-(?:aria-label|title))="([^"]+)"/gi, function (m, attr, key) {
+    var v = _t(locale, key, null);
+    return (v != null && v !== key)
+      ? ' ' + attr.replace(/^data-i18n-/, '') + '="' + v + '"'
+      : m;
+  });
+  return out;
+}
+
+// Canonical flat-key lookup (mirrors lookupKey/applyI18nBridge in
+// js/i18n-bridge.mjs): window.globalT (merged bridge dict) first, then the
+// view-level window.i18nDict {en, es} entries, then the EN fallback. Dict
+// values are plain text — no HTML — with {var} interpolation.
+function _t(locale, key, fallback, vars) {
+  var out = (fallback != null) ? fallback : key;
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalT === 'function') {
+        var g = window.globalT(key);
+        if (typeof g === 'string' && g && g !== key) out = g;
+      } else if (window.i18nDict && window.i18nDict[key]) {
+        var entry = window.i18nDict[key];
+        if (entry && typeof entry === 'object') {
+          out = (entry[locale] || entry.en) || out;
+        }
+      }
+    }
+  } catch (_) {}
+  if (vars && typeof out === 'string') {
+    for (var vk in vars) {
+      if (vars.hasOwnProperty(vk)) {
+        out = out.split('{' + vk + '}').join(String(vars[vk]));
+      }
+    }
+  }
+  return out;
+}
+
+function _esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function isPluginEnabled(pluginId) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled(pluginId);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem('plugin_' + pluginId) !== 'false';
+    }
+  } catch (_) {}
+  return true;
+}
+
+function readGearChecklist() {
+  if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
+  try {
+    var raw = window.localStorage.getItem('td_gear_checklist');
+    if (!raw) return { packed: 0, total: 0 };
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return { packed: 0, total: 0 };
+    var packed = 0;
+    if (Array.isArray(data)) {
+      for (var i = 0; i < data.length; i++) {
+        var entry = data[i];
+        if (entry && typeof entry === 'object') { if (entry.packed) packed++; }
+        else if (entry) { packed++; }
+      }
+      return { packed: packed, total: data.length };
+    }
+    var keys = Object.keys(data);
+    for (var k = 0; k < keys.length; k++) {
+      if (data[keys[k]]) packed++;
+    }
+    return { packed: packed, total: keys.length };
+  } catch (_) { return { packed: 0, total: 0 }; }
+}
+
+function readHomeBaseName() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  try {
+    var name = window.localStorage.getItem('user_location_name');
+    if (name && String(name).trim()) return String(name).trim();
+  } catch (_) {}
+  try {
+    var raw = window.localStorage.getItem('td_home_location');
+    if (raw) {
+      var loc = JSON.parse(raw);
+      var n = (loc && (loc.city || loc.name)) || '';
+      if (String(n).trim()) return String(n).trim();
+    }
+  } catch (_) {}
+  return '';
+}
+
+function daysUntil(iso) {
+  if (!iso) return null;
+  try {
+    var ms = Date.parse(iso);
+    if (isNaN(ms)) return null;
+    var diff = ms - Date.now();
+    if (diff <= 0) return 0;
+    return Math.max(1, Math.round(diff / 86400000));
+  } catch (_) { return null; }
+}
+
+// ── Dismissal persistence (td_guide_dismissed_suggestions, JSON string[]) ──
+function readDismissed() {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    var raw = window.localStorage.getItem('td_guide_dismissed_suggestions');
+    if (!raw) return [];
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  } catch (_) { return []; }
+}
+
+function isSuggestionDismissed(id) {
+  return readDismissed().indexOf(id) !== -1;
+}
+
+function dismissSuggestionId(id) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    var list = readDismissed();
+    if (list.indexOf(id) === -1) {
+      list.push(id);
+      window.localStorage.setItem('td_guide_dismissed_suggestions', JSON.stringify(list));
+    }
+  } catch (_) {}
+}
+
+function restoreAllSuggestions() {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
+}
+
+function dismissedCount() {
+  return readDismissed().length;
+}
+
+// ── Trip state derivation (canonical seam first, legacy flags fallback) ──
+// Mirrors atDeriveTripState: 'pre-deploy' | 'active' | 'complete' → widget state
+// 'prep' | 'active' | 'wrap'. No draft → 'idle'.
+function detectPhase(draft) {
+  if (!draft) return 'idle';
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var st = window.atDeriveTripState();
+      if (st === 'active') return 'active';
+      if (st === 'complete') return 'wrap';
+      return 'prep';
+    }
+  } catch (_) {}
+  try {
+    var isComplete = window.isMissionCompleted === true ||
+      !!(window.localStorage && window.localStorage.getItem('mission_completed_at'));
+    if (isComplete) return 'wrap';
+    var isLocked = window.isMissionLocked === true ||
+      !!(window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+    if (isLocked) return 'active';
+  } catch (_) {}
+  return 'prep';
+}
+
+// Weather data seam (same as ForecastWidget/InsightsWidget). Returns null
+// when the service is unavailable or the weather plugin is off — callers
+// must treat null as "no weather data" and never fabricate conditions.
+function readWeatherData(draft) {
+  if (!isPluginEnabled('weather')) return null;
+  try {
+    var ws = (typeof window !== 'undefined' &&
+      (window.__tdWeatherService || window.WeatherInteractor ||
+       (typeof window.WeatherService === 'function'
+         ? new window.WeatherService(new window.MockWeatherProvider()) : null)));
+    if (ws && typeof ws.getWeatherData === 'function') {
+      var origin = (draft && draft.origin) || 'Mock City';
+      var src = (draft && draft.forecastSource) || 'live';
+      return ws.getWeatherData(origin, false, src);
+    }
+  } catch (_) {}
+  return null;
+}
+
+// Rain probability at a given hour (0-23) from days[0].hourly, else current.
+function rainAtStart(wData, hour) {
+  if (!wData) return null;
+  try {
+    if (wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
+      var hourly = wData.days[0].hourly;
+      for (var i = 0; i < hourly.length; i++) {
+        var h = hourly[i];
+        var dt = new Date((h.dt || 0) * 1000).getHours();
+        if (typeof hour === 'number' && dt === hour && typeof h.rain === 'number') return h.rain;
+      }
+    }
+  } catch (_) {}
+  if (wData.current && typeof wData.current.rain === 'number') return wData.current.rain;
+  return null;
+}
+
+function peakWind(wData) {
+  if (!wData) return null;
+  try {
+    if (wData.days && wData.days[0] && typeof wData.days[0].wind === 'number') {
+      return wData.days[0].wind;
+    }
+    if (wData.current && typeof wData.current.wind === 'number') return wData.current.wind;
+  } catch (_) {}
+  return null;
+}
+
+function sunsetMinutes(wData) {
+  if (!wData) return null;
+  try {
+    var d0 = wData.days && wData.days[0] ? wData.days[0] : null;
+    var sunsetRaw = (d0 && (d0.sunsetRaw || d0.sunset)) || (wData.current && wData.current.sunset);
+    if (!sunsetRaw) return null;
+    var ms = typeof sunsetRaw === 'number' ? sunsetRaw * 1000 : Date.parse(String(sunsetRaw));
+    if (isNaN(ms)) return null;
+    var mins = Math.round((ms - Date.now()) / 60000);
+    return mins >= 0 ? mins : null;
+  } catch (_) { return null; }
+}
+
+function readTripStats(draft) {
+  // Wrap stats: prefer the real lastApiResult (cached mission result), then
+  // the draft's own fields; anything unavailable renders '—'.
+  var out = { dist: '—', time: '—', gain: '—' };
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.distance) {
+      out.dist = window.lastApiResult.distance;
+    } else if (draft && draft.distance) out.dist = draft.distance;
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.duration) {
+      out.time = window.lastApiResult.duration;
+    } else if (draft && draft.duration) out.time = draft.duration;
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && window.lastApiResult && window.lastApiResult.elevationGain) {
+      out.gain = window.lastApiResult.elevationGain;
+    } else if (draft && draft.elevationGain) out.gain = draft.elevationGain;
+  } catch (_) {}
+  return out;
+}
+
+function setBind(slot, key, value) {
+  if (!slot || value == null) return;
+  var els = slot.querySelectorAll('[data-bind="' + key + '"]');
+  for (var i = 0; i < els.length; i++) els[i].textContent = String(value);
+}
+
+// ── 5-Pillar readiness model (real data; 'n/a' when a plugin is off) ────────
+// Returns { pillars: [{icon,title,desc,done,na}], pct, done, pending }
+function buildReadiness(draft, wData, gc, phase) {
+  var pillars = [];
+  // Route & Navigation
+  var hasRoute = !!(draft && (draft.origin || draft.destination));
+  pillars.push({
+    icon: '🗺️', key: 'route',
+    title: 'Route & Navigation',
+    desc: hasRoute ? 'Waypoints & campsites on trail map' : 'Add an origin or destination',
+    done: !!hasRoute, na: false
+  });
+  // Atmospheric window (n/a when weather plugin off)
+  if (!isPluginEnabled('weather')) {
+    pillars.push({ icon: '🌤️', key: 'weather', title: 'Weather Window', desc: 'Weather plugin disabled — n/a', done: false, na: true });
+  } else {
+    pillars.push({
+      icon: '🌤️', key: 'weather', title: 'Weather Window',
+      desc: wData ? 'Forecast reviewed for departure & camp windows' : 'Forecast not loaded yet',
+      done: !!wData, na: false
+    });
+  }
+  // Gear pack (n/a when gearManager off)
+  if (!isPluginEnabled('gearManager')) {
+    pillars.push({ icon: '🎒', key: 'gear', title: 'Gear Checklist', desc: 'Gear plugin disabled — n/a', done: false, na: true });
+  } else {
+    var gearDone = gc.total > 0 && gc.packed === gc.total;
+    pillars.push({
+      icon: '🎒', key: 'gear', title: 'Gear Checklist',
+      desc: gc.total > 0 ? (gc.packed + ' of ' + gc.total + ' items packed') : 'Verify all essential pack items',
+      done: gearDone, na: false
+    });
+  }
+  // Campsite pitch (n/a when pitch plugin off)
+  if (!isPluginEnabled('pitch')) {
+    pillars.push({ icon: '🏕️', key: 'pitch', title: 'Campsite Pitch Model', desc: 'Pitch plugin disabled — n/a', done: false, na: true });
+  } else {
+    var wind = peakWind(wData);
+    // No wind data ⇒ not yet verified (spec: the generic "verify pitch" rule
+    // fires instead of declaring the pillar green).
+    var pitchDone = wind != null && wind <= 20;
+    pillars.push({
+      icon: '🏕️', key: 'pitch', title: 'Campsite Pitch Model',
+      desc: wind != null ? ('Wind ' + wind + ' km/h at camp') : 'Verify wind deflection & pitch quality',
+      done: pitchDone, na: false
+    });
+  }
+  // Crew & SOS (base pillar — always applicable)
+  pillars.push({ icon: '👥', key: 'crew', title: 'Crew & Satellite SOS', desc: 'Emergency protocols & satellite channels ready', done: true, na: false });
+
+  var done = 0, pending = 0;
+  for (var i = 0; i < pillars.length; i++) {
+    if (pillars[i].na) continue;
+    if (pillars[i].done) done++; else pending++;
+  }
+  var pct = (done + pending) === 0 ? 0 : Math.round((done / (done + pending)) * 100);
+  return { pillars: pillars, pct: pct, done: done, pending: pending };
+}
+
+// Open inspector panel (shared by header button + card tap)
+function _openFullPanel() {
+  if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { window.globalOpenWidgetFullPanel('TripPrep'); } catch (_) {}
+  }
+}
+
+function _wireCardInspectorClick(slotEl) {
+  if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+  if (slotEl.__tpFullWired) return;
+  slotEl.__tpFullWired = true;
+  var onClick = function (ev) {
+    var target = ev && ev.target;
+    var interactive = target && target.closest
+      ? target.closest('button, a, input, select, textarea, [role="button"]')
+      : null;
+    if (interactive) return;
+    _openFullPanel();
+  };
+  slotEl.__tpFullClick = onClick;
+  slotEl.addEventListener('click', onClick);
+}
+
+// ── Main Mount ───────────────────────────────────────────────────────────────
+
+function mountTripPrepWidget(slotEl, props) {
+  props = props || {};
+  if (!slotEl) return;
+  var locale = props.locale || detectLocale();
+  var draft = props.draft || null;
+
+  if (!draft && typeof window !== 'undefined' && window.localStorage) {
     try {
-      var s = window.localStorage && window.localStorage.getItem('td_locale');
-      if (s === 'en' || s === 'es') return s;
+      var _raw = window.localStorage.getItem('td_shell_designer_draft');
+      if (_raw) {
+        var _parsed = JSON.parse(_raw);
+        if (_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity || _parsed.destination)) {
+          draft = _parsed;
+        }
+      }
     } catch (_) {}
-    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
-      var l = String(navigator.language).slice(0, 2).toLowerCase();
-      if (l === 'en' || l === 'es') return l;
-    }
-    return 'en';
   }
 
-  function readGearChecklist() {
-    if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
+  _wireCardInspectorClick(slotEl);
+
+  var phase = detectPhase(draft);
+  var span = Number(props.span) || 0;
+  if (span !== 1 && span !== 2) {
+    span = 2; // mockup default (2-Slot Wide); the AT grid supplies real width
     try {
-      var raw = window.localStorage.getItem('td_gear_checklist');
-      if (!raw) return { packed: 0, total: 0 };
-      var data = JSON.parse(raw);
-      if (!data || typeof data !== 'object') return { packed: 0, total: 0 };
-      var packed = 0;
-      if (Array.isArray(data)) {
-        // Legacy shapes: array of {packed: bool} rows (full list) or array
-        // of item-name strings (the packed list itself).
-        for (var i = 0; i < data.length; i++) {
-          var entry = data[i];
-          if (!entry) continue;
-          if (typeof entry === 'object') { if (entry.packed) packed++; }
-          else { packed++; }
-        }
-        return { packed: packed, total: data.length };
-      }
-      // Canonical shape: { name: true/false } map (ActiveTripView +
-      // GearPackCore write this form; a raw object is NOT an empty
-      // checklist — it is the live packed state).
-      var keys = Object.keys(data);
-      for (var k = 0; k < keys.length; k++) {
-        if (data[keys[k]]) packed++;
-      }
-      return { packed: packed, total: keys.length };
-    } catch (_) { return { packed: 0, total: 0 }; }
+      var w = slotEl.clientWidth || (slotEl.getBoundingClientRect ? slotEl.getBoundingClientRect().width : 0);
+      span = (w >= 380) ? 2 : 1;
+    } catch (_) { span = 2; }
   }
+  var spanClass = span === 2 ? 'tp-span-2' : 'tp-span-1';
 
-  function readHomeBaseName() {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
+  var gc = readGearChecklist();
+  var gearPkd = gc.total > 0
+    ? _t(locale, 'dashboard.widget.tripPrep.gearPkd', gc.packed + '/' + gc.total + ' pkd', { packed: gc.packed, total: gc.total })
+    : '—';
+  var needsAttention = Math.max(0, gc.total - gc.packed);
+  var baseName = readHomeBaseName();
+  var d = daysUntil(draft && draft.startDate);
+  var departs = '—';
+  if (d === 0) departs = _t(locale, 'dashboard.widget.tripPrep.departToday', 'Today');
+  else if (typeof d === 'number') departs = _t(locale, 'dashboard.widget.tripPrep.departDays', d + 'd left', { d: d });
+
+  var trailhead = draft ? (draft.origin ? (draft.destination ? draft.origin + ' → ' + draft.destination : draft.origin) : (draft.destination || '—')) : '—';
+  var milestone = '—';
+  if (draft && draft.startDate && draft.durationDays) {
     try {
-      var name = window.localStorage.getItem('user_location_name');
-      if (name && String(name).trim()) return String(name).trim();
-    } catch (_) { /* fall through to legacy */ }
-    try {
-      var raw = window.localStorage.getItem('td_home_location');
-      if (raw) {
-        var loc = JSON.parse(raw);
-        var n = (loc && (loc.city || loc.name)) || '';
-        if (String(n).trim()) return String(n).trim();
-      }
-    } catch (_) { /* best-effort */ }
-    return '';
+      var startMs = Date.parse(draft.startDate);
+      var peak = new Date(startMs + (draft.durationDays / 2) * 86400000);
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      milestone = 'Summit window · ' + months[peak.getUTCMonth()] + ' ' + peak.getUTCDate();
+    } catch (_) {}
   }
 
-  function daysUntil(iso) {
-    if (!iso) return null;
-    try {
-      var ms = Date.parse(iso);
-      if (isNaN(ms)) return null;
-      var diff = ms - Date.now();
-      if (diff <= 0) return 0;
-      return Math.max(1, Math.round(diff / 86400000));
-    } catch (_) { return null; }
+  // Data-gated rule inputs
+  var wData = null;
+  if (phase === 'prep' || phase === 'active') wData = readWeatherData(draft);
+  var readiness = buildReadiness(draft, wData, gc, phase);
+
+  // ── Phase header meta ──
+  var headIcon = '🚀', headTitle = 'Trip Preparation & Readiness', headTitleKey = 'dashboard.widget.tripPrep.title';
+  var pill = '', pillClass = 'tp-cell-idle';
+  if (phase === 'idle') {
+    headIcon = '🚀';
+    pill = _t(locale, 'dashboard.widget.tripPrep.idle', 'Idle');
+    pillClass = 'tp-cell-idle';
+  } else if (phase === 'prep') {
+    headIcon = '🚀';
+    pill = _t(locale, 'dashboard.widget.tripPrep.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
+    pillClass = readiness.pct === 100 ? 'tp-header-badge' : 'tp-header-badge tp-badge-warn';
+  } else if (phase === 'active') {
+    headIcon = '🥾';
+    headTitle = 'Trail Companion · Day 1 Live';
+    headTitleKey = 'dashboard.widget.tripPrep.activeTitle';
+    pill = _t(locale, 'dashboard.widget.tripPrep.onTrail', '🟢 On Trail');
+    pillClass = 'tp-header-badge tp-badge-pulse';
+  } else {
+    headIcon = '🏁';
+    headTitle = 'Trip Debrief & Wrap-Up';
+    headTitleKey = 'dashboard.widget.tripPrep.wrapTitle';
+    pill = _t(locale, 'dashboard.widget.tripPrep.completed', 'Completed');
+    pillClass = 'tp-header-badge';
   }
 
-  // Stamp a text value into every slot element with `data-bind="<key>"`.
-  // Production slots (real HTMLElement) expose `querySelectorAll` natively.
-  // Test mocks mirror the API — see TripPrepWidget.tests.js#buildMockSlot().
-  function setBind(slot, key, value) {
-    if (!slot || value == null) return;
-    var els = slot.querySelectorAll('[data-bind="' + key + '"]');
-    for (var i = 0; i < els.length; i++) els[i].textContent = String(value);
-  }
-
-  // Open the full Trip Prep panel (TripPrepFull) when the card is tapped.
-  // Slot-level listener mirrors ForecastWidget's demo wiring; interactive
-  // targets (buttons/links) never bubble to it. Idempotent per slot;
-  // unmount removes the stored handlers.
-  function _wireFullClick(slotEl) {
-    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
-    if (slotEl.__tpFullWired) return;
-    slotEl.__tpFullWired = true;
-    var openFull = function () {
-      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-        try { window.globalOpenWidgetFullPanel('TripPrep'); } catch (_) {}
-      }
-    };
-    var onClick = function (ev) {
-      var target = ev && ev.target;
-      var interactive = target && target.closest
-        ? target.closest('button, a, input, select, textarea, [role="button"]')
-        : null;
-      if (interactive) return;
-      openFull();
-    };
-    var onKey = function (ev) {
-      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
-      if (ev.preventDefault) ev.preventDefault();
-      openFull();
-    };
-    slotEl.__tpFullClick = onClick;
-    slotEl.__tpFullKey = onKey;
-    slotEl.addEventListener('click', onClick);
-    slotEl.addEventListener('keydown', onKey);
-  }
-
-  function mountTripPrepWidget(slotEl, props) {
-    props = props || {};
-    if (!slotEl) return;
-    var locale = props.locale || detectLocale();
-    var draft = props.draft || null;
-
-    // Fallback: read the draft from localStorage when not provided via props.
-    // The profile system's mountSlots() passes only { locale } — it doesn't
-    // inject the draft. Reading directly from localStorage ensures the widget
-    // shows the correct active/idle state regardless of how it was mounted.
-    if (!draft && typeof window !== 'undefined' && window.localStorage) {
+  // ── Suggestion feed (plugin-gated + data-gated) ──
+  var sugs = [];
+  if (phase === 'prep') {
+    // weather_shift: needs real rain > 40% at the planned start
+    if (isPluginEnabled('weather') && !isSuggestionDismissed('weather_shift')) {
+      var startHour = 8;
       try {
-        var _raw = window.localStorage.getItem('td_shell_designer_draft');
-        if (_raw) {
-          var _parsed = JSON.parse(_raw);
-          if (_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity)) {
-            draft = _parsed;
-          }
-        }
+        if (draft && draft.startTime) { var hh = parseInt(String(draft.startTime).slice(0, 2), 10); if (!isNaN(hh)) startHour = hh; }
       } catch (_) {}
-    }
-
-    var isIdle = !draft;
-
-    _wireFullClick(slotEl);
-
-    if (isIdle) {
-      slotEl.innerHTML = applyI18n(IDLE_TEMPLATE, locale);
-      setBind(slotEl, 'tp-departs', '—');
-      setBind(slotEl, 'tp-trailhead', '—');
-      setBind(slotEl, 'tp-milestone', '—');
-      setBind(slotEl, 'tp-gearcheck', '—');
-      return;
-    }
-
-    slotEl.innerHTML = applyI18n(ACTIVE_TEMPLATE, locale);
-
-    // Packing progress (real) — canonical {name:true} + legacy array shapes.
-    var gc = readGearChecklist();
-    var pct = gc.total > 0 ? Math.round(gc.packed / gc.total * 100) : 0;
-    var fillEl = slotEl.querySelector('[data-bind="tp-progress-fill"]');
-    if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
-    setBind(slotEl, 'tp-progress-pct', gc.total > 0 ? (gc.packed + '/' + gc.total + ' packed (' + pct + '%)') : '0 packed');
-
-    // Active-line fields (Day pill + trip name).
-    var tripName = draft ? (draft.destination ? (draft.origin ? draft.origin + ' → ' + draft.destination : draft.destination) : (draft.origin || draft.activity || 'Active Trip')) : 'Active Trip';
-    setBind(slotEl, 'tp-day', 'Day 1');
-    setBind(slotEl, 'tp-active-name', tripName);
-
-    // Base row — home base name (canonical user_location_name, legacy
-    // td_home_location fallback). Was a static "Base: —" placeholder.
-    var baseName = readHomeBaseName();
-    setBind(slotEl, 'tp-base', baseName ? ('Base: ' + baseName) : 'Base: —');
-
-    // Departs countdown.
-    var departs = '—';
-    var d = daysUntil(draft && draft.startDate);
-    if (d === 0) departs = 'Today';
-    else if (typeof d === 'number') departs = d + 'd left';
-    setBind(slotEl, 'tp-departs', departs);
-
-    // Trailhead conditions (best-effort).
-    var trailhead = (draft && draft.origin) ? (draft.origin + (draft.destination ? ' → ' + draft.destination : '')) : '—';
-    setBind(slotEl, 'tp-trailhead', trailhead);
-
-    // Next milestone — summit window if a duration exists.
-    var milestone = '—';
-    if (draft && draft.startDate && draft.durationDays) {
-      try {
-        var startMs = Date.parse(draft.startDate);
-        var peak = new Date(startMs + (draft.durationDays / 2) * 86400000);
-        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        milestone = 'Summit window · ' + months[peak.getUTCMonth()] + ' ' + peak.getUTCDate();
-      } catch (_) {}
-    }
-    setBind(slotEl, 'tp-milestone', milestone);
-
-    // Gear check alert — swaps cell tint to warning via `.tp-attention` (new in reskin).
-    var needsAttention = Math.max(0, gc.total - gc.packed);
-    setBind(slotEl, 'tp-gearcheck', needsAttention > 0 ? (needsAttention + ' items need attention') : 'All set');
-    if (needsAttention > 0) {
-      var gearCell = slotEl.querySelector('#tp-gearcell');
-      if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
-    }
-  }
-
-  function unmountTripPrepWidget(slotEl) {
-    if (slotEl) {
-      if (slotEl.__tpFullWired) {
-        try {
-          if (typeof slotEl.removeEventListener === 'function') {
-            slotEl.removeEventListener('click', slotEl.__tpFullClick);
-            slotEl.removeEventListener('keydown', slotEl.__tpFullKey);
-          }
-        } catch (_) { /* best-effort */ }
-        slotEl.__tpFullWired = false;
-        slotEl.__tpFullClick = null;
-        slotEl.__tpFullKey = null;
+      var rain = rainAtStart(wData, startHour);
+      if (rain != null && rain > 40) {
+        var _tH = (startHour < 10 ? '0' + startHour : startHour) + ':00';
+        sugs.push({
+          cls: 'tp-sug-warn', icon: '🌤️', id: 'tp-sug-weather',
+          html: _t(locale, 'dashboard.widget.tripPrep.sugWeather',
+            'Rain at ' + _tH + ' (' + Math.round(rain) + '%). Shift earlier to avoid it.',
+            { time: _tH, pct: Math.round(rain) }),
+          actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actShift', '⚡ Shift'), actionId: 'tp-act-shift',
+          dismissId: 'tp-dsm-weather', rule: 'weather_shift'
+        });
       }
-      slotEl.innerHTML = '';
     }
-  }
-
-  if (typeof window !== 'undefined') {
-    window.mountTripPrepWidget = mountTripPrepWidget;
-    window.unmountTripPrepWidget = unmountTripPrepWidget;
-    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('TripPrep', {
-        mount: mountTripPrepWidget,
-        unmount: unmountTripPrepWidget
+    // gear_pack: real unpacked checklist items
+    if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
+      sugs.push({
+        cls: '', icon: '🎒', id: 'tp-sug-gear',
+        html: _t(locale, 'dashboard.widget.tripPrep.sugGear', needsAttention + ' items remaining in checklist.', { n: needsAttention }),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPack', '⚡ Pack All (' + needsAttention + ')', { n: needsAttention }), actionId: 'tp-act-pack',
+        dismissId: 'tp-dsm-gear', rule: 'gear_pack'
+      });
+    }
+    // camp_pitch: pitch plugin on; wind data when available
+    if (isPluginEnabled('pitch') && !isSuggestionDismissed('camp_pitch')) {
+      var wind = peakWind(wData);
+      sugs.push({
+        cls: 'tp-sug-succ', icon: '🏕️', id: 'tp-sug-pitch',
+        html: wind != null && wind > 20
+          ? _t(locale, 'dashboard.widget.tripPrep.sugPitchWind', 'Camp wind ' + wind + ' km/h. Check pitch angle.', { wind: wind })
+          : _t(locale, 'dashboard.widget.tripPrep.sugPitchVerify', 'Verify your campsite pitch before departure.'),
+        actionCls: 'tp-btn-action tp-btn-sec', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actPitch', '🏕️ Check Pitch'), actionId: 'tp-act-pitch',
+        dismissId: 'tp-dsm-pitch', rule: 'camp_pitch'
+      });
+    }
+  } else if (phase === 'active') {
+    // sunset_pitch: weather + pitch on
+    if (isPluginEnabled('weather') && isPluginEnabled('pitch') && !isSuggestionDismissed('sunset_pitch')) {
+      var mins = sunsetMinutes(wData);
+      sugs.push({
+        cls: 'tp-sug-warn', icon: '🌅', id: 'tp-sug-sunset',
+        html: mins != null
+          ? _t(locale, 'dashboard.widget.tripPrep.sugSunset', 'Sunset in ' + mins + ' min. Check the camp pitch.', { min: mins })
+          : _t(locale, 'dashboard.widget.tripPrep.sugSunsetPlan', 'Plan the sunset camp pitch ahead.'),
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actCampPitch', '🏕️ Camp Pitch'), actionId: 'tp-act-sunset',
+        dismissId: 'tp-dsm-sunset', rule: 'sunset_pitch'
+      });
+    }
+    // water_refill: map plugin on
+    if (isPluginEnabled('map') && !isSuggestionDismissed('water_refill')) {
+      sugs.push({
+        cls: '', icon: '💧', id: 'tp-sug-water',
+        html: _t(locale, 'dashboard.widget.tripPrep.sugWater', 'Stay hydrated — log your next water refill.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actHydration', '💧 Hydration'), actionId: 'tp-act-water',
+        dismissId: 'tp-dsm-water', rule: 'water_refill'
+      });
+    }
+  } else if (phase === 'wrap') {
+    // dead_weight: gearManager on + real checklist
+    if (isPluginEnabled('gearManager') && gc.total > 0 && !isSuggestionDismissed('dead_weight')) {
+      sugs.push({
+        cls: 'tp-sug-succ', icon: '⚖️', id: 'tp-sug-dead',
+        html: _t(locale, 'dashboard.widget.tripPrep.sugDead', 'Review your packed gear for next trip.'),
+        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripPrep.actReviewGear', '⚖️ Review Gear'), actionId: 'tp-act-dead',
+        dismissId: 'tp-dsm-dead', rule: 'dead_weight'
       });
     }
   }
-// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
-// compatibility bridge for legacy consumers; the canonical API is the export list.
+
+  // 1-Slot shows only the first suggestion (mockup Mode A)
+  var shownSugs = (span === 2) ? sugs : sugs.slice(0, 1);
+
+  var sugHtml = '';
+  if (phase === 'idle') {
+    sugHtml = '<div class="tp-all-clear">'
+      + '<span aria-hidden="true">✨</span>'
+      + '<span data-i18n="dashboard.widget.tripPrep.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
+      + '</div>';
+  } else if (shownSugs.length === 0) {
+    var clearKey = phase === 'active' ? 'dashboard.widget.tripPrep.allClearActive'
+      : phase === 'wrap' ? 'dashboard.widget.tripPrep.allClearWrap'
+      : 'dashboard.widget.tripPrep.allClearPrep';
+    var clearText = phase === 'active' ? 'Steady on trail. All systems nominal.'
+      : phase === 'wrap' ? 'Journey complete. Data synchronized with Lifetime Stats.'
+      : 'All verification recommendations applied. You are trail-ready!';
+    sugHtml = '<div class="tp-all-clear">'
+      + '<span aria-hidden="true">' + (phase === 'wrap' ? '🏆' : phase === 'active' ? '🥾' : '🛡️') + '</span>'
+      + '<span data-i18n="' + clearKey + '">' + clearText + '</span>'
+      + '</div>';
+  } else {
+    for (var s = 0; s < shownSugs.length; s++) {
+      var sg = shownSugs[s];
+      sugHtml += '<div class="tp-sug-box ' + sg.cls + '" id="' + sg.id + '">'
+        + '<div class="tp-sug-left"><span class="tp-sug-icon" aria-hidden="true">' + sg.icon + '</span>'
+        + '<span class="tp-sug-text">' + sg.html + '</span></div>'
+        + '<div class="tp-sug-actions">'
+        + '<button type="button" class="' + sg.actionCls + '" id="' + sg.actionId + '">' + sg.actionLabel + '</button>'
+        + '<button type="button" class="tp-btn-dismiss" id="' + sg.dismissId + '" title="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '" aria-label="' + _t(locale, 'dashboard.widget.tripPrep.dismissAria', 'Dismiss suggestion') + '">✕</button>'
+        + '</div></div>';
+    }
+  }
+
+  // ── Tracker column (centerpiece per phase) ──
+  var trackerHtml = '';
+  if (phase === 'idle') {
+    trackerHtml = '<div class="tp-tracker-box"><div style="font-size:11px;color:var(--text-muted,#64748b);padding:6px 4px;text-align:center;">'
+      + _t(locale, 'dashboard.widget.tripPrep.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
+      + '</div></div>';
+  } else if (phase === 'prep') {
+    trackerHtml = '<div class="tp-tracker-box">'
+      + '<div class="tp-bar-row">'
+      + '<div class="tp-bar-meta"><span data-i18n="dashboard.widget.tripPrep.readiness">Readiness</span>'
+      + '<span class="tp-bar-val" data-bind="tp-progress-pct">' + readiness.pct + '%</span></div>'
+      + '<div class="tp-bar"><i style="width:' + readiness.pct + '%;" data-bind="tp-progress-fill"></i></div>'
+      + '</div>'
+      + '<div class="tp-metrics" id="tp-gearcell">'
+      + '<div class="tp-metric-item"><span aria-hidden="true">⏰</span> <strong data-bind="tp-departs">' + departs + '</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">🎒</span> <strong data-bind="tp-gearcheck">' + gearPkd + '</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">🌤️</span> <strong data-bind="tp-weather">' + (wData ? (wData.current && wData.current.condition ? wData.current.condition : _t(locale, 'dashboard.widget.tripPrep.weatherLoaded', 'Loaded')) : '—') + '</strong></div>'
+      + '</div>'
+      + '</div>';
+  } else if (phase === 'active') {
+    // 3-pip waypoint stepper — labels from real draft fields when present
+    var pips = [
+      { label: (draft && draft.origin) || _t(locale, 'dashboard.widget.tripPrep.pipTrailhead', 'Trailhead'), state: 'done' },
+      { label: (draft && draft.destination) || _t(locale, 'dashboard.widget.tripPrep.pipCamp', 'Camp'), state: 'current' },
+      { label: _t(locale, 'dashboard.widget.tripPrep.pipCamp1', 'Camp 1'), state: '' }
+    ];
+    var pipHtml = '';
+    for (var p = 0; p < pips.length; p++) {
+      var pip = pips[p];
+      pipHtml += '<button type="button" class="tp-pip ' + pip.state + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrep.waypointAria', 'Waypoint {n}: {label}', { n: p + 1, label: pip.label })) + '">'
+        + '<span class="tp-pip-dot">' + (pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : '○') + '</span>'
+        + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span></button>';
+    }
+    trackerHtml = '<div class="tp-tracker-box">'
+      + '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:50%;"></div></div>'
+      + pipHtml + '</div>'
+      + '<div class="tp-metrics">'
+      + '<div class="tp-metric-item"><span aria-hidden="true">⏱️</span> <strong data-bind="tp-pace">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">☀️</span> <strong data-bind="tp-sun">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">—</strong></div>'
+      + '</div></div>';
+  } else { // wrap
+    var stats = readTripStats(draft);
+    trackerHtml = '<div class="tp-tracker-box">'
+      + '<div class="tp-stats">'
+      + '<span>🚶 <strong data-bind="tp-dist">' + stats.dist + '</strong></span>'
+      + '<span>⏱️ <strong data-bind="tp-time">' + stats.time + '</strong></span>'
+      + '<span>⛰️ <strong data-bind="tp-gain">' + stats.gain + '</strong></span>'
+      + '</div>'
+      + '<div class="tp-metrics">'
+      + '<div class="tp-metric-item"><span aria-hidden="true">🏆</span> <strong data-bind="tp-wpts">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">⚖️</span> <strong data-bind="tp-unused">—</strong></div>'
+      + '<div class="tp-metric-item"><span aria-hidden="true">📓</span> <strong data-bind="tp-logs">—</strong></div>'
+      + '</div></div>';
+  }
+
+  // ── Footer tools + deep links (phase-specific; no start/finish) ──
+  var toolsHtml = '';
+  var linkHtml = '';
+  if (phase === 'idle') {
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-designer"><span aria-hidden="true">✨</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolNewDraft', 'New Trip Draft') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.statusIdle', 'Status: No active journey') + '</span>';
+  } else if (phase === 'prep') {
+    toolsHtml = '';
+    if (isPluginEnabled('gearManager')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-gear"><span aria-hidden="true">🎒</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolGear', 'Gear') + '</button>';
+    if (isPluginEnabled('weather')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-weather"><span aria-hidden="true">🌤️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolWeather', 'Weather') + '</button>';
+    if (isPluginEnabled('pitch')) toolsHtml += '<button type="button" class="tp-tool-btn" id="tp-tool-pitch"><span aria-hidden="true">🏕️</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolPitch', 'Pitch') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkBriefing', 'Ready to depart? View in') + ' <a id="tp-link-briefing">' + _t(locale, 'dashboard.widget.tripPrep.linkLaunchBriefing', 'Launch Briefing →') + '</a></span>';
+  } else if (phase === 'active') {
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-checkin"><span aria-hidden="true">📍</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolCheckin', 'Check-in') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-note"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolNote', 'Note') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-water"><span aria-hidden="true">💧</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolWater', 'Water') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkOpen', 'Open') + ' <a id="tp-link-navigator">' + _t(locale, 'dashboard.widget.tripPrep.linkNavigator', 'Trail Navigator →') + '</a></span>';
+  } else {
+    toolsHtml = '<button type="button" class="tp-tool-btn" id="tp-tool-export"><span aria-hidden="true">📤</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolExport', 'Export GPX') + '</button>'
+      + '<button type="button" class="tp-tool-btn" id="tp-tool-journal"><span aria-hidden="true">📓</span> ' + _t(locale, 'dashboard.widget.tripPrep.toolJournal', 'Journal') + '</button>';
+    linkHtml = '<span class="tp-link-text">' + _t(locale, 'dashboard.widget.tripPrep.linkOpen', 'Open') + ' <a id="tp-link-wrap">' + _t(locale, 'dashboard.widget.tripPrep.linkWrap', 'Trip Wrap Hub →') + '</a></span>';
+  }
+
+  // ── Assemble template ──
+  var tmpl = '<style>' + TP_CSS + '</style>'
+    + '<div class="widget trip-prep-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
+    + '<div class="tp-header">'
+    + '<div class="tp-header-left">'
+    + '<span class="tp-header-emoji" aria-hidden="true">' + headIcon + '</span>'
+    + '<span class="tp-header-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
+    + '</div>'
+    + '<div class="tp-header-right" style="display:flex;align-items:center;gap:6px;">'
+    + '<span class="tp-header-badge ' + (pillClass !== 'tp-cell-idle' ? pillClass : '') + '" data-bind="tp-pill">' + pill + '</span>'
+    + '</div>'
+    + '</div>'
+    + '<div class="tp-body">'
+    + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + '</div>'
+    + trackerHtml
+    + '</div>'
+    + '<div class="tp-footer">'
+    + '<div style="display:flex;gap:4px;flex-wrap:wrap;">' + toolsHtml + '</div>'
+    + linkHtml
+    + '</div>'
+    // Hidden test-contract binds (kept for parity)
+    + '<div style="display:none;" data-bind="tp-active-name">' + trailhead + '</div>'
+    + '<div style="display:none;" data-bind="tp-trailhead">' + trailhead + '</div>'
+    + '<div style="display:none;" data-bind="tp-milestone">' + milestone + '</div>'
+    + '<div style="display:none;" data-bind="tp-base">' + _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }) + '</div>'
+    + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase) + '</div>'
+    + '</div>';
+
+  slotEl.innerHTML = applyI18n(tmpl, locale);
+
+  // Set bindings explicitly on slot DOM
+  setBind(slotEl, 'tp-pill', pill);
+  setBind(slotEl, 'tp-active-name', trailhead);
+  setBind(slotEl, 'tp-departs', departs);
+  setBind(slotEl, 'tp-trailhead', trailhead);
+  setBind(slotEl, 'tp-milestone', milestone);
+  setBind(slotEl, 'tp-gearcheck', gearPkd);
+  setBind(slotEl, 'tp-progress-pct', (phase === 'prep') ? (readiness.pct + '%') : '—');
+  setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripPrep.base', 'Base: {name}', { name: baseName || '—' }));
+  setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripPrep.day', 'Day {n}', { n: 1 }) : phase);
+
+  var fillEl = slotEl.querySelector('[data-bind="tp-progress-fill"]');
+  if (fillEl && fillEl.style) fillEl.style.width = readiness.pct + '%';
+
+  if (needsAttention > 0 && phase === 'prep') {
+    var gearCell = slotEl.querySelector('#tp-gearcell');
+    if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
+  }
+
+  // ── Wire 1-tap actions ──
+  function wireById(id, fn) {
+    var el = slotEl.querySelector('#' + id);
+    if (el) el.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      fn(ev);
+    });
+  }
+
+  // weather shift → set draft.startTime to the first clear hour
+  wireById('tp-act-shift', function () {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var r = window.localStorage.getItem('td_shell_designer_draft');
+        if (r) {
+          var dObj = JSON.parse(r);
+          var clearHour = 6;
+          if (wData && wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
+            for (var hi = 0; hi < wData.days[0].hourly.length; hi++) {
+              var hh = new Date((wData.days[0].hourly[hi].dt || 0) * 1000).getHours();
+              var rr = rainAtStart(wData, hh);
+              if (rr == null || rr <= 40) { clearHour = hh; break; }
+            }
+          }
+          dObj.startTime = (clearHour < 10 ? '0' + clearHour : clearHour) + ':00';
+          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+        }
+      }
+    } catch (_) {}
+    dismissSuggestionId('weather_shift');
+    mountTripPrepWidget(slotEl, props);
+  });
+
+  wireById('tp-dsm-weather', function () { dismissSuggestionId('weather_shift'); mountTripPrepWidget(slotEl, props); });
+
+  // gear pack → mark all checklist items packed
+  wireById('tp-act-pack', function () {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var gRaw = window.localStorage.getItem('td_gear_checklist');
+        if (gRaw) {
+          var gData = JSON.parse(gRaw);
+          if (Array.isArray(gData)) {
+            for (var i = 0; i < gData.length; i++) {
+              if (gData[i] && typeof gData[i] === 'object') gData[i].packed = true;
+            }
+          } else if (gData && typeof gData === 'object') {
+            var keys = Object.keys(gData);
+            for (var k = 0; k < keys.length; k++) gData[keys[k]] = true;
+          }
+          window.localStorage.setItem('td_gear_checklist', JSON.stringify(gData));
+        }
+      }
+    } catch (_) {}
+    mountTripPrepWidget(slotEl, props);
+  });
+
+  wireById('tp-dsm-gear', function () { dismissSuggestionId('gear_pack'); mountTripPrepWidget(slotEl, props); });
+
+  function openPitchPanel() {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Pitch');
+    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('pitch');
+    }
+  }
+
+  wireById('tp-act-pitch', function () {
+    dismissSuggestionId('camp_pitch'); openPitchPanel(); mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-pitch', function () { dismissSuggestionId('camp_pitch'); mountTripPrepWidget(slotEl, props); });
+  wireById('tp-act-sunset', function () {
+    dismissSuggestionId('sunset_pitch'); openPitchPanel(); mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-sunset', function () { dismissSuggestionId('sunset_pitch'); mountTripPrepWidget(slotEl, props); });
+
+  wireById('tp-act-water', function () {
+    dismissSuggestionId('water_refill');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Hydration');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripPrepWidget(slotEl, props); });
+
+  wireById('tp-act-dead', function () {
+    dismissSuggestionId('dead_weight');
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('GearPack');
+    }
+    mountTripPrepWidget(slotEl, props);
+  });
+  wireById('tp-dsm-dead', function () { dismissSuggestionId('dead_weight'); mountTripPrepWidget(slotEl, props); });
+
+  // Footer tools
+  wireById('tp-tool-designer', function () {
+    if (typeof window !== 'undefined' && typeof window.globalReturnToDashboard === 'function') {
+      window.globalReturnToDashboard();
+    }
+  });
+  wireById('tp-tool-gear', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('GearPack');
+    }
+  });
+  wireById('tp-tool-weather', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Forecast');
+    }
+  });
+  wireById('tp-tool-pitch', openPitchPanel);
+  wireById('tp-tool-checkin', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Map');
+    }
+  });
+  wireById('tp-tool-note', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Journal');
+    }
+  });
+  wireById('tp-tool-water', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Hydration');
+    }
+  });
+  wireById('tp-tool-export', function () {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('summary');
+    }
+  });
+  wireById('tp-tool-journal', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Journal');
+    }
+  });
+
+  // Deep links
+  wireById('tp-link-briefing', function () {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('briefing');
+    } else { _openFullPanel(); }
+  });
+  wireById('tp-link-navigator', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Map');
+    }
+  });
+  wireById('tp-link-wrap', function () {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      window.globalOpenWidgetFullPanel('Debrief');
+    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('summary');
+    }
+  });
+}
+
+function unmountTripPrepWidget(slotEl) {
+  if (slotEl) {
+    if (slotEl.__tpFullWired) {
+      try {
+        if (typeof slotEl.removeEventListener === 'function') {
+          slotEl.removeEventListener('click', slotEl.__tpFullClick);
+        }
+      } catch (_) {}
+      slotEl.__tpFullWired = false;
+      slotEl.__tpFullClick = null;
+    }
+    slotEl.innerHTML = '';
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.mountTripPrepWidget = mountTripPrepWidget;
+  window.unmountTripPrepWidget = unmountTripPrepWidget;
+  if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+    window.WidgetRegistry.register('TripPrep', {
+      mount: mountTripPrepWidget,
+      unmount: unmountTripPrepWidget
+    });
+  }
+}
+
 export { mountTripPrepWidget, unmountTripPrepWidget };

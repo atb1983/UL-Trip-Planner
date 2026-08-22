@@ -60,9 +60,9 @@
   });
 
   WR.registerMeta('TripPrep', {
-    label: 'Trip Prep', icon: '🌍', accent: '#6366f1',
+    label: 'Mission Guide & Prep', icon: '🚀', accent: '#6366f1',
     category: 'activity', type: 'grid',
-    desc: 'Pre-trip checklist, packing summary, and route overview.',
+    desc: 'Adaptive mission control, proactive trail suggestions, and readiness radar.',
     pluginId: 'system'
   });
 

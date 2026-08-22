@@ -27,6 +27,7 @@
  */
 import { getThresholds } from '../utils/config-accessor.mjs';
 import { MissionWindowService } from './MissionWindowService.mjs';
+import { runContextualAdvisories } from './ContextualAdvisories.mjs';
 
 export const WarningService = {
   SEVERITY: {
@@ -55,6 +56,12 @@ export const WarningService = {
     Object.values(AdviceModules).forEach(module => {
       try { module.check(ctx); } catch (e) { console.error(`Warning Module Error: ${e.message}`); }
     });
+
+    // Contextual advisories (owned by the insights plugin, capped at 4 total).
+    try {
+      const contextual = runContextualAdvisories(ctx);
+      alerts.push(...contextual);
+    } catch (_) {}
 
     // Filter duplicates
     alerts = alerts.filter((v, i, a) => a.findIndex(t => (t.text === v.text && t.title === v.title)) === i);
@@ -462,173 +469,7 @@ export const AdviceModules = {
       }
     }
   },
-  TickAdvice: {
-    check(ctx) {
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
-      const month = date.getMonth();
-      // Ticks are active March (2) to October (9) when temps are above 4°C
-      if (month >= 2 && month <= 9 && (ctx.temp || 0) > 4) {
-        ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT", THEME.SEMANTIC.WARNING, 1, false);
-      }
-    }
-  },
-  AgricultureAdvice: {
-    check(ctx) {
-      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
-      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
-      if (!isSpain) return;
 
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
-      const month = date.getMonth(); // 0-11
-      // Summer Harvest: June (5), July (6), August (7)
-      if (month >= 5 && month <= 7) {
-        ctx.add("Peak harvest season in rural Spain. Expect machinery on tracks and increased field activity during cooler mornings and evenings.", "rural", "🚜 HARVEST SEASON", THEME.PALETTE.TEAL);
-      }
-      // Autumn sowing
-      if (month >= 8 && month <= 10) {
-        ctx.add("Autumn sowing season: Expect intermittent tractor movement and soil preparation on rural tracks.", "rural", "🚜 AGRO ACTIVITY", THEME.PALETTE.TEAL);
-      }
-
-      ctx.add("Respect private property: Always close gates behind you to prevent livestock from escaping. Do not disturb farm animals.", "rural", "🐄 FARM ETIQUETTE", THEME.PALETTE.TEAL);
-      if (month >= 3 && month <= 10) { // Broader season for farm dog activity
-        ctx.add("Be aware of guardian animals, especially near isolated cortijos or livestock. Approach cautiously and avoid sudden movements.", "rural", "🐾 RURAL ANIMALS", THEME.PALETTE.TEAL);
-      }
-
-      // Chemical/Irrigation alerts
-      if (month >= 2 && month <= 8) {
-        ctx.add("Field treatment window (March-August): If you see tractor lights in fields at night, move upwind. Avoid drinking from 'Acequias' (irrigation channels) due to potential runoff.", "rural", "🧪 AGRO-ADVISORY", THEME.SEMANTIC.WARNING);
-      }
-      if (month >= 3 && month <= 9) {
-        ctx.add("Irrigation hazard: Tracks near channels can be extremely slippery. Avoid walking on concrete edges of water channels.", "rural", "💧 SLIPPERY TRACKS", THEME.SEMANTIC.WARNING);
-      }
-    }
-  },
-  HuntingAdvice: {
-    check(ctx) {
-      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
-      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
-      if (!isSpain) return;
-
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
-      const month = date.getMonth(); // 0-11
-      const day = date.getDay(); // 0-6 (0 is Sunday)
-      const pool = [];
-
-      // General Season: October (9) to February (1)
-      const isSeason = (month >= 9 || month <= 1);
-      if (!isSeason) return;
-
-      // High activity on weekends per Spanish data: Sat(6), Sun(0)
-      const isWeekend = [6, 0].includes(day);
-
-      if (isSeason && isWeekend) {
-        ctx.add("Hunting season is active this weekend. Stay on established paths and respect 'Coto Privado de Caza' signs. Activity is highest at sunrise and sunset. Wear bright colors.", "rural", "🏹 HUNTING SEASON", THEME.SEMANTIC.WARNING);
-      }
-
-      if (isSeason && ctx.isNight) {
-        pool.push({ text: "Wild boar control measures may be active. If moving after dark, use a headlamp to ensure you are easily identified.", type: "rural", title: "🐗 OUTDOOR SAFETY", color: THEME.SEMANTIC.WARNING });
-      }
-
-      pool.push({ text: "If you hear activity or see groups with dogs, stay on main paths. If you must cross a valley, make noise or wear bright colors to be seen.", type: "rural", title: "🏹 ADVENTURE SAFETY", color: THEME.SEMANTIC.WARNING });
-      pool.push({ text: "Avoid hunting blinds and high seats. They are often camouflaged and can be dangerous if you are not seen.", type: "rural", title: "⚠️ HUNTING BLINDS", color: THEME.SEMANTIC.CRITICAL });
-      pool.push({ text: "Check local hunting calendars ('calendario de caza') for specific dates and zones, especially if planning off-trail routes.", type: "rural", title: "🗓️ HUNTING CALENDAR", color: THEME.SEMANTIC.INFO });
-      pool.push({ text: "Always wear bright, visible clothing (e.g., blaze orange or bright yellow) when in rural areas during hunting season, even if not on a weekend.", type: "rural", title: "🟠 VISIBLE CLOTHING", color: THEME.SEMANTIC.WARNING });
-
-      // Pick 2 random safety tips from the pool
-      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
-    }
-  },
-  StealthCampingAdvice: {
-    check(ctx) {
-      if (ctx.durationHours < 18) return;
-
-      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
-      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
-
-      if (isSpain) {
-        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA", THEME.SEMANTIC.WARNING, 1, false);
-      }
-      ctx.add("Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", "tip", "🥷 DISCREET CAMPING", THEME.SEMANTIC.INFO);
-      ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE", THEME.SEMANTIC.INFO);
-      ctx.add("Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", "tip", "💧 WATER SOURCE ETIQUETTE", THEME.SEMANTIC.INFO);
-
-      const pool = [
-        { text: "Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", type: "tip", title: "🥷 DISCREET CAMPING", color: THEME.SEMANTIC.INFO },
-        { text: "Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", type: "tip", title: "♻️ LEAVE NO TRACE", color: THEME.SEMANTIC.INFO },
-        { text: "Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", type: "tip", title: "💧 WATER SOURCE ETIQUETTE", color: THEME.SEMANTIC.INFO }
-      ];
-
-      if (ctx.isNight) {
-        ctx.add("Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", "tip", "🔦 LIGHT AWARENESS", THEME.SEMANTIC.INFO);
-        ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION", THEME.SEMANTIC.INFO);
-        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES", THEME.SEMANTIC.WARNING, 1, false);
-        pool.push({ text: "Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", type: "tip", title: "🔦 LIGHT AWARENESS", color: THEME.SEMANTIC.INFO });
-        pool.push({ text: "Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", type: "tip", title: "⛺ SITE DISCRETION", color: THEME.SEMANTIC.INFO });
-      }
-
-      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
-    }
-  },
-  WildlifeAdvice: {
-    check(ctx) {
-      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
-      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
-      if (!isSpain) return;
-
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
-      const month = date.getMonth();
-
-      // Mosquitoes: April (3) to October (9)
-      if (month >= 3 && month <= 9) {
-        ctx.add("Mosquito activity is high, especially near irrigation channels and wetlands. Use mesh and repellent at dusk/dawn.", "rural", "🦟 MOSQUITO ALERT", THEME.SEMANTIC.WARNING);
-      }
-
-      // Wild Boar
-      if (month >= 8 || month <= 2) { // Peak activity late summer to winter
-        ctx.add("Wild boar are active, especially at night. Avoid disturbing them and secure food properly. If encountered, make noise and slowly back away.", "rural", "🐗 WILD BOAR ALERT", THEME.SEMANTIC.WARNING);
-      }
-
-      // Snakes: Spring to Autumn
-      if (month >= 2 && month <= 9) {
-        ctx.add("Snakes are active. Be cautious around stone walls, rock piles, and sunny scrubland. Watch your step and avoid putting hands where you can't see.", "rural", "🐍 REPTILE ALERT", THEME.SEMANTIC.WARNING);
-      }
-
-      // General wildlife
-      if (month >= 3 && month <= 6) { // Nesting/breeding season
-        ctx.add("Wildlife breeding season: Be extra cautious not to disturb nesting birds or young animals. Keep a respectful distance.", "rural", "🐣 WILDLIFE BREEDING", THEME.SEMANTIC.INFO);
-      }
-
-      // Guard Dogs
-      ctx.add("Livestock areas: If you encounter Mastins (guard dogs), stay calm, do not run, and slowly create distance. They are protecting their flock.", "rural", "🐕 GUARD DOGS");
-      ctx.add("Do not feed wild animals. It habituates them to humans and can lead to aggressive behavior and dependency.", "rural", "🚫 DO NOT FEED");
-    }
-  },
-  FloodAdvice: {
-    check(ctx) {
-      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
-      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
-      if (!isSpain) return;
-
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000); // No change here
-      const month = date.getMonth();
-
-      // Flash flood risk (Autumn/Spring storms)
-      const isFloodMonth = [2, 3, 4, 8, 9, 10].includes(month);
-      const hasRain = (ctx.maxRain || 0) >= 40 || (ctx.weatherObj && ctx.weatherObj.recentRain); // Changed threshold to 40% for flood risk
-
-      if (isFloodMonth && hasRain) {
-        ctx.add("Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", "warning", "🌊 FLASH FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
-        ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
-      }
-      if (!isFloodMonth || !hasRain) return;
-
-      const pool = [
-        { text: "Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", type: "warning", title: "🌊 WATER LEVEL ALERT", color: THEME.SEMANTIC.CRITICAL },
-        { text: "Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an an escape route planned if camping near water.", type: "warning", title: "🚨 FLOOD ALERT", color: THEME.SEMANTIC.CRITICAL }
-      ];
-      pool.sort(() => 0.5 - Math.random()).forEach(p => ctx.add(p.text, p.type, p.title));
-    }
-  },
   NavigationAdvice: {
     check(ctx) {
       const pool = [];

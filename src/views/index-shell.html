@@ -1019,9 +1019,8 @@
 
   <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
        Re-binds window.X IF the canonical script failed to load (mid-script syntax
-       error, hot-reload race, network blip), so the remaining 6 unguarded callers
-       (src/controllers/DashboardController.html:469, src/views/SituationReportView.mjs:102,
-       src/presenters/SituationReportPresenter.mjs:327/616/839) don't throw
+       error, hot-reload race, network blip), so unguarded callers (e.g.
+       src/controllers/DashboardController.html:469) don't throw
        "globalGetWeatherEmoji is not defined". One polyfill-point covers all
        call sites without per-callsite typeof bloat. Mirrors the canonical
        behavior 1:1 so the fallback is invisible in normal operation. The

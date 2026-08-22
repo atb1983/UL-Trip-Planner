@@ -226,6 +226,35 @@ async function runTests() {
       'calm live conditions render the Excellent grade');
   });
 
+  await tester.group('celestial plugin OFF: moon data not fetched for the pitch card', (t) => {
+    // User request (extended gate): moon illumination is celestial-owned —
+    // with the celestial plugin disabled the pitch card must not call
+    // atComputeLunarPhase, even though the computation is on window.
+    const calls = [];
+    const sb = buildSandbox({
+      storage: { 'plugin_celestial': 'false' },
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 18, rain: 5 } }; } }
+    });
+    sb.sandbox.window.atComputeLunarPhase = function () { calls.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(calls.length === 0, 'atComputeLunarPhase NOT called when the celestial plugin is off');
+
+    // Plugin on → the moon factor is fetched for the sleep-quality score.
+    const calls2 = [];
+    const sb2 = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 18, rain: 5 } }; } }
+    });
+    sb2.sandbox.window.atComputeLunarPhase = function () { calls2.push('moon'); return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb2.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountPitchWidget(slot2);
+    t.assert(calls2.length > 0, 'atComputeLunarPhase called when the celestial plugin is on');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);

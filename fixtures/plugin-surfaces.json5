@@ -638,7 +638,13 @@
       inspector: [],
       badge: [],
     },
-    notifications: [],
+    notifications: [
+      { type: 'tickSeason',     label: 'Tick season',           icon: '🕷️', desc: 'Tick activity detected. Perform regular body checks and treat clothing with Permethrin.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'huntingSeason',  label: 'Hunting season',        icon: '🏹', desc: 'Hunting activity in your area. Stay on paths, wear bright colors.',                              tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'harvestSeason',  label: 'Harvest season',        icon: '🚜', desc: 'Agricultural activity in rural areas. Expect machinery on tracks.',                              tier: 'basic', defaultOn: false, dedupMs: 86400000 },
+      { type: 'flashFloodRisk', label: 'Flash flood risk',      icon: '🌊', desc: 'Flash flood risk in dry riverbeds or ravines during autumn/spring storms.',                    tier: 'basic', defaultOn: true, dedupMs: 21600000 },
+      { type: 'wildlifeAlert',  label: 'Wildlife alerts',       icon: '🦟', desc: 'Mosquitoes, wild boar, snakes, or other wildlife activity in your trip area.',                  tier: 'basic', defaultOn: false, dedupMs: 43200000 },
+    ],
   },
 
 

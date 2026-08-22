@@ -1110,6 +1110,14 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   var weatherOn = tdIsPluginEnabled('weather');
   var canvasEnvCard = canvasEl.querySelector('#td-canvas-env');
   if (canvasEnvCard) canvasEnvCard.style.display = weatherOn ? '' : 'none';
+  // The 🪄 Recommended start/duration WHEN chips derive their "safest
+  // departure" from the weather forecast — weather-owned. With the weather
+  // plugin off there is no forecast to recommend from, so hide both chips
+  // (user request); the NOW/TODAY/TOMORROW + duration presets remain.
+  var recStartChip = canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]');
+  if (recStartChip) recStartChip.style.display = weatherOn ? '' : 'none';
+  var recDurationChip = canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]');
+  if (recDurationChip) recDurationChip.style.display = weatherOn ? '' : 'none';
   // Hidden Who section keeps the canonical 'solo' default only when no
   // crew is selected yet; a live toggle-off preserves the user's crew so
   // re-enabling restores it (crew simply isn't counted while off).

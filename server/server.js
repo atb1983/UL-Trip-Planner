@@ -653,8 +653,7 @@ async function startServer() {
     // Phase 18.2: bridge the bare-identifier helpers AppGlobals.js used to
     // expose at module-load time. Two helpers, both deleted with AppGlobals.
     //   - `CommonUtils.normalizeGearName` — consumed by
-    //     MissionPlanner.js's `_compileFinalGearList` lines 96/307/309 and
-    //     by SituationReportPresenter.js's rendering paths. Without it,
+    //     MissionPlanner.js's `_compileFinalGearList` lines 96/307/309. Without it,
     //     plan() throws on its FIRST gear-list compile and getGearData's
     //     wrapper can't recover.
     //   - `ErrorHandler.format(e)` — referenced by WeatherCoordinator.js
@@ -769,7 +768,6 @@ async function startServer() {
       'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
       'AstroEventsPresenter':      'src/presenters/AstroEventsPresenter.mjs',
       'LunarPhasePresenter':       'src/presenters/LunarPhasePresenter.mjs',
-      'SituationReportPresenter':  'src/presenters/SituationReportPresenter.mjs',
       // src/services/
       'LogisticsEvaluator':        'src/services/LogisticsEvaluator.mjs',
       'PayloadOptimizationService':'src/services/PayloadOptimizationService.mjs',
@@ -782,7 +780,6 @@ async function startServer() {
       'Global_PDF_Service':        'src/services/PdfService.mjs',
       'WarningService':            'src/services/WarningService.mjs',
       'JournalService':            'src/services/JournalService.mjs',
-      'AstroEvaluator':            'src/services/AstroEvaluator.mjs',
       'MissionPlanner':            'src/services/MissionPlanner.mjs',
       'WeatherCoordinator':        'src/services/WeatherCoordinator.mjs',
       'WeatherProcessingService':  'src/services/WeatherProcessingService.mjs',
@@ -792,8 +789,6 @@ async function startServer() {
       'TripLogsRepository':        'src/repositories/TripLogsRepository.mjs',
       // src/components/
       // src/views/
-      'SituationReportView':       'src/views/SituationReportView.mjs',
-      'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
     };
     for (const [, relPath] of Object.entries(MIGRATED_FILES_MAP)) {
       const mod = await import(`../${relPath}`);
@@ -863,11 +858,10 @@ try {
     //  so the same property assignment lands on both surfaces.
 
     // Phase 26 PR-N: bridge the GLOBAL_<X> client-side helpers that bare server-side
-    // .mjs identifiers reference. Three .mjs files (src/services/AstroEvaluator.mjs,
-    // src/presenters/SituationReportPresenter.mjs, src/views/SituationReportView.mjs) call
-    // `globalGetWeatherEmoji(...)` as a bare identifier — they resolve through Node's
-    // ESM globalThis at call time, and on the server no canonical AppGlobals.js
-    // populates that global. Without a stub the call surfaces as
+    // .mjs identifiers reference. Client-side consumers (e.g. DashboardView.mjs)
+    // call `globalGetWeatherEmoji(...)` as a bare identifier — they resolve through
+    // Node's ESM globalThis at call time, and on the server no canonical
+    // AppGlobals.js populates that global. Without a stub the call surfaces as
     //   { error: "globalGetWeatherEmoji is not defined",
     //     message: "globalGetWeatherEmoji is not defined" }
     // from the Phase 18.2 ErrorHandler bridge. We mirror the body of the
@@ -894,9 +888,8 @@ try {
     }
 
     // Phase 26 PR-N: companion stub for globalEnrichLocationMetadata. Same
-    // .mjs-bare-identifier pattern — src/presenters/SituationReportPresenter.mjs:619 calls
-    // `Object.assign(locationDetails, globalEnrichLocationMetadata(name))`
-    // and would crash identically the moment the emoji stub fix lands.
+    // .mjs-bare-identifier pattern — src/legacy/Component_Inspiration.mjs calls
+    // `Object.assign(pick, globalEnrichLocationMetadata(name))`.
     // Identity stub is sufficient: only `name` is consumed downstream in
     // the current RPC paths (region/countryCode are not yet threaded to
     // caller-visible surfaces).
@@ -907,12 +900,11 @@ try {
     }
 
     // Phase 27 PR-N: bridge the additional GLOBAL_<X> client-side render
-    // helpers that bare server-side .mjs identifiers reference. Three .mjs
-    // files (src/services/AstroEvaluator.mjs, src/presenters/SituationReportPresenter.mjs,
-    // src/views/SituationReportView.mjs) call these as bare identifiers — they resolve
-    // through Node's ESM globalThis at call time, and on the server no
-    // canonical AppGlobals.js populates those globals. Without stubs the
-    // calls surface as
+    // helpers that bare server-side .mjs identifiers reference. The canonical
+    // browser impls (src/utils/UiRenderers.html, src/components/TripCommonCard.html)
+    // expose these on window; server-side VM-context template renders can still
+    // hit them as bare identifiers, so keep the stubs available on context/globalThis.
+    // Without stubs the calls surface as
     //   { error: "globalRenderWeatherIconForPlan is not defined",
     //     message: "globalRenderWeatherIconForPlan is not defined" }
     // (and a follow-up `globalWeatherTooltip is not defined` immediately
@@ -931,8 +923,8 @@ try {
       const globalRenderWeatherIconForPlan = (weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") => {
         // Server-side safe degradation: derive a condition + isNight from
         // the caller-supplied weatherData (which is sometimes a STRING from
-        // SituationReportView's bare-identifier calls with a wrong-but-stable
-        // signature). Falls back to "☀️ Clear" if anything is missing.
+        // VM-context bare-identifier calls with a wrong-but-stable signature).
+        // Falls back to "☀️ Clear" if anything is missing.
         const condition = (typeof weatherData === 'string')
           ? weatherData
           : (weatherData?.weather?.current?.condition || weatherData?.current?.condition || 'Clear');
@@ -951,10 +943,10 @@ try {
       globalThis.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
     }
 
-    // Phase 27 PR-N: companion stub for globalWeatherTooltip, also called
-    // bare from src/views/SituationReportView.mjs:1390. Returns a minimal HTML
-    // fragment so downstream template renderers (the tooltip embeds it
-    // inside an outer-tooltip container) don't crash on undefined input.
+    // Phase 27 PR-N: companion stub for globalWeatherTooltip, called bare
+    // from VM-context template renders. Returns a minimal HTML fragment so
+    // downstream template renderers (the tooltip embeds it inside an
+    // outer-tooltip container) don't crash on undefined input.
     if (typeof context.globalWeatherTooltip !== 'function') {
       const globalWeatherTooltip = (day, forecastSummary) => {
         const tail = (forecastSummary?.tooltipSection || '');
@@ -968,17 +960,12 @@ try {
     }
 
     // Phase 28 PR-N: bridge the GAS-template `include(...)` helper when
-    // called as a bare function from server-loaded .mjs files.
-    // src/views/SituationReportView.mjs:1113 reads `const stormStyles =
-    // include('src/styles/StylesEnvTactics');` synchronously at module-init time,
-    // expecting an HTML fragment with embedded <style> tags. The canonical
-    // GAS-template renderer handles `<?!= include('X') ?>` via a regex
-    // replace on the template string BEFORE it ever reaches the JS engine
-    // — but a .mjs file is pure ESM, no template pre-processor applies. So
-    // `include('src/styles/StylesEnvTactics')` reaches Node as a real ReferenceError,
-    // MissionPlanner.plan() catches it via `ErrorHandler.format(e)` and
-    // re-throws out of getGearData, surfacing as
-    //   [Phase 21] getGearData failed: include is not defined.
+    // called as a bare function from server-loaded .mjs files. The original
+    // consumer (the retired SituationReportView.mjs, which read
+    // `include('src/styles/StylesEnvTactics')` at module-init time) is gone,
+    // but the stub is retained defensively: any future .mjs that reaches for
+    // the GAS-template include() would otherwise surface as a real
+    // ReferenceError instead of an HTML fragment with embedded <style> tags.
     //
     // Phase 28 stub reads the requested file from disk and returns its
     // contents, mirroring the canonical renderTemplate behavior. Four
@@ -1112,14 +1099,11 @@ try {
     }
 
     // Phase 30 PR-N: bridge PackingService — a GAS-time helper that
-    // survived the Phase 21a (src/services/PdfService.mjs) and Phase 22
-    // (src/presenters/SituationReportPresenter.mjs) ESM migrations as a bare-identifier
-    // call. Audit-sweep counter had missed this one because the .mjs
-    // per-file grep filtered it out: every mention of PackingService
+    // survived the Phase 21a (src/services/PdfService.mjs) ESM migration as
+    // a bare-identifier call. Audit-sweep counter had missed this one because
+    // the .mjs per-file grep filtered it out: every mention of PackingService
     // was inside a docblock comment header (src/services/PdfService.mjs:6)
-    // BUT two real call sites remained:
-    //   - src/presenters/SituationReportPresenter.mjs:291
-    //       const packedMap = PackingService.getPackedMap();
+    // BUT one real call site remained:
     //   - src/services/PdfService.mjs:49
     //       const packedMap = PackingService.getPackedMap();
     // Both consume the result as `packedMap[item.name]` bracket access.
@@ -2667,12 +2651,11 @@ try {
     //          mutable state outside `plan()`.
     //       5) `await planner.plan(safeParams, !!safeParams.forceRefresh)`.
     //          MissionPlanner.plan returns `finalResult` (weather,
-    //          clothing, sleep, dog, totalList, weight, briefing from
-    //          SituationReportPresenter.prepare, nutritionMeta,
-    //          gearCategories, theme, thresholds, ...) — exactly the
-    //          shape `globalDraw(r, targetTab)` walks. The Phase 18.2
-    //          ErrorHandler + CommonUtils bridges ensure inner dialog-
-    //          catch paths (WeatherCoordinator, dialog presenters) and
+    //          clothing, sleep, dog, totalList, weight, briefing,
+    //          nutritionMeta, gearCategories, theme, thresholds, ...) —
+    //          exactly the shape `globalDraw(r, targetTab)` walks. The
+    //          Phase 18.2 ErrorHandler + CommonUtils bridges ensure inner
+    //          dialog-catch paths (WeatherCoordinator, dialog presenters) and
     //          the gear-list normaliser don't surface as TypeErrors.
     //          The Phase 18.1 ServiceRegistry bridge keeps
     //          `getAstroEventsService()` resolvable so MissionPlanner's

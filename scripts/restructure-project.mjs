@@ -31,8 +31,6 @@ const FILE_MAP = {
   'src/views/EnvironmentView.html': 'src/views/EnvironmentView.html',
   'src/views/JournalView.html': 'src/views/JournalView.html',
   'src/views/PackingView.html': 'src/views/PackingView.html',
-  'src/views/SituationReportView.mjs': 'src/views/SituationReportView.mjs',
-  'src/views/SkyTimelineUI.mjs': 'src/views/SkyTimelineUI.mjs',
 
   // Controllers
   'src/controllers/ModalsController.html': 'src/controllers/ModalsController.html',
@@ -68,7 +66,6 @@ const FILE_MAP = {
   'src/utils/UiRenderers.html': 'src/utils/UiRenderers.html',
 
   // Services
-  'src/services/AstroEvaluator.mjs': 'src/services/AstroEvaluator.mjs',
   'src/services/AstroEventsService.mjs': 'src/services/AstroEventsService.mjs',
   'src/services/GearLogicService.mjs': 'src/services/GearLogicService.mjs',
   'src/services/PdfService.mjs': 'src/services/PdfService.mjs',
@@ -94,7 +91,6 @@ const FILE_MAP = {
   'src/presenters/LunarPhasePresenter.mjs': 'src/presenters/LunarPhasePresenter.mjs',
   'src/presenters/PluginsPresenter.js': 'src/presenters/PluginsPresenter.js',
   'src/presenters/SavedLocationsPresenter.mjs': 'src/presenters/SavedLocationsPresenter.mjs',
-  'src/presenters/SituationReportPresenter.mjs': 'src/presenters/SituationReportPresenter.mjs',
   'src/presenters/SponsorPresenter.mjs': 'src/presenters/SponsorPresenter.mjs',
   'src/presenters/SponsorPresenter.tests.js': 'src/presenters/SponsorPresenter.tests.js',
 

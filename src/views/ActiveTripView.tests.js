@@ -2297,6 +2297,41 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
     '← Trip Designer sets __tdEditActivePending before flipping (edit flow)');
 });
 
+// ─── Group 14-B2: ⚙️ Customize on the Active Trip retitles the shared
+// popover (user request: it must not say "Customize dashboard" in the trip
+// canvas). The click passes activeTrip.customize.title to
+// globalOpenDashboardCustomize.
+tester.group('Group 14-B2 — Customize button opens the popover with the trip title', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const doc = makeDefaultDocumentStub();
+  const custState = { handlers: [], calls: [] };
+  const btnCust = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') custState.handlers.push(fn); },
+  };
+  const origQs = doc.querySelector;
+  doc.querySelector = function (sel) {
+    if (sel === '#at-btn-customize') return btnCust;
+    return origQs.call(doc, sel);
+  };
+  sandboxWindow.globalOpenDashboardCustomize = function (anchor, opts) {
+    custState.calls.push({ anchor: anchor, opts: opts });
+    return true;
+  };
+  sandboxWindow.__document__ = doc;
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atWireCanvasHead({ querySelector: doc.querySelector });
+  tester.assert(custState.handlers.length >= 1, 'Customize click handler attached');
+  custState.handlers[0]();
+  tester.assert(custState.calls.length === 1, 'click opens the shared customize popover');
+  tester.assert(custState.calls[0].anchor === btnCust, 'anchor is the Customize pill itself');
+  tester.assert(custState.calls[0].opts && custState.calls[0].opts.titleKey === 'activeTrip.customize.title' &&
+    custState.calls[0].opts.titleFallback === "Customize Trip's Widgets",
+    'popover is retitled for the trip context (activeTrip.customize.title)');
+});
+
 // ─── Group 14-C: started trip locks the ← Trip Designer badge ────────────
 // User request: once the trip has STARTED (tripState 'active') the designer
 // is locked — clicking the canvas-head badge must NOT flip to 'designing'
@@ -2998,6 +3033,103 @@ tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into Log
   tester.assert(captured2.weather && captured2.weather.check.temp === 12,
     'no weather data → intensity fallback keeps mod temp 12');
   tester.assert(adv2 && adv2.length === 3, 'fallback still yields 3 advisories');
+
+  // Weather plugin OFF (user request): the weather-derived advisories must
+  // never surface — the fetch is gated on atIsPluginEnabled('weather'), so
+  // with plugin_weather=false the seam behaves exactly like "no weather
+  // data" (intensity constants), even though the demo service is present
+  // and would otherwise return the cold scenario.
+  const winOff = makeDefaultSandboxWindow();
+  winOff.__lsStore['plugin_weather'] = 'false';
+  const sandbox3 = runOrchestratorInSandbox(winOff);
+  const captured3 = {};
+  sandbox3.window.__tdWeatherService = {
+    getWeatherData: function () { return coldWx; }
+  };
+  sandbox3.window.LogisticsEvaluator = {
+    prepare: function (weather, ctx) {
+      captured3.weather = weather;
+      captured3.ctx = ctx;
+      return { weatherIcon: '👕', weatherTooltip: 'Standard Clothing Conditions', advice: '', clothing: 'Standard layers', clothingReason: 'standard conditions', minTemp: weather.check.temp, sleepTxt: '' };
+    }
+  };
+  const adv3 = sandbox3.window.atDeriveAdvisories({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2 });
+  tester.assert(captured3.weather && captured3.weather.check.temp === 12,
+    'weather plugin OFF → intensity fallback (mod temp 12), not the scenario -3°C');
+  tester.assert(captured3.ctx && captured3.ctx.weatherObj === null,
+    'weather plugin OFF → no weather object reaches the evaluator');
+  tester.assert(!adv3.some(function (a) { return /Freezing/.test(a.title || ''); }),
+    'weather plugin OFF → no weather-derived Freezing advisory');
+  tester.assert(!adv3.some(function (a) { return /Temperature: -3°C/.test(a.title || ''); }),
+    'weather plugin OFF → no scenario Temperature advisory');
+});
+
+// ─── Group 24-X: the trip score gates plugin-owned inputs ───────────────
+// User request (extended gate fix): like the advisory seam, the canonical
+// trip score must never consume data owned by a disabled plugin — weather
+// (weather), pitch blend (pitch), moon (celestial), packed gear list
+// (gearManager). The trip-designer packWeight goal is designer-owned and
+// still applies with gearManager off.
+tester.group('Group 24-X — atComputeTripScore gates plugin-owned inputs', function () {
+  function makeScoreSandbox(lsStore) {
+    const win = makeDefaultSandboxWindow();
+    if (lsStore) { for (const k in lsStore) win.__lsStore[k] = lsStore[k]; }
+    const sb = runOrchestratorInSandbox(win);
+    const seen = {};
+    sb.window.__tdWeatherService = {
+      getWeatherData: function () { seen.weatherFetched = true; return { current: { wind: 45, temp: -3, rain: 80, feel: -8, uvi: 8 } }; }
+    };
+    sb.window._computePitchScore = function (input) { seen.pitchInput = input; return 60; };
+    sb.window.atComputeLunarPhase = function () { seen.moonFetched = true; return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 }; };
+    sb.window.appDataStore = {
+      getGearList: function () { seen.gearFetched = true; return [{ weight: 12000 }, { weight: 3000 }]; }
+    };
+    return { sb: sb, seen: seen };
+  }
+  const hasDeduction = function (deds, label) {
+    for (var i = 0; i < deds.length; i++) { if (deds[i].label === label) return true; }
+    return false;
+  };
+
+  // All plugins on → every input flows.
+  let sc = makeScoreSandbox({});
+  let r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(sc.seen.weatherFetched === true, 'weather fetched when the weather plugin is on');
+  tester.assert(sc.seen.pitchInput && typeof sc.seen.pitchInput === 'object', 'pitch blend runs when the pitch plugin is on');
+  tester.assert(sc.seen.moonFetched === true, 'moon fetched when the celestial plugin is on');
+  tester.assert(sc.seen.gearFetched === true, 'packed gear list read when gearManager is on');
+  tester.assert(hasDeduction(r.deductions, 'Pack weight'), 'gear penalty applied when gearManager is on');
+
+  // Weather plugin OFF → no weather fetch, no weather deductions, no pitch blend.
+  sc = makeScoreSandbox({ plugin_weather: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(sc.seen.weatherFetched === undefined, 'weather plugin OFF → getWeatherData never called');
+  tester.assert(r.hasLiveWeather === false, 'weather plugin OFF → score reports no live weather');
+  tester.assert(sc.seen.pitchInput === undefined, 'weather plugin OFF → pitch blend skipped (no weather inputs)');
+  tester.assert(!hasDeduction(r.deductions, 'Wind impact') && !hasDeduction(r.deductions, 'Rain impact'),
+    'weather plugin OFF → no weather-derived deductions');
+
+  // Celestial plugin OFF → pitch blend still runs, but with no moon input.
+  sc = makeScoreSandbox({ plugin_celestial: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(sc.seen.moonFetched === undefined, 'celestial plugin OFF → moon never fetched');
+  tester.assert(sc.seen.pitchInput && sc.seen.pitchInput.moonIllum === null,
+    'celestial plugin OFF → pitch blend runs with moonIllum null (no celestial data)');
+
+  // Pitch plugin OFF → no pitch blend at all.
+  sc = makeScoreSandbox({ plugin_pitch: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(sc.seen.pitchInput === undefined, 'pitch plugin OFF → pitch blend never runs');
+  tester.assert(sc.seen.weatherFetched === true, 'pitch plugin OFF → weather still flows (weather plugin on)');
+
+  // gearManager OFF → packed gear list ignored, designer packWeight goal kept.
+  sc = makeScoreSandbox({ plugin_gearManager: 'false' });
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1 });
+  tester.assert(sc.seen.gearFetched === undefined, 'gearManager OFF → packed gear list never read');
+  tester.assert(!hasDeduction(r.deductions, 'Pack weight'), 'gearManager OFF → no gear-list weight penalty');
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, packWeight: 12 });
+  tester.assert(hasDeduction(r.deductions, 'Pack weight'),
+    'gearManager OFF → designer packWeight goal still applies (designer-owned)');
 });
 
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────
@@ -4951,9 +5083,10 @@ tester.group('Group 24-D9 — plugin toggle re-applies AT canvas + rail (no remo
 
 // ─── Group 24-D6: footer Review Warnings button → Insights + flash ─────
 // User request: when warnings exist the footer shows a Review Warnings
-// button that opens the advisory briefing, scrolls to the Trip Insights &
-// Warnings widget and flashes it for a few seconds (globalScrollToInsights
-// owns the scroll + highlight).
+// button that opens the Trip Insights & Warnings full panel (WidgetRegistry
+// 'InsightsFull' via globalOpenWidgetFullPanel — 'advisory' was never a
+// registered panel id), scrolls to the Insights widget and flashes it for
+// a few seconds (globalScrollToInsights owns the scroll + highlight).
 tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes the widget', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
@@ -4961,7 +5094,7 @@ tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes th
   // Severity is captured: MED (orange) with no HIGH advisories, RED when
   // HIGH advisories exist (user request: severity-colored pulse).
   const scrollCalls = [];
-  sandbox.window.globalShowPanel = function (p) { panels.push(p); };
+  sandbox.window.globalOpenWidgetFullPanel = function (p) { panels.push(p); };
   sandbox.window.globalScrollToInsights = function (sev) { scrollCalls.push(sev); };
   const btn = {
     _attrs: {}, _handlers: {},
@@ -4975,10 +5108,10 @@ tester.group('Group 24-D6 — Review Warnings button opens Insights + flashes th
   sandbox.window.atWireFooterWarnBtn(canvas);
   tester.assert(btn._attrs['data-wired-footer-warn'] !== undefined,
     'Review Warnings button wired once');
-  // Click → opens the advisory briefing + scrolls/flashes the Insights widget.
+  // Click → opens the Insights full panel + scrolls/flashes the widget.
   btn._handlers.click();
-  tester.assert(panels.indexOf('advisory') !== -1,
-    'Review Warnings click opens the advisory panel (got ' + JSON.stringify(panels) + ')');
+  tester.assert(panels.indexOf('Insights') !== -1,
+    'Review Warnings click opens the Insights full panel (got ' + JSON.stringify(panels) + ')');
   tester.assert(scrollCalls.length === 1 && scrollCalls[0] === 'med',
     'click scrolls + flashes with MED/orange severity (no HIGH advisories)');
   // Keyboard: Enter triggers the same action.
@@ -6201,14 +6334,19 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
   }
   const focusSlots = [mkSlot('slot-insights-at', 'Insights'), mkSlot('slot-score-at', 'Score')];
   const secSlots = [mkSlot('slot-weather-at', 'Weather'), mkSlot('slot-lunar-at', 'Lunar')];
+  // My Notes lives in the briefing strip (#at-briefing-grid), outside the
+  // ov grids — the arrange must honor its persisted visibility too.
+  const briefSlots = [mkSlot('slot-briefing-notes-at', 'Notes')];
   const grids = {
     'ov-focus-grid': mkGrid('ov-focus-grid', focusSlots),
     'ov-secondary-grid': mkGrid('ov-secondary-grid', secSlots),
+    'at-briefing-grid': mkGrid('at-briefing-grid', briefSlots),
   };
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
     'slot-score-at': false,
     'slot-weather-at': true,
+    'slot-briefing-notes-at': false,
   }));
   // Shared order key — dashboard slot ids are seeded too: the AT arrange
   // must ignore ids that don't belong to its grids.
@@ -6230,6 +6368,17 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
     'focus order follows persisted order (insights before score)');
   tester.assert(secSlots[0].id === 'slot-lunar-at' && secSlots[1].id === 'slot-weather-at',
     'secondary grid reordered by persisted order (lunar first)');
+  tester.assert(briefSlots[0].style.display === 'none',
+    'briefing strip Notes slot hidden by explicit vis false (Customize toggle)');
+  // Briefing slot back on → display cleared.
+  sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
+    'slot-score-at': false,
+    'slot-weather-at': true,
+    'slot-briefing-notes-at': true,
+  }));
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assert(briefSlots[0].style.display === '',
+    'briefing strip Notes slot restored when vis true');
   sandbox.window.globalArrangeActiveTripWidgets();
   tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
 });
@@ -7265,6 +7414,68 @@ tester.group('Group 33-C4 — advisories surface on the weather step state line'
   sandbox.window.atHydrateStepper(canvas);
   tester.assert(wxState() === 'Reviewed ⚠️ ✓',
     'confirmed weather with advisories → state line reads Reviewed ⚠️ ✓ (got "' + wxState() + '")');
+});
+
+// ─── Group 33-B2: production 3-phase stepper — Brief state line names
+// caution (MED) advisories instead of "Ready to start" (user request).
+// The production renderer runs when the canvas carries #at-rm-stepper;
+// this pins the count label + the untouched red/confirmed branches.
+tester.group('Group 33-B2 — Brief step state line names caution advisories', function () {
+  function makeSandbox(warnCounts, cs) {
+    const win = makeDefaultSandboxWindow();
+    const sandbox = runOrchestratorInSandbox(win);
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify(cs || { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+    // atHydrateStepper calls the module-level functions (sandbox scope,
+    // not window) — stub them there like the other stepper groups.
+    sandbox.atWeatherWarningCounts = function () { return warnCounts; };
+    sandbox.atHazardsNeedAcknowledgement = function () { return warnCounts.high > 0; };
+    return sandbox;
+  }
+  function run(sandbox) {
+    const stateWrites = {};
+    function makeStep(key) {
+      return {
+        className: '', _attrs: {},
+        classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+        setAttribute: function (k, v) { this._attrs[k] = String(v); },
+        querySelector: function () { return null; },
+      };
+    }
+    const steps = { weather: makeStep('weather'), ontrail: makeStep('ontrail'), summary: makeStep('summary') };
+    const canvas = {
+      querySelector: function (sel) {
+        if (sel === '#at-rm-stepper') return { querySelector: function () { return null; } };
+        const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+        if (m && steps[m[1]]) return steps[m[1]];
+        if (sel.indexOf('[data-bind="rm-step-state-') === 0) {
+          return { set textContent(v) { stateWrites[sel] = v; } };
+        }
+        return null;
+      },
+      querySelectorAll: function () { return []; },
+    };
+    sandbox.window.atHydrateStepper(canvas);
+    return stateWrites['[data-bind="rm-step-state-weather"]'] || '';
+  }
+
+  // 3 caution advisories, forecast unconfirmed → the line names them.
+  let s = makeSandbox({ high: 0, med: 3 });
+  tester.assert(run(s) === '3 Advisories',
+    '3 caution advisories → state line reads 3 Advisories (got "' + run(s) + '")');
+  // Singular.
+  s = makeSandbox({ high: 0, med: 1 });
+  tester.assert(run(s) === '1 Advisory',
+    '1 caution advisory → state line reads 1 Advisory (got "' + run(s) + '")');
+  // Forecast CONFIRMED + advisories → ready to start (reviewed already).
+  s = makeSandbox({ high: 0, med: 3 }, { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+  tester.assert(run(s) === 'Ready to start',
+    'confirmed forecast + advisories → state line stays Ready to start (got "' + run(s) + '")');
+  // Red (serious) advisories keep the review call-to-action.
+  s = makeSandbox({ high: 1, med: 0 });
+  tester.assert(run(s) === 'Review hazards',
+    'serious advisory → state line stays Review hazards (got "' + run(s) + '")');
 });
 
 // ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
@@ -9965,6 +10176,7 @@ function makeEmptyStateCanvas() {
         if (sel === '#ov-focus-empty') return focusEmpty;
         if (sel === '#ov-secondary-grid') return secGrid;
         if (sel === '#ov-secondary-empty') return secEmpty;
+        if (sel === '#at-briefing-grid') return briefingGrid;
         if (sel.indexOf(':scope > .widget') === 0) {
           for (var i = 0; i < (this._children || []).length; i++) {
             var c = this._children[i];
@@ -10000,12 +10212,14 @@ function makeEmptyStateCanvas() {
   var focusEmpty = makeEl('ov-focus-empty', { attrs: { hidden: '' } });
   var secGrid = makeEl('ov-secondary-grid', { children: [] });
   var secEmpty = makeEl('ov-secondary-empty', { attrs: { hidden: '' } });
+  var briefingGrid = makeEl('at-briefing-grid', { children: [] });
   var canvas = makeEl('canvas');
   canvas._focusGrid = focusGrid;
   canvas._focusEmpty = focusEmpty;
   canvas._secGrid = secGrid;
   canvas._secEmpty = secEmpty;
-  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, makeSlot: makeSlot };
+  canvas._briefingGrid = briefingGrid;
+  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, briefingGrid: briefingGrid, makeSlot: makeSlot };
 }
 
 tester.group('Group 40-E — section empty states never sit alongside widgets', function () {
@@ -10049,6 +10263,25 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   dom.focusGrid._children = [hiddenSlot];
   sync(dom.canvas);
   tester.assert(dom.focusEmpty.getAttribute('hidden') === null, 'display:none slot does not mask the focus empty state');
+
+  // The briefing strip (My Notes) renders directly below the Everything
+  // Else section — a visible briefing card keeps the secondary empty state
+  // hidden even when the secondary grid itself has no visible widgets
+  // (user request: "showing the empty scenario but we got the My Notes
+  // widget there").
+  dom = makeEmptyStateCanvas();
+  dom.briefingGrid._children = [dom.makeSlot('slot-briefing-notes-at', true, false)];
+  sync(dom.canvas);
+  tester.assert(dom.secEmpty.getAttribute('hidden') === '', 'secondary empty state hidden when the briefing grid shows My Notes');
+
+  // A user-hidden briefing slot (display:none, via the Customize toggle)
+  // does not mask the empty state.
+  dom = makeEmptyStateCanvas();
+  const hiddenNotes = dom.makeSlot('slot-briefing-notes-at', true, false);
+  hiddenNotes.style.display = 'none';
+  dom.briefingGrid._children = [hiddenNotes];
+  sync(dom.canvas);
+  tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'display:none briefing slot does not mask the secondary empty state');
 
   // Re-sync wiring: the arrange pass and the filter-pill path must call it
   // so a visibility change can never leave a stale empty state.

@@ -4149,14 +4149,11 @@ async function runTests() {
     const tripCardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'TripCommonCard.html'), 'utf8');
     const environmentSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'EnvironmentView.html'), 'utf8');
     const journalSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'JournalView.html'), 'utf8');
-    const situationReportSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'SituationReportView.mjs'), 'utf8');
 
     t.assert(!shellSrc.includes("include('src/views/ResultDisplayView')"),
       'index shell no longer includes the retired ResultDisplayView renderer');
     t.assert(!journalSrc.includes('globalSwitchMainTab(') &&
-      !situationReportSrc.includes('globalSwitchMainTab(') &&
-      /globalEnterTripMode\('completed'\)/.test(journalSrc) &&
-      /globalEnterTripMode\('gear'\)/.test(situationReportSrc),
+      /globalEnterTripMode\('completed'\)/.test(journalSrc),
       'active-trip view callers use globalEnterTripMode instead of the retired tab adapter');
     t.assert(environmentSrc.includes('globalSwitchMainTab('),
       'environment view retains its mode-neutral compatibility navigation from dashboard contexts');

@@ -1,12 +1,18 @@
 /**
- * TripPrepWidget.tests.js — active-trip dashboard widget tests.
+ * TripPrepWidget.tests.js — Mission Guide & Trip Preparation widget tests.
  *
- * Coverage (5 groups):
+ * Coverage (9 groups):
  *   1. Source check — no ESM, window-attached.
- *   2. Mount with draft populates packing progress, countdown, trailhead.
- *   3. Mount without draft shows fallback values.
- *   4. Locale folding — en vs es.
- *   5. Unmount clears slot.
+ *   2. Card background rides the shared widget contract.
+ *   3. Mount with draft populates readiness %, countdown, trailhead, gear bind.
+ *   4. Canonical object-shaped checklist {name:true} drives packing progress.
+ *   5. Clicking the card opens the Trip Prep full panel.
+ *   6. Mount without draft shows the idle state (phase-specific binds).
+ *   7. Locale folding — en vs es.
+ *   8. Proactive suggestions are DATA-gated (weather service must provide
+ *      real rain > 40% at the start hour before the weather rule fires).
+ *   9. Dismissal + plugin gating.
+ *  10. Unmount clears slot.
  *
  * Run:    node src/views/widgets/TripPrepWidget.tests.js
  */
@@ -67,7 +73,7 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf(fp) === -1) return null;
         return this._mkNode(fp);
       }
-      const attrMatch = /^\[data-bind="([^\"]+)"\]$/i.exec(selector);
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
         const fp = 'data-bind="' + attrMatch[1] + '"';
         if (this._innerHTML.indexOf(fp) === -1) return null;
@@ -149,6 +155,11 @@ function buildSandbox(opts) {
     },
     console: console,
   };
+  // Optional data-gated weather seam: when overrides.weatherData is supplied,
+  // the widget's readWeatherData() resolves it (rain rule becomes testable).
+  if (opts.overrides && opts.overrides.weatherData) {
+    win.__tdWeatherService = { getWeatherData: function () { return opts.overrides.weatherData; } };
+  }
   const sb = {
     console: console,
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -160,17 +171,24 @@ function buildSandbox(opts) {
   return { sandbox: sb };
 }
 
-  function minimalI18nDict() {
-    return {
-      'dashboard.widget.tripPrep.title':     { en: 'Active Trip Prep',        es: 'Preparación del Viaje' },
-      'dashboard.widget.tripPrep.departs':   { en: 'Departs',                 es: 'Sale' },
-      'dashboard.widget.tripPrep.trailhead': { en: 'Trailhead',               es: 'Inicio del sendero' },
-      'dashboard.widget.tripPrep.milestone': { en: 'Milestone',               es: 'Hito' },
-      'dashboard.widget.tripPrep.gearCheck': { en: 'Gear Check',              es: 'Revisión de equipo' },
-      'dashboard.widget.tripPrep.idleTitle':     { en: 'Trip Preparation',       es: 'Preparación del Viaje' },
-      'dashboard.widget.tripPrep.idleSubtitle':  { en: 'No active trip — plan one to get started.', es: 'Sin viaje activo — planifica uno para empezar.' },
-    };
-  }
+function minimalI18nDict() {
+  return {
+    'dashboard.widget.tripPrep.title':        { en: 'Trip Preparation & Readiness', es: 'Preparación y Planificación del Viaje' },
+    'dashboard.widget.tripPrep.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
+    'dashboard.widget.tripPrep.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
+    'dashboard.widget.tripPrep.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
+    'dashboard.widget.tripPrep.gearPkd':      { en: '{packed}/{total} pkd', es: '{packed}/{total} empaq.' },
+  };
+}
+
+// Rain > 40% at 08:00 local (start-hour default) so the weather rule fires.
+function weatherDataWithRainAt8() {
+  const hour8 = Math.floor(new Date(new Date().setHours(8, 0, 0, 0)).getTime() / 1000);
+  return {
+    days: [{ wind: 12, hourly: [{ dt: hour8, rain: 60, wind: 12, temp: 18 }] }],
+    current: { wind: 8, rain: 60, temp: 18, condition: 'Partly cloudy' },
+  };
+}
 
 async function runTests() {
   const tester = new SimpleTester();
@@ -187,19 +205,14 @@ async function runTests() {
   });
 
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {
-    // User request: all widget cards must share the same bg color + opacity.
-    // The shared .widget / --widget-card-bg system (src/styles/styles/_widgets.css)
-    // is the single source; the old bespoke var(--glass) shell made TripPrep
-    // render a solid (opaque) card while every other card is translucent glass.
     t.assert(!/\.tp-widget-shell\{[^}]*background:/.test(mjsSrc),
       '.tp-widget-shell no longer sets its own card background (rides --widget-card-bg)');
     t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
       'the indigo border accent is preserved as TripPrep identity');
   });
 
-  await tester.group('mount with draft populates packing progress, countdown, trailhead', (t) => {
+  await tester.group('mount with draft populates readiness %, countdown, trailhead', (t) => {
     const i18n = minimalI18nDict();
-    // Provide a gear checklist with 3 packed out of 5 items
     const lsMock = {
       getItem: function (key) {
         if (key === 'td_gear_checklist') return JSON.stringify([
@@ -213,9 +226,6 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    // Future start date (keep full ISO with time so Date.parse in
-    // daysUntil() compares timestamps at the same UTC offset, avoiding
-    // timezone truncation from .slice(0,10) → midnight UTC).
     var futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
     sb.sandbox.window.mountTripPrepWidget(slot, {
       draft: {
@@ -228,10 +238,10 @@ async function runTests() {
     });
     t.assert(slot._innerHTML.includes('trip-prep-widget'),
       'populated template mounted');
-    // Packing progress: 3/5 → 60%
+    // Readiness: 2/5 applicable pillars done (route + crew) → 40%
     var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPct && progressPct.textContent === '3/5 packed (60%)',
-      'packing progress shows 3/5 packed (60%)');
+    t.assert(progressPct && progressPct.textContent === '40%',
+      'readiness radar shows 40% (route + crew done, weather/gear/pitch pending)');
     // Countdown: 5d in future shows "5d left"
     var departs = slot.querySelector('[data-bind="tp-departs"]');
     t.assert(departs && departs.textContent === '5d left',
@@ -240,17 +250,14 @@ async function runTests() {
     var trailhead = slot.querySelector('[data-bind="tp-trailhead"]');
     t.assert(trailhead && trailhead.textContent === 'Yosemite Valley → Half Dome',
       'trailhead shows origin → destination');
-    // Gear check: 2 items need attention
+    // Gear check: 3 of 5 packed
     var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
-    t.assert(gearcheck && gearcheck.textContent === '2 items need attention',
-      'gear check shows 2 items need attention');
+    t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
+      'gear check shows 3/5 pkd');
   });
 
   await tester.group('canonical object-shaped checklist {name:true} drives packing progress', (t) => {
     const i18n = minimalI18nDict();
-    // ActiveTripView / GearPackCore write the canonical OBJECT shape
-    // ({name: true/false}); the widget previously only read legacy arrays
-    // and silently showed "0 packed" / "All set".
     const lsMock = {
       getItem: function (key) {
         if (key === 'td_gear_checklist') return JSON.stringify({
@@ -269,11 +276,11 @@ async function runTests() {
       draft: { origin: 'Yosemite Valley', destination: 'Half Dome', activity: 'Hiking', startDate: futureDate, durationDays: 4 },
     });
     var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPct && progressPct.textContent === '3/5 packed (60%)',
-      'canonical object checklist: packing progress shows 3/5 packed (60%)');
+    t.assert(progressPct && progressPct.textContent === '40%',
+      'canonical object checklist: readiness radar shows 40%');
     var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
-    t.assert(gearcheck && gearcheck.textContent === '2 items need attention',
-      'canonical object checklist: gear check shows 2 items need attention');
+    t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
+      'canonical object checklist: gear check shows 3/5 pkd');
     var base = slot.querySelector('[data-bind="tp-base"]');
     t.assert(base && base.textContent === 'Base: Yosemite',
       'base row populated with home base name from user_location_name');
@@ -308,14 +315,17 @@ async function runTests() {
       'no gear-check button in idle state');
     t.assert(slot._innerHTML.indexOf('tp-discard-btn') === -1,
       'no discard button in idle state');
-    t.assert(slot.querySelector('[data-bind="tp-departs"]').textContent === '—',
-      'idle: departs shows —');
+    t.assert(slot._innerHTML.includes('tp-all-clear'),
+      'idle: all-clear prompt shown');
     t.assert(slot.querySelector('[data-bind="tp-trailhead"]').textContent === '—',
       'idle: trailhead shows —');
     t.assert(slot.querySelector('[data-bind="tp-milestone"]').textContent === '—',
       'idle: milestone shows —');
-    t.assert(slot.querySelector('[data-bind="tp-gearcheck"]').textContent === '—',
-      'idle: gear check shows —');
+    // Phase-specific metric binds: the prep-only binds must NOT render in idle.
+    t.assert(slot.querySelector('[data-bind="tp-departs"]') === null,
+      'idle: departs metric bind is prep-phase-specific (absent)');
+    t.assert(slot.querySelector('[data-bind="tp-gearcheck"]') === null,
+      'idle: gear metric bind is prep-phase-specific (absent)');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
@@ -324,11 +334,105 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripPrepWidget(slot, { locale: 'es', draft: null });
-    // Idle subtitle has data-i18n and should be translated.
     t.assert(slot._innerHTML.includes('Sin viaje activo'),
       'locale=es: idle subtitle renders Spanish');
-    t.assert(slot._innerHTML.indexOf('No active trip') === -1,
+    t.assert(slot._innerHTML.indexOf('No active trip draft') === -1,
       'locale=es does NOT leak English idle subtitle');
+    t.assert(slot._innerHTML.includes('Preparación y Planificación del Viaje'),
+      'locale=es: header title renders Spanish');
+  });
+
+  await tester.group('proactive suggestions are data-gated (weather rule needs real rain)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-01T08:00:00Z' }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    // span: 2 exercises the full 2-column suggestion feed (mock slots report
+    // width 0 → 1-slot mode, which only shows the first suggestion).
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+
+    t.assert(slot._innerHTML.includes('tp-sug-weather'),
+      'weather rule fires when the service reports rain > 40% at the start hour');
+    t.assert(slot._innerHTML.includes('tp-act-shift'),
+      '1-tap shift action button is present');
+    t.assert(slot._innerHTML.includes('tp-sug-gear'),
+      'gear suggestion renders from the real unpacked checklist');
+  });
+
+  await tester.group('weather rule stays silent WITHOUT a weather service (no fabricated facts)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false })
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    // NOTE: no weatherData override → readWeatherData() returns null.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+
+    t.assert(!slot._innerHTML.includes('tp-sug-weather'),
+      'no weather suggestion when the weather seam provides no data');
+    t.assert(slot._innerHTML.includes('tp-sug-gear'),
+      'gear suggestion (real checklist data) still renders');
+  });
+
+  await tester.group('dismissing suggestion suppresses it from rendering', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        td_gear_checklist: JSON.stringify({ Tent: true, Stove: false }),
+        td_guide_dismissed_suggestions: JSON.stringify(['weather_shift'])
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+
+    t.assert(!slot._innerHTML.includes('tp-sug-weather'),
+      'dismissed weather suggestion is not rendered');
+    t.assert(slot._innerHTML.includes('tp-sug-gear'),
+      'un-dismissed gear pack suggestion is rendered next in priority');
+  });
+
+  await tester.group('disabled plugin suppresses its suggestions (plugin gating)', (t) => {
+    const i18n = minimalI18nDict();
+    const lsMock = {
+      _store: {
+        td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome' }),
+        td_gear_checklist: JSON.stringify({ Tent: true }),
+        plugin_weather: 'false'
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherDataWithRainAt8() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome' }, span: 2 });
+
+    t.assert(!slot._innerHTML.includes('tp-sug-weather'),
+      'disabled weather plugin does not render weather suggestion even with data');
   });
 
   await tester.group('unmountTripPrepWidget clears the slot', (t) => {

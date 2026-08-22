@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-22T15:41:11.588Z",
+  "updated": "2026-08-22T15:59:21.271Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -1233,6 +1233,9 @@
       "Storage",
       "WeatherInteractor",
       "__tdWeatherService",
+      "_computePitchScore",
+      "appDataStore",
+      "atComputeLunarPhase",
       "atDeriveAdvisories",
       "atDeriveTripState",
       "atHasRedHazards",
@@ -1248,6 +1251,7 @@
       "globalDiscardActiveTrip",
       "globalDownloadTripSummary",
       "globalFinishPacking",
+      "globalOpenWidgetFullPanel",
       "globalReturnToDashboard",
       "globalRightInspector",
       "globalScrollToInsights",
@@ -1429,9 +1433,6 @@
       "globalToggleDashboardSticky",
       "globalTogglePackItem",
       "globalUpdateProgressBar"
-    ],
-    "src/views/SituationReportView.mjs": [
-      "globalUpdateBriefingAstronomy"
     ],
     "src/views/TripDesignerView.html": [
       "i18nDict"
@@ -1695,6 +1696,7 @@
       "unmountInsightsWidget"
     ],
     "src/views/widgets/InsightsWidget.tests.js": [
+      "atComputeLunarPhase",
       "atReviewHazards"
     ],
     "src/views/widgets/InspirationFullWidget.mjs": [
@@ -1809,12 +1811,17 @@
       "unmountPitchFull",
       "unmountPitchSubPanel"
     ],
+    "src/views/widgets/PitchFullWidget.tests.js": [
+      "atComputeLunarPhase",
+      "localStorage"
+    ],
     "src/views/widgets/PitchWidget.mjs": [
       "_computePitchScore",
       "mountPitchWidget",
       "unmountPitchWidget"
     ],
     "src/views/widgets/PitchWidget.tests.js": [
+      "atComputeLunarPhase",
       "openWidgetSubPanel"
     ],
     "src/views/widgets/SavedRoutesWidget.mjs": [

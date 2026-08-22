@@ -104,6 +104,23 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Celestial-plugin gate (user request): moon illumination is
+  // celestial-owned data — the pitch score's sleep-quality factor must
+  // not flow in when the celestial plugin is disabled.
+  function _isCelestialEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_celestial');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   // ── Multiday itinerary (mockup widget parity: D1–D4 day scrubber) ──
   var _pwActiveDay = 0;
 
@@ -180,9 +197,9 @@
     var rain = (wx && typeof wx.current.rain === 'number') ? wx.current.rain : 20;
     var locName = (draft && draft.origin) || 'Current Location';
 
-    // Moon data
+    // Moon data — celestial-plugin gated (user request).
     var moonIllum = null;
-    if (typeof window !== 'undefined' && window.atComputeLunarPhase) {
+    if (_isCelestialEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
       try {
         var moon = window.atComputeLunarPhase(draft);
         if (moon) moonIllum = moon.illumination;

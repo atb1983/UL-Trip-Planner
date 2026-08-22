@@ -48,7 +48,12 @@ var _FALLBACK_NOTIF_MAP = {
   'milestone':      { type: 'milestone',      label: 'Trip milestones',             icon: '🏆', desc: 'Cross a milestone (10 trips, 500 km, 50 nights, etc.).', tier: 'pro', defaultOn: true },
   'pitchWind':      { type: 'pitchWind',      label: 'Windy camp alerts',           icon: '💨', desc: 'Wind speeds > 25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true },
   'pitchCold':      { type: 'pitchCold',      label: 'Cold camp warnings',          icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.', tier: 'pro', defaultOn: true },
-  'trailClosure':   { type: 'trailClosure',   label: 'Trail closures',              icon: '🚧', desc: 'Trail/area closures near your planned route.', tier: 'pro', defaultOn: true }
+  'trailClosure':   { type: 'trailClosure',   label: 'Trail closures',              icon: '🚧', desc: 'Trail/area closures near your planned route.', tier: 'pro', defaultOn: true },
+  'tickSeason':     { type: 'tickSeason',     label: 'Tick season',                 icon: '🕷️', desc: 'Tick activity detected. Perform regular body checks and treat clothing with Permethrin.', tier: 'basic', defaultOn: true },
+  'huntingSeason':  { type: 'huntingSeason',  label: 'Hunting season',              icon: '🏹', desc: 'Hunting activity in your area. Stay on paths, wear bright colors.', tier: 'basic', defaultOn: true },
+  'harvestSeason':  { type: 'harvestSeason',  label: 'Harvest season',              icon: '🚜', desc: 'Agricultural activity in rural areas. Expect machinery on tracks.', tier: 'basic', defaultOn: false },
+  'flashFloodRisk': { type: 'flashFloodRisk', label: 'Flash flood risk',            icon: '🌊', desc: 'Flash flood risk in dry riverbeds or ravines during autumn/spring storms.', tier: 'basic', defaultOn: true },
+  'wildlifeAlert':  { type: 'wildlifeAlert',  label: 'Wildlife alerts',             icon: '🦟', desc: 'Mosquitoes, wild boar, snakes, or other wildlife activity in your trip area.', tier: 'basic', defaultOn: false },
 };
 
 // ── Grouped plugin order for rendering ───────────────────────────────
