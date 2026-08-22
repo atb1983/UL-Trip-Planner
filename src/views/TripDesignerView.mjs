@@ -142,12 +142,12 @@ var PRESETS_BANNER_TEMPLATE = `
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" title="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
     </button>
-    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" title="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
+    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
@@ -1909,18 +1909,60 @@ function tdReadFavouriteSuggestionNames() {
 /** User request: wire a floating info popover over quick preset chips
  *  carrying [data-preset-info]. Shows destination, distance, duration,
  *  activity, crew + trip name on hover/focus. The popover is a single
- *  shared element appended to the banner (positioned absolutely). */
+ *  shared element appended to document.body with position:fixed — the
+ *  banner's backdrop-filter creates a stacking context, so an absolutely
+ *  positioned child could never escape it and would render behind the
+ *  form sections below (user request: popover showed behind other
+ *  elements). Fixed + body-level escapes every stacking context. */
+var TD_PRESET_INFO_ICONS = [
+  { label: 'Trip:', ico: '\u{1F6A9}' },
+  { label: 'Destination:', ico: '\u{1F4CD}' },
+  { label: 'Activity:', ico: '\u{1F97E}' },
+  { label: 'Duration:', ico: '\u{23F1}\u{FE0F}' },
+  { label: 'Distance:', ico: '\u{1F4CF}' },
+  { label: 'Crew:', ico: '\u{1F465}' },
+  { label: 'Pack:', ico: '\u{1F98E}' }
+];
+
+// data-preset-info is a \n-joined text blob ("Trip: X\nDestination: Y…").
+// The popover re-renders it as escaped icon rows so it reads like a spec
+// card instead of a raw dump (user request: break lines + add icons).
+function _tdPopEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function tdRenderPresetInfoRows(info) {
+  var html = '';
+  // Split on literal backslash-n (the data attribute format) OR real
+  // newlines (defensive — some callers may join with actual \n).
+  var lines = String(info || '').split(/\\n|\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].replace(/\r/g, '');
+    if (!line.trim()) continue;
+    var ico = '\u2022';
+    for (var k = 0; k < TD_PRESET_INFO_ICONS.length; k++) {
+      if (line.indexOf(TD_PRESET_INFO_ICONS[k].label) === 0) { ico = TD_PRESET_INFO_ICONS[k].ico; break; }
+    }
+    html += '<div class="td-preset-popover-row"><span class="td-preset-popover-ico" aria-hidden="true">' + ico + '</span><span class="td-preset-popover-txt">' + _tdPopEsc(line) + '</span></div>';
+  }
+  return html;
+}
+
 function tdWirePresetPopovers(canvasEl) {
   var banner = canvasEl.querySelector('#td-presets-banner');
   if (!banner || banner.__tdPresetPopWired) return;
-  banner.__tdPresetPopWired = true;
   // Build the shared popover element once.
   var pop = document.createElement('div');
   pop.className = 'td-preset-popover';
   pop.setAttribute('role', 'tooltip');
   pop.setAttribute('id', 'td-preset-popover');
   pop.innerHTML = '<div class="td-preset-popover-title"></div><div class="td-preset-popover-body"></div>';
-  banner.appendChild(pop);
+  var popHost = null;
+  try { popHost = (document.body || document.documentElement || document); } catch (_) {}
+  if (!popHost || typeof popHost.appendChild !== 'function') return; // no host (tests/pre-load) — progressive enhancement
+  banner.__tdPresetPopWired = true;
+  popHost.appendChild(pop);
   var popTitle = typeof pop.querySelector === 'function' ? pop.querySelector('.td-preset-popover-title') : null;
   var popBody = typeof pop.querySelector === 'function' ? pop.querySelector('.td-preset-popover-body') : null;
   var hideTimer = null;
@@ -1931,14 +1973,17 @@ function tdWirePresetPopovers(canvasEl) {
     if (!info) return;
     var nameEl = typeof btn.querySelector === 'function' ? btn.querySelector('.pn') : null;
     if (popTitle) popTitle.textContent = (nameEl && nameEl.textContent) || 'Preset';
-    if (popBody) popBody.textContent = info;
-    // Position above the chip (or below if near the top edge).
+    if (popBody) popBody.innerHTML = tdRenderPresetInfoRows(info);
+    // Position above the chip (or below if near the top edge) in VIEWPORT
+    // coordinates (fixed positioning).
     var rect = btn.getBoundingClientRect();
-    var bannerRect = banner.getBoundingClientRect();
-    pop.style.left = Math.max(8, Math.min(rect.left - bannerRect.left + rect.width / 2 - 90, bannerRect.width - 200)) + 'px';
-    var above = rect.top - bannerRect.top > 120;
-    pop.style.top = above ? 'auto' : (rect.bottom - bannerRect.top + 6) + 'px';
-    pop.style.bottom = above ? (bannerRect.bottom - rect.top + 6) + 'px' : 'auto';
+    var vw = (typeof window !== 'undefined' && window.innerWidth) || 900;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) || 700;
+    var left = Math.max(8, Math.min(rect.left + rect.width / 2 - 90, vw - 208));
+    pop.style.left = left + 'px';
+    var above = rect.top > 140;
+    pop.style.top = above ? 'auto' : (rect.bottom + 6) + 'px';
+    pop.style.bottom = above ? (vh - rect.top + 6) + 'px' : 'auto';
     pop.classList.add('show');
   }
   function hide() {
@@ -2103,8 +2148,9 @@ function tdRenderSuggestedPresets(canvasEl) {
 
     // User request: info popover on each quick preset chip so the user
     // sees destination, distance, duration, activity, crew + the trip name
-    // it will generate before picking. Uses a native title (quick tooltip)
-    // AND a richer data-attribute-driven popover wired below.
+    // it will generate before picking. The data-attribute-driven popover
+    // (tdWirePresetPopovers) renders it as icon rows; no native title —
+    // the browser tooltip would duplicate it without icons or line breaks.
     var infoLines = [];
     if (s.tripName) infoLines.push('Trip: ' + s.tripName);
     if (s.dest) infoLines.push('Destination: ' + s.dest);
@@ -2114,8 +2160,10 @@ function tdRenderSuggestedPresets(canvasEl) {
     infoLines.push('Distance: ' + s.distance + 'km');
     if (s.crew) infoLines.push('Crew: ' + s.crew);
     if (s.packWeight) infoLines.push('Pack: ~' + s.packWeight + 'kg');
+    // NOTE: join('\\n') produces LITERAL backslash-n (matches the static
+    // chips' data-preset-info attributes). The popover splitter handles
+    // both literal backslash-n and real newlines (tdRenderPresetInfoRows).
     var infoText = infoLines.join('\\n');
-    btn.setAttribute('title', infoText);
     btn.setAttribute('data-preset-info', infoText);
     btn.setAttribute('aria-describedby', 'td-preset-popover');
 
@@ -2548,6 +2596,11 @@ function tdMapWeatherToPreviewShape(data, locName) {
     condition: cur.condition,
     clouds: cur.clouds,
     thermalIcon: cur.thermalIcon,
+    // User request: the Conditions Preview card must know whether it holds
+    // REAL or mock/demo data (the mock provider feeds this path when no
+    // API key is configured — without the flag the card claimed "Live").
+    // The WeatherService marks normalized demo payloads with isDemo.
+    isDemo: !!(data.isDemo || data.demo || (cur.isDemo === true)),
     sunrise: data.sunrise || firstDay.sunrise,
     sunset: data.sunset || firstDay.sunset,
     moonrise: data.moonrise || firstDay.moonrise,
@@ -7761,7 +7814,10 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   // deterministic sample temps + a Demo badge + a setup notice — never a
   // dead "—" shell and never fake "live" values.
   var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
-  var hasReal = !!(wx && typeof wx.temp === 'number');
+  // User request: mock/demo data must never count as "live" — the card
+  // shows the Demo badge + setup notice instead (the demo fallback is a
+  // single source of truth, but it is NOT live weather).
+  var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
   var weatherLive = tdWeatherLive() || hasReal;
   var demoReason = tdWeatherDemoReason();
   var statusBadge = card.querySelector('#td-env-status');
@@ -8401,14 +8457,17 @@ function tdRefreshDateHint(canvasEl, iso) {
  */
 function tdComputeSunTimes(date) {
   try {
+    if (typeof window !== 'undefined' && window.TripTimeAdvisor && typeof window.TripTimeAdvisor.computeSunTimes === 'function') {
+      return window.TripTimeAdvisor.computeSunTimes(date);
+    }
+  } catch (_) {}
+  try {
     var start = new Date(date.getFullYear(), 0, 0);
     var diff = date - start;
     var dayOfYear = Math.floor(diff / 86400000);
-    // Seasonal factor: 0 at winter solstice, 1 at summer solstice.
-    // Approx via sine of day-of-year (peak ~ day 172 = Jun 21).
-    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI); // -1..1
-    var sunrise = Math.round(6 * 60 + 30 - season * 75);  // 05:15..07:45
-    var sunset  = Math.round(19 * 60 + 30 + season * 90);  // 18:00..21:00
+    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI);
+    var sunrise = Math.round(6 * 60 + 30 - season * 75);
+    var sunset = Math.round(19 * 60 + 30 + season * 90);
     return { sunrise: sunrise, sunset: sunset };
   } catch (_) {
     return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };

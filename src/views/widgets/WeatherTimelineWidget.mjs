@@ -45,11 +45,32 @@ var WT_CSS = ''
   + '.mn-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
   + '.mn-stat i{font-style:normal;font-size:12px;line-height:1;}'
   + '.mn-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
-  + '.mn-stat em{font-style:normal;font-size:8px;font-weight:750;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-tertiary,#64748b);}'
+  // Labels can be two words ("RECOMMENDED DEPART") so they may wrap
+  // across two short lines instead of overflowing the stat cell.
+  + '.mn-stat em{font-style:normal;font-size:7.5px;font-weight:750;text-transform:uppercase;letter-spacing:0.2px;line-height:1.25;text-align:center;white-space:normal;color:var(--text-tertiary,#64748b);}'
   + '.mn-stat.mn-camp em{color:var(--purple,#a855f7);}'
   + '.mn-stat.mn-return em{color:var(--success,#10b981);}'
   + '.mn-stat.mn-cold em{color:var(--ice,#38bdf8);}'
   + '.mn-stat.mn-hot em{color:var(--warning,#f59e0b);}'
+  // ── Next-events pager (user request) — compact rows between the stats
+  // and the widget edge, with ▲/▼ arrows to scroll through the day's
+  // timeline events. Legacy `button` reset keeps the arrows content-sized.
+  + '.mn-next{display:grid;grid-template-columns:22px 1fr 22px;align-items:stretch;gap:4px;margin-top:6px;}'
+  + '.mn-next-arrow{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:24px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.02);border-radius:7px;color:var(--text-secondary,#94a3b8);font-size:8px;line-height:1;cursor:pointer;padding:0;margin:0;box-sizing:border-box;flex:0 0 auto;transition:background 0.15s ease,color 0.15s ease,border-color 0.15s ease;}'
+  + '.mn-next-arrow:hover{background:rgba(255,255,255,0.07);color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.18);}'
+  + '.mn-next-arrow:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+  + '.mn-next-arrow[disabled]{opacity:0.3;cursor:default;pointer-events:none;}'
+  + '.mn-next-list{display:flex;flex-direction:column;gap:3px;min-width:0;}'
+  + '.mn-next-row{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;border:1px solid var(--border-mockup,rgba(255,255,255,0.06));background:rgba(255,255,255,0.015);min-width:0;}'
+  + '.mn-next-time{font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;color:var(--text-accent,#22d3ee);flex-shrink:0;font-variant-numeric:tabular-nums;}'
+  + '.mn-next-ico{font-size:11px;line-height:1;flex-shrink:0;}'
+  + '.mn-next-txt{font-size:10.5px;font-weight:600;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}'
+  + '.mn-next-row.pin-depart{border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.07);}'
+  + '.mn-next-row.pin-depart .mn-next-time{color:var(--success,#10b981);}'
+  + '.mn-next-row.pin-camp{border-color:rgba(168,85,247,0.28);background:rgba(168,85,247,0.07);}'
+  + '.mn-next-row.pin-camp .mn-next-time{color:var(--purple,#a855f7);}'
+  + '.mn-next-row.pin-return{border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.07);}'
+  + '.mn-next-row.pin-return .mn-next-time{color:var(--success,#10b981);}'
   // ── Hazard chip (header meta) — the single hazard state on the mini ──
   + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;}'
   + '.wt-haz-chip.show{display:inline-flex;}'
@@ -265,6 +286,59 @@ function timePct(t) {
   var p = String(t).split(':');
   var h = parseInt(p[0], 10) || 0, m = parseInt(p[1] || '0', 10) || 0;
   return ((h + m / 60) / 24) * 100;
+}
+
+/** "HH:MM" → minutes since midnight (for past/future comparisons). */
+function _timeToMin(t) {
+  var p = String(t == null ? '' : t).split(':');
+  return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1] || '0', 10) || 0);
+}
+
+/** Current local clock as "HH:MM". */
+function _nowHHMM() {
+  var d = new Date();
+  var h = d.getHours(), m = d.getMinutes();
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+
+/** Does a day label ("Day 1 · Fri, Aug 21") belong to TODAY? The weekday
+ *  token right after "· " is compared against today's short weekday name,
+ *  so past/future-day filtering only ever applies to the current day. */
+function _isTodayLabel(dateStr) {
+  try {
+    var m = String(dateStr || '').match(/\u00b7\s*([A-Za-z]{3})/);
+    if (!m) return false;
+    var today = new Date().toLocaleDateString('en-US', { weekday: 'short' });
+    return String(today).slice(0, 3).toLowerCase() === String(m[1]).toLowerCase();
+  } catch (_) { return false; }
+}
+
+/** Events for "now": on the CURRENT day, past events are dropped and the
+ *  depart recommendation is re-pinned to the current time ("Depart now") —
+ *  a recommendation must never sit in the past (user request). */
+function _futureEvents(d) {
+  var b = buildEvents(d);
+  var today = _isTodayLabel(d && d.date);
+  if (!today) return b.events;
+  var nowMin = _timeToMin(_nowHHMM());
+  var out = [];
+  for (var i = 0; i < b.events.length; i++) {
+    var e = b.events[i];
+    if (_timeToMin(e.time) < nowMin) {
+      if (e.pin === 'depart') {
+        out.push({
+          time: _nowHHMM(),
+          ico: e.ico,
+          title: _t('weatherTimeline.departNow', 'Depart now'),
+          sub: _t('weatherTimeline.departNowSub', 'Start as soon as you are ready — the ideal window has passed.'),
+          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val
+        });
+      }
+      continue;
+    }
+    out.push(e);
+  }
+  return out;
 }
 
 /** Temperature → y in the 600×90 viewBox (18 hot … 86 cold, padded). */
@@ -552,10 +626,17 @@ function _renderMiniBody(d) {
     +   '<div class="mn-readout" id="wt-mn-readout" hidden></div>'
     + '</div>'
     + '<div class="mn-stats">'
-    +   '<span class="mn-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>Depart</em></span>'
-    +   '<span class="mn-stat ' + (d.quickTrip ? 'mn-return' : 'mn-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + (d.quickTrip ? 'Return' : 'Camp') + '</em></span>'
+    +   '<span class="mn-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>' + _esc(_t('weatherTimeline.recommendedDepart', 'Recommended depart')) + '</em></span>'
+    +   '<span class="mn-stat ' + (d.quickTrip ? 'mn-return' : 'mn-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + _esc(_t(d.quickTrip ? 'weatherTimeline.recommendedReturn' : 'weatherTimeline.recommendedCamp', d.quickTrip ? 'Recommended return' : 'Recommended camp')) + '</em></span>'
     +   '<span class="mn-stat mn-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
     +   '<span class="mn-stat mn-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
+    + '</div>'
+    // Next-events pager (user request): the 2-3 upcoming timeline events
+    // with ▲/▼ arrows to page through the day's event list.
+    + '<div class="mn-next" id="wt-mn-next">'
+    +   '<button type="button" class="mn-next-arrow mn-next-up" data-mn-next-dir="-1" aria-label="' + _esc(_t('weatherTimeline.nextEarlier', 'Earlier events')) + '" title="' + _esc(_t('weatherTimeline.nextEarlier', 'Earlier events')) + '">▲</button>'
+    +   '<div class="mn-next-list" id="wt-mn-next-list" role="list" aria-label="' + _esc(_t('weatherTimeline.nextEvents', 'Upcoming events')) + '"></div>'
+    +   '<button type="button" class="mn-next-arrow mn-next-down" data-mn-next-dir="1" aria-label="' + _esc(_t('weatherTimeline.nextLater', 'Later events')) + '" title="' + _esc(_t('weatherTimeline.nextLater', 'Later events')) + '">▼</button>'
     + '</div>'
     + '</div>';
 }
@@ -603,7 +684,60 @@ function mountWeatherTimelineWidget(slotEl, props) {
   slotEl.innerHTML = fullHtml;
   if (isDemo) _wireDemoBadge(slotEl);
   _wireMiniScrub(slotEl, d);
+  _wireMiniNext(slotEl, d);
   _wireFullPanelTap(slotEl);
+}
+
+// Next-events pager (user request): pages through the day's timeline
+// events (future-filtered on today) 3 at a time; ▲/▼ move the window.
+function _renderMiniNextRows(events, offset) {
+  var rows = '';
+  var page = events.slice(offset, offset + 3);
+  for (var i = 0; i < page.length; i++) {
+    var e = page[i];
+    var cls = 'mn-next-row' + (e.pin ? ' pin-' + e.pin : '');
+    rows += '<div class="' + cls + '" role="listitem">'
+      + '<span class="mn-next-time">' + _esc(e.time) + '</span>'
+      + '<span class="mn-next-ico" aria-hidden="true">' + _esc(e.ico) + '</span>'
+      + '<span class="mn-next-txt">' + _esc(e.title) + '</span>'
+      + '</div>';
+  }
+  return rows;
+}
+
+function _wireMiniNext(slotEl, d) {
+  var listEl = slotEl.querySelector('#wt-mn-next-list');
+  if (!listEl) return;
+  var events = _futureEvents(d);
+  if (!events.length) {
+    var host = slotEl.querySelector('#wt-mn-next');
+    if (host) host.hidden = true;
+    return;
+  }
+  var offset = 0;
+  // Start at the first event that is not in the past (today only).
+  var nowMin = _timeToMin(_nowHHMM());
+  for (var i = 0; i < events.length; i++) {
+    if (_timeToMin(events[i].time) >= nowMin || !_isTodayLabel(d && d.date)) { offset = i; break; }
+  }
+  function paint() {
+    var maxOff = Math.max(0, events.length - 3);
+    offset = Math.max(0, Math.min(offset, maxOff));
+    listEl.innerHTML = _renderMiniNextRows(events, offset);
+    var up = slotEl.querySelector('.mn-next-up');
+    var down = slotEl.querySelector('.mn-next-down');
+    if (up) up.disabled = offset <= 0;
+    if (down) down.disabled = offset >= maxOff;
+  }
+  var up = slotEl.querySelector('.mn-next-up');
+  var down = slotEl.querySelector('.mn-next-down');
+  if (up && typeof up.addEventListener === 'function') {
+    up.addEventListener('click', function () { offset -= 3; paint(); });
+  }
+  if (down && typeof down.addEventListener === 'function') {
+    down.addEventListener('click', function () { offset += 3; paint(); });
+  }
+  paint();
 }
 
 function _wireMiniScrub(slotEl, d) {
@@ -735,5 +869,9 @@ export {
   buildEvents,
   hazardSeverity,
   statusFor,
-  renderHourlyGrid
+  renderHourlyGrid,
+  _timeToMin,
+  _nowHHMM,
+  _isTodayLabel,
+  _futureEvents
 };

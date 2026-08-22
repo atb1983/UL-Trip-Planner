@@ -481,6 +481,14 @@ export class WeatherService {
     const locKey = name ? name.toLowerCase().trim() : 'unknown';
     const cacheKey = 'ws_' + locKey;
 
+    // Single source of truth: when the provider is disabled (no API key) or
+    // mock mode is requested, resolve the demo scenario through
+    // WeatherDemoState so this DI path can NEVER disagree with the
+    // WeatherInteractor demo fallback (user request: one demo dataset).
+    if (this._provider.disabled || weatherMode === 'mock') {
+      mockScenario = WeatherDemoState.getDemoScenario(locKey);
+    }
+
     let data;
     if (!forceRefresh && (data = this._cache.get(cacheKey))) {
       data = JSON.parse(data);
@@ -491,6 +499,10 @@ export class WeatherService {
       }
       if (!rawData) return null; // disabled provider (no API key)
       data = WeatherInteractor._normalize(rawData, this._provider);
+      // Parity with the interactor: flag demo data + the resolved scenario
+      // so consumers (demo badges / _demoReason) read the same fields.
+      data.isDemo = !!(this._provider.disabled || weatherMode === 'mock');
+      data.demoScenario = mockScenario;
       if (weatherMode !== 'mock') {
         this._cache.put(cacheKey, JSON.stringify(data), (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.WEATHER && APP_CONSTANTS.WEATHER.CACHE_TTL) || 900);
       }

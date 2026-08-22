@@ -141,8 +141,10 @@ async function runTests() {
     sb.sandbox.window.mountScoreFull(slot);
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Demo data',
       'badge reads Demo data without a live source');
-    t.assert((slot._textByFingerprint['data-bind="at-insp-score-verdict"'] || '').indexOf('Score preview') !== -1,
-      'verdict shows the preview copy');
+    // User request: the demo badge carries the demo signal — the verdict
+    // keeps showing the REAL score data (score 85 → 'Well dialed').
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
+      'verdict keeps the real score advice (no preview copy)');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score still populated');
   });
 
@@ -158,10 +160,12 @@ async function runTests() {
     sb.sandbox.window.mountScoreFull(slot);
     const badge = slot._textByFingerprint['data-bind="at-insp-score-badge"'];
     t.assert(badge === 'Demo data', 'badge reads Demo data when weather key missing');
-    t.assert((slot._textByFingerprint['data-bind="at-insp-score-verdict"'] || '').indexOf('Demo score') !== -1,
-      'verdict shows the same demo advice copy as the widget');
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Score preview based on trip intensity.',
-      'sub shows the same demo copy as the widget');
+    // User request: the verdict/sub keep showing the real score data — the
+    // badge + demo dialog are the only demo signal.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
+      'verdict keeps the real score advice (no demo copy)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Strong readiness. No major concerns.',
+      'sub keeps the real score sub (no demo copy)');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85',
       'score still populated behind the demo badge');
     t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),

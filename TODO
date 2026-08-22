@@ -1,50 +1,69 @@
+# Trip Dialed polish queue — [x] = done, [ ] = open (updated 2026-08-22)
+
+## Weather timeline (24h Trekking Timeline → "Timeline")
+
+[x] wtf-events: notification plugin enabled + hover over a row (wtf-event-row pin-depart) → overlay button to create a notification for that event (notification center) — overlay btn .wtf-event-notify, gated on plugin + future time.
+[x] wtf-events hazard section: hover or click a hazard → highlight / jump to the hazard in the timeline (hover highlights rows, click scrolls + flashes).
+[x] .h-item.wtf-haz-jump pushed downwards — legacy `button {width:100%;margin-top:25px}` reset (width:auto/margin:0/box-sizing).
+[x] .wtf-day-sep day section needs bg + rounded corners — now a section chip (bg + border + radius).
+[x] scrolling down to a new day syncs .wtf-day-tabs (scroll-spy on .wtf-events-scroll).
+[x] .wtf-day-tabs info more condensed — "D1 · Fri" labels + smaller pills.
+[x] move 🕒 wtf-sh-time to the status row (left of sh-status badge).
+[x] "tl-range-clip" broken — elements crammed left — inner width = 24/span, translateX = -(lo/span); gridlines/x-labels/scrub use hourX inner coords.
+[x] move .tl-mode-toggle (Both/Hourly/Temp) into a ⋯ button + popover.
+[x] weather-timeline-widget should only use 1 slot — span 2→1 (fixture + AT slot span-1).
+[x] 24h Trekking Timeline renamed to just "Timeline" (title + catalogue label).
+[x] timeline shows only the trip range (quick trip clips to depart→return) — tl-range-clip.
+[x] depart/camp pills say "Recommended depart" / "Recommended camp" / quick trip "Recommended return".
+[x] scrub HUD: sh-depart + wtf-sh-status on the next line (status row wraps).
+[x] demo mode: no hazard banner (parity with mini widget).
+
+## Mini widget (WeatherTimelineWidget)
+
+[x] shown in 1 single column (dashboard slot span-1).
+[x] .mn-stats labels say "Recommended depart" / "Recommended camp" (quick trip → "Recommended return") — i18n en/es keys.
+[x] next-events pager below .mn-stats: shows 2-3 upcoming events with ▲/▼ arrows (user request).
+
+## General
+
+[x] demo (no API key): forecast / Alpine / timeline must use the same conditions — WeatherDemoState single source (flag + scenario + deterministic MockWeatherProvider; DI class resolves the same scenario).
+
+## Trip designer
+
+[x] quick preset tooltips/popover — popover showed behind other elements → fixed + body-level (escapes backdrop-filter stacking context).
+[x] preset popover: line breaks + icons per row (Trip/Destination/Activity/Duration/Distance/Crew/Pack); native title removed (it rendered literal \n — unreadable).
+[x] .presets-banner-h collapsed: empty space below toggle → trimmed padding + header margin.
+[x] Conditions Preview card shows "Live" even without API key — should show the demo badge (know when mock vs live).
+
+## Active trip
+
+still happening:  ov-focus-empty / ov-secondary-empty only when no visible widgets in the section.
+[x] br-card--risks (Quick Risks) fetched from the same source as Trip Insights & Warnings widget (window.InsightsWidgetAdvisories).
+[x] move at-brief-notes below the Quick Risks card (side panel order: inspector cards → notes).
+[x] trip score: no "Demo score — add an OpenWeather API key..." verdict text; demo badge only, data from the weather service.
+[x] reskin br-card--conditions (Start Conditions): amber warning accent (mockup parity — red reserved for Quick Risks).
+
+## Widget gallery
+
+[x] audit proposal/widget-gallery-v2-mockup.html and update .wg-card items — 2-col grid, accent icon tiles, neutral plugin badge, 👁 preview button, condensed desc.
+[x] trip history widget: only show the last 2 items; the "+N more logged adventures" footer is colored + tappable.
+
+## Notes widget
+
+[x] .nt-filter-bar chips (All/Open/Done/High) show horizontally — legacy button reset (width:auto/margin:0/flex:0 0 auto).
+[x] ↺ Reset button fits to content (full panel [data-nt-reset] reset).
+[x] removed the "· saved with account" text.
+
+## Older items (verified done in prior sessions)
+
+[x] Pitch guide: remove the plugin, the widget belongs to the Weather widget.
+[x] Trip insights widget linked to Trip Insights plugin (hidden when plugin disabled).
+[x] My Notes shows on dashboard + gallery + customize list (slot-notes in focus/secondary orders).
 
 
+- break in lines and add icons to hte tooltip here. it is too dififcult to rid. trip designer -> quick presets:  <button type="button" class="td-preset td-suggested-preset td-active" data-suggested="relax" title="Trip: Relaxing Getaway\nDestination: madrid\nActivity: walk\nDuration: 2d\nDistance: 8km\nCrew: solo\nPack: ~5kg" data-preset-info="Trip: Relaxing Getaway\nDestination: madrid\nActivity: walk\nDuration: 2d\nDistance: 8km\nCrew: solo\nPack: ~5kg" aria-describedby="td-preset-popover" aria-pressed="true"><span class="pi" aria-hidden="true">🏕️</span><span class="pn">Relaxing Getaway</span><span class="pd">Walk · 2d · 8km</span></button> 
+- timeline widget add another component below the class="mn-stats" . it should show the next 2 or 3 events of the timeline. we need some arrows at the top and botton so we can scroll throught the timeline of events. the timeline events are the ones shown here: class="wtf-events-scroll"
 
-weather timeline. 
-  
-- wtf-events if notification plugin is enabled and we hover over a row i.e. class="wtf-event-row pin-depart" can we add a overlay button that allow us to create a notification that will trigger at that time for that event? we have the notification center
-wtf-events . hazard section if we hover or click on a hazard, it should hihglight or take us to the hazard in the timeline
+- [x] timeline widget + full: events table hides past events on the current day; depart never recommended earlier than now (re-pins to "Depart now"); camp stays inside the trip window (quick trips already clip to return).
 
- this is pushed downwards . see agents.md
-  <button type="button" class="h-item wtf-haz-jump" data-wtf-haz-ico="🌧️" aria-label="Jump to Heavy rain up to 85% around 15:00"><span class="hi">🌧️</span><span>Heavy rain up to <b>85%</b> around 15:00</span></button>
-
-- <div class="wtf-day-sep" id="wtf-day-sep-1" data-day="1"><span class="wtf-day-sep-ico" aria-hidden="true">📅</span><span class="wtf-day-sep-lbl"><b>Day 1 · Fri, Aug 21</b></span></div> we need some bg and corner rounded borders or something so it is easy to know that this is a day section.
-
- - if scrolling down and reachign a new day the class="wtf-day-tabs" should be synched
- - the info isnide class="wtf-day-tabs" coudl be more condesed
- - move <span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wtf-sh-time">06:00</strong></span> to this row  (put it to hte left of <span class="sh sh-status"><span id="wtf-sh-status" class="card-badge green">DEPART</span></span>)
-
- - "tl-range-clip" this seems to be broken, all the elments are crampped to the left
- - moved the  <div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode"><button type="button" data-tl-mode="both" aria-pressed="true" class="active">🟰 Both</button><button type="button" data-tl-mode="hourly" aria-pressed="false">💧 Hourly</button><button type="button" data-tl-mode="temp" aria-pressed="false">🌡️ Temp</button></div> and add a ... button with a poopver with the options there.
- - class="widget weather-timeline-widget" it should only use 1 slot .
- 
-
-General: 
-- when using demo (due to lack of api key) I still see the forecsat widget or Alpine Conditions & Summit Lapse Rate taking different weather conditions.
-
-
-trip designer: 
-
-- we added tool tips to the quick presets. but the popover shows bhind other elements
-- <div class="presets-banner-h"  when this is collapse we have some empty space below the toggle button. td-presets-toggle.  we can collapse a bit further
-
-
-
-active trip:
-
-- <div class="ov-empty-state" id="ov-focus-empty" hidden="" aria-hidden="true">
-      <span class="ov-empty-ic" aria-hidden="true">🎯</span>
-      <span class="ov-empty-txt">No focus items configured.</span>
-    </div> only show this if no other widgets in that sectio nare shown.
-    same as with <div class="ov-empty-state" id="ov-secondary-empty" hidden="" aria-hidden="true">
-      <span class="ov-empty-ic" aria-hidden="true">📋</span>
-      <span class="ov-empty-txt">No additional items configured.</span>
-    </div>
-
-
-
-
-
-Widgent´s gallery 
-  - audit file:///Users/alex/Documents/UL%20Trip%20Planner/UL-Trip-Planner/proposal/widget-gallery-v2-mockup.html and see we we can update our <div class="wg-card wg-card-enter" data-widget-id="slot-hydration" style="--card-accent:#3b82f633;animation-delay:0ms" tabindex="0" role="button" aria-label="Hydration &amp; Nutrition Widget" title="Click to preview • Toggle to show/hide"><div class="wg-card-head"><div class="wg-card-icon" style="--card-accent:#3b82f6">💧</div><div class="wg-card-info"><div class="wg-card-name">Hydration &amp; Nutrition<span class="wg-plugin-badge">Weather</span></div><div class="wg-card-desc">Daily water target, electrolytes, and calorie estimate for your next trip.</div></div><button type="button" class="wg-card-toggle on" data-toggle="slot-hydration" aria-label="Hide Hydration &amp; Nutrition" role="switch" aria-checked="true"><span class="wg-card-toggle-dot"></span></button></div></div> (widget gallery items)
+- Active trip -> if Trip insight is disabled the active trip cannot have hazards . as those are detected by 

@@ -257,7 +257,12 @@
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + w.label + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
-          + '</div>'           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '>'
+          + '</div>'
+          // Mockup parity (proposal/widget-gallery-v2-mockup.html): a
+          // dedicated preview affordance next to the toggle — the whole
+          // card still opens the preview on tap.
+          + (locked ? '' : '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" aria-label="' + S.t('widget.gallery.preview', 'Preview') + ' ' + w.label + '" title="' + S.t('widget.gallery.preview', 'Preview') + '">👁</button>')
+          + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '>'
           + '<span class="wg-card-toggle-dot"></span>'
           + '</button>'
           + '</div>'

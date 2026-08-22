@@ -23,6 +23,15 @@ var BRIEFING_PANEL_ID = 'briefing';
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
+// HTML-text escape for user-controlled values crossing into innerHTML
+// (the recommended-times row escapes depart/camp strings — a draft
+// date/time can carry arbitrary text).
+function _brEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function _brReadDraft() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
@@ -209,12 +218,12 @@ function _brRenderRecommendedTimesHtml(draft, startDate) {
     +   '<div class="br-cond-time">'
     +     '<span class="br-cond-time-ico" aria-hidden="true">🚀</span>'
     +     '<span class="br-cond-time-lbl">Recommended Depart</span>'
-    +     '<span class="br-cond-time-val">' + _esc(depart) + '</span>'
+    +     '<span class="br-cond-time-val">' + _brEsc(depart) + '</span>'
     +   '</div>'
     +   '<div class="br-cond-time">'
     +     '<span class="br-cond-time-ico" aria-hidden="true">' + (isOvernight ? '⛺' : '↩️') + '</span>'
     +     '<span class="br-cond-time-lbl">' + recLabel + '</span>'
-    +     '<span class="br-cond-time-val">' + _esc(recTime) + '</span>'
+    +     '<span class="br-cond-time-val">' + _brEsc(recTime) + '</span>'
     +   '</div>'
     + '</div>';
 }
@@ -231,24 +240,25 @@ function _brFormatTimeOfDay(date) {
 }
 
 // Recommended Camp = end of hiking day on day 1 of an overnight trip.
-// We pick 18:00 (6 PM) by default — the canonical "camp by sunset" rule.
+// Delegates to TripTimeAdvisor so the sunset-adjusted rule is consistent
+// with TripDesigner + ActiveTrip + WeatherTimeline.
 function _brCampTimeFromStart(startDate) {
-  // Camp time = sunset-adjusted end of hiking day. For now, use the same
-  // local-time formatting as the depart badge so both surfaces agree.
+  try {
+    return window.TripTimeAdvisor.recommendedCamp(startDate);
+  } catch (_) {}
   if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
-  // Default camp = 12h after start (morning start → evening camp).
   var camp = new Date(startDate.getTime() + 12 * 3600 * 1000);
   return _brFormatTimeOfDay(camp) || '06:00 PM';
 }
 
 // Recommended Return = end of last hiking day for day / multi-day trips.
-// Single-day: 18:00 of the start day. Multi-day: 18:00 of the last day.
+// Delegates to TripTimeAdvisor for consistent sunset-adjusted end-of-day.
 function _brReturnTimeFromDraft(draft, startDate) {
+  try {
+    return window.TripTimeAdvisor.recommendedReturn(draft, startDate);
+  } catch (_) {}
   var dur = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
   if (!startDate || isNaN(startDate.getTime())) return '06:00 PM';
-  // Return = end of last hiking day. Single-day: same day evening;
-  // multi-day: evening of the (dur-1) offset day. Uses local time
-  // to match the hero badge's formatStartBadge.
   var returnDate = new Date(startDate.getTime() + (dur - 1) * 86400000 + 12 * 3600 * 1000);
   return _brFormatTimeOfDay(returnDate) || '06:00 PM';
 }
@@ -294,6 +304,42 @@ function _brDeriveAdvisories(draft) {
   }
 
   return out.slice(0, 4);
+}
+
+// User request: the Quick Risks card must be fetched from the SAME source
+// as the Trip Insights & Warnings widget. InsightsWidget exposes the
+// canonical derivation + weather fetch as window.InsightsWidgetAdvisories;
+// the briefing consumes that seam and maps the widget's {icon,title,sub}
+// advisories onto the card's severity-badged rows. Falls back to the local
+// heuristic when the widget module isn't loaded yet.
+function _brSeverityFromIcon(icon) {
+  var i = String(icon || '');
+  if (/🚩|⚠️|❄️|🐻|🧊|🌡️|🌧️/.test(i)) return 'high';
+  if (/💡|☁️|🌤/.test(i)) return 'low';
+  return 'med';
+}
+
+function _brResolveRisks(draft) {
+  try {
+    if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
+        typeof window.InsightsWidgetAdvisories.derive === 'function') {
+      var wData = null;
+      if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
+        try { wData = window.InsightsWidgetAdvisories.fetch(draft); } catch (_) {}
+      }
+      var adv = window.InsightsWidgetAdvisories.derive(draft, wData);
+      if (Array.isArray(adv) && adv.length) {
+        return adv.slice(0, 4).map(function (a) {
+          return {
+            icon: a.icon || '⚠️',
+            label: a.title || 'Advisory',
+            severity: _brSeverityFromIcon(a.icon)
+          };
+        });
+      }
+    }
+  } catch (_) { /* fall through to the local heuristic */ }
+  return _brDeriveAdvisories(draft);
 }
 
 function _brSeverityClass(s) {
@@ -395,8 +441,9 @@ function _brBuildOverview(draft, opts) {
     moonIllum = moon.illumination + '%';
   }
 
-  // Advisories
-  if (draft) risks = _brDeriveAdvisories(draft);
+  // Advisories — shared with the Trip Insights & Warnings widget
+  // (window.InsightsWidgetAdvisories, with a local heuristic fallback).
+  if (draft) risks = _brResolveRisks(draft);
 
   var routeFrom = originName;
   var routeTo = destName;

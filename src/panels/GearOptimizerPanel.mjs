@@ -1136,10 +1136,18 @@
       var filled = _countFilled(key, 'all');
       var total = TEMPS.length * _ACTS.length * cat.cols.length;
       var pct = total ? Math.round((filled / total) * 100) : 0;
+      var totalWt = 0;
+      for (var w = 0; w < cat.items.length; w++) totalWt += _wtNum(cat.items[w]);
+      var wtLabel = totalWt >= 1000 ? (totalWt / 1000).toFixed(2) + ' kg' : Math.round(totalWt) + ' g';
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
-        '<span class="gop-nm">' + _esc(key) + '</span>' +
-        '<span class="gop-cnt">' + cat.items.length + '</span>' +
+        '<div class="gop-cat-body">' +
+          '<span class="gop-nm">' + _esc(key) + '</span>' +
+          '<div class="gop-cat-meta">' +
+            '<span class="gop-cnt">' + cat.items.length + ' items</span>' +
+            '<span class="gop-cat-wt">' + wtLabel + '</span>' +
+          '</div>' +
+        '</div>' +
         '<span class="gop-fill" style="width:' + Math.max(pct, 2) + '%"></span>' +
       '</button>';
     }
@@ -2210,7 +2218,7 @@
     html += _renderSimulatorDrawer();
 
     html += '<div class="gop-act-row">' +
-      '<span class="gop-act-chips" id="gop-act-chips"' + (kit || !_activitiesPluginEnabled() || !_categoryHasActivities(_activeCat) ? ' hidden' : '') + '>' + actsChips + '</span>' +
+      '<span class="gop-act-chips" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</span>' +
       '<div class="gop-search-wrap">' +
         '<input type="search" class="gop-search" id="gop-search" placeholder="🔍 Search gear…" aria-label="Search gear" value="' + _escAttr(_searchQ) + '" />' +
         '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="Clear search" title="Clear search"' + (_searchQ ? '' : ' hidden') + '>✕</button>' +

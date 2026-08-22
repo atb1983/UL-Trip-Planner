@@ -93,6 +93,10 @@ function createMockElement(tag) {
       if (selector === '#wt-mn-band') return this._mnBand || (this._mnBand = createMockElement('div'));
       if (selector === '#wt-mn-scrub') return this._mnScrub || (this._mnScrub = createMockElement('div'));
       if (selector === '#wt-mn-readout') return this._mnReadout || (this._mnReadout = createMockElement('div'));
+      if (selector === '#wt-mn-next') return this._mnNext || (this._mnNext = createMockElement('div'));
+      if (selector === '#wt-mn-next-list') return this._mnNextList || (this._mnNextList = createMockElement('div'));
+      if (selector === '.mn-next-up') return this._mnNextUp || (this._mnNextUp = createMockElement('button'));
+      if (selector === '.mn-next-down') return this._mnNextDown || (this._mnNextDown = createMockElement('button'));
       if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
     },
@@ -240,6 +244,42 @@ const tester = new SimpleTester();
 
     sandbox.unmountWeatherTimelineWidget(slot);
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
+  });
+
+  await tester.group('5b. Next-events pager — rows render, past depart re-pins', (t) => {
+    // User request: a component below .mn-stats shows the next 2-3 events
+    // with ▲/▼ pager arrows. On TODAY's label, past events are dropped and
+    // a past depart re-pins to "Depart now" (never recommend the past).
+    const todayShort = new Date().toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    const todayDay = {
+      1: {
+        date: 'Day 1 · ' + todayShort + ', Aug 21',
+        dawn: '05:42', dusk: '20:09',
+        departTime: '00:01', campTime: '18:15',
+        coldest: { temp: '-1.8°C', time: '12:00', label: 'Dawn' },
+        hottest: { temp: '21.4°C', time: '13:00', label: 'Peak' },
+        hours: Array.from({ length: 12 }, (_, i) => ({
+          h: (12 + i < 10 ? '0' : '') + (12 + i), t: 5 + i, r: 0, g: 10
+        }))
+      }
+    };
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: todayDay });
+
+    t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered below the stats');
+    const listEl = slot.querySelector('#wt-mn-next-list');
+    t.assert(!!listEl && listEl.innerHTML.includes('Depart now'), 'Pager list shows the re-pinned Depart now row');
+    t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp') === false,
+      'First page holds 3 rows — camp sits on a later page');
+    const up = slot.querySelector('.mn-next-up');
+    const down = slot.querySelector('.mn-next-down');
+    t.assert(up && up.disabled === true, 'Up arrow disabled at the first page');
+    t.assert(down && down.disabled === false, 'Down arrow enabled when more events follow');
+    // Page forward once: the camp row appears.
+    down.trigger('click');
+    t.assert(!!listEl && listEl.innerHTML.includes('Recommended camp'), 'Paging down surfaces the upcoming camp event');
+    t.assert(!!listEl && listEl.innerHTML.includes('Depart now') === false, 'Paged-away rows leave the list');
   });
 
   await tester.group('6. Card tap opens the full timeline in the right panel', (t) => {

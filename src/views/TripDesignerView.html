@@ -743,8 +743,15 @@
     /* User request: when collapsed the banner height should match just the
        header row — trim the padding + bottom margin so no wasted space
        sits under the title/picked chip. */
-    padding: 4px 10px 4px;
-    margin-bottom: 6px;
+    padding: 3px 10px 3px;
+    margin-bottom: 4px;
+  }
+
+  /* Kill the header row's own bottom margin while collapsed — the gap
+     under the toggle button was the last bit of dead space (user
+     request: "we can collapse a bit further"). */
+  .presets-banner.collapsed .presets-banner-h {
+    margin-bottom: 0;
   }
 
   .presets-banner.collapsed .td-presets {
@@ -826,8 +833,12 @@
      crew + the trip name the preset will generate. Appears on hover/focus
      over any chip carrying [data-preset-info]. */
   .td-preset-popover {
-    position: absolute;
-    z-index: 80;
+    /* Fixed + body-level (JS appends it to document.body): the banner's
+       backdrop-filter creates a stacking context that would trap an
+       absolutely-positioned child underneath the form sections below
+       (user request: the popover showed behind other elements). */
+    position: fixed;
+    z-index: 5000;
     min-width: 180px;
     max-width: 260px;
     padding: 10px 12px;
@@ -856,9 +867,40 @@
     font-size: 12px;
     font-weight: 800;
     color: color-mix(in srgb, var(--td-accent, #06b6d4) 85%, white);
-    margin-bottom: 4px;
+    margin-bottom: 5px;
     text-transform: uppercase;
     letter-spacing: 0.3px;
+  }
+  /* Icon rows (user request): each data-preset-info line becomes an
+     icon + text row so the popover reads like a spec card, not a dump. */
+  .td-preset-popover-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .td-preset-popover-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    line-height: 1.45;
+    font-size: 11px;
+  }
+  .td-preset-popover-ico {
+    flex-shrink: 0;
+    width: 15px;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.55;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  }
+  .td-preset-popover-txt {
+    min-width: 0;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 500;
+  }
+  .td-preset-popover-row:first-child .td-preset-popover-txt {
+    color: var(--text-primary, #f8fafc);
+    font-weight: 700;
   }
 
   /* ── Suggested presets chips (dynamically rendered) ──────────────── */

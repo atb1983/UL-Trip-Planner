@@ -273,8 +273,12 @@ async function runTests() {
       'dialog reuses the score-specific copy keys');
     t.assert(modalCalls.length && modalCalls[0].icon === '🎯',
       'dialog keeps the score icon');
-    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') !== -1,
-      'advice steers the user to add an API key');
+    // User request: no "add an API key" verdict copy — the demo badge is
+    // the honest signal; the advice line shows the real grade copy.
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') === -1,
+      'advice no longer steers to an API key (demo badge is the signal)');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('conditions') !== -1,
+      'advice shows the grade copy (conditions) even in demo mode');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
       'demo score still shown behind the honest badge');
   });
@@ -288,8 +292,8 @@ async function runTests() {
     sb.sandbox.window.mountScoreWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
       'badge reads Demo data when no live weather is available');
-    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') !== -1,
-      'advice calls the score a preview instead of grade copy');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') === -1,
+      'advice no longer calls the score a preview (grade copy only)');
   });
 
   await tester.group('demo/API-key strategy: live weather keeps the grade badge', (t) => {

@@ -191,8 +191,10 @@ Consequences that matter day-to-day:
 7. **Tests** — widget tests + a regression assertion in the appropriate suite.
 
 **If the widget should always be on** (no toggle), declare it on the `system`
-plugin (like `slot-trip-prep`, `slot-score`, `slot-support`) — do not invent a
-plugin id that doesn't exist in the catalog.
+plugin (like `slot-trip-prep`, `slot-support`) — do not invent a plugin id
+that doesn't exist in the catalog. Trip Score is NOT system-owned: it derives
+from the same advisories as Trip Insights & Warnings, so it gates on the
+`insights` plugin (2026-08 user request).
 
 ---
 

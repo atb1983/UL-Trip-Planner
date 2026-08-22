@@ -157,7 +157,8 @@ function mkSlot() {
   assert.ok(slot.innerHTML.includes('trip-history-empty-cta'), 'empty state keeps CTA');
 }
 
-// ─── more-than-4 indicator remains ────────────────────────────────────
+// ─── user request: only the LAST 2 trips show; more-than-2 indicator is
+// a colored, tappable-looking footer ────────────────────────────────────
 {
   const w = buildSandbox();
   const s = loadModule(w, MODULE);
@@ -165,7 +166,10 @@ function mkSlot() {
   const trips = [];
   for (let i = 0; i < 6; i++) trips.push({ name: 'Trip ' + i, activity: 'hike', distance: 3, completedAt: Date.now() - i * 86400000 });
   s.window.mountTripHistoryWidget(slot, { items: trips });
-  assert.ok(slot.innerHTML.includes('+2 more'), 'overflow indicator stays');
+  assert.ok(slot.innerHTML.includes('+4 more'), 'overflow indicator counts beyond the 2 shown trips');
+  assert.strictEqual(slot.querySelectorAll('.thw-item').length, 2, 'only the last 2 trips render');
+  assert.ok(slot.innerHTML.includes('more logged adventures') && slot.innerHTML.indexOf('var(--accent,#06b6d4)') !== -1,
+    'overflow footer is accent-colored so it reads as tappable');
 }
 
 // ─── coords-only trip: activity name + formatted location (bug report) ─

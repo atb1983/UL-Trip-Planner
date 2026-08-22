@@ -3571,12 +3571,13 @@ async function runTests() {
             const metas = {
               ForecastFull: { pluginId: 'weather' },
               Forecast: { pluginId: 'weather' },
-              Score: { pluginId: 'system' },
+              // Trip Score is insights-owned (user request 2026-08).
+              Score: { pluginId: 'insights' },
             };
             return metas[name] || undefined;
           },
         },
-        __WIDGET_PLUGIN_LABELS: { weather: 'Weather', system: 'System' },
+        __WIDGET_PLUGIN_LABELS: { weather: 'Weather', insights: 'Trip Insights', system: 'System' },
       },
     });
     vm.runInContext(combined, sb);
@@ -3621,8 +3622,8 @@ async function runTests() {
     const r2 = i.mountPanel('ScoreFull');
     t.assert(r2 === true, 'ScoreFull mounts');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'system',
-      'base-name meta fallback resolves Score → system');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'insights',
+      'base-name meta fallback resolves Score → insights');
 
     // No pluginId (non-Full panel / unknown widget) → no footer.
     const plainPanel = { mount: function (el) { el.innerHTML = 'plain'; }, unmount: function () {} };

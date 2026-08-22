@@ -441,6 +441,14 @@
         unmount: unmountInsightsWidget
       });
     }
+    // Shared advisory seam (user request): the AT Briefing "Quick Risks"
+    // card must show the SAME advisories as this widget — expose the
+    // canonical derivation + weather fetch so other surfaces consume the
+    // exact same source instead of duplicating heuristics.
+    window.InsightsWidgetAdvisories = {
+      derive: deriveAdvisories,
+      fetch: fetchWeatherData
+    };
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.

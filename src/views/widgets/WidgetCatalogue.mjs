@@ -272,7 +272,11 @@
     label: 'Trip Score', icon: '🛡️', accent: '#10b981',
     category: 'activity', type: 'grid',
     desc: 'Weather safety score with wind, rain, and temperature deductions.',
-    pluginId: 'system'
+    // User request (2026-08): Trip Score is insights-owned — it derives
+    // from the same advisories as Trip Insights & Warnings, so the
+    // `insights` plugin toggle gates the widget (WidgetRegistry
+    // _pluginUnavailable clears the AT slot when the plugin is off).
+    pluginId: 'insights'
   });
 
   WR.registerMeta('Today', {

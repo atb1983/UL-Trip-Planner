@@ -186,7 +186,10 @@ export class MockWeatherProvider extends BaseWeatherProvider {
         clouds: { all: clouds },
         pop: pop,
         uvi: uvi,
-        wind: { speed: windSpeed, deg: Math.floor(Math.random() * 360) }
+        // Deterministic wind direction (user request: demo data must be a
+        // single reproducible source of truth — no Math.random anywhere so
+        // every widget sees byte-identical conditions for a scenario).
+        wind: { speed: windSpeed, deg: (i * 37) % 360 }
       });
     }
 
@@ -216,7 +219,7 @@ export class MockWeatherProvider extends BaseWeatherProvider {
         clouds: { all: (isBad || isExtreme) ? 100 : (isCold ? 80 : 15) },
         dt: mockNow,
         uvi: (isNight || isBad || isExtreme || isCold) ? 0 : (isHeat ? 10 : 4),
-        wind: { speed: currentWind, deg: Math.floor(Math.random() * 360) }
+        wind: { speed: currentWind, deg: 214 }
       },
       forecast: {
         list: list,
@@ -226,7 +229,7 @@ export class MockWeatherProvider extends BaseWeatherProvider {
       moonrise: mockMoonrise,
       moonset: mockMoonset,
       sys: { sunrise: mockSunrise, sunset: mockSunset }, // For _normalize to pick up
-      moonPhase: Math.random()
+      moonPhase: 0.5
     };
   }
 

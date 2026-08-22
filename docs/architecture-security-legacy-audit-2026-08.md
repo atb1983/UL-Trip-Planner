@@ -135,6 +135,37 @@ The current shell is the intended direction:
 
 But `index-shell.html` still inlines a very large dependency graph through classic and module-block includes. This creates include-order and global-state coupling. The window namespace audit contains the growth, but the namespace remains large enough that many changes require understanding hidden callers.
 
+#### 3.2.1 Shared time/recommendation utilities
+
+`src/utils/TripTimeAdvisor.mjs` is the single source of truth for sunrise/sunset computation and recommended depart/camp/return times. It replaced duplicated inline math in:
+
+- `src/views/TripDesignerView.mjs` (`tdComputeSunTimes`, `tdRecommendedStartInfo`, `tdRecommendedDurationInfo`)
+- `src/panels/BriefingPanel.mjs` (`_brCampTimeFromStart`, `_brReturnTimeFromDraft`)
+- `src/views/widgets/ActiveTripFullWidget.mjs` (solar hero depart/camp times and the "Use suggested start" button)
+
+The module exposes `window.TripTimeAdvisor` for legacy include-pipeline consumers and also supports CommonJS for tests. It provides:
+
+- `computeSunTimes(date)` — deterministic sine-wave sunrise/sunset (same anchors as the previous inline implementation)
+- `recommendedDepart(state, sunTimes?)` — sunrise-aware, activity-aware, heat-aware departure recommendation
+- `recommendedCamp(startDate, sunTimes?)` — sunset-adjusted end of hiking day
+- `recommendedReturn(draft, startDate, sunTimes?)` — sunset-adjusted end of last day
+- `recommendedDepartFromRaw / recommendedCampFromRaw / recommendedReturnFromRaw` — convenience wrappers for weather-service `sunriseRaw`/`sunsetRaw` (Unix seconds)
+
+#### 3.2.2 Shared weather-advisory thresholds
+
+`src/views/ActiveTripView.mjs` defines a module-scoped `WX_THRESH` object that aligns the score deductions and hero warning chips:
+
+```js
+var WX_THRESH = {
+  WIND: 30,
+  RAIN: 30,
+  COLD: 2,
+  UV: 8
+};
+```
+
+Both `atComputeWeatherScore` and `atHydrateHeroWeather` consume these constants. `atDeriveAdvisories` is intentionally separate — it produces narrative advisories (season/crew/intensity) rather than sensor-driven thresholds, so it does not use `WX_THRESH`.
+
 ### 3.3 Build and generated output
 
 The source-of-truth rule is correct:

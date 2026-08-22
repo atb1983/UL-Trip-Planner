@@ -2260,6 +2260,10 @@ try {
             moonrise: data.moonrise || firstDay.moonrise,
             moonset: data.moonset || firstDay.moonset,
             isNight: !!data.isNight,
+            // User request: the Conditions Preview must know mock vs live —
+            // the weather service marks demo payloads (missing key / mock
+            // mode) so the client can show the Demo badge instead of "Live".
+            isDemo: !!data.isDemo,
             lastUpdatedRaw: data.lastUpdatedRaw || (current.dt ? current.dt * 1000 : Date.now()),
             lastUpdated: data.lastUpdated || 'N/A'
           };

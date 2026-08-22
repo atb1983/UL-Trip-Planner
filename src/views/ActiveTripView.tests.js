@@ -9240,8 +9240,9 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
 });
 
 // ─── Weather plugin gating: at-hero-weather hidden when weather off, but ───
-// the Trip Score ring stays visible — Trip Score is a BASE widget (user
-// request) that falls back to the intensity heuristic without live weather.
+// the Trip Score ring stays — the ring is insights-owned (user request
+// 2026-08): weather off + insights on → ring visible (intensity-heuristic
+// fallback); insights OFF → ring hidden in every hydrate path.
 tester.group('Weather plugin disabled: hero weather hidden, Trip Score ring stays', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('plugin_weather', 'false');
@@ -9288,6 +9289,56 @@ tester.group('Weather plugin disabled: hero weather hidden, Trip Score ring stay
   tester.assertEq(sep.style.display, 'none', 'ha-telemetry-sep hidden when weather plugin disabled in atHydrateHeroWeather');
 });
 
+// Insights plugin OFF → the hero mission-score ring (#at-ov-score) hides in
+// BOTH hydrate paths (user request 2026-08: no score without the insights
+// plugin, same gate as the score widget + slot).
+tester.group('Insights plugin disabled: hero #at-ov-score ring hidden', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('plugin_insights', 'false');
+
+  const scoreRing = { style: { display: '', setProperty: function () {} }, setAttribute: function () {} };
+  const heroWeather = { style: { display: '' } };
+  const sep = { style: { display: '' } };
+  const wxTemp = { style: { display: '' } };
+  const writes = {};
+
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-ov-score') return scoreRing;
+      if (sel === '#at-hero-weather') return heroWeather;
+      if (sel === '.ha-telemetry-sep') return sep;
+      if (sel === '.wx-temp') return wxTemp;
+      return null;
+    },
+    querySelectorAll: function (sel) {
+      if (sel.startsWith('[data-bind=')) {
+        const bindName = sel.replace('[data-bind="', '').replace('"]', '');
+        return [{
+          set textContent(v) { writes[bindName] = v; },
+          get textContent() { return writes[bindName]; },
+          setAttribute: function () {},
+        }];
+      }
+      return [];
+    },
+  };
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  scoreRing.style.display = '';
+  sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when plugin_insights is false in atHydrateOverview');
+
+  scoreRing.style.display = '';
+  sandbox.window.atHydrateHeroWeather(canvas, { origin: 'Yosemite', intensity: 'mod' });
+  tester.assertEq(scoreRing.style.display, 'none', 'at-ov-score hidden when plugin_insights is false in atHydrateHeroWeather');
+
+  // Re-enabling the plugin restores the ring.
+  sandboxWindow.localStorage.removeItem('plugin_insights');
+  scoreRing.style.display = 'none';
+  sandbox.window.atHydrateOverview(canvas, { origin: 'Yosemite', durationDays: 2, activity: 'hike' });
+  tester.assert(scoreRing.style.display !== 'none', 'at-ov-score restored when insights is re-enabled');
+});
+
 tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   function mkSlot(id, name) {
     return {
@@ -9332,7 +9383,7 @@ tester.group('Weather plugin disabled: slot-hydration-at hidden', function () {
   tester.assertEq(hydSlot.style.display, 'none', 'slot-hydration-at hidden when plugin_weather is false');
 });
 
-tester.group('Weather plugin disabled: slot-score-at stays visible (base widget)', function () {
+tester.group('Insights plugin gates slot-score-at (weather no longer gates it)', function () {
   function mkSlot(id, name) {
     return {
       id: id, name: name, parentNode: null, style: {},
@@ -9361,10 +9412,12 @@ tester.group('Weather plugin disabled: slot-score-at stays visible (base widget)
   const insightsSlot = mkSlot('slot-insights-at', 'Insights');
   focusGrid.appendChild(scoreSlot);
   focusGrid.appendChild(insightsSlot);
+  const arrange = function () { sandbox.window.globalArrangeActiveTripWidgets(); };
 
-  // Trip Score is a BASE widget (user request): with the weather plugin
-  // OFF the score slot stays visible — the score falls back to the
-  // intensity heuristic. A stale plugin-off hide pass must also restore it.
+  // Trip Score is insights-owned (user request): with the WEATHER plugin
+  // OFF the score slot stays visible (insights on) — the score falls back
+  // to the intensity heuristic. A stale plugin-off hide pass must also
+  // restore it.
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.localStorage.setItem('plugin_weather', 'false');
   sandboxWindow.__document__ = {
@@ -9377,14 +9430,26 @@ tester.group('Weather plugin disabled: slot-score-at stays visible (base widget)
   };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   scoreSlot.style.display = 'none'; // simulate a stale plugin-off pass
-  sandbox.window.globalArrangeActiveTripWidgets();
-  tester.assert(scoreSlot.style.display !== 'none', 'slot-score-at stays visible when plugin_weather is false');
-  tester.assertEq(insightsSlot.style.display, undefined, 'slot-insights-at unaffected (core widget)');
+  arrange();
+  tester.assert(scoreSlot.style.display !== 'none', 'slot-score-at stays visible when plugin_weather is false (insights on)');
+  tester.assertEq(insightsSlot.style.display, undefined, 'slot-insights-at unaffected by the arrange pass');
+
+  // Insights plugin OFF → the score slot hides with its owning plugin.
+  sandboxWindow.localStorage.setItem('plugin_insights', 'false');
+  scoreSlot.style.display = '';
+  arrange();
+  tester.assertEq(scoreSlot.style.display, 'none', 'slot-score-at hidden when plugin_insights is false');
+
+  // Re-enabling the plugin restores the slot.
+  sandboxWindow.localStorage.removeItem('plugin_insights');
+  scoreSlot.style.display = 'none'; // simulate a stale plugin-off pass
+  arrange();
+  tester.assert(scoreSlot.style.display !== 'none', 'slot-score-at restored when insights is re-enabled');
 
   // Explicit user hide still wins via Customize visibility.
-  sandbox.window.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-score-at': false }));
+  sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-score-at': false }));
   scoreSlot.style.display = '';
-  sandbox.window.globalArrangeActiveTripWidgets();
+  arrange();
   tester.assertEq(scoreSlot.style.display, 'none', 'slot-score-at hidden when the user explicitly hides it via Customize');
 });
 

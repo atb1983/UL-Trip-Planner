@@ -578,8 +578,15 @@ function mountActiveTripFull(slotEl, props) {
   var sunriseT = hasSun ? (wData.sunrise || _fmtTime(wData.sunriseRaw)) : '';
   var sunsetT = hasSun ? (wData.sunset || _fmtTime(wData.sunsetRaw)) : '';
   var daylightTxt = hasSun ? _fmtHours((wData.sunsetRaw - wData.sunriseRaw)) : '';
-  var startT = hasSun ? _fmtTime(wData.sunriseRaw + 3600) : '';  // suggested start = sunrise + 1h
-  var campT = hasSun ? _fmtTime(wData.sunsetRaw - 7200) : '';    // suggested camp = 2h before sunset
+  var startT = '';
+  var campT = '';
+  try {
+    if (hasSun) {
+      startT = window.TripTimeAdvisor.recommendedDepartFromRaw({ startDate: draft && draft.startDate }, wData.sunriseRaw);
+      startT = startT.time || '';
+      campT = window.TripTimeAdvisor.recommendedCampFromRaw(draft && draft.startDate, wData.sunsetRaw);
+    }
+  } catch (_) {}
   var day1 = (wData && wData.days && wData.days[0]) ? wData.days[0] : null;
   var highC = day1 && day1.peak && day1.peak.temp != null ? day1.peak.temp : (cur ? cur.temp : null);
   var lowC = day1 && day1.cold && day1.cold.temp != null ? day1.cold.temp : null;
@@ -1062,15 +1069,18 @@ function mountActiveTripFull(slotEl, props) {
     solarUseBtn.addEventListener('click', function () {
       try {
         if (!wData || !wData.sunriseRaw) return;
-        var suggestedStart = new Date((wData.sunriseRaw + 3600) * 1000);
-        var iso = suggestedStart.toISOString();
-        var curDraft = _getDraft() || {};
-        curDraft.startDate = iso;
+        var draft = _getDraft() || {};
+        var startInfo = window.TripTimeAdvisor.recommendedDepartFromRaw({ startDate: draft.startDate }, wData.sunriseRaw);
+        var startDate = draft.startDate ? new Date(draft.startDate) : new Date();
+        var timeParts = (startInfo.iso || '07:00').split(':');
+        var localStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(),
+          parseInt(timeParts[0], 10) || 0, parseInt(timeParts[1], 10) || 0, 0);
+        draft.startDate = localStart.toISOString();
         if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(curDraft));
+          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
         }
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Start time updated', 'Trip start set to ' + _fmtTime(wData.sunriseRaw + 3600));
+          window.globalShowToast('Start time updated', 'Trip start set to ' + (startInfo.time || _fmtTime(wData.sunriseRaw / 60 + 60)));
         }
         if (typeof window.globalUpdateTripUI === 'function') {
           var canvas = document.getElementById('shell-canvas');
