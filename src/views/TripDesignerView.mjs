@@ -142,12 +142,12 @@ var PRESETS_BANNER_TEMPLATE = `
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false" title="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg" data-preset-info="Trip: Surprise Me\nActivity: smart pick\nDuration: 1-3d\nDistance: 10-30km\nCrew: solo\nPack: ~8kg">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
     </button>
-    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false">
+    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false" title="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice" data-preset-info="Trip: Custom\nActivity: your choice\nDuration: your choice\nDistance: your choice\nCrew: your choice">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
@@ -1906,6 +1906,70 @@ function tdReadFavouriteSuggestionNames() {
   } catch (_) { return []; }
 }
 
+/** User request: wire a floating info popover over quick preset chips
+ *  carrying [data-preset-info]. Shows destination, distance, duration,
+ *  activity, crew + trip name on hover/focus. The popover is a single
+ *  shared element appended to the banner (positioned absolutely). */
+function tdWirePresetPopovers(canvasEl) {
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  if (!banner || banner.__tdPresetPopWired) return;
+  banner.__tdPresetPopWired = true;
+  // Build the shared popover element once.
+  var pop = document.createElement('div');
+  pop.className = 'td-preset-popover';
+  pop.setAttribute('role', 'tooltip');
+  pop.setAttribute('id', 'td-preset-popover');
+  pop.innerHTML = '<div class="td-preset-popover-title"></div><div class="td-preset-popover-body"></div>';
+  banner.appendChild(pop);
+  var popTitle = typeof pop.querySelector === 'function' ? pop.querySelector('.td-preset-popover-title') : null;
+  var popBody = typeof pop.querySelector === 'function' ? pop.querySelector('.td-preset-popover-body') : null;
+  var hideTimer = null;
+
+  function showFor(btn) {
+    if (!btn) return;
+    var info = typeof btn.getAttribute === 'function' ? btn.getAttribute('data-preset-info') : '';
+    if (!info) return;
+    var nameEl = typeof btn.querySelector === 'function' ? btn.querySelector('.pn') : null;
+    if (popTitle) popTitle.textContent = (nameEl && nameEl.textContent) || 'Preset';
+    if (popBody) popBody.textContent = info;
+    // Position above the chip (or below if near the top edge).
+    var rect = btn.getBoundingClientRect();
+    var bannerRect = banner.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(rect.left - bannerRect.left + rect.width / 2 - 90, bannerRect.width - 200)) + 'px';
+    var above = rect.top - bannerRect.top > 120;
+    pop.style.top = above ? 'auto' : (rect.bottom - bannerRect.top + 6) + 'px';
+    pop.style.bottom = above ? (bannerRect.bottom - rect.top + 6) + 'px' : 'auto';
+    pop.classList.add('show');
+  }
+  function hide() {
+    pop.classList.remove('show');
+  }
+
+  banner.addEventListener('mouseover', function (ev) {
+    var tgt = ev && ev.target;
+    var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
+    if (!btn) return;
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    showFor(btn);
+  });
+  banner.addEventListener('mouseout', function (ev) {
+    var tgt = ev && ev.target;
+    var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
+    if (!btn) return;
+    hideTimer = setTimeout(hide, 120);
+  });
+  banner.addEventListener('focusin', function (ev) {
+    var tgt = ev && ev.target;
+    var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
+    if (btn) showFor(btn);
+  });
+  banner.addEventListener('focusout', function (ev) {
+    var tgt = ev && ev.target;
+    var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
+    if (btn) hide();
+  });
+}
+
 /**
  * Populate the #td-suggested-presets container with compact AI-inspired trip
  * suggestion chips that fill the remaining horizontal space in the presets
@@ -2036,6 +2100,24 @@ function tdRenderSuggestedPresets(canvasEl) {
     btn.type = 'button';
     btn.className = 'td-preset td-suggested-preset';
     btn.setAttribute('data-suggested', s.id);
+
+    // User request: info popover on each quick preset chip so the user
+    // sees destination, distance, duration, activity, crew + the trip name
+    // it will generate before picking. Uses a native title (quick tooltip)
+    // AND a richer data-attribute-driven popover wired below.
+    var infoLines = [];
+    if (s.tripName) infoLines.push('Trip: ' + s.tripName);
+    if (s.dest) infoLines.push('Destination: ' + s.dest);
+    else infoLines.push('Destination: (pick on map)');
+    infoLines.push('Activity: ' + s.activity);
+    infoLines.push('Duration: ' + s.durationDays + 'd');
+    infoLines.push('Distance: ' + s.distance + 'km');
+    if (s.crew) infoLines.push('Crew: ' + s.crew);
+    if (s.packWeight) infoLines.push('Pack: ~' + s.packWeight + 'kg');
+    var infoText = infoLines.join('\\n');
+    btn.setAttribute('title', infoText);
+    btn.setAttribute('data-preset-info', infoText);
+    btn.setAttribute('aria-describedby', 'td-preset-popover');
 
   var iconSpan = document.createElement('span');
   iconSpan.className = 'pi';
@@ -3109,6 +3191,10 @@ function globalMountTripDesignerView(canvasEl, props) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tdTogglePresetsBanner(canvasEl); }
       });
     }
+    // User request: info popover on quick preset chips. Hover/focus any chip
+    // carrying [data-preset-info] → show a floating card with destination,
+    // km, duration, activity, crew + the trip name it will generate.
+    tdWirePresetPopovers(canvasEl);
     // Whole-component toggle (collapsed only): when the banner is collapsed,
     // tapping ANYWHERE on the card — padding and gaps included — re-expands
     // it. Exclusions: the header row (owns its own clicks), the Next-step
@@ -9067,6 +9153,19 @@ function resetDraft(canvasEl) {
   tdSetStartingPoint(canvasEl, false);
   tdSetPresetsBanner(canvasEl, false);
   tdShowPickedPreset(canvasEl, null);
+  // User request: reset also clears the highlighted preset chip(s) — both
+  // the main #td-presets buttons (.active / aria-pressed) and the suggested
+  // chips (.td-active). Without this the previous pick stays highlighted
+  // after a blank-slate reset.
+  var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
+  for (var pi = 0; pi < allPresets.length; pi++) {
+    var p = allPresets[pi];
+    if (p.classList) p.classList.remove('active', 'td-active');
+    if (p.setAttribute) {
+      p.setAttribute('aria-pressed', 'false');
+      p.removeAttribute('data-suggested-picked');
+    }
+  }
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);

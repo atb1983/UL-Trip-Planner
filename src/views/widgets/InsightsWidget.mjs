@@ -231,10 +231,20 @@
     // request). Only when no severe (red-icon) advisory already fired.
     try {
       var hasSevere = advisories.some(function (a) { return a && /🚩|⚠️|❄️|🐻/.test(a.icon); });
-      if (!hasSevere && typeof window !== 'undefined' && window.PluginKeyAvailability &&
-          typeof window.PluginKeyAvailability.computeStatus === 'function') {
-        var _st = window.PluginKeyAvailability.computeStatus('weather');
-        if (_st && (_st.available === false || _st.demo === true)) {
+      if (!hasSevere) {
+        // Delegate to WeatherDemoState (single source of truth).
+        var _isDemo = false;
+        try {
+          if (typeof window !== 'undefined' && window.WeatherDemoState &&
+              typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+            _isDemo = window.WeatherDemoState.isWeatherDemo();
+          } else if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+              typeof window.PluginKeyAvailability.computeStatus === 'function') {
+            var _st = window.PluginKeyAvailability.computeStatus('weather');
+            _isDemo = !!(_st && (_st.available === false || _st.demo === true));
+          }
+        } catch (_) { /* best-effort */ }
+        if (_isDemo) {
           advisories.unshift({
             icon: '🚩',
             title: 'Severe weather watch (demo)',

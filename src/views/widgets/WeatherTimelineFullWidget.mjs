@@ -60,10 +60,10 @@ import {
     // legacy unscoped `button { width:100%; margin-top:25px; padding:20px;
     // font-size:20px }` from _forms.css — otherwise the day tabs stretch
     // full-width and get pushed down (same reset as .wt-day-tab-btn / .strat-btn).
-    + '.wtf-day-tab{background:rgba(255,255,255,0.03);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:999px;color:var(--text-secondary,#94a3b8);padding:7px 14px;font-size:11.5px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:6px;transition:all 0.15s ease;white-space:nowrap;width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;}'
+    + '.wtf-day-tab{background:rgba(255,255,255,0.03);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:999px;color:var(--text-secondary,#94a3b8);padding:4px 10px;font-size:10.5px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;white-space:nowrap;width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;}'
     + '.wtf-day-tab:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
     + '.wtf-day-tab.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.18);}'
-    + '.wtf-day-tab .day-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0.7;}'
+    + '.wtf-day-tab .day-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0.7;}'
     // ── View toggle (List ⇄ Timeline) — sits in the header ──
     + '.wtf-view-toggle{display:inline-flex;border-radius:7px;border:1px solid var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);overflow:hidden;flex-shrink:0;margin:0;}'
     + '.wtf-view-toggle button{border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Inter,sans-serif;font-size:10.5px;font-weight:700;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;width:auto;margin:0;box-sizing:border-box;}'
@@ -85,8 +85,21 @@ import {
     + '.wtf-hazard-note b{color:var(--warning,#f59e0b);}'
     + '.wtf-hazard-note .h-items{display:flex;flex-wrap:wrap;gap:4px 14px;}'
     + '.wtf-hazard-note .h-item{display:inline-flex;align-items:center;gap:5px;}'
+    + '.wtf-hazard-note .wtf-haz-jump{border:none;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:3px 6px;border-radius:6px;transition:background 0.15s ease,box-shadow 0.15s ease;display:inline-flex;align-items:center;gap:5px;}'
+    + '.wtf-hazard-note .wtf-haz-jump:hover{background:rgba(245,158,11,0.16);box-shadow:0 0 0 1px rgba(245,158,11,0.3);}'
+    + '.wtf-hazard-note .wtf-haz-jump:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    + '.wtf-event-row.wtf-haz-highlight{outline:2px solid var(--warning,#f59e0b);outline-offset:1px;box-shadow:0 0 12px rgba(245,158,11,0.35);animation:wtf-haz-flash 1.6s ease-in-out 2;}'
+    + '@keyframes wtf-haz-flash{0%,100%{outline-color:var(--warning,#f59e0b);}50%{outline-color:transparent;}}'
     // ── v3 Key Events List — chronologically anchored by a time rail ──
-    + '.wtf-event-list{display:flex;flex-direction:column;gap:3px;}'
+    // Scrollable multi-day column: all days stack vertically with a
+    // separator header between them; day-tabs act as jump-to anchors.
+    + '.wtf-event-list{display:flex;flex-direction:column;gap:3px;max-height:none;}'
+    + '.wtf-events-scroll{max-height:560px;overflow-y:auto;scroll-behavior:smooth;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-right:2px;}'
+    + '.wtf-day-sep{display:flex;align-items:center;gap:10px;margin:14px 2px 6px;padding-top:12px;border-top:1px solid var(--border-strong,rgba(255,255,255,0.13));scroll-margin-top:8px;}'
+    + '.wtf-day-sep:first-child{margin-top:0;padding-top:0;border-top:none;}'
+    + '.wtf-day-sep-ico{font-size:15px;line-height:1;}'
+    + '.wtf-day-sep-lbl{font-size:12px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.3px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+    + '.wtf-day-sep-lbl b{color:var(--text-primary,#f8fafc);}'
     + '.wtf-phase-label{display:flex;align-items:center;gap:8px;margin:7px 2px 3px;font-size:10px;font-weight:800;letter-spacing:0.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b);}'
     + '.wtf-phase-label:first-child{margin-top:0;}'
     + '.wtf-phase-label::after{content:\'\';flex:1;height:1px;background:var(--border-mockup,rgba(255,255,255,0.08));}'
@@ -156,6 +169,12 @@ import {
     + '.tl-stage.mode-temp .tl-curve-zone{height:210px;}'
     + '.tl-stage.mode-hourly .tl-curve-zone{display:none;}'
     + '.wt-svg-temp-curve{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;}'
+    // ── Range clipping (quick trips): the inner wrapper is scaled so the
+    // active hour sub-range fills the stage width. Children keep their
+    // 0-100% positioning; the wrapper stretches + shifts to expose only
+    // the [lo,hi] window. ──
+    + '.tl-range-clip{position:absolute;inset:0;overflow:hidden;z-index:1;}'
+    + '.tl-range-inner{position:absolute;top:0;bottom:0;left:0;width:100%;transform-origin:left center;}'
     + '.tl-gridlines{position:absolute;inset:0;z-index:2;pointer-events:none;}'
     + '.tl-gridline{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.07);}'
     + '.tl-xaxis{position:absolute;left:0;right:0;bottom:2px;height:13px;z-index:3;pointer-events:none;}'
@@ -187,11 +206,11 @@ import {
     + '.tl-gust-dot{width:4px;height:4px;border-radius:50%;background:var(--purple,#a855f7);box-shadow:0 0 5px rgba(168,85,247,0.8);}'
     + '.tl-hour-lbl{font-size:9.5px;font-family:var(--font-mono,monospace);font-weight:700;color:var(--text-secondary,#94a3b8);}'
     + '.tl-stage.mode-hourly .tl-hour-lbl{font-size:10.5px;}'
-    + '.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:nowrap;gap:6px 14px;min-width:0;overflow-x:auto;white-space:nowrap;font-family:var(--font-mono,monospace);scrollbar-width:thin;-webkit-overflow-scrolling:touch;}'
+    + '.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-width:0;font-family:var(--font-mono,monospace);}'
     + '.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;color:var(--text-secondary,#94a3b8);}'
     + '.wt-scrub-hud .sh strong{font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);}'
     + '.wt-scrub-hud .sh-ico{font-size:14px;line-height:1;}'
-    + '.wt-scrub-hud .sh-status{margin-left:auto;}'
+    + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:4px 0 0;display:flex;justify-content:flex-start;}'
     + '.card-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;padding:3px 10px;border-radius:99px;white-space:nowrap;}'
     + '.card-badge.cyan{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);}'
     + '.card-badge.purple{color:var(--purple,#a855f7);background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);}'
@@ -210,7 +229,7 @@ import {
     } else if (hazInfo && hazInfo.count > 0) {
       metaHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
     }
-    return window.BaseWidget.header('📊', '24h Trekking Timeline', '', {
+    return window.BaseWidget.header('📊', _t('widget.title.weatherTimelineFull', 'Timeline'), '', {
       titleId: 'weather-timeline-full-title',
       i18nKey: 'widget.title.weatherTimelineFull',
       metaHtml: metaHtml,
@@ -236,7 +255,12 @@ import {
     var sev = hazardSeverity(d);
     var items = '';
     for (var i = 0; i < b.hazards.length; i++) {
-      items += '<span class="h-item"><span class="hi">' + b.hazards[i].ico + '</span><span>' + b.hazards[i].text + '</span></span>';
+      // Wire each hazard item as a jump-to control: clicking it scrolls the
+      // matching warn-row event into view (user request: hover/click a
+      // hazard highlights or takes us to the hazard in the timeline).
+      var hazIco = b.hazards[i].ico || '⚠️';
+      var hazText = b.hazards[i].text || '';
+      items += '<button type="button" class="h-item wtf-haz-jump" data-wtf-haz-ico="' + _esc(hazIco) + '" aria-label="Jump to ' + _esc(hazText.replace(/<[^>]+>/g, '')) + '"><span class="hi">' + hazIco + '</span><span>' + hazText + '</span></button>';
     }
     return '<div class="wtf-hazard-note ' + (sev === 'red' ? 'red' : '') + '"><span class="hi">⚠️</span><div><b>' + b.hazards.length + ' hazard' + (b.hazards.length > 1 ? 's' : '') + ' detected</b><div class="h-items" style="margin-top:3px;">' + items + '</div></div></div>';
   }
@@ -340,6 +364,57 @@ import {
     return html;
   }
 
+  // ── Scrollable multi-day list: all days stacked vertically with a
+  // separator header per day. Day-tabs act as jump-to anchors that scroll
+  // the corresponding day separator into view (user request).
+  function _renderAllDaysList(multiDayData) {
+    var keys = Object.keys(multiDayData);
+    var html = '<div class="wtf-events-scroll">';
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var d = multiDayData[k];
+      // Day separator header — the scroll target for the jump-to tabs.
+      var dayNum = parseInt(k, 10);
+      var dayIco = d.quickTrip ? '⚡' : '📅';
+      html += '<div class="wtf-day-sep" id="wtf-day-sep-' + _esc(k) + '" data-day="' + _esc(k) + '">'
+        + '<span class="wtf-day-sep-ico" aria-hidden="true">' + dayIco + '</span>'
+        + '<span class="wtf-day-sep-lbl"><b>' + _esc(d.date) + '</b></span>'
+        + '</div>';
+      html += _renderEventList(d);
+    }
+    return html + '</div>';
+  }
+
+  // ── Hazard jump-to: clicking a hazard item scrolls + highlights the
+  // matching warn-row event in the scrollable list (user request).
+  function _wireHazardJumps(slotEl) {
+    var haz = slotEl.querySelector('#wtf-hazard');
+    if (!haz || typeof haz.addEventListener !== 'function') return;
+    haz.addEventListener('click', function (ev) {
+      var target = ev && ev.target;
+      var btn = target && typeof target.closest === 'function'
+        ? target.closest('[data-wtf-haz-ico]') : null;
+      if (!btn) return;
+      if (ev.preventDefault) ev.preventDefault();
+      var ico = btn.getAttribute('data-wtf-haz-ico') || '';
+      // Find the first warn-row whose icon matches the hazard icon and
+      // scroll it into view + flash the highlight.
+      var rows = slotEl.querySelectorAll('.wtf-event-row.warn-row');
+      var hit = null;
+      for (var i = 0; i < rows.length; i++) {
+        var rowIco = rows[i].querySelector('.wtf-ev-ico');
+        if (rowIco && rowIco.textContent === ico) { hit = rows[i]; break; }
+      }
+      // Fallback: any warn-row.
+      if (!hit && rows.length) hit = rows[0];
+      if (hit && typeof hit.scrollIntoView === 'function') {
+        try { hit.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+        hit.classList.add('wtf-haz-highlight');
+        setTimeout(function () { hit.classList.remove('wtf-haz-highlight'); }, 3400);
+      }
+    });
+  }
+
   // ── Timeline view — data-driven curve + aligned hourly strip ──
   function _wireEventNotifications(slotEl) {
     var events = slotEl.querySelector('#wtf-events');
@@ -371,6 +446,24 @@ import {
   }
 
   // ── Timeline view — data-driven curve + aligned hourly strip ──
+  // Compute the visible x-range for a day. Full trips show 0-24h; quick
+  // trips (no overnight) clip to the trek window (depart → return) padded by
+  // 1h each side so the pins stay visible (user request: show only the trip
+  // range, not the full 24h).
+  function _visibleRange(d) {
+    var startStr = d.departTime || '06:00';
+    var endStr = d.quickTrip ? (d.returnTime || '19:00') : (d.campTime || '18:00');
+    var sH = parseInt(String(startStr).split(':')[0], 10);
+    var eH = parseInt(String(endStr).split(':')[0], 10);
+    if (isNaN(sH) || isNaN(eH) || eH <= sH) return null; // full 24h
+    var pad = 1;
+    var lo = Math.max(0, sH - pad);
+    var hi = Math.min(24, eH + pad + 1); // +1 so the end hour column is fully visible
+    // Only clip if the window is meaningfully narrower than 24h (e.g. < 20h).
+    if (hi - lo >= 23) return null;
+    return { lo: lo, hi: hi, span: hi - lo };
+  }
+
   function _renderTimeline(d) {
     var path = buildTempPath(d);
     var dots = tempDots(d);
@@ -390,14 +483,34 @@ import {
       xLabels += '<span class="tl-xlabel" style="left:' + pct.toFixed(1) + '%">' + (h < 10 ? '0' : '') + h + '</span>';
     }
 
+    // Range clipping (user request): for a quick trip (narrow trek window)
+    // wrap the curve-zone children in a clip container that shows only the
+    // active hour range, rescaled to fill the stage width. Full-day trips
+    // keep the original 0-24h layout (no wrapper).
+    var rng = _visibleRange(d);
+    var clipOpen = rng ? '<div class="tl-range-clip" data-range-lo="' + rng.lo + '" data-range-hi="' + rng.hi + '"><div class="tl-range-inner">' : '';
+    var clipClose = rng ? '</div></div>' : '';
+    // When clipping, grid lines + x-labels only render inside the range.
+    if (rng) {
+      gridLines = '';
+      xLabels = '';
+      for (var gh = rng.lo; gh < rng.hi; gh += 1) {
+        var gFrac = (gh - rng.lo + 0.5) / rng.span;
+        var gpct = gFrac * 100;
+        gridLines += '<span class="tl-gridline" style="left:' + gpct.toFixed(1) + '%"></span>';
+        xLabels += '<span class="tl-xlabel" style="left:' + gpct.toFixed(1) + '%">' + (gh < 10 ? '0' : '') + gh + '</span>';
+      }
+    }
+
     var html = '<div class="wtf-tl-body">'
-      + '<div class="tl-stage mode-both" id="wtf-tl-stage">'
+      + '<div class="tl-stage mode-both' + (rng ? ' tl-range-clipped' : '') + '" id="wtf-tl-stage">'
       +   '<div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode">'
       +     '<button type="button" data-tl-mode="both" aria-pressed="true" class="active">🟰 Both</button>'
       +     '<button type="button" data-tl-mode="hourly" aria-pressed="false">💧 Hourly</button>'
       +     '<button type="button" data-tl-mode="temp" aria-pressed="false">🌡️ Temp</button>'
       +   '</div>'
       +   '<div class="tl-curve-zone">'
+      +     clipOpen
       +     '<svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
       +       '<defs><linearGradient id="wtfTempGrad" x1="0" y1="0" x2="0" y2="1">'
       +         '<stop offset="0%" stop-color="rgba(245,158,11,0.45)"/><stop offset="60%" stop-color="rgba(6,182,212,0.2)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
@@ -414,6 +527,7 @@ import {
       +     '<div class="tl-dot hot" id="wtf-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%" title="Hottest: ' + dots.hot.temp + '°C"><span class="tl-dot-lbl">' + dots.hot.temp + '°</span></div>'
       +     '<div class="tl-scrub" id="wtf-scrub"></div>'
       +     '<div class="tl-xaxis">' + xLabels + '</div>'
+      +     clipClose
       +   '</div>'
       +   '<div class="tl-detail-strip" id="wtf-hourly-grid"></div>'
       +   '<div class="wt-scrub-hud">'
@@ -426,14 +540,23 @@ import {
       + '</div>'
       + '</div>';
 
-    return { html: html, bandLeft: bandLeft, bandWidth: bandWidth, endTime: endTime, d: d, path: path, dots: dots };
+    return { html: html, bandLeft: bandLeft, bandWidth: bandWidth, endTime: endTime, d: d, path: path, dots: dots, rng: rng };
   }
 
   function _updateScrub(wrap, d, item, isDefault) {
     var hNum = parseInt(item.h, 10);
     var scrub = wrap.querySelector('#wtf-scrub');
     if (scrub) {
-      scrub.style.left = (hourX(hNum) * 100).toFixed(1) + '%';
+      // When the stage is range-clipped, map the hour into the visible
+      // sub-range so the scrub line tracks the cursor inside the clip.
+      var rng = _visibleRange(d);
+      var leftPct;
+      if (rng) {
+        leftPct = ((hNum - rng.lo + 0.5) / rng.span) * 100;
+      } else {
+        leftPct = hourX(hNum) * 100;
+      }
+      scrub.style.left = leftPct.toFixed(1) + '%';
       scrub.classList.toggle('on', !isDefault);
     }
     function set(id, txt) { var el = wrap.querySelector('#' + id); if (el) el.textContent = txt; }
@@ -453,6 +576,11 @@ import {
     var stage = slotEl.querySelector('#wtf-tl-stage');
     if (!stage) return;
     var hrs = fullHours(d);
+    // Range clipping: when the stage is clipped, map the cursor fraction to
+    // the visible [lo,hi] hour range instead of the full 0-23 scale.
+    var rng = _visibleRange(d);
+    var loH = rng ? rng.lo : 0;
+    var spanH = rng ? rng.span : 24;
 
     // Mode toggle re-renders with the chosen detail set.
     var modeBtns = slotEl.querySelectorAll('.tl-mode-toggle button');
@@ -476,7 +604,7 @@ import {
       var rect = stage.getBoundingClientRect();
       if (!rect || !rect.width) return;
       var frac = (ev.clientX - rect.left) / rect.width;
-      var idx = Math.max(0, Math.min(23, Math.round(frac * 24 - 0.5)));
+      var idx = Math.max(loH, Math.min(loH + spanH - 1, loH + Math.round(frac * spanH - 0.5)));
       var cols = slotEl.querySelectorAll('.tl-hour');
       for (var ci = 0; ci < cols.length; ci++) cols[ci].classList.remove('active');
       if (cols[idx]) cols[idx].classList.add('active');
@@ -501,6 +629,19 @@ import {
     var view = slotEl.querySelector('#wtf-view-timeline');
     view.innerHTML = tl.html;
 
+    // Range clipping (quick trips): stretch + shift the inner wrapper so the
+    // active hour sub-range fills the stage. The children keep their 0-100%
+    // positioning; the transform exposes only [lo,hi].
+    if (tl.rng) {
+      var inner = view.querySelector('.tl-range-inner');
+      if (inner) {
+        var scale = 100 / tl.rng.span;
+        var shift = -tl.rng.lo * scale;
+        inner.style.width = scale.toFixed(2) + '%';
+        inner.style.transform = 'translateX(' + shift.toFixed(2) + '%)';
+      }
+    }
+
     var band = view.querySelector('#wtf-trek-band');
     if (band) { band.style.left = tl.bandLeft.toFixed(1) + '%'; band.style.width = Math.max(0, tl.bandWidth).toFixed(1) + '%'; }
     var pinD = view.querySelector('#wtf-pin-depart');
@@ -515,6 +656,20 @@ import {
     }
 
     renderHourlyGrid(view.querySelector('#wtf-hourly-grid'), d);
+    // Range clipping for the hourly strip: hide columns outside the visible
+    // [lo,hi] window so the strip matches the clipped curve (quick trips).
+    if (tl.rng) {
+      var grid = view.querySelector('#wtf-hourly-grid');
+      if (grid) {
+        grid.style.gridTemplateColumns = 'repeat(' + tl.rng.span + ', minmax(0, 1fr))';
+        var cols = grid.children || grid._children || [];
+        for (var ci = 0; ci < cols.length; ci++) {
+          if (cols[ci] && cols[ci].style) {
+            cols[ci].style.display = (ci >= tl.rng.lo && ci < tl.rng.hi) ? '' : 'none';
+          }
+        }
+      }
+    }
     _wireTimeline(slotEl, d);
   }
 
@@ -533,12 +688,15 @@ import {
     }
 
     var currentView = 'list';
+    var currentDay = '1';
     var headerHtml = _renderHeader(isDemo, hazInfo, currentView);
     var bodyHtml = '<div class="wtf-body">'
       + _renderDayTabs(multiDayData)
       + '<div id="wtf-view-list">'
       +   '<div id="wtf-hazard" style="margin-bottom:8px;">' + _renderHazardBanner(multiDayData[1] || DEFAULT_MULTI_DAY[1]) + '</div>'
-      +   '<div class="wtf-event-list" id="wtf-events">' + _renderEventList(multiDayData[1] || DEFAULT_MULTI_DAY[1]) + '</div>'
+      // Scrollable multi-day list: all days stack vertically with a
+      // separator header per day; day-tabs jump-to the separator.
+      +   '<div class="wtf-event-list" id="wtf-events">' + _renderAllDaysList(multiDayData) + '</div>'
       + '</div>'
       + '<div id="wtf-view-timeline" style="display:none;"></div>'
       + '</div>';
@@ -556,8 +714,13 @@ import {
 
     if (isDemo) _wireDemoBadge(slotEl);
     _wireEventNotifications(slotEl);
+    _wireHazardJumps(slotEl);
 
-    // ── Day tabs: switch day → re-render list + timeline + hazard ──
+    // ── Day tabs: jump-to the day separator in the scrollable list ──
+    // (user request: day-tabs became a jump-to control, not a single-day
+    // switcher). The list view stacks ALL days; clicking a tab scrolls the
+    // matching #wtf-day-sep-<day> into view and re-renders the timeline view
+    // (curve is per-day) + the hazard banner for that day.
     var tabBtns = slotEl.querySelectorAll('.wtf-day-tab');
     tabBtns.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -568,11 +731,15 @@ import {
         btn.classList.add('active');
         btn.setAttribute('aria-selected', 'true');
         var dayNum = btn.getAttribute('data-day') || '1';
+        currentDay = dayNum;
         var d = multiDayData[dayNum] || DEFAULT_MULTI_DAY[1];
         var haz = slotEl.querySelector('#wtf-hazard');
         if (haz) haz.innerHTML = _renderHazardBanner(d);
-        var events = slotEl.querySelector('#wtf-events');
-        if (events) events.innerHTML = _renderEventList(d);
+        // Jump-to: scroll the day separator into view (smooth).
+        var sep = slotEl.querySelector('#wtf-day-sep-' + dayNum);
+        if (sep && typeof sep.scrollIntoView === 'function') {
+          try { sep.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+        }
         if (currentView === 'timeline') _renderTimelineView(slotEl, d, currentView);
       });
     });
@@ -595,9 +762,7 @@ import {
         if (listView) listView.style.display = isList ? '' : 'none';
         if (tlView) tlView.style.display = isList ? 'none' : '';
         if (!isList) {
-          var dayNum = '';
-          tabBtns.forEach(function (b) { if (b.classList.contains('active')) dayNum = b.getAttribute('data-day') || '1'; });
-          var d = multiDayData[dayNum] || DEFAULT_MULTI_DAY[1];
+          var d = multiDayData[currentDay] || DEFAULT_MULTI_DAY[1];
           _renderTimelineView(slotEl, d, currentView);
         }
       });
@@ -631,9 +796,9 @@ import {
     }
     if (window.WidgetRegistry && typeof window.WidgetRegistry.registerMeta === 'function') {
       window.WidgetRegistry.registerMeta('WeatherTimelineFull', {
-        label: '24h Trekking Timeline', icon: '📊', accent: '#38bdf8',
+        label: 'Timeline', icon: '📊', accent: '#38bdf8',
         category: 'cond', type: 'grid',
-        desc: 'Full 24h trekking timeline — key events, temperature curve, rain & wind.',
+        desc: 'Full trekking timeline — key events, temperature curve, rain & wind.',
         pluginId: 'weather'
       });
     }

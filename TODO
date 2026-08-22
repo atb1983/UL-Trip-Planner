@@ -2,22 +2,49 @@
 
 
 weather timeline. 
-   weather timeline.  it needs to be shown in 1 single column. 
-  weahter timeline do not show "wt-mn-stage.
-
-  - 24h Trekking Timeline rename it to just Timeline
-  - make the 24h Trekking Timeline timeline that it scrolls down it shows the next days Timeline (depending on the duration of the trip of course) add some separation between days, maybe some horizontal line separator . <div class="wtf-day-tabs" role="tablist" aria-label="Trekking Day"><button type="button" class="wtf-day-tab active" data-day="1" role="tab" aria-selected="true"><span class="day-dot"></span> Day 1 · Fri, Aug 21</button><button type="button" class="wtf-day-tab" data-day="2" role="tab" aria-selected="false"><span class="day-dot"></span> Day 2 · Sat, Aug 22</button><button type="button" class="wtf-day-tab" data-day="3" role="tab" aria-selected="false"><span class="day-dot"></span> Day 3 · Sun, Aug 23</button></div> will becoame a jump to  kind of control
- - <div class="wt-scrub-hud"><span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wtf-sh-time">06:00</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="wtf-sh-temp">+1°C</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wtf-sh-rain" style="color:var(--ice,#38bdf8)">5% · 0.5 mm/h</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="wtf-sh-gust" style="color:var(--purple,#a855f7)">18 km/h</strong></span><span class="sh sh-status"><span id="wtf-sh-status" class="card-badge green">DEPART</span></span></div> show the  sh depart and wtf-sh-status in the next line
-
-
-  - the depart and camp should actually say ´Recommended depart´, ´recommended camp´
-       if its a quick trip , meaning that there is not overnight. we cannot say reocmmended camp, but rather recommneded return. the 24h Trekking Timeline should do the same. and it should take into account the range of the trip i.e. if departing at 17:00 and duration just a few hours. we show the timeline for that range only.
-  make he pills or format a bit smaller or they use too much space <div class="wtf-day-tabs" role="tablist" aria-label="Trekking Day"><button type="button" class="wtf-day-tab active" data-day="1" role="tab" aria-selected="true"><span class="day-dot"></span> Day 1 · Fri, Aug 21</button><button type="button" class="wtf-day-tab" data-day="2" role="tab" aria-selected="false"><span class="day-dot"></span> Day 2 · Sat, Aug 22</button><button type="button" class="wtf-day-tab" data-day="3" role="tab" aria-selected="false"><span class="day-dot"></span> Day 3 · Sun, Aug 23</button></div>
-
-wtf-events if notification plugin is enabled and we hover over a row i.e. class="wtf-event-row pin-depart" can we add a overlay button that allow us to create a notification that will trigger at that time for that event? we have the notification center
+  
+- wtf-events if notification plugin is enabled and we hover over a row i.e. class="wtf-event-row pin-depart" can we add a overlay button that allow us to create a notification that will trigger at that time for that event? we have the notification center
 wtf-events . hazard section if we hover or click on a hazard, it should hihglight or take us to the hazard in the timeline
 
+ this is pushed downwards . see agents.md
+  <button type="button" class="h-item wtf-haz-jump" data-wtf-haz-ico="🌧️" aria-label="Jump to Heavy rain up to 85% around 15:00"><span class="hi">🌧️</span><span>Heavy rain up to <b>85%</b> around 15:00</span></button>
+
+- <div class="wtf-day-sep" id="wtf-day-sep-1" data-day="1"><span class="wtf-day-sep-ico" aria-hidden="true">📅</span><span class="wtf-day-sep-lbl"><b>Day 1 · Fri, Aug 21</b></span></div> we need some bg and corner rounded borders or something so it is easy to know that this is a day section.
+
+ - if scrolling down and reachign a new day the class="wtf-day-tabs" should be synched
+ - the info isnide class="wtf-day-tabs" coudl be more condesed
+ - move <span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wtf-sh-time">06:00</strong></span> to this row  (put it to hte left of <span class="sh sh-status"><span id="wtf-sh-status" class="card-badge green">DEPART</span></span>)
+
+ - "tl-range-clip" this seems to be broken, all the elments are crampped to the left
+ - moved the  <div class="tl-mode-toggle" role="group" aria-label="Timeline detail mode"><button type="button" data-tl-mode="both" aria-pressed="true" class="active">🟰 Both</button><button type="button" data-tl-mode="hourly" aria-pressed="false">💧 Hourly</button><button type="button" data-tl-mode="temp" aria-pressed="false">🌡️ Temp</button></div> and add a ... button with a poopver with the options there.
+ - class="widget weather-timeline-widget" it should only use 1 slot .
+ 
+
+General: 
+- when using demo (due to lack of api key) I still see the forecsat widget or Alpine Conditions & Summit Lapse Rate taking different weather conditions.
+
+
+trip designer: 
+
+- we added tool tips to the quick presets. but the popover shows bhind other elements
+- <div class="presets-banner-h"  when this is collapse we have some empty space below the toggle button. td-presets-toggle.  we can collapse a bit further
+
+
+
+active trip:
+
+- <div class="ov-empty-state" id="ov-focus-empty" hidden="" aria-hidden="true">
+      <span class="ov-empty-ic" aria-hidden="true">🎯</span>
+      <span class="ov-empty-txt">No focus items configured.</span>
+    </div> only show this if no other widgets in that sectio nare shown.
+    same as with <div class="ov-empty-state" id="ov-secondary-empty" hidden="" aria-hidden="true">
+      <span class="ov-empty-ic" aria-hidden="true">📋</span>
+      <span class="ov-empty-txt">No additional items configured.</span>
+    </div>
 
 
 
 
+
+Widgent´s gallery 
+  - audit file:///Users/alex/Documents/UL%20Trip%20Planner/UL-Trip-Planner/proposal/widget-gallery-v2-mockup.html and see we we can update our <div class="wg-card wg-card-enter" data-widget-id="slot-hydration" style="--card-accent:#3b82f633;animation-delay:0ms" tabindex="0" role="button" aria-label="Hydration &amp; Nutrition Widget" title="Click to preview • Toggle to show/hide"><div class="wg-card-head"><div class="wg-card-icon" style="--card-accent:#3b82f6">💧</div><div class="wg-card-info"><div class="wg-card-name">Hydration &amp; Nutrition<span class="wg-plugin-badge">Weather</span></div><div class="wg-card-desc">Daily water target, electrolytes, and calorie estimate for your next trip.</div></div><button type="button" class="wg-card-toggle on" data-toggle="slot-hydration" aria-label="Hide Hydration &amp; Nutrition" role="switch" aria-checked="true"><span class="wg-card-toggle-dot"></span></button></div></div> (widget gallery items)

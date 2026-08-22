@@ -1898,10 +1898,10 @@
       // User request: Elevation Profile is an Active-Trip widget only —
       // no dashboard slot, so no preview mount entry here.
       'slot-hydration': 'HydrationTracker',
-      // My Notes is a base Active-Trip widget with no dashboard slot — its
-      // gallery preview mounts the real Notes widget into a slot-notes-at
-      // stand-in (same pattern as the weather/map AT widgets).
-      'slot-notes-at': 'Notes',
+      // My Notes mounts on the dashboard grid (slot-notes) AND the Active
+      // Trip. The gallery preview mounts the real Notes widget into a
+      // slot-notes stand-in.
+      'slot-notes': 'Notes',
       // Trip Score is a base Active-Trip widget with no dashboard slot — its
       // gallery preview mounts the real Score widget into a slot-score-at
       // stand-in (same pattern as My Notes above).

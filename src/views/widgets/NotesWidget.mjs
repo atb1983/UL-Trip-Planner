@@ -187,10 +187,16 @@ function _writeNotes(notes) {
     if (typeof window !== 'undefined' && window.TripDialedStorage &&
         typeof window.TripDialedStorage.set === 'function') {
       window.TripDialedStorage.set(NOTES_STORAGE_KEY, notes, { migrate: true });
+      if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('notes:changed', { detail: { notes: notes } })); } catch (_) {}
+      }
       return;
     }
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
+      if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('notes:changed', { detail: { notes: notes } })); } catch (_) {}
+      }
     }
   } catch (_) { /* private mode / quota */ }
 }
@@ -339,12 +345,12 @@ function _renderBody(notes) {
     + '</div>'
     + _renderRows(notes)
     + '<div class="nt-foot">'
+    + '<span class="nt-head-count" data-bind="nt-head-count">' + notes.length + ' · ' + _openCount(notes) + ' ' + _esc(_t('widget.notes.open', 'open')) + '</span>'
     + '<div class="nt-foot-progress">'
     + '<div class="nt-progress-bar"><div class="nt-progress-fill" id="nt-progress" style="width:0%"></div></div>'
     + '<span class="nt-progress-text" id="nt-progress-text">0%</span>'
     + '</div>'
     + '<button type="button" class="ul-cta ul-cta--ghost ul-cta--sm nt-reset" data-nt-reset>↺ ' + _esc(_t('widget.notes.reset', 'Reset')) + '</button>'
-    + '<span class="nt-head-count" data-bind="nt-head-count">' + notes.length + ' · ' + _openCount(notes) + ' ' + _esc(_t('widget.notes.open', 'open')) + '</span>'
     + '</div>'
     + '</div>';
 }

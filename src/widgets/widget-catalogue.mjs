@@ -66,14 +66,14 @@
       // weather toggle is the single gate. The AT mounts it in slot-pitch-at.
       { id: 'slot-pitch-at', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
       { id: 'slot-waypoint', label: 'Waypoint Check-In', icon: '📍', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'map', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
-      // My Notes is a base Active-Trip widget (owned by the always-on
-      // system plugin). It has no dashboard grid slot — the gallery entry
-      // uses its AT slot so the toggle writes td_widget_visibility for
-      // slot-notes-at, which the Active Trip arrange honors (same pattern
-      // as the weather/map AT widgets above).
-      { id: 'slot-notes-at', label: 'My Notes', icon: '📝', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Quick trip notes and reminders.' },
+      // My Notes is a base widget owned by the always-on system plugin.
+      // It mounts on the dashboard grid (slot-notes) AND the Active Trip
+      // (slot-notes-at / slot-briefing-notes-at). The gallery entry uses
+      // the dashboard slot so the toggle writes td_widget_visibility for
+      // slot-notes, which the dashboard arrange honors.
+      { id: 'slot-notes', label: 'My Notes', icon: '📝', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Quick trip notes and reminders.' },
       { id: 'slot-water-radar', label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.' },
-      { id: 'slot-weather-timeline', label: '24h Trekking Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly 24h temperature wave, rain & wind gust timeline with depart & camp window pins.' },
+      { id: 'slot-weather-timeline', label: 'Timeline', icon: '📊', accent: '#38bdf8', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.' },
       { id: 'slot-alpine-conditions', label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.' },
     ];
 

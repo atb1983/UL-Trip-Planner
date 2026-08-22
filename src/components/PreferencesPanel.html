@@ -2436,6 +2436,34 @@
       image.addEventListener('error', function () { image.remove(); }, { once: true });
     });
 
+    // User request: tapping the identity header opens the user profile
+    // full panel (ProfilePanel) in the right inspector — same surface the
+    // topbar user pill opens. Lets the user edit display name / initial /
+    // avatar from inside Preferences without hunting for the profile panel.
+    root.querySelectorAll('[data-pref-identity-header]').forEach(function (header) {
+      if (header.getAttribute('data-td-profile-wired') === 'true') return;
+      header.setAttribute('data-td-profile-wired', 'true');
+      header.setAttribute('role', 'button');
+      header.setAttribute('tabindex', '0');
+      header.setAttribute('title', 'Open profile');
+      var _openProfile = function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('profile');
+            return;
+          }
+        } catch (_) {}
+        // Fallback: show the profile tab via the shared panel seam.
+        try {
+          if (typeof window.globalShowPanel === 'function') { window.globalShowPanel('profile'); }
+        } catch (_) {}
+      };
+      header.addEventListener('click', _openProfile);
+      header.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _openProfile(); }
+      });
+    });
+
     // Developer actions use delegated data hooks so generated markup stays
     // CSP-friendly and keyboard activation follows native button behavior.
     root.querySelectorAll('[data-dev-action]').forEach(function (btn) {
@@ -5560,6 +5588,19 @@
           padding: 2px 8px;
           border-radius: 6px;
           min-width: 0;
+          /* User request: the header is a click target that opens the
+             profile panel — give it a hover/focus affordance. */
+          cursor: pointer;
+          transition: background 0.15s ease, box-shadow 0.15s ease;
+        }
+        .pref-identity-header:hover,
+        .pref-identity-header:focus-visible {
+          background: rgba(6, 182, 212, 0.1);
+          box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.25);
+        }
+        .pref-identity-header:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4);
+          outline-offset: 1px;
         }
         .pref-identity-avatar-wrap {
           position: relative;

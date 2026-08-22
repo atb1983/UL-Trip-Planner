@@ -36,6 +36,7 @@ import { BaseWeatherProvider } from './weather-providers/BaseWeatherProvider.mjs
 import { OpenWeatherMapProvider } from './weather-providers/OpenWeatherMapProvider.mjs';
 import { MockWeatherProvider } from './weather-providers/MockWeatherProvider.mjs';
 import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
+import { WeatherDemoState } from './WeatherDemoState.mjs';
 
 export const EnvironmentUtils = {
   calculateMoonPhase(dt) {
@@ -59,7 +60,7 @@ export const EnvironmentUtils = {
   }
 };
 
-export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, LogisticsEvaluator };
+export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, LogisticsEvaluator, WeatherDemoState };
 
 /**
  * INTERNAL WEATHER CONSTANTS
@@ -198,21 +199,12 @@ export const WeatherInteractor = {
         let effectiveScenario = mockScenario;
         let rawData = provider.fetch(locKey, mockScenario);
         if (!rawData && provider.disabled) {
-          // Demo fallback when API key is missing: select among 6 scenarios (clear, rainy, cold, windy, hot, storm)
-          actualProvider = this.getProvider('mock');
-          const validScenarios = ['clear', 'rainy', 'cold', 'windy', 'hot', 'storm'];
-          let persistedSc = (typeof window !== 'undefined' && window.localStorage && (window.localStorage.getItem('td_demo_weather_scenario') || window.localStorage.getItem('mock_scenario')));
-          if (persistedSc && validScenarios.includes(persistedSc)) {
-            effectiveScenario = persistedSc;
-          } else if (mockScenario && validScenarios.includes(mockScenario)) {
-            effectiveScenario = mockScenario;
-          } else {
-            // Stable deterministic hash from location key
-            let hash = 0;
-            const str = locKey || 'default';
-            for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
-            effectiveScenario = validScenarios[Math.abs(hash) % validScenarios.length];
-          }
+          // Demo fallback when API key is missing: delegate to the single
+          // source of truth (WeatherDemoState) for scenario resolution +
+          // mock data generation. This replaces the inline scenario
+          // hashing + localStorage reads that were duplicated here.
+          actualProvider = WeatherDemoState.getMockProvider();
+          effectiveScenario = WeatherDemoState.getDemoScenario(locKey);
           rawData = actualProvider.fetch(locKey, effectiveScenario);
         }
         if (!rawData) return null;
@@ -523,6 +515,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.MockWeatherProvider = MockWeatherProvider;
   globalThis.EnvironmentUtils = EnvironmentUtils;
   globalThis.LogisticsEvaluator = LogisticsEvaluator;
+  globalThis.WeatherDemoState = WeatherDemoState;
   if (!globalThis.__tdWeatherService) {
     globalThis.__tdWeatherService = WeatherInteractor;
   }

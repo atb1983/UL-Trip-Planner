@@ -169,10 +169,16 @@
       if (typeof window !== 'undefined' && window.TripDialedStorage &&
           typeof window.TripDialedStorage.set === 'function') {
         window.TripDialedStorage.set(NOTES_STORAGE_KEY, notes, { migrate: true });
+        if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          try { window.dispatchEvent(new CustomEvent('notes:changed', { detail: { notes: notes } })); } catch (_) {}
+        }
         return;
       }
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
+        if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          try { window.dispatchEvent(new CustomEvent('notes:changed', { detail: { notes: notes } })); } catch (_) {}
+        }
       }
     } catch (_) { /* private mode / quota */ }
   }

@@ -581,9 +581,12 @@ var AT_HERO_TEMPLATE = `
   // ADVISORY, PITCHES) — these were placeholder cards, not real widgets.
   // Active trip workspace uses widget slots (slot-weather-at, etc.) instead.
   // User request: include My Notes slot in the briefing grid below the risks card.
+  // User request: the Notes widget occupies a single column (one slot),
+  // not the full briefing-grid width — drop the grid-column: 1 / -1 span
+  // so it lays out as one grid cell like the other briefing cards.
   var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">' +
     '<div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>' +
-    '<div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning" style="grid-column: 1 / -1;"></div>' +
+    '<div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning"></div>' +
     '</div>';
 
 // ── AT-20: Inspector panels ──────────────────────────────────────
@@ -1617,6 +1620,10 @@ function _atBriefingT(key, fallback) {
   // Also hydrate the side panel's notes section (#at-side-briefing-content).
   function atHydrateBriefingNotes() {
     var notes = _atReadBriefingNotes();
+    // Sort by newest first (same as NotesWidget)
+    notes = notes.slice().sort(function (a, b) {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
     var title = _atBriefingT('widget.title.notes', 'My Notes');
     var html = '<div class="at-brief-notes">'
       + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
@@ -1631,9 +1638,33 @@ function _atBriefingT(key, fallback) {
       html += '<ul class="at-brief-notes-list">';
       for (var i = 0; i < notes.length; i++) {
         var n = notes[i] || {};
+        var pri = n.priority === 'high' ? 'high' : (n.priority === 'low' ? 'low' : 'medium');
+        var priLabel = pri === 'high' ? 'HIGH' : (pri === 'low' ? 'LOW' : 'MED');
+        // Format date same as NotesWidget (_formatWhen)
+        var when = '';
+        try {
+          var d = new Date(n.createdAt);
+          if (!isNaN(d.getTime())) {
+            var now = new Date();
+            var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            var noteDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            var diffDays = Math.round((today - noteDay) / (24 * 60 * 60 * 1000));
+            var pad = function (n) { return String(n).padStart(2, '0'); };
+            if (diffDays === 0) when = 'Today · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            else if (diffDays === 1) when = 'Yesterday · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            else {
+              var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              var base = months[d.getMonth()] + ' ' + d.getDate();
+              if (d.getFullYear() !== new Date().getFullYear()) base += ' ' + d.getFullYear();
+              when = base + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            }
+          }
+        } catch (_) {}
         html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '">'
           + '<span class="at-brief-note-emoji" aria-hidden="true">' + escapeHtml(n.emoji || '\u{1F4CC}') + '</span>'
           + '<span class="at-brief-note-text">' + escapeHtml(n.text || '') + '</span>'
+          + (when ? '<span class="at-brief-note-meta"><span class="at-brief-note-when">' + escapeHtml(when) + '</span>' +
+            '<span class="at-brief-note-priority ' + pri + '">' + priLabel + '</span></span>' : '')
           + '</li>';
       }
       html += '</ul>';
@@ -1645,6 +1676,13 @@ function _atBriefingT(key, fallback) {
     // Side panel (briefing panel)
     var sideHost = document.getElementById('at-side-briefing-content');
     if (sideHost) sideHost.innerHTML = html;
+  }
+
+  // Listen for real-time notes changes from NotesWidget/NotesFullWidget
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('notes:changed', function () {
+      try { atHydrateBriefingNotes(); } catch (_) {}
+    });
   }
 
 // ─── P4.4 advisory helpers ────────────────────────────
@@ -5519,7 +5557,16 @@ function atWireScoreRing(canvas) {
   ring.setAttribute('tabindex', '0');
   if (ring.style) ring.style.cursor = 'pointer';
   ring.addEventListener('click', function () {
-    try { globalScrollToScore(); } catch (_) {}
+    // User request: tapping the hero mission-score ring opens the Trip
+    // Score full panel as a modal right panel (same as tapping the Score
+    // widget). Falls back to scrolling to the widget if the panel can't open.
+    var opened = false;
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        opened = window.globalOpenWidgetFullPanel('Score') === true;
+      }
+    } catch (_) {}
+    if (!opened) { try { globalScrollToScore(); } catch (_) {} }
   });
   ring.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -6530,7 +6577,12 @@ function atHydrateHeroWeather(canvas, draft) {
  * Returns '' when the key is configured (or the seam is unavailable).
  */
 function atIsWeatherDemo() {
+  // Delegate to WeatherDemoState (single source of truth).
   try {
+    var WDS = (typeof window !== 'undefined') ? window.WeatherDemoState : null;
+    if (WDS && typeof WDS.isWeatherDemo === 'function') {
+      return WDS.isWeatherDemo();
+    }
     var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
     if (PKA && typeof PKA.computeStatus === 'function') {
       var st = PKA.computeStatus('weather');
@@ -8110,18 +8162,26 @@ function globalUpdateTripUI(canvas) {
   // Deprecated pre-deploy trip (user request): stale start-time banner.
   atUpdateDeprecatedBanner(canvas);
   // AT-37: Focus grid empty state. Show the empty-state message when
-  // no focus widgets are visible (all hidden by profile or plugin overrides).
+  // no focus widgets are visible (all hidden by profile or plugin
+  // overrides, or no widget mounted in the slot). A slot counts as
+  // visible only when it has mounted content (non-empty innerHTML) AND
+  // is not hidden via display:none.
+  function _slotHasVisibleWidget(slot) {
+    if (!slot || slot.style.display === 'none') return false;
+    // A slot counts as visible only when it has a rendered widget card
+    // (.widget chrome root) that isn't hidden. Mirrors the dashboard's
+    // _slotHasVisibleWidget so empty slots never mask the empty state.
+    var widgetEl = slot.querySelector(':scope > .widget');
+    if (!widgetEl) return false;
+    return widgetEl.style.display !== 'none';
+  }
   var focusGrid = canvas.querySelector('#ov-focus-grid');
   var focusEmpty = canvas.querySelector('#ov-focus-empty');
   if (focusGrid && focusEmpty) {
-    var visibleWidgets = focusGrid.querySelectorAll('[data-widget]:not([style*="display: none"]):not([style*="display:none"])');
+    var focusSlots = focusGrid.querySelectorAll('[data-widget]');
     var anyVisible = false;
-    for (var vi = 0; vi < visibleWidgets.length; vi++) {
-      var w = visibleWidgets[vi];
-      if (w.offsetParent !== null || w.style.display !== 'none') {
-        anyVisible = true;
-        break;
-      }
+    for (var vi = 0; vi < focusSlots.length; vi++) {
+      if (_slotHasVisibleWidget(focusSlots[vi])) { anyVisible = true; break; }
     }
     if (anyVisible) {
       focusEmpty.setAttribute('hidden', '');
@@ -8129,6 +8189,24 @@ function globalUpdateTripUI(canvas) {
     } else {
       focusEmpty.removeAttribute('hidden');
       focusEmpty.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  // Secondary grid empty state — show when no secondary widgets are visible.
+  var secGrid = canvas.querySelector('#ov-secondary-grid');
+  var secEmpty = canvas.querySelector('#ov-secondary-empty');
+  if (secGrid && secEmpty) {
+    var secSlots = secGrid.querySelectorAll('[data-widget]');
+    var secVisible = false;
+    for (var svi = 0; svi < secSlots.length; svi++) {
+      if (_slotHasVisibleWidget(secSlots[svi])) { secVisible = true; break; }
+    }
+    if (secVisible) {
+      secEmpty.setAttribute('hidden', '');
+      secEmpty.setAttribute('aria-hidden', 'true');
+    } else {
+      secEmpty.removeAttribute('hidden');
+      secEmpty.setAttribute('aria-hidden', 'false');
     }
   }
 }

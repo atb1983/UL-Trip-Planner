@@ -470,6 +470,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
+      <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <!-- User request: Trip Preparation is an Active-Trip widget ONLY — no
            dashboard slot (the AT mounts it in slot-trip-prep-at / via the
            TripPrepFull inspector panel with trip context). -->
@@ -520,7 +521,7 @@ var WIDGET_GRID_TEMPLATE = `
 
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-stats',
-  'slot-inspiration', 'slot-tips',
+  'slot-inspiration', 'slot-tips', 'slot-notes',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-hydration',
   'slot-mission-tips',
@@ -540,6 +541,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-stats': 'lifetime',
   'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
+  'slot-notes': 'system',
   'slot-history': 'history',
   'slot-support': 'system',
   'slot-sponsor': 'sponsorslideshow',
@@ -559,6 +561,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'LifetimeStats': 'lifetime',
   'Inspiration': 'discovery',
   'Tips': 'tips',
+  'Notes': 'system',
   'TripHistory': 'history',
   'Support': 'system',
   'Sponsor': 'sponsorslideshow',
@@ -582,6 +585,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'LifetimeStats': 'slot-stats',
   'Inspiration': 'slot-inspiration',
   'Tips': 'slot-tips',
+  'Notes': 'slot-notes',
 
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
@@ -626,6 +630,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
   'slot-stats': 'LifetimeStats',
   'slot-inspiration': 'Inspiration',
   'slot-tips': 'Tips',
+  'slot-notes': 'Notes',
   'slot-history': 'TripHistory',
   'slot-lunar-phase': 'LunarPhase',
   'slot-gear-checklist': 'GearChecklist',
@@ -645,8 +650,7 @@ var DASHBOARD_SLOT_WIDGET_NAMES = {
 };
 var DASHBOARD_SLOT_CATEGORIES = {
   'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
-  'slot-stats': 'gear', 'slot-inspiration': 'planning', 'slot-tips': 'planning',
-  'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
+  'slot-stats': 'gear', 'slot-inspiration': 'planning',  'slot-tips': 'planning', 'slot-notes': 'planning', 'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
   'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
   'slot-mission-tips': 'planning', 'slot-support': 'discovery', 'slot-sponsor': 'discovery',
   'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
@@ -754,7 +758,7 @@ function _registerDashboardProfiles() {
       typeof window.WidgetRegistry.setProfile !== 'function') return;
 
   // Scenario 1a: First-Time User (No Trips Logged, No Active Trip)
-  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'NearEvents'];
+  var profile_welcome = ['Forecast', 'Inspiration', 'Tips', 'Notes', 'NearEvents'];
 
   // Scenario 1b: Trip Active in Progress
   // User requests: Trip Score, Gear Pack AND Trip Insights & Warnings are
@@ -762,7 +766,7 @@ function _registerDashboardProfiles() {
   var profile_active = ['Forecast'];
 
   // Scenario 1c: Past Trips Logged, No Active Trip (Returning User)
-  var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'NearEvents'];
+  var profile_returning = ['Forecast', 'LifetimeStats', 'Inspiration', 'Notes', 'NearEvents'];
 
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
@@ -997,9 +1001,9 @@ function globalArrangeDashboardWidgets() {
   }
 
   var DW_SCENARIO_FOCUS_ORDER = {
-    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-near-events'],
+    'at-dashboard-welcome': ['slot-forecast', 'slot-inspiration', 'slot-tips', 'slot-notes', 'slot-near-events'],
     'at-dashboard-active': ['slot-forecast', 'slot-gear-optimizer'],
-    'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-near-events']
+    'at-dashboard-returning': ['slot-forecast', 'slot-stats', 'slot-inspiration', 'slot-notes', 'slot-near-events']
   };
 
   var DW_SCENARIO_SECONDARY_ORDER = {
@@ -1010,11 +1014,11 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-active': [
       'slot-gear-closet', 'slot-map',
       'slot-skyline', 'slot-near-events', 'slot-hydration',
-      'slot-saved-routes', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-achievements'
+      'slot-saved-routes', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-achievements'
     ],
     'at-dashboard-returning': [
       'slot-history', 'slot-saved-routes', 'slot-gear-closet', 'slot-gear-optimizer', 'slot-achievements',
-      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-support', 'slot-sponsor', 'slot-map'
+      'slot-skyline', 'slot-lunar-phase', 'slot-tips', 'slot-notes', 'slot-support', 'slot-sponsor', 'slot-map'
     ]
   };
 
