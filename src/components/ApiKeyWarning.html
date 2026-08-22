@@ -54,10 +54,12 @@ if (!window.__componentApiKeyWarningLoaded) {
     try {
       // Fingerprint covers ONLY the inputs computeStatus('weather') reads:
       //   - status.openweather.configured (via .keys)
-      //   - localStorage.plugin_weather (the weather plugin's own enable flag)
-      //   - plugin_trends / plugin_pitch (siblings that share the openweather
-      //     keyName per src/utils/GlobalCore.html:555-562, so a user toggling one of
-      //     them off can also flip the weather demo state)
+      //   - localStorage.plugin_weather (the weather plugin's own enable flag;
+      //     Pitch Guide folded under weather in 2026-08 so its demo state
+      //     tracks this same flag, no separate plugin_pitch marker)
+      //   - plugin_trends (a sibling that shares the openweather keyName
+      //     per src/utils/GlobalCore.html, so a user toggling it off can
+      //     also flip the weather demo state)
       // celestial / sky / lunar use the nasa key, and map uses openrouteservice
       // — none of those affect the openweather-key demo badge, so they're
       // omitted to keep the fingerprint tight (fewer false-positive
@@ -65,8 +67,7 @@ if (!window.__componentApiKeyWarningLoaded) {
       const fp = JSON.stringify({
         keys:    window.__apiKeyStatus || {},
         weather: localStorage.getItem('plugin_weather') !== 'false',
-        trends:  localStorage.getItem('plugin_trends')  !== 'false',
-        pitch:   localStorage.getItem('plugin_pitch')   !== 'false'
+        trends:  localStorage.getItem('plugin_trends')  !== 'false'
       });
       if (fp !== window.__tripCardBadgeFingerprint) {
         window.__tripCardBadgeFingerprint = fp;

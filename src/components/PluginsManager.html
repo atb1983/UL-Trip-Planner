@@ -245,7 +245,9 @@
     const discovery = localStorage.getItem('plugin_discovery') !== 'false';
     const trends = localStorage.getItem('plugin_trends') !== 'false';
     const insights = localStorage.getItem('plugin_insights') !== 'false';
-    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    // Pitch Guide is no longer a separate plugin (user request 2026-08):
+    // its surfaces fold under the weather plugin. The pitch-assistant card
+    // below gates on `weather` (the owning toggle) instead.
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
     const locations = localStorage.getItem('plugin_locations') !== 'false';
@@ -388,8 +390,12 @@
     const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
     if (trendsCard) trendsCard.style.display = (trends && weather) ? 'block' : 'none';
 
+    // Pitch Guide is weather-owned (user request 2026-08): the pitch
+    // assistant card gates on the weather toggle instead of the retired
+    // `pitch` plugin. The widget reads live weather and shares the
+    // OpenWeather key, so weather is the single ownership gate.
     const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
-    if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
+    if (pitchCard) pitchCard.style.display = weather ? 'block' : 'none';
 
     const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
     if (skyCard) skyCard.style.display = (sky && userIsPro) ? 'block' : 'none';

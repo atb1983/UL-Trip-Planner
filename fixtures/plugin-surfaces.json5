@@ -104,10 +104,10 @@
         // no dashboard slot (the AT mounts it in slot-trip-prep-at via its
         // own profiles; the TripPrepFull inspector panel handles the
         // pre-trip checklist + packing summary).
-        // User request: Trip Insights & Warnings is an Active-Trip widget
-        // ONLY — no dashboard slot (the AT mounts it in slot-insights-at
-        // with its trip context; the insights extension card keeps its rail
-        // tab + notifications).
+        // Trip Insights & Warnings is owned by the `insights` plugin below
+        // (user request 2026-08): the widget + AT-25 panel + rail tab all
+        // gate on the insights toggle. When the plugin is off the widget
+        // slot clears, the panel closes, and the rail tab hides.
         // Gear Optimizer lives under the gearManager plugin below (it reads
         // the closet — when gearManager is off there's no closet to
         // optimize). Focus restricts to returning + active scenarios only.
@@ -117,7 +117,6 @@
         { panel: 'debrief',  atRef: 'AT-29', dataPanelName: 'debrief' },
         { panel: 'score',    atRef: 'AT-24', dataPanelName: 'score' },
         { panel: 'today',    atRef: 'AT-26', dataPanelName: 'today' },
-        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
       ],
       designer: [
         { slot: '.td-inspector', label: 'Trip Designer context summary' },
@@ -126,9 +125,16 @@
       badge: [],
     },
     // Core system notifications — always available, no toggle needed.
+    // Safety insights advice (tacticAdvice/crewMismatch) moved here from
+    // the `insights` plugin (user request 2026-08): the widget + AT panel
+    // + rail tab gate on the insights toggle, but the safety-critical
+    // advice notifications stay always-on so disabling the insights
+    // plugin never silently suppresses tactical safety alerts.
     notifications: [
       { type: 'tripReady',       label: 'Trip ready',              icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true, dedupMs: 86400000 },
       { type: 'missionComplete', label: 'Mission complete',        icon: '🏁', desc: 'When a trip is marked complete.',      tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+      { type: 'tacticAdvice',  label: 'Safety insights',     icon: '💡', desc: 'Critical safety or tactical advice from the WarningService.', tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'crewMismatch',  label: 'Crew/route mismatch',  icon: '👥', desc: 'Crew skill level vs route difficulty mismatch detected.',        tier: 'basic', defaultOn: false, dedupMs: 43200000 },
     ],
   },
 
@@ -205,10 +211,22 @@
         { slot: 'slot-alpine-conditions', span: 1, tint: 'cyan',  label: 'Alpine Lapse Rate',      focus: ['active'] },
         { slot: 'slot-weather-timeline',  span: 2, tint: 'blue',  label: '24h Trekking Timeline',  focus: ['active'] },
         { slot: 'slot-water-radar',       span: 1, tint: 'cyan',  label: 'On-Trail Water Radar',   focus: ['active'] },
+        // Pitch Guide is weather-owned (user request 2026-08): the
+        // standalone `pitch` plugin folded under weather. The AT mounts
+        // it in slot-pitch-at; the gallery entry uses the same slot so
+        // the toggle writes td_widget_visibility for it.
+        { slot: 'slot-pitch-at',          span: 1, tint: 'cyan',  label: 'Pitch Guide',            focus: ['active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
         { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
+        // User request (2026-08): Pitch Guide is no longer a separate
+        // plugin — it folds under the weather plugin (the widget reads
+        // live weather, shares the OpenWeather key, and its camp-comfort
+        // notifications are weather safety alerts). The AT-30 inspector
+        // panel + pitch notifications are declared here, gated by the
+        // weather toggle, not a separate pitch toggle.
+        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
       ],
       designer: [],
       inspector: [],
@@ -223,6 +241,12 @@
       { type: 'lightningRisk',   label: 'Lightning risk',         icon: '⚡',  desc: 'Thunderstorm probability > 40% near exposed terrain.',         tier: 'pro',   defaultOn: false, dedupMs: 21600000 },
       { type: 'hydrationShort',  label: 'Water shortage risk',    icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
       { type: 'electrolyteRisk', label: 'Electrolyte depletion',  icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
+      // Pitch notifications (folded under weather — user request
+      // 2026-08): camp comfort alerts that depend on live weather data.
+      // They moved from the retired `pitch` plugin so disabling weather
+      // (or the Notifications master) is the single gate.
+      { type: 'pitchWind', label: 'Windy camp alerts',    icon: '💨', desc: 'Wind speeds >25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
+      { type: 'pitchCold', label: 'Cold camp warnings',   icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.',    tier: 'pro', defaultOn: true, dedupMs: 21600000 },
     ],
   },
 
@@ -544,19 +568,23 @@
       sidebar: [
         { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
       ],
-      // The widget + active surfaces moved to the system plugin (base,
-      // always on); this card keeps its rail tab + notifications.
-      widget: [],
-      active: [],
+      // User request (2026-08): the Trip Insights widget + AT-25 panel
+      // are gated by the `insights` plugin toggle (no longer a base
+      // always-on widget). When the plugin is disabled the widget slot
+      // clears (WidgetRegistry._pluginUnavailable gate) and the AT
+      // inspector panel hides. The safety-critical advice notifications
+      // moved to the always-on `system` plugin above so they keep firing.
+      widget: [
+        { slot: 'slot-insights-at', span: 1, tint: 'cyan',  label: 'Trip Insights & Warnings', focus: ['active'] },
+      ],
+      active: [
+        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
+      ],
       designer: [],
       inspector: [],
       badge: [],
     },
-    // Insights notifications — safety-critical advice from WarningService.
-    notifications: [
-      { type: 'tacticAdvice',  label: 'Safety insights',     icon: '💡', desc: 'Critical safety or tactical advice from the WarningService.', tier: 'basic', defaultOn: true, dedupMs: 43200000 },
-      { type: 'crewMismatch',  label: 'Crew/route mismatch',  icon: '👥', desc: 'Crew skill level vs route difficulty mismatch detected.',        tier: 'basic', defaultOn: false, dedupMs: 43200000 },
-    ],
+    notifications: [],
   },
 
 
@@ -582,36 +610,6 @@
       badge: [],
     },
     notifications: [],
-  },
-
-  {
-    id: 'pitch',
-    tier: 'pro',
-    category: 'Planning Utilities',
-    label: 'Pitch Guide',
-    icon: '🏕️',
-    desc: 'Sunset temperature charts and structural setup assistance.',
-    isCard: true,
-    location: 'plugin',
-    surfaces: {
-      sidebar: [],
-      // User request: Pitch Guide is an Active-Trip widget ONLY — no
-      // dashboard slot, so no dashboard widget surface here (the AT mounts
-      // it in slot-pitch-at / the pitch inspector panel via its own
-      // profiles, not the dashboard catalogue).
-      widget: [],
-      active: [
-        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
-      ],
-      designer: [],
-      inspector: [],
-      badge: [],
-    },
-    // Pitch notifications — camp comfort alerts.
-    notifications: [
-      { type: 'pitchWind', label: 'Windy camp alerts',    icon: '💨', desc: 'Wind speeds >25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
-      { type: 'pitchCold', label: 'Cold camp warnings',   icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.',    tier: 'pro', defaultOn: true, dedupMs: 21600000 },
-    ],
   },
 
   {
@@ -828,9 +826,10 @@
         { id: 'status-badge-notifications', label: 'Notification alerts' },
       ],
     },
-    // Notifications plugin owns the trip-day reminder + achievement unlock types.
+    // Notifications plugin owns trip-day, achievement, and one-off event reminders.
     notifications: [
       { type: 'tripDay',           label: 'Trip-day reminders',     icon: '📅', desc: '24h reminder before any archived trip date.',      tier: 'pro', defaultOn: true, dedupMs: 0 },
+      { type: 'eventReminder',     label: 'Event reminders',        icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true, dedupMs: 604800000 },
       { type: 'achievementUnlock', label: 'Achievement unlocked',   icon: '🏅', desc: 'When a new achievement badge is earned.',            tier: 'pro', defaultOn: true, dedupMs: 604800000 },
     ],
   },

@@ -1,15 +1,13 @@
 /**
- * WeatherTimelineWidget.tests.js — 24h Visual Weather & Trekking Timeline widget tests.
+ * WeatherTimelineWidget.tests.js — 24h Trekking Timeline (Mini) widget tests.
  * ====================================================================================
  *
  * Tests:
- *   1. Module structure & exports
+ *   1. Module structure & exports (shared helpers exported for the FullWidget)
  *   2. BaseWidget chrome compliance (header + container + labelledBy)
- *   3. Mount rendering (Glance HUD, SVG wave, mini preview, day tabs)
- *   4. Multi-day interaction (day 1, day 2, day 3 switching)
- *   5. Hourly column rendering & hover scrub HUD
- *   6. Degraded / Demo mode detection
- *   7. Unmount & cleanup
+ *   3. Mini render (sparkline stage, stat row, hazard chip)
+ *   4. Degraded / Demo mode gating (Forecast canon badge)
+ *   5. Unmount & cleanup
  *
  * Run: node src/views/widgets/WeatherTimelineWidget.tests.js
  */
@@ -77,49 +75,28 @@ function createMockElement(tag) {
     set textContent(v) { this._textContent = String(v); },
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return attrs[k] !== undefined ? attrs[k] : null; },
+    removeAttribute(k) { delete attrs[k]; },
     addEventListener(type, fn) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!listeners[type]) return;
+      listeners[type] = listeners[type].filter(listener => listener !== fn);
     },
     trigger(type, ev) {
       if (listeners[type]) listeners[type].forEach(fn => fn(ev || {}));
     },
     appendChild(child) { children.push(child); return child; },
     querySelector(selector) {
-      if (selector === '#wt-hourly-grid') return this._hourlyGrid || (this._hourlyGrid = createMockElement('div'));
-      if (selector === '#wt-hud-depart') return this._hudDepart || (this._hudDepart = createMockElement('div'));
-      if (selector === '#wt-hud-camp') return this._hudCamp || (this._hudCamp = createMockElement('div'));
-      if (selector === '#wt-hud-cold') return this._hudCold || (this._hudCold = createMockElement('div'));
-      if (selector === '#wt-hud-hot') return this._hudHot || (this._hudHot = createMockElement('div'));
-      if (selector === '#wt-trek-band') return this._trekBand || (this._trekBand = createMockElement('div'));
-      if (selector === '#wt-pin-depart') return this._pinDepart || (this._pinDepart = createMockElement('div'));
-      if (selector === '#wt-pin-camp') return this._pinCamp || (this._pinCamp = createMockElement('div'));
-      if (selector === '#wt-svg-area') return this._svgArea || (this._svgArea = createMockElement('path'));
-      if (selector === '#wt-svg-line') return this._svgLine || (this._svgLine = createMockElement('path'));
-      if (selector === '#wt-dot-cold') return this._dotCold || (this._dotCold = createMockElement('div'));
-      if (selector === '#wt-dot-hot') return this._dotHot || (this._dotHot = createMockElement('div'));
-      if (selector === '#wt-sh-time') return this._shTime || (this._shTime = createMockElement('span'));
-      if (selector === '#wt-sh-temp') return this._shTemp || (this._shTemp = createMockElement('strong'));
-      if (selector === '#wt-sh-rain') return this._shRain || (this._shRain = createMockElement('strong'));
-      if (selector === '#wt-sh-gust') return this._shGust || (this._shGust = createMockElement('strong'));
-      if (selector === '#wt-sh-status') return this._shStatus || (this._shStatus = createMockElement('span'));
-      if (selector === '#wt-curve-toggle') return this._curveToggle || (this._curveToggle = createMockElement('button'));
-      if (selector === '.wt-svg-temp-curve') return this._curveSvg || (this._curveSvg = createMockElement('svg'));
+      if (selector === '#wt-mn-stage') return this._mnStage || (this._mnStage = createMockElement('div'));
+      if (selector === '#wt-mn-band') return this._mnBand || (this._mnBand = createMockElement('div'));
+      if (selector === '#wt-mn-scrub') return this._mnScrub || (this._mnScrub = createMockElement('div'));
+      if (selector === '#wt-mn-readout') return this._mnReadout || (this._mnReadout = createMockElement('div'));
+      if (selector === '[data-bind="wt-demo-meta"]') return this._demoMeta || (this._demoMeta = createMockElement('span'));
       return null;
     },
-    querySelectorAll(selector) {
-      if (selector === '.wt-day-tab-btn') {
-        if (!this._dayBtns) {
-          this._dayBtns = [1, 2, 3].map(d => {
-            const b = createMockElement('button');
-            b.setAttribute('data-day', String(d));
-            return b;
-          });
-        }
-        return this._dayBtns;
-      }
-      return [];
-    }
+    querySelectorAll(selector) { return []; }
   };
 }
 
@@ -172,6 +149,14 @@ const tester = new SimpleTester();
     t.assert(registered.WeatherTimeline != null, 'Registered in WidgetRegistry as WeatherTimeline');
     t.assert(typeof registered.WeatherTimeline.mount === 'function', 'WidgetRegistry entry has mount');
     t.assert(typeof registered.WeatherTimeline.unmount === 'function', 'WidgetRegistry entry has unmount');
+    // Shared helpers must be ESM-exported so the FullWidget can derive the
+    // same curve/events/hazards (single source of truth, Forecast pattern).
+    // The raw source's export block is checked (stripEsm removes the keyword).
+    const exportBlock = mjsSrc.match(/export\s*\{[\s\S]*?\}/);
+    t.assert(!!exportBlock, 'Module has an export block');
+    for (const fn of ['buildTempPath', 'tempDots', 'buildEvents', 'hazardSeverity', 'phaseFor', 'statusFor', 'fullHours', 'renderHourlyGrid']) {
+      t.assert(exportBlock && exportBlock[0].includes(fn), `shared helper ${fn} listed in the export block`);
+    }
   });
 
   await tester.group('2. BaseWidget Compliance & Mounting', (t) => {
@@ -181,69 +166,37 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('weather-timeline-widget'), 'Rendered with weather-timeline-widget class');
     t.assert(slot.innerHTML.includes('aria-labelledby="weather-timeline-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('24h Trekking Timeline'), 'Rendered title in header');
-    t.assert(slot.innerHTML.includes('wt-mini-preview'), 'Included collapsed mini-preview state');
-    t.assert(slot.innerHTML.includes('wt-weather-glance-hud'), 'Included 4-metric glanceable HUD');
-    t.assert(slot.innerHTML.includes('wt-svg-temp-curve'), 'Included SVG temperature wave curve');
+    t.assert(slot.innerHTML.includes('Today · Timeline'), 'Rendered Today · Timeline title in header');
+    t.assert(slot.innerHTML.includes('wt-mini-body'), 'Included mini body (sparkline + stats)');
+    t.assert(slot.innerHTML.includes('mn-stage'), 'Included sparkline stage');
+    t.assert(slot.innerHTML.includes('mn-stats'), 'Included stat row');
+    t.assert(slot.innerHTML.includes('widget-mini-preview'), 'Included collapsed mini-preview state');
+    t.assert(slot.innerHTML.includes('wt-mn-dot-cold') && slot.innerHTML.includes('wt-mn-dot-hot'),
+      'Included cold/hot curve dots');
     t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No demo badge when the weather key is configured');
   });
 
-  await tester.group('3. Multi-Day Switching Interaction', (t) => {
+  await tester.group('3. Mini Render — stats, hazard chip, data-driven curve', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineWidget(slot);
 
-    const dayBtns = slot.querySelectorAll('.wt-day-tab-btn');
-    t.assert(dayBtns.length === 3, 'Found 3 day switcher tab buttons');
-
-    // Switch to Day 2
-    dayBtns[1].trigger('click');
-    const hudDepart = slot.querySelector('#wt-hud-depart');
-    t.assert(hudDepart.textContent === '06:00 AM', 'Switched to Day 2: depart time updated to 06:00 AM');
-
-    // Switch to Day 3
-    dayBtns[2].trigger('click');
-    t.assert(hudDepart.textContent === '07:00 AM', 'Switched to Day 3: depart time updated to 07:00 AM');
-  });
-
-  await tester.group('3.5 User-request: centered tabs, curve toggle, fixed scrub HUD', (t) => {
-    const { sandbox } = runSandbox();
-    const slot = createMockElement('div');
-    sandbox.mountWeatherTimelineWidget(slot);
-
-    // Day selector bar is justified center.
-    t.assert(slot.innerHTML.includes('wt-day-selector-bar'), 'Day selector bar present');
-    const css = slot.innerHTML;
-    const barRuleIdx = css.indexOf('.wt-day-selector-bar{');
-    t.assert(barRuleIdx !== -1, 'Day selector bar CSS rule present');
-    t.assert(/\.wt-day-selector-bar\{[^}]*justify-content:center/.test(css),
-      'Day selector bar is justified center (user request)');
-
-    // Temp curve toggle renders and toggles the SVG visibility.
-    const toggle = slot.querySelector('#wt-curve-toggle');
-    t.assert(toggle != null, 'Temp curve toggle button rendered');
-    t.assert(slot.innerHTML.includes('aria-pressed="true"'), 'Toggle starts pressed in markup (curve visible)');
-    toggle.setAttribute('aria-pressed', 'true');
-    const curveSvg = slot.querySelector('.wt-svg-temp-curve');
-    toggle.trigger('click');
-    t.assert(toggle.getAttribute('aria-pressed') === 'false', 'Toggle unpressed after click');
-    t.assert(curveSvg.classList.contains('wt-curve-hidden'), 'Curve SVG gets wt-curve-hidden class when toggled off');
-    toggle.trigger('click');
-    t.assert(toggle.getAttribute('aria-pressed') === 'true', 'Toggle pressed again on second click');
-    t.assert(!curveSvg.classList.contains('wt-curve-hidden'), 'Curve SVG visible again after second click');
-
-    // Scrub HUD readouts have fixed min-widths (no jitter when values change).
-    t.assert(css.includes('.wt-scrub-hud .wt-sh-time{display:inline-block;min-width:120px;}'),
-      'Scrub HUD time readout has a fixed min-width (user request)');
-    t.assert(css.includes('.wt-scrub-hud .wt-sh-rain{display:inline-block;min-width:120px;}'),
-      'Scrub HUD rain readout has a fixed min-width');
-    t.assert(slot.innerHTML.includes('class="wt-sh-time"'), 'Time readout carries the wt-sh-time class');
-    t.assert(slot.innerHTML.includes('class="wt-sh-rain"'), 'Rain readout carries the wt-sh-rain class');
+    // Day 1 (today): depart 06:30, camp 18:15, coldest -1.8°, hottest 21.4°.
+    t.assert(slot.innerHTML.includes('06:30'), 'Stat row shows depart time 06:30');
+    t.assert(slot.innerHTML.includes('18:15'), 'Stat row shows camp time 18:15');
+    t.assert(slot.innerHTML.includes('-1.8°C'), 'Stat row shows coldest -1.8°C');
+    t.assert(slot.innerHTML.includes('21.4°C'), 'Stat row shows hottest 21.4°C');
+    t.assert(slot.innerHTML.includes('mn-camp'), 'Camp stat uses the purple mn-camp class');
+    // Hazard chip: day 1 has 3 hazards (rain 85%, gusts 48, freeze).
+    t.assert(slot.innerHTML.includes('wt-haz-chip show'), 'Hazard chip rendered for day 1');
+    t.assert(/⚠️\s*3/.test(slot.innerHTML.replace(/<[^>]+>/g, ' ')), 'Hazard chip carries count 3');
+    // The curve must be data-driven: a path d attribute with a real M command.
+    t.assert(/<path d="M /.test(slot.innerHTML), 'Sparkline curve path is data-driven (M command present)');
+    // Scrub readout starts hidden.
+    t.assert(slot.innerHTML.includes('wt-mn-readout" hidden'), 'Readout starts hidden');
   });
 
   await tester.group('4. Degraded / Demo Mode Gating (Forecast canon badge)', (t) => {
-    // OpenWeather key) → the header .w-meta badge flips to the gold "Demo
-    // data" pill (same position + styling as Forecast / Insights / Score).
     const { sandbox } = runSandbox({
       PluginKeyAvailability: {
         computeStatus: () => ({ available: false, demo: true, keyName: 'openweather', reason: 'key-missing' })
@@ -254,16 +207,19 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('w-meta warning'), 'Renders the gold .w-meta.warning demo badge when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
-    t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No separate widget-actions plugin-demo-badge (Forecast canon: the meta badge IS the entry point)');
+    t.assert(!slot.innerHTML.includes('plugin-demo-badge'), 'No separate widget-actions plugin-demo-badge (Forecast canon)');
     t.assert(!slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge no longer uses the legacy demo-api-keys inline-onclick action');
     t.assert(!slot.innerHTML.includes('wt-demo-banner') && !slot.innerHTML.includes('DEMO MODE'), 'Legacy body demo banner removed');
-    // The badge must sit in the header (.w-h), NOT in the body. lastIndexOf
-    // skips the .wt-mini-preview rules inside the inline <style>.
+    // The badge must sit in the header (.w-h), NOT in the body. The literal
+    // rendered <div class="wt-mini-body"> only appears once in the HTML (the
+    // CSS rule is `.wt-mini-body{` — no leading `<div`).
     const badgeIdx = slot.innerHTML.indexOf('wt-demo-meta');
     const headerIdx = slot.innerHTML.indexOf('class="w-h"');
-    const bodyIdx = slot.innerHTML.lastIndexOf('wt-mini-preview');
-    t.assert(headerIdx !== -1 && badgeIdx > headerIdx && badgeIdx < bodyIdx,
+    const bodyIdx = slot.innerHTML.indexOf('<div class="wt-mini-body">');
+    t.assert(headerIdx !== -1 && badgeIdx > headerIdx && (bodyIdx === -1 || badgeIdx < bodyIdx),
       'Badge renders in the header meta position, above the body');
+    // In demo mode the hazard chip must not render (demo data has no hazards).
+    t.assert(!slot.innerHTML.includes('wt-haz-chip show'), 'No hazard chip in demo mode');
 
     // Scenario B: key configured (available:true) → NO demo badge.
     const { sandbox: sb2 } = runSandbox({
@@ -284,6 +240,41 @@ const tester = new SimpleTester();
 
     sandbox.unmountWeatherTimelineWidget(slot);
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
+  });
+
+  await tester.group('6. Card tap opens the full timeline in the right panel', (t) => {
+    const opened = [];
+    const { sandbox } = runSandbox({
+      globalOpenWidgetFullPanel: function (name) {
+        opened.push(name);
+        return true;
+      }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot);
+
+    let stopped = false;
+    slot.trigger('click', {
+      target: slot,
+      stopPropagation: function () { stopped = true; }
+    });
+    t.assert(opened.length === 1 && opened[0] === 'WeatherTimeline',
+      'card-background tap routes to globalOpenWidgetFullPanel(\'WeatherTimeline\')');
+    t.assert(stopped === true, 'card-background tap stops bubbling after opening the full panel');
+
+    // Interactive descendants keep their own behavior and do not open the
+    // full panel a second time.
+    slot.trigger('click', {
+      target: { closest: function () { return { tagName: 'BUTTON' }; } },
+      stopPropagation: function () {}
+    });
+    t.assert(opened.length === 1,
+      'interactive child tap does not hijack the child control');
+
+    sandbox.unmountWeatherTimelineWidget(slot);
+    slot.trigger('click', { target: slot });
+    t.assert(opened.length === 1,
+      'unmount removes the card-tap listener');
   });
 
   const success = tester.report();

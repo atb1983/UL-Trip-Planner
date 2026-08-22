@@ -578,11 +578,13 @@ var AT_HERO_TEMPLATE = `
 
 // P4.2: 4 briefing cards in deterministic order. Each card has the mockup's
 // Removed: 4 static placeholder briefing card templates (AT_CARD_WEATHER, LUNAR,
-// ADVISORY, PITCHES) — these were placeholder cards, not real widgets.
-// Active trip workspace uses widget slots (slot-weather-at, etc.) instead.
-var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">' +
-  '<div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>' +
-  '</div>';
+  // ADVISORY, PITCHES) — these were placeholder cards, not real widgets.
+  // Active trip workspace uses widget slots (slot-weather-at, etc.) instead.
+  // User request: include My Notes slot in the briefing grid below the risks card.
+  var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">' +
+    '<div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>' +
+    '<div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning" style="grid-column: 1 / -1;"></div>' +
+    '</div>';
 
 // ── AT-20: Inspector panels ──────────────────────────────────────
 // Lightweight templates for hydration, gear checklist, and map
@@ -625,7 +627,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
       <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>
       <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
-      <div id="slot-notes-at" data-widget="Notes" data-widget-cat="planning"></div>
       <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
       <div id="slot-hydration-at" data-widget="HydrationTracker" data-widget-cat="activity"></div>
       <div id="slot-water-radar-at" data-widget="WaterRadar" data-widget-cat="activity"></div>
@@ -1462,7 +1463,7 @@ function atBuildTripTriggers() {
   var days = (typeof draft.durationDays === 'number') ? draft.durationDays : null;
   if (days != null) {
     if (days >= 1) {
-      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('pitch') ? ' — Pitch Guide active' : '') });
+      out.push({ icon: '⛺', label: 'Overnight trip' + (atIsPluginEnabled('weather') ? ' — Pitch Guide active' : '') });
     } else {
       out.push({ icon: '⚡', label: 'Quick trip — no pitch guide' });
     }
@@ -1580,7 +1581,7 @@ function atHydrateBriefingCards(canvas) {
   // User request: the Briefing side panel carries a My Notes section — the
   // same notes the My Notes widget manages (td_notes via the canonical
   // TripDialedStorage adapter with the legacy flat-key fallback).
-  try { atHydrateBriefingNotes(canvas); } catch (_) {}
+  try { atHydrateBriefingNotes(); } catch (_) {}
 }
 
 // Read the user's notes (same storage contract as NotesWidget.mjs).
@@ -1612,49 +1613,39 @@ function _atBriefingT(key, fallback) {
   return fallback;
 }
 
-// Hydrate the briefing side panel's My Notes section (#at-side-briefing-
-// content). Read-only mirror: the My Notes widget is the canonical editor,
-// so rows here show emoji + text (done rows struck through) without
-// duplicating state-management. Empty list renders a muted hint.
-function atHydrateBriefingNotes(canvas) {
-  // Resolve the content host — document-first (same lookup the side-panel
-  // routing uses; the side panel is always mounted in the document) with a
-  // canvas-scoped fallback for sandboxed mounts.
-  var host = null;
-  try {
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      host = document.getElementById('at-side-briefing-content');
+// Hydrate the briefing grid's My Notes slot (#slot-briefing-notes-at).
+  // Also hydrate the side panel's notes section (#at-side-briefing-content).
+  function atHydrateBriefingNotes() {
+    var notes = _atReadBriefingNotes();
+    var title = _atBriefingT('widget.title.notes', 'My Notes');
+    var html = '<div class="at-brief-notes">'
+      + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
+      + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
+      + '<span class="at-brief-notes-count">' + notes.length + '</span>'
+      + '</div>';
+    if (!notes.length) {
+      html += '<p class="at-brief-notes-empty">'
+        + escapeHtml(_atBriefingT('widget.notes.emptyDesc', 'Add reminders or to-dos for this trip above.'))
+        + '</p>';
+    } else {
+      html += '<ul class="at-brief-notes-list">';
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i] || {};
+        html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '">'
+          + '<span class="at-brief-note-emoji" aria-hidden="true">' + escapeHtml(n.emoji || '\u{1F4CC}') + '</span>'
+          + '<span class="at-brief-note-text">' + escapeHtml(n.text || '') + '</span>'
+          + '</li>';
+      }
+      html += '</ul>';
     }
-    if (!host && canvas && typeof canvas.querySelector === 'function') {
-      host = canvas.querySelector('#at-side-briefing-content');
-    }
-  } catch (_) {}
-  if (!host) return;
-  var notes = _atReadBriefingNotes();
-  var title = _atBriefingT('widget.title.notes', 'My Notes');
-  var html = '<div class="at-brief-notes">'
-    + '<div class="at-brief-notes-head"><span class="at-brief-notes-ico" aria-hidden="true">\u{1F4DD}</span>'
-    + '<span class="at-brief-notes-title">' + escapeHtml(title) + '</span>'
-    + '<span class="at-brief-notes-count">' + notes.length + '</span>'
-    + '</div>';
-  if (!notes.length) {
-    html += '<p class="at-brief-notes-empty">'
-      + escapeHtml(_atBriefingT('widget.notes.emptyDesc', 'Add reminders or to-dos for this trip above.'))
-      + '</p>';
-  } else {
-    html += '<ul class="at-brief-notes-list">';
-    for (var i = 0; i < notes.length; i++) {
-      var n = notes[i] || {};
-      html += '<li class="at-brief-note' + (n.done ? ' done' : '') + '">'
-        + '<span class="at-brief-note-emoji" aria-hidden="true">' + escapeHtml(n.emoji || '\u{1F4CC}') + '</span>'
-        + '<span class="at-brief-note-text">' + escapeHtml(n.text || '') + '</span>'
-        + '</li>';
-    }
-    html += '</ul>';
+    html += '</div>';
+    // Briefing grid slot (main canvas)
+    var gridHost = document.getElementById('slot-briefing-notes-at');
+    if (gridHost) gridHost.innerHTML = html;
+    // Side panel (briefing panel)
+    var sideHost = document.getElementById('at-side-briefing-content');
+    if (sideHost) sideHost.innerHTML = html;
   }
-  html += '</div>';
-  host.innerHTML = html;
-}
 
 // ─── P4.4 advisory helpers ────────────────────────────
 //
@@ -2390,6 +2381,18 @@ function globalArrangeActiveTripWidgets() {
     }
   } catch (_) {}
 
+  // Shared slot reconciliation: missing widget registrations and disabled
+  // owning plugins become display:none grid items, so CSS Grid reflows the
+  // remaining cards instead of reserving an empty tile. Slots stay in the
+  // template for lazy registration and plugin re-enable.
+  try {
+    if (typeof window.WidgetRegistry === 'object' &&
+        typeof window.WidgetRegistry.reconcileSlots === 'function') {
+      window.WidgetRegistry.reconcileSlots(focusGrid, { visibility: vis });
+      window.WidgetRegistry.reconcileSlots(secGrid, { visibility: vis });
+    }
+  } catch (_) { /* best-effort — layout still applies local visibility */ }
+
   var grids = [focusGrid, secGrid];
   for (var g = 0; g < grids.length; g++) {
     var grid = grids[g];
@@ -2469,7 +2472,7 @@ function globalArrangeActiveTripWidgets() {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
-  'slot-notes-at', 'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
+  'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
 

@@ -972,6 +972,53 @@ async function runTests() {
     t.assert(mountedDesigner === true, 'startNewTrip proceeds to the designer after discard');
   });
 
+  // Group 7d1 — A completed trip intentionally keeps its confirm marker so
+  // the summary can render. Starting a new trip from the dashboard must
+  // clear that marker BEFORE the designer/Active Trip lifecycle can observe
+  // it; otherwise the new trip can open on the previous summary.
+  await tester.group('Plan New Trip after completion: clears the preserved completed-trip marker', (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    const ls = sb.sandbox.window.localStorage;
+    ls.setItem('td_active_trip_confirm_state', JSON.stringify({
+      weatherConfirmed: true, packedComplete: true, tripState: 'complete'
+    }));
+    ls.setItem('is_mission_completed', 'true');
+    ls.setItem('mission_completed_at', String(Date.now()));
+    ls.setItem('lastApiResult', JSON.stringify({ origin: 'Completed trip' }));
+
+    let cleared = 0;
+    sb.sandbox.window.atClearActiveTripState = function () {
+      cleared++;
+      ['td_active_trip_confirm_state', 'is_mission_completed',
+        'mission_completed_at', 'lastApiResult'].forEach(function (key) {
+        ls.removeItem(key);
+      });
+    };
+    let confirmShown = false;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function () { confirmShown = true; };
+    let mountedDesigner = false;
+    sb.sandbox.window.globalMountTripDesignerView = function () { mountedDesigner = true; };
+
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    t.assert(planCta !== null, 'precondition: plan-new CTA mounted after a completed trip');
+    planCta.dispatchEvent(new sb.sandbox.window.Event('click', { bubbles: true }));
+
+    t.assert(confirmShown === false,
+      'completed trip is not treated as an active trip and needs no discard confirmation');
+    t.assert(cleared === 1,
+      'new-trip entry invokes the canonical teardown once for the completed trip');
+    t.assert(ls.getItem('td_active_trip_confirm_state') === null,
+      'preserved complete confirm-state marker is removed before new-trip entry');
+    t.assert(ls.getItem('is_mission_completed') === null && ls.getItem('mission_completed_at') === null,
+      'completed mission flags are removed before new-trip entry');
+    t.assert(ls.getItem('lastApiResult') === null,
+      'completed trip result cache is removed before new-trip entry');
+    t.assert(mountedDesigner === true,
+      'new-trip entry still proceeds to the designer after clearing completion state');
+  });
+
   // Group 7e — Fallback path: when the AT helper hasn't loaded but the
   // exported AT_ACTIVE_TRIP_KEYS is present, discardActiveTrip iterates the
   // EXPORTED list (single source of truth — no mirrored copy to drift).

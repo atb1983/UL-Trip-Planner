@@ -519,6 +519,30 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('nt-empty-desc'), 'empty state description present');
   });
 
+  await tester.group('12f. Add-row controls share one height in mini and full widgets', (t) => {
+    const mini = runSandbox();
+    const miniSlot = createMockElement('div');
+    mini.sandbox.mountNotesWidget(miniSlot);
+    t.assert(miniSlot.innerHTML.includes('.nt-add-row{display:flex;gap:6px;align-items:center;height:36px;flex-wrap:nowrap;}'),
+      'mini add row has an explicit 36px height');
+    t.assert(miniSlot.innerHTML.includes('.nt-add-row>*{height:36px;min-height:36px;box-sizing:border-box;}'),
+      'mini add-row controls are forced to the same 36px height');
+    t.assert(miniSlot.innerHTML.includes('.nt-add-row .nt-input{flex:1;min-width:0;width:auto;height:36px;min-height:36px;box-sizing:border-box;margin:0;padding:0 12px;'),
+      'mini note input resets legacy spacing and uses compact aligned sizing');
+    t.assert(miniSlot.innerHTML.includes('.nt-reset{flex-shrink:0;width:auto;max-width:100%;margin:0 0 0 auto;}'),
+      'mini reset action is pushed to the right edge of the footer');
+    t.assert(miniSlot.innerHTML.includes('.nt-add-row .nt-add-btn{flex-shrink:0;width:auto;max-width:100%;margin:0;}'),
+      'mini Add action fits its content instead of stretching across the row');
+
+    const full = runFullSandbox();
+    const fullSlot = createMockElement('div');
+    full.sandbox.mountNotesFull(fullSlot);
+    t.assert(fullSlot.innerHTML.includes('.at-insp-notes .nt-add-row{display:flex;gap:6px;align-items:center;height:36px}'),
+      'full add row has an explicit 36px height');
+    t.assert(fullSlot.innerHTML.includes('.at-insp-notes .nt-add-row>*{height:36px;min-height:36px;box-sizing:border-box}'),
+      'full add-row controls are forced to the same 36px height');
+  });
+
   await tester.group('12d. NotesFullWidget — filter chips + search', (t) => {
     const { sandbox } = runFullSandbox();
     const slot = createMockElement('div');

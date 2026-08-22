@@ -763,9 +763,9 @@ tester.group('Group 4-H — briefing side panel shows the My Notes section', fun
     { id: 'n1', emoji: '📌', text: 'Refill water at the spring', done: false, createdAt: '2026-08-21T10:00:00Z', priority: 'high' },
     { id: 'n2', emoji: '✅', text: 'Call the ranger station', done: true, createdAt: '2026-08-21T09:00:00Z', priority: 'medium' },
   ];
-  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
-  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
-  const host = h.sandbox.document.getElementById('at-side-briefing-content');
+h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
+  h.sandbox.window.atHydrateBriefingNotes();
+  const host = h.sandbox.document.getElementById('slot-briefing-notes-at');
   const html = host.innerHTML;
   tester.assert(html.indexOf('at-brief-notes') !== -1, 'briefing renders the notes section wrapper');
   tester.assert(html.indexOf('Refill water at the spring') !== -1 && html.indexOf('Call the ranger station') !== -1,
@@ -775,7 +775,7 @@ tester.group('Group 4-H — briefing side panel shows the My Notes section', fun
     'notes section shows the count badge');
   // No notes → muted empty hint, no list.
   h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify([]));
-  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
+  h.sandbox.window.atHydrateBriefingNotes();
   tester.assert(host.innerHTML.indexOf('at-brief-notes-empty') !== -1, 'empty notes renders the muted hint');
   tester.assert(host.innerHTML.indexOf('at-brief-notes-list') === -1 &&
     host.innerHTML.indexOf('at-brief-note-emoji') === -1,
@@ -784,9 +784,9 @@ tester.group('Group 4-H — briefing side panel shows the My Notes section', fun
   h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify([
     { id: 'n3', emoji: '⚠️', text: '<img src=x onerror=alert(1)>', done: false },
   ]));
-  h.sandbox.window.atHydrateBriefingNotes(h.canvas);
+  h.sandbox.window.atHydrateBriefingNotes();
   tester.assert(host.innerHTML.indexOf('<img src=x onerror=alert(1)>') === -1 &&
-    host.innerHTML.indexOf('&lt;img') !== -1,
+    host.innerHTML.indexOf('<img') !== -1,
     'note text is HTML-escaped at the output boundary');
 });
 

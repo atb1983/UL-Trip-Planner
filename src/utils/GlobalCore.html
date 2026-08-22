@@ -620,14 +620,14 @@
       celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
       geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
       map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key' },
-      // Pitch + Trends share Weather's openweather key. The literal
-      // keyName 'openweather' is the only field computeStatus reads;
-      // listing them here so applyDemoRender('trends', cardEl) and the
-      // corresponding renderPluginCard branch both work without future
-      // regressions when more "implicitly weather-keyed" plugins are
-      // added to the catalog.
+      // Trends shares Weather's openweather key. The literal keyName
+      // 'openweather' is the only field computeStatus reads; listing it
+      // here so applyDemoRender('trends', cardEl) and the corresponding
+      // renderPluginCard branch both work without future regressions when
+      // more "implicitly weather-keyed" plugins are added to the catalog.
+      // (Pitch Guide used to share this key too — it folded under the
+      // weather plugin in 2026-08, so its standalone mapping is gone.)
       trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
-      pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
     };
 
     const DEMO_BADGE_CLASS = 'plugin-demo-badge';
@@ -747,7 +747,11 @@
         { id: 'weather', el: document.getElementById('weather-card-id') },
         { id: 'sky', el: document.getElementById('sky-timeline-card-id') },
         { id: 'trends', el: document.getElementById('trends-card-id') },
-        { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
+        // Pitch Guide folds under the weather plugin (user request
+        // 2026-08): the pitch-assistant card shares Weather's OpenWeather
+        // key, so its demo state tracks the weather key (same as the
+        // weather card itself).
+        { id: 'weather', el: document.getElementById('pitch-assistant-card-id') },
         { id: 'map', el: document.getElementById('map-view-modal') }
       ];
       // Phase 13.7 — also walk every plugin tile inside the currently-open

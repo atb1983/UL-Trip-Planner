@@ -285,6 +285,131 @@
   };
 
   /**
+   * Return widget slots that are direct children of a grid/container.
+   * Real grids expose `children`; the querySelectorAll fallback keeps this
+   * seam usable by the small DOM adapters used during the migration.
+   */
+  WidgetRegistry.prototype._directWidgetSlots = function (parentEl) {
+    var out = [];
+    if (!parentEl) return out;
+    var children = parentEl.children;
+    if (children && typeof children.length === 'number') {
+      for (var i = 0; i < children.length; i++) {
+        var child = children[i];
+        if (child && child.getAttribute && child.getAttribute('data-widget')) out.push(child);
+      }
+      return out;
+    }
+    if (typeof parentEl.querySelectorAll === 'function') {
+      var found = parentEl.querySelectorAll('[data-widget]') || [];
+      for (var j = 0; j < found.length; j++) {
+        var slot = found[j];
+        if (!slot || !slot.getAttribute) continue;
+        if (!slot.parentNode || slot.parentNode === parentEl) out.push(slot);
+      }
+    }
+    return out;
+  };
+
+  /**
+   * Ensure catalogue-defined slots exist, then hide slots that cannot render.
+   *
+   * This is the shared boundary for Dashboard and Active Trip grids:
+   * catalogue descriptors may add a slot, while missing registrations,
+   * disabled plugins, and explicit visibility=false all become `display:none`
+   * grid items. CSS Grid therefore reflows the remaining cards without a
+   * placeholder gap. A hidden slot is retained (rather than destroyed) so a
+   * later plugin enable or lazy registration can restore it safely.
+   *
+   * @param {HTMLElement} parentEl — grid/container to reconcile
+   * @param {{descriptors?: Array, visibility?: Object}} [options]
+   * @returns {{available: string[], missing: string[], skipped: string[], hidden: string[]}}
+   */
+  WidgetRegistry.prototype.reconcileSlots = function (parentEl, options) {
+    var result = { available: [], missing: [], skipped: [], hidden: [] };
+    if (!parentEl) return result;
+    options = options || {};
+    var descriptors = Array.isArray(options.descriptors) ? options.descriptors : [];
+    var doc = parentEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+
+    // Add newly catalogued slots to the supplied grid. If a SPA re-arrange
+    // already moved the slot to the other grid, locate and reuse it instead
+    // of creating a duplicate.
+    for (var di = 0; di < descriptors.length; di++) {
+      var desc = descriptors[di] || {};
+      if (!desc.id || !desc.name) continue;
+      var existing = null;
+      try {
+        if (doc && typeof doc.getElementById === 'function') existing = doc.getElementById(desc.id);
+      } catch (_) {}
+      if (!existing) {
+        var existingSlots = this._directWidgetSlots(parentEl);
+        for (var ei = 0; ei < existingSlots.length; ei++) {
+          if (existingSlots[ei].id === desc.id) { existing = existingSlots[ei]; break; }
+        }
+      }
+      if (existing) continue;
+      if (!doc || typeof doc.createElement !== 'function' || typeof parentEl.appendChild !== 'function') continue;
+      try {
+        var created = doc.createElement('div');
+        created.id = desc.id;
+        created.setAttribute('data-widget', desc.name);
+        if (desc.category) created.setAttribute('data-widget-cat', desc.category);
+        var span = Number(desc.span) || 1;
+        created.className = desc.className || ('grid-span-' + Math.max(1, Math.min(3, span)));
+        created.setAttribute('data-widget-source', 'catalogue');
+        parentEl.appendChild(created);
+      } catch (_) { /* a partial DOM must not block the existing grid */ }
+    }
+
+    var slots = this._directWidgetSlots(parentEl);
+    var visibility = options.visibility && typeof options.visibility === 'object'
+      ? options.visibility : null;
+    for (var si = 0; si < slots.length; si++) {
+      var slotEl = slots[si];
+      var name = slotEl.getAttribute('data-widget');
+      if (!name) continue;
+      var unavailable = !this._resolveMount(name);
+      var pluginOff = this._pluginUnavailable(name);
+      var reason = unavailable ? 'missing' : (pluginOff ? 'plugin-disabled' : '');
+      if (reason) {
+        var previousReason = slotEl.getAttribute('data-widget-unavailable');
+        if (previousReason !== reason) {
+          var cleanup = this._resolveUnmount(name);
+          if (typeof cleanup === 'function') {
+            try { cleanup(slotEl); } catch (_) {}
+          }
+          try { slotEl.innerHTML = ''; } catch (_) {}
+        }
+        if (slotEl.style) slotEl.style.display = 'none';
+        slotEl.setAttribute('data-widget-unavailable', reason);
+        (reason === 'missing' ? result.missing : result.skipped).push(name);
+        continue;
+      }
+
+      // A previously unavailable slot can be restored after a lazy widget
+      // module registers or its plugin is re-enabled. Do not reset ordinary
+      // display:none state here; step layouts, filters, and user visibility
+      // own that state outside this boundary.
+      if (slotEl.getAttribute('data-widget-unavailable')) {
+        // A caller may have applied a second gate (for example a tier or
+        // scenario rule) after the first reconciliation pass. In that final
+        // pass remove our stale marker without undoing the caller's
+        // display:none decision.
+        if (options.restoreUnavailable !== false && slotEl.style) slotEl.style.display = '';
+        slotEl.removeAttribute('data-widget-unavailable');
+      }
+      if (visibility && visibility[slotEl.id] === false) {
+        if (slotEl.style) slotEl.style.display = 'none';
+        result.hidden.push(name);
+        continue;
+      }
+      result.available.push(name);
+    }
+    return result;
+  };
+
+  /**
    * Mount all widget slots found within parentEl's subtree.
    * Uses data-widget attribute values to resolve mount functions.
    * Widgets whose owning plugin is disabled are skipped (slot cleared).
