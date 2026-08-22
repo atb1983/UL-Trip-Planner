@@ -13,7 +13,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#trph-bg)"/>
   <g id="trophy" filter="url(#trph-shadow)">
     <!-- Side Handles -->
     <path d="M160 140 C90 140 90 260 160 270" fill="none" stroke="#facc15" stroke-width="22" stroke-linecap="round"/>

@@ -12,7 +12,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-sn-bg)"/>
   <g id="weather-snow" filter="url(#w-sn-sh)">
     <!-- Cloud Body -->
     <path d="M150 280 C100 280 70 245 70 200 C70 160 110 135 150 135 C170 90 230 70 290 70 C360 70 410 115 410 170 C445 175 470 205 470 240 C470 280 435 280 390 280 Z" fill="url(#w-sn-cld)"/>

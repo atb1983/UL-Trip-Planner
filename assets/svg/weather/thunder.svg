@@ -16,7 +16,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/>
   <g id="weather-thunder" filter="url(#w-th-sh)">
     <!-- Dark Storm Cloud -->
     <path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-th-cld)"/>

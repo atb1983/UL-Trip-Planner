@@ -17,7 +17,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#fire-bg)"/>
   <g id="fire" filter="url(#fire-shadow)">
     <!-- Logs at Base -->
     <g transform="translate(0, 30)">

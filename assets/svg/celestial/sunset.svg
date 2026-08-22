@@ -14,7 +14,6 @@
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#c-ss-bg)"/>
   <g id="celestial-sunset" filter="url(#c-ss-sh)">
     <!-- Sun Sinking Rays -->
     <g stroke="#f97316" stroke-width="10" stroke-linecap="round" opacity="0.8">
