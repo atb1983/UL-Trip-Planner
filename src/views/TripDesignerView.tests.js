@@ -4788,6 +4788,65 @@ async function runTests() {
       'fetch path: __tdLastWeatherData pre-filled synchronously (temp 21) before RPC resolves');
   });
 
+  // Group 20-D — Conditions Preview demo weather: with no API key (demo
+  // mode), the env card renders the UNIFIED WeatherDemoState scenario
+  // through the same seam every other weather surface uses — instead of
+  // a seasonal guess or a dead "—" (user request: "should also pick up
+  // the weather. currently shows nothing").
+  await tester.group('Conditions Preview: demo mode renders the unified weather scenario', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
+    st.startDate = '2026-08-14T06:00';
+
+    // Demo seam: weather service returns the cold scenario (unified),
+    // no API key configured → tdWeatherLive() is false.
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc, refresh, mode, dur, idx, temp, scenario) {
+        return {
+          location: String(loc),
+          isDemo: true,
+          current: { temp: -3, wind: 24, feel: '-6°C', condition: 'Snow' },
+          days: [],
+        };
+      },
+    };
+    sb.sandbox.window.WeatherDemoState = {
+      getDemoScenario: function () { return 'cold'; },
+    };
+    sb.sandbox.window.__tdLastWeatherData = null;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const envTemp = sb.canvas.querySelector('[data-bind="env-temp"]');
+    const envWind = sb.canvas.querySelector('[data-bind="env-wind"]');
+    const badge = sb.canvas.querySelector('#td-env-status');
+    const demoNotice = sb.canvas.querySelector('#td-env-demo-notice');
+    t.assert(envTemp && envTemp.textContent === '-11°–2°C',
+      'demo scenario temp renders the range (cold -3 → -11°–2°C), got "' + (envTemp && envTemp.textContent) + '"');
+    t.assert(envWind && envWind.textContent === '24 km/h',
+      'demo scenario wind renders (24 km/h), got "' + (envWind && envWind.textContent) + '"');
+    t.assert(badge && badge.textContent === 'Demo',
+      'card is badged Demo (not Live)');
+    t.assert(demoNotice && demoNotice.hidden === false,
+      'demo setup notice is visible');
+
+    // Fallback: no demo seam at all → seasonal sample still renders (not "—").
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb2);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    st2.origin = 'Mock City';
+    st2.startDate = '2026-08-14T06:00';
+    sb2.sandbox.window.__tdLastWeatherData = null;
+    sb2.sandbox.tdRefreshEnvironmentPreview(sb2.canvas, st2);
+    const envTemp2 = sb2.canvas.querySelector('[data-bind="env-temp"]');
+    t.assert(envTemp2 && envTemp2.textContent !== '—' && envTemp2.textContent.indexOf('°–') !== -1,
+      'no demo seam → seasonal sample fallback still fills temp (got "' + (envTemp2 && envTemp2.textContent) + '")');
+  });
+
   // Group 23c — Weather refetch on location change: the canvas flow triggers
   // the throttled getCurrentWeather RPC (only when the resolved location is
   // new or the cached fetch is >5h stale), then the Conditions Preview + the

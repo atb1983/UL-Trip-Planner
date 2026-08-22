@@ -2923,6 +2923,83 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
     'deploy-btn review state has an orange tint (#f59e0b)');
 });
 
+// ─── Group 24-W: atDeriveAdvisories is scenario-aware (2026-08) ────────
+// Regression: the LogisticsEvaluator seam used to feed a synthetic
+// intensity-only weather object, so every trip showed the same constant
+// advisories ("Standard layers" / "Temperature: 12°C") regardless of the
+// actual (demo) weather. The seam must now pass the real current
+// conditions (same source as the hero/focus cards) into prepare().
+tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into LogisticsEvaluator', function () {
+  const sandbox = runOrchestratorInSandbox();
+  tester.assert(typeof sandbox.window.atDeriveAdvisories === 'function', 'atDeriveAdvisories exposed on window');
+
+  // Cold scenario current conditions (shaped like WeatherService mock data).
+  const coldWx = {
+    current: { temp: -3, feel: '-6°C', wind: 24, condition: 'Snow', rain: 0 },
+    days: [{
+      hourly: [
+        { dt: 1, slot: { temp: -3, wind: 24, condition: 'Snow', rain: 45 } },
+        { dt: 2, slot: { temp: -1, wind: 29, condition: 'Clouds', rain: 10 } }
+      ]
+    }]
+  };
+  const captured = {};
+  sandbox.window.__tdWeatherService = {
+    getWeatherData: function () { return coldWx; }
+  };
+  sandbox.window.LogisticsEvaluator = {
+    prepare: function (weather, ctx) {
+      captured.weather = weather;
+      captured.ctx = ctx;
+      const t = weather.check.temp;
+      const cold = t <= 0;
+      return {
+        weatherIcon: cold ? '🧊' : '👕',
+        weatherTooltip: (cold ? 'Freezing Conditions' : 'Standard Clothing Conditions') + '\n\nTemp: ' + t + '°C',
+        advice: 'Pack insulation.',
+        clothing: cold ? 'Heavy insulation' : 'Standard layers',
+        clothingReason: cold ? 'cold temperatures' : 'standard conditions',
+        minTemp: t,
+        sleepTxt: ' (Comfort)'
+      };
+    }
+  };
+
+  const adv = sandbox.window.atDeriveAdvisories({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 2 });
+  tester.assert(captured.weather && captured.weather.check.temp === -3,
+    'prepare() receives the scenario temp (-3), not the 12°C intensity constant');
+  tester.assert(captured.weather && captured.weather.maxWind === 29,
+    'prepare() receives the day max wind (29), got ' + (captured.weather && captured.weather.maxWind));
+  // Snow slots must NOT count as rain (liquid precipitation only).
+  tester.assert(captured.weather && captured.weather.maxRain === 0,
+    'snow condition does not trigger the Heavy Rain input (maxRain 0), got ' + (captured.weather && captured.weather.maxRain));
+  tester.assert(captured.ctx && captured.ctx.weatherObj === coldWx,
+    'weatherObj passed through for muddy/recentRain checks');
+  tester.assert(adv && adv.length === 3, 'still 3 advisories');
+  tester.assert(adv[0] && adv[0].title === 'Freezing Conditions',
+    'cold scenario → Freezing advisory, got ' + (adv[0] && adv[0].title));
+  tester.assert(adv[0] && adv[0].severity === 'high',
+    'freezing advisory is severity high (real red hazard), got ' + (adv[0] && adv[0].severity));
+  tester.assert(adv.some(function (a) { return a.title === 'Heavy insulation'; }),
+    'cold scenario → Heavy insulation clothing advisory');
+  tester.assert(adv.some(function (a) { return a.title === 'Temperature: -3°C'; }),
+    'cold scenario → Temperature advisory reflects the scenario (-3°C), not 12°C');
+
+  // No weather service → intensity fallback stays intact (temp 12 for mod).
+  const sandbox2 = runOrchestratorInSandbox();
+  const captured2 = {};
+  sandbox2.window.LogisticsEvaluator = {
+    prepare: function (weather, ctx) {
+      captured2.weather = weather;
+      return { weatherIcon: '👕', weatherTooltip: 'Standard Clothing Conditions', advice: '', clothing: 'Standard layers', clothingReason: 'standard conditions', minTemp: weather.check.temp, sleepTxt: '' };
+    }
+  };
+  const adv2 = sandbox2.window.atDeriveAdvisories({ intensity: 'mod', origin: 'Sierra', crew: 'solo', durationDays: 2 });
+  tester.assert(captured2.weather && captured2.weather.check.temp === 12,
+    'no weather data → intensity fallback keeps mod temp 12');
+  tester.assert(adv2 && adv2.length === 3, 'fallback still yields 3 advisories');
+});
+
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────
 // User request: the ⚠️ review warning on the deploy button only appears
 // while BOTH pre-flight confirms are outstanding. Once the user confirms
@@ -8594,6 +8671,34 @@ tester.group('Group 40b — acknowledged-warnings summary lives in the footer hi
     'tapping the acknowledged summary re-opens the serious-hazards dialog');
 });
 
+// ─── Group 40b2: Review-serious-hazards dialog lists BOTH severity tiers ──
+// User request: the review dialog should show the serious (red/high)
+// hazards AND the normal (yellow/med) advisories, with a yellow icon for
+// the normal ones. Same advisory source as the footer counts, so the list
+// can never disagree with the hero footer hint.
+tester.group('Group 40b2 — review dialog shows red high + yellow med with per-severity icons', function () {
+  function openDialog(win) {
+    const captured = [];
+    win.globalShowConfirmDialogV2 = function (opts) { captured.push(opts); };
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-04-10T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    sb.window.atReviewHazards();
+    return captured.length ? captured[0] : null;
+  }
+
+  // Spring + high intensity → exactly 1 HIGH (winds) + 1 MED (runoff).
+  const opts = openDialog(makeDefaultSandboxWindow());
+  tester.assert(!!opts && Array.isArray(opts.items) && opts.items.length >= 2,
+    'dialog receives items for both tiers (got ' + (opts && opts.items ? opts.items.length : 'none') + ')');
+  const reds = opts.items.filter(function (it) { return it.emoji === '🚩'; });
+  const yellows = opts.items.filter(function (it) { return it.emoji === '⚠️'; });
+  tester.assert(reds.length >= 1 && /wind|summit/i.test(reds[0].name),
+    'serious (high) hazard listed with the red 🚩 icon (got ' + (reds.length ? reds[0].name : 'none') + ')');
+  tester.assert(yellows.length >= 1 && /runoff|creek/i.test(yellows[0].name),
+    'normal (med) advisory listed with the yellow ⚠️ icon (got ' + (yellows.length ? yellows[0].name : 'none') + ')');
+});
+
 tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {
   // User request: the ✨ Triggers popover must not mention weather/forecast
   // data when the weather plugin is disabled — the item is gated on the
@@ -9834,6 +9939,140 @@ tester.group('Group 40d — achievement overlay gated on the achievements plugin
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(atSrc.indexOf('globalShowAchievementProgressionOverlay') !== -1,
     'ActiveTripView completion path still calls the overlay (gate is inside it)');
+});
+
+// ─── Group 40-E: Section empty states never sit alongside widgets ─────
+// AT-37 (user request): the Focus / Everything-Else empty-state message
+// must only appear when its grid has NO visible widget card, and must be
+// re-synced on arrange + category-filter changes so it can't go stale in
+// either direction. Builds a minimal fake DOM with the pieces
+// atSyncSectionEmptyStates touches.
+
+function makeEmptyStateCanvas() {
+  // Minimal fake element supporting the sync's querySurface.
+  function makeEl(id, attrs) {
+    attrs = attrs || {};
+    var el = {
+      id: id || '',
+      style: attrs.style || {},
+      _attrs: attrs.attrs || {},
+      _children: attrs.children || [],
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      removeAttribute: function (k) { delete this._attrs[k]; },
+      getAttribute: function (k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+      querySelector: function (sel) {
+        if (sel === '#ov-focus-grid') return focusGrid;
+        if (sel === '#ov-focus-empty') return focusEmpty;
+        if (sel === '#ov-secondary-grid') return secGrid;
+        if (sel === '#ov-secondary-empty') return secEmpty;
+        if (sel.indexOf(':scope > .widget') === 0) {
+          for (var i = 0; i < (this._children || []).length; i++) {
+            var c = this._children[i];
+            if (c.classList && c.classList.contains('widget')) return c;
+          }
+        }
+        return null;
+      },
+      querySelectorAll: function (sel) {
+        if (sel === '[data-widget]') return (this._children || []).slice();
+        return [];
+      },
+      classList: {
+        _c: (attrs.classList || []).slice(),
+        contains: function (cls) { return this._c.indexOf(cls) !== -1; },
+      },
+    };
+    return el;
+  }
+  function makeSlot(id, widgetVisible, widgetMini) {
+    // Mini (collapsed) keeps the .widget root on screen (header + mini
+    // preview) — the root is visible either way; only the body is hidden.
+    var widgetEl = makeEl('w-' + id, {
+      style: (widgetVisible || widgetMini) ? {} : { display: 'none' },
+      classList: ['widget'],
+      attrs: widgetMini ? { 'data-widget-state': 'mini' } : {},
+    });
+    var slot = makeEl(id, { children: (widgetVisible || widgetMini) ? [widgetEl] : [] });
+    slot.classList.contains = function () { return false; };
+    return slot;
+  }
+  var focusGrid = makeEl('ov-focus-grid', { children: [] });
+  var focusEmpty = makeEl('ov-focus-empty', { attrs: { hidden: '' } });
+  var secGrid = makeEl('ov-secondary-grid', { children: [] });
+  var secEmpty = makeEl('ov-secondary-empty', { attrs: { hidden: '' } });
+  var canvas = makeEl('canvas');
+  canvas._focusGrid = focusGrid;
+  canvas._focusEmpty = focusEmpty;
+  canvas._secGrid = secGrid;
+  canvas._secEmpty = secEmpty;
+  return { canvas: canvas, focusGrid: focusGrid, focusEmpty: focusEmpty, secGrid: secGrid, secEmpty: secEmpty, makeSlot: makeSlot };
+}
+
+tester.group('Group 40-E — section empty states never sit alongside widgets', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const sync = sandbox.window.atSyncSectionEmptyStates;
+  tester.assert(typeof sync === 'function', 'atSyncSectionEmptyStates is exported on window');
+
+  // Hidden when a widget card is mounted + visible.
+  let dom = makeEmptyStateCanvas();
+  dom.focusGrid._children = [dom.makeSlot('slot-a-at', true, false)];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === '', 'focus empty state hidden when a focus widget is visible');
+  tester.assertEq(dom.focusEmpty.getAttribute('aria-hidden'), 'true', 'focus empty state aria-hidden=true when widgets show');
+
+  // Shown only when the grid has no visible widget card.
+  dom = makeEmptyStateCanvas();
+  dom.focusGrid._children = [dom.makeSlot('slot-a-at', false, false)];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === null, 'focus empty state shown when no focus widget is visible');
+  tester.assertEq(dom.focusEmpty.getAttribute('aria-hidden'), 'false', 'focus empty state aria-hidden=false when grid is empty');
+
+  // Mini (collapsed) widgets still count as visible.
+  dom = makeEmptyStateCanvas();
+  dom.focusGrid._children = [dom.makeSlot('slot-a-at', false, true)];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === '', 'mini (collapsed) widget keeps the empty state hidden');
+
+  // Secondary grid follows the same rule.
+  dom = makeEmptyStateCanvas();
+  dom.secGrid._children = [dom.makeSlot('slot-b-at', true, false)];
+  sync(dom.canvas);
+  tester.assert(dom.secEmpty.getAttribute('hidden') === '', 'secondary empty state hidden when a secondary widget is visible');
+  dom.secGrid._children = [];
+  sync(dom.canvas);
+  tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'secondary empty state shown when secondary grid empties');
+
+  // Hidden display:none slot (plugin-gated / user-hidden) does not count.
+  dom = makeEmptyStateCanvas();
+  const hiddenSlot = dom.makeSlot('slot-a-at', true, false);
+  hiddenSlot.style.display = 'none';
+  dom.focusGrid._children = [hiddenSlot];
+  sync(dom.canvas);
+  tester.assert(dom.focusEmpty.getAttribute('hidden') === null, 'display:none slot does not mask the focus empty state');
+
+  // Re-sync wiring: the arrange pass and the filter-pill path must call it
+  // so a visibility change can never leave a stale empty state.
+  const arrange = sandbox.window.globalArrangeActiveTripWidgets;
+  tester.assert(typeof arrange === 'function' && arrange.toString().indexOf('atSyncSectionEmptyStates') !== -1,
+    'globalArrangeActiveTripWidgets re-syncs the section empty states');
+  const upd = sandbox.window.atUpdateCanvasTools;
+  tester.assert(typeof upd === 'function' && upd.toString().indexOf('atSyncSectionEmptyStates') !== -1,
+    'atUpdateCanvasTools filter click re-syncs the section empty states');
+  // Async widgets render after the mount-time sync — the deferred re-apply
+  // must re-sync so a late-rendered card dismisses the message.
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const reapplyIdx = atSrc.indexOf('_atReapplyAfterAsync = function');
+  const reapplyBlock = atSrc.slice(reapplyIdx, atSrc.indexOf('setTimeout(_atReapplyAfterAsync, 500)', reapplyIdx));
+  tester.assert(reapplyBlock.indexOf('atSyncSectionEmptyStates') !== -1,
+    'deferred re-apply re-syncs the section empty states (async widget renders)');
+  // CSS: the author display:flex on .ov-empty-state would override the UA
+  // [hidden] display:none, leaving the message visible even when JS sets
+  // the hidden attribute — the explicit [hidden] rule is what actually
+  // hides it (project pattern, user request).
+  const atHtml = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const ovHiddenIdx = atHtml.indexOf('.ov-empty-state[hidden]');
+  tester.assert(ovHiddenIdx !== -1 && /display:\s*none/.test(atHtml.slice(ovHiddenIdx, ovHiddenIdx + 120)),
+    'CSS re-asserts .ov-empty-state[hidden] display:none (author display:flex would override UA rule)');
 });
 
 const out = tester.report();

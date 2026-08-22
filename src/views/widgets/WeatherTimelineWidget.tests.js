@@ -139,7 +139,7 @@ function runSandbox(customGlobals = {}) {
 
   const ctx = vm.createContext(sandbox);
   vm.runInContext(stripEsm(mjsSrc), ctx);
-  return { sandbox: sandbox.window, registered };
+  return { sandbox: sandbox.window, registered, ctx };
 }
 
 const tester = new SimpleTester();
@@ -315,6 +315,82 @@ const tester = new SimpleTester();
     slot.trigger('click', { target: slot });
     t.assert(opened.length === 1,
       'unmount removes the card-tap listener');
+  });
+
+  // User request: "it shows 002:00, this is not a valid time". The hourly
+  // series carries zero-padded hour STRINGS ("02"), and the old hh()
+  // prepended another '0' because "02" < 10 is true. buildEvents must
+  // format every derived event clock as exactly HH:00.
+  await tester.group('7. buildEvents formats zero-padded hour keys (no 002:00)', (t) => {
+    const { ctx } = runSandbox();
+    const day = {
+      hours: [
+        { h: '00', t: 10, r: 10, g: 5 },
+        { h: '02', t: 9, r: 85, g: 8 },  // rain peak at 02
+        { h: '05', t: 8, r: 30, g: 42 }, // gust peak at 05
+        { h: '07', t: 9, r: 40, g: 12 }  // rain onset at 07
+      ],
+      quickTrip: false,
+      coldest: { temp: '3°C', time: '05:00' },
+      hottest: { temp: '18°C', time: '14:00' },
+      dawn: '06:00', dusk: '20:00', departTime: '07:00', campTime: '18:00'
+    };
+    const res = JSON.parse(vm.runInContext('JSON.stringify(buildEvents(' + JSON.stringify(day) + '))', ctx));
+    const byTitle = {};
+    res.events.forEach(function (e) { byTitle[e.title] = e.time; });
+    t.assert(byTitle['Heaviest rain'] === '02:00',
+      'Heaviest rain formats as 02:00 (got "' + byTitle['Heaviest rain'] + '")');
+    t.assert(byTitle['Rain begins'] === '07:00',
+      'Rain begins formats as 07:00 (got "' + byTitle['Rain begins'] + '")');
+    t.assert(byTitle['Strongest gusts'] === '05:00',
+      'Strongest gusts formats as 05:00 (got "' + byTitle['Strongest gusts'] + '")');
+    t.assert(res.events.every(function (e) { return /^\d{2}:\d{2}$/.test(String(e.time)); }),
+      'every event clock matches HH:MM');
+  });
+
+  // User request: a quick trip (2–3h, starting now) must NOT show multiple
+  // days — _resolveMultiDayData reads the designer draft and collapses the
+  // roster to ONE quickTrip day anchored to the real depart → return window.
+  await tester.group('8. Quick trip (2–3h starting now) resolves ONE day anchored to the real window', (t) => {
+    const days = [{
+      weekday: 'Sat', dateLabel: 'Aug 22',
+      hourly: Array.from({ length: 24 }, (_, i) => ({ slot: { temp: 20 - i * 0.5, rain: (i % 4) * 10, wind: 10 + i } }))
+    }];
+    const { ctx } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const res = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx));
+    const keys = Object.keys(res);
+    t.assert(keys.length === 1 && keys[0] === '1',
+      'quick trip resolves a SINGLE day (got keys: ' + keys.join(',') + ')');
+    t.assert(res['1'].quickTrip === true, 'the single day is marked quickTrip');
+    t.assert(res['1'].departTime === '14:30',
+      'depart time = the draft start time (got ' + res['1'].departTime + ')');
+    t.assert(res['1'].returnTime === '16:54',
+      'return time = start + 2.4h (got ' + res['1'].returnTime + ')');
+    t.assert(res['1'].campTime === null, 'no camp time on a quick trip');
+    const depCell = res['1'].hours.filter(function (h) { return h.depart; })[0];
+    const retCell = res['1'].hours.filter(function (h) { return h.return; })[0];
+    t.assert(!!depCell && depCell.h === '14', 'depart flag lands on hour 14');
+    t.assert(!!retCell && retCell.h === '16', 'return flag lands on hour 16');
+
+    // Same draft WITHOUT weather data → the no-data fallback still yields a
+    // single quick day (derived from the canonical quick scenario).
+    const { ctx: ctx2 } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 })
+          : null
+      }
+    });
+    const res2 = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctx2));
+    t.assert(Object.keys(res2).length === 1 && res2['1'].quickTrip === true && res2['1'].departTime === '14:30',
+      'no-weather fallback also yields one quickTrip day with the draft window');
   });
 
   const success = tester.report();

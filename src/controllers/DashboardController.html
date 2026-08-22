@@ -982,7 +982,6 @@ window.globalConfirmStartFreshTrip = function() {
         typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
         window.WeatherDemoState.isWeatherDemo() &&
         typeof window.WeatherDemoState.setRandomDemoScenario === 'function') {
-      console.warn('[DEMO MODE] New trip from dashboard — picking random scenario');
       window.WeatherDemoState.setRandomDemoScenario();
     }
   } catch (_) {}

@@ -36,6 +36,7 @@ import { BaseWeatherProvider } from './weather-providers/BaseWeatherProvider.mjs
 import { OpenWeatherMapProvider } from './weather-providers/OpenWeatherMapProvider.mjs';
 import { MockWeatherProvider } from './weather-providers/MockWeatherProvider.mjs';
 import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
+import { MissionWindowService } from './MissionWindowService.mjs';
 import { WeatherDemoState } from './WeatherDemoState.mjs';
 
 export const EnvironmentUtils = {
@@ -539,14 +540,17 @@ if (typeof globalThis !== 'undefined') {
   }
 }
 
-// ─── Bootstrap: if demo mode is active, pick a fresh random scenario
-// so every surface shows unified mock data from the first render.
+// ─── Bootstrap: if demo mode is active and NO scenario has been persisted
+// yet, pick a random one so every surface shows unified mock data from the
+// first render. A persisted choice is never clobbered — the user's scenario
+// (including an explicit 'clear' pick) survives page reloads.
 try {
   if (typeof globalThis.WeatherDemoState !== 'undefined' &&
       typeof globalThis.WeatherDemoState.isWeatherDemo === 'function' &&
+      typeof globalThis.WeatherDemoState.hasPersistedScenario === 'function' &&
       typeof globalThis.WeatherDemoState.setRandomDemoScenario === 'function' &&
-      globalThis.WeatherDemoState.isWeatherDemo()) {
-    console.warn('[DEMO MODE] Picking fresh random scenario on load');
+      globalThis.WeatherDemoState.isWeatherDemo() &&
+      !globalThis.WeatherDemoState.hasPersistedScenario()) {
     globalThis.WeatherDemoState.setRandomDemoScenario();
   }
 } catch (_) { /* non-fatal — surfaces will still use deterministic per-location fallback */ }

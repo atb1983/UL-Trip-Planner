@@ -453,14 +453,11 @@
     gap: 6px;
   }
 
-  /* Section wrapper — hidden when empty (no widgets in secondary). */
+  /* Section wrapper. (The old .dw-section-empty whole-section hide was
+     replaced by the per-section empty-state message — AT-37 parity.) */
   .dw-section {
     display: flex;
     flex-direction: column;
-  }
-
-  .dw-section-empty {
-    display: none !important;
   }
 
   /* Section header — icon + label + rule + count badge + chevron */
@@ -549,7 +546,8 @@
     transform: rotate(-90deg);
   }
 
-  .dw-section.collapsed .dashboard-widget-grid {
+  .dw-section.collapsed .dashboard-widget-grid,
+  .dw-section.collapsed .dw-section-empty-state {
     display: none;
   }
 
@@ -638,6 +636,40 @@
   #dw-secondary-grid:hover,
   #dw-secondary-grid:focus-within {
     opacity: 1;
+  }
+
+  /* ── Per-section empty states (AT-37 parity) ─────────────────────
+     Compact message shown under a section head when its grid has no
+     visible widget card. [hidden] is re-asserted explicitly: the author
+     display:flex below would otherwise override the UA [hidden] rule
+     (project pattern — see .ov-empty-state[hidden] in ActiveTripView.html). */
+  .dw-section-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px 16px;
+    margin: 0 14px 8px;
+    text-align: center;
+    color: var(--text-tertiary, #64748b);
+    background: rgba(15, 23, 42, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: var(--radius, 12px);
+  }
+  .dw-section-empty-state[hidden] {
+    display: none;
+  }
+  .dw-section-empty-ic {
+    font-size: 28px;
+    line-height: 1;
+    opacity: 0.5;
+  }
+  .dw-section-empty-txt {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary, #94a3b8);
+    letter-spacing: 0.01em;
   }
 
   /* ── Widget tints moved to src/styles/styles/_widgets.css ── */

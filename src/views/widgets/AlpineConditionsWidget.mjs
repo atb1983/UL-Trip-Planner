@@ -32,9 +32,10 @@ var AC_CSS = ''
   + '[data-widget-state="mini"] .ac-mini-preview{display:flex!important;}'
   + '.ac-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
   + '.ac-top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}'
-  + '.ac-view-toggle-btn{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--radius-sm,6px);background:rgba(6,182,212,0.12);border:1px solid var(--border-accent,rgba(6,182,212,0.3));color:var(--accent,#06b6d4);font-size:10.5px;font-weight:750;cursor:pointer;transition:all 0.15s ease;}'
-  + '.ac-view-toggle-btn:hover{background:rgba(6,182,212,0.25);color:#fff;box-shadow:0 0 10px rgba(6,182,212,0.3);}'
-  + '.ac-view-toggle-btn.active{background:rgba(16,185,129,0.18);border-color:var(--success,#10b981);color:var(--success,#10b981);}'
+  // The view toggle is a canonical header action (round .widget-action-btn,
+  // same slot as the Forecast 📈 trend toggle) — only the pressed tint is
+  // local; the shell owns shape/hover/focus.
+  + '.ac-view-toggle-btn.active{background:rgba(16,185,129,0.2);border-color:var(--success,#10b981);color:var(--success,#10b981);}'
   + '.ac-pill-badge{font-size:10.5px;font-family:var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);padding:2px 8px;border-radius:4px;border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
   + '.ac-telemetry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}'
   + '.ac-box{background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-lg,12px);padding:14px;display:flex;flex-direction:column;gap:7px;position:relative;backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,0,0,0.3);}'
@@ -193,6 +194,13 @@ function _calcLapse(baseElev, baseT, targetElev) {
 }
 
 function _renderHeader(isDemo) {
+  // The dual-view toggle is a canonical header action (same round
+  // .widget-action-btn slot as the Forecast 📈 trend toggle). Putting it in
+  // the HEADER row — where the mockup keeps it on the card-head line — stops
+  // it from being pushed down/wrapped by the telemetry badges on narrow
+  // cards. aria-pressed mirrors the two-view state; icon + label flip in the
+  // mount wiring below.
+  var toggleHtml = '<button type="button" class="widget-action-btn ac-view-toggle-btn" id="ac-view-toggle-btn" aria-pressed="false" aria-label="' + _esc(_t('widget.alpine.toggle.profile', 'Show mountain profile view')) + '" title="' + _esc(_t('widget.alpine.toggle.profile', 'Show mountain profile view')) + '">🏔️</button>';
   // User request ("try to show the demo badge in line"): the demo state uses
   // the canonical .plugin-demo-badge (gold capsule + ⚠️ icon, shared with the
   // Gear Pack / AT hero surfaces) instead of the .w-meta.warning pill — the
@@ -208,10 +216,11 @@ function _renderHeader(isDemo) {
     return window.BaseWidget.header('⛰️', 'Alpine Conditions & Summit Lapse Rate', '', {
       titleId: 'alpine-conditions-title',
       i18nKey: 'widget.title.alpineConditions',
-      metaHtml: metaHtml
+      metaHtml: metaHtml,
+      actionsHtml: toggleHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">⛰️</span><span class="w-title" id="alpine-conditions-title">Alpine Conditions &amp; Summit Lapse Rate</span>' + metaHtml + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">⛰️</span><span class="w-title" id="alpine-conditions-title">Alpine Conditions &amp; Summit Lapse Rate</span>' + metaHtml + '<span class="widget-actions">' + toggleHtml + '</span></div>';
 }
 
 function _renderMiniPreview(baseT, targetT, chill) {
@@ -225,10 +234,7 @@ function _renderMiniPreview(baseT, targetT, chill) {
 function _renderBody(baseElev, baseT, targetElev, calc) {
   return '<div class="ac-body">'
     + '<div class="ac-top-bar">'
-    + '  <button type="button" class="ac-view-toggle-btn" id="ac-view-toggle-btn" title="Toggle between Compact Telemetry and Mountain Profile View">'
-    + '    <span>🏔️</span> Show Mountain Profile'
-    + '  </button>'
-    + '  <div style="display:flex;align-items:center;gap:6px;">'
+    + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
     + '    <span class="ac-pill-badge">ELR: -6.5°C / 1,000m</span>'
     + '    <span class="card-badge critical" id="ac-freeze-badge" style="font-size:9.5px;">❄️ FREEZE: 2,850M</span>'
     + '  </div>'
@@ -426,12 +432,18 @@ function mountAlpineConditionsWidget(slotEl, props) {
       if (isProfile) {
         viewTelemetry.style.display = 'none';
         viewProfile.style.display = 'flex';
-        toggleBtn.innerHTML = '<span>📊</span> Show Telemetry Cards';
+        toggleBtn.textContent = '📊';
+        toggleBtn.setAttribute('aria-pressed', 'true');
+        toggleBtn.setAttribute('aria-label', _t('widget.alpine.toggle.telemetry', 'Show telemetry cards view'));
+        toggleBtn.setAttribute('title', _t('widget.alpine.toggle.telemetry', 'Show telemetry cards view'));
         toggleBtn.classList.add('active');
       } else {
         viewProfile.style.display = 'none';
         viewTelemetry.style.display = 'grid';
-        toggleBtn.innerHTML = '<span>🏔️</span> Show Mountain Profile';
+        toggleBtn.textContent = '🏔️';
+        toggleBtn.setAttribute('aria-pressed', 'false');
+        toggleBtn.setAttribute('aria-label', _t('widget.alpine.toggle.profile', 'Show mountain profile view'));
+        toggleBtn.setAttribute('title', _t('widget.alpine.toggle.profile', 'Show mountain profile view'));
         toggleBtn.classList.remove('active');
       }
     });

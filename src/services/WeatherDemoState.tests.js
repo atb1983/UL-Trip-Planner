@@ -118,6 +118,33 @@ assert(store['mock_scenario'] === undefined,
   'setDemoScenario does NOT write to legacy mock_scenario key');
 restoreWindow();
 
+// ── hasPersistedScenario (bootstrap guard) ───────────────────────────────
+
+// Test 11a: false when nothing is persisted — the bootstrap may randomize
+store = mockWindow(null, {});
+assert(WeatherDemoState.hasPersistedScenario() === false,
+  'hasPersistedScenario false when no scenario persisted');
+restoreWindow();
+
+// Test 11b: true for any valid persisted scenario, INCLUDING 'clear' — an
+// explicit clear pick must never be treated as "no choice" by the bootstrap
+store = mockWindow(null, { 'td_demo_weather_scenario': 'clear' });
+assert(WeatherDemoState.hasPersistedScenario() === true,
+  'hasPersistedScenario true for persisted clear (explicit user pick)');
+restoreWindow();
+
+// Test 11c: true when only the legacy key holds a valid weather scenario
+store = mockWindow(null, { 'mock_scenario': 'cold' });
+assert(WeatherDemoState.hasPersistedScenario() === true,
+  'hasPersistedScenario true for valid legacy weather scenario');
+restoreWindow();
+
+// Test 11d: false when the legacy key holds a non-weather state value
+store = mockWindow(null, { 'mock_scenario': 'no-location' });
+assert(WeatherDemoState.hasPersistedScenario() === false,
+  'hasPersistedScenario false for non-weather legacy state');
+restoreWindow();
+
 // ── getDemoWeatherData ───────────────────────────────────────────────────
 
 // Test 12: getDemoWeatherData returns non-null raw mock data

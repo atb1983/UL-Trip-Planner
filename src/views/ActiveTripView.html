@@ -1805,6 +1805,12 @@
     border-radius: var(--radius, 12px);
     margin-top: 8px;
   }
+  /* The author display:flex above would override the UA [hidden]
+     display:none, leaving the message visible even when JS sets the
+     hidden attribute — explicit re-assert (project pattern). */
+  .ov-empty-state[hidden] {
+    display: none;
+  }
   .ov-empty-ic {
     font-size: 28px;
     line-height: 1;

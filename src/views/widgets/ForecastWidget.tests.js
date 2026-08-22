@@ -125,6 +125,9 @@ function buildMockSlot() {
       if (selector === '#fc-trend-chart' && this._innerHTML.includes('id="fc-trend-chart"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
       }
+      if (selector === '.fc-trend-toggle' && this._innerHTML.includes('fc-trend-toggle')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
       const bind = /^\[data-bind="([^"]+)"\]$/.exec(selector);
       if (bind && this._innerHTML.includes('data-bind="' + bind[1] + '"')) {
         return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
@@ -165,14 +168,14 @@ function buildSandbox(options) {
       header(emoji, title, meta, opts) {
         const translated = opts && opts.i18nKey && win.i18nDict[opts.i18nKey]
           ? (win.i18nDict[opts.i18nKey][locale] || title) : title;
-        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + translated + '</span>' + ((opts && opts.metaHtml) || '') + '</div>';
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + translated + '</span>' + ((opts && opts.metaHtml) || '') + ((opts && opts.actionsHtml) || '') + '</div>';
       },
       container(body) { return '<div class="widget">' + body + '</div>'; },
     },
     i18nDict: minimalI18n(),
     localStorage: {
       getItem(key) { return storage[key] || null; },
-      setItem() {},
+      setItem(key, value) { storage[key] = String(value); },
     },
     PluginKeyAvailability: status === undefined ? undefined : {
       computeStatus() { return { available: status, demo: !status }; },
@@ -350,6 +353,39 @@ async function runTests() {
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Datos de demo', 'Spanish demo label is rendered');
     t.assert(slot.querySelector('[data-bind="fc-demo-action"]').textContent === 'Definir ubicación', 'Spanish setup action is rendered');
+  });
+
+  await tester.group('trend chart toggle hides/shows + persists; hero temp theme-graded', (t) => {
+    const context = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot);
+    const btn = slot.querySelector('.fc-trend-toggle');
+    const chart = slot.querySelector('#fc-trend-chart');
+    t.assert(btn !== null, 'header renders the trend toggle');
+    t.assert(slot._innerHTML.includes('role="switch"') && btn.getAttribute('aria-checked') === 'true',
+      'toggle is role=switch and on by default');
+    t.assert(chart.hidden === false, 'default (no persisted key) → chart visible');
+    // Click → hides + persists.
+    slot.dispatchClick(btn);
+    t.assert(context.sandbox.window.localStorage.getItem('td_fc_trend_visible') === '0',
+      'click persists td_fc_trend_visible=0');
+    t.assert(btn.getAttribute('aria-checked') === 'false' && chart.hidden === true,
+      'click hides the chart + flips aria-checked');
+    // Re-mount with the persisted '0' → stays hidden.
+    const slot2 = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot2);
+    t.assert(slot2.querySelector('#fc-trend-chart').hidden === true &&
+      slot2.querySelector('.fc-trend-toggle').getAttribute('aria-checked') === 'false',
+      're-mount honors the persisted hidden state');
+    // Live path: hero temp carries the theme grade class (17° → mild).
+    const ctxLive = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
+    vm.runInContext(stripEsm(source), ctxLive.sandbox);
+    const slotLive = buildMockSlot();
+    ctxLive.sandbox.window.mountForecastWidget(slotLive, { weather: LIVE_WEATHER });
+    const tempEl = slotLive.querySelector('[data-bind="fc-hero-temp"]');
+    t.assert((tempEl.getAttribute('class') || '').indexOf('fc-grade-mild') !== -1,
+      'hero temp carries the theme grade class (17° → fc-grade-mild)');
   });
 
   await tester.group('unmount clears demo state and listeners', (t) => {

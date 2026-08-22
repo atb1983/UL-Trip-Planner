@@ -274,10 +274,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.nextEarlier': 'Earlier events',
     'weatherTimeline.nextLater': 'Later events',
     'weatherTimeline.nextEvents': 'Upcoming events',
-    'weatherTimeline.modeAria': 'Timeline detail mode',
-    'weatherTimeline.modeBoth': 'Both',
-    'weatherTimeline.modeHourly': 'Hourly',
-    'weatherTimeline.modeTemp': 'Temp',
     // Phase 141 PR-N (Upsell): unified Pro upsell strip
     'preferences.upsell.shared.ctaTitle': 'Unlock <span class="upsell-cta-plus">more</span> with Pro',
     'preferences.upsell.shared.upgradeCta': '✨ Upgrade to Pro',
@@ -551,6 +547,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecast.demo.toast.unavailable': 'Live forecast data is unavailable right now. Showing sample data instead.',
     'widget.forecast.demo.dialog.title': 'Demo forecast',
     'widget.forecast.demo.dialog.body': 'This forecast is a preview, not live data, because an OpenWeather API key isn\u2019t connected yet. Add your free key to see real conditions at your destination.',
+    'widget.forecast.trend.toggle': 'Show or hide the temperature trend chart',
+    'widget.alpine.toggle.profile': 'Show mountain profile view',
+    'widget.alpine.toggle.telemetry': 'Show telemetry cards view',
     'widget.score.demo.apiKey': 'Add an OpenWeather API key to unlock live scoring.',
     'widget.score.demo.unavailable': 'Live weather is unavailable right now. Sample score is shown.',
     'widget.score.demo.action.apiKey': 'Add API key',
@@ -1699,10 +1698,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.nextEarlier': 'Eventos anteriores',
     'weatherTimeline.nextLater': 'Eventos posteriores',
     'weatherTimeline.nextEvents': 'Próximos eventos',
-    'weatherTimeline.modeAria': 'Modo de detalle de la cronología',
-    'weatherTimeline.modeBoth': 'Ambos',
-    'weatherTimeline.modeHourly': 'Por horas',
-    'weatherTimeline.modeTemp': 'Temp',
     // Phase 148 PR-N — Spanish translations for the 6 floating-nearest-astronomy
     // keys above. Calibrated against the existing dashboard.* es voice
     // (informal tú, brief). Uses the same canonical translation patterns
@@ -1962,6 +1957,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.forecast.demo.toast.unavailable': 'El pronóstico en directo no está disponible. Se muestran datos de ejemplo.',
     'widget.forecast.demo.dialog.title': 'Pronóstico de demo',
     'widget.forecast.demo.dialog.body': 'Este pronóstico es una vista previa, no datos en vivo, porque aún no hay una clave de OpenWeather conectada. Añade tu clave gratuita para ver las condiciones reales de tu destino.',
+    'widget.forecast.trend.toggle': 'Mostrar u ocultar la gráfica de tendencia de temperatura',
+    'widget.alpine.toggle.profile': 'Ver la vista de perfil de montaña',
+    'widget.alpine.toggle.telemetry': 'Ver la vista de tarjetas de telemetría',
     'widget.score.demo.apiKey': 'Añade una clave de OpenWeather para desbloquear la puntuación en directo.',
     'widget.score.demo.unavailable': 'El clima en directo no está disponible. Se muestra una puntuación de ejemplo.',
     'widget.score.demo.action.apiKey': 'Añadir clave API',
