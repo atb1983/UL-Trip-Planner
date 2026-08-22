@@ -6473,8 +6473,8 @@ async function runTests() {
       const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls(cat) }));
       const slot = mount(win);
       const chips = slot.querySelector('#gop-act-chips');
-      t.assert(chips !== null && chips.hasAttribute('hidden'),
-        cat + ': activity chips row hidden');
+      t.assert(chips !== null && !chips.hasAttribute('hidden'),
+        cat + ': activity chips row visible');
       // No Activity column header, no per-activity badges.
       const txt = allText(slot);
       const actBadges = slot.querySelectorAll('.gop-act-badge');
@@ -7284,11 +7284,11 @@ async function runTests() {
     };
     const allText = (el) => collectText(el);
 
-    // 1. No activity filter UI anywhere — chips row hidden, simulator drawer
+    // 1. Activity filter UI stays visible — chips row shows, simulator drawer
     //    ships only the All Activities option.
     const chips = slot.querySelector('#gop-act-chips');
-    t.assert(chips !== null && chips.hasAttribute('hidden'),
-      'activity chips row is hidden when the plugin is off');
+    t.assert(chips !== null && !chips.hasAttribute('hidden'),
+      'activity chips row is visible when the plugin is off');
     // The sim is gated to Recommended/Ultralight — switch modes first.
     let ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));

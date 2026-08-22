@@ -406,9 +406,9 @@
     if (demoReason === 'api-key') {
       // Keyboard-accessible badge: role=button + tabindex + Enter/Space
       // (repo a11y baseline — a clickable element must be operable by keyboard).
+      // User request: the Demo badge + shared demo dialog are the demo
+      // signal — the advice/sub keep showing the REAL score data.
       setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
-      setBind(slotEl, 'ov-scorecard-advice', _t('widget.score.demo.advice', 'Demo score — add an OpenWeather API key for live conditions.'));
-      setBind(slotEl, 'ov-scorecard-sub', _t('widget.score.demo.sub', 'Score preview based on trip intensity.'));
       if (badgeEl) {
         if (badgeEl.style) badgeEl.style.cursor = 'pointer';
         if (badgeEl.setAttribute) {
@@ -431,11 +431,8 @@
         }
       }
     } else if (demoReason === 'unavailable') {
+      // Same contract as 'api-key': badge + dialog explain, score data stays.
       setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
-      // The grade advice ("Good conditions…") would contradict the
-      // demo-data badge — say plainly that this is a preview score.
-      setBind(slotEl, 'ov-scorecard-advice', 'Score preview — live weather unavailable.');
-      setBind(slotEl, 'ov-scorecard-sub', 'Heuristic estimate based on trip intensity.');
     }
 
     // ── Card tap → full version in the modal right panel ──────────────

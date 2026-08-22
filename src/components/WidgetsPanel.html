@@ -625,19 +625,15 @@
   }
 
   /* ── Grid view ─────────────────────────────────────────────────── */
+  /* Mockup parity (proposal/widget-gallery-v2-mockup.html): two cards per
+     row — cards carry a head row + description, so 3-up squeezed them. */
   .wg-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 28px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
   }
 
-  @media (max-width: 900px) {
-    .wg-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 600px) {
+  @media (max-width: 640px) {
     .wg-grid {
       grid-template-columns: 1fr;
     }
@@ -679,17 +675,20 @@
   }
 
   .wg-card-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-sm, 8px);
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 18px;
+    line-height: 1;
     flex-shrink: 0;
-    /* C3: accent-driven via custom property; 15% tint via color-mix */
+    /* Mockup parity: accent-driven icon tile with a tinted border, not a
+       borderless wash. */
     color: var(--card-accent, var(--text-secondary, #94a3b8));
-    background: color-mix(in srgb, var(--card-accent, #94a3b8) 15%, transparent);
+    background: color-mix(in srgb, var(--card-accent, #94a3b8) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--card-accent, #94a3b8) 35%, transparent);
   }
 
   /* Category chip icon */
@@ -715,10 +714,44 @@
   }
 
   .wg-card-desc {
-    font-size: 10.5px;
-    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
     margin-top: 4px;
-    line-height: 1.5;
+    line-height: 1.45;
+  }
+
+  /* Dedicated preview affordance (mockup parity) — sits between the card
+     info and the visibility toggle; excluded from the card's own
+     click-to-preview handler. */
+  .wg-inspect-btn {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-tertiary, #64748b);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+  }
+  .wg-inspect-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--accent, #06b6d4);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .wg-inspect-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .wg-card-toggle {
@@ -789,20 +822,21 @@
 
   /* Plugin badge (shows which plugin a widget belongs to) */
   .wg-plugin-badge {
+    /* Mockup parity: neutral uppercase micro-badge next to the widget
+       name (the accent wash is reserved for the icon tile). */
     font-size: 9px;
-    padding: 2px 7px;
+    padding: 1px 6px;
     border-radius: 4px;
-    font-weight: 700;
+    font-weight: 800;
     display: inline-block;
     vertical-align: middle;
     margin-left: 6px;
-    letter-spacing: 0.3px;
-    line-height: 1.3;
-  }
-
-  .wg-plugin-badge {
-    background: rgba(6, 182, 212, 0.12);
-    color: var(--accent, #06b6d4);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    line-height: 1.4;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    color: var(--text-secondary, #94a3b8);
   }
 
   /* Pro-tier badge — shown on locked widgets for Basic users */
@@ -2751,7 +2785,7 @@
           var idx = cards.indexOf(currentCard);
           if (idx < 0) return;
 
-          var cols = 3;
+          var cols = 2;
           var nextIdx = -1;
           if (e.key === 'ArrowRight') {
             nextIdx = idx + 1;
@@ -2783,6 +2817,17 @@
             if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
+        });
+      });
+
+      // Preview button (mockup parity): the 👁 button opens the same preview
+      // modal as a card tap, without toggling visibility.
+      container.querySelectorAll('.wg-card [data-inspect]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          if (e && e.preventDefault) e.preventDefault();
+          var id = btn.getAttribute('data-inspect');
+          if (id) _togglePreviewModal(container, id);
         });
       });
 

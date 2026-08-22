@@ -94,6 +94,15 @@ var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
 // { weatherConfirmed: bool, packedComplete: bool, tripState: 'pre-deploy'|'active'|'complete' }
 var tdTripConfirmState = null;
 
+// Shared weather-advisory thresholds so the score + hero chips never drift.
+// atDeriveAdvisories is intentionally separate (season/crew/intensity narrative).
+var WX_THRESH = {
+  WIND: 30,
+  RAIN: 30,
+  COLD: 2,
+  UV: 8
+};
+
 function atLoadConfirmState() {
   try {
     var raw = window.localStorage && window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
@@ -667,7 +676,8 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <!-- Secondary cards populated by WidgetRegistry -->
       <div id="slot-weather-at" data-widget="Forecast" data-widget-cat="weather"></div>
       <div id="slot-alpine-conditions-at" data-widget="AlpineConditions" data-widget-cat="weather"></div>
-      <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-2"></div>
+      <!-- User request: the Timeline widget occupies a single grid column. -->
+      <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" class="span-1"></div>
       <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
@@ -777,8 +787,11 @@ var AT_CANVAS_TEMPLATE =
             '<div class="at-triggers-pop" id="at-triggers-pop" hidden role="list" aria-label="Trip triggers"></div>' +
           '</div>' +
         '</div>' +
-        '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
+        // User request: the overview cards (Route/Sun/Conditions/Lunar/
+        // Quick Risks) render first — the My Notes section sits BELOW the
+        // Quick Risks card, not above the whole briefing.
         '<div id="at-canvas-inspector"></div>' +
+        '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
       '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
@@ -1029,17 +1042,17 @@ function atComputeTripScore(draft) {
     var temp = typeof c.temp === 'number' ? c.temp : 0;
     var feel = typeof c.feel === 'number' ? c.feel : temp;
     var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
-    if (wind >= 30) {
+    if (wind >= WX_THRESH.WIND) {
       var windPen = Math.round((wind - 25) * 1.2);
       deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
       totalDed += windPen;
     }
-    if (rain >= 20) {
+    if (rain >= WX_THRESH.RAIN) {
       var rainPen = Math.round(rain / 5);
       deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
       totalDed += rainPen;
     }
-    if (feel <= 0 || temp >= 35) {
+    if (feel <= WX_THRESH.COLD || temp >= 35) {
       var tempPen = feel <= 0 ? 10 : 8;
       deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
       totalDed += tempPen;
@@ -1259,13 +1272,15 @@ function atHydrateOverview(canvas, draft) {
   var score = atComputeTripScore(draft).score;
   atSetBind(canvas, 'at-ov-score-value', score);
   var wxPluginOn = atIsPluginEnabled('weather');
+  var insightsOn = atIsPluginEnabled('insights');
   var scoreRing = canvas.querySelector('#at-ov-score');
   if (scoreRing) {
-    // Trip Score is a base widget (user request): the hero ring shows even
-    // with the weather plugin off — the score falls back to the intensity
-    // heuristic (Tier 2 in atComputeTripScore) when no live weather exists.
+    // Trip Score is insights-owned (user request 2026-08): the hero ring
+    // hides with the insights plugin off (same gate as the score widget).
+    // The weather plugin does NOT gate it — the score falls back to the
+    // intensity heuristic when no live weather exists.
     if (scoreRing.style) {
-      scoreRing.style.display = '';
+      scoreRing.style.display = insightsOn ? '' : 'none';
     }
     var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
     if (typeof window !== 'undefined' && window.HeroRing && typeof window.HeroRing.sync === 'function') {
@@ -2376,12 +2391,12 @@ function atSyncCanvasHeadLock(canvas) {
 // explicit user pin (Customize) exactly like the arrange pass does.
 function atSlotPluginHidden(slotId, vis) {
   if (slotId === 'slot-hydration-at') return !atIsPluginEnabled('weather');
-  // Trip Score is a BASE widget (user request): it belongs to the always-on
-  // system plugin (same as My Notes — catalogue pluginId 'system'), so it is
-  // NOT weather-gated. The score falls back to the intensity heuristic (and
-  // the widget's demo state) when no weather data is available. The user can
-  // still hide it via Customize (vis[slotId] === false handled by callers).
-  if (slotId === 'slot-score-at') return false;
+  // Trip Score is insights-owned (user request 2026-08): the score derives
+  // from the same advisories as Trip Insights & Warnings, so the `insights`
+  // plugin toggle is the single gate (catalogue + registry meta pluginId
+  // 'insights'). With the plugin off the slot clears; the user can still
+  // hide it via Customize (vis[slotId] === false handled by callers).
+  if (slotId === 'slot-score-at') return !atIsPluginEnabled('insights');
   if (slotId === 'slot-gearpack-at') return !atIsPluginEnabled('gearManager');
   if (slotId === 'slot-water-radar-at') return !atMapPluginEnabled();
   return false;
@@ -2449,13 +2464,13 @@ function globalArrangeActiveTripWidgets() {
       if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
       var slot = byId[id];
       if (!slot.style) continue;
-      // Plugin-ownership gate: Trip Score is weather-derived
-      // (atComputeWeatherScore), Gear Pack is gearManager-owned, Water
-      // Radar is map-owned (renders on the in-app Map), HydrationTracker
-      // sits under the weather surface. A disabled owning plugin hides the
-      // slot regardless of mount order; re-enabling restores it (arrange
-      // re-runs on plugin toggles) while an explicit user pin still wins
-      // for the score slot.
+      // Plugin-ownership gate: Trip Score is insights-owned (same
+      // advisories as Trip Insights & Warnings), Gear Pack is
+      // gearManager-owned, Water Radar is map-owned (renders on the in-app
+      // Map), HydrationTracker sits under the weather surface. A disabled
+      // owning plugin hides the slot regardless of mount order;
+      // re-enabling restores it (arrange re-runs on plugin toggles) while
+      // an explicit user pin still wins for the score slot.
       if (id === 'slot-score-at' || id === 'slot-gearpack-at' ||
           id === 'slot-water-radar-at' || id === 'slot-hydration-at') {
         if (atSlotPluginHidden(id, vis)) {
@@ -2725,7 +2740,7 @@ function atApplyStepWidgetLayout(canvas, step) {
     if (!fSlot) continue;
     focusGrid.appendChild(fSlot);
     // Plugin-gated slots (gear pack when gearManager is off, score when
-    // weather is off) must never be re-shown by the step layout — the
+    // insights is off) must never be re-shown by the step layout — the
     // arrange pass applies the same rule (shared gate helper).
     var fForcedHidden = atSlotPluginHidden(fId, vis);
     if (fForcedHidden || vis[fId] === false) {
@@ -4754,7 +4769,7 @@ function atHydrateScoreCard(canvas, draft) {
           deductions.push({ icon: '❄️', label: 'Thermal caution — chill', val: 8, pct: 80 });
           totalDed += 8;
         }
-        if (uvi >= 8) {
+    if (uvi >= WX_THRESH.UV) {
           deductions.push({ icon: '☀️', label: 'Dangerous UV levels', val: 10, pct: 100 });
           totalDed += 10;
         }
@@ -6468,16 +6483,16 @@ function atHydrateHeroWeather(canvas, draft) {
     if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
 
     // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain).
-    if (wind != null && wind >= 30) {
+    if (wind != null && wind >= WX_THRESH.WIND) {
       chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
     }
-    if (temp != null && temp <= 2) {
+    if (temp != null && temp <= WX_THRESH.COLD) {
       chips.push({ icon: '❄️', label: 'Cold', severity: 'high', title: 'Multi-day cold snap — pack warm layers' });
     }
-    if (cur.uvi != null && cur.uvi >= 8) {
+    if (cur.uvi != null && cur.uvi >= WX_THRESH.UV) {
       chips.push({ icon: '☀️', label: 'UV', severity: 'med', title: 'High UV at altitude — use SPF 50+' });
     }
-    if (cur.rain != null && cur.rain >= 30) {
+    if (cur.rain != null && cur.rain >= WX_THRESH.RAIN) {
       chips.push({ icon: '🌧️', label: 'Rain', severity: 'high', title: 'Rain likely — pack the shell' });
     }
   } else {
@@ -6500,11 +6515,13 @@ function atHydrateHeroWeather(canvas, draft) {
   if (sepEl && sepEl.style) {
     sepEl.style.display = wxPluginOn ? '' : 'none';
   }
-  // Trip Score is a base widget (user request): the hero score ring stays
-  // visible with the weather plugin off (intensity-heuristic fallback).
+  // Trip Score is insights-owned (user request 2026-08): the hero score
+  // ring hides with the insights plugin off; the weather plugin does NOT
+  // gate it (intensity-heuristic fallback keeps it visible with weather
+  // off). Same gate as the score widget + slot.
   var scoreEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-ov-score') : null;
   if (scoreEl && scoreEl.style) {
-    scoreEl.style.display = '';
+    scoreEl.style.display = atIsPluginEnabled('insights') ? '' : 'none';
   }
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp') : null;

@@ -107,6 +107,8 @@ function createMockElement(tag) {
       if (selector === '#wtf-sh-gust') return this._shGust || (this._shGust = createMockElement('strong'));
       if (selector === '#wtf-sh-status') return this._shStatus || (this._shStatus = createMockElement('span'));
       if (selector === '#wtf-tl-stage') return this._tlStage || (this._tlStage = createMockElement('div'));
+      if (selector === '[data-tl-mode-menu]') return this._tlMenuBtn || (this._tlMenuBtn = createMockElement('button'));
+      if (selector === '.tl-mode-pop') return this._tlModePop || (this._tlModePop = createMockElement('div'));
       if (selector === '#wtf-view-list') return this._viewList || (this._viewList = createMockElement('div'));
       if (selector === '#wtf-view-timeline') return this._viewTimeline || (this._viewTimeline = createMockElement('div'));
       if (selector === '#wtf-hazard') return this._hazard || (this._hazard = createMockElement('div'));
@@ -136,7 +138,7 @@ function createMockElement(tag) {
         }
         return this._toggleBtns;
       }
-      if (selector === '.tl-mode-toggle button') {
+      if (selector === '.tl-mode-pop button' || selector === '[data-tl-mode]') {
         if (!this._modeBtns) {
           this._modeBtns = ['both', 'hourly', 'temp'].map(m => {
             const b = createMockElement('button');
@@ -233,8 +235,9 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Heaviest rain'), 'List has the heaviest-rain event');
     t.assert(slot.innerHTML.includes('Recommended camp'), 'List has the camp event');
     t.assert(slot.innerHTML.includes('▶ Start') && slot.innerHTML.includes('🏕 Camp'), 'Start + Camp pills render');
-    // Hazard banner: day 1 has 3 hazards.
-    t.assert(slot.innerHTML.includes('wtf-hazard-note'), 'Hazard banner rendered');
+    // Hazard banner: day 1 has 3 hazards (match the RENDERED markup, not
+    // the .wtf-hazard-note class inside the <style> block).
+    t.assert(slot.innerHTML.includes('<div class="wtf-hazard-note'), 'Hazard banner rendered');
     t.assert(/3 hazards? detected/.test(slot.innerHTML), 'Hazard banner reports the hazard count');
     // Header hazard chip.
     t.assert(slot.innerHTML.includes('wt-haz-chip show'), 'Header hazard chip rendered');
@@ -252,9 +255,10 @@ const tester = new SimpleTester();
     timelineBtn.trigger('click');
 
     t.assert(slot.innerHTML.includes('tl-stage'), 'Timeline stage rendered after switching');
-    t.assert(slot.innerHTML.includes('tl-mode-toggle'), 'Mode toggle (Both/Hourly/Temp) rendered in the stage');
-    t.assert(slot.innerHTML.includes('data-tl-mode="both"') && slot.innerHTML.includes('data-tl-mode="hourly"') && slot.innerHTML.includes('data-tl-mode="temp"'),
-      'Mode toggle has both/hourly/temp buttons');
+    t.assert(slot.innerHTML.includes('tl-mode-menu'), 'Detail-mode menu (⋯ button) rendered in the stage');
+    const view = slot.querySelector('#wtf-view-timeline');
+    t.assert(view.innerHTML.includes('data-tl-mode="both"') && view.innerHTML.includes('data-tl-mode="hourly"') && view.innerHTML.includes('data-tl-mode="temp"'),
+      'Mode menu has both/hourly/temp options');
     t.assert(slot.innerHTML.includes('wt-svg-temp-curve'), 'Data-driven temperature curve SVG present');
     t.assert(/<path d="M /.test(slot.innerHTML), 'Curve path is data-driven (M command present)');
     t.assert(slot.innerHTML.includes('wt-trek-window-band'), 'Trek-window band present');
@@ -268,13 +272,22 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('tl-detail-strip'), 'Hourly detail strip present');
     t.assert(slot.innerHTML.includes('tl-hour-lbl'), 'Hourly strip labels present');
 
-    // Mode toggle click re-targets the stage class.
+    // Detail-mode menu: open the ⋯ popover, pick Hourly, assert the stage
+    // class + the option's aria-checked state.
     const stage = slot.querySelector('#wtf-tl-stage');
-    const modeBtns = slot.querySelectorAll('.tl-mode-toggle button');
+    const menuBtn = slot.querySelector('[data-tl-mode-menu]');
+    const pop = slot.querySelector('.tl-mode-pop');
+    menuBtn.trigger('click');
+    t.assert(pop.getAttribute('hidden') == null, 'Mode popover opens after clicking the ⋯ button');
+    const modeBtns = pop.querySelectorAll('[data-tl-mode]');
     const hourlyBtn = modeBtns[1];
-    hourlyBtn.trigger('click');
-    t.assert(stage.classList.contains('mode-hourly'), 'Hourly mode class applied after clicking the mode toggle');
-    t.assert(hourlyBtn.getAttribute('aria-pressed') === 'true', 'Hourly mode button pressed after click');
+    // The mock has no event bubbling, so drive the POP's click listener
+    // with a minimal event whose target resolves to the option (real DOM:
+    // the button click bubbles to the pop and closest('[data-tl-mode]')
+    // finds it).
+    pop.trigger('click', { target: { closest: () => hourlyBtn } });
+    t.assert(stage.classList.contains('mode-hourly'), 'Hourly mode class applied after choosing it in the mode menu');
+    t.assert(hourlyBtn.getAttribute('aria-checked') === 'true', 'Hourly option marked aria-checked after click');
   });
 
   await tester.group('5. Day Switch jumps to the day separator + updates hazard', (t) => {
@@ -308,7 +321,7 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('w-meta warning'), 'Renders the gold .w-meta.warning demo badge when weather key is missing');
     t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
     t.assert(!slot.innerHTML.includes('wt-haz-chip show'), 'No hazard chip in demo mode');
-    t.assert(!slot.innerHTML.includes('wtf-hazard-note'), 'No hazard banner in demo mode');
+    t.assert(!slot.innerHTML.includes('<div class="wtf-hazard-note'), 'No hazard banner in demo mode');
   });
 
   await tester.group('7. Range clipping — quick trip shows only the active hour window', (t) => {
@@ -342,6 +355,35 @@ const tester = new SimpleTester();
     t.assert(view.innerHTML.includes('tl-range-clipped'), 'Quick-trip stage carries the tl-range-clipped class');
     t.assert(view.innerHTML.includes('data-range-lo="16"'), 'Clip range starts at hour 16 (depart 17 - 1h pad)');
     t.assert(view.innerHTML.includes('data-range-hi="21"'), 'Clip range ends at hour 21 (return 19 + 1h pad + 1)');
+  });
+
+  await tester.group('7b. Today: past events hidden, depart re-pinned to now', (t) => {
+    // User request: the event table must not show events in the past, and
+    // the depart recommendation must never sit before "now". Build a day
+    // whose label matches TODAY's weekday so the time-aware filter engages
+    // (all hourly-derived events land at 12:00+ so they stay in the future
+    // regardless of when the suite runs).
+    const todayShort = new Date().toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    const todayDay = {
+      1: {
+        date: 'Day 1 · ' + todayShort + ', Aug 21',
+        dawn: '05:42', dusk: '20:09',
+        departTime: '00:01', campTime: '18:15',
+        coldest: { temp: '-1.8°C', time: '12:00', label: 'Dawn' },
+        hottest: { temp: '21.4°C', time: '13:00', label: 'Peak' },
+        hours: Array.from({ length: 12 }, (_, i) => ({
+          h: (12 + i < 10 ? '0' : '') + (12 + i), t: 5 + i, r: 0, g: 10,
+          depart: false, camp: false
+        }))
+      }
+    };
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot, { multiDayData: todayDay });
+
+    t.assert(slot.innerHTML.includes('Depart now'), 'Past depart re-pins to a "Depart now" row');
+    t.assert(!slot.innerHTML.includes('Recommended depart'), 'No "Recommended depart" row when the planned time is past');
+    t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
   });
 
   await tester.group('8. Unmount Cleanup', (t) => {

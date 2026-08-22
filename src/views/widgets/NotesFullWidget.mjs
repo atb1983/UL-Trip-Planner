@@ -43,7 +43,9 @@
     + '.at-insp-notes .at-insp-panel-badge{font-size:11px;font-weight:700;color:var(--text-accent,#22d3ee);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);padding:3px 10px;border-radius:999px;font-family:var(--font-mono,monospace);letter-spacing:-0.01em;white-space:nowrap}'
     // Filter bar — chips + search.
     + '.nt-filter-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}'
-    + '.nt-filter-chip{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;letter-spacing:0.01em}'
+    // Legacy `button` reset (AGENTS.md §5): chips must stay inline-flex and
+    // fit their content — a stray width:100%/margin rule must not stack them.
+    + '.nt-filter-chip{flex:0 0 auto;width:auto;max-width:100%;margin:0;box-sizing:border-box;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;letter-spacing:0.01em}'
     + '.nt-filter-chip:hover{border-color:rgba(255,255,255,0.2);color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.04)}'
     + '.nt-filter-chip.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.3);color:var(--text-accent,#22d3ee)}'
     + '.nt-search{flex:1;min-width:120px;height:30px;padding:0 10px 0 30px;font-size:12px;font-family:inherit;font-weight:500;color:var(--text-primary,#f8fafc);background:rgba(15,23,42,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:8px;transition:border-color 0.15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2364748b\' stroke-width=\'2\'%3E%3Ccircle cx=\'11\' cy=\'11\' r=\'7\'/%3E%3Cline x1=\'21\' y1=\'21\' x2=\'16.65\' y2=\'16.65\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:9px center}'
@@ -111,6 +113,9 @@
     + '.at-insp-notes .nt-empty-desc{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.5;max-width:240px;margin:0 auto}'
     // Footer — progress + count + reset.
     + '.at-insp-notes .nt-foot{display:flex;align-items:center;gap:10px}'
+    // Legacy `button` reset: the Reset action fits its content (the count
+    // already carries margin-left:auto, so the pair stays right-aligned).
+    + '.at-insp-notes [data-nt-reset]{flex-shrink:0;width:auto;max-width:100%;margin:0}'
     + '.at-insp-notes .nt-foot-progress{display:flex;align-items:center;gap:6px;flex:1;max-width:160px}'
     + '.at-insp-notes .nt-progress-bar{flex:1;height:3px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;min-width:40px}'
     + '.at-insp-notes .nt-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--text-accent,#22d3ee));border-radius:999px;transition:width 0.4s cubic-bezier(0.4,0,0.2,1)}'
@@ -275,9 +280,11 @@
     if (badgeEl) badgeEl.textContent = String(notes.length) + ' · ' + _openCount(notes) + ' ' + _t('widget.notes.open', 'open');
     var countEl = slotEl.querySelector('.nt-count');
     if (countEl) {
+      // User request: the footer count is "N open · M total" — the
+      // "saved with account" suffix was dropped (noise, notes are not
+      // synced per-account in the UI).
       countEl.textContent = _openCount(notes) + ' ' + _t('widget.notes.open', 'open')
-        + ' · ' + notes.length + ' ' + _t('widget.notes.total', 'total')
-        + ' · ' + _t('widget.notes.savedWithAccount', 'saved with account');
+        + ' · ' + notes.length + ' ' + _t('widget.notes.total', 'total');
     }
     var open = _openCount(notes);
     var total = notes.length;

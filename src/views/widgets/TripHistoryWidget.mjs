@@ -288,9 +288,10 @@
       return;
     }
 
-    // Sort trips newest first, take top 4
+    // Sort trips newest first, take the last 2 (user request: the timeline
+    // widget stays compact — full history lives in the panel it opens).
     var sorted = sortTrips(items);
-    var maxShow = 4;
+    var maxShow = 2;
     var trips = sorted.slice(0, maxShow);
 
     var html = applyI18n(POPULATED_HEADER, locale);
@@ -335,13 +336,19 @@
       rendered++;
     }
 
-    // If there are more trips than shown, add a "+N more" indicator
+    // If there are more trips than shown, add a "+N more" indicator that
+    // READS as tappable (user request: colored footer so users know it
+    // opens the full history). The whole widget container already opens
+    // the trip-history panel on tap; the accent pill makes that obvious.
     if (items.length > maxShow) {
-      html += '<div style="display:flex;gap:10px;padding:4px 6px;align-items:center;">' +
+      html += '<div style="display:flex;gap:10px;padding:5px 6px;align-items:center;cursor:pointer;">' +
         '<div style="width:20px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' +
-          '<div style="width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#64748b);z-index:1;"></div>' +
+          '<div style="width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);z-index:1;"></div>' +
         '</div>' +
-        '<div style="font-size:10.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-family:\'Outfit\',sans-serif;">+' + (items.length - maxShow) + ' more logged adventures</div>' +
+        '<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.3);border-radius:8px;padding:6px 10px;transition:background 0.15s ease;">' +
+          '<span>+' + (items.length - maxShow) + ' more logged adventures</span>' +
+          '<span aria-hidden="true">→</span>' +
+        '</div>' +
       '</div>';
     }
 

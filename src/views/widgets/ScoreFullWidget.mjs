@@ -212,9 +212,11 @@
     var wData = fetchWeatherData(draft);
     var demoReason = _demoReason(wData);
     if (demoReason === 'api-key') {
+      // User request: the Demo badge + shared demo dialog are the demo
+      // signal — the verdict/sub keep showing the REAL score data (the
+      // badge was replaced, not the score). No "Demo score — add an API
+      // key" verdict text.
       setBind(slotEl, 'at-insp-score-badge', 'Demo data');
-      setBind(slotEl, 'at-insp-score-verdict', _t('widget.score.demo.advice', 'Demo score \u2014 add an OpenWeather API key for live conditions.'));
-      setBind(slotEl, 'at-insp-score-sub', _t('widget.score.demo.sub', 'Score preview based on trip intensity.'));
       var dbadge = slotEl.querySelector('[data-bind="at-insp-score-badge"]');
       if (dbadge && dbadge.style) {
         dbadge.style.background = 'rgba(245,158,11,0.15)';
@@ -241,9 +243,8 @@
         }
       }
     } else if (demoReason === 'unavailable') {
+      // Same contract as 'api-key': badge + dialog explain, score data stays.
       setBind(slotEl, 'at-insp-score-badge', 'Demo data');
-      setBind(slotEl, 'at-insp-score-verdict', 'Score preview \u2014 live weather unavailable.');
-      setBind(slotEl, 'at-insp-score-sub', 'Heuristic estimate based on trip intensity.');
     }
   }
 
