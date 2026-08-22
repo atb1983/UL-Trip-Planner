@@ -649,6 +649,9 @@ var AT_FOCUS_GRID_TEMPLATE = `
            data-widget-cat drives the filter-bar pills (dashboard taxonomy:
            planning / weather / celestial / discovery / trips / gear /
            activity) — atUpdateCanvasTools counts + filters on it. -->
+      <!-- User request: Trip Prep is the highest-priority Focus widget — it
+           is the FIRST slot so it shows at the top of the Focus grid. -->
+      <div id="slot-trip-prep-at" data-widget="TripPrep" data-widget-cat="planning"></div>
       <div id="slot-waypoint-at" data-widget="WaypointCheckIn" data-widget-cat="trips" class="span-2"></div>
       <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
       <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
@@ -697,7 +700,6 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
       <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
       <div id="slot-mission-tips-at" data-widget="MissionTips" data-widget-cat="planning"></div>
-      <div id="slot-trip-prep-at" data-widget="TripPrep" data-widget-cat="planning"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -1019,6 +1021,19 @@ function atDeriveTemp(intensity) {
   return 15; // mod or unset
 }
 
+// Shared cold-penalty ladder — the temp deduction scales with the
+// feels-like severity instead of a flat −10, so a −8°C hypothermia-risk
+// day scores meaningfully worse than a barely-freezing one. Used by every
+// copy of the score math (canonical, hero-card breakdown, widget fallback).
+function atColdPenalty(feel) {
+  if (feel == null || isNaN(feel)) return 0;
+  if (feel <= -10) return 20;
+  if (feel <= -5) return 16;
+  if (feel <= 0) return 12;
+  if (feel <= 2) return 8;
+  return 0;
+}
+
 // ── Trip score — ONE canonical algorithm for every surface ──────────────
 // Shared by the hero score ring, the Trip Score widget (ScoreWidget), its
 // full panel (ScoreFullWidget), the journal, and the summary — so every
@@ -1061,25 +1076,39 @@ function atComputeTripScore(draft) {
     var wind = typeof c.wind === 'number' ? c.wind : 0;
     var rain = typeof c.rain === 'number' ? c.rain : 0;
     var temp = typeof c.temp === 'number' ? c.temp : 0;
-    var feel = typeof c.feel === 'number' ? c.feel : temp;
+    // Providers format feels-like as a string ("-8°C") — parse the number
+    // out so the feels-like temp feeds the cold/heat penalty in demo and
+    // live data alike (falling back to raw temp when unparseable).
+    var feel;
+    if (typeof c.feel === 'number') feel = c.feel;
+    else if (c.feel != null) {
+      var _feelN = parseFloat(String(c.feel));
+      feel = isNaN(_feelN) ? temp : _feelN;
+    } else feel = temp;
     var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
     if (wind >= WX_THRESH.WIND) {
       var windPen = Math.round((wind - 25) * 1.2);
-      deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
+      deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8), why: 'Sustained wind ' + wind + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h threshold — (wind−25)×1.2 = −' + windPen });
       totalDed += windPen;
     }
     if (rain >= WX_THRESH.RAIN) {
       var rainPen = Math.round(rain / 5);
-      deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
+      deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5), why: 'Rain probability ' + rain + '% exceeds the ' + WX_THRESH.RAIN + '% threshold — rain/5 = −' + rainPen });
       totalDed += rainPen;
     }
     if (feel <= WX_THRESH.COLD || temp >= 35) {
-      var tempPen = feel <= 0 ? 10 : 8;
-      deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
-      totalDed += tempPen;
+      // Severity-scaled: −8°C feels-like is a bigger deal than −1°C.
+      var tempPen = temp >= 35 ? 8 : atColdPenalty(feel);
+      if (tempPen > 0) {
+        var _tempWhy = temp >= 35
+          ? 'High temperature ' + temp + '°C exceeds 35°C — heat penalty −' + tempPen
+          : 'Feels like ' + feel + '°C (wind-chill adjusted) — severity ladder gives −' + tempPen;
+        deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10), why: _tempWhy });
+        totalDed += tempPen;
+      }
     }
     if (uvi >= WX_THRESH.UV) {
-      deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
+      deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50, why: 'UV index ' + uvi + ' ≥ ' + WX_THRESH.UV + ' — flat sun-exposure penalty −5' });
       totalDed += 5;
     }
   }
@@ -1145,13 +1174,33 @@ function atComputeTripScore(draft) {
     gearWeightKg = draft.packWeight;
   }
   if (gearWeightKg > 0) {
+    // Crew-aware: weight is shared across active human crew (pets
+    // excluded — they cannot carry gear). Mirrors atHydrateScoreCard so
+    // the full panel and the hero breakdown can never disagree.
+    var crewCount = 1;
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getCrewMembers === 'function') {
+        var crewMembers = window.appDataStore.getCrewMembers();
+        if (Array.isArray(crewMembers)) {
+          var humans = 0;
+          for (var ci = 0; ci < crewMembers.length; ci++) {
+            var cm = crewMembers[ci];
+            if (cm.type !== 'partner' && cm.isActive !== false) humans++;
+          }
+          if (humans > 0) crewCount = humans;
+        }
+      }
+    } catch (_) {}
+    var effKg = crewCount > 1 ? gearWeightKg / crewCount : gearWeightKg;
     var wtPenalty = 0;
-    if (gearWeightKg > 15) wtPenalty = 20;
-    else if (gearWeightKg > 10) wtPenalty = 15;
-    else if (gearWeightKg > 7) wtPenalty = 10;
-    else if (gearWeightKg > 4.5) wtPenalty = 5;
+    var wtTier = '';
+    if (effKg > 15) { wtPenalty = 20; wtTier = 'Expedition (>15 kg)'; }
+    else if (effKg > 10) { wtPenalty = 15; wtTier = 'Heavy (≤15 kg)'; }
+    else if (effKg > 7) { wtPenalty = 10; wtTier = 'Standard (≤10 kg)'; }
+    else if (effKg > 4.5) { wtPenalty = 5; wtTier = 'Lightweight (≤7 kg)'; }
     if (wtPenalty > 0) {
-      deductions.push({ icon: '⚖️', label: 'Pack weight', val: wtPenalty, pct: Math.min(100, wtPenalty * 5) });
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: wtPenalty, pct: Math.min(100, wtPenalty * 5), why: (crewCount > 1 ? 'Pack ' + gearWeightKg.toFixed(1) + ' kg shared across ' + crewCount + ' crew → ' + effKg.toFixed(1) + ' kg/person · ' : 'Pack ' + gearWeightKg.toFixed(1) + ' kg · ') + wtTier + ' tier −' + wtPenalty });
       weatherScore = Math.max(0, weatherScore - wtPenalty);
     }
   }
@@ -1348,6 +1397,18 @@ function atFormatSunHM(h) {
 function atHydrateOverview(canvas, draft) {
   if (!canvas) return;
   if (!draft) draft = atReadTripDraft();
+  // User request: the hero score ring must show info even when there is
+  // no ACTIVE trip — fall back to the trip designer draft (same seam the
+  // dashboard ScoreWidget uses) so the ring stays populated.
+  if (!draft && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var _ovRaw = window.localStorage.getItem('td_shell_designer_draft');
+      if (_ovRaw) {
+        var _ovD = JSON.parse(_ovRaw);
+        if (_ovD && typeof _ovD === 'object') draft = _ovD;
+      }
+    } catch (_) {}
+  }
   if (!draft) return;
   // Hydrate whatever fields are available; missing fields fall back to defaults.
   var originName = atFormatLocation(draft.origin, 'Adventure');
@@ -1816,6 +1877,41 @@ function _atBriefingT(key, fallback) {
 function atDeriveAdvisories(draft) {
   if (!draft) draft = {};
   if (!atIsPluginEnabled('insights')) return [];
+  // P-CANON: the Trip Insights & Warnings widget is the single source of
+  // truth for the advisory list (weather/lunar/seasonal, all severity-
+  // tagged). Every consumer — the review-hazards dialog, hero warning
+  // counts, the weather-step gate, the deploy-confirm list, and the
+  // briefing Quick Risks card — reads through this seam so the dialog can
+  // never disagree with the insights card. Falls back to the
+  // LogisticsEvaluator seam + heuristics below when the widget bridge is
+  // not loaded yet.
+  try {
+    if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
+        typeof window.InsightsWidgetAdvisories.derive === 'function') {
+      var _iwsDraft = draft;
+      var _iwsWData = null;
+      if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
+        try { _iwsWData = window.InsightsWidgetAdvisories.fetch(draft); } catch (_) {}
+      }
+      var _iwsAdv = window.InsightsWidgetAdvisories.derive(_iwsDraft, _iwsWData);
+      if (Array.isArray(_iwsAdv) && _iwsAdv.length) {
+        // Ensure severity is present (defensive — the widget tags it, but
+        // legacy bridge versions may not) using the same icon classifier.
+        var _iwsOut = [];
+        for (var _ii = 0; _ii < _iwsAdv.length; _ii++) {
+          var _ia = _iwsAdv[_ii];
+          if (!_ia || !_ia.title) continue;
+          if (!_ia.severity) {
+            var _ic = String(_ia.icon || '');
+            _ia.severity = (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(_ic)) ? 'high'
+              : ((/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(_ic)) ? 'low' : 'med');
+          }
+          _iwsOut.push(_ia);
+        }
+        if (_iwsOut.length) return _iwsOut;
+      }
+    }
+  } catch (_) { /* widget seam unavailable — fall through */ }
   // Shared variable extraction — both the LogisticsEvaluator seam and the
   // fallback heuristics use these, so declare them once at function scope.
   const intensity = draft.intensity || 'mod';
@@ -1920,10 +2016,17 @@ function atDeriveAdvisories(draft) {
         if (result.weatherTooltip && /High Wind|Heavy Rain|Freezing|High UV/.test(String(result.weatherTooltip))) {
           wxSev = 'high';
         }
+        // Feels-like label — match the Insights widget's wording so the
+        // dialog and the card read identically ("Temperature: -3°C · feels
+        // like -8°C").
+        var _tempTitle = 'Temperature: ' + (result.minTemp || targetTemp) + '°C';
+        if (typeof feel === 'number' && !isNaN(feel) && Math.round(feel) !== Math.round(result.minTemp || targetTemp)) {
+          _tempTitle += ' · feels like ' + Math.round(feel) + '°C';
+        }
         var serviceAdvisories = [
           { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.', severity: wxSev },
           { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
-          { icon: '🌡', title: 'Temperature: ' + (result.minTemp || targetTemp) + '°C', sub: result.sleepTxt || 'Comfortable', severity: 'med' },
+          { icon: '🌡', title: _tempTitle, sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
         return serviceAdvisories.slice(0, 3);
       }
@@ -1979,6 +2082,19 @@ function atWeatherWarningCounts() {
   } catch (_) {
     return { high: 0, med: 0 };
   }
+}
+
+// The conditions Brief step gates deployment only when advisories exist.
+// With zero hazards (no HIGH/MED advisories) there is nothing to
+// acknowledge — the step is auto-satisfied and skipped (user request), so
+// the deploy CTA, stepper, warning reasons, and deploy gate all treat it
+// as confirmed without a user click.
+function atWeatherStepSatisfied(cs) {
+  if (cs && cs.weatherConfirmed) return true;
+  try {
+    var counts = atWeatherWarningCounts();
+    return counts.high === 0 && counts.med === 0;
+  } catch (_) { return false; }
 }
 
 // Titles of the red/yellow weather advisories, for the confirm-weather CTA
@@ -2701,34 +2817,37 @@ function globalArrangeActiveTripWidgets() {
 // Canonical Focus-grid order (AT_FOCUS_GRID_TEMPLATE) — used to restore
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
-  'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  // User request: Trip Prep is the highest-priority Focus widget.
+  'slot-trip-prep-at', 'slot-waypoint-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-achievements-at', 'slot-journal-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
   'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-water-radar-at',
-  'slot-trends-at', 'slot-lunar-at', 'slot-advice-at', 'slot-mission-tips-at', 'slot-trip-prep-at'
+  'slot-trends-at', 'slot-lunar-at', 'slot-advice-at', 'slot-mission-tips-at'
 ];
 
 // Step → widgets that belong in the FOCUS grid per scenarios-widgets-matrix.md
+// User request: Trip Prep is the highest-priority Focus widget on every
+// step where it renders — it leads each step's Focus list.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-gearpack-at', 'slot-hydration-at'],
+  'gear': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-hydration-at'],
   // Item 18: On-Trail Water Radar lives in the Focus canvas ONLY on the
   // On Trail step; on every other step it drops to the "everything else"
   // secondary grid (see AT_STEP_SECONDARY_SLOTS).
-  'start': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
+  'start': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-today-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at'],
   // User request: the Journal canvas widget (slot-journal-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
-  'trail': ['slot-gearpack-at', 'slot-waypoint-at'],
+  'ontrail': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'],
+  'trail': ['slot-trip-prep-at', 'slot-gearpack-at', 'slot-waypoint-at'],
   // User request: on the finished Summary step the Trip Score widget is
   // demoted to Everything Else — the Debrief card owns the wrap recap and
   // Today stays as the live trip's headline, so Score reads as supporting
@@ -2740,34 +2859,34 @@ var AT_STEP_FOCUS_SLOTS = {
 var AT_STEP_SECONDARY_SLOTS = {
   'weather': [
     'slot-gearpack-at', 'slot-water-radar-at', 'slot-trends-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at', 'slot-trip-prep-at'
+    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-advice-at', 'slot-map-at', 'slot-waypoint-at', 'slot-achievements-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-prep-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-trends-at', 'slot-advice-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-achievements-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at', 'slot-trip-prep-at'
+    'slot-trends-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-advice-at', 'slot-water-radar-at', 'slot-achievements-at'
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-prep-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-today-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
     'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at',
     'slot-score-at', 'slot-trends-at', 'slot-mission-tips-at', 'slot-water-radar-at', 'slot-achievements-at',
-    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at', 'slot-trip-prep-at'
+    'slot-lunar-at', 'slot-celestial-at', 'slot-advice-at'
   ],
   'summary': [
     'slot-gearpack-at', 'slot-journal-at', 'slot-score-at', 'slot-waypoint-at', 'slot-water-radar-at', 'slot-elevation-at', 'slot-hydration-at',
     'slot-weather-at', 'slot-alpine-conditions-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-timer-at', 'slot-pitch-at',
     'slot-map-at', 'slot-celestial-at', 'slot-lunar-at', 'slot-trends-at', 'slot-achievements-at',
-    'slot-advice-at', 'slot-mission-tips-at', 'slot-trip-prep-at'
+    'slot-advice-at', 'slot-mission-tips-at'
   ]
 };
 
@@ -3846,7 +3965,10 @@ function atHydrateStepper(canvas) {
   var cs = tdTripConfirmState || atLoadConfirmState();
    var activeKey = state === 'complete' ? 'summary' : (state === 'active' ? 'ontrail' : 'weather');
    var redPending = atHazardsNeedAcknowledgement(cs);
-  var forecastPending = !(cs && cs.weatherConfirmed);
+  // Zero hazards auto-satisfy the Brief step (no confirm needed), so the
+  // milestone reads "Ready to start" and never shows a pending tint/badge.
+  var wxSatisfied = atWeatherStepSatisfied(cs);
+  var forecastPending = !wxSatisfied;
   var warnCounts = atWeatherWarningCounts();
   var yellowOnly = !redPending && warnCounts.med > 0 && warnCounts.high === 0;
   // User request: with only caution (MED) advisories pending, the Brief
@@ -3881,9 +4003,8 @@ function atHydrateStepper(canvas) {
   // source as the deploy CTA (atWeatherWarningCounts), so the node and the
   // footer warning never disagree.
   var warnCounts = atWeatherWarningCounts();
-  var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var wxTint = '';
-  if (state === 'pre-deploy' && !wxConfirmed) {
+  if (state === 'pre-deploy' && !wxSatisfied) {
     if (redPending || warnCounts.high > 0) wxTint = 'warn-red';
     else if (warnCounts.med > 0) wxTint = 'warn-amber';
   }
@@ -3914,7 +4035,7 @@ function atHydrateStepper(canvas) {
     var weatherStep = canvas.querySelector('.ha-step[data-rm-step="weather"]');
     var weatherBadge = weatherStep ? weatherStep.querySelector('.rm-weather-badge') : null;
     if (weatherBadge) {
-      var showBadge = state === 'pre-deploy' && !wxConfirmed && (warnCounts.high > 0 || warnCounts.med > 0);
+      var showBadge = state === 'pre-deploy' && !wxSatisfied && (warnCounts.high > 0 || warnCounts.med > 0);
       if (showBadge) {
         weatherBadge.hidden = false;
         weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-caution'));
@@ -4307,7 +4428,8 @@ function atDeployWarningReasons() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var reasons = [];
-  if (!wxConfirmed) reasons.push('Weather forecast not confirmed');    // Gear is a tool, not a phase gate. Its readiness is surfaced by the
+  // Skipped when there are no hazards — no confirmation is owed.
+  if (!atWeatherStepSatisfied(cs)) reasons.push('Weather forecast not confirmed');    // Gear is a tool, not a phase gate. Its readiness is surfaced by the
     // Gear widget and hero chip, but it never appears in start reasons.
 
   // Deprecated pre-deploy trip (user request): the planned start time has
@@ -4340,6 +4462,10 @@ function atHydrateDeployBtn(canvas) {
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  // The Brief step is auto-satisfied with zero hazards — no confirm CTA,
+  // deploy is available immediately (user request: skip the weather step
+  // when there is nothing to acknowledge).
+  var wxSatisfied = atWeatherStepSatisfied(cs);
   var redPending = atHazardsNeedAcknowledgement(cs);
   var wxCta = canvas.querySelector('#at-confirm-weather-cta');
   var gearCta = canvas.querySelector('#at-confirm-gear-cta');
@@ -4347,9 +4473,9 @@ function atHydrateDeployBtn(canvas) {
   var finishCta = canvas.querySelector('#at-finish-trip-cta');
   if (gearCta && gearCta.style) gearCta.style.display = 'none';
   if (logCta && logCta.style) logCta.style.display = 'none';
-  if (wxCta && wxCta.style) wxCta.style.display = state === 'pre-deploy' && !wxConfirmed ? '' : 'none';
+  if (wxCta && wxCta.style) wxCta.style.display = state === 'pre-deploy' && !wxSatisfied ? '' : 'none';
   if (finishCta && finishCta.style) finishCta.style.display = state === 'active' ? '' : 'none';
-  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxConfirmed) || state === 'complete') ? '' : 'none';
+  if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied) || state === 'complete') ? '' : 'none';
   if (btn.classList && typeof btn.classList.remove === 'function') {
     btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
   }
@@ -4435,7 +4561,7 @@ function atHydrateDeployBtn(canvas) {
     var hintText = state === 'complete' ? 'Review your trip summary, journal, and gear audit.'
       : (state === 'active' ? 'Your trip is live. Add notes anytime, then finish when you are done.'
       : (redPending ? 'Serious hazards require review before you can continue.'
-      : (wxConfirmed
+      : (wxSatisfied
         ? (ackSummary || 'No major concerns. Ready to start.')
         : (warnCounts.high > 0
           ? warnCounts.high + ' severe advisories — review required before starting.'
@@ -5018,7 +5144,14 @@ function atHydrateScoreCard(canvas, draft) {
         var wind = typeof c.wind === 'number' ? c.wind : 0;
         var rain = typeof c.rain === 'number' ? c.rain : 0;
         var temp = typeof c.temp === 'number' ? c.temp : 0;
-        var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
+        // Feel arrives as a string ("-8°C") from both providers — parse it
+        // so the breakdown mirrors the canonical atComputeTripScore math.
+        var feel;
+        if (typeof c.feel === 'number') feel = c.feel;
+        else if (c.feel != null) {
+          var _scFeelN = parseFloat(String(c.feel));
+          feel = isNaN(_scFeelN) ? (typeof c.temp === 'number' ? c.temp : 0) : _scFeelN;
+        } else feel = typeof c.temp === 'number' ? c.temp : 0;
         var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
         if (wind >= WX_THRESH.WIND) {
           var windPen = Math.round((wind - 25) * 1.2);
@@ -5031,9 +5164,12 @@ function atHydrateScoreCard(canvas, draft) {
           totalDed += rainPen;
         }
         if (feel <= WX_THRESH.COLD || temp >= 35) {
-          var tempPen = feel <= 0 ? 10 : 8;
-          deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
-          totalDed += tempPen;
+          // Severity-scaled — mirrors the canonical atComputeTripScore.
+          var tempPen = temp >= 35 ? 8 : atColdPenalty(feel);
+          if (tempPen > 0) {
+            deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
+            totalDed += tempPen;
+          }
         }
         if (uvi >= WX_THRESH.UV) {
           deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
@@ -5274,8 +5410,11 @@ function atHydrateWeatherFocusCard(canvas, draft) {
       : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null) ? wData.daily[0].tempMin : null);
     atSetBind(canvas, 'ov-wx-temp', (nowTemp != null ? nowTemp : '--') + '°C');
     atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
-    var feel = wData.current.feel != null ? Math.round(wData.current.feel) : nowTemp;
-    atSetBind(canvas, 'ov-wx-desc', 'feels like ' + feel + '°C');
+    // Feel arrives as a string ("-8°C") — parse it instead of rounding the
+    // raw string (which would render "feels like NaN°C" in demo mode).
+    var _feelRaw = wData.current.feel != null ? parseFloat(String(wData.current.feel)) : NaN;
+    var feel2 = isNaN(_feelRaw) ? nowTemp : Math.round(_feelRaw);
+    atSetBind(canvas, 'ov-wx-desc', 'feels like ' + feel2 + '°C');
     atSetBind(canvas, 'ov-wx-wind', (wData.current.wind || '--') + ' km/h');
     atSetBind(canvas, 'ov-wx-rain', (wData.current.rain || '--') + '%');
     atSetBind(canvas, 'ov-wx-uv', wData.current.uvi != null ? wData.current.uvi : '--');
@@ -6353,11 +6492,13 @@ function globalActiveTripOnModeChange(mode) {
       // pre-deploy: show the first uncompleted step. The roadmap is the
       // three-phase Brief → On Trail → Wrap — Gear is an OPTIONAL tool, not
       // a step, so weather-confirmed always advances to the depart/ready
-      // state (plan) and NEVER opens the gear-checklist panel (user
-      // request: the sidebar must not move to the Gear Pack button or mount
-      // the Gear Pack Companion when resuming a trip; gear is available on
-      // demand from its own tool surfaces).
-      _defaultPanel = _cs.weatherConfirmed ? 'plan' : 'briefing';
+      // state and NEVER opens the gear-checklist panel (user request: the
+      // sidebar must not move to the Gear Pack button or mount the Gear
+      // Pack Companion when resuming a trip; gear is available on demand
+      // from its own tool surfaces). The Plan panel was removed (user
+      // request) — the Briefing panel is the single pre-deploy side
+      // surface whether or not weather is confirmed.
+      _defaultPanel = 'briefing';
     }
   } catch (_) { _defaultPanel = 'briefing'; }
   // The mount-time default routes to the current step's SIDE panel — it
@@ -7534,6 +7675,39 @@ function atInit() {
       });
     } catch (_) {}
   }
+  // Dependency-refresh rule (user request): when a widget's depended
+  // plugin refreshes its data (PluginEventBus data:updated), the widget
+  // must re-render too. The registry's dependsOn meta declares the
+  // widget→plugin graph (never plugin→plugin, so it cannot cycle); here
+  // we re-run the same idempotent layout re-apply that plugin toggles
+  // already use. A busy guard coalesces bursts (several AT widgets read
+  // the same plugin) and prevents re-entrancy if a re-mount triggers
+  // another data:updated (the graph is static, so this is belt-and-
+  // suspenders against any future dynamic dependency).
+  var _atDepRefreshBusy = false;
+  var _atDepRefreshQueued = false;
+  var _atDepRefresh = function (pluginId) {
+    if (typeof window === 'undefined' || !window.WidgetRegistry ||
+        typeof window.WidgetRegistry.pluginHasDependents !== 'function' ||
+        !window.WidgetRegistry.pluginHasDependents(pluginId)) return;
+    if (_atDepRefreshBusy) { _atDepRefreshQueued = true; return; }
+    _atDepRefreshBusy = true;
+    try { _atReapplyPluginLayout(); } catch (_) { /* best-effort */ }
+    _atDepRefreshBusy = false;
+    if (_atDepRefreshQueued) {
+      _atDepRefreshQueued = false;
+      try { _atDepRefresh(pluginId); } catch (_) { /* best-effort */ }
+    }
+  };
+  if (typeof window !== 'undefined' && window.PluginEventBus &&
+      typeof window.PluginEventBus.onAny === 'function') {
+    try {
+      window.PluginEventBus.onAny(function (pluginId, eventType) {
+        if (eventType !== 'data:updated') return;
+        _atDepRefresh(pluginId);
+      });
+    } catch (_) {}
+  }
 
   try {
     if (typeof window.globalShellMode.check === 'function') {
@@ -7823,7 +7997,10 @@ function atReviewHazards() {
       var t = String(adv.title || '').trim();
       if (!t || seen[t]) continue;
       seen[t] = true;
-      items.push({ name: t, emoji: adv.severity === 'high' ? '🚩' : '⚠️' });
+      // Prefer the advisory's own icon (matches the insights card); fall
+      // back to the tier flag when the icon is missing/neutral.
+      var _icon = adv.icon || (adv.severity === 'high' ? '🚩' : '⚠️');
+      items.push({ name: t, emoji: _icon });
     }
   } catch (_) { /* advisory derivation unavailable — title-only fallback below */ }
   if (!items.length) {
@@ -7863,7 +8040,8 @@ function atReviewHazards() {
 function globalPrimaryAction() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   if (atHazardsNeedAcknowledgement(cs)) { atReviewHazards(); return; }
-  if (!cs.weatherConfirmed) {
+  // Zero hazards auto-satisfy the Brief step — skip straight to deploy.
+  if (!atWeatherStepSatisfied(cs)) {
     if (typeof window.globalConfirmWeather === 'function') window.globalConfirmWeather();
     return;
   }
@@ -8106,11 +8284,18 @@ function globalDeployMission() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   if (tdTripConfirmState.tripState !== 'pre-deploy') return;
   if (atHazardsNeedAcknowledgement(tdTripConfirmState)) { atReviewHazards(); return; }
-  if (!tdTripConfirmState.weatherConfirmed) {
+  // Zero hazards auto-satisfy the Brief step — no confirm required to start.
+  if (!atWeatherStepSatisfied(tdTripConfirmState)) {
     if (typeof window.globalShowToast === 'function') {
       try { window.globalShowToast('Confirm the conditions before starting.'); } catch (_) {}
     }
     return;
+  }
+  // The trip is starting: record the (possibly skipped) Brief step as
+  // confirmed so the confirm state stays coherent going forward.
+  if (!tdTripConfirmState.weatherConfirmed) {
+    tdTripConfirmState.weatherConfirmed = true;
+    atSaveConfirmState();
   }
   tdTripConfirmState.tripState = 'active';
   atSaveConfirmState();
@@ -8543,7 +8728,7 @@ var AT_SIDE_ICONS = {
   timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
   pitch: '⛺', advisory: '🚩', 'trip-history': '📜',
   'gear-checklist': '🎒',
-  plan: '📅', sponsor: '💎'
+  sponsor: '💎'
 };
 
 // Deployed rail tab IDs that route to a window mount function instead of a
@@ -9143,6 +9328,7 @@ if (typeof window !== 'undefined') {
   }
   // Functions exposed for vm.runInContext tests.
   window.globalShowPanel = globalShowPanel;
+  window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   window.globalConfirmWeather = globalConfirmWeather;
   window.globalFinishPacking = globalFinishPacking;
   window.globalDeployMission = globalDeployMission;
@@ -9240,6 +9426,7 @@ if (typeof window !== 'undefined') {
   window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atComputeTripScore = atComputeTripScore;
+  window.atColdPenalty = atColdPenalty;
   window.atDeployWarningReasons = atDeployWarningReasons;
   window.atHasRedHazards = atHasRedHazards;
   window.atHazardsNeedAcknowledgement = atHazardsNeedAcknowledgement;

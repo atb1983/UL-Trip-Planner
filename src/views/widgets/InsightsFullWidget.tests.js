@@ -99,6 +99,7 @@ function buildDemoSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
+  const storage = opts.storage || {};
   const win = {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
@@ -106,6 +107,11 @@ function buildSandbox(opts) {
     __tdWeatherService: opts.weatherService || null,
     PluginKeyAvailability: opts.pluginKeyAvailability || null,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem() {},
+      removeItem() {},
+    },
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
@@ -161,9 +167,9 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Add API key') !== -1, 'CTA label rendered');
   });
 
-  await tester.group('demo/API-key strategy: live data badge without banner', (t) => {
-    // draft is passed via props (mount uses readTripDraft → localStorage
-    // otherwise, which the harness does not stub).
+  await tester.group('user request: LIVE Data badge removed (full panel)', (t) => {
+    // User request: remove the LIVE Data badge — the full panel must not
+    // write any data-quality badge text, with or without live weather.
     const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5 };
     const sb = buildSandbox({
       weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
@@ -171,9 +177,71 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
-    // Badge text is written via the #id node (querySelector('#at-insp-insights-badge')).
-    t.assert(slot._textByFingerprint['#at-insp-insights-badge'] === 'Live data',
-      'badge reads Live data when weather service returns current conditions');
+    t.assert(slot._textByFingerprint['#at-insp-insights-badge'] === undefined || slot._textByFingerprint['#at-insp-insights-badge'] === '',
+      'no badge text written with live weather (element removed)');
+    t.assert(slot._innerHTML.indexOf('Live data') === -1 && slot._innerHTML.indexOf('Demo data') === -1,
+      'no data-quality badge text remains in the panel');
+  });
+
+  await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
+    // Providers format feels-like as a string ("-8°C"). Math.round on that
+    // string is NaN, which silently dropped every temperature advisory in
+    // demo mode. Parse the number so the panel shows the same advisories
+    // as the compact card.
+    const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      weatherService: {
+        getWeatherData: function () {
+          return { current: { wind: 24, temp: -3, feel: '-8°C', rain: 0, humidity: 85, uvi: 0, condition: 'Snow' } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(listHtml.indexOf('Freezing conditions') !== -1,
+      'freezing advisory fires from string feels-like (-8°C) — got: ' + listHtml.slice(0, 120));
+    t.assert(listHtml.indexOf('NaN') === -1, 'no NaN leaks into the advisory list');
+  });
+
+  await tester.group('celestial plugin OFF: no lunar advisory in full panel', (t) => {
+    // Mirrors the compact card gate: moon advisories are celestial-owned.
+    const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5, startDate: '2026-08-14T06:00' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      storage: { 'plugin_celestial': 'false' }
+    });
+    sb.sandbox.window.atComputeLunarPhase = function () {
+      return { phaseName: 'Full Moon', illumination: 98, fraction: 0.5 };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(listHtml.indexOf('Bright moonlight') === -1 && listHtml.indexOf('Dark skies') === -1,
+      'no lunar-derived advisory when the celestial plugin is off');
+  });
+
+  await tester.group('weather plugin OFF: no weather-derived advisory in full panel', (t) => {
+    // Mirrors the compact card gate: weather advisories are plugin-owned.
+    const draft = { origin: 'Yosemite', lat: 37.8, lon: -119.5 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      storage: { 'plugin_weather': 'false' },
+      weatherService: {
+        getWeatherData: function () {
+          return { current: { wind: 45, temp: -3, feel: '-10°C', rain: 5, condition: 'Snow' } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsFull(slot, { draft: draft });
+    const listHtml = slot._textByFingerprint['#at-insp-insights-list'] || '';
+    t.assert(listHtml.indexOf('Freezing conditions') === -1 && listHtml.indexOf('Gale-force') === -1,
+      'no weather-derived advisory when the weather plugin is off');
   });
 
   await tester.group('unmount clears the slot', (t) => {

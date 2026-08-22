@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="c-se-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="c-se-corona" cx="50%" cy="50%" r="50%">
+      <stop offset="65%" stop-color="#ffffff"/>
+      <stop offset="78%" stop-color="#fef08a"/>
+      <stop offset="90%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="c-se-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#c-se-bg)"/>
+  <g id="celestial-solar-eclipse" filter="url(#c-se-sh)">
+    <!-- Corona Glowing Ring -->
+    <circle cx="256" cy="256" r="170" fill="url(#c-se-corona)"/>
+    
+    <!-- Diamond Ring Flare at Top Right -->
+    <path d="M345 150 Q345 165 330 165 Q345 165 345 180 Q345 165 360 165 Q345 165 345 150 Z" fill="#ffffff"/>
+    <circle cx="345" cy="165" r="12" fill="#ffffff"/>
+    <circle cx="345" cy="165" r="22" fill="#ffffff" opacity="0.4"/>
+    
+    <!-- Moon Obscuring Disk (Black Core) -->
+    <circle cx="256" cy="256" r="115" fill="#020617"/>
+  </g>
+</svg>

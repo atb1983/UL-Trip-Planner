@@ -177,6 +177,24 @@ async function runTests() {
       'wrap phase badge shows Complete');
   });
 
+  await tester.group('active phase: Trailhead Departure milestone renders WITHOUT check button (user request)', (t) => {
+    const lsMock = {
+      getItem: function (key) { return key === 'mission_deployed_at' ? '2026-08-22T10:00:00Z' : null; },
+      setItem: function () {}, removeItem: function () {},
+    };
+    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripPrepFull(slot, {});
+    t.assert(slot._innerHTML.includes('Live Trail Milestones'),
+      'deployed mission renders the live milestones section');
+    t.assert(slot._innerHTML.includes('Trailhead Departure'),
+      'Trailhead Departure milestone still present');
+    t.assert(!/aria-label="[^"]*Trailhead Departure[^"]*done"/.test(slot._innerHTML) &&
+      !/class="tp-full-check"[^>]*aria-label="[^"]*Trailhead Departure/.test(slot._innerHTML),
+      'Trailhead Departure has NO tp-full-check button');
+  });
+
   await tester.group('plugin matrix marks disabled plugins (auto-gated)', (t) => {
     const lsMock = {
       getItem: function (key) { return key === 'plugin_pitch' ? 'false' : null; },

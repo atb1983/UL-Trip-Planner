@@ -56,7 +56,7 @@ export const ContextualAdvisories = {
       // Wildlife — generic
       const isActiveMonth = month >= 3 && month <= 10;
       if (isActiveMonth) {
-        pool.push({ text: "Wildlife is active. Store food securely, keep a respectful distance, and follow local guidelines for encounters.", type: "rural", title: "🐾 WILDLIFE", color: THEME.SEMANTIC.INFO });
+        pool.push({ text: "Wildlife is active. Store food securely, keep a respectful distance, and follow local guidelines for encounters.", type: "rural", title: "🐾 WILDLIFE", color: THEME.SEMANTIC.SUCCESS });
       }
 
       // Pick at most 2 from the pool, honour the global cap

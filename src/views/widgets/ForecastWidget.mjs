@@ -27,7 +27,8 @@
   // ─── Self-contained widget CSS — design tokens only ───────────
   var FORECAST_CSS = ''
     + '.fc-hero{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.05));border:1px solid rgba(6,182,212,0.22);}'
-    + '.fc-hero-ico{font-size:32px;line-height:1;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
+    + '.fc-hero-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 0 12px rgba(6,182,212,0.35));}'
+    + '.fc-hero-ico img{width:100%;height:100%;object-fit:contain;border-radius:8px;}'
     + '.fc-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}'
     + '.fc-hero-today{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;}'
     + '.fc-hero-cond{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);text-transform:capitalize;line-height:1.15;}'
@@ -51,7 +52,8 @@
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25);transform:translateY(-1px)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
     + '.fc-day-name{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.4px;line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.fc-day-emoji{font-size:18px;line-height:1;margin:1px 0}'
+    + '.fc-day-emoji{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:2px 0}'
+    + '.fc-day-emoji img{width:100%;height:100%;object-fit:contain;border-radius:4px;}'
     + '.fc-day-high{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.fc-day-low{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
     + '.fc-day-rain{font-size:8px;color:var(--accent,#06b6d4);font-weight:700;line-height:1}'
@@ -61,7 +63,8 @@
     + '.fc-meta-line b{color:var(--text-secondary,#94a3b8);font-weight:700;}'
     + '.fc-grade-freezing{color:#7dd3fc}.fc-grade-cold{color:#60a5fa}.fc-grade-mild{color:#2dd4bf}.fc-grade-warm{color:#fbbf24}.fc-grade-hot{color:#f87171}'
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
-    + '.fc-mp-emoji{font-size:20px;line-height:1}'
+    + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;}'
+    + '.fc-mp-emoji img{width:100%;height:100%;object-fit:contain;border-radius:4px;}'
     + '.fc-mp-txt{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
     + '.fc-mp-high{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
@@ -115,16 +118,44 @@
     return fallback || key;
   }
 
-  function _conditionEmoji(cond) {
-    if (!cond) return '⛅';
+  var _WEATHER_SVGS = {
+    'sun': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-sun-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><radialGradient id="w-sun-g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f59e0b"/></radialGradient><filter id="w-sun-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-sun-bg)"/><g id="weather-sun" filter="url(#w-sun-sh)"><g stroke="#fbbf24" stroke-width="12" stroke-linecap="round" opacity="0.9"><line x1="256" y1="80" x2="256" y2="130"/><line x1="256" y1="382" x2="256" y2="432"/><line x1="80" y1="256" x2="130" y2="256"/><line x1="382" y1="256" x2="432" y2="256"/><line x1="131" y1="131" x2="167" y2="167"/><line x1="345" y1="345" x2="381" y2="381"/><line x1="381" y1="131" x2="345" y2="167"/><line x1="167" y1="345" x2="131" y2="381"/></g><circle cx="256" cy="256" r="96" fill="url(#w-sun-g)"/><circle cx="256" cy="256" r="76" fill="#fef3c7" opacity="0.35"/></g></svg>',
+    'partly-cloudy': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-pc-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-pc-sun" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><linearGradient id="w-pc-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient><filter id="w-pc-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-pc-bg)"/><g id="weather-partly-cloudy" filter="url(#w-pc-sh)"><g transform="translate(40, -30)"><circle cx="300" cy="180" r="75" fill="url(#w-pc-sun)"/><g stroke="#fbbf24" stroke-width="10" stroke-linecap="round" opacity="0.85"><line x1="300" y1="65" x2="300" y2="95"/><line x1="415" y1="180" x2="385" y2="180"/><line x1="381" y1="99" x2="360" y2="120"/><line x1="381" y1="261" x2="360" y2="240"/></g></g><path d="M160 380 C110 380 70 340 70 290 C70 245 105 210 150 205 C170 150 225 110 290 110 C370 110 435 170 440 250 C445 250 450 250 455 250 C490 250 515 275 515 310 C515 345 490 380 450 380 Z" fill="url(#w-pc-cld)" transform="scale(0.88) translate(20, 40)"/></g></svg>',
+    'cloud': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-cld-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-cld-m" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient><linearGradient id="w-cld-b" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#64748b"/></linearGradient><filter id="w-cld-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-cld-bg)"/><g id="weather-cloud" filter="url(#w-cld-sh)"><path d="M130 300 C90 300 60 270 60 230 C60 195 90 165 125 160 C140 120 185 90 235 90 C295 90 345 135 350 195 C375 200 395 220 395 250 C395 280 370 300 340 300 Z" fill="url(#w-cld-b)" transform="scale(0.95) translate(40, -10)"/><path d="M150 400 C100 400 65 360 65 310 C65 265 100 230 145 225 C165 170 220 130 285 130 C360 130 420 185 430 260 C455 265 475 290 475 325 C475 365 445 400 400 400 Z" fill="url(#w-cld-m)"/></g></svg>',
+    'rain': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-rn-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-rn-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient><linearGradient id="w-rn-drp" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient><filter id="w-rn-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-rn-bg)"/><g id="weather-rain" filter="url(#w-rn-sh)"><path d="M150 290 C100 290 70 255 70 210 C70 170 110 145 150 145 C170 100 230 80 290 80 C360 80 410 125 410 180 C445 185 470 215 470 250 C470 290 435 290 390 290 Z" fill="url(#w-rn-cld)"/><g fill="url(#w-rn-drp)"><path d="M160 350 L140 410 C138 416 142 422 148 422 C154 422 158 416 160 410 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M230 360 L210 430 C208 436 212 442 218 442 C224 442 228 436 230 430 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M300 350 L280 410 C278 416 282 422 288 422 C294 422 298 416 300 410 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/><path d="M370 360 L350 430 C348 436 352 442 358 442 C364 442 368 436 370 430 Z" stroke="url(#w-rn-drp)" stroke-width="8" stroke-linecap="round"/></g></g></svg>',
+    'heavy-rain': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-hr-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-hr-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#334155"/></linearGradient><linearGradient id="w-hr-stk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient><filter id="w-hr-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-hr-bg)"/><g id="weather-heavy-rain" filter="url(#w-hr-sh)"><path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-hr-cld)"/><g stroke="url(#w-hr-stk)" stroke-width="12" stroke-linecap="round"><line x1="150" y1="320" x2="110" y2="440"/><line x1="220" y1="320" x2="180" y2="440"/><line x1="290" y1="320" x2="250" y2="440"/><line x1="360" y1="320" x2="320" y2="440"/><line x1="430" y1="320" x2="390" y2="440"/></g></g></svg>',
+    'snow': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-sn-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-sn-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient><filter id="w-sn-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-sn-bg)"/><g id="weather-snow" filter="url(#w-sn-sh)"><path d="M150 280 C100 280 70 245 70 200 C70 160 110 135 150 135 C170 90 230 70 290 70 C360 70 410 115 410 170 C445 175 470 205 470 240 C470 280 435 280 390 280 Z" fill="url(#w-sn-cld)"/><g transform="translate(256, 365)" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"><line x1="0" y1="-30" x2="0" y2="30"/><line x1="-26" y1="-15" x2="26" y2="15"/><line x1="-26" y1="15" x2="26" y2="-15"/><circle cx="0" cy="0" r="4" fill="#ffffff"/></g><g transform="translate(160, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round"><line x1="0" y1="-22" x2="0" y2="22"/><line x1="-19" y1="-11" x2="19" y2="11"/><line x1="-19" y1="11" x2="19" y2="-11"/><circle cx="0" cy="0" r="3" fill="#ffffff"/></g><g transform="translate(352, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round"><line x1="0" y1="-22" x2="0" y2="22"/><line x1="-19" y1="-11" x2="19" y2="11"/><line x1="-19" y1="11" x2="19" y2="-11"/><circle cx="0" cy="0" r="3" fill="#ffffff"/></g></g></svg>',
+    'thunder': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-th-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-th-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-th-bolt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><filter id="w-th-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-th-bg)"/><g id="weather-thunder" filter="url(#w-th-sh)"><path d="M150 270 C100 270 70 230 70 185 C70 145 110 120 150 120 C170 75 230 55 290 55 C360 55 410 100 410 155 C445 160 470 190 470 230 C470 270 435 270 390 270 Z" fill="url(#w-th-cld)"/><polygon points="270,230 190,340 255,340 220,460 330,310 265,310" fill="url(#w-th-bolt)"/><line x1="130" y1="320" x2="110" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/><line x1="390" y1="320" x2="370" y2="380" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/></g></svg>',
+    'wind': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-wnd-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-wnd-stk" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#bae6fd"/></linearGradient><filter id="w-wnd-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-wnd-bg)"/><g id="weather-wind" filter="url(#w-wnd-sh)" fill="none" stroke="url(#w-wnd-stk)" stroke-width="20" stroke-linecap="round"><path d="M80 180 L310 180 C360 180 390 140 365 105 C340 75 295 90 295 130"/><path d="M60 260 L360 260 C410 260 440 300 415 335 C390 365 345 350 345 310"/><path d="M120 340 L240 340 C280 340 300 310 285 285 C270 260 235 270 235 300"/></g></svg>',
+    'fog': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-fog-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-fog-stk" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient><filter id="w-fog-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-fog-bg)"/><g id="weather-fog" filter="url(#w-fog-sh)" stroke="url(#w-fog-stk)" stroke-linecap="round"><line x1="100" y1="170" x2="412" y2="170" stroke-width="24" opacity="0.9"/><line x1="70" y1="230" x2="442" y2="230" stroke-width="24" opacity="0.95"/><line x1="120" y1="290" x2="392" y2="290" stroke-width="24" opacity="0.9"/><line x1="80" y1="350" x2="432" y2="350" stroke-width="24" opacity="0.85"/><line x1="140" y1="410" x2="372" y2="410" stroke-width="24" opacity="0.75"/></g></svg>',
+    'hail': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-hl-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><linearGradient id="w-hl-cld" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient><linearGradient id="w-hl-ice" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#7dd3fc"/></linearGradient><filter id="w-hl-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-hl-bg)"/><g id="weather-hail" filter="url(#w-hl-sh)"><path d="M150 280 C100 280 70 240 70 195 C70 155 110 130 150 130 C170 85 230 65 290 65 C360 65 410 110 410 165 C445 170 470 200 470 240 C470 280 435 280 390 280 Z" fill="url(#w-hl-cld)"/><circle cx="160" cy="360" r="16" fill="url(#w-hl-ice)"/><circle cx="230" cy="410" r="14" fill="url(#w-hl-ice)"/><circle cx="300" cy="355" r="18" fill="url(#w-hl-ice)"/><circle cx="370" cy="415" r="15" fill="url(#w-hl-ice)"/><line x1="160" y1="330" x2="160" y2="340" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/><line x1="300" y1="325" x2="300" y2="335" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/></g></svg>',
+    'rainbow': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="w-rb-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient><filter id="w-rb-sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/></filter></defs><rect width="512" height="512" rx="96" fill="url(#w-rb-bg)"/><g id="weather-rainbow" filter="url(#w-rb-sh)"><g fill="none" stroke-linecap="round"><path d="M100 370 A156 156 0 0 1 412 370" stroke="#ef4444" stroke-width="16"/><path d="M116 370 A140 140 0 0 1 396 370" stroke="#f97316" stroke-width="16"/><path d="M132 370 A124 124 0 0 1 380 370" stroke="#eab308" stroke-width="16"/><path d="M148 370 A108 108 0 0 1 364 370" stroke="#10b981" stroke-width="16"/><path d="M164 370 A92 92 0 0 1 348 370" stroke="#3b82f6" stroke-width="16"/><path d="M180 370 A76 76 0 0 1 332 370" stroke="#8b5cf6" stroke-width="16"/></g><path d="M90 410 C60 410 40 390 40 365 C40 340 60 325 80 325 C90 300 120 290 145 290 C180 290 205 315 205 345 C220 350 235 365 235 385 C235 410 215 410 190 410 Z" fill="#f8fafc"/><path d="M330 410 C300 410 280 390 280 365 C280 340 300 325 320 325 C330 300 360 290 385 290 C420 290 445 315 445 345 C460 350 475 365 475 385 C475 410 455 410 430 410 Z" fill="#f8fafc"/></g></svg>'
+  };
+
+  function _conditionSvgName(cond) {
+    if (!cond) return 'partly-cloudy';
     var c = String(cond).toLowerCase();
-    if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return '⛈️';
-    if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return '🌧️';
-    if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1 || c.indexOf('ice') !== -1) return '❄️';
-    if (c.indexOf('mist') !== -1 || c.indexOf('fog') !== -1 || c.indexOf('haze') !== -1) return '🌫️';
-    if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return '☁️';
-    if (c.indexOf('clear') !== -1) return '☀️';
-    return '⛅';
+    if (c.indexOf('thunder') !== -1 || c.indexOf('storm') !== -1) return 'thunder';
+    if (c.indexOf('heavy') !== -1 && c.indexOf('rain') !== -1) return 'heavy-rain';
+    if (c.indexOf('rain') !== -1 || c.indexOf('drizzle') !== -1 || c.indexOf('shower') !== -1) return 'rain';
+    if (c.indexOf('hail') !== -1) return 'hail';
+    if (c.indexOf('snow') !== -1 || c.indexOf('sleet') !== -1 || c.indexOf('ice') !== -1) return 'snow';
+    if (c.indexOf('mist') !== -1 || c.indexOf('fog') !== -1 || c.indexOf('haze') !== -1) return 'fog';
+    if (c.indexOf('wind') !== -1 || c.indexOf('breeze') !== -1 || c.indexOf('gust') !== -1) return 'wind';
+    if (c.indexOf('cloud') !== -1 || c.indexOf('overcast') !== -1) return 'cloud';
+    if (c.indexOf('clear') !== -1 || c.indexOf('sun') !== -1) return 'sun';
+    return 'partly-cloudy';
+  }
+
+  function _conditionIcon(cond, size) {
+    var s = size || 24;
+    var name = _conditionSvgName(cond);
+    var raw = _WEATHER_SVGS[name] || _WEATHER_SVGS['partly-cloudy'];
+    return raw.replace('<svg ', '<svg width="' + s + '" height="' + s + '" class="fc-svg-ico" style="display:inline-block;vertical-align:middle;border-radius:4px;flex-shrink:0;" role="img" aria-label="' + _esc(cond || 'weather') + '" ');
+  }
+
+  function _conditionEmoji(cond) {
+    return _conditionIcon(cond, 24);
   }
 
   function _shortCondition(cond) {
@@ -266,7 +297,7 @@
 
     // Mini-preview: shown when widget is collapsed
     var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +
-      '<span class="fc-mp-emoji" aria-hidden="true" data-bind="fc-mp-emoji">⛅</span>' +
+      '<span class="fc-mp-emoji" aria-hidden="true" data-bind="fc-mp-emoji">' + _conditionIcon('partly-cloudy', 22) + '</span>' +
       '<span class="fc-mp-txt">Today</span>' +
       '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
       '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
@@ -275,7 +306,7 @@
     // Today hero strip
     var heroHtml =
       '<div class="fc-hero">' +
-        '<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji">⛅</span>' +
+        '<span class="fc-hero-ico" aria-hidden="true" data-bind="fc-hero-emoji">' + _conditionIcon('partly-cloudy', 38) + '</span>' +
         '<div class="fc-hero-main">' +
           '<span class="fc-hero-today">Today</span>' +
           '<span class="fc-hero-cond" data-bind="fc-hero-cond">--</span>' +
@@ -298,7 +329,7 @@
       cardsHtml +=
         '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '" data-bind="fc-day-' + di + '">' +
           '<span class="fc-day-name" data-bind="fc-name-' + di + '">' + dayLabels[di] + '</span>' +
-          '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">⛅</span>' +
+          '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">' + _conditionIcon('partly-cloudy', 24) + '</span>' +
           '<span class="fc-day-high fc-grade-mild" data-bind="fc-high-' + di + '">--</span>' +
           '<span class="fc-day-low" data-bind="fc-low-' + di + '">--</span>' +
           '<span class="fc-day-rain" data-bind="fc-rain-' + di + '"></span>' +
@@ -330,6 +361,10 @@
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
     };
+    var setHtml = function (bind, val) {
+      var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
+      for (var i = 0; i < els.length; i++) { els[i].innerHTML = String(val == null ? '' : val); }
+    };
     var setAttr = function (bind, attr, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].setAttribute(attr, String(val)); }
@@ -359,7 +394,7 @@
     // Mini-preview
     if (days.length > 0) {
       var d0 = days[0];
-      var mpHigh = null, mpLow = null, mpEmoji = '⛅';
+      var mpHigh = null, mpLow = null, mpCond = 'partly-cloudy';
       if (typeof d0.actualHigh === 'number') mpHigh = d0.actualHigh;
       if (typeof d0.actualLow === 'number') mpLow = d0.actualLow;
       if (d0.hourly && d0.hourly.length > 0) {
@@ -370,13 +405,13 @@
               if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
               if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
             }
-            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpEmoji === '⛅') {
-              mpEmoji = _conditionEmoji(mphs.slot.condition);
+            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpCond === 'partly-cloudy') {
+              mpCond = mphs.slot.condition;
             }
           }
         }
       }
-      setText('fc-mp-emoji', mpEmoji);
+      setHtml('fc-mp-emoji', _conditionIcon(mpCond, 22));
       setText('fc-mp-high', mpHigh != null ? Math.round(mpHigh) + '°' : '--');
       setText('fc-mp-low', mpLow != null ? Math.round(mpLow) + '°' : '--');
     }
@@ -384,7 +419,7 @@
     // Today hero
     var hero = days[0];
     if (hero) {
-      var hHigh = null, hLow = null, hRain = 0, hCond = '', hEmoji = '⛅';
+      var hHigh = null, hLow = null, hRain = 0, hCond = '';
       if (typeof hero.actualHigh === 'number') hHigh = hero.actualHigh;
       if (typeof hero.actualLow === 'number') hLow = hero.actualLow;
       if (hero.hourly && hero.hourly.length > 0) {
@@ -401,13 +436,12 @@
         }
       }
       if (!hCond && hero.start && hero.start.condition) hCond = hero.start.condition;
-      hEmoji = _conditionEmoji(hCond);
       var temp = (weather.current && typeof weather.current.temp === 'number') ? weather.current.temp : hHigh;
-      setText('fc-hero-emoji', hEmoji);
+      setHtml('fc-hero-emoji', _conditionIcon(hCond, 38));
       setText('fc-hero-cond', _shortCondition(hCond) || '--');
       var grade = _tempGradeClass(temp);
       setAttr('fc-hero-cond', 'class', 'fc-hero-cond fc-grade-' + grade);
-      setText('fc-hero-sub', hRain > 0 ? '🌧️ ' + Math.round(hRain) + '% rain chance' : (hCond ? 'Mostly ' + _shortCondition(hCond) : ''));
+      setText('fc-hero-sub', hRain > 0 ? Math.round(hRain) + '% rain chance' : (hCond ? 'Mostly ' + _shortCondition(hCond) : ''));
       setText('fc-hero-temp', temp != null ? Math.round(temp) + '°' : '--');
       // Theme color grading: the big hero temp tints with the temperature
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
@@ -497,11 +531,11 @@
       var grade2 = _tempGradeClass(high);
 
       setText('fc-name-' + di, dayLabel);
-      setText('fc-emoji-' + di, _conditionEmoji(middayCond || (day.start && day.start.condition) || ''));
+      setHtml('fc-emoji-' + di, _conditionIcon(middayCond || (day.start && day.start.condition) || '', 24));
       setText('fc-high-' + di, high != null ? Math.round(high) + '°' : '--');
       setAttr('fc-high-' + di, 'class', 'fc-day-high fc-grade-' + grade2);
       setText('fc-low-' + di, low != null ? Math.round(low) + '°' : '--');
-      setText('fc-rain-' + di, maxRain > 0 ? '🌧️ ' + Math.round(maxRain) + '%' : '');
+      setText('fc-rain-' + di, maxRain > 0 ? Math.round(maxRain) + '% rain' : '');
     }
   }
 

@@ -3094,6 +3094,39 @@ if (typeof window !== 'undefined') {
         });
       } catch (_) {}
     }
+    // Dependency-refresh rule (user request): when a widget's depended
+    // plugin refreshes its data (PluginEventBus data:updated), the widget
+    // must re-render too. The registry's dependsOn meta declares the
+    // widget→plugin graph (never plugin→plugin, so it cannot cycle); here
+    // we re-run the same idempotent layout re-apply that plugin toggles
+    // already use. A busy guard coalesces bursts (several widgets can read
+    // the same plugin) and prevents re-entrancy if a re-mount triggers
+    // another data:updated (the graph is static, so this is belt-and-
+    // suspenders against any future dynamic dependency).
+    var _dashDepRefreshBusy = false;
+    var _dashDepRefreshQueued = false;
+    var _dashDepRefresh = function (pluginId) {
+      if (typeof window === 'undefined' || !window.WidgetRegistry ||
+          typeof window.WidgetRegistry.pluginHasDependents !== 'function' ||
+          !window.WidgetRegistry.pluginHasDependents(pluginId)) return;
+      if (_dashDepRefreshBusy) { _dashDepRefreshQueued = true; return; }
+      _dashDepRefreshBusy = true;
+      try { _dashReapplyPluginLayout(); } catch (_) { /* best-effort */ }
+      _dashDepRefreshBusy = false;
+      if (_dashDepRefreshQueued) {
+        _dashDepRefreshQueued = false;
+        try { _dashDepRefresh(pluginId); } catch (_) { /* best-effort */ }
+      }
+    };
+    if (typeof window !== 'undefined' && window.PluginEventBus &&
+        typeof window.PluginEventBus.onAny === 'function') {
+      try {
+        window.PluginEventBus.onAny(function (pluginId, eventType) {
+          if (eventType !== 'data:updated') return;
+          _dashDepRefresh(pluginId);
+        });
+      } catch (_) {}
+    }
   }
 
   // Register as the canvas mount. Single-slot pattern: only one view owns

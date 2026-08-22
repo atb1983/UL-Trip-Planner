@@ -108,6 +108,8 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
   app.use(express.json({ limit: '1mb' }));
 
   // Static directories
+  app.use('/assets', express.static(path.join(__dirname, '..', '..', 'public', 'assets')));
+  app.use('/assets', express.static(path.join(__dirname, '..', '..', 'src', 'assets')));
   app.use('/assets', express.static(path.join(__dirname, '..', '..', 'assets')));
   app.use('/js', express.static(path.join(__dirname, '..', '..', 'public/js')));
 

@@ -42,8 +42,8 @@ function loadHelper(options) {
   return { helper: window.EventImageHelper, wikiCalls, unsplashCalls, storage, options };
 }
 
-function isLocalSvg(url) {
-  return typeof url === 'string' && url.indexOf('data:image/svg+xml;charset=utf-8,') === 0;
+function isLocalAsset(url) {
+  return typeof url === 'string' && /^\/assets\/svg\/(eclipse|meteor|planet|neo)\.svg$/.test(url);
 }
 
 async function run() {
@@ -51,7 +51,7 @@ async function run() {
   {
     const ctx = loadHelper();
     var eclipse = await ctx.helper.resolveEventImage('Solar Eclipse of 2024', 'Solar Eclipse of 2024 astronomy');
-    assert.strictEqual(isLocalSvg(eclipse), true, 'eclipse resolves to a local SVG data URI');
+    assert.strictEqual(isLocalAsset(eclipse), true, 'eclipse resolves to /assets/svg/eclipse.svg');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'local SVG does not call Wikipedia');
     assert.strictEqual(ctx.unsplashCalls.length, 0, 'local SVG does not call Unsplash');
   }
@@ -59,21 +59,21 @@ async function run() {
   {
     const ctx = loadHelper();
     var meteor = await ctx.helper.resolveEventImage('Perseid meteor shower', 'Perseid meteor shower astronomy');
-    assert.strictEqual(isLocalSvg(meteor), true, 'meteor shower resolves to a local SVG data URI');
+    assert.strictEqual(isLocalAsset(meteor), true, 'meteor shower resolves to /assets/svg/meteor.svg');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'meteor local SVG does not call Wikipedia');
   }
 
   {
     const ctx = loadHelper();
     var planet = await ctx.helper.resolveEventImage('Jupiter at opposition', 'Jupiter at opposition astronomy');
-    assert.strictEqual(isLocalSvg(planet), true, 'planet event resolves to a local SVG data URI');
+    assert.strictEqual(isLocalAsset(planet), true, 'planet event resolves to /assets/svg/planet.svg');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'planet local SVG does not call Wikipedia');
   }
 
   {
     const ctx = loadHelper({ unsplashUrl: 'https://img.example/neo.jpg' });
     var neo = await ctx.helper.resolveEventImage('NEO: 2020 BK13', 'NEO: 2020 BK13 astronomy');
-    assert.strictEqual(isLocalSvg(neo), true, 'NEO resolves to a local SVG data URI, not Unsplash');
+    assert.strictEqual(isLocalAsset(neo), true, 'NEO resolves to /assets/svg/neo.svg, not Unsplash');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'NEO local SVG does not call Wikipedia');
     assert.strictEqual(ctx.unsplashCalls.length, 0, 'NEO local SVG does not call Unsplash');
   }
@@ -83,7 +83,7 @@ async function run() {
     const ctx = loadHelper();
     var requests = [1, 2, 3, 4].map(() => ctx.helper.resolveEventImage('Lunar Eclipse', 'Lunar Eclipse astronomy'));
     var results = await Promise.all(requests);
-    assert.ok(isLocalSvg(results[0]), 'local asset coalescing returns a valid SVG');
+    assert.ok(isLocalAsset(results[0]), 'local asset coalescing returns a valid /assets/svg/ URL');
     assert.deepStrictEqual(results, [results[0], results[0], results[0], results[0]], 'coalesced local assets are identical');
     assert.strictEqual(ctx.wikiCalls.length, 0, 'local asset coalescing never calls Wikipedia');
   }

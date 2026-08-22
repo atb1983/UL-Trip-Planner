@@ -1925,18 +1925,21 @@
   }
 
   /* Section 4 — When (lighter green) — sits brighter than the Details
-     forest green so the two green steps read distinctly. */
+     forest green so the two green steps read distinctly. User request:
+     even lighter — the tint now uses the light emerald #6ee7b7 (one step
+     up from the badge's #34d399) so the When section clearly separates
+     from the dark Details green. */
   #td-sec-when {
-    background: linear-gradient(160deg, rgba(12, 54, 40, 0.9) 0%, rgba(8, 36, 26, 0.95) 100%);
-    border-color: color-mix(in srgb, #34d399 24%, transparent);
+    background: linear-gradient(160deg, rgba(16, 76, 54, 0.88) 0%, rgba(10, 52, 36, 0.94) 100%);
+    border-color: color-mix(in srgb, #6ee7b7 28%, transparent);
   }
   #td-sec-when:hover {
-    border-color: color-mix(in srgb, #34d399 50%, transparent);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, #34d399 20%, transparent);
+    border-color: color-mix(in srgb, #6ee7b7 55%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, #6ee7b7 22%, transparent);
   }
   #td-sec-when:focus-within {
-    border-color: color-mix(in srgb, #34d399 60%, transparent);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, #34d399 22%, transparent);
+    border-color: color-mix(in srgb, #6ee7b7 65%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, #6ee7b7 24%, transparent);
   }
 
   /* Section 5 — Details (dark forest green) — light-spectrum order. One
@@ -2248,9 +2251,9 @@
     color: #06b6d4;
   }
   #td-sec-when .sec-h .badge {
-    background: color-mix(in srgb, #34d399 12%, transparent);
-    border-color: color-mix(in srgb, #34d399 32%, transparent);
-    color: #6ee7b7;
+    background: color-mix(in srgb, #6ee7b7 12%, transparent);
+    border-color: color-mix(in srgb, #6ee7b7 34%, transparent);
+    color: #a7f3d0;
   }
   #td-sec-details .sec-h .badge {
     background: color-mix(in srgb, #065f46 12%, transparent);

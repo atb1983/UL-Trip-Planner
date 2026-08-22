@@ -192,7 +192,10 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'advisories still render without weather');
   });
 
-  await tester.group('demo/API-key strategy: live data marks card as Live data', (t) => {
+  await tester.group('user request: LIVE Data badge removed even with live weather', (t) => {
+    // User request: "Trip Insights & Warnings shows LIVE Data — remove
+    // that badge". The badge is dropped entirely — even with a live
+    // weather source the card must NOT show any data-quality badge.
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
       weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
@@ -200,8 +203,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['.w-meta'] === 'Live data',
-      'card badge reads "Live data" when live weather is available');
+    t.assert(slot._textByFingerprint['.w-meta'] === undefined || slot._textByFingerprint['.w-meta'] === '',
+      'no badge is written even with live weather (removed from the DOM)');
+    t.assert(slot._innerHTML.indexOf('Live data') === -1, 'no "Live data" text anywhere in the card');
   });
 
   await tester.group('card tap opens the full version in the right inspector', (t) => {
@@ -360,6 +364,52 @@ async function runTests() {
     const list = slot._textByFingerprint['#ov-advice-list'] || '';
     t.assert(list.indexOf('Bright moonlight') === -1 && list.indexOf('Dark skies') === -1,
       'no lunar-derived advisory when the celestial plugin is off');
+  });
+
+  await tester.group('demo string feel ("-8°C") still fires cold advisories', (t) => {
+    // Providers format feels-like as a string ("-8°C"). Math.round on that
+    // string is NaN, which silently dropped every temperature advisory in
+    // demo mode. Parse the number so cold advisories render.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}'
+      },
+      weatherService: {
+        getWeatherData: function () {
+          return { current: { wind: 24, temp: -3, feel: '-8°C', rain: 0, humidity: 85, uvi: 0, condition: 'Snow' } };
+        }
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Freezing conditions') !== -1,
+      'freezing advisory fires from string feels-like (-8°C) — got: ' + list.slice(0, 120));
+    t.assert(list.indexOf('NaN') === -1, 'no NaN leaks into the advice list');
+    t.assert(list.indexOf('feels like -8°C') !== -1, 'feels-like value rendered parsed (' + list.slice(0, 120) + ')');
+  });
+
+  await tester.group('generic moon tip is advice (low), not a yellow warning', (t) => {
+    // "Check moonlight conditions" is a tip — it must be tagged severity
+    // 'low' so it never counts as a warning in the review dialog / hero
+    // warning counts, while still rendering on the card.
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Check moonlight conditions') !== -1,
+      'moon tip still renders on the card');
+    // Direct seam check: the moon tip is tagged low (not med/high), so it
+    // would be filtered out by the review dialog's high+med filter.
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive({ origin: 'Test' }, null);
+    const moon = adv.find ? adv.find(function (a) { return a.title === 'Check moonlight conditions'; }) : null;
+    t.assert(!!moon && moon.severity === 'low',
+      'moon tip severity is low (got ' + (moon && moon.severity) + ')');
+    const warnings = adv.filter(function (a) { return a.severity === 'high' || a.severity === 'med'; });
+    t.assert(warnings.every(function (a) { return a.title !== 'Check moonlight conditions'; }),
+      'moon tip excluded from the warning tiers (warnings: ' + warnings.map(function (a) { return a.title; }).join(', ') + ')');
   });
 
   await tester.group('unmount clears the slot', (t) => {

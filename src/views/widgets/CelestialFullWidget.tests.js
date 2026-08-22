@@ -119,6 +119,28 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-sunrise"'] !== undefined, 'sunrise populated');
   });
 
+  await tester.group('constellations & visibility section (user request)', (t) => {
+    const draft = { startDate: '2026-07-20' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeLunarPhase: function() { return { phaseName: 'New Moon', illumination: 5 }; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountCelestialFull(slot);
+    t.assert(slot._innerHTML.indexOf('Constellations') !== -1,
+      'constellation section header rendered');
+    t.assert(slot._innerHTML.indexOf('at-insp-celestial-const-list') !== -1,
+      'constellation list container rendered');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-const-grade"'] !== undefined,
+      'visibility grade populated');
+    t.assert(/CONSTELLATIONS_BY_MONTH/.test(mjsSrc),
+      'constellation catalogue present in source');
+    // New moon (5% illum) → Excellent grade.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-celestial-const-grade"'] === 'Excellent',
+      'grade is Excellent for a new-moon trip night');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

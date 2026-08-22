@@ -269,7 +269,14 @@
             var wind = typeof c.wind === 'number' ? c.wind : 0;
             var rain = typeof c.rain === 'number' ? c.rain : 0;
             var temp = typeof c.temp === 'number' ? c.temp : 0;
-            var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
+            // Providers format feels-like as a string ("-8°C") — parse it
+            // so the cold penalty matches the canonical algorithm.
+            var feel;
+            if (typeof c.feel === 'number') feel = c.feel;
+            else if (c.feel != null) {
+              var _swFeel = parseFloat(String(c.feel));
+              feel = isNaN(_swFeel) ? (typeof c.temp === 'number' ? c.temp : 0) : _swFeel;
+            } else feel = typeof c.temp === 'number' ? c.temp : 0;
             var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
             if (wind >= 30) {
               var windPen = Math.round((wind - 25) * 1.2);
@@ -281,10 +288,17 @@
               deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
               totalDed += rainPen;
             }
-            if (feel <= 0 || temp >= 35) {
-              var tempPen = feel <= 0 ? 10 : 8;
-              deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
-              totalDed += tempPen;
+            // Severity-scaled cold penalty — mirrors the canonical
+            // atComputeTripScore (window.atColdPenalty).
+            if (feel <= 2 || temp >= 35) {
+              var tempPen;
+              if (temp >= 35) tempPen = 8;
+              else if (typeof window !== 'undefined' && typeof window.atColdPenalty === 'function') tempPen = window.atColdPenalty(feel);
+              else tempPen = feel <= 0 ? 12 : 8;
+              if (tempPen > 0) {
+                deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: Math.min(100, tempPen * 10) });
+                totalDed += tempPen;
+              }
             }
             if (uvi >= 8) {
               var uvPen = 5;

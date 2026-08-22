@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="w-rb-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="w-rb-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#w-rb-bg)"/>
+  <g id="weather-rainbow" filter="url(#w-rb-sh)">
+    <!-- Rainbow Arcs -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M100 370 A156 156 0 0 1 412 370" stroke="#ef4444" stroke-width="16"/>
+      <path d="M116 370 A140 140 0 0 1 396 370" stroke="#f97316" stroke-width="16"/>
+      <path d="M132 370 A124 124 0 0 1 380 370" stroke="#eab308" stroke-width="16"/>
+      <path d="M148 370 A108 108 0 0 1 364 370" stroke="#10b981" stroke-width="16"/>
+      <path d="M164 370 A92 92 0 0 1 348 370" stroke="#3b82f6" stroke-width="16"/>
+      <path d="M180 370 A76 76 0 0 1 332 370" stroke="#8b5cf6" stroke-width="16"/>
+    </g>
+    
+    <!-- Left Fluffy Cloud -->
+    <path d="M90 410 C60 410 40 390 40 365 C40 340 60 325 80 325 C90 300 120 290 145 290 C180 290 205 315 205 345 C220 350 235 365 235 385 C235 410 215 410 190 410 Z" fill="#f8fafc"/>
+    
+    <!-- Right Fluffy Cloud -->
+    <path d="M330 410 C300 410 280 390 280 365 C280 340 300 325 320 325 C330 300 360 290 385 290 C420 290 445 315 445 345 C460 350 475 365 475 385 C475 410 455 410 430 410 Z" fill="#f8fafc"/>
+  </g>
+</svg>

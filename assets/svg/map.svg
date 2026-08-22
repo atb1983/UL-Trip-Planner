@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="map-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="0%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="map-p1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="map-p2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="map-p3" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <filter id="map-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#map-bg)"/>
+  <g id="map" filter="url(#map-shadow)">
+    <!-- Fold 1 (Left) -->
+    <polygon points="90,140 196,105 196,375 90,410" fill="url(#map-p1)"/>
+    <!-- Fold 2 (Middle) -->
+    <polygon points="196,105 316,140 316,410 196,375" fill="url(#map-p2)"/>
+    <!-- Fold 3 (Right) -->
+    <polygon points="316,140 422,105 422,375 316,410" fill="url(#map-p3)"/>
+    
+    <!-- Topo Contour Lines (Subtle) -->
+    <path d="M110 200 Q150 170 180 210" fill="none" stroke="#94a3b8" stroke-width="4" opacity="0.6"/>
+    <path d="M105 280 Q140 240 185 270" fill="none" stroke="#94a3b8" stroke-width="4" opacity="0.6"/>
+    <path d="M215 290 Q260 320 300 270" fill="none" stroke="#64748b" stroke-width="4" opacity="0.6"/>
+    <path d="M330 180 Q370 210 405 170" fill="none" stroke="#94a3b8" stroke-width="4" opacity="0.6"/>
+    
+    <!-- Trail / Route Track (Red Dotted / Solid) -->
+    <path d="M120 340 Q160 220 230 250 T340 220 Q380 200 400 140" fill="none" stroke="#ef4444" stroke-width="8" stroke-dasharray="10 8" stroke-linecap="round"/>
+    
+    <!-- Waypoint Start & End Markers -->
+    <circle cx="120" cy="340" r="10" fill="#10b981"/>
+    <circle cx="400" cy="140" r="12" fill="#ef4444"/>
+    <circle cx="400" cy="140" r="5" fill="#ffffff"/>
+  </g>
+</svg>

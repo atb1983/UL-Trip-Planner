@@ -28,6 +28,7 @@
 import { getThresholds } from '../utils/config-accessor.mjs';
 import { MissionWindowService } from './MissionWindowService.mjs';
 import { runContextualAdvisories } from './ContextualAdvisories.mjs';
+import { THEME } from '../utils/Theme.mjs';
 
 export const WarningService = {
   SEVERITY: {
@@ -255,7 +256,7 @@ export const AdviceModules = {
       });
 
       // Mission-wide / Specific spot checks
-      if (ctx.temp <= 10 && ctx.temp >= 6) ctx.add(`It's ${ctx.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
+      if (ctx.temp <= 10 && ctx.temp >= 6) ctx.add(`It's ${ctx.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.SEMANTIC.SUCCESS, 1, true);
       if (ctx.maxTemp >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
     }
   },
@@ -462,7 +463,7 @@ export const AdviceModules = {
         ctx.add("Heavy rain predicted. Avoid camping in depressions or near river banks to prevent flooding/drainage issues.", "warning", "⛺ SITE SELECTION", THEME.SEMANTIC.WARNING, 1, true);
       }
       if (ctx.targetTemp < 5) {
-        ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION", THEME.SEMANTIC.INFO, 0, true);
+        ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION", THEME.SEMANTIC.SUCCESS, 0, true);
       }
       if (ctx.recentRain && ctx.durationHours >= 18) {
         ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION", THEME.SEMANTIC.WARNING, 1, true);
@@ -474,10 +475,10 @@ export const AdviceModules = {
     check(ctx) {
       const pool = [];
       if (ctx.durationHours > 6) { //
-        ctx.add("Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", "tip", "🌍 CLASSIC NAVIGATION", THEME.SEMANTIC.INFO);
-        ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION", THEME.SEMANTIC.INFO);
-        pool.push({ text: "Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", type: "tip", title: "🌍 CLASSIC NAVIGATION", color: THEME.SEMANTIC.INFO });
-        pool.push({ text: "Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", type: "tip", title: "📱 DIGITAL NAVIGATION", color: THEME.SEMANTIC.INFO });
+        ctx.add("Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", "tip", "🌍 CLASSIC NAVIGATION", THEME.SEMANTIC.SUCCESS);
+        ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION", THEME.SEMANTIC.SUCCESS);
+        pool.push({ text: "Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", type: "tip", title: "🌍 CLASSIC NAVIGATION", color: THEME.SEMANTIC.SUCCESS });
+        pool.push({ text: "Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", type: "tip", title: "📱 DIGITAL NAVIGATION", color: THEME.SEMANTIC.SUCCESS });
       }
       if (ctx.isNight) { //
         ctx.add("Evening navigation is challenging. Confirm your route and landmarks before dark. Use a headlamp with a red-light mode.", "warning", "🔦 EVENING NAVIGATION", THEME.SEMANTIC.WARNING);
@@ -491,12 +492,12 @@ export const AdviceModules = {
     check(ctx) {
       if (ctx.durationHours < 18) return; // Only for overnight trips
       const pool = [
-        { text: "Cold soaking saves weight by eliminating stove/fuel, but manage flavor fatigue on long trips.", type: "tip", title: "❄️ COLD SOAKING", color: THEME.SEMANTIC.INFO },
-        { text: "Manage condensation: Maintain airflow through your shelter even in cold weather.", type: "tip", title: "💧 CONDENSATION", color: THEME.SEMANTIC.INFO },
-        { text: "Adjust your pack straps every hour to shift the weight between shoulders and hips.", type: "tip", title: "🎒 PACK ADJUSTMENT", color: THEME.SEMANTIC.INFO },
+        { text: "Cold soaking saves weight by eliminating stove/fuel, but manage flavor fatigue on long trips.", type: "tip", title: "❄️ COLD SOAKING", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Manage condensation: Maintain airflow through your shelter even in cold weather.", type: "tip", title: "💧 CONDENSATION", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Adjust your pack straps every hour to shift the weight between shoulders and hips.", type: "tip", title: "🎒 PACK ADJUSTMENT", color: THEME.SEMANTIC.SUCCESS },
         { text: "Keep a dedicated 'dry set' of clothes for camp only to ensure you stay warm and comfortable.", type: "warning", title: "🛡️ THERMAL COMFORT", color: THEME.SEMANTIC.WARNING },
-        { text: "Loosen your shoes during breaks to allow feet to swell and reduce blister risk.", type: "tip", title: "👟 FOOT RELIEF", color: THEME.SEMANTIC.INFO },
-        { text: "Sil-nylon shelters sag when wet. Re-tension your guy lines before bed during rain.", type: "tip", title: "⛺ FABRIC TENSION", color: THEME.SEMANTIC.INFO }
+        { text: "Loosen your shoes during breaks to allow feet to swell and reduce blister risk.", type: "tip", title: "👟 FOOT RELIEF", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Sil-nylon shelters sag when wet. Re-tension your guy lines before bed during rain.", type: "tip", title: "⛺ FABRIC TENSION", color: THEME.SEMANTIC.SUCCESS }
       ];
       // Select 2 random tactical insights
       pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
@@ -506,12 +507,12 @@ export const AdviceModules = {
     check(ctx) {
       if (ctx.durationHours < 18) return; // Only for multi-day/overnight missions
       const pool = [
-        { text: "Carry a small strip of Tenacious Tape for instant field repairs on shells, quilts, or sleeping pads.", type: "tip", title: "🩹 INSTANT PATCH", color: THEME.SEMANTIC.INFO },
-        { text: "A needle and a few feet of high-strength thread can save a trip if a strap or seam fails.", type: "tip", title: "🧵 SEWING KIT", color: THEME.SEMANTIC.INFO },
-        { text: "Include a spare buckle or cord lock in your repair kit to mitigate critical hardware failure.", type: "tip", title: "⚙️ SPARE PARTS", color: THEME.SEMANTIC.INFO },
-        { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "tip", title: "💧 FILTER CARE", color: THEME.SEMANTIC.INFO },
-        { text: "Clean your stove burner with a small wire or needle if the flame becomes inconsistent.", type: "tip", title: "🔥 STOVE CARE", color: THEME.SEMANTIC.INFO },
-        { text: "Carry a small tube of Seam Grip for permanent repairs once you have a dry window.", type: "tip", title: "🛡️ PERMANENT FIX", color: THEME.SEMANTIC.INFO }
+        { text: "Carry a small strip of Tenacious Tape for instant field repairs on shells, quilts, or sleeping pads.", type: "tip", title: "🩹 INSTANT PATCH", color: THEME.SEMANTIC.SUCCESS },
+        { text: "A needle and a few feet of high-strength thread can save a trip if a strap or seam fails.", type: "tip", title: "🧵 SEWING KIT", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Include a spare buckle or cord lock in your repair kit to mitigate critical hardware failure.", type: "tip", title: "⚙️ SPARE PARTS", color: THEME.SEMANTIC.SUCCESS },
+        { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "tip", title: "💧 FILTER CARE", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Clean your stove burner with a small wire or needle if the flame becomes inconsistent.", type: "tip", title: "🔥 STOVE CARE", color: THEME.SEMANTIC.SUCCESS },
+        { text: "Carry a small tube of Seam Grip for permanent repairs once you have a dry window.", type: "tip", title: "🛡️ PERMANENT FIX", color: THEME.SEMANTIC.SUCCESS }
       ];
       // Select 2 random maintenance insights
       pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));

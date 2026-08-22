@@ -373,6 +373,27 @@ const staticFilesPlugin = {
     cssFiles.forEach(file => {
       fs.copyFileSync(path.join(projectRoot, file), path.join(PUBLIC_DIR, file));
     });
+    // Source assets (src/assets/**) → public/assets/.
+    // Keeps hand-editable SVGs, images, etc. in the source tree while
+    // shipping them alongside the existing manually-managed public/assets/.
+    const assetsSrc = path.join(projectRoot, 'src', 'assets');
+    if (fs.existsSync(assetsSrc)) {
+      const publicAssetsDir = path.join(PUBLIC_DIR, 'assets');
+      fs.mkdirSync(publicAssetsDir, { recursive: true });
+      const copyAssetRecursive = (srcDir, destDir) => {
+        for (const name of fs.readdirSync(srcDir)) {
+          const srcPath = path.join(srcDir, name);
+          const destPath = path.join(destDir, name);
+          if (fs.statSync(srcPath).isDirectory()) {
+            fs.mkdirSync(destPath, { recursive: true });
+            copyAssetRecursive(srcPath, destPath);
+          } else {
+            fs.copyFileSync(srcPath, destPath);
+          }
+        }
+      };
+      copyAssetRecursive(assetsSrc, publicAssetsDir);
+    }
     // P0.1 PR-N: proposal/styles/theme.css → public/styles/theme.css.
     // Lives in `proposal/` (the design-workspace directory, per
     // AGENTS.md's documentation taxonomy) rather than at the root

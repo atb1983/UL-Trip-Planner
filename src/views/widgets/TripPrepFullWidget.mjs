@@ -214,7 +214,7 @@ function mountTripPrepFull(slotEl, props) {
   var itemsHtml = '';
   var doneCount = 0, applicable = 0;
 
-  function pushItem(icon, title, desc, done, na) {
+  function pushItem(icon, title, desc, done, na, noCheck) {
     if (na) {
       itemsHtml += '<div class="tp-full-item na">'
         + '<span class="tp-full-check" tabindex="0" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrepFull.checkNa', '{title}: n/a', { title: title })) + '" style="cursor:default;">–</span>'
@@ -224,11 +224,15 @@ function mountTripPrepFull(slotEl, props) {
     }
     if (done) doneCount++;
     applicable++;
+    // User request: the Trailhead Departure milestone is an informational
+    // fact ("trip is live"), not a toggleable checklist row — it renders
+    // without the ✓ check button.
+    var checkHtml = noCheck ? '' : '<button type="button" class="tp-full-check" aria-label="' + _esc(_t(locale, done
+      ? 'dashboard.widget.tripPrepFull.checkDone'
+      : 'dashboard.widget.tripPrepFull.checkPending',
+      (done ? '{title}: done' : '{title}: pending'), { title: title })) + '">' + (done ? '✓' : '') + '</button>';
     itemsHtml += '<div class="tp-full-item' + (done ? ' done' : '') + '">'
-      + '<button type="button" class="tp-full-check" aria-label="' + _esc(_t(locale, done
-        ? 'dashboard.widget.tripPrepFull.checkDone'
-        : 'dashboard.widget.tripPrepFull.checkPending',
-        (done ? '{title}: done' : '{title}: pending'), { title: title })) + '">' + (done ? '✓' : '') + '</button>'
+      + checkHtml
       + '<div><div class="tp-full-item-title">' + icon + ' ' + _esc(title) + '</div>'
       + '<div class="tp-full-item-desc">' + _esc(desc) + '</div></div></div>';
   }
@@ -262,7 +266,7 @@ function mountTripPrepFull(slotEl, props) {
   } else if (phase === 'active') {
     sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secActive', '📍 Live Trail Milestones');
     pushItem('🥾', _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadTitle', 'Trailhead Departure'),
-      _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'), true, false);
+      _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'), true, false, true);
     pushItem('⛰️', _t(locale, 'dashboard.widget.tripPrepFull.actWptTitle', 'Mid-route Waypoints'),
       _t(locale, 'dashboard.widget.tripPrepFull.actWptDesc', 'Progress tracked on the trail navigator.'), false, false);
     pushItem('⛺', _t(locale, 'dashboard.widget.tripPrepFull.actPitchTitle', 'Campsite Pitch Window'),

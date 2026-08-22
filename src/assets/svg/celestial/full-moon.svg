@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="c-fm-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="c-fm-disk" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </radialGradient>
+    <filter id="c-fm-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#c-fm-bg)"/>
+  <g id="celestial-full-moon" filter="url(#c-fm-sh)">
+    <!-- Moon Halo Glow -->
+    <circle cx="256" cy="256" r="145" fill="#f8fafc" opacity="0.12"/>
+    
+    <!-- Full Moon Disk -->
+    <circle cx="256" cy="256" r="120" fill="url(#c-fm-disk)"/>
+    
+    <!-- Maria / Craters -->
+    <g fill="#cbd5e1" opacity="0.8">
+      <circle cx="210" cy="210" r="28"/>
+      <circle cx="290" cy="230" r="38"/>
+      <circle cx="230" cy="300" r="42"/>
+      <circle cx="310" cy="320" r="24"/>
+      <circle cx="190" cy="270" r="18"/>
+    </g>
+    
+    <!-- Bright Tycho Crater with Rays -->
+    <circle cx="260" cy="340" r="8" fill="#ffffff"/>
+    <g stroke="#ffffff" stroke-width="2" opacity="0.5">
+      <line x1="260" y1="340" x2="210" y2="290"/>
+      <line x1="260" y1="340" x2="310" y2="300"/>
+      <line x1="260" y1="340" x2="260" y2="370"/>
+    </g>
+  </g>
+</svg>

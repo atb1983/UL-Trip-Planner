@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-22T15:59:21.271Z",
+  "updated": "2026-08-22T19:23:47.258Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -850,9 +850,6 @@
     "src/panels/PitchGuidePanel.tests.js": [
       "_registeredPanel"
     ],
-    "src/panels/PlanPanel.mjs": [
-      "PlanPanel"
-    ],
     "src/panels/PreferencesPanel.mjs": [
       "PreferencesPanel",
       "globalOpenPreferencesModal"
@@ -933,6 +930,10 @@
     "src/shared/EventImageHelper.mjs": [
       "EventImageHelper",
       "__celUnsplashCache"
+    ],
+    "src/shared/WeatherIcons.mjs": [
+      "forecastConditionIcon",
+      "getWeatherSvg"
     ],
     "src/shell/chrome/ChromeMounts.mjs": [
       "__topbarLastSync"
@@ -1135,6 +1136,7 @@
       "atApplyStepWidgetLayout",
       "atArchiveCompletedTrip",
       "atClearActiveTripState",
+      "atColdPenalty",
       "atComputeLunarPhase",
       "atComputeTripScore",
       "atComputeWeatherScore",
@@ -1191,6 +1193,7 @@
       "atSyncSectionEmptyStates",
       "atUpdateCanvasTools",
       "atUpdateDeprecatedBanner",
+      "atWeatherStepSatisfied",
       "atWireCanvasHead",
       "atWireDeployBtn",
       "atWireDeprecatedBanner",
@@ -1690,6 +1693,9 @@
       "mountInsightsFull",
       "unmountInsightsFull"
     ],
+    "src/views/widgets/InsightsFullWidget.tests.js": [
+      "atComputeLunarPhase"
+    ],
     "src/views/widgets/InsightsWidget.mjs": [
       "InsightsWidgetAdvisories",
       "mountInsightsWidget",
@@ -1940,6 +1946,9 @@
     "src/views/widgets/TripPrepWidget.mjs": [
       "mountTripPrepWidget",
       "unmountTripPrepWidget"
+    ],
+    "src/views/widgets/TripPrepWidget.tests.js": [
+      "globalShowPanel"
     ],
     "src/views/widgets/WaterRadarWidget.mjs": [
       "mountWaterRadarWidget",

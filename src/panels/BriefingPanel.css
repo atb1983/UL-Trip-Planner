@@ -87,6 +87,10 @@
 .br-card--conditions { --br-accent: var(--warning, #f59e0b); }
 .br-card--lunar      { --br-accent: var(--accent-purple, #a78bfa); }
 .br-card--risks      { --br-accent: var(--critical, #ef4444); }
+/* Trip Prep companion (user request): the Focus grid's highest-priority
+   widget mirrored in the briefing side panel. Indigo identity matches the
+   TripPrep widget's own shell border. */
+.br-card--tripprep   { --br-accent: #818cf8; }
 
 /* ── Card head ───────────────────────────────────────────────────── */
 .br-card-head {
@@ -122,6 +126,99 @@
 .br-card-action:hover {
   text-decoration: underline;
   text-shadow: 0 0 10px color-mix(in srgb, var(--br-accent) 60%, transparent);
+}
+
+/* ── Trip Prep companion card ───────────────────────────────────── */
+.br-tp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.br-tp-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary, #94a3b8);
+}
+.br-tp-pill.success {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: var(--text-success, #34d399);
+}
+.br-tp-pill.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: var(--text-warning, #fbbf24);
+}
+.br-tp-pill.live {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.45);
+  color: var(--text-accent, #22d3ee);
+  animation: brTpPulse 2s infinite;
+}
+@keyframes brTpPulse {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.45; }
+}
+.br-tp-pct {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--br-accent, #818cf8);
+}
+.br-tp-track {
+  height: 5px;
+  border-radius: var(--radius-full, 9999px);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.br-tp-track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full, 9999px);
+  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success, #10b981));
+  transition: width 0.4s ease;
+}
+.br-tp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.br-tp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.br-tp-cell--wide {
+  grid-column: 1 / -1;
+}
+.br-tp-ico {
+  font-size: 11px;
+  line-height: 1;
+}
+.br-tp-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+  margin-top: 2px;
+}
+.br-tp-val {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
 }
 
 /* ── Icon chips (colored tile behind each section emoji) ─────────── */
