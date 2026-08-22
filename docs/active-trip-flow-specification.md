@@ -1,7 +1,7 @@
 # Active Trip Flow Specification & UX Architecture
 
 **Target View:** `ActiveTripView` (`src/views/ActiveTripView.mjs`)  
-**Associated Subsystems:** `RailMounts.mjs`, `WidgetRegistry.mjs`, `ChromeMounts.mjs`, `HeroRing.mjs`  
+**Associated Subsystems:** `RailMounts.mjs`, `WidgetRegistry.mjs`, `ChromeMounts.mjs`, `HeroRing.mjs`, `TripTimeAdvisor.mjs`  
 **Status:** Comprehensive Analysis & Recommended Step-by-Step Blueprint
 
 ---
@@ -175,3 +175,42 @@ And ensure `atWireStepper` triggers corresponding rail tab activations:
 - `start` ➔ `globalShowPanel('briefing')`
 - `trail` ➔ `globalShowPanel('journal')` or `globalShowPanel('map')`
 - `summary` ➔ `globalShowPanel('summary')`
+
+---
+
+## 4. Shared Utilities
+
+### 4.1 TripTimeAdvisor
+
+`src/utils/TripTimeAdvisor.mjs` is the single source of truth for sunrise/sunset and recommended depart/camp/return times. All Active Trip, Trip Designer, Briefing Panel, and Weather Timeline surfaces route through it.
+
+**Consumers:**
+- `TripDesignerView.mjs` — `tdComputeSunTimes` delegates to `TripTimeAdvisor.computeSunTimes`
+- `BriefingPanel.mjs` — `_brCampTimeFromStart` / `_brReturnTimeFromDraft` delegate to `TripTimeAdvisor.recommendedCamp` / `recommendedReturn`
+- `ActiveTripFullWidget.mjs` — solar hero times and "Use suggested start" button use `recommendedDepartFromRaw` / `recommendedCampFromRaw`
+
+### 4.2 Weather Thresholds
+
+`src/views/ActiveTripView.mjs` defines module-scoped `WX_THRESH` to keep score deductions and hero warning chips aligned:
+
+```js
+var WX_THRESH = {
+  WIND: 30,
+  RAIN: 30,
+  COLD: 2,
+  UV: 8
+};
+```
+
+Three consumers share these constants:
+- `atComputeTripScore` — computes the score number + deductions array; blends in the Pitch score (15% campsite quality) when available
+- `atHydrateScoreCard` — renders the score card visual breakdown (same thresholds and penalty values)
+- `atHydrateHeroWeather` — renders the hero warning chips
+
+`atDeriveAdvisories` is intentionally separate — it produces narrative advisories (season/crew/intensity) rather than sensor-driven thresholds.
+
+### 4.3 Pitch Score
+
+`PitchWidget.mjs` and `PitchFullWidget.mjs` both define `_computePitchScore(data)` — a campsite-quality score (15–100) based on wind speed, rain probability, temperature, and moon illumination. Exposed as `window._computePitchScore` for the trip score blend.
+
+Blend: `finalScore = round(weatherScore × 0.85 + pitchScore × 0.15)` — only when live weather + pitch function are available.

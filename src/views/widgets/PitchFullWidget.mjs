@@ -767,6 +767,7 @@
     '</div>';
 
   if (typeof window !== 'undefined') {
+    window._computePitchScore = _computePitchScore;
     window.PitchFullTemplate = HEADER_TEMPLATE;
     window.mountPitchFull = mountPitchFull;
     window.unmountPitchFull = unmountPitchFull;
