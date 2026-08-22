@@ -183,17 +183,28 @@ function calculateScenario(input) {
 }
 
 /**
- * Resolve the real temperature (°C) a trip draft carries: explicit
- * tempC/temperature fields first, then the live weather service at the
- * draft's origin, then the last API result. Returns null when no source is
- * available (falls back to the mild default). Mirrors the compact widget's
- * weather resolution so both planner surfaces agree.
+ * Resolve the real temperature (°C) a trip draft carries.
+ *
+ * When opts.weatherPrimary is true (Active Trip mode), the weather service
+ * takes precedence over the draft's temperature picker. The draft's
+ * tempC/temperature fields are still honored as explicit overrides, but
+ * the string-based temperature buckets (cool/mild/warm/hot) are skipped
+ * in favor of live weather.
+ *
+ * When opts.weatherPrimary is false or absent (Dashboard mode), the
+ * draft's temperature picker is the primary source and weather is only
+ * a fallback.
+ *
+ * Returns null when no source is available (falls back to the mild
+ * default). Mirrors the compact widget's weather resolution so both
+ * planner surfaces agree.
  */
-function _resolveTripTempC(draft) {
+function _resolveTripTempC(draft, opts) {
+  opts = opts || {};
   draft = draft || {};
   if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
   if (typeof draft.temperature === 'number' && !isNaN(draft.temperature)) return draft.temperature;
-  if (typeof draft.temperature === 'string') {
+  if (!opts.weatherPrimary && typeof draft.temperature === 'string') {
     var tempMap = { cool: 12, mild: 22, warm: 30, hot: 35 };
     var lower = draft.temperature.toLowerCase();
     if (typeof tempMap[lower] === 'number') return tempMap[lower];
@@ -255,18 +266,21 @@ function _profileUserWeight() {
  * service) and no user weight (comes from the profile). An explicit
  * draft.duration (hours) is honored when present (older drafts / tests).
  * Returns a fully bounded scenario — never throws on partial drafts.
+ *
+ * @param {Object} [opts] — resolution options
+ * @param {boolean} [opts.weatherPrimary=false] — when true, the weather
+ *   service is the primary temperature source (Active Trip mode); the
+ *   draft's temperature picker is skipped.
  */
-function tripDraftScenario(draft) {
+function tripDraftScenario(draft, opts) {
   draft = draft || {};
+  opts = opts || {};
   var durationHrs = null;
   if (draft.duration !== undefined && draft.duration !== null && draft.duration !== '') {
     var explicit = toNumber(draft.duration, 0);
     if (explicit > 0) durationHrs = explicit;
   }
   if (durationHrs === null) {
-    // Sub-day trips (designer 0.1 = "Quick 2-3h") floor at a 3h outing;
-    // multi-day trips estimate a full active day, capped by the model.
-    // No durationDays at all → keep the default scenario duration.
     if (draft.durationDays === undefined || draft.durationDays === null || draft.durationDays === '') {
       durationHrs = DEFAULTS.duration;
     } else {
@@ -281,7 +295,7 @@ function tripDraftScenario(draft) {
     : intensityRaw === 'low' ? 'easy'
       : intensityRaw === 'mod' ? 'moderate'
         : intensityRaw === 'high' ? 'hard' : DEFAULTS.intensity;
-  var tempC = _resolveTripTempC(draft);
+  var tempC = _resolveTripTempC(draft, opts);
   var temperature = tempC === null ? DEFAULTS.temperature : _tempCToBand(tempC);
   var userWeight = _profileUserWeight() || toNumber(draft.userWeight, DEFAULTS.userWeight);
   return normalizeScenario({

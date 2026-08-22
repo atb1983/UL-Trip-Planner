@@ -55,8 +55,10 @@ if (!window.__componentApiKeyWarningLoaded) {
       // Fingerprint covers ONLY the inputs computeStatus('weather') reads:
       //   - status.openweather.configured (via .keys)
       //   - localStorage.plugin_weather (the weather plugin's own enable flag;
-      //     Pitch Guide folded under weather in 2026-08 so its demo state
-      //     tracks this same flag, no separate plugin_pitch marker)
+      //     Pitch Guide is its own Pro plugin (2026-08 restore) but its demo
+      //     state still tracks the weather flag — disabling weather degrades
+      //     the pitch widget to sample data, so no plugin_pitch marker is
+      //     needed in this fingerprint)
       //   - plugin_trends (a sibling that shares the openweather keyName
       //     per src/utils/GlobalCore.html, so a user toggling it off can
       //     also flip the weather demo state)

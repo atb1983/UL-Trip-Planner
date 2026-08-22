@@ -430,6 +430,12 @@ export const WeatherInteractor = {
   reverseGeocode(lat, lon) {
     // Policy: User context is provided via RPC params, not server properties.
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
+  },
+
+  clearCache() {
+    try {
+      _weatherDataCache.clear();
+    } catch (_) { /* best-effort */ }
   }
 };
 
@@ -532,3 +538,15 @@ if (typeof globalThis !== 'undefined') {
     globalThis.__tdWeatherService = WeatherInteractor;
   }
 }
+
+// ─── Bootstrap: if demo mode is active, pick a fresh random scenario
+// so every surface shows unified mock data from the first render.
+try {
+  if (typeof globalThis.WeatherDemoState !== 'undefined' &&
+      typeof globalThis.WeatherDemoState.isWeatherDemo === 'function' &&
+      typeof globalThis.WeatherDemoState.setRandomDemoScenario === 'function' &&
+      globalThis.WeatherDemoState.isWeatherDemo()) {
+    console.warn('[DEMO MODE] Picking fresh random scenario on load');
+    globalThis.WeatherDemoState.setRandomDemoScenario();
+  }
+} catch (_) { /* non-fatal — surfaces will still use deterministic per-location fallback */ }

@@ -160,12 +160,12 @@
     label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4',
     category: 'cond', type: 'grid',
     desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.',
-    // Pitch Guide is weather-owned (user request 2026-08): the standalone
-    // `pitch` plugin was removed and its AT-30 panel + camp-comfort
-    // notifications folded under the `weather` plugin. The widget reads
-    // live weather and shares the OpenWeather key, so the weather toggle
-    // is the single ownership gate.
-    pluginId: 'weather'
+    // Standalone Pro plugin (2026-08 restore): Pitch Guide owns its own
+    // toggle again (fixtures/plugin-surfaces.json5 id 'pitch', tier pro).
+    // It still reads live weather from the weather plugin's service, but
+    // disabling weather only degrades it to sample data — the pitch
+    // toggle is the single ownership gate.
+    pluginId: 'pitch'
   });
 
   WR.registerMeta('Achievements', {

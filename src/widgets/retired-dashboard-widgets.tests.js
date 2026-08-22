@@ -95,13 +95,13 @@ for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
 absent(dashboard, "'slot-journal'", 'dashboard DW_ALL_SLOTS / plugin map');
 absent(dashboard, "'Journal': 'slot-journal'", 'dashboard name→slot map');
 
-// Pitch Guide is an Active-Trip widget weather-owned (user request
-// 2026-08): the standalone `pitch` plugin was removed and its surfaces
-// folded under the `weather` plugin. The gallery catalogue, dashboard
-// grid, and plugin widget surfaces must NOT declare a slot-pitch
-// dashboard slot (the AT mounts it in slot-pitch-at). The canonical
-// ESM metadata registry still carries the widget so the AT canvas can
-// mount it, now gated on the weather plugin.
+// Pitch Guide is an Active-Trip widget owned by its own Pro plugin
+// (2026-08 restore: the standalone `pitch` plugin was folded under
+// `weather` for a season, then restored as id 'pitch', tier pro). The
+// gallery catalogue, dashboard grid, and plugin widget surfaces must NOT
+// declare a slot-pitch dashboard slot (the AT mounts it in
+// slot-pitch-at). The canonical ESM metadata registry still carries the
+// widget so the AT canvas can mount it, gated on the pitch plugin.
 for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {
   absent(source, "slot: 'slot-pitch'", 'pitch dashboard widget surface');
   absent(source, "id: 'slot-pitch'", 'pitch gallery/grid slot entry');
@@ -219,6 +219,14 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
       enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.filter((item) => item.pluginId !== 'map'),
       isLocked: () => true,
       isPluginUnavailable: (w) => !!w && w.pluginId === 'map',
+      surfaceKeys: (w, surface) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? [] : [w.id];
+        return w && w.tripSlot ? (Array.isArray(w.tripSlot) ? w.tripSlot : [w.tripSlot]) : [];
+      },
+      isVisibleOnSurface: (w, surface, vis) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? null : !!vis[w.id];
+        return w && w.tripSlot ? vis[w.tripSlot] !== false : null;
+      },
     },
     __wgSort: {
       field: 'name',
@@ -263,6 +271,14 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
       enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
       isLocked: (w) => !!w && w.tier === 'pro',
       isPluginUnavailable: () => false,
+      surfaceKeys: (w, surface) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? [] : [w.id];
+        return w && w.tripSlot ? (Array.isArray(w.tripSlot) ? w.tripSlot : [w.tripSlot]) : [];
+      },
+      isVisibleOnSurface: (w, surface, vis) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? null : !!vis[w.id];
+        return w && w.tripSlot ? vis[w.tripSlot] !== false : null;
+      },
     },
     __wgSort: {
       field: 'name',
@@ -308,6 +324,14 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
       enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
       isLocked: () => false,
       isPluginUnavailable: () => false,
+      surfaceKeys: (w, surface) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? [] : [w.id];
+        return w && w.tripSlot ? (Array.isArray(w.tripSlot) ? w.tripSlot : [w.tripSlot]) : [];
+      },
+      isVisibleOnSurface: (w, surface, vis) => {
+        if (surface === 'dash') return w && w.dashboardSlot === null ? null : !!vis[w.id];
+        return w && w.tripSlot ? vis[w.tripSlot] !== false : null;
+      },
     },
     __wgSort: {
       field: 'name',

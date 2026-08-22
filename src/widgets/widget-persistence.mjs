@@ -117,21 +117,84 @@
       return state;
     }
 
-    function _saveVis(state) {
+    function _saveVis(state, explicitAtKeys, opts) {
+      explicitAtKeys = explicitAtKeys || [];
+      opts = opts || {};
+      var clean = {};
+      for (var k in state) {
+        if (!Object.prototype.hasOwnProperty.call(state, k)) continue;
+        // Active Trip slots (`slot-*-at`) are only persisted when the user
+        // explicitly toggled them (or they were already persisted). The
+        // gallery seeds AT defaults from the catalogue for display; saving
+        // those seeds would turn template-default AT slots into explicit
+        // force-shows that override the AT step layout.
+        if (_isAtSlot(k) && explicitAtKeys.indexOf(k) === -1) continue;
+        clean[k] = !!state[k];
+      }
+      // Preserve previously persisted AT entries (explicit pins) that this
+      // state map didn't carry (e.g. a dashboard-only toggle path). Reset
+      // opts.clearAt to forget them (restore template defaults).
+      if (!opts.clearAt) {
+        try {
+          var raw = localStorage.getItem(VIS_KEY);
+          if (raw) {
+            var prev = JSON.parse(raw) || {};
+            for (var pk in prev) {
+              if (!Object.prototype.hasOwnProperty.call(prev, pk)) continue;
+              if (_isAtSlot(pk) && !(pk in clean)) clean[pk] = !!prev[pk];
+            }
+          }
+        } catch (_) {}
+      }
       if (typeof window !== 'undefined' && window.WidgetPersistence && typeof window.WidgetPersistence.save === 'function') {
-        window.WidgetPersistence.save(state);
+        window.WidgetPersistence.save(clean);
       } else {
-        try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
+        try { localStorage.setItem(VIS_KEY, JSON.stringify(clean)); } catch (_) { }
         try {
           if (typeof fetch === 'function') {
             fetch('/api/auth/preferences', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ preferences: { td_widget_visibility: state } })
+              body: JSON.stringify({ preferences: { td_widget_visibility: clean } })
             }).catch(function () {});
           }
         } catch (_) {}
       }
+    }
+
+    /** True for Active Trip grid slot ids (`slot-*-at`). */
+    function _isAtSlot(id) {
+      return typeof id === 'string' && id.indexOf('-at') !== -1;
+    }
+
+    /** The slot id(s) a widget maps to on a surface ('dash' | 'trip'). */
+    function _surfaceKeys(w, surface) {
+      if (!w) return [];
+      if (surface === 'trip') {
+        var ts = w.tripSlot;
+        if (ts == null) return [];
+        return Array.isArray(ts) ? ts.slice() : [ts];
+      }
+      // dashboard
+      if (w.dashboardSlot === null) return [];
+      return [(w.dashboardSlot || w.id)];
+    }
+
+    /**
+     * Whether a widget is currently visible on a surface.
+     * Returns null when the widget is NOT AVAILABLE on that surface (n/a).
+     * Dashboard: read the persisted map (defaults seeded by _loadVis).
+     * Active Trip: template-visible by default — only an explicit user
+     * false hides it (absent = follow the AT step layout).
+     */
+    function _isVisibleOnSurface(w, surface, vis) {
+      var keys = _surfaceKeys(w, surface);
+      if (!keys.length) return null;
+      vis = vis || {};
+      if (surface === 'trip') {
+        return keys.every(function (k) { return vis[k] !== false; });
+      }
+      return !!vis[keys[0]];
     }
 
     function _scrollGalleryToTop(container) {
@@ -149,6 +212,14 @@
       var w = WIDGETS.find(function (d) { return d.id === widgetId; });
       // Defense-in-depth: never toggle a Pro-locked or unavailable widget.
       if (_isLocked(w) || _isPluginUnavailable(w)) return;
+      // Active-Trip-only entries (dashboardSlot: null) surface through the
+      // condensed panel's flat list; their catalogue id IS the AT slot, so
+      // route the toggle to the trip surface — a flat vis[w.id] write would
+      // be dropped by _saveVis's AT guard and never persist.
+      if (w && w.dashboardSlot === null && _surfaceKeys(w, 'trip').length) {
+        _softToggleSurface(container, widgetId, 'trip');
+        return;
+      }
       var vis = _loadVis();
       vis[widgetId] = !vis[widgetId];
       _saveVis(vis);
@@ -181,6 +252,54 @@
           window.globalRefreshSidebarBadges();
         }
       } catch (_) { /* sidebar may not be mounted yet */ }
+    }
+
+    /**
+     * Toggle a single widget's visibility on ONE surface ('dash' | 'trip')
+     * — the mockup's two-switch gallery card. Persists only the touched
+     * surface slot(s), updates the card switches in place, and re-syncs
+     * both the dashboard grid and the Active Trip canvas.
+     */
+    function _softToggleSurface(container, widgetId, surface) {
+      var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+      // Defense-in-depth: never toggle a Pro-locked or unavailable widget.
+      if (_isLocked(w) || _isPluginUnavailable(w)) return;
+      var keys = _surfaceKeys(w, surface);
+      if (!keys.length) return; // not available on this surface
+      var vis = _loadVis();
+      var newOn = !_isVisibleOnSurface(w, surface, vis);
+      for (var i = 0; i < keys.length; i++) vis[keys[i]] = newOn;
+      _saveVis(vis, keys);
+
+      // Update the surface switches for this widget (grid + table may
+      // coexist in stale DOM).
+      if (container && typeof container.querySelectorAll === 'function') {
+        var attr = surface === 'trip' ? 'data-toggle-trip' : 'data-toggle-dash';
+        var btns = container.querySelectorAll('[' + attr + '="' + widgetId + '"]');
+        for (var j = 0; j < btns.length; j++) {
+          var btn = btns[j];
+          if (newOn) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
+          else { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
+        }
+      }
+
+      if (container) _showSavedBadge(container);
+      _updateCounts(container);
+      _applyFloatingVis(vis);
+      if (_isGridWidget(widgetId)) _syncDashboard();
+      // The AT canvas reads the same persisted map — re-arrange it so the
+      // toggle applies immediately (no-op outside the Active Trip screen).
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalArrangeActiveTripWidgets === 'function') {
+          window.globalArrangeActiveTripWidgets();
+        }
+      } catch (_) { /* best-effort */ }
+      try {
+        if (typeof window !== 'undefined' &&
+            typeof window.globalRefreshSidebarBadges === 'function') {
+          window.globalRefreshSidebarBadges();
+        }
+      } catch (_) { /* rail may not be mounted yet */ }
     }
 
     /** Check if a widget ID belongs to a dashboard grid slot. */
@@ -305,6 +424,10 @@
       loadVis: _loadVis,
       saveVis: _saveVis,
       softToggle: _softToggle,
+      softToggleSurface: _softToggleSurface,
+      surfaceKeys: _surfaceKeys,
+      isVisibleOnSurface: _isVisibleOnSurface,
+      isAtSlot: _isAtSlot,
       isGridWidget: _isGridWidget,
       syncDashboard: _syncDashboard,
       showSavedBadge: _showSavedBadge,

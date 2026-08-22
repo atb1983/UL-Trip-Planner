@@ -254,6 +254,11 @@ const DEPLOYED_TABS = [
   // the 🥾 boot belongs to the stepper's On Trail step node only (user
   // request — the two used to share the boot and read as the same thing).
   { id: 'journal',         icon: '📓', label: 'Journal'              },
+  // Pitch Guide tool tab — gated on the standalone `pitch` Pro plugin
+  // (see _deployedTabPluginId below). Opens the pitch inspector panel
+  // (AT_RAIL_MOUNT_FNS -> mountPitchFull drawer) from the Active Trip
+  // sidebar, like the other optional tools.
+  { id: 'pitch',           icon: '⛺', label: 'Pitch Guide'           },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];
 const DEPLOYED_PINNED_BOTTOM = [
@@ -290,7 +295,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal'];
+const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch'];
 
 // User request: the Active Trip sidebar must match the mission stepper — if
 // a step is unavailable (its plugin disabled) the matching sidebar button is
@@ -300,6 +305,7 @@ const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal'];
 function _deployedTabPluginId(tabId) {
   if (tabId === 'journal') return 'journal';
   if (tabId === 'gear-checklist') return 'gearManager';
+  if (tabId === 'pitch') return 'pitch';
   return null;
 }
 function _deployedPluginEnabled(pluginId) {

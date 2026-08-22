@@ -1,0 +1,1411 @@
+/* PitchGuidePanel.css — Styles for Full Campsite Pitch Guide & Simulator Panel
+   (1:1 port of the polished v2 mockup full view) */
+
+.pg-panel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--text-primary, #f8fafc);
+  font-family: var(--font-body, 'Inter', -apple-system, sans-serif);
+  padding: 4px;
+}
+
+/* ── Demo / sample-data honesty banner ── */
+.pg-demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  font-size: 10px;
+  font-weight: 600;
+  color: #fcd34d;
+}
+
+/* ── Multiday Timeline Ribbon ── */
+.pg-timeline-ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.pg-day-card {
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+  /* Native-button reset (AGENTS.md §5.2 — real <button>, no UA chrome) */
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  color: inherit;
+  width: 100%;
+  margin: 0;
+}
+
+.pg-day-card:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+.pg-day-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--card-border-hover, rgba(255, 255, 255, 0.18));
+}
+
+.pg-day-card.active {
+  background: rgba(6, 182, 212, 0.12);
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+}
+
+.pg-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent, #06b6d4);
+}
+
+.pg-day-score {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.pg-day-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  margin: 3px 0 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pg-day-meta {
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ── Simulator Container ── */
+.pg-sim-container {
+  background: #0b1324;
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: var(--radius-lg, 16px);
+  padding: 16px;
+}
+
+.pg-sim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pg-sim-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pg-sim-title {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-sim-ico {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.pg-sim-sub {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 1px;
+}
+
+/* ── Sim header controls: sync badge + pickers + overflow ── */
+.pg-sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Toolbar buttons (canonical .ul-cta, dense-simulator sizing) ──
+   The Layers / Presets / Auto-Align controls reuse the canonical CTA
+   primitive from Styles.html. Dense desktop simulator toolbar: 36px
+   min-height touch target (documented exception to the 44px baseline,
+   AGENTS.md §5.2 — the row holds up to 5 controls and the canvas needs
+   the width). */
+.pg-tool-btn {
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.pg-sim-controls .pg-tool-btn {
+  margin: 0;
+}
+
+.pg-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.pg-live-on {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #10b981;
+}
+
+.pg-live-sample {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
+}
+
+.pg-pulse-dot {
+  width: 6px;
+  height: 6px;
+  background: #10b981;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #10b981;
+  animation: pgPulse 2s infinite;
+}
+
+@keyframes pgPulse {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-pulse-dot { animation: none; }
+  /* AGENTS.md §5.2 — kill transitions on all interactive/new chrome too */
+  .pg-day-card,
+  .pg-accordion,
+  .pg-accordion-head,
+  .pg-time-preset,
+  .pg-overflow-item,
+  .pg-factor-fill,
+  .pg-canvas-wrap,
+  #pgTopoBackground .pg-topo-base,
+  #pgTopoBackground .pg-topo-band-1,
+  #pgTopoBackground .pg-topo-band-2,
+  #pgTopoBackground .pg-topo-band-3,
+  .pg-hud-br,
+  .pg-slider-strip,
+  .pg-time-bar {
+    transition: none !important;
+  }
+}
+
+.pg-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 5px 10px;
+}
+
+.pg-picker-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+}
+
+.pg-picker select {
+  /* Neutralize the legacy unscoped `input, select, button { width: 100%;
+     padding: 20px; margin-top: 10px; font-size: 20px }` + global
+     `select { height: 48px; ... }` rules from Styles.html (_forms.css
+     leak, AGENTS.md §5.2) — without these the pickers blow up to 48px
+     full-width boxes pushed down the row. */
+  margin: 0;
+  padding: 0;
+  width: auto;
+  max-width: 200px;
+  height: auto;
+  min-height: 0;
+  line-height: normal;
+  display: inline-block;
+  background: transparent;
+  border: none;
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+.pg-picker select option {
+  background: var(--card, #121c32);
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-picker select:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Range sliders (time-of-day + manual heading) ──
+   No canonical range primitive exists in Styles.html yet, so these stay
+   panel-scoped (mockup port). flex:1 makes the slider fill the bar so the
+   badge / presets / buttons align vertically and horizontally. */
+.time-slider,
+.orient-range {
+  flex: 1;
+  min-width: 120px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+  /* Neutralize the legacy `input { padding: 20px; width: 100%; margin-top:
+     10px; font-size: 20px; border: 1px solid; }` rule (Styles.html
+     _forms.css leak) so the track stays 6px tall and centered. */
+  margin: 0;
+  padding: 0;
+  border: none;
+  width: auto;
+  background-image: none;
+}
+
+.time-slider {
+  background: linear-gradient(90deg, #1e293b 0%, var(--warning, #f59e0b) 25%, var(--accent-blue, #38bdf8) 50%, #f97316 75%, #0f172a 100%);
+}
+
+.orient-range {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.time-slider::-webkit-slider-thumb,
+.orient-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  cursor: grab;
+  border: 2px solid #ffffff;
+}
+
+.time-slider::-webkit-slider-thumb {
+  background: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+}
+
+.orient-range::-webkit-slider-thumb {
+  background: var(--accent, #06b6d4);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+}
+
+.time-slider::-moz-range-thumb,
+.orient-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  cursor: grab;
+  border: 2px solid #ffffff;
+  background: var(--accent, #06b6d4);
+}
+
+.time-slider:focus-visible,
+.orient-range:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 3px;
+}
+
+/* ── Overflow dropdown menus ── */
+.pg-overflow {
+  position: relative;
+}
+
+.pg-overflow-dropdown {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  background: var(--card, #121c32);
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow-lg, 0 16px 40px rgba(0, 0, 0, 0.5));
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  z-index: 50;
+}
+
+.pg-overflow-dropdown.show {
+  display: flex;
+}
+
+/* Opens downward — used for the Layers menu in the sim header */
+.pg-overflow-dropdown.pg-overflow-down {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.pg-overflow-item {
+  /* margin:0 neutralizes the legacy `button { margin-top: 25px }` leak. */
+  margin: 0;
+  padding: 8px 10px;
+  min-height: 32px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+
+.pg-overflow-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -2px;
+  background: rgba(6, 182, 212, 0.12);
+}
+
+.pg-overflow-item:hover {
+  background: rgba(6, 182, 212, 0.18);
+  color: var(--accent, #06b6d4);
+}
+
+.pg-overflow-item.active {
+  background: rgba(6, 182, 212, 0.16);
+  color: var(--accent, #06b6d4);
+}
+
+.pg-overflow-item.active::after {
+  content: '✓';
+  margin-left: auto;
+  font-weight: 800;
+}
+
+.pg-overflow-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 2px 0;
+}
+
+/* ── Time of day bar ── */
+.pg-time-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.pg-time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, monospace);
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+  background: var(--bg, #0b0f19);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  white-space: nowrap;
+}
+
+.pg-time-presets {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pg-time-preset {
+  /* margin:0 neutralizes the legacy `button { margin-top: 25px }` leak
+     (AGENTS.md §5.2) — without it every preset chip drops 25px. */
+  margin: 0;
+  background: transparent;
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: 4px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 6px 9px;
+  min-height: 30px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+
+.pg-time-preset:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+}
+
+.pg-time-preset:hover,
+.pg-time-preset.active {
+  background: rgba(251, 191, 36, 0.15);
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
+/* ── Canvas + HUDs ── */
+.pg-canvas-wrap {
+  position: relative;
+  width: 100%;
+  background: #14223d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+  transition: background 0.5s ease;
+}
+
+.pg-canvas-svg {
+  width: 100%;
+  height: 460px;
+  display: block;
+}
+
+.pg-hud-tl {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: rgba(11, 18, 33, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 6px 10px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.pg-hud-tr {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(11, 18, 33, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 6px 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pg-hud-bl {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: rgba(11, 18, 33, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Staking & Guyline Kit HUD (bottom-right, collapsible) */
+.pg-hud-br {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: rgba(11, 18, 33, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-md, 12px);
+  padding: 8px 12px;
+  font-size: 11px;
+  z-index: 10;
+  max-width: 330px;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s ease;
+}
+
+.pg-hud-br:hover {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.pg-hud-br .pg-staking-head:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.pg-staking-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+  /* Native-button reset (AGENTS.md §5.2) */
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-ground-pill {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+
+.pg-staking-body {
+  display: none;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+}
+
+.pg-hud-br.open .pg-staking-body {
+  display: block;
+}
+
+.pg-hud-br.open .pg-caret {
+  transform: rotate(180deg);
+}
+
+/* ── Manual heading strip ── */
+.pg-slider-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 8px 12px;
+  flex-wrap: wrap;
+  position: relative;
+}
+
+.pg-slider-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+
+.pg-slider-deg {
+  color: var(--accent, #06b6d4);
+  font-family: var(--font-mono, monospace);
+}
+
+/* ── Accordions ── */
+.pg-accordion {
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-lg, 16px);
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.pg-accordion-head {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  /* Native-button reset (AGENTS.md §5.2) */
+  width: 100%;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+}
+
+.pg-accordion-head:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pg-accordion-head:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -2px;
+}
+
+.pg-accordion.open .pg-caret {
+  transform: rotate(180deg);
+}
+
+.pg-caret {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  transition: transform 0.2s ease;
+  margin-left: 10px;
+  flex-shrink: 0;
+}
+
+.pg-accordion-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pg-accordion-body {
+  padding: 0 16px 14px;
+  display: none;
+}
+
+.pg-accordion.open .pg-accordion-body {
+  display: block;
+}
+
+.pg-advice-count {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--accent, #06b6d4);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+/* ── Tactical advice items ── */
+.pg-advice-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 8px;
+}
+
+.pg-advice-item:last-child {
+  margin-bottom: 0;
+}
+
+.pg-advice-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.pg-advice-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pg-advice-title {
+  font-size: 11px;
+}
+
+.pg-advice-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pg-adv-blue { background: rgba(6, 182, 212, 0.15); }
+.pg-adv-amber { background: rgba(245, 158, 11, 0.15); }
+.pg-adv-green { background: rgba(16, 185, 129, 0.15); }
+.pg-adv-rose { background: rgba(239, 68, 68, 0.15); }
+
+/* ── Factor breakdown ── */
+.pg-factors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pg-factor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.pg-factor-name {
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  width: 160px;
+  flex-shrink: 0;
+}
+
+.pg-factor-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.pg-factor-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.pg-factor-val {
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  font-size: 11px;
+  width: 34px;
+  text-align: right;
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-staking-summary {
+  margin-top: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-md, 12px);
+  padding: 10px;
+  font-size: 11px;
+}
+
+.pg-staking-sum-head {
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-staking-sum-body {
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.4;
+}
+
+/* ── Environmental context footer ── */
+.pg-env-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .pg-env-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pg-env-card {
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 10px 12px;
+}
+
+.pg-env-label {
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pg-env-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  margin: 2px 0 1px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pg-env-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+/* ── Surface scenario tints for the blueprint base ── */
+#pgTopoBackground .pg-topo-base,
+#pgTopoBackground .pg-topo-band-1,
+#pgTopoBackground .pg-topo-band-2,
+#pgTopoBackground .pg-topo-band-3 {
+  transition: fill 0.5s ease;
+}
+
+#pgTopoBackground[data-pg-surface="rocky"] .pg-topo-base { fill: #241d30; }
+#pgTopoBackground[data-pg-surface="rocky"] .pg-topo-band-1 { fill: #2b2540; }
+#pgTopoBackground[data-pg-surface="rocky"] .pg-topo-band-2 { fill: #26213a; }
+#pgTopoBackground[data-pg-surface="rocky"] .pg-topo-band-3 { fill: #1f1b2e; }
+
+#pgTopoBackground[data-pg-surface="grass"] .pg-topo-base { fill: #0f2a24; }
+#pgTopoBackground[data-pg-surface="grass"] .pg-topo-band-1 { fill: #163a2f; }
+#pgTopoBackground[data-pg-surface="grass"] .pg-topo-band-2 { fill: #123226; }
+#pgTopoBackground[data-pg-surface="grass"] .pg-topo-band-3 { fill: #0c241d; }
+
+#pgTopoBackground[data-pg-surface="river"] .pg-topo-base { fill: #0e2538; }
+#pgTopoBackground[data-pg-surface="river"] .pg-topo-band-1 { fill: #12314a; }
+#pgTopoBackground[data-pg-surface="river"] .pg-topo-band-2 { fill: #102a40; }
+#pgTopoBackground[data-pg-surface="river"] .pg-topo-band-3 { fill: #0c2030; }
+
+#pgTopoBackground[data-pg-surface="shale"] .pg-topo-base { fill: #232a38; }
+#pgTopoBackground[data-pg-surface="shale"] .pg-topo-band-1 { fill: #2a3345; }
+#pgTopoBackground[data-pg-surface="shale"] .pg-topo-band-2 { fill: #252e3e; }
+#pgTopoBackground[data-pg-surface="shale"] .pg-topo-band-3 { fill: #1e2430; }
+
+#pgTopoBackground[data-pg-surface="dirt"] .pg-topo-base { fill: #2b2119; }
+#pgTopoBackground[data-pg-surface="dirt"] .pg-topo-band-1 { fill: #33281e; }
+#pgTopoBackground[data-pg-surface="dirt"] .pg-topo-band-2 { fill: #2d231a; }
+#pgTopoBackground[data-pg-surface="dirt"] .pg-topo-band-3 { fill: #241c14; }
+
+/* ── Streamlines animation ── */
+@keyframes pgWindDrift {
+  0% { stroke-dashoffset: 60; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.pg-windline-fast {
+  stroke-dasharray: 12 20;
+  animation: pgWindDrift 1.2s linear infinite;
+}
+
+.pg-windline-med {
+  stroke-dasharray: 8 16;
+  animation: pgWindDrift 2.2s linear infinite;
+}
+
+.pg-windline-lee {
+  stroke-dasharray: 4 14;
+  animation: pgWindDrift 3.5s linear infinite;
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-windline-fast,
+  .pg-windline-med,
+  .pg-windline-lee {
+    animation: none;
+  }
+}
+
+/* ── HUD label / value / sub typography (canonical text tokens) ── */
+.pg-hud-label {
+  font-size: 9px;
+  color: var(--text-muted, #64748b);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pg-hud-value {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-hud-value--wind {
+  color: #f87171;
+}
+
+.pg-hud-value--accent {
+  color: var(--accent, #06b6d4);
+  font-size: 12px;
+}
+
+.pg-hud-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pg-hud-cel-sun {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.pg-hud-cel-moon {
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+.pg-hud-cel-sep {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.pg-hud-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.pg-hud-aero {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-hud-aero-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #10b981;
+}
+
+.pg-aero-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+
+/* ── Full-screen simulator modal (rail-tab opener) ────────────────────
+   Mirrors the Gear Pack edit-modal (gp-em) pattern: the Active Trip
+   sidebar ⛺ Pitch Guide tab opens the full Campsite Simulator directly
+   in a full-screen overlay so the blueprint canvas + simulator get the
+   width they need. Fixed position above everything, dark glass chrome. */
+.pg-full-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.12), transparent 55%),
+    radial-gradient(circle at 88% 88%, rgba(167, 139, 250, 0.10), transparent 60%),
+    rgba(7, 10, 19, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-full-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(14, 21, 38, 0.9);
+  flex-shrink: 0;
+}
+
+.pg-full-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.pg-full-modal-ico {
+  font-size: 18px;
+}
+
+.pg-full-modal-close {
+  margin: 0;
+  width: auto;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary, #f8fafc);
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.pg-full-modal-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.pg-full-modal-close:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+.pg-full-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+}
+
+/* ── Right-drawer Pitch Guide (mockup drawer parity) ──────────────────
+   The AT inspector panel and the subpanel drawer render the compact v2
+   mockup drawer: status row → day scrubber → wind bar → blueprint canvas
+   → rotation dial → shelter selector → collapsibles. Reuses the shared
+   .pg-accordion / .pg-canvas-wrap / .pg-slider-strip / .pg-advice-*
+   primitives; the blocks below are the drawer-specific layout. */
+.pg-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Status row: location + score badge ── */
+.pg-drawer-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pg-drawer-status-txt {
+  min-width: 0;
+}
+
+.pg-drawer-status-title {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-drawer-status-sub {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.pg-drawer-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pg-drawer-badge--good {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
+}
+
+.pg-drawer-badge--warn {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+.pg-drawer-badge--bad {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+/* ── Day scrubber (mockup widget-day-scrubber) ── */
+.pg-drawer-days {
+  display: flex;
+  gap: 6px;
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 4px;
+}
+
+.pg-drawer-day {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  min-height: 38px;
+  margin: 0;
+  transition: all 0.15s ease;
+}
+
+.pg-drawer-day:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pg-drawer-day.active {
+  background: var(--card-elevated, #16223d);
+  border-color: rgba(6, 182, 212, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.pg-drawer-day:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
+
+.pg-drawer-day-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
+  line-height: 1;
+}
+
+.pg-drawer-day.active .pg-drawer-day-name {
+  color: var(--accent, #06b6d4);
+}
+
+.pg-drawer-day-score {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── Weather & wind bar ── */
+.pg-drawer-windbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 10px 12px;
+}
+
+.pg-drawer-windbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pg-drawer-windbar-ico {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.pg-drawer-windbar-main {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+}
+
+.pg-drawer-windbar-dir {
+  color: var(--accent, #06b6d4);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pg-drawer-windbar-sub {
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  margin-top: 1px;
+}
+
+.pg-drawer-windbar .pg-tool-btn {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* ── Compact blueprint canvas (mockup blueprint-svg-compact, 260px) ── */
+.pg-drawer-canvas {
+  border-radius: var(--radius-md, 12px);
+}
+
+.pg-drawer-svg {
+  height: 260px;
+}
+
+/* ── Rotation dial strip ── */
+.pg-drawer-orient {
+  margin-top: 0;
+}
+
+.pg-drawer-range {
+  flex: 1;
+  min-width: 100px;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  border: none;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+  cursor: pointer;
+}
+
+.pg-drawer-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent, #06b6d4);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
+  cursor: grab;
+  border: 2px solid #ffffff;
+}
+
+.pg-drawer-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent, #06b6d4);
+  border: 2px solid #ffffff;
+  cursor: grab;
+}
+
+.pg-drawer-range:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+.pg-drawer-angle {
+  white-space: nowrap;
+}
+
+/* ── Shelter quick-selector ── */
+.pg-drawer-shelter {
+  background: var(--card, #121c32);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-md, 12px);
+  padding: 12px;
+}
+
+.pg-drawer-shelter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+}
+
+.pg-drawer-shelter-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pg-drawer-shelter-btn {
+  margin: 0;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.09));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  min-height: 32px;
+  transition: all 0.15s ease;
+}
+
+.pg-drawer-shelter-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary, #f8fafc);
+  border-color: rgba(6, 182, 212, 0.35);
+}
+
+.pg-drawer-shelter-btn.active {
+  background: rgba(6, 182, 212, 0.15);
+  color: var(--accent, #06b6d4);
+  border-color: var(--accent, #06b6d4);
+}
+
+.pg-drawer-shelter-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
+
+/* ── Staking summary body ── */
+.pg-drawer-staking {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.5;
+}
+
+/* ── Reduced motion — kill drawer transitions ── */
+@media (prefers-reduced-motion: reduce) {
+  .pg-drawer-day,
+  .pg-drawer-shelter-btn {
+    transition: none !important;
+  }
+}

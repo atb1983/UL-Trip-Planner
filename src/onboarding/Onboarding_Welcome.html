@@ -655,8 +655,9 @@
       plugin_discovery: isPro ? 'true' : 'false',
       plugin_trends: 'true',
       plugin_insights: 'true',
-      // Pitch Guide is no longer a separate plugin (user request 2026-08):
-      // it folds under the weather plugin, so no plugin_pitch preset.
+      // Pitch Guide is its own Pro plugin (2026-08 restore): Pro preset
+      // enables it (the simulator is a Pro surface); basic leaves it off.
+      plugin_pitch: isPro ? 'true' : 'false',
       plugin_sky: isPro ? 'true' : 'false',
       plugin_tips: 'true',
       plugin_locations: isPro ? 'true' : 'false',

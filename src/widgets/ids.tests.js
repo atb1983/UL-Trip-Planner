@@ -71,8 +71,16 @@ function makeSandbox(store, catalogue) {
   assert(vis['slot-forecast'] === false, 'hideDefault:true seeds hidden');
   assert(vis['slot-saved-routes'] === true, 'hideDefault:false seeds visible');
   assert(vis['slot-stats'] === true, 'missing hideDefault seeds visible');
+  // Dashboard canonical IDs get boolean defaults; Active Trip slots
+  // (slot-*-at) are exempt — an absent AT key means "follow the AT step
+  // layout" and stays undefined until the user explicitly pins it.
   for (const id of win.WidgetIds.CANONICAL_IDS) {
-    assert(typeof vis[id] === 'boolean', 'every canonical ID has a boolean default: ' + id);
+    const isAt = id.indexOf('-at') !== -1;
+    if (isAt) {
+      assert(vis[id] === undefined, 'AT slot stays template-default (undefined) until pinned: ' + id);
+    } else {
+      assert(typeof vis[id] === 'boolean', 'every dashboard canonical ID has a boolean default: ' + id);
+    }
   }
   assert(win.WidgetPersistence.key === 'td_widget_visibility', 'adapter exposes the canonical storage key');
 }
@@ -126,6 +134,39 @@ function makeSandbox(store, catalogue) {
   assert(saved['slot-stats'] === false, 'falsy value coerced to false');
   assert(saved['w-forecast'] === undefined, 'legacy key not persisted');
   assert(saved['junk'] === undefined, 'unknown key not persisted');
+}
+
+// ── 4b. Active Trip slots: pin persistence, template-default when absent ──
+{
+  const catalogue = [
+    { id: 'slot-pitch-at' },
+    { id: 'slot-hydration', tripSlot: 'slot-hydration-at' },
+  ];
+
+  // Explicitly pinned AT values survive load.
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-pitch-at': false }),
+    });
+    const win = makeSandbox(store, catalogue);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-pitch-at'] === false, 'explicitly pinned AT false survives load');
+    // Unpinned AT slot stays template-default even when the catalogue
+    // declares the widget (no silent force-show from catalogue presence).
+    assert(vis['slot-hydration-at'] === undefined, 'unpinned AT slot stays undefined');
+  }
+
+  // save() persists canonical AT slots only when explicitly present in
+  // the input — a dashboard-only toggle path must never leak AT force-shows.
+  {
+    const store = makeStore();
+    const win = makeSandbox(store, catalogue);
+    win.WidgetPersistence.save({ 'slot-pitch-at': true, 'slot-hydration': true });
+    const saved = JSON.parse(store.getItem('td_widget_visibility'));
+    assert(saved['slot-pitch-at'] === true, 'explicit AT true is persisted');
+    assert(saved['slot-hydration'] === true, 'dashboard slot persisted alongside');
+    assert(saved['slot-hydration-at'] === undefined, 'AT slot not in input is not force-persisted');
+  }
 }
 
 // ── 5. load() → save() → load() round-trip ────────────────────────

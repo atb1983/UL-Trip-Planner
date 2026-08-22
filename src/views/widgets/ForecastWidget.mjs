@@ -513,7 +513,22 @@
           var home = window.globalLocationStore.getHomeLocationFlat();
           if (home && home.name) origin = home.name;
         }
-        var w = ws.getWeatherData(origin || 'Mock City', false, 'live');
+        var locKey = origin || 'Mock City';
+        var scenario = 'clear';
+        try {
+          if (typeof window !== 'undefined' && window.WeatherDemoState &&
+              typeof window.WeatherDemoState.getDemoScenario === 'function') {
+            scenario = window.WeatherDemoState.getDemoScenario(locKey);
+          }
+        } catch (_) {}
+        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather scenario:', scenario);
+        var w = null;
+        try {
+          w = ws.getWeatherData(locKey, true, 'mock', 'day', 0, 'gt18', scenario);
+        } catch (getWxErr) {
+          console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather getWeatherData THREW:', getWxErr && getWxErr.message);
+        }
+        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather getWeatherData result keys:', w ? Object.keys(w).join(',') : 'null/undefined', 'days:', w && w.days ? w.days.length : 'none');
         if (w && Array.isArray(w.days) && w.days.length > 0) {
           var mappedDays = w.days.map(function (d) {
             return {
@@ -529,6 +544,7 @@
           });
           return { current: w.current, days: mappedDays, demo: true };
         }
+        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather: getWeatherData returned no days, falling back to hardcoded');
       }
     } catch (_) {}
 
@@ -556,6 +572,7 @@
         start: { condition: spec.condition }
       };
     });
+    console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather: using HARDCODED fallback');
     return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };
   }
 
@@ -714,6 +731,7 @@
     slotEl.innerHTML = POPULATED_TEMPLATE;
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
+    console.warn('[DEMO MODE] ForecastWidget _renderDemo: reason=', reason);
     // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
     // Insights/Score demo pattern; the old fc-meta-demo class was never
     // defined, so the badge fell back to the default cyan accent).
@@ -803,10 +821,13 @@
     var homeLocation = props.homeLocation || getHomeLocation();
     var forceRefresh = !!props.forceRefresh;
 
+    console.warn('[DEMO MODE] ForecastWidget mount: homeLocation=', homeLocation ? (homeLocation.name || homeLocation.lat + ',' + homeLocation.lon) : 'none', 'props.weather=', !!props.weather);
+
     // Missing location is a setup gap, not an empty product state. Show the
     // same useful demo forecast as the missing-key path and explain the next
     // step on tap.
     if (!_hasValidLocation(homeLocation)) {
+      console.warn('[DEMO MODE] ForecastWidget mount: no valid location, rendering demo');
       _renderDemo(slotEl, 'location');
       return;
     }
@@ -819,6 +840,7 @@
     // provider-selected result, so do not replace it by inspecting browser
     // key state. Normal dashboard mounts take the status-gated path below.
     if (props.weather) {
+      console.warn('[DEMO MODE] ForecastWidget mount: using props.weather, demo=', !!props.weather.demo);
       if (props.weather.demo === true) {
         _renderDemo(slotEl, 'unavailable');
       } else {
@@ -830,7 +852,9 @@
     // A configured key is intentionally determined through the centralized
     // status seam. No raw key is read by this widget.
     var demoReason = _getDemoReason();
+    console.warn('[DEMO MODE] ForecastWidget mount: demoReason=', demoReason);
     if (demoReason === 'api-key') {
+      console.warn('[DEMO MODE] ForecastWidget mount: rendering demo because demoReason=api-key');
       _renderDemo(slotEl, demoReason);
       return;
     }
@@ -840,23 +864,28 @@
     // replace the loading shell with the clearly labeled demo state.
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        console.warn('[DEMO MODE] ForecastWidget mount: making RPC call');
         window.cachedRpc('getWeatherForecast',
           { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
           'live', false,
           { forceRefresh: forceRefresh }
         ).then(function (data) {
+          console.warn('[DEMO MODE] ForecastWidget RPC response:', data ? 'has data' : 'null', data && data.days ? data.days.length + ' days' : 'no days');
           if (data && data.days && data.days.length > 0) {
             _renderLive(slotEl, data);
           } else {
             _renderDemo(slotEl, _getDemoReason());
           }
         }).catch(function () {
+          console.warn('[DEMO MODE] ForecastWidget mount: RPC failed, rendering demo');
           _renderDemo(slotEl, _getDemoReason());
         });
       } else {
+        console.warn('[DEMO MODE] ForecastWidget mount: cachedRpc not available, rendering demo');
         _renderDemo(slotEl, 'unavailable');
       }
     } catch (_) {
+      console.warn('[DEMO MODE] ForecastWidget mount: exception, rendering demo');
       _renderDemo(slotEl, _getDemoReason());
     }
   }

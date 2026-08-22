@@ -89,6 +89,34 @@
     });
   }
 
+  function _isDemoMode() {
+    try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+        return window.WeatherDemoState.isWeatherDemo();
+      }
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        return !!(st && (st.available === false || st.demo === true));
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _demoBadgeHtml() {
+    if (!_isDemoMode()) return '';
+    var onClickAttr = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.DemoDataDialog !== 'undefined' && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+      }
+    } catch (_) {}
+    return '<span class="plugin-demo-badge" role="status" tabindex="0" aria-label="Demo data — add API key"' + onClickAttr +
+      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+  }
+
   function _t(key, fallback) {
     try {
       var dict = typeof window !== 'undefined' && window.i18nDict;
@@ -269,7 +297,7 @@
     // designed intensity, live weather temp, profile weight) instead of the
     // interactive sandbox defaults — user request. Outside the trip the
     // draft may already be scenario-shaped, so normalize directly.
-    var scenario = inTrip ? tripDraftScenario(_getDraft(props)) : normalizeScenario(_getDraft(props));
+    var scenario = inTrip ? tripDraftScenario(_getDraft(props), { weatherPrimary: true }) : normalizeScenario(_getDraft(props));
     var members = _readCrewMembers();
     if (!scenario.participants.length) {
       scenario.participants = members.map(function (member) { return Object.assign({}, member, { selected: false }); });
@@ -279,7 +307,7 @@
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
     slotEl.innerHTML = '<style>' + CSS + '</style><div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title">' +
-      '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">Hydration & Nutrition Planner</div><div class="htfp-subtitle">Build a realistic outing plan and see how each choice changes your load.</div></div></div>' +
+      '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">Hydration & Nutrition Planner</div><div class="htfp-subtitle">Build a realistic outing plan and see how each choice changes your load.</div>' + _demoBadgeHtml() + '</div></div>' +
       // Results first (user request): the estimate answers the question
       // before the simulator controls, so the numbers sit above the
       // scenario card instead of buried under it.

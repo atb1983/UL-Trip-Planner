@@ -146,6 +146,34 @@
     return 20;
   }
 
+  function _isDemoMode() {
+    try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+        return window.WeatherDemoState.isWeatherDemo();
+      }
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        return !!(st && (st.available === false || st.demo === true));
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _demoBadgeHtml() {
+    if (!_isDemoMode()) return '';
+    var onClickAttr = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.DemoDataDialog !== 'undefined' && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+      }
+    } catch (_) {}
+    return '<span class="plugin-demo-badge" role="status" tabindex="0" aria-label="Demo data — add API key"' + onClickAttr +
+      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+  }
+
   function _getEnvMultiplier(tempC) {
     if (tempC >= 35) return 1.5;
     if (tempC >= 28) return 1.3;
@@ -258,7 +286,7 @@
       try {
         var hsc = window.HydrationScenarioCalculator;
         if (typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-          scen = hsc.calculate(hsc.tripDraftScenario(draft));
+          scen = hsc.calculate(hsc.tripDraftScenario(draft, { weatherPrimary: true }));
         }
       } catch (_) {}
     }
@@ -329,7 +357,8 @@
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
     + '</div>';
 
-    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
+    var metaHtml = _demoBadgeHtml();
+    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', metaHtml, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
 
     // miniPreview must be a DIRECT child of the .widget wrapper — the
     // registry hides every other direct child in mini mode, so wrapping it

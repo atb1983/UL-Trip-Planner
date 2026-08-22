@@ -1,24 +1,31 @@
 /**
- * PitchFullWidget.mjs — Pitch Guide inspector panel (rebuild v2).
- * =================================================================
+ * PitchFullWidget.mjs — Pitch Guide inspector panel (mockup drawer parity, v2).
+ * ===========================================================================
  *
- * Renders a rich, visual campsite pitch guide with:
- *   - SVG compass rose with wind direction overlay
- *   - Top-down tent view showing optimal orientation
- *   - Wind/rain/temp/moon condition summary
- *   - Pitch quality score gauge
- *   - Practical tent-placement tips
+ * Renders the v2 mockup's right-inspector drawer 1:1:
+ *   - status row (camp location + pitch-score badge)
+ *   - compact D1–D4 day scrubber with per-day scores
+ *   - weather & wind bar with ⚡ Auto-Align
+ *   - compact campsite blueprint canvas (top-down tent that rotates,
+ *     door annotation that tracks the heading, compass with wind arrow)
+ *   - manual heading slider (orientation dial)
+ *   - generic shelter quick-selector (Bivy / Tarp / Normal / Big)
+ *   - tactical advice + staking-kit collapsibles
  *
  * Mount contract:
- *   window.mountPitchFull(slotEl) -> fills slot.innerHTML with PitchFullTemplate + hydrates data
+ *   window.mountPitchFull(slotEl) -> fills slot.innerHTML with the drawer
+ *                                    (template body if present, else slot)
  *   window.unmountPitchFull(slotEl) -> clears slot
+ *   window.mountPitchSubPanel(bodyEl, props) -> fills a subpanel overlay body
  *
  * Reads from:
  *   - window.atReadTripDraft() for trip context (origin, intensity, startDate)
  *   - window.__tdWeatherService for live wind/direction/temp data
  *   - window.atComputeLunarPhase for moon illumination
  *
- * CSS lives in ActiveTripView.html under .at-insp-pitch-* + .pg-* namespaces.
+ * CSS lives in PitchGuidePanel.css (.pg-drawer-* + shared .pg-* primitives),
+ * which is included globally in index-shell.html so the drawer renders on both
+ * the Active Trip screen and the dashboard widget subpanel.
  */
 
   'use strict';
@@ -34,12 +41,75 @@
 
   function _windDirName(deg) {
     if (deg == null) return '—';
-    var index = Math.round(deg / 22.5) % 16;
+    var index = Math.round(((deg % 360) + 360) % 360 / 22.5) % 16;
     return WIND_DIR_NAMES[index];
   }
 
+  // ─── Multiday itinerary (mockup drawer parity: D1–D4 scrubber) ──
+  var _activeFullDay = 0;
+
+  function _fetchItineraryDays() {
+    var draft = null;
+    if (typeof window !== 'undefined' && window.atReadTripDraft) {
+      try { draft = window.atReadTripDraft(); } catch (_) {}
+    }
+    var wx = null;
+    var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
+    if (ws && typeof ws.getWeatherData === 'function') {
+      try { wx = ws.getWeatherData((draft && draft.origin) || 'Mock City', false, 'live'); } catch (_) {}
+    }
+
+    // Day metadata ported from the v2 mockup's TRIP_DATA (high-pass
+    // scenario): camp, exposure, optimal door heading and tactical advice.
+    var days = [
+      { campName: 'Lake Serene Shore', elev: '1,820m', exposure: 'Tree Shelter', windSpeed: 16, windDeg: 225, gust: 24, temp: 7, rain: 20, moonPhase: 'Waxing Crescent', moonIllum: 35, optimalHeading: 45,
+        advice: [
+          { ico: '🌲', type: 'green', title: 'Dense Pine Windbreak', desc: 'Protected by mature spruce stand to the SW. Pitch 8m out from tree drip line.' },
+          { ico: '💧', type: 'blue', title: 'Dew & Moisture Management', desc: 'High lakeside humidity. Keep vestibule flaps tied half-open for airflow.' },
+          { ico: '⛺', type: 'blue', title: 'Standard 120cm Pole Height', desc: 'Calm night forecast. Standard pitch gives ample headspace and ventilation.' }
+        ] },
+      { campName: 'Granite Pass Ridge', elev: '2,420m', exposure: 'High Exposure', windSpeed: 34, windDeg: 340, gust: 48, temp: 2, rain: 10, moonPhase: 'Waxing Gibbous', moonIllum: 72, optimalHeading: 160,
+        advice: [
+          { ico: '🌬️', type: 'rose', title: 'Windward Taper into 34 km/h Gusts', desc: 'Orient the lowest aerodynamic taper into NNW wind. Lock windward vestibule shut.' },
+          { ico: '🏕️', type: 'blue', title: 'Drop Poles 5cm for Storm Pitch', desc: 'Drop pole to 120cm so the fly perimeter sits flush to the granite, eliminating drafts.' },
+          { ico: '🪨', type: 'amber', title: 'Use Natural Granite Lee & Deadman Rocks', desc: 'Pitch 6m southeast of the 2.8m boulder. Weight windward stakes with 10kg+ flat rocks.' },
+          { ico: '🚪', type: 'green', title: 'Leeward Entrance & Apex Ventilation', desc: 'Use only the southeast door for entry. Keep the apex vent cracked for moisture release.' }
+        ] },
+      { campName: 'Pine Valley Basin', elev: '1,380m', exposure: 'Forest Protected', windSpeed: 9, windDeg: 180, gust: 14, temp: 11, rain: 5, moonPhase: 'Full Moon', moonIllum: 98, optimalHeading: 0,
+        advice: [
+          { ico: '✨', type: 'green', title: 'Near-Zero Wind Conditions', desc: 'Completely sheltered forest basin. Orient the shelter for the morning sunrise view.' },
+          { ico: '🌕', type: 'blue', title: 'Bright Full Moon Overnight', desc: 'Pack a sleep eye mask. Easy night navigation without a headlamp.' },
+          { ico: '🌲', type: 'blue', title: 'Easy Staking Ground', desc: 'Soft soil holds stakes easily. Pitch high for maximum interior volume.' }
+        ] },
+      { campName: 'Emerald Tarn Bench', elev: '1,950m', exposure: 'Meadow Slopes', windSpeed: 20, windDeg: 290, gust: 28, temp: 5, rain: 15, moonPhase: 'Waning Gibbous', moonIllum: 88, optimalHeading: 110,
+        advice: [
+          { ico: '🌬️', type: 'amber', title: 'Moderate WNW Breeze', desc: 'Face the opening 110° ESE. Deploy side guylines for stable cross-tension.' },
+          { ico: '💧', type: 'blue', title: 'Avoid Natural Hollows', desc: 'Pitch on a slight crown 15cm higher than the surrounding bench to ensure runoff.' },
+          { ico: '⛺', type: 'green', title: 'Standard 125cm Pole Setup', desc: 'Good balance of stability and condensation ventilation.' }
+        ] }
+    ];
+
+    if (wx && wx.days && wx.days.length) {
+      for (var i = 0; i < Math.min(days.length, wx.days.length); i++) {
+        var wd = wx.days[i];
+        if (wd && wd.current) {
+          if (typeof wd.current.wind === 'number') days[i].windSpeed = Math.round(wd.current.wind);
+          if (typeof wd.current.windDeg === 'number') days[i].windDeg = wd.current.windDeg;
+          if (typeof wd.current.gust === 'number') days[i].gust = Math.round(wd.current.gust);
+          if (typeof wd.current.temp === 'number') days[i].temp = Math.round(wd.current.temp);
+          if (typeof wd.current.rain === 'number') days[i].rain = Math.round(wd.current.rain);
+        }
+      }
+    }
+
+    for (var di = 0; di < days.length; di++) {
+      days[di].score = _computePitchScore(days[di]);
+    }
+    return days;
+  }
+
   // ─── Fetch data ─────────────────────────────────────────────────
-  function _fetchPitchData() {
+  function _fetchPitchData(dayIndex) {
     var draft = null;
     if (typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
@@ -72,6 +142,9 @@
     if (windDeg == null) windDeg = 225; // SW default
     if (windSpeed == null) windSpeed = 18;
 
+    // Gust (drawer parity — the wind bar shows gusts alongside speed)
+    var gust = (wx && typeof wx.current.gust === 'number') ? Math.round(wx.current.gust) : Math.round(windSpeed * 1.4);
+
     // Temp
     var temp = (wx && typeof wx.current.temp === 'number') ? Math.round(wx.current.temp) : 15;
 
@@ -99,23 +172,51 @@
 
     var intensity = (draft && draft.intensity) || 'mod';
 
-    return {
+    var result = {
       draft: draft,
       windDeg: windDeg,
       windSpeed: windSpeed,
       windDirName: _windDirName(windDeg),
+      gust: gust,
       temp: temp,
       rain: rain,
       moonPhase: moonPhase,
       moonIllum: moonIllum,
       locName: locName,
       intensity: intensity,
+      // Drawer itinerary fields (overlaid below when a day is selected)
+      elev: null,
+      exposure: null,
+      optimalHeading: null,
+      advice: null,
       // Demo/API-key strategy: expose whether live weather actually backed
       // this data so mount can label the panel honestly (mirrors Insights /
       // Score widgets). Pitch shares Weather's OpenWeather key.
       hasWeather: !!(wx && wx.current),
       weather: wx
     };
+
+    // Drawer day-scrubber parity: when a day index is given, overlay that
+    // itinerary day's conditions so D1–D4 tabs show coherent per-day data.
+    if (dayIndex != null) {
+      var itDays = _fetchItineraryDays();
+      var day = itDays[dayIndex] || itDays[0];
+      result.windSpeed = day.windSpeed;
+      result.windDeg = day.windDeg;
+      result.windDirName = _windDirName(day.windDeg);
+      result.gust = day.gust;
+      result.temp = day.temp;
+      result.rain = day.rain;
+      result.moonPhase = day.moonPhase;
+      result.moonIllum = day.moonIllum;
+      result.locName = day.campName;
+      result.elev = day.elev;
+      result.exposure = day.exposure;
+      result.optimalHeading = day.optimalHeading;
+      result.advice = day.advice;
+    }
+
+    return result;
   }
 
   // ─── Compute pitch quality score (0-100) ────────────────────────
@@ -216,502 +317,347 @@
     var action = reason === 'api-key'
       ? _t('widget.pitch.demo.action.apiKey', 'Add API key')
       : '';
-    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
+    // Shared .pg-demo-banner / .pg-demo-action classes (ActiveTripView.html
+    // drawer CSS + the full panel's CSS both define the same amber
+    // treatment, so the drawer, subpanel and full simulator read
+    // identically). .pg-demo-action carries margin:0 to neutralize the
+    // legacy _forms.css `button { margin-top: 25px }` leak (AGENTS.md §5.2).
+    return '<div class="pg-demo-banner">' +
       '<span>🎭 ' + msg + '</span>' +
-      // margin:0 neutralizes the legacy _forms.css `button { margin-top: 25px }`
-      // leak (AGENTS.md §5.2) so the Add API key CTA stays centered in the
-      // demo banner row — mirrors the shared .panel-view-chip fix.
-      (action ? '<button type="button" data-wf-demo-action="apikeys" style="margin:0;padding:2px 8px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+      (action ? '<button type="button" class="pg-demo-action" data-wf-demo-action="apikeys">' + action + '</button>' : '') +
     '</div>';
   }
 
-  // ─── SVG Compass Rose ───────────────────────────────────────────
-  function _renderCompassRose(windDeg, windSpeed) {
-    var cx = 120, cy = 120, r = 90, innerR = 38;
+  // ════════════════════════════════════════════════════════════════
+  // Drawer render — 1:1 port of the mockup's right-inspector drawer.
+  // ════════════════════════════════════════════════════════════════
 
-    // Determine wind intensity for coloring
-    var windColor = windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981';
-    var windIntensity = windSpeed > 25 ? 'High' : windSpeed > 15 ? 'Moderate' : 'Light';
+  // Mockup score badge: >=80 excellent (green), >=60 caution (amber), else warning (red).
+  function _drawerBadgeClass(score) {
+    return score >= 80 ? 'pg-drawer-badge--good' : score >= 60 ? 'pg-drawer-badge--warn' : 'pg-drawer-badge--bad';
+  }
 
-    // Wind arrow rotation — arrow originates at the wind direction (outer edge)
-    // and points TOWARD center, showing "wind is coming FROM this direction".
-    var arrowAngle = windDeg;
+  // ─── Status row: location + score badge ─────────────────────────
+  function _renderDrawerStatus(d, score) {
+    var badgeIcon = score >= 80 ? '✨' : '⚠️';
+    return '' +
+      '<div class="pg-drawer-status">' +
+        '<div class="pg-drawer-status-txt">' +
+          '<div class="pg-drawer-status-title">🏕️ Pitch Guide Inspector</div>' +
+          '<div class="pg-drawer-status-sub">' + _esc(d.locName) +
+            (d.elev ? ' · Elev ' + _esc(d.elev) : '') +
+            (d.exposure ? ' · ' + _esc(d.exposure) : '') +
+          '</div>' +
+        '</div>' +
+        '<span class="pg-drawer-badge ' + _drawerBadgeClass(score) + '">' + badgeIcon + ' ' + score + '/100</span>' +
+      '</div>';
+  }
 
-    // Build cardinal point labels
-    var cardinals = [
-      { label: 'N', angle: 0 }, { label: 'NE', angle: 45 },
-      { label: 'E', angle: 90 }, { label: 'SE', angle: 135 },
-      { label: 'S', angle: 180 }, { label: 'SW', angle: 225 },
-      { label: 'W', angle: 270 }, { label: 'NW', angle: 315 }
-    ];
+  // ─── Day scrubber (mockup widget-day-scrubber) ──────────────────
+  // Native buttons with aria-pressed (AGENTS.md §5.2): a single-select day
+  // switcher, not a tabpanel, so aria-pressed is the honest semantic.
+  function _renderDayScrubber(days, activeIdx) {
+    var html = '<div class="pg-drawer-days" role="group" aria-label="Trip days">';
+    for (var i = 0; i < days.length; i++) {
+      var dd = days[i];
+      html += '<button type="button" class="pg-drawer-day' + (i === activeIdx ? ' active' : '') + '" data-pg-full-day="' + i + '" aria-pressed="' + (i === activeIdx ? 'true' : 'false') + '">' +
+        '<span class="pg-drawer-day-name">D' + (i + 1) + '</span>' +
+        '<span class="pg-drawer-day-score" style="color:' + _scoreColor(dd.score) + ';">' + dd.score + '</span>' +
+      '</button>';
+    }
+    return html + '</div>';
+  }
 
-    function _rad(deg) { return deg * Math.PI / 180; }
+  // ─── Weather & wind bar with Auto-Align ─────────────────────────
+  function _renderWindBar(d) {
+    var speedColor = d.windSpeed > 25 ? 'var(--critical, #ef4444)' : d.windSpeed > 15 ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)';
+    return '' +
+      '<div class="pg-drawer-windbar">' +
+        '<div class="pg-drawer-windbar-left">' +
+          '<span class="pg-drawer-windbar-ico">💨</span>' +
+          '<div>' +
+            '<div class="pg-drawer-windbar-main"><span style="color:' + speedColor + ';">' + d.windSpeed + '</span> km/h <span class="pg-drawer-windbar-dir">' + _esc(d.windDirName) + ' · ' + Math.round(d.windDeg) + '°</span></div>' +
+            '<div class="pg-drawer-windbar-sub">Gusts ' + d.gust + ' km/h · 🌡️ ' + d.temp + '°C</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-align>⚡ Auto-Align</button>' +
+      '</div>';
+  }
 
-    var cardinalMarkers = '';
-    cardinals.forEach(function (c) {
-      var a = _rad(c.angle);
-      var isMain = c.label.length === 1;
-      var outerX = cx + r * Math.sin(a);
-      var outerY = cy - r * Math.cos(a);
-      var innerX = cx + (r - (isMain ? 18 : 12)) * Math.sin(a);
-      var innerY = cy - (r - (isMain ? 18 : 12)) * Math.cos(a);
-      var labelR = r + (isMain ? 14 : 18);
-      var labelX = cx + labelR * Math.sin(a);
-      var labelY = cy - labelR * Math.cos(a);
-      cardinalMarkers += '<line x1="' + outerX.toFixed(1) + '" y1="' + outerY.toFixed(1) +
-        '" x2="' + innerX.toFixed(1) + '" y2="' + innerY.toFixed(1) +
-        '" stroke="' + (isMain ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.3)') +
-        '" stroke-width="' + (isMain ? '2.5' : '1.5') + '" stroke-linecap="round" />';
-      cardinalMarkers += '<text x="' + labelX.toFixed(1) + '" y="' + (labelY + (isMain ? 4 : 3)).toFixed(1) +
-        '" text-anchor="middle" fill="' + (isMain ? '#f8fafc' : 'rgba(148,163,184,0.6)') +
-        '" font-family="Sora,sans-serif" font-weight="' + (isMain ? '800' : '600') +
-        '" font-size="' + (isMain ? '13' : '9') + '">' + c.label + '</text>';
-    });
+  // ─── Compact campsite blueprint canvas ──────────────────────────
+  // Ported from the mockup's drawerCampsiteSvg (viewBox 0 0 400 260).
+  // The tent unit rotates with the heading; the door annotation tracks it;
+  // the compass wind arrow points at the live wind direction.
+  var _pgdSvgSeq = 0;
 
-    // Wind direction arrow — originates at wind direction (outer edge)
-    // and points toward the center (tent position).
-    var arrowTailR = r - 8;   // tail near outer edge
-    var arrowHeadR = innerR + 8; // head near center
-    var arrowTailX = cx + arrowTailR * Math.sin(_rad(arrowAngle));
-    var arrowTailY = cy - arrowTailR * Math.cos(_rad(arrowAngle));
-    var arrowX = cx + arrowHeadR * Math.sin(_rad(arrowAngle + 180));
-    var arrowY = cy - arrowHeadR * Math.cos(_rad(arrowAngle + 180));
-
-    // Arrowhead points — tip at arrowX (center side), barbs opening toward wind
-    var headLen = 10;
-    var headSpread = 7;
-    var headBaseX = arrowX + headLen * Math.sin(_rad(arrowAngle));
-    var headBaseY = arrowY - headLen * Math.cos(_rad(arrowAngle));
-    var headLeftX = headBaseX + headSpread * Math.sin(_rad(arrowAngle + 90));
-    var headLeftY = headBaseY - headSpread * Math.cos(_rad(arrowAngle + 90));
-    var headRightX = headBaseX + headSpread * Math.sin(_rad(arrowAngle - 90));
-    var headRightY = headBaseY - headSpread * Math.cos(_rad(arrowAngle - 90));
-
-    // Wind exposure zones (concentric arcs colored by wind speed)
-    var zoneColor = windSpeed > 25 ? 'rgba(239,68,68,0.12)' :
-      windSpeed > 15 ? 'rgba(245,158,11,0.10)' :
-      'rgba(16,185,129,0.08)';
+  function _renderDrawerCanvas(d) {
+    var seq = ++_pgdSvgSeq;
+    var windMark = 'pgd-m-wind-' + seq;
+    var doorMark = 'pgd-m-door-' + seq;
+    var rot = ((Math.round(d.optimalHeading || 0) % 360) + 360) % 360;
+    var radDoor = (rot - 90) * Math.PI / 180;
+    var doorX = 200 + Math.cos(radDoor) * 55;
+    var doorY = 155 + Math.sin(radDoor) * 55;
 
     return '' +
-      '<div class="pg-compass-wrap">' +
-        '<svg viewBox="0 0 240 240" class="pg-compass-svg" role="img" aria-label="Wind compass rose">' +
-          // Background circle
-          '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="rgba(0,0,0,0.25)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />' +
-          // Wind exposure zone
-          '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r - 4) + '" fill="' + zoneColor + '" />' +
+      '<div class="pg-canvas-wrap pg-drawer-canvas">' +
+        '<svg class="pg-canvas-svg pg-drawer-svg" viewBox="0 0 400 260" role="img" aria-label="Campsite blueprint — tent orientation simulator">' +
+          '<defs>' +
+            '<marker id="' + windMark + '" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">' +
+              '<path d="M0,1 L5,3 L0,5" fill="#f87171"/>' +
+            '</marker>' +
+            '<marker id="' + doorMark + '" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">' +
+              '<path d="M0,1 L4,2.5 L0,4" fill="#22d3ee"/>' +
+            '</marker>' +
+          '</defs>' +
 
-          // Concentric rings
-          '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.7) + '" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="0.5" stroke-dasharray="3 3" />' +
-          '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.45) + '" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="0.5" stroke-dasharray="2 2" />' +
+          // Terrain bands
+          '<rect width="100%" height="100%" fill="#14223d"/>' +
+          '<path d="M 0 0 L 400 0 L 400 70 Q 200 50 0 60 Z" fill="#1b3252"/>' +
+          '<path d="M 0 60 Q 200 50 400 70 L 400 160 Q 220 140 0 150 Z" fill="#182e4c"/>' +
 
-          // Wind direction arrow (shaft) — tail at outer edge (wind source), head near center
-          '<line x1="' + arrowX.toFixed(1) + '" y1="' + arrowY.toFixed(1) +
-            '" x2="' + arrowTailX.toFixed(1) + '" y2="' + arrowTailY.toFixed(1) +
-            '" stroke="' + windColor + '" stroke-width="3" stroke-linecap="round" ' +
-            'style="filter:drop-shadow(0 0 6px ' + windColor + '80);" />' +
-          // Arrow head (pointing inward from wind direction)
-          '<polygon points="' + arrowX.toFixed(1) + ',' + arrowY.toFixed(1) + ' ' +
-            headLeftX.toFixed(1) + ',' + headLeftY.toFixed(1) + ' ' +
-            headRightX.toFixed(1) + ',' + headRightY.toFixed(1) +
-            '" fill="' + windColor + '" style="filter:drop-shadow(0 0 8px ' + windColor + ');" />' +
+          // Natural windbreak (granite shield)
+          '<g transform="translate(180, 65)">' +
+            '<ellipse cx="10" cy="20" rx="35" ry="14" fill="rgba(0,0,0,0.5)"/>' +
+            '<path d="M -15 5 Q 15 25 50 12 Q 65 -5 45 -22 Q 10 -25 -15 -8 Z" fill="#475569" stroke="#94a3b8" stroke-width="1.5"/>' +
+            '<text x="18" y="-3" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">🪨 GRANITE SHIELD</text>' +
+          '</g>' +
 
-          // Cardinal markers
-          cardinalMarkers +
+          // Tree cluster
+          '<g transform="translate(70, 80)">' +
+            '<circle cx="0" cy="0" r="16" fill="rgba(6, 78, 59, 0.85)" stroke="#10b981" stroke-width="1.5"/>' +
+            '<circle cx="16" cy="12" r="12" fill="rgba(6, 78, 59, 0.85)" stroke="#10b981" stroke-width="1.5"/>' +
+            '<text x="8" y="2" fill="#a7f3d0" font-size="10" text-anchor="middle">🌲</text>' +
+          '</g>' +
 
-          // Inner tent icon (top-down view of tent)
-          // Tent body — a stylized triangle/rectangle from above
-          '<g transform="translate(' + cx + ',' + cy + ')">' +
-            // Tent base (rectangle)
-            '<rect x="-16" y="-10" width="32" height="20" rx="4" fill="rgba(6,182,212,0.35)" stroke="#06b6d4" stroke-width="1.5" />' +
-            // Tent opening indicator (triangle pointing to optimal wind-sheltered direction)
-            // Opening should face AWAY from wind direction
-            '<polygon points="' +
-              (0) + ',' + (-14) + ' ' +
-              (-5) + ',' + (-10) + ' ' +
-              (5) + ',' + (-10) +
-              '" fill="#06b6d4" />' +
-            // Center dot
-            '<circle cx="0" cy="0" r="2" fill="rgba(6,182,212,0.6)" />' +
+          // Creek + LNT buffer line
+          '<path d="M 0 200 Q 60 190 100 260" fill="none" stroke="rgba(245, 158, 11, 0.4)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+          '<text x="10" y="245" fill="#38bdf8" font-size="9" font-weight="800">💧 Creek (Safe 85m)</text>' +
+
+          // Dynamic shelter unit (rotates with the heading)
+          '<g class="pg-drawer-tent" data-pg-tent transform="translate(200, 155) rotate(' + rot + ')">' +
+            '<polygon points="-20,-28 8,-28 12,28 -20,28" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>' +
+            '<rect x="-16" y="-24" width="16" height="48" rx="2" fill="rgba(6, 182, 212, 0.3)"/>' +
+            '<polygon points="-26,-34 0,-46 26,-34 32,0 26,34 -26,34 -32,0" fill="rgba(6, 182, 212, 0.3)" stroke="#06b6d4" stroke-width="1.5"/>' +
+            '<line x1="0" y1="-4" x2="-26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
+            '<line x1="0" y1="-4" x2="0" y2="-46" stroke="#22d3ee" stroke-width="1.5"/>' +
+            '<line x1="0" y1="-4" x2="26" y2="-34" stroke="#22d3ee" stroke-width="1"/>' +
+            '<line x1="0" y1="-4" x2="26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
+            '<line x1="0" y1="-4" x2="-26" y2="34" stroke="#22d3ee" stroke-width="1.5"/>' +
+            '<circle cx="0" cy="-4" r="3.5" fill="#0891b2" stroke="#ffffff" stroke-width="1"/>' +
+            '<line x1="0" y1="-46" x2="0" y2="-60" stroke="#22d3ee" stroke-width="2" marker-end="url(#' + doorMark + ')"/>' +
+          '</g>' +
+
+          // Upright door annotation (tracks the rotated door)
+          '<g class="pg-drawer-door" data-pg-door transform="translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')">' +
+            '<rect x="-35" y="-9" width="70" height="18" rx="3" fill="rgba(14, 116, 144, 0.95)" stroke="#22d3ee" stroke-width="1"/>' +
+            '<text x="0" y="3" fill="#ffffff" font-size="8" font-weight="800" text-anchor="middle">🚪 DOOR (LEE)</text>' +
+          '</g>' +
+
+          // Compass + live wind arrow
+          '<g transform="translate(360, 45)">' +
+            '<circle cx="0" cy="0" r="20" fill="rgba(11, 18, 33, 0.9)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>' +
+            '<text x="0" y="-10" fill="#f87171" font-size="8" font-weight="900" text-anchor="middle">N</text>' +
+            '<text x="0" y="14" fill="rgba(255,255,255,0.5)" font-size="7" font-weight="700" text-anchor="middle">S</text>' +
+            '<g transform="rotate(' + d.windDeg + ')">' +
+              '<line x1="0" y1="16" x2="0" y2="-14" stroke="#f87171" stroke-width="2" marker-end="url(#' + windMark + ')"/>' +
+            '</g>' +
           '</g>' +
         '</svg>' +
-
-        // Wind info overlay
-        '<div class="pg-compass-info">' +
-          '<div class="pg-wind-label">' +
-            '<span class="pg-wind-badge" style="background:' + windColor + '20;border-color:' + windColor + '40;color:' + windColor + ';">' +
-              _esc(windIntensity) +
-            '</span>' +
-          '</div>' +
-          '<div class="pg-wind-speed">' +
-            '<span class="pg-wind-val">' + (windSpeed != null ? Math.round(windSpeed) : '--') + '</span>' +
-            '<span class="pg-wind-unit">km/h</span>' +
-          '</div>' +
-          '<div class="pg-wind-dir"><span class="pg-dir-name">' + _esc(_windDirName(windDeg)) + '</span> · ' + Math.round(windDeg) + '°</div>' +
-        '</div>' +
       '</div>';
   }
 
-  // ─── Tent Orientation Guide ─────────────────────────────────────
-  function _renderOrientationGuide(windDeg, windSpeed) {
-    // Determine best opening direction (face away from wind)
-    var bestOpening = (windDeg + 180) % 360;
-    var bestDirName = _windDirName(bestOpening);
+  // ─── Shelter quick-selector ─────────────────────────────────────
+  var _SHELTERS = [
+    { key: 'bivy', label: '🛏️ Bivy' },
+    { key: 'tarp', label: '📐 Tarp' },
+    { key: 'normal', label: '⛺ Normal (Lanshan)' },
+    { key: 'big', label: '🏕️ Big Dome' }
+  ];
 
-    // Wings/blocking direction
-    var blockDirName = _windDirName(windDeg);
+  function _shelterSummary(key) {
+    return key === 'bivy' ? '• 4× Corner Stakes · 1× Hooped Arch Wire · No trekking poles needed.'
+      : key === 'tarp' ? '• 6× Guyline Stakes · 2× Trekking Poles (125cm front / 85cm rear).'
+      : key === 'big' ? '• 10-12× Heavy-Duty Stakes · 3-4 Crossing Geodesic DAC Aluminum Poles.'
+      : '• 6× Total Stakes: 4 Corners + 1 Windward Apex + 1 Vestibule Peak.';
+  }
 
-    var caution = windSpeed > 25 ? 'High wind — seek natural shelter!' :
-      windSpeed > 15 ? 'Moderate wind — orient opening away.' :
-      'Light breeze — good conditions for any orientation.';
+  function _renderShelterPicker() {
+    var html = '<div class="pg-drawer-shelter">' +
+      '<div class="pg-drawer-shelter-label">⛺ Active Shelter Model</div>' +
+      '<div class="pg-drawer-shelter-grid" role="group" aria-label="Shelter model">';
+    for (var i = 0; i < _SHELTERS.length; i++) {
+      var s = _SHELTERS[i];
+      var on = s.key === 'normal';
+      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + s.label + '</button>';
+    }
+    return html + '</div></div>';
+  }
 
-    return '' +
-      '<div class="pg-orient-wrap">' +
-        '<div class="pg-orient-head">⛺ Tent Orientation</div>' +
-        '<div class="pg-orient-vis">' +
-          '<svg viewBox="0 0 200 80" class="pg-orient-svg" role="img" aria-label="Tent orientation diagram">' +
-            // Ground line
-            '<line x1="10" y1="65" x2="190" y2="65" stroke="rgba(255,255,255,0.1)" stroke-width="1" stroke-dasharray="4 3" />' +
-            // Wind arrow (coming from wind direction — shown as swoosh lines)
-            '<defs>' +
-              '<marker id="wind-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">' +
-                '<path d="M0,0 L8,3 L0,6" fill="' + (windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981') + '" />' +
-              '</marker>' +
-            '</defs>' +
-            // Wind swoosh lines
-            '<path d="M20,35 Q35,28 50,35 Q65,42 80,35" fill="none" stroke="' + (windSpeed > 25 ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.2)') + '" stroke-width="2" />' +
-            '<path d="M30,45 Q45,38 60,45 Q75,52 90,45" fill="none" stroke="' + (windSpeed > 25 ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.15)') + '" stroke-width="1.5" />' +
-            // Wind direction label
-            '<text x="55" y="24" text-anchor="middle" fill="' + (windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981') + '" font-size="9" font-weight="700" font-family="Sora,sans-serif">Wind: ' + _esc(blockDirName) + '</text>' +
-            // Tent (center) — top down view
-            // Tent body
-            '<rect x="82" y="30" width="36" height="28" rx="3" fill="rgba(6,182,212,0.2)" stroke="#06b6d4" stroke-width="1.5" />' +
-            // Tent opening (facing away from wind)
-            '<polygon points="' +
-              (118) + ',' + (44) + ' ' +
-              (130) + ',' + (38) + ' ' +
-              (130) + ',' + (50) +
-              '" fill="#06b6d4" />' +
-            // Opening label
-            '<text x="140" y="47" fill="rgba(255,255,255,0.6)" font-size="8" font-family="Inter,sans-serif">Opening</text>' +
-          '</svg>' +
-        '</div>' +
-        '<div class="pg-orient-tips">' +
-          '<div class="pg-orient-tip">' +
-            '<span class="pg-tip-ico">🌬️</span>' +
-            '<span class="pg-tip-txt">Face opening <strong>' + _esc(bestDirName) + '</strong> (away from wind)</span>' +
-          '</div>' +
-          '<div class="pg-orient-tip">' +
-            '<span class="pg-tip-ico">🪨</span>' +
-            '<span class="pg-tip-txt">Position wind-block on <strong>' + _esc(blockDirName) + '</strong> side</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="pg-caution" style="border-color:' + (windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981') + '40;background:' + (windSpeed > 25 ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.04)') + ';">' +
-          '<span>' + caution + '</span>' +
+  // ─── Tactical advice (mockup drawer shows up to 2 items) ────────
+  function _renderDrawerAdvice(d) {
+    var list = (d.advice || []).slice(0, 2);
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      html += '<div class="pg-advice-item">' +
+        '<div class="pg-advice-ico pg-adv-' + _esc(a.type || 'blue') + '">' + a.ico + '</div>' +
+        '<div class="pg-advice-body">' +
+          '<div class="pg-advice-title">' + _esc(a.title) + '</div>' +
+          '<div class="pg-advice-desc">' + _esc(a.desc) + '</div>' +
         '</div>' +
       '</div>';
-  }
-
-  // ─── Conditions Grid ────────────────────────────────────────────
-  function _renderConditions(d) {
-    return '' +
-      '<div class="pg-conditions-grid">' +
-        '<div class="pg-cond-cell">' +
-          '<div class="pg-cond-ico">🌡️</div>' +
-          '<div class="pg-cond-val">' + d.temp + '°C</div>' +
-          '<div class="pg-cond-label">Temperature</div>' +
-        '</div>' +
-        '<div class="pg-cond-cell">' +
-          '<div class="pg-cond-ico">💧</div>' +
-          '<div class="pg-cond-val">' + d.rain + '%</div>' +
-          '<div class="pg-cond-label">Rain</div>' +
-        '</div>' +
-        '<div class="pg-cond-cell">' +
-          '<div class="pg-cond-ico">🌙</div>' +
-          '<div class="pg-cond-val">' + d.moonIllum + '%</div>' +
-          '<div class="pg-cond-label">' + _esc(d.moonPhase) + '</div>' +
-        '</div>' +
-      '</div>';
-  }
-
-  // ─── Score Ring ─────────────────────────────────────────────────
-  function _renderScore(score, demoReason) {
-    var color = _scoreColor(score);
-    // In demo/Limited-data modes the synthetic grade would contradict the
-    // honest banner — label the ring "Preview" instead (mirrors the Score
-    // widget's advice override).
-    var label = demoReason ? 'Preview' : _scoreLabel(score);
-    // SVG score ring — conic gradient via stroke-dasharray
-    var circumference = 2 * Math.PI * 36;
-    var offset = circumference * (1 - score / 100);
-
-    return '' +
-      '<div class="pg-score-wrap">' +
-        '<svg viewBox="0 0 100 100" class="pg-score-svg" role="img" aria-label="Pitch quality score ' + score + ' out of 100">' +
-          '<circle cx="50" cy="50" r="36" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="6" />' +
-          '<circle cx="50" cy="50" r="36" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" ' +
-            'stroke-dasharray="' + circumference + '" stroke-dashoffset="' + offset + '" ' +
-            'transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 8px ' + color + '80);transition:stroke-dashoffset 0.6s ease;" />' +
-        '</svg>' +
-        '<div class="pg-score-center">' +
-          '<div class="pg-score-num" style="color:' + color + ';">' + score + '</div>' +
-          '<div class="pg-score-label">' + label + '</div>' +
-        '</div>' +
-      '</div>';
-  }
-
-  // ─── Enhanced Campsite Conditions ──────────────────────────────
-  // Infers terrain type, ground condition, bug risk, shade cover, and
-  // water proximity from weather data + trip context + season.
-  function _assessTerrainType(d) {
-    // Use temperature + wind + rain as heuristic for terrain type
-    if (d.temp < 5) return { type: 'alpine', icon: '🏔️', ground: 'Rocky / compacted gravel', stakeEase: 'Hard — use strong stakes' };
-    if (d.rain > 40) return { type: 'forest', icon: '🌲', ground: 'Soft / loamy soil', stakeEase: 'Easy — stakes go in well' };
-    if (d.windSpeed > 25) return { type: 'exposed_ridge', icon: '⛰️', ground: 'Hard-packed / thin soil', stakeEase: 'Hard — use rock stakes if needed' };
-    if (d.temp > 25) return { type: 'desert', icon: '🏜️', ground: 'Sandy / loose soil', stakeEase: 'Medium — sand stakes or deadman anchors' };
-    if (d.rain > 15) return { type: 'meadow', icon: '🌿', ground: 'Grassy / firm soil', stakeEase: 'Easy — good stake hold' };
-    return { type: 'mixed_terrain', icon: '⛰️', ground: 'Varied terrain', stakeEase: 'Varies — test before full setup' };
-  }
-
-  function _assessBugRisk(d) {
-    var risk = 'low';
-    var detail = '';
-    // Mosquitoes: active 15-30°C with moisture
-    if (d.temp >= 15 && d.temp <= 30 && d.rain > 25) {
-      risk = 'high';
-      detail = 'High mosquito activity — pack repellent, keep mesh zipped';
-    } else if (d.temp >= 12 && d.temp <= 32 && d.rain > 15) {
-      risk = 'moderate';
-      detail = 'Some bugs expected — bring repellent for dusk';
-    } else if (d.temp >= 10 && d.temp <= 35 && d.rain > 5) {
-      risk = 'low';
-      detail = 'Low bug activity — no special precautions';
-    } else {
-      detail = 'Minimal bug activity — ideal conditions';
     }
-    // Ticks: active 7-25°C, damp vegetation
-    if (d.temp >= 7 && d.temp <= 25 && d.rain > 10) {
-      detail += '. Tick caution: check socks and legs after hiking';
-    }
-    return { risk: risk, detail: detail };
+    return html;
   }
 
-  function _assessShade(d) {
-    // Infer shade from temp (hot = likely exposed, cool = likely shaded/forest)
-    if (d.temp > 28) return { cover: 'minimal', icon: '☀️', desc: 'Limited natural shade — bring sun shelter' };
-    if (d.temp > 22) return { cover: 'partial', icon: '⛅', desc: 'Some shade available — check site midday' };
-    if (d.rain > 30) return { cover: 'forest', icon: '🌲', desc: 'Likely forested — good natural canopy' };
-    if (d.temp < 8) return { cover: 'open', icon: '🏔️', desc: 'Open exposure — plan for wind & sun' };
-    return { cover: 'mixed', icon: '🌳', desc: 'Mixed cover — scout the specific spot' };
-  }
-
-  function _assessWaterProximity(d) {
-    if (d.rain > 40) return { proximity: 'nearby', icon: '💧', desc: 'Likely water sources nearby (streams filled)' };
-    if (d.rain > 20) return { proximity: 'moderate', icon: '💧', desc: 'Moderate water availability — check map for springs' };
-    if (d.temp > 30) return { proximity: 'scarce', icon: '🏜️', desc: 'Water may be scarce — carry extra or plan resupply' };
-    return { proximity: 'uncertain', icon: '💧', desc: 'Check map for water sources before pitching' };
-  }
-
-  function _assessFireRisk(d) {
-    if (d.temp > 28 && d.rain < 10) return { risk: 'high', icon: '🔥', desc: 'High fire danger — camp stoves only, no open flames' };
-    if (d.temp > 22 && d.rain < 15) return { risk: 'moderate', icon: '🔥', desc: 'Moderate fire risk — check local restrictions' };
-    if (d.rain > 30) return { risk: 'low', icon: '🔥', desc: 'Low fire risk — campfires may be permitted (check local rules)' };
-    return { risk: 'uncertain', icon: '🔥', desc: 'Check local fire regulations before lighting any fire' };
-  }
-
-  function _renderCampsiteConditions(d) {
-    var terrain = _assessTerrainType(d);
-    var bugs = _assessBugRisk(d);
-    var shade = _assessShade(d);
-    var water = _assessWaterProximity(d);
-    var fire = _assessFireRisk(d);
-
-    var bugColor = bugs.risk === 'high' ? '#ef4444' : bugs.risk === 'moderate' ? '#f59e0b' : '#10b981';
-    var fireColor = fire.risk === 'high' ? '#ef4444' : fire.risk === 'moderate' ? '#f59e0b' : '#10b981';
-
-    return '' +
-      '<div class="pg-campsite-section">' +
-        '<div class="pg-campsite-head">🏕️ Campsite Conditions</div>' +
-        '<div class="pg-campsite-grid">' +
-          // Terrain type
-          '<div class="pg-campsite-cell">' +
-            '<div class="pg-cs-icon">' + terrain.icon + '</div>' +
-            '<div class="pg-cs-info">' +
-              '<div class="pg-cs-label">Terrain</div>' +
-              '<div class="pg-cs-value">' + terrain.ground + '</div>' +
-              '<div class="pg-cs-note">' + terrain.stakeEase + '</div>' +
-            '</div>' +
-          '</div>' +
-          // Bug risk
-          '<div class="pg-campsite-cell">' +
-            '<div class="pg-cs-icon">🦟</div>' +
-            '<div class="pg-cs-info">' +
-              '<div class="pg-cs-label">Bugs</div>' +
-              '<div class="pg-cs-value">' +
-                '<span class="pg-cs-badge" style="background:' + bugColor + '20;color:' + bugColor + ';border:1px solid ' + bugColor + '30;">' +
-                  _esc(bugs.risk.toUpperCase()) +
-                '</span>' +
-              '</div>' +
-              '<div class="pg-cs-note">' + _esc(bugs.detail) + '</div>' +
-            '</div>' +
-          '</div>' +
-          // Shade cover
-          '<div class="pg-campsite-cell">' +
-            '<div class="pg-cs-icon">' + shade.icon + '</div>' +
-            '<div class="pg-cs-info">' +
-              '<div class="pg-cs-label">Shade</div>' +
-              '<div class="pg-cs-value">' + _esc(shade.cover.charAt(0).toUpperCase() + shade.cover.slice(1)) + '</div>' +
-              '<div class="pg-cs-note">' + _esc(shade.desc) + '</div>' +
-            '</div>' +
-          '</div>' +
-          // Water access
-          '<div class="pg-campsite-cell">' +
-            '<div class="pg-cs-icon">' + water.icon + '</div>' +
-            '<div class="pg-cs-info">' +
-              '<div class="pg-cs-label">Water</div>' +
-              '<div class="pg-cs-value">' + _esc(water.proximity.charAt(0).toUpperCase() + water.proximity.slice(1)) + '</div>' +
-              '<div class="pg-cs-note">' + _esc(water.desc) + '</div>' +
-            '</div>' +
-          '</div>' +
-          // Fire risk
-          '<div class="pg-campsite-cell">' +
-            '<div class="pg-cs-icon">' + fire.icon + '</div>' +
-            '<div class="pg-cs-info">' +
-              '<div class="pg-cs-label">Fire Risk</div>' +
-              '<div class="pg-cs-value">' +
-                '<span class="pg-cs-badge" style="background:' + fireColor + '20;color:' + fireColor + ';border:1px solid ' + fireColor + '30;">' +
-                  _esc(fire.risk.toUpperCase()) +
-                '</span>' +
-              '</div>' +
-              '<div class="pg-cs-note">' + _esc(fire.desc) + '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="pg-cs-footer">Conditions estimated from weather &amp; seasonal data · Always verify on-site</div>' +
-      '</div>';
-  }
-
-  // ─── Tips Section ───────────────────────────────────────────────
-  function _renderTips(d) {
-    var tips = [];
-
-    // Wind-based tips
-    if (d.windSpeed > 25) {
-      tips.push({ icon: '🌬️', title: 'Seek wind shelter', desc: 'Look for natural windbreaks — boulders, treelines, or terrain folds. Stake guylines at 45°.' });
-      tips.push({ icon: '⛺', title: 'Low profile pitch', desc: 'Pitch tent as low as possible. Use all guylines and stake loops for maximum stability.' });
-    } else if (d.windSpeed > 15) {
-      tips.push({ icon: '🌬️', title: 'Moderate wind', desc: 'Orient tent opening away from wind. Secure loose straps and close mesh panels.' });
-    } else {
-      tips.push({ icon: '🎯', title: 'Calm conditions', desc: 'No wind concerns. You can orient the tent for the best view or stargazing.' });
-    }
-
-    // Rain-based tips
-    if (d.rain > 40) {
-      tips.push({ icon: '💧', title: 'Rain protection', desc: 'Avoid depressions and dry creek beds. Dig a small drainage trench around the tent perimeter.' });
-    } else if (d.rain > 20) {
-      tips.push({ icon: '💧', title: 'Showers expected', desc: 'Keep rainfly deployed and seam-sealed. Store wet gear in the vestibule.' });
-    }
-
-    // Moon-based tips
-    if (d.moonIllum > 80) {
-      tips.push({ icon: '🌕', title: 'Bright moon', desc: 'Pack an eye mask for better sleep. The bright moon may make stargazing less ideal, but night navigation easier.' });
-    } else if (d.moonIllum > 50) {
-      tips.push({ icon: '🌙', title: 'Moderate moon', desc: 'Some natural light — good for late evening camp tasks without a headlamp.' });
-    } else {
-      tips.push({ icon: '✨', title: 'Dark skies', desc: 'Excellent stargazing conditions. Milky Way visible — pick a spot with unobstructed sky views.' });
-    }
-
-    // Cold-based tips
-    if (d.temp < 5) {
-      tips.push({ icon: '❄️', title: 'Cold camp', desc: 'Use a closed-cell foam pad beneath your sleeping pad. Keep water bottles inside the tent overnight.' });
-    }
-
-    var tipsHtml = '';
-    tips.forEach(function (t) {
-      tipsHtml += '' +
-        '<div class="pg-tip-card">' +
-          '<div class="pg-tip-ico">' + t.icon + '</div>' +
-          '<div class="pg-tip-body">' +
-            '<div class="pg-tip-title">' + _esc(t.title) + '</div>' +
-            '<div class="pg-tip-desc">' + _esc(t.desc) + '</div>' +
-          '</div>' +
-        '</div>';
-    });
-
-    return '' +
-      '<div class="pg-tips-section">' +
-        '<div class="pg-tips-head">🎯 Pitch Tips</div>' +
-        '<div class="pg-tips-list">' + tipsHtml + '</div>' +
-      '</div>';
-  }
-
-  // ─── Assemble full panel HTML ───────────────────────────────────
+  // ─── Assemble the drawer HTML ───────────────────────────────────
   function _buildPanelHtml(d, demoReason) {
     var score = _computePitchScore(d);
-    var scoreColor = _scoreColor(score);
+    var rot = ((Math.round(d.optimalHeading || 0) % 360) + 360) % 360;
 
-    return '' +
-      // Hero section
-      '<div class="pg-hero">' +
-        '<div class="pg-hero-icon">🏕️</div>' +
-        '<div class="pg-hero-info">' +
-          '<div class="pg-hero-title">Pitch Guide</div>' +
-          '<div class="pg-hero-sub">' + _esc(d.locName) + '</div>' +
-        '</div>' +
-        '<span class="pg-hero-badge" style="background:' + scoreColor + '20;border-color:' + scoreColor + '40;color:' + scoreColor + ';">' + _scoreLabel(score) + '</span>' +
+    return '<div class="pg-drawer">' +
+      // Status row (location + score badge)
+      _renderDrawerStatus(d, score) +
+
+      // Compact day scrubber (D1–D4 with per-day scores)
+      _renderDayScrubber(_fetchItineraryDays(), _activeFullDay) +
+
+      // Weather & wind bar with Auto-Align
+      _renderWindBar(d) +
+
+      // Compact campsite blueprint canvas
+      _renderDrawerCanvas(d) +
+
+      // Manual heading slider (orientation dial)
+      '<div class="pg-slider-strip pg-drawer-orient">' +
+        '<span class="pg-slider-label">🔄 Manual Heading:</span>' +
+        '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="Tent orientation heading">' +
+        '<strong class="pg-slider-deg pg-drawer-angle" data-pg-angle>' + rot + '° (' + _windDirName(rot) + ')</strong>' +
       '</div>' +
 
-      // Compass rose + score side by side
-      '<div class="pg-top-row">' +
-        '<div class="pg-compass-col">' +
-          _renderCompassRose(d.windDeg, d.windSpeed) +
-        '</div>' +
-        '<div class="pg-score-col">' +
-          _renderScore(score, demoReason) +
-        '</div>' +
+      // Generic shelter quick-selector
+      _renderShelterPicker() +
+
+      // Tactical advice (open)
+      '<div class="pg-accordion open">' +
+        '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="true">' +
+          '<span class="pg-accordion-title">🎯 Tactical Advice</span>' +
+          '<span class="pg-caret">▼</span>' +
+        '</button>' +
+        '<div class="pg-accordion-body">' + _renderDrawerAdvice(d) + '</div>' +
       '</div>' +
 
-      // Tent orientation guide
-      _renderOrientationGuide(d.windDeg, d.windSpeed) +
-
-      // Conditions grid
-      _renderConditions(d) +
-
-      // Enhanced campsite conditions
-      _renderCampsiteConditions(d) +
-
-      // Tips
-      _renderTips(d) +
-
-      // Powered by note
-      '<div class="pg-footer">🏕️ Pitch Guide · Wind-optimized tent placement · Conditions estimated from weather & terrain data</div>';
+      // Staking kit summary (closed)
+      '<div class="pg-accordion">' +
+        '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="false">' +
+          '<span class="pg-accordion-title">📌 Staking Specifications</span>' +
+          '<span class="pg-caret">▼</span>' +
+        '</button>' +
+        '<div class="pg-accordion-body"><div class="pg-drawer-staking" data-pg-staking>' + _shelterSummary('normal') + '</div></div>' +
+      '</div>' +
+    '</div>';
   }
 
-  // ─── Mount ──────────────────────────────────────────────────────
-  function mountPitchFull(slotEl) {
-    if (!slotEl) return;
-    var body = slotEl.querySelector('#at-insp-pitch-body');
-    var data = _fetchPitchData();
-    // Explicit `=== false` so a host-injected data set that predates the
-    // hasWeather flag is never mislabeled as demo data.
-    var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
-    var html = _buildPanelHtml(data, demoReason);
-    if (!body) {
-      // Fallback: if the template hasn't been rendered (no wrapper), fill the slot directly
-      slotEl.innerHTML = html;
-      body = slotEl;
-    } else {
-      body.innerHTML = html;
+  // ─── Rotation — rotate tent, track door annotation, sync readouts ─
+  function _setDrawerRotation(body, deg) {
+    if (!body || typeof body.querySelector !== 'function') return;
+    var rot = ((Math.round(deg) % 360) + 360) % 360;
+    var range = body.querySelector('[data-pg-rotate]');
+    var angle = body.querySelector('[data-pg-angle]');
+    var tent = body.querySelector('[data-pg-tent]');
+    var door = body.querySelector('[data-pg-door]');
+    if (range) range.value = rot;
+    if (angle) angle.textContent = rot + '° (' + _windDirName(rot) + ')';
+    if (tent) tent.setAttribute('transform', 'translate(200, 155) rotate(' + rot + ')');
+    if (door) {
+      var radDoor = (rot - 90) * Math.PI / 180;
+      var doorX = 200 + Math.cos(radDoor) * 55;
+      var doorY = 155 + Math.sin(radDoor) * 55;
+      door.setAttribute('transform', 'translate(' + doorX.toFixed(1) + ', ' + doorY.toFixed(1) + ')');
+    }
+  }
+
+  // ─── Wire the interactive controls ──────────────────────────────
+  function _bindDayScrubber(body) {
+    if (!body || typeof body.querySelectorAll !== 'function') return;
+    var dayBtns = body.querySelectorAll('[data-pg-full-day]');
+    for (var i = 0; i < dayBtns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          _activeFullDay = parseInt(btn.getAttribute('data-pg-full-day'), 10) || 0;
+          _renderInto(body);
+        });
+      })(dayBtns[i]);
+    }
+  }
+
+  function _bindDrawer(body, data) {
+    if (!body || typeof body.querySelectorAll !== 'function') return;
+    _bindDayScrubber(body);
+
+    var range = body.querySelector('[data-pg-rotate]');
+    var aligns = body.querySelectorAll('[data-pg-align]');
+    var shelters = body.querySelectorAll('[data-pg-shelter]');
+    var colls = body.querySelectorAll('[data-pg-collapse]');
+    var i;
+
+    // Auto-Align (wind bar) → optimal door heading for the active day.
+    for (i = 0; i < aligns.length; i++) {
+      aligns[i].addEventListener('click', function () {
+        _setDrawerRotation(body, data.optimalHeading || 0);
+      });
     }
 
-    // Demo / API-key strategy (mirrors InsightsFullWidget / ScoreFullWidget):
-    // when the pitch guide can't use live weather, prepend the honest demo
-    // banner (with an Add API key CTA when the provider key is missing).
+    // Manual heading slider → rotate tent + door annotation live.
+    if (range) {
+      range.addEventListener('input', function () {
+        _setDrawerRotation(body, parseInt(range.value, 10) || 0);
+      });
+    }
+
+    // Shelter quick-selector → single-select toggle + staking summary.
+    for (i = 0; i < shelters.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          for (var j = 0; j < shelters.length; j++) {
+            var on = shelters[j] === btn;
+            if (shelters[j].classList) shelters[j].classList.toggle('active', on);
+            shelters[j].setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+          var staking = body.querySelector('[data-pg-staking]');
+          if (staking) staking.innerHTML = _esc(_shelterSummary(btn.getAttribute('data-pg-shelter') || 'normal'));
+        });
+      })(shelters[i]);
+    }
+
+    // Collapsibles (advice / staking) → toggle open + aria-expanded.
+    for (i = 0; i < colls.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var card = btn.parentNode;
+          var open = card && typeof card.classList === 'object' ? card.classList.toggle('open') : false;
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      })(colls[i]);
+    }
+  }
+
+  // ─── Shared render entry ────────────────────────────────────────
+  // Fills the body with the drawer HTML, wires the controls, and prepends
+  // the honest demo banner when the panel can't use live weather.
+  function _renderInto(body, data) {
+    if (!body) return;
+    var d = data || _fetchPitchData(_activeFullDay);
+    var demoReason = d.hasWeather === false ? _demoReason(d.weather) : null;
+    body.innerHTML = _buildPanelHtml(d, demoReason);
+    _bindDrawer(body, d);
+
     if (demoReason) {
-      if (body && typeof body.insertAdjacentHTML === 'function') {
+      if (typeof body.insertAdjacentHTML === 'function') {
         try { body.insertAdjacentHTML('afterbegin', _demoBannerHtml(demoReason)); } catch (_) {}
       }
-      var demoBtn = body && typeof body.querySelector === 'function'
-        ? body.querySelector('[data-wf-demo-action]') : null;
+      var demoBtn = typeof body.querySelector === 'function' ? body.querySelector('[data-wf-demo-action]') : null;
       if (demoBtn && typeof demoBtn.addEventListener === 'function') {
         demoBtn.addEventListener('click', function (ev) {
           if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
@@ -719,6 +665,14 @@
         });
       }
     }
+  }
+
+  // ─── Mount ──────────────────────────────────────────────────────
+  function mountPitchFull(slotEl) {
+    if (!slotEl) return;
+    var body = typeof slotEl.querySelector === 'function' ? slotEl.querySelector('#at-insp-pitch-body') : null;
+    if (!body) body = slotEl;
+    _renderInto(body);
   }
 
   function unmountPitchFull(slotEl) {
@@ -731,23 +685,7 @@
   // replacing the inspector content beneath it.
   function mountPitchSubPanel(bodyEl, props) {
     if (!bodyEl) return;
-    var data = _fetchPitchData();
-    var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
-    var html = _buildPanelHtml(data, demoReason);
-    bodyEl.innerHTML = html;
-    if (demoReason) {
-      if (bodyEl && typeof bodyEl.insertAdjacentHTML === 'function') {
-        try { bodyEl.insertAdjacentHTML('afterbegin', _demoBannerHtml(demoReason)); } catch (_) {}
-      }
-      var demoBtn = bodyEl && typeof bodyEl.querySelector === 'function'
-        ? bodyEl.querySelector('[data-wf-demo-action]') : null;
-      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
-        demoBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _openApiKeys();
-        });
-      }
-    }
+    _renderInto(bodyEl);
   }
 
   function unmountPitchSubPanel(bodyEl) {

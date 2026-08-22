@@ -1288,6 +1288,8 @@
   <style id="widget-css"><?!= include('src/panels/WidgetPanel.css'); ?></style>
   <!-- JournalWidget.css — canonical Journal Widget & Companion styles -->
   <style id="journal-widget-css"><?!= include('src/styles/JournalWidget.css'); ?></style>
+  <!-- PitchGuidePanel.css — Full Campsite Pitch Guide & Simulator panel (canonical CSS) -->
+  <style id="pitch-guide-css"><?!= include('src/panels/PitchGuidePanel.css'); ?></style>
   <!-- RightConfigPanel.css — shared compact form/action primitives. Keep this
        last in the panel CSS block so its layout contract wins predictably. -->
   <style id="right-config-css"><?!= include('src/panels/RightConfigPanel.css'); ?></style>
@@ -1372,6 +1374,7 @@
   <?!= include('src/panels/WeatherPanel.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PlanPanel.mjs'); ?>
+  <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
@@ -1395,6 +1398,7 @@
         if (window.WeatherPanel) window.globalRightInspector.registerPanel('weather', window.WeatherPanel);
         if (window.BriefingPanel) window.globalRightInspector.registerPanel('briefing', window.BriefingPanel);
         if (window.PlanPanel) window.globalRightInspector.registerPanel('plan', window.PlanPanel);
+        if (window.PitchGuidePanel) window.globalRightInspector.registerPanel('pitch-guide', window.PitchGuidePanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
         if (window.NearEventsConfigPanel) window.globalRightInspector.registerPanel('near-events-config', window.NearEventsConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
@@ -1496,6 +1500,12 @@
     import '/js/widgets/MapFullWidget.mjs';
     import '/js/widgets/DebriefFullWidget.mjs';
     import '/js/widgets/PitchWidget.mjs';
+    // PitchFullWidget — Pitch Guide drawer/subpanel + AT inspector template
+    // (mountPitchSubPanel / mountPitchFull / window.PitchFullTemplate). MUST
+    // load so the Pitch widget's Drawer View CTA + the AT pitch panel mount
+    // resolve; without it openWidgetSubPanel mounts undefined and the drawer
+    // opens blank (title only).
+    import '/js/widgets/PitchFullWidget.mjs';
     import '/js/widgets/JournalWidget.mjs';
     import '/js/widgets/JournalFullWidget.mjs';
     import '/js/widgets/WaypointCheckInWidget.mjs';

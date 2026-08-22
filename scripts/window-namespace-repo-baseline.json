@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-19T19:48:06.414Z",
+  "updated": "2026-08-22T13:31:44.743Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -386,7 +386,8 @@
       "mapLeaflet"
     ],
     "src/components/mapLeaflet.tests.js": [
-      "FragmentLoader"
+      "FragmentLoader",
+      "ResizeObserver"
     ],
     "src/components/MapView.html": [
       "MapService",
@@ -841,6 +842,14 @@
       "globalInitSetLocationPicker",
       "globalOpenSetLocationSubpanel"
     ],
+    "src/panels/PitchGuidePanel.mjs": [
+      "PitchGuidePanel",
+      "pitchGuideCloseFullPanel",
+      "pitchGuideOpenFullPanel"
+    ],
+    "src/panels/PitchGuidePanel.tests.js": [
+      "_registeredPanel"
+    ],
     "src/panels/PlanPanel.mjs": [
       "PlanPanel"
     ],
@@ -1056,6 +1065,9 @@
       "globalShowFloatingTooltip",
       "globalToggleCustomTooltip"
     ],
+    "src/utils/TripTimeAdvisor.mjs": [
+      "TripTimeAdvisor"
+    ],
     "src/utils/UiKit.html": [
       "UL_ICONS",
       "globalBadge",
@@ -1098,6 +1110,10 @@
       "globalUpdateWeatherSnapshot",
       "globalWeatherTooltip"
     ],
+    "src/views/ActiveTripView.3phase.tests.js": [
+      "globalFinishMission",
+      "globalIsPluginEnabled"
+    ],
     "src/views/ActiveTripView.mjs": [
       "AT_ACTIVE_TRIP_KEYS",
       "AT_BRIEFING_TEMPLATE",
@@ -1112,6 +1128,7 @@
       "AT_OV_COLLAPSE_KEY",
       "AT_SECONDARY_GRID_TEMPLATE",
       "CURATED_LOCATIONS",
+      "__atHeroToolOpener",
       "__atListenerRegistered",
       "__tdEditActivePending",
       "atAllMovableSlots",
@@ -1130,10 +1147,13 @@
       "atFormatJournalTime",
       "atFormatLocation",
       "atFormatSunHM",
+      "atGearPackedRatio",
       "atGetDraftMonth",
-      "atHeroNowParts",
+      "atHasRedHazards",
+      "atHazardsNeedAcknowledgement",
       "atHeroStartParts",
       "atHydrateBriefingCards",
+      "atHydrateBriefingNotes",
       "atHydrateDeployBtn",
       "atHydrateHeaderFromDraft",
       "atHydrateHeroBpw",
@@ -1142,9 +1162,11 @@
       "atHydrateHeroSos",
       "atHydrateHeroStat",
       "atHydrateHeroTimer",
+      "atHydrateHeroTools",
       "atHydrateHeroWeather",
       "atHydrateOverview",
       "atHydrateStepper",
+      "atHydrateWrapHub",
       "atInit",
       "atIsPluginEnabled",
       "atIsStepBackLocked",
@@ -1152,23 +1174,25 @@
       "atLoadTrailLaunched",
       "atOpenLockedStepModal",
       "atParseHM",
+      "atPreDeployDeprecated",
       "atReadJournalNotes",
       "atReadRawTripDraft",
       "atReadTripDraft",
-      "atRefreshHeroNow",
       "atRenderLatestNote",
       "atResolveActiveStep",
       "atResolveTripSummaryDraft",
+      "atReviewHazards",
       "atRunClosetDriftCheck",
       "atSetBind",
       "atSetTrailLaunched",
-      "atStartHeroNowClock",
       "atStepFocusSlots",
       "atStepOrderKeys",
       "atSyncCanvasHeadLock",
       "atUpdateCanvasTools",
+      "atUpdateDeprecatedBanner",
       "atWireCanvasHead",
       "atWireDeployBtn",
+      "atWireDeprecatedBanner",
       "atWireFooterWarnBtn",
       "atWireHeaderMore",
       "atWireHeroSosChip",
@@ -1176,6 +1200,7 @@
       "atWireScoreRing",
       "atWireSideCardCollapse",
       "atWireStepper",
+      "atWireWrapHub",
       "atWriteJournalNotes",
       "globalActiveTripOnModeChange",
       "globalArchiveTrip",
@@ -1197,14 +1222,18 @@
       "isMissionCompleted",
       "isMissionLocked",
       "lastApiResult",
+      "mission_completed_at",
       "mission_deployed_at",
       "tdParseFeel"
     ],
     "src/views/ActiveTripView.tests.js": [
       "API",
-      "BriefingPanel",
+      "Storage",
+      "WeatherInteractor",
       "atDeriveAdvisories",
       "atDeriveTripState",
+      "atHasRedHazards",
+      "atHazardsNeedAcknowledgement",
       "atLoadConfirmState",
       "atReadTripDraft",
       "gearPackCheckClosetDrift",
@@ -1214,6 +1243,7 @@
       "globalCloseTopmostModal",
       "globalDeployMission",
       "globalDiscardActiveTrip",
+      "globalDownloadTripSummary",
       "globalFinishPacking",
       "globalReturnToDashboard",
       "globalRightInspector",
@@ -1228,12 +1258,15 @@
       "isMissionLocked",
       "lastApiResult",
       "mountActiveTripFull",
+      "mountForecastFull",
       "mountGearClosetWidget",
       "mountGearPackWidget",
       "mountGearWeightWidget",
+      "mountInsightsFull",
       "mountJournalFull",
       "syncDeployedRailState",
-      "tdTripConfirmState"
+      "tdTripConfirmState",
+      "tdTripState"
     ],
     "src/views/AstroEventsDialog.html": [
       "onload"
@@ -1267,7 +1300,10 @@
       "globalOpenWidgetFullPanel",
       "globalRefreshDashboardView",
       "globalUnmountDashboardView",
-      "globalUpdateCanvasTools"
+      "globalUpdateCanvasTools",
+      "isMissionCompleted",
+      "isMissionLocked",
+      "lastApiResult"
     ],
     "src/views/DashboardView.tests.js": [
       "AT_ACTIVE_TRIP_KEYS",
@@ -1564,6 +1600,17 @@
       "mountGearFull",
       "unmountGearFull"
     ],
+    "src/views/widgets/GearOptimizerFullWidget.mjs": [
+      "mountGearOptimizerFull",
+      "unmountGearOptimizerFull"
+    ],
+    "src/views/widgets/GearOptimizerWidget.mjs": [
+      "mountGearOptimizerWidget",
+      "unmountGearOptimizerWidget"
+    ],
+    "src/views/widgets/GearOptimizerWidget.tests.js": [
+      "globalOpenWidgetFullPanel"
+    ],
     "src/views/widgets/GearPackFullWidget.mjs": [
       "mountGearPackFull",
       "unmountGearPackFull"
@@ -1598,6 +1645,8 @@
       "unmountGearWeightFull"
     ],
     "src/views/widgets/GearWeightWidget.mjs": [
+      "_gwBuildProgressCardHtml",
+      "_gwOpenPackSummary",
       "mountGearWeightWidget",
       "unmountGearWeightWidget"
     ],
@@ -1639,8 +1688,12 @@
       "unmountInsightsFull"
     ],
     "src/views/widgets/InsightsWidget.mjs": [
+      "InsightsWidgetAdvisories",
       "mountInsightsWidget",
       "unmountInsightsWidget"
+    ],
+    "src/views/widgets/InsightsWidget.tests.js": [
+      "atReviewHazards"
     ],
     "src/views/widgets/InspirationFullWidget.mjs": [
       "InspirationFullTemplate",
@@ -1656,13 +1709,17 @@
     "src/views/widgets/JournalFullWidget.mjs": [
       "JournalFullTemplate",
       "__pendingRegistrations",
+      "journalOpenEditModal",
       "mountJournalFull",
       "mountJournalFullWidget",
       "unmountJournalFull",
       "unmountJournalFullWidget"
     ],
     "src/views/widgets/JournalFullWidget.tests.js": [
-      "globalRightInspector"
+      "addEventListener",
+      "globalRightInspector",
+      "mountJournalWidget",
+      "removeEventListener"
     ],
     "src/views/widgets/JournalWidget.mjs": [
       "mountJournalWidget",
@@ -1697,11 +1754,6 @@
       "refreshMapWidget",
       "unmountMapWidget"
     ],
-    "src/views/widgets/TrailTipsFullWidget.mjs": [
-      "TrailTipsFullTemplate",
-      "mountTrailTipsFull",
-      "unmountTrailTipsFull"
-    ],
     "src/views/widgets/MissionTipsWidget.mjs": [
       "mountMissionTipsWidget",
       "unmountMissionTipsWidget"
@@ -1723,6 +1775,21 @@
       "cachedRpc",
       "sessionStorage"
     ],
+    "src/views/widgets/NotesFullWidget.mjs": [
+      "NotesFullTemplate",
+      "mountNotesFull",
+      "unmountNotesFull"
+    ],
+    "src/views/widgets/NotesWidget.mjs": [
+      "mountNotesWidget",
+      "refreshNotesWidget",
+      "unmountNotesWidget"
+    ],
+    "src/views/widgets/NotesWidget.tests.js": [
+      "TripDialedStorage",
+      "document",
+      "window"
+    ],
     "src/views/widgets/PackWeightSummaryFullWidget.mjs": [
       "PackWeightSummaryFullTemplate",
       "mountPackWeightSummaryFull",
@@ -1734,12 +1801,14 @@
     ],
     "src/views/widgets/PitchFullWidget.mjs": [
       "PitchFullTemplate",
+      "_computePitchScore",
       "mountPitchFull",
       "mountPitchSubPanel",
       "unmountPitchFull",
       "unmountPitchSubPanel"
     ],
     "src/views/widgets/PitchWidget.mjs": [
+      "_computePitchScore",
       "mountPitchWidget",
       "unmountPitchWidget"
     ],
@@ -1787,6 +1856,9 @@
       "SummaryFullTemplate",
       "mountSummaryFull",
       "unmountSummaryFull"
+    ],
+    "src/views/widgets/SummaryFullWidget.tests.js": [
+      "localStorage"
     ],
     "src/views/widgets/SupportFullWidget.mjs": [
       "mountSupportFull",
@@ -1836,6 +1908,11 @@
       "mountTodayWidget",
       "unmountTodayWidget"
     ],
+    "src/views/widgets/TrailTipsFullWidget.mjs": [
+      "TrailTipsFullTemplate",
+      "mountTrailTipsFull",
+      "unmountTrailTipsFull"
+    ],
     "src/views/widgets/TripHistoryFullWidget.mjs": [
       "TripHistoryFullTemplate",
       "mountTripHistoryFull",
@@ -1877,6 +1954,14 @@
       "WeatherFullTemplate",
       "mountWeatherFull",
       "unmountWeatherFull"
+    ],
+    "src/views/widgets/WeatherTimelineFullWidget.mjs": [
+      "mountWeatherTimelineFull",
+      "unmountWeatherTimelineFull"
+    ],
+    "src/views/widgets/WeatherTimelineFullWidget.tests.js": [
+      "document",
+      "window"
     ],
     "src/views/widgets/WeatherTimelineWidget.mjs": [
       "mountWeatherTimelineWidget",
