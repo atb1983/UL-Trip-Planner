@@ -1897,8 +1897,15 @@
     var isApiKeyMissing = false;
 
     try {
+      // Delegate isDemo detection to WeatherDemoState (single source of truth).
+      var WDS = (typeof window !== 'undefined') ? window.WeatherDemoState : null;
       var PKA = (typeof window !== 'undefined') ? window.PluginKeyAvailability : null;
-      if (PKA && typeof PKA.computeStatus === 'function') {
+      if (WDS && typeof WDS.isWeatherDemo === 'function') {
+        if (WDS.isWeatherDemo()) {
+          isApiKeyMissing = true;
+          isDemo = true;
+        }
+      } else if (PKA && typeof PKA.computeStatus === 'function') {
         var st = PKA.computeStatus('weather');
         if (st && (st.available === false || st.demo === true)) {
           isApiKeyMissing = true;

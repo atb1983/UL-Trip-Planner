@@ -1135,9 +1135,9 @@ async function runTests() {
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length === 4 &&
-        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'Tips' && welcome[3] === 'NearEvents',
-        'at-dashboard-welcome is exactly [Forecast, Inspiration, Tips, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
+      t.assert(Array.isArray(welcome) && welcome.length === 5 &&
+        welcome[0] === 'Forecast' && welcome[1] === 'Inspiration' && welcome[2] === 'Tips' && welcome[3] === 'Notes' && welcome[4] === 'NearEvents',
+        'at-dashboard-welcome is exactly [Forecast, Inspiration, Tips, Notes, NearEvents] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,

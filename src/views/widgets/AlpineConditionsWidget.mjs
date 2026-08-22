@@ -77,7 +77,12 @@ function _esc(s) {
 }
 
 function _isDemoMode() {
+  // Delegate to WeatherDemoState (single source of truth).
   try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+      return window.WeatherDemoState.isWeatherDemo();
+    }
     if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
         typeof window.PluginKeyAvailability.computeStatus === 'function') {
       var st = window.PluginKeyAvailability.computeStatus('weather');

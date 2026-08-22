@@ -91,10 +91,16 @@
       ],
       widget: [
         { slot: 'slot-support',         span: 1, tint: 'amber',  label: 'Support',         focus: [] },
-        // My Notes is a base Active-Trip widget (catalogue gallery entry —
-        // mounted on the Active Trip via its slot-notes-at slot in
-        // ActiveTripView.mjs, owned by the always-on system core).
-        { slot: 'slot-notes-at',        span: 1, tint: 'cyan',   label: 'My Notes',        focus: [] },
+        // My Notes is a base widget (dashboard + Active Trip). The
+        // dashboard slot-notes entry is here so the gallery + customize
+        // popover list it; the AT mounts it in slot-notes-at /
+        // slot-briefing-notes-at via its own profiles.
+        { slot: 'slot-notes',            span: 1, tint: 'cyan',   label: 'My Notes',        focus: [] },
+        // My Notes also mounts on the Active Trip (slot-notes-at /
+        // slot-briefing-notes-at) via the AT profiles — those AT slots are
+        // NOT declared here (the gallery + customize popover only list the
+        // dashboard slot-notes surface; the AT arrange honors its own
+        // profiles, not the gallery surface map).
         // Trip Score is a base Active-Trip widget (catalogue gallery entry —
         // mounted on the Active Trip via its slot-score-at slot in
         // ActiveTripView.mjs, owned by the always-on system core; falls
@@ -209,7 +215,7 @@
         // Active-Trip weather widgets (catalogue gallery entries — mounted on
         // the Active Trip via their slot-*-at slots in ActiveTripView.mjs).
         { slot: 'slot-alpine-conditions', span: 1, tint: 'cyan',  label: 'Alpine Lapse Rate',      focus: ['active'] },
-        { slot: 'slot-weather-timeline',  span: 2, tint: 'blue',  label: '24h Trekking Timeline',  focus: ['active'] },
+        { slot: 'slot-weather-timeline',  span: 2, tint: 'blue',  label: 'Timeline',              focus: ['active'] },
         { slot: 'slot-water-radar',       span: 1, tint: 'cyan',  label: 'On-Trail Water Radar',   focus: ['active'] },
         // Pitch Guide is weather-owned (user request 2026-08): the
         // standalone `pitch` plugin folded under weather. The AT mounts

@@ -80,28 +80,34 @@ function _pluginEnabled(id) {
 // no service), a gold "Strategy" badge conveying the standard daylight plan
 // so the Departure Window stays informative.
 function _solarStatusBadge() {
+  // Delegate isDemo detection to WeatherDemoState (single source of truth).
+  var _isDemo = false;
   try {
-    if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+      _isDemo = window.WeatherDemoState.isWeatherDemo();
+    } else if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
         typeof window.PluginKeyAvailability.computeStatus === 'function') {
       var st = window.PluginKeyAvailability.computeStatus('weather');
-      if (st && (st.available === false || st.demo === true)) {
-        var onClickAttr = '';
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
-            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
-          } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
-              typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
-            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
-          } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-            onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
-          }
-        } catch (_) {}
-        return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
-          ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
-          '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
-      }
+      _isDemo = !!(st && (st.available === false || st.demo === true));
     }
   } catch (_) {}
+  if (_isDemo) {
+    var onClickAttr = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWeatherApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenWeatherApiKeyConfig();"';
+      } else if (typeof window !== 'undefined' && window.DemoDataDialog &&
+          typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.DemoDataDialog.openApiKeyConfig(\'openweather\');"';
+      } else if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        onClickAttr = ' onclick="event.stopPropagation(); event.preventDefault(); window.globalOpenPreferencesModal(\'apikeys\');"';
+      }
+    } catch (_) {}
+    return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="status"' + onClickAttr +
+      ' title="Weather API key required for live data — showing demo data. Click to manage API keys">' +
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>';
+  }
   return '<span class="plugin-demo-badge" role="status"' +
     ' title="No live solar data — plan for the standard daylight strategy: start ~1h after sunrise, target camp ~2h before sunset.">' +
     '<span class="plugin-demo-badge-icon" aria-hidden="true">&#128202;</span> Strategy</span>';

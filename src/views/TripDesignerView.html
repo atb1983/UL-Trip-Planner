@@ -740,6 +740,11 @@
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    /* User request: when collapsed the banner height should match just the
+       header row — trim the padding + bottom margin so no wasted space
+       sits under the title/picked chip. */
+    padding: 4px 10px 4px;
+    margin-bottom: 6px;
   }
 
   .presets-banner.collapsed .td-presets {
@@ -814,6 +819,46 @@
     align-self: stretch;
     background: rgba(255, 255, 255, 0.10);
     margin: 4px 2px;
+  }
+
+  /* ── Quick preset info popover (user request) ────────────────────── */
+  /* A floating card that shows destination, distance, duration, activity,
+     crew + the trip name the preset will generate. Appears on hover/focus
+     over any chip carrying [data-preset-info]. */
+  .td-preset-popover {
+    position: absolute;
+    z-index: 80;
+    min-width: 180px;
+    max-width: 260px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(12, 20, 40, 0.96);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-primary, #f8fafc);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    white-space: pre-line;
+  }
+  .td-preset-popover.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .td-preset-popover-title {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: color-mix(in srgb, var(--td-accent, #06b6d4) 85%, white);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
 
   /* ── Suggested presets chips (dynamically rendered) ──────────────── */

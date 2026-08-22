@@ -877,7 +877,19 @@
   }
   window.globalSetSleepMode = globalSetSleepMode;
 
-  function globalSetMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
+  function globalSetMockScenario(val) {
+    _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in');
+    // Persist via WeatherDemoState (single source of truth) so all
+    // consumers (widgets, AT, designer, WeatherService) read the same
+    // scenario. Falls back to the legacy localStorage key when WDS
+    // isn't loaded yet.
+    try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.setDemoScenario === 'function') {
+        window.WeatherDemoState.setDemoScenario(val);
+      }
+    } catch (_) {}
+  }
   window.globalSetMockScenario = globalSetMockScenario;
 
   function globalSetForecastSource(val) {

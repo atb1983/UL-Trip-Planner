@@ -211,7 +211,7 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('weather-timeline-full-widget'), 'Rendered with weather-timeline-full-widget class');
     t.assert(slot.innerHTML.includes('aria-labelledby="weather-timeline-full-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('24h Trekking Timeline'), 'Rendered title in header');
+    t.assert(slot.innerHTML.includes('Timeline'), 'Rendered title in header');
     t.assert(slot.innerHTML.includes('wtf-view-toggle'), 'Header carries the List ⇄ Timeline view toggle');
     t.assert(slot.innerHTML.includes('data-wtf-view="list"') && slot.innerHTML.includes('data-wtf-view="timeline"'),
       'View toggle has list + timeline buttons');
@@ -229,9 +229,9 @@ const tester = new SimpleTester();
       'day tabs stay on one row and scroll horizontally when the panel is narrow');
     t.assert(slot.innerHTML.includes('wtf-event-list'), 'Event list present');
     // Day 1 (today): departure row + camp row + coldest + hottest, chronological.
-    t.assert(slot.innerHTML.includes('Recommended departure'), 'List has the departure event');
+    t.assert(slot.innerHTML.includes('Recommended depart'), 'List has the departure event');
     t.assert(slot.innerHTML.includes('Heaviest rain'), 'List has the heaviest-rain event');
-    t.assert(slot.innerHTML.includes('Recommended arrival / camp'), 'List has the camp event');
+    t.assert(slot.innerHTML.includes('Recommended camp'), 'List has the camp event');
     t.assert(slot.innerHTML.includes('▶ Start') && slot.innerHTML.includes('🏕 Camp'), 'Start + Camp pills render');
     // Hazard banner: day 1 has 3 hazards.
     t.assert(slot.innerHTML.includes('wtf-hazard-note'), 'Hazard banner rendered');
@@ -260,8 +260,8 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('wt-trek-window-band'), 'Trek-window band present');
     t.assert(slot.innerHTML.includes('wt-timeline-pin depart'), 'Departure pin present');
     t.assert(slot.innerHTML.includes('wtf-sh-status'), 'Scrub HUD status readout present');
-    t.assert(slot.innerHTML.includes('.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:nowrap;'),
-      'scrub HUD keeps all readouts on one row');
+    t.assert(slot.innerHTML.includes('.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;'),
+      'scrub HUD wraps the status readout to its own line');
     t.assert(slot.innerHTML.includes('.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;'),
       'scrub HUD readouts do not shrink or wrap individually');
     t.assert(slot.innerHTML.includes('wtf-sh-time'), 'Scrub HUD time readout present');
@@ -277,18 +277,23 @@ const tester = new SimpleTester();
     t.assert(hourlyBtn.getAttribute('aria-pressed') === 'true', 'Hourly mode button pressed after click');
   });
 
-  await tester.group('5. Day Switch Re-renders List', (t) => {
+  await tester.group('5. Day Switch jumps to the day separator + updates hazard', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot);
 
     const tabs = slot.querySelectorAll('.wtf-day-tab');
-    // Day 2: depart 06:00, camp 17:45 → the camp pill + event list re-render.
+    // Day 2: depart 06:00, camp 17:45. The list view now stacks ALL days
+    // (user request: scrollable multi-day); the day-tab is a jump-to control
+    // that scrolls #wtf-day-sep-2 into view + re-renders the hazard banner.
     tabs[1].trigger('click');
-    const events = slot.querySelector('#wtf-events');
-    t.assert(events && events.innerHTML.length > 0, 'Event list re-rendered on day switch');
+    t.assert(tabs[1].classList.contains('active'), 'Day 2 tab marked active after click');
+    t.assert(tabs[1].getAttribute('aria-selected') === 'true', 'Day 2 tab aria-selected=true');
     const hazard = slot.querySelector('#wtf-hazard');
     t.assert(hazard && hazard.innerHTML.length >= 0, 'Hazard banner slot present after day switch');
+    // The all-days list renders every day separator (day 1..3 + quick-trip).
+    t.assert(slot.innerHTML.includes('wtf-day-sep-1'), 'All-days list renders the day 1 separator');
+    t.assert(slot.innerHTML.includes('wtf-day-sep-2'), 'All-days list renders the day 2 separator');
   });
 
   await tester.group('6. Demo Mode Gating', (t) => {
@@ -306,7 +311,40 @@ const tester = new SimpleTester();
     t.assert(!slot.innerHTML.includes('wtf-hazard-note'), 'No hazard banner in demo mode');
   });
 
-  await tester.group('7. Unmount Cleanup', (t) => {
+  await tester.group('7. Range clipping — quick trip shows only the active hour window', (t) => {
+    // User request: a quick trip (depart 17:00, return 19:30) must clip the
+    // timeline to the active range, not the full 24h. Pass a quick-trip day
+    // as the only day and switch to the timeline view; the rendered HTML
+    // must carry the .tl-range-clip wrapper + the clipped stage class.
+    const quickDay = {
+      1: {
+        date: 'Quick · Mon, Aug 24', quickTrip: true,
+        dawn: '05:45', dusk: '20:03',
+        departTime: '17:00', returnTime: '19:30', campTime: null,
+        coldest: { temp: '13°C', time: '19:30', label: 'Return' },
+        hottest: { temp: '18°C', time: '13:00', label: 'Peak' },
+        hours: Array.from({ length: 24 }, (_, h) => ({
+          h: (h < 10 ? '0' : '') + h, t: 15, r: 0, g: 10,
+          depart: h === 17, return: h === 19
+        }))
+      }
+    };
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot, { multiDayData: quickDay });
+
+    // Switch to the timeline view.
+    const toggleBtns = slot.querySelectorAll('.wtf-view-toggle button');
+    const timelineBtn = toggleBtns[1];
+    timelineBtn.trigger('click');
+    const view = slot.querySelector('#wtf-view-timeline');
+    t.assert(view && view.innerHTML.includes('tl-range-clip'), 'Quick-trip timeline wraps the curve in a .tl-range-clip container');
+    t.assert(view.innerHTML.includes('tl-range-clipped'), 'Quick-trip stage carries the tl-range-clipped class');
+    t.assert(view.innerHTML.includes('data-range-lo="16"'), 'Clip range starts at hour 16 (depart 17 - 1h pad)');
+    t.assert(view.innerHTML.includes('data-range-hi="21"'), 'Clip range ends at hour 21 (return 19 + 1h pad + 1)');
+  });
+
+  await tester.group('8. Unmount Cleanup', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot);

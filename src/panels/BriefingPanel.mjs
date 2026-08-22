@@ -368,8 +368,19 @@ function _brBuildOverview(draft, opts) {
     }
   }
 
-  // Only use simulated demo weather when demo mode is explicitly enabled
-  var isDemo = typeof window !== 'undefined' && (window.__tdDemoMode || (window.localStorage && window.localStorage.getItem('td_demo_mode') === 'true'));
+  // Use simulated demo weather when the weather API key is missing
+  // (WeatherDemoState — single source of truth) or demo mode is explicitly
+  // enabled (legacy td_demo_mode flag).
+  var isDemo = false;
+  try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+      isDemo = window.WeatherDemoState.isWeatherDemo();
+    }
+  } catch (_) {}
+  if (!isDemo && typeof window !== 'undefined') {
+    isDemo = !!(window.__tdDemoMode || (window.localStorage && window.localStorage.getItem('td_demo_mode') === 'true'));
+  }
   if (maxTemp === '--' && isDemo && draft) {
     var intensity = draft.intensity || 'mod';
     if (intensity === 'low') { maxTemp = '18°C'; minTemp = '6°C'; condition = 'Partly cloudy (Demo)'; feelsLike = '14°C'; windSpd = '32 km/h'; }

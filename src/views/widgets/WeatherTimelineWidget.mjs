@@ -31,7 +31,7 @@ var WT_CSS = ''
   // ── Mini body: sparkline stage + stat row ──────────────────────────
   + '.wt-mini-body{display:flex;flex-direction:column;gap:8px;margin-top:2px;}'
   + '[data-widget-state="mini"] .wt-mini-body{display:none!important;}'
-  + '.mn-stage{position:relative;height:64px;background:linear-gradient(180deg,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0.012) 100%),var(--bg-elevated,#162033);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);overflow:hidden;}'
+  + '.mn-stage{position:relative;height:64px;background:linear-gradient(180deg,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0.012) 100%),var(--bg-elevated,#162033);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);overflow:hidden;display:none;}'
   + '.mn-svg{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;}'
   + '.mn-band{position:absolute;top:0;bottom:0;z-index:2;background:linear-gradient(180deg,rgba(16,185,129,0.13) 0%,rgba(6,182,212,0.04) 100%);border-left:2px dashed var(--success-border,rgba(16,185,129,0.35));border-right:2px dashed var(--purple-border,rgba(168,85,247,0.35));pointer-events:none;transition:left 0.3s ease,width 0.3s ease;}'
   + '.mn-dot{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:2px solid #fff;z-index:3;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,0.5);}'
@@ -143,7 +143,14 @@ function _esc(s) {
 }
 
 function _isDemoMode() {
+  // Delegate to the single source of truth (WeatherDemoState).
+  // Fallback to the legacy inline PKA read for the pre-mirror boot
+  // window where the module hasn't loaded yet.
   try {
+    if (typeof window !== 'undefined' && window.WeatherDemoState &&
+        typeof window.WeatherDemoState.isWeatherDemo === 'function') {
+      return window.WeatherDemoState.isWeatherDemo();
+    }
     if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
         typeof window.PluginKeyAvailability.computeStatus === 'function') {
       var st = window.PluginKeyAvailability.computeStatus('weather');
@@ -353,7 +360,7 @@ function buildEvents(d) {
     ev.push({ time: d.coldest.time, ico: '🥶', title: 'Coldest dip', sub: 'Freezing low near dawn — layer up before moving.', val: d.coldest.temp, cls: 'temp-cold', dot: 'cold', warn: freezeWarn, cap: freezeWarn ? 'Freeze' : 'Low' });
     ev.push({ time: d.dawn, ico: '🌅', title: 'Dawn / sunrise', sub: 'First light. Trek window opens from here.', val: '', cls: 'empty', dot: 'cyan' });
   }
-  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended departure', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
+  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn });
   ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, peakCrit: rainWarn });
   if (!isQuick) {
@@ -361,10 +368,10 @@ function buildEvents(d) {
   }
   ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, peakCrit: windWarn });
   if (isQuick) {
-    ev.push({ time: d.returnTime, ico: '🏁', title: 'Return / done', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
+    ev.push({ time: d.returnTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
   } else {
-    ev.push({ time: d.campTime, ico: '⛺', title: 'Recommended arrival / camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
+    ev.push({ time: d.campTime, ico: '⛺', title: 'Recommended camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
     ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be in camp before full dark.', val: '', cls: 'empty', dot: 'cyan' });
   }
 
@@ -514,13 +521,13 @@ function _renderHeader(isDemo, hazInfo) {
   }
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📊', 'Today · Timeline', '', {
+    return window.BaseWidget.header('📊', _t('widget.title.weatherTimeline', 'Timeline'), '', {
       titleId: 'weather-timeline-title',
       i18nKey: 'widget.title.weatherTimeline',
       metaHtml: metaHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">Today · Timeline</span>' + metaHtml + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '</div>';
 }
 
 function _renderMiniBody(d) {

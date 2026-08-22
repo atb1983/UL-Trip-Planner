@@ -99,7 +99,13 @@
   }
 
   function _demoReason(wData) {
+    // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
+      if (typeof window !== 'undefined' && window.WeatherDemoState &&
+          typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
+          window.WeatherDemoState.isWeatherDemo()) {
+        return 'api-key';
+      }
       if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
           typeof window.PluginKeyAvailability.computeStatus === 'function') {
         var st = window.PluginKeyAvailability.computeStatus('weather');

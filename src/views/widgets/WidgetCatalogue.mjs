@@ -225,9 +225,9 @@
   });
 
   WR.registerMeta('WeatherTimeline', {
-    label: '24h Trekking Timeline', icon: '📊', accent: '#38bdf8',
+    label: 'Timeline', icon: '📊', accent: '#38bdf8',
     category: 'cond', type: 'grid',
-    desc: 'Hourly 24h temperature wave, rain & wind gust timeline with depart & camp window pins.',
+    desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.',
     pluginId: 'weather'
   });
 

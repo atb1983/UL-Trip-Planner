@@ -121,6 +121,45 @@
     return {};
   }
 
+  // Get waypoint check-in data for real pace calculation
+  function _getWaypointCheckins() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_waypoint_checkins');
+        if (raw) {
+          var data = JSON.parse(raw);
+          return Array.isArray(data) ? data : [];
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  // Get weather data for water consumption calculation (requires weather plugin)
+  function _getWeatherData() {
+    try {
+      if (typeof window !== 'undefined' && window.atGetWeatherData) {
+        return window.atGetWeatherData();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+// Get elevation profile for total descent calculation
+  function _getElevationProfile() {
+    try {
+      if (typeof window !== 'undefined' && window.atGetElevationProfile) {
+        return window.atGetElevationProfile();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // Check if weather plugin is enabled
+  function _isWeatherPluginEnabled() {
+    return _pluginEnabled('weather');
+  }
+
   function _parseStamp(raw) {
     if (!raw) return null;
     try {
@@ -155,7 +194,7 @@
     if (_cssInjected) return;
     _cssInjected = true;
     var css =
-      '.sf-panel { font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;padding:12px; }' +
+      '.sf-panel { font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;padding:12px 6px; }' +
       '.sf-card { background:rgba(31,42,68,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius-lg,16px);padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px); }' +
       '.sf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }' +
       '.sf-head-l { display:flex;align-items:center;gap:8px; }' +
@@ -306,9 +345,45 @@
     var ascStr = typeof ascent === 'number' ? '+' + ascent + ' m' : ascent;
     var durStr = typeof duration === 'number' ? duration + ' days' : duration;
     var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + ' nights' : '--';
-    var pace = typeof dist === 'number' && typeof duration === 'number' && duration > 0 ?
-      (dist / (duration * 6)).toFixed(1) + ' km/h' : '--'; // rough: ~6h hiking per day
-    var water = draft.waterConsumed || draft.waterLiters || '--';
+
+    // Real avg pace from waypoint check-ins (not estimated)
+    var checkins = _getWaypointCheckins();
+    var pace = '--';
+    if (checkins.length >= 2 && typeof dist === 'number' && dist > 0) {
+      var first = checkins[0];
+      var last = checkins[checkins.length - 1];
+      if (first && last && first.timestamp && last.timestamp) {
+        var elapsedHours = (new Date(last.timestamp).getTime() - new Date(first.timestamp).getTime()) / 3600000;
+        if (elapsedHours > 0) {
+          pace = (dist / elapsedHours).toFixed(1) + ' km/h';
+        }
+      }
+    }
+
+    // Real water consumption from weather data (requires weather plugin)
+    var water = '--';
+    if (_isWeatherPluginEnabled()) {
+      var wx = _getWeatherData();
+      // If weather data available and draft has intensity/activity, we could estimate
+      // For now, only show if explicitly tracked
+      if (draft.waterConsumed != null || draft.waterLiters != null) {
+        water = draft.waterConsumed || draft.waterLiters;
+        water = typeof water === 'number' ? water.toFixed(1) + ' L' : water;
+      }
+    }
+
+    // Real total descent from elevation profile
+    var descent = '--';
+    var elevation = _getElevationProfile();
+    if (elevation && elevation.length > 0) {
+      var totalDescent = 0;
+      for (var i = 1; i < elevation.length; i++) {
+        var diff = elevation[i - 1] - elevation[i];
+        if (diff > 0) totalDescent += diff;
+      }
+      if (totalDescent > 0) descent = '+' + Math.round(totalDescent) + ' m';
+    }
+
     var state = _getTripState();
     // Real timeline (user request): started / finished / elapsed between the
     // actual deploy and completion stamps carried in the confirm state. The
@@ -330,6 +405,15 @@
         '<div class="sf-row"><span class="k">⏳ Elapsed</span><span class="v">' + _esc(elapsedStr) + '</span></div>';
     }
 
+    // Build rows only for available data
+    var rows = [];
+    if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">⛰️ Total ascent</span><span class="v">' + _esc(ascStr) + '</span></div>');
+    if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">' + _esc(descent) + '</span></div>');
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ Duration</span><span class="v">' + _esc(durStr) + '</span></div>');
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>');
+    if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>');
+    if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">' + _esc(water) + '</span></div>');
+
     return '<div class="sf-card">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
@@ -346,12 +430,7 @@
           '<div class="sf-big-label">kilometers covered</div>' +
         '</div>' +
 
-        '<div class="sf-row"><span class="k">⛰️ Total ascent</span><span class="v">' + _esc(ascStr) + '</span></div>' +
-        '<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">--</span></div>' +
-        '<div class="sf-row"><span class="k">⏱ Duration</span><span class="v">' + _esc(durStr) + '</span></div>' +
-        '<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>' +
-        '<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>' +
-        '<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">' + _esc(water) + '</span></div>' +
+        rows.join('') +
         timelineRows +
       '</div>';
   }
