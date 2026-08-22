@@ -169,13 +169,11 @@ export var MissionPlanner = class MissionPlanner {
     missionContext.score = intel.score;
     missionContext.severityColor = intel.maxSeverity === 2 ? 'severe' : (intel.maxSeverity === 1 ? 'moderate' : 'stable');
 
-    globalThis._Logger?.info("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
-    const reportData = await SituationReportPresenter.prepare(missionContext);
-
-    // Merge Data: Combine Planner logic with Presenter's UI output.
+    // The legacy SituationReportPresenter (which prepared the journal UI
+    // payload) was removed — the journal surface now reads the canonical
+    // missionContext fields above, so the final result is merged directly.
     const finalResult = { // No change here
       ...result,
-      ...reportData,
       totalList: uniqueList,
       weight: uniqueList.filter(i => !i.isWorn).reduce((acc, item) => acc + item.weight, 0).toFixed(2),
       nutritionMeta: nutrition,

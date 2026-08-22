@@ -7660,6 +7660,45 @@ function tdWeatherDemoReason() {
   return 'api-key';
 }
 
+/**
+ * Resolve the unified demo weather for the Conditions Preview card.
+ * Same seam + scenario as every other weather surface (ForecastWidget,
+ * Insights, Active Trip): the client WeatherService routes a disabled
+ * provider to WeatherDemoState, so `getWeatherData` returns the scenario
+ * the user picked (or the boot random). Previously the env card showed a
+ * generic seasonal sample (only when a start date existed) or "—" — the
+ * actual weather never reached it. Returns the slim preview shape or null.
+ */
+function tdResolveDemoWeather() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var ws = window.__tdWeatherService || window.WeatherInteractor || null;
+    if (!ws || typeof ws.getWeatherData !== 'function') return null;
+    var origin = '';
+    try {
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (st && st.origin) origin = st.origin;
+    } catch (_) { /* state store unavailable */ }
+    var locKey = origin || 'Mock City';
+    var scenario = 'clear';
+    try {
+      if (window.WeatherDemoState && typeof window.WeatherDemoState.getDemoScenario === 'function') {
+        scenario = window.WeatherDemoState.getDemoScenario(locKey);
+      }
+    } catch (_) { /* scenario seam unavailable — clear default */ }
+    var w = ws.getWeatherData(locKey, true, 'mock', 'day', 0, 'gt18', scenario);
+    var cur = (w && w.current) ? w.current : null;
+    if (!cur || typeof cur.temp !== 'number') return null;
+    return {
+      temp: cur.temp,
+      wind: (typeof cur.wind === 'number') ? cur.wind : null,
+      condition: cur.condition || '',
+      isDemo: true
+    };
+  } catch (_) { /* weather seam unavailable — fall through to seasonal */ }
+  return null;
+}
+
 /** Demo-mode activation: localized warning toast + route to the owning setup
  *  surface (Preferences → API Keys, or → Plugins when the plugin is off). */
 function tdOpenEnvSetup(opts) {
@@ -7810,15 +7849,23 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
   // the weather plugin and the OpenWeather key must both be present for live
   // weather. Caller-supplied data (RPC result / cache / home prefill) is
-  // authoritative and always renders live. Without both, the card shows
-  // deterministic sample temps + a Demo badge + a setup notice — never a
-  // dead "—" shell and never fake "live" values.
+  // authoritative and always renders live. Without live weather, the card
+  // renders the UNIFIED demo scenario (same source as every other weather
+  // surface — never a dead "—" shell and never fake "live" values), badged
+  // Demo with the setup notice. The old deterministic seasonal sample is
+  // the last-resort fallback when even the demo seam is unavailable.
   var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
   // User request: mock/demo data must never count as "live" — the card
   // shows the Demo badge + setup notice instead (the demo fallback is a
   // single source of truth, but it is NOT live weather).
   var hasReal = !!(wx && typeof wx.temp === 'number' && !wx.isDemo && !wx.demo);
   var weatherLive = tdWeatherLive() || hasReal;
+  // Demo fallback: prefer a demo payload already cached from the home
+  // pre-fill; otherwise resolve the scenario through the weather service.
+  var wxDemo = null;
+  if (!hasReal && !weatherLive) {
+    wxDemo = (wx && typeof wx.temp === 'number') ? wx : tdResolveDemoWeather();
+  }
   var demoReason = tdWeatherDemoReason();
   var statusBadge = card.querySelector('#td-env-status');
   var demoNotice = card.querySelector('#td-env-demo-notice');
@@ -7834,6 +7881,15 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   } else if (weatherLive) {
     setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
+  } else if (wxDemo) {
+    var dHi = Math.round(wxDemo.temp + 5);
+    var dLo = Math.round(wxDemo.temp - 8);
+    setText('env-temp', dLo + '°–' + dHi + '°C');
+    if (typeof wxDemo.wind === 'number') {
+      setText('env-wind', Math.round(wxDemo.wind) + ' km/h');
+    } else {
+      setText('env-wind', '\u2014');
+    }
   } else if (sun && state.startDate) {
     // Deterministic seasonal sample (presentation only — never persisted,
     // never sent to the server). sun being non-null guarantees the same
@@ -9209,7 +9265,6 @@ function resetDraft(canvasEl) {
         typeof window.WeatherDemoState.isWeatherDemo === 'function' &&
         window.WeatherDemoState.isWeatherDemo() &&
         typeof window.WeatherDemoState.setRandomDemoScenario === 'function') {
-      console.warn('[DEMO MODE] New trip — picking random scenario');
       window.WeatherDemoState.setRandomDemoScenario();
     }
   } catch (_) {}

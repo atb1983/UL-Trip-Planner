@@ -501,9 +501,18 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
       <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
     </div>
+    <!-- AT-37 parity (user request): per-section empty state — shown only
+         when the Focus grid has no visible widget card. Synced by
+         _syncDashboardSectionEmptyStates on arrange + filter changes. -->
+    <div class="dw-section-empty-state" id="dw-focus-empty" hidden aria-hidden="true">
+      <span class="dw-section-empty-ic" aria-hidden="true">🎯</span>
+      <span class="dw-section-empty-txt">No focus items configured.</span>
+    </div>
   </div>
   <!-- 📂 Everything else section -->
-  <div class="dw-section dw-section-empty" id="dw-secondary-wrap" aria-expanded="true">
+  <!-- AT-37 parity: the section head stays visible when the grid empties —
+       the empty-state message below replaces the old whole-section hide. -->
+  <div class="dw-section" id="dw-secondary-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-secondary-head">
       <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
       <span class="rule" aria-hidden="true"></span>
@@ -515,6 +524,10 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-secondary-grid"></div>
+    <div class="dw-section-empty-state" id="dw-secondary-empty" hidden aria-hidden="true">
+      <span class="dw-section-empty-ic" aria-hidden="true">📂</span>
+      <span class="dw-section-empty-txt">No additional items configured.</span>
+    </div>
   </div>
 </div>
 `;
@@ -897,6 +910,43 @@ function _syncDashboardEmptyState(zoneEl, fCount, sCount) {
     existingEmpty.remove();
   }
 }
+
+// AT-37 parity (user request): per-section empty states. Shown only when
+// THAT section's grid has no visible widget card while the other section
+// still has widgets. When BOTH grids are empty the whole-zone 📭 card
+// (_syncDashboardEmptyState, with its Manage Widgets CTA) is shown instead
+// — three stacked messages would be redundant.
+//
+// fCount / sCount are the visible-widget counts computed by the caller
+// (arrange or filter path) with the shared _slotHasVisibleWidget predicate
+// (mini/collapsed cards still count as visible).
+function _syncDashboardSectionEmptyStates(fCount, sCount) {
+  if (typeof document === 'undefined') return;
+  var bothEmpty = fCount === 0 && sCount === 0;
+  var focusEmpty = document.getElementById('dw-focus-empty');
+  if (focusEmpty) {
+    var focusShown = fCount === 0 && !bothEmpty;
+    if (focusShown) {
+      focusEmpty.removeAttribute('hidden');
+      focusEmpty.setAttribute('aria-hidden', 'false');
+    } else {
+      focusEmpty.setAttribute('hidden', '');
+      focusEmpty.setAttribute('aria-hidden', 'true');
+    }
+  }
+  var secEmpty = document.getElementById('dw-secondary-empty');
+  if (secEmpty) {
+    var secShown = sCount === 0 && !bothEmpty;
+    if (secShown) {
+      secEmpty.removeAttribute('hidden');
+      secEmpty.setAttribute('aria-hidden', 'false');
+    } else {
+      secEmpty.setAttribute('hidden', '');
+      secEmpty.setAttribute('aria-hidden', 'true');
+    }
+  }
+}
+
 // on the current dashboard profile. Uses mountProfile() to mount profile
 // widgets and clear non-profile slots, then applies user visibility
 // overrides and plugin-disabled checks.
@@ -1128,8 +1178,9 @@ function globalArrangeDashboardWidgets() {
   if (fc) fc.textContent = String(fCount);
   var sc = document.getElementById('dw-secondary-count');
   if (sc) sc.textContent = String(sCount);
-  var secWrap = document.getElementById('dw-secondary-wrap');
-  if (secWrap) secWrap.classList.toggle('dw-section-empty', sCount === 0);
+  // The secondary section stays visible when empty — the per-section
+  // empty-state message (synced below) replaces the old whole-section
+  // hide (dw-section-empty class removed in AT-37 parity).
 
   // ── Section collapse — wire click handlers (once per page load) ──
   var focusHead = document.getElementById('dw-focus-head');
@@ -1208,6 +1259,8 @@ function globalArrangeDashboardWidgets() {
   try {
     _syncDashboardEmptyState(document.getElementById('dashboard-widget-zone'), fCount, sCount);
   } catch (_) { /* best-effort — never block arrange */ }
+  // AT-37 parity: per-section empty states (Focus / Everything else).
+  try { _syncDashboardSectionEmptyStates(fCount, sCount); } catch (_) { /* best-effort */ }
   // Apply persisted collapse state (after widgets are arranged).
   // P5.13 — also sync aria-expanded to the visual state. Without this,
   // the template's default aria-expanded="true" + P5.13's .collapsed class
@@ -1467,6 +1520,9 @@ if (typeof window !== 'undefined') {
   // B12 test hook — empty-state sync is exposed so the test suite can
   // exercise the fCount===0 && sCount===0 branch directly.
   window._syncDashboardEmptyState = _syncDashboardEmptyState;
+  // AT-37 test hook — per-section empty-state sync (Focus / Everything
+  // else) exposed for the same reason.
+  window._syncDashboardSectionEmptyStates = _syncDashboardSectionEmptyStates;
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
   // Exposed for tests: dashboard default widget state (Focus expanded,
@@ -1941,6 +1997,9 @@ function globalUpdateCanvasTools() {
       if (fcAfter) fcAfter.textContent = String(fCountAfter);
       var scAfter = document.getElementById('dw-secondary-count');
       if (scAfter) scAfter.textContent = String(sCountAfter);
+      // AT-37 parity: the filter can empty a section (or fill it back) —
+      // keep the per-section empty states in sync with what's on screen.
+      try { _syncDashboardSectionEmptyStates(fCountAfter, sCountAfter); } catch (_) { /* best-effort */ }
     });
   }
 }
@@ -2807,17 +2866,17 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
-  // ── Widget orchestration (via WidgetRegistry profile) ────────────
-  // Uses mountProfile to mount only the widgets relevant to the current
-  // dashboard state (welcome, returning, active). Non-profile widgets
-  // are cleared from the DOM. Per-widget errors are isolated — one bad
-  // mount doesn't block others. Global props (locale) are passed to
-  // every widget; per-slot overrides via data-widget-props JSON attribute.
-  // Scope to the focus grid only so widgets destined for Everything Else
-  // don't get unmounted on initial mount (they move in globalArrangeDashboardWidgets).
-  // ── Arrange widgets into Focus / Everything else sections ────────
-  // Mirrors ActiveTripView's globalArrangeOverviewSections(). Must run
-  // AFTER all widget mounts so slots have populated innerHTML.
+  // ── Widget orchestration ─────────────────────────────────────────
+  // The SINGLE widget-mount seam is globalArrangeDashboardWidgets()
+  // below: it resolves the current profile (welcome/returning/active),
+  // calls WidgetRegistry.mountProfile for focus-grid widgets, mounts the
+  // secondary-grid slots, applies visibility/plugin gates, re-attaches
+  // the WAM menu and re-applies persisted collapse state. Per-widget
+  // errors are isolated inside the registry — one bad mount doesn't
+  // block others. It must run AFTER the canvas innerHTML is populated
+  // so the slots exist. (No separate mountProfile call happens here —
+  // doing so would mount every focus widget a second time and double
+  // the boot-time re-render work.)
   try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
 
   // Dynamic canvas tools — builds context-aware filter pills based on

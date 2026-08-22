@@ -178,6 +178,20 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('ac-mountain-stage-wrap'), 'Included mountain profile SVG stage');
     t.assert(!slot.innerHTML.includes('w-meta warning'), 'No demo badge when the weather key is configured');
     t.assert(slot.innerHTML.includes('LAPSE ENGINE'), 'Non-demo header keeps the LAPSE ENGINE meta badge');
+    // User request ("this is pushed downwards"): the view toggle lives in the
+    // canonical header actions slot (round .widget-action-btn, same as the
+    // Forecast 📈 trend toggle) — NOT in the body top-bar where narrow cards
+    // wrapped it below the telemetry badges.
+    // The mock doesn't parse innerHTML, so locate the header actions span in
+    // the raw string and prove the toggle is rendered right inside it (the
+    // body's ac-top-bar CSS only ever appears in the injected <style> block).
+    const actionsIdx = slot.innerHTML.indexOf('<span class="widget-actions">');
+    const toggleIdx = slot.innerHTML.indexOf('id="ac-view-toggle-btn"');
+    t.assert(slot.innerHTML.includes('widget-actions') && slot.innerHTML.includes('widget-action-btn'),
+      'View toggle rendered in the canonical header actions slot (widget-action-btn)');
+    t.assert(actionsIdx !== -1 && toggleIdx !== -1 && toggleIdx > actionsIdx
+      && toggleIdx < slot.innerHTML.indexOf('<div class="ac-body">'),
+      'Toggle button sits in the header actions slot, ABOVE the body ac-top-bar row');
   });
 
   await tester.group('3. Dual-View Toggle Interaction', (t) => {
@@ -190,16 +204,23 @@ const tester = new SimpleTester();
     const viewProfile = slot.querySelector('#ac-view-profile');
 
     t.assert(toggleBtn != null, 'Found view toggle button');
-    
+    t.assert(slot.innerHTML.includes('aria-pressed="false"'), 'Toggle starts unpressed (aria-pressed=false in header HTML)');
+
     // Toggle to Mountain Profile
     toggleBtn.trigger('click');
     t.assert(viewTelemetry.style.display === 'none', 'Telemetry view hidden after 1st click');
     t.assert(viewProfile.style.display === 'flex', 'Profile view displayed after 1st click');
+    t.assert(toggleBtn.getAttribute('aria-pressed') === 'true', 'Toggle pressed after switching to profile');
+    t.assert(toggleBtn.textContent.trim() === '📊', 'Toggle icon swaps to 📊 (telemetry) when profile is shown');
+    t.assert(toggleBtn.classList.contains('active'), 'Toggle carries the active tint in profile view');
 
     // Toggle back to Telemetry Cards
     toggleBtn.trigger('click');
     t.assert(viewProfile.style.display === 'none', 'Profile view hidden after 2nd click');
     t.assert(viewTelemetry.style.display === 'grid', 'Telemetry view restored after 2nd click');
+    t.assert(toggleBtn.getAttribute('aria-pressed') === 'false', 'Toggle unpressed when back on telemetry');
+    t.assert(toggleBtn.textContent.trim() === '🏔️', 'Toggle icon returns to 🏔️ (profile) on telemetry view');
+    t.assert(!toggleBtn.classList.contains('active'), 'Toggle active tint cleared on telemetry view');
   });
 
   await tester.group('4. Interactive Physics Calculation', (t) => {

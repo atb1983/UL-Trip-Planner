@@ -103,6 +103,21 @@ var WX_THRESH = {
   UV: 8
 };
 
+// ── Plugin gating boundaries for weather safety surfaces ────────────────
+// The following are factual weather safety and are NOT gated by plugin_insights:
+//   - atHydrateHeroWeather hazard chips (🚩 Wind, ❄️ Cold, ☀️ UV, 🌧️ Rain)
+//   - "Confirm Weather Briefing" button + flow
+//   - WX_THRESH threshold checks
+// These are core trip-safety surfaces, not narrative advisories.
+//
+// The following ARE gated by plugin_insights (and disappear when off):
+//   - atComputeTripScore / atHydrateScoreCard (score ring + breakdown)
+//   - atDeriveAdvisories / atHydrateInsightsCard (narrative HIGH/MED list)
+//   - slot-score-at widget
+//
+// Travel Tips (tips plugin) is independent and not mentioned here.
+// See docs/weather-demo-widget-audit.md for the full consumer map.
+
 function atLoadConfirmState() {
   try {
     var raw = window.localStorage && window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
@@ -1780,24 +1795,11 @@ function _atBriefingT(key, fallback) {
 // P4.4 PR-N: Real service seam — tries LogisticsEvaluator first when
 // exposed on window (post-P6.1 DI). Falls back to the deterministic
 // heuristics below when the service isn't wired (test sandbox, pre-load).
-
-// Demo mode (no weather API key): surface a SEVERE (red) advisory so the
-// red-warning flow is testable without live data (user request). Only when
-// no severe advisory already exists — real severe conditions take precedence.
-function _atDemoSevereAdvisoryList(advisories) {
-  if (!advisories || !advisories.length) return advisories;
-  var hasHigh = false;
-  for (var i = 0; i < advisories.length; i++) {
-    if (advisories[i] && advisories[i].severity === 'high') { hasHigh = true; break; }
-  }
-  if (hasHigh || !atIsWeatherDemo()) return advisories;
-  return [{
-    icon: '🚩',
-    title: 'Severe weather watch (demo)',
-    sub: 'No weather API key configured — this red advisory is demo data so you can test the severe-warning flow.',
-    severity: 'high'
-  }].concat(advisories);
-}
+// The 2026-08 fabricated "🚩 Severe weather watch (demo)" red advisory
+// was removed: demo mode shows only advisories derived from the actual
+// (scenario) weather, so a benign scenario no longer pretends to be
+// severe. Real severe conditions (freezing, high wind, heavy rain, heat)
+// surface as high-severity items on their own.
 
 function atDeriveAdvisories(draft) {
   if (!draft) draft = {};
@@ -1810,19 +1812,74 @@ function atDeriveAdvisories(draft) {
 
   // P4.4 real-service seam: LogisticsEvaluator.prepare() → advisory items.
   // LogisticsEvaluator is exposed on globalThis by server.js (startServer()
-  // mirror). When P6.1 DI lands the full provider injection, this path
-  // activates automatically. For now it's a conditional seam —
-  // the heuristics below are the honest fallback.
+  // mirror) and via WeatherService.mjs's import. When P6.1 DI lands the
+  // full provider injection, this path activates automatically. For now
+  // it's a conditional seam — the heuristics below are the honest fallback.
   var LE = (typeof window !== 'undefined' && window.LogisticsEvaluator) ||
            (typeof globalThis !== 'undefined' && globalThis.LogisticsEvaluator);
   if (LE && typeof LE.prepare === 'function') {
     try {
-      var targetTemp = intensity === 'high' ? 5 : (intensity === 'low' ? 18 : 12);
+      // Scenario-aware weather: pull the ACTUAL conditions through the same
+      // seam as the hero + focus weather cards (live forecast when a key is
+      // configured, the unified WeatherDemoState scenario in demo mode).
+      // This used to build a synthetic intensity-only object, so every trip
+      // showed the same constant advisories ("Standard layers" /
+      // "Temperature: 12°C") regardless of the real weather. When no weather
+      // data resolves (test sandbox, pre-load), fall back to the intensity
+      // constants below so behavior is unchanged.
+      var wData = null;
+      try {
+        var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor) : null;
+        if (ws && typeof ws.getWeatherData === 'function') {
+          wData = ws.getWeatherData(draft.origin || 'Mock City', false, draft.forecastSource || 'live');
+        }
+      } catch (_) { /* weather fetch failed — intensity fallback below */ }
+      var cur = (wData && wData.current) ? wData.current : null;
+      var hasWx = !!(cur && typeof cur.temp === 'number');
+
+      var targetTemp = hasWx ? Math.round(cur.temp)
+        : (intensity === 'high' ? 5 : (intensity === 'low' ? 18 : 12));
+      var feel = targetTemp - 3;
+      if (hasWx && cur.feel != null) {
+        var _feelParsed = parseFloat(String(cur.feel));
+        if (!isNaN(_feelParsed)) feel = Math.round(_feelParsed);
+      }
+      var condition = hasWx ? String(cur.condition || 'N/A') : 'N/A';
+      var maxWind = hasWx && typeof cur.wind === 'number' ? Math.round(cur.wind)
+        : (intensity === 'high' ? 35 : (intensity === 'low' ? 15 : 25));
+      // With real weather present the rain baseline comes from the data
+      // (liquid precipitation only); intensity constants are the no-data
+      // fallback only.
+      var maxRain = hasWx ? 0 : (intensity === 'high' ? 40 : (intensity === 'low' ? 10 : 25));
+      var filteredSlots = [];
+      if (hasWx && wData && wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
+        var _hourly = wData.days[0].hourly;
+        for (var _hi = 0; _hi < _hourly.length; _hi++) {
+          var _h = _hourly[_hi] || {};
+          var _slot = (_h.slot && typeof _h.slot.temp === 'number') ? _h.slot : _h;
+          if (!_slot || typeof _slot.temp !== 'number') continue;
+          if (typeof _slot.wind === 'number' && Math.round(_slot.wind) > maxWind) maxWind = Math.round(_slot.wind);
+          // Rain counts only for liquid precipitation — a snow scenario
+          // (cold) must not trigger the "Heavy Rain" advisory.
+          var _condL = String(_slot.condition || '').toLowerCase();
+          if (/rain|drizzle|thunder|storm|shower/.test(_condL)) {
+            var _r = (typeof _slot.rain === 'number') ? Math.round(_slot.rain) : 0;
+            if (_r > maxRain) maxRain = _r;
+          }
+          filteredSlots.push({ temp: String(Math.round(_slot.temp)) });
+        }
+      }
+      // A real-time current read may carry its own precipitation %.
+      if (hasWx && typeof cur.rain === 'number' && cur.rain > maxRain &&
+          !/snow|ice/.test(String(cur.condition || '').toLowerCase())) {
+        maxRain = Math.round(cur.rain);
+      }
+
       var weather = {
-        maxRain: intensity === 'high' ? 40 : (intensity === 'low' ? 10 : 25),
-        maxWind: intensity === 'high' ? 35 : (intensity === 'low' ? 15 : 25),
-        filteredSlots: [],
-        check: { temp: targetTemp, feelsLike: targetTemp - 3, wind: 25, condition: 'N/A' },
+        maxRain: maxRain,
+        maxWind: maxWind,
+        filteredSlots: filteredSlots,
+        check: { temp: targetTemp, feelsLike: feel, wind: maxWind, condition: condition },
         isHighIntensity: intensity === 'high',
       };
       var context = {
@@ -1831,16 +1888,24 @@ function atDeriveAdvisories(draft) {
         gearRange: { min: 0, max: 0 },
         logicOverridden: false,
         activity: draft.activity || 'Hiking',
-        weatherObj: null,
+        weatherObj: wData || null,
       };
       var result = LE.prepare(weather, context);
       if (result) {
+        // Severity follows the actual hazard, not just the trip intensity:
+        // a freezing/heavy-rain/high-wind/heat advisory is a REAL red item,
+        // so the demo-severe banner doesn't stack on top of it (and the
+        // NEXT-button warning count reflects the actual conditions).
+        var wxSev = intensity === 'high' ? 'high' : 'med';
+        if (result.weatherTooltip && /High Wind|Heavy Rain|Freezing|High UV/.test(String(result.weatherTooltip))) {
+          wxSev = 'high';
+        }
         var serviceAdvisories = [
-          { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.', severity: intensity === 'high' ? 'high' : 'med' },
+          { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.', severity: wxSev },
           { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
           { icon: '🌡', title: 'Temperature: ' + (result.minTemp || targetTemp) + '°C', sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
-        return _atDemoSevereAdvisoryList(serviceAdvisories.slice(0, 3));
+        return serviceAdvisories.slice(0, 3);
       }
     } catch (_) { /* LogisticsEvaluator call failed — fall through to heuristics */ }
   }
@@ -1875,7 +1940,7 @@ function atDeriveAdvisories(draft) {
   while (out.length < 3) {
     out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.', severity: 'low' });
   }
-  return _atDemoSevereAdvisoryList(out.slice(0, 3));
+  return out.slice(0, 3);
 }
 
 // Weather advisory counts for the current draft — shared by the
@@ -2574,6 +2639,10 @@ function globalArrangeActiveTripWidgets() {
   }
   // Keep the filter pills/counts in sync with the arranged visibility.
   try { atUpdateCanvasTools(); } catch (_) {}
+  // AT-37: the arrange pass can hide the last visible widget (plugin
+  // toggles, Customize hide-all) or reveal one — re-sync the section
+  // empty states so the message can never be stale in either direction.
+  try { atSyncSectionEmptyStates(); } catch (_) {}
 }
 
 // ── Step-aware Focus / Everything-Else split (user request) ───────
@@ -2920,6 +2989,56 @@ function _atSlotHasVisibleWidget(el) {
   return true;
 }
 
+// AT-37: canonical section empty-state sync. Shared by globalUpdateTripUI
+// (mount + confirm-state syncs), globalArrangeActiveTripWidgets (arrange /
+// Customize / plugin toggles) and the filter-pill click path so the
+// "No … configured." message can never appear while its grid shows a
+// widget card (user request: don't show the empty state if the section
+// has other widgets showing). A slot counts as visible when it has a
+// rendered .widget chrome root that isn't display:none; mini (collapsed)
+// widgets still count — their header + mini preview stay on screen, so a
+// section full of collapsed cards is not "empty".
+function atSyncSectionEmptyStates(canvas) {
+  if (!canvas) {
+    if (typeof document !== 'undefined') canvas = document;
+    else return;
+  }
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var pairs = [
+    ['#ov-focus-grid', '#ov-focus-empty'],
+    ['#ov-secondary-grid', '#ov-secondary-empty']
+  ];
+  for (var p = 0; p < pairs.length; p++) {
+    var grid = canvas.querySelector(pairs[p][0]);
+    var empty = canvas.querySelector(pairs[p][1]);
+    if (!grid || !empty || typeof grid.querySelectorAll !== 'function') continue;
+    var slots = grid.querySelectorAll('[data-widget]');
+    var anyVisible = false;
+    for (var i = 0; i < slots.length; i++) {
+      if (_atSlotHasWidgetVisible(slots[i])) { anyVisible = true; break; }
+    }
+    if (anyVisible) {
+      if (typeof empty.setAttribute === 'function') {
+        empty.setAttribute('hidden', '');
+        empty.setAttribute('aria-hidden', 'true');
+      }
+    } else {
+      if (typeof empty.removeAttribute === 'function') empty.removeAttribute('hidden');
+      if (typeof empty.setAttribute === 'function') empty.setAttribute('aria-hidden', 'false');
+    }
+  }
+}
+
+// Helper for atSyncSectionEmptyStates: true when the slot has a rendered,
+// visible widget card (.widget chrome root). Mirrors the dashboard's
+// _slotHasVisibleWidget — mini (collapsed) widgets count as visible.
+function _atSlotHasWidgetVisible(slot) {
+  if (!slot || !slot.style || slot.style.display === 'none') return false;
+  var widgetEl = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .widget') : null;
+  if (!widgetEl) return false;
+  return !widgetEl.style || widgetEl.style.display !== 'none';
+}
+
 // i18nKey must match a 'dashboard.canvas.filter.*' entry in the view dict
 // (DashboardView.html). The pill builder only emits a [data-i18n] span when
 // i18nKey exists — an unknown category keeps its plain English fallback
@@ -3123,6 +3242,10 @@ function atUpdateCanvasTools() {
           fslot.style.display = (matches && !isHidden && !atSlotPluginHidden(fslot.id, vis) && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
         }
       }
+      // AT-37: the filter can empty a grid (no visible widget for the
+      // selected category) or reveal widgets again — re-sync the section
+      // empty states so they always match what's on screen.
+      try { atSyncSectionEmptyStates(); } catch (_) {}
     });
   }
 
@@ -6038,6 +6161,11 @@ function globalActiveTripOnModeChange(mode) {
           }
         }
       } catch (_) { /* best-effort */ }
+      // AT-37: async widgets render their .widget card AFTER the mount-time
+      // sync — re-run the section empty-state sync so a late-rendered
+      // widget hides the message instead of leaving it stale on screen
+      // (both Focus and Everything-Else).
+      try { atSyncSectionEmptyStates(); } catch (_) {}
     };
     setTimeout(_atReapplyAfterAsync, 500);
     setTimeout(_atReapplyAfterAsync, 1500);
@@ -7588,7 +7716,29 @@ function atShowConfirmDialog(opts) {
 
 function atReviewHazards() {
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var titles = atWeatherWarningTitles();
+  // List BOTH severity tiers — the red (high) serious hazards and the
+  // yellow (med) advisories — with a matching icon per item (user request:
+  // "show the serious and the normal ones, add a yellow icon for the normal
+  // ones"). Built from the same advisory source as atWeatherWarningTitles
+  // so the dialog can never disagree with the hero footer counts.
+  var items = [];
+  try {
+    var advisories = atDeriveAdvisories(atReadTripDraft());
+    var seen = {};
+    for (var ai = 0; ai < advisories.length; ai++) {
+      var adv = advisories[ai];
+      if (!adv || (adv.severity !== 'high' && adv.severity !== 'med')) continue;
+      var t = String(adv.title || '').trim();
+      if (!t || seen[t]) continue;
+      seen[t] = true;
+      items.push({ name: t, emoji: adv.severity === 'high' ? '🚩' : '⚠️' });
+    }
+  } catch (_) { /* advisory derivation unavailable — title-only fallback below */ }
+  if (!items.length) {
+    // Last resort: the title-only list (all red) when the advisory source
+    // cannot be reached in the caller's context.
+    items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; });
+  }
   var finishReview = function () {
     cs.hazardsAcknowledged = true;
     cs.hazardFingerprint = atHazardFingerprint();
@@ -7606,7 +7756,7 @@ function atReviewHazards() {
   var shown = atShowConfirmDialog({
     title: 'Review serious hazards',
     message: 'These conditions may affect your route. Review and acknowledge them before continuing.',
-    items: titles.slice(0, 5).map(function (title) { return { name: title, emoji: '🚩' }; }),
+    items: items,
     confirmLabel: 'Acknowledge & Continue',
     type: 'danger',
     onConfirm: finishReview
@@ -8272,54 +8422,12 @@ function globalUpdateTripUI(canvas) {
 
   // Deprecated pre-deploy trip (user request): stale start-time banner.
   atUpdateDeprecatedBanner(canvas);
-  // AT-37: Focus grid empty state. Show the empty-state message when
-  // no focus widgets are visible (all hidden by profile or plugin
-  // overrides, or no widget mounted in the slot). A slot counts as
-  // visible only when it has mounted content (non-empty innerHTML) AND
-  // is not hidden via display:none.
-  function _slotHasVisibleWidget(slot) {
-    if (!slot || slot.style.display === 'none') return false;
-    // A slot counts as visible only when it has a rendered widget card
-    // (.widget chrome root) that isn't hidden. Mirrors the dashboard's
-    // _slotHasVisibleWidget so empty slots never mask the empty state.
-    var widgetEl = slot.querySelector(':scope > .widget');
-    if (!widgetEl) return false;
-    return widgetEl.style.display !== 'none';
-  }
-  var focusGrid = canvas.querySelector('#ov-focus-grid');
-  var focusEmpty = canvas.querySelector('#ov-focus-empty');
-  if (focusGrid && focusEmpty) {
-    var focusSlots = focusGrid.querySelectorAll('[data-widget]');
-    var anyVisible = false;
-    for (var vi = 0; vi < focusSlots.length; vi++) {
-      if (_slotHasVisibleWidget(focusSlots[vi])) { anyVisible = true; break; }
-    }
-    if (anyVisible) {
-      focusEmpty.setAttribute('hidden', '');
-      focusEmpty.setAttribute('aria-hidden', 'true');
-    } else {
-      focusEmpty.removeAttribute('hidden');
-      focusEmpty.setAttribute('aria-hidden', 'false');
-    }
-  }
-
-  // Secondary grid empty state — show when no secondary widgets are visible.
-  var secGrid = canvas.querySelector('#ov-secondary-grid');
-  var secEmpty = canvas.querySelector('#ov-secondary-empty');
-  if (secGrid && secEmpty) {
-    var secSlots = secGrid.querySelectorAll('[data-widget]');
-    var secVisible = false;
-    for (var svi = 0; svi < secSlots.length; svi++) {
-      if (_slotHasVisibleWidget(secSlots[svi])) { secVisible = true; break; }
-    }
-    if (secVisible) {
-      secEmpty.setAttribute('hidden', '');
-      secEmpty.setAttribute('aria-hidden', 'true');
-    } else {
-      secEmpty.removeAttribute('hidden');
-      secEmpty.setAttribute('aria-hidden', 'false');
-    }
-  }
+  // AT-37: Focus/Secondary grid empty states. A section's empty state is
+  // only shown when NO slot in that grid has a visible widget card — it
+  // must never sit alongside mounted widgets (user request). Re-evaluated
+  // here (mount + confirm-state syncs) and from the arrange / filter paths
+  // so a visibility change can never leave a stale empty state.
+  try { atSyncSectionEmptyStates(canvas); } catch (_) {}
 }
 
 
@@ -8983,6 +9091,7 @@ if (typeof window !== 'undefined') {
   window.atStepFocusSlots = atStepFocusSlots;
   window.atAllMovableSlots = atAllMovableSlots;
   window.atUpdateCanvasTools = atUpdateCanvasTools;
+  window.atSyncSectionEmptyStates = atSyncSectionEmptyStates;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.

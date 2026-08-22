@@ -411,7 +411,15 @@ function buildEvents(d) {
     if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
   }
 
-  function hh(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  // Hour keys in the series are zero-padded STRINGS ("02", "14"), so the
+  // naive `h < 10` check would treat "02" as 2 and prepend a second '0'
+  // ("002:00"). Coerce to a number first (user report: Heaviest rain showed
+  // "002:00").
+  function hh(h) {
+    var n = parseInt(h, 10);
+    if (isNaN(n)) return String(h) + ':00';
+    return (n < 10 ? '0' : '') + n + ':00';
+  }
   function NUM(s) { var m = String(s).match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
   var coldestNum = NUM(d.coldest && d.coldest.temp);
 
@@ -518,13 +526,30 @@ function renderHourlyGrid(grid, d) {
 // ══════════════════════════════════════════════════════════════════════
 function _resolveMultiDayData(props) {
   if (props && props.multiDayData) return props.multiDayData;
+
+  // Trip draft (designer state) → origin + quick-trip window. A sub-day trip
+  // (durationDays < 1, e.g. a 2–3h loop starting now) has NO overnight, so
+  // the timeline must show ONE day anchored to the real depart → return
+  // window instead of the default 3-day roster (user report: a quick trip
+  // "starting now" showed multiple days).
+  var draft = null;
+  var origin = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
+      if (rawDraft) { try { draft = JSON.parse(rawDraft) || null; } catch (_) {} }
+      if (draft && draft.origin) origin = draft.origin;
+    }
+  } catch (_) {}
+  var quickDur = (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0 && draft.durationDays < 1)
+    ? draft.durationDays : 0;
+  var isQuick = quickDur > 0;
+
   var wData = null;
   try {
     if (typeof window !== 'undefined') {
       var ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
       if (ws && typeof ws.getWeatherData === 'function') {
-        var origin = (window.localStorage && window.localStorage.getItem('td_shell_designer_draft'))
-          ? JSON.parse(window.localStorage.getItem('td_shell_designer_draft')).origin : null;
         if (!origin && typeof window.globalLocationStore !== 'undefined' && window.globalLocationStore.getHomeLocationFlat) {
           var home = window.globalLocationStore.getHomeLocationFlat();
           if (home && home.name) origin = home.name;
@@ -536,7 +561,68 @@ function _resolveMultiDayData(props) {
     }
   } catch (_) {}
 
+  // Quick-trip window from the draft's startDate (local "HH:MM" in the ISO
+  // string) + durationDays → depart/return clock times, capped at 23:59.
+  function quickWindow() {
+    var m = String(draft && draft.startDate || '').match(/T(\d{2}):(\d{2})/);
+    var depMin = m
+      ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10))
+      : (new Date().getHours() * 60 + new Date().getMinutes());
+    var retMin = Math.min(23 * 60 + 59, depMin + Math.round(quickDur * 24 * 60));
+    function hhmm(min) {
+      var hh = Math.floor(min / 60); var mm = min % 60;
+      return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+    return { depMin: depMin, retMin: retMin, departTime: hhmm(depMin), returnTime: hhmm(retMin) };
+  }
+
+  // Build ONE quick-trip day from a 24h {t,r,g} series, with the depart /
+  // return hour cells flagged so the band + pins + event list read as a
+  // single evening/short loop (no camp row).
+  function quickDay(series, wdLabel, dateLabel) {
+    var win = quickWindow();
+    var depH = Math.floor(win.depMin / 60);
+    var retH = Math.floor(win.retMin / 60);
+    var minT = 999, maxT = -999;
+    var minTime = '00:00', maxTime = '00:00';
+    var cells = [];
+    for (var h = 0; h < 24; h++) {
+      var src = series[h] || null;
+      var t = src && src.t != null ? src.t : 18;
+      var r = src && src.r != null ? src.r : 0;
+      var g = src && src.g != null ? src.g : 12;
+      var hStr = (h < 10 ? '0' : '') + h;
+      if (t < minT) { minT = t; minTime = hStr + ':00'; }
+      if (t > maxT) { maxT = t; maxTime = hStr + ':00'; }
+      cells.push({ h: hStr, t: Math.round(t * 10) / 10, r: Math.round(r), g: Math.round(g), depart: h === depH, return: h === retH && retH !== depH });
+    }
+    return {
+      date: 'Quick · ' + (wdLabel || 'Today') + (dateLabel ? ', ' + dateLabel : ''),
+      quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: win.departTime, returnTime: win.returnTime, campTime: null,
+      coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime, label: 'Return' },
+      hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime, label: 'Peak' },
+      hours: cells
+    };
+  }
+
   if (wData && Array.isArray(wData.days) && wData.days.length > 0) {
+    if (isQuick) {
+      var day0 = wData.days[0];
+      var hourly0 = Array.isArray(day0.hourly) ? day0.hourly : [];
+      var series = [];
+      for (var hq = 0; hq < 24; hq++) {
+        var slotObj = hourly0[hq] ? (hourly0[hq].slot || hourly0[hq]) : null;
+        series.push({
+          t: slotObj && slotObj.temp != null ? slotObj.temp : (day0.peak ? day0.peak.temp : 18),
+          r: slotObj && slotObj.rain != null ? slotObj.rain : 0,
+          g: slotObj && slotObj.wind != null ? slotObj.wind : 12
+        });
+      }
+      return { 1: quickDay(series, day0.weekday, day0.dateLabel) };
+    }
+
     var result = {};
     for (var dIdx = 0; dIdx < Math.min(3, wData.days.length); dIdx++) {
       var d = wData.days[dIdx];
@@ -576,6 +662,11 @@ function _resolveMultiDayData(props) {
       };
     }
     return result;
+  }
+  if (isQuick) {
+    // No weather data (sandbox / pre-load): derive the quick day from the
+    // canonical quick-trip scenario series so it still shows ONE day.
+    return { 1: quickDay(DEFAULT_MULTI_DAY[4].hours, 'Today', null) };
   }
   return DEFAULT_MULTI_DAY;
 }

@@ -36,6 +36,13 @@
     + '.fc-hero-temp{font-family:Outfit,sans-serif;font-weight:850;font-size:24px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;letter-spacing:-0.5px;}'
     + '.fc-hero-range{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-top:3px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fc-trend-wrap{margin:0 0 10px;position:relative;}'
+    + '.fc-trend-wrap[hidden]{display:none!important}'
+    // Trend chart visibility switch (header action, persisted). The base
+    // .widget-action-btn is the canonical round header icon button; these
+    // overrides only add the off state + neutralize the legacy _forms.css
+    // button margin leak.
+    + '.fc-trend-toggle{margin:0;box-sizing:border-box;}'
+    + '.fc-trend-toggle[aria-checked="false"]{opacity:0.5;border-color:rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-tertiary,#64748b);box-shadow:none;}'
     + '.fc-trend-svg{display:block;width:100%;height:auto;overflow:visible;}'
     + '.fc-trend-tooltip{position:absolute;top:0;left:0;padding:6px 10px;background:rgba(15,23,42,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.4);}'
     + '.fc-trend-tooltip.visible{opacity:1;}'
@@ -250,7 +257,11 @@
     var h = window.BaseWidget.header('🌤️', 'Forecast', null, {
       titleId: 'forecast-widget-title',
       i18nKey: 'widget.title.forecast',
-      metaHtml: '<span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>'
+      metaHtml: '<span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
+      // Right-aligned header action: temperature-trend chart visibility
+      // switch (role=switch, persisted under td_fc_trend_visible). Trusted
+      // chrome slot — no user input.
+      actionsHtml: '<button type="button" class="widget-action-btn fc-trend-toggle" role="switch" aria-checked="true" aria-label="' + _esc(_t('widget.forecast.trend.toggle', 'Show or hide the temperature trend chart')) + '" title="' + _esc(_t('widget.forecast.trend.toggle', 'Show or hide the temperature trend chart')) + '">📈</button>'
     });
 
     // Mini-preview: shown when widget is collapsed
@@ -398,6 +409,9 @@
       setAttr('fc-hero-cond', 'class', 'fc-hero-cond fc-grade-' + grade);
       setText('fc-hero-sub', hRain > 0 ? '🌧️ ' + Math.round(hRain) + '% rain chance' : (hCond ? 'Mostly ' + _shortCondition(hCond) : ''));
       setText('fc-hero-temp', temp != null ? Math.round(temp) + '°' : '--');
+      // Theme color grading: the big hero temp tints with the temperature
+      // (freezing → cold blue … hot → red), same grade scale as the day cards.
+      setAttr('fc-hero-temp', 'class', 'fc-hero-temp fc-grade-' + grade);
       setText('fc-hero-range', (hHigh != null ? Math.round(hHigh) + '°' : '--') + ' / ' + (hLow != null ? Math.round(hLow) + '°' : '--'));
     }
 
@@ -521,14 +535,10 @@
             scenario = window.WeatherDemoState.getDemoScenario(locKey);
           }
         } catch (_) {}
-        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather scenario:', scenario);
         var w = null;
         try {
           w = ws.getWeatherData(locKey, true, 'mock', 'day', 0, 'gt18', scenario);
-        } catch (getWxErr) {
-          console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather getWeatherData THREW:', getWxErr && getWxErr.message);
-        }
-        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather getWeatherData result keys:', w ? Object.keys(w).join(',') : 'null/undefined', 'days:', w && w.days ? w.days.length : 'none');
+        } catch (_) {}
         if (w && Array.isArray(w.days) && w.days.length > 0) {
           var mappedDays = w.days.map(function (d) {
             return {
@@ -544,7 +554,6 @@
           });
           return { current: w.current, days: mappedDays, demo: true };
         }
-        console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather: getWeatherData returned no days, falling back to hardcoded');
       }
     } catch (_) {}
 
@@ -572,7 +581,6 @@
         start: { condition: spec.condition }
       };
     });
-    console.warn('[DEMO MODE] ForecastWidget _buildDemoWeather: using HARDCODED fallback');
     return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };
   }
 
@@ -729,9 +737,9 @@
     if (!slotEl) return;
     _clearDemoInteraction(slotEl);
     slotEl.innerHTML = POPULATED_TEMPLATE;
+    _wireTrendToggle(slotEl);
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
-    console.warn('[DEMO MODE] ForecastWidget _renderDemo: reason=', reason);
     // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
     // Insights/Score demo pattern; the old fc-meta-demo class was never
     // defined, so the badge fell back to the default cyan accent).
@@ -813,6 +821,49 @@
     _renderData(slotEl, weather);
   }
 
+  // ── Trend chart visibility toggle (persisted) ────────────────────
+  // `td_fc_trend_visible` — owned by ForecastWidget. Shape: '1' (show,
+  // the default when the key is absent) or '0' (hide). No migration
+  // needed: missing key = visible. Persisted so the choice survives
+  // dashboard re-arranges and reloads.
+  var FC_TREND_KEY = 'td_fc_trend_visible';
+  function _fcTrendVisible() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return true;
+      var raw = window.localStorage.getItem(FC_TREND_KEY);
+      return raw === null ? true : raw !== '0';
+    } catch (_) { return true; }
+  }
+  function _applyTrendVisibility(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+      var vis = _fcTrendVisible();
+      var btn = slotEl.querySelector('.fc-trend-toggle');
+      var chart = slotEl.querySelector('#fc-trend-chart');
+      if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
+      if (chart) chart.hidden = !vis;
+    } catch (_) { /* non-DOM slot (test mock) — skip */ }
+  }
+  function _wireTrendToggle(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+      _applyTrendVisibility(slotEl);
+      var btn = slotEl.querySelector('.fc-trend-toggle');
+      if (btn && typeof btn.addEventListener === 'function') {
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var next = !_fcTrendVisible();
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem(FC_TREND_KEY, next ? '1' : '0');
+            }
+          } catch (_) { /* storage unavailable — state still applies in-memory */ }
+          _applyTrendVisibility(slotEl);
+        });
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   // ─── Mount ───────────────────────────────────────────────────
   function mountForecastWidget(slotEl, props) {
     props = props || {};
@@ -821,13 +872,10 @@
     var homeLocation = props.homeLocation || getHomeLocation();
     var forceRefresh = !!props.forceRefresh;
 
-    console.warn('[DEMO MODE] ForecastWidget mount: homeLocation=', homeLocation ? (homeLocation.name || homeLocation.lat + ',' + homeLocation.lon) : 'none', 'props.weather=', !!props.weather);
-
     // Missing location is a setup gap, not an empty product state. Show the
     // same useful demo forecast as the missing-key path and explain the next
     // step on tap.
     if (!_hasValidLocation(homeLocation)) {
-      console.warn('[DEMO MODE] ForecastWidget mount: no valid location, rendering demo');
       _renderDemo(slotEl, 'location');
       return;
     }
@@ -835,12 +883,12 @@
     // Render the UI structure first with placeholders.
     _clearDemoInteraction(slotEl);
     slotEl.innerHTML = POPULATED_TEMPLATE;
+    _wireTrendToggle(slotEl);
 
     // A caller-provided response is authoritative: it may be a cached or
     // provider-selected result, so do not replace it by inspecting browser
     // key state. Normal dashboard mounts take the status-gated path below.
     if (props.weather) {
-      console.warn('[DEMO MODE] ForecastWidget mount: using props.weather, demo=', !!props.weather.demo);
       if (props.weather.demo === true) {
         _renderDemo(slotEl, 'unavailable');
       } else {
@@ -852,9 +900,7 @@
     // A configured key is intentionally determined through the centralized
     // status seam. No raw key is read by this widget.
     var demoReason = _getDemoReason();
-    console.warn('[DEMO MODE] ForecastWidget mount: demoReason=', demoReason);
     if (demoReason === 'api-key') {
-      console.warn('[DEMO MODE] ForecastWidget mount: rendering demo because demoReason=api-key');
       _renderDemo(slotEl, demoReason);
       return;
     }
@@ -864,28 +910,23 @@
     // replace the loading shell with the clearly labeled demo state.
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
-        console.warn('[DEMO MODE] ForecastWidget mount: making RPC call');
         window.cachedRpc('getWeatherForecast',
           { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
           'live', false,
           { forceRefresh: forceRefresh }
         ).then(function (data) {
-          console.warn('[DEMO MODE] ForecastWidget RPC response:', data ? 'has data' : 'null', data && data.days ? data.days.length + ' days' : 'no days');
           if (data && data.days && data.days.length > 0) {
             _renderLive(slotEl, data);
           } else {
             _renderDemo(slotEl, _getDemoReason());
           }
         }).catch(function () {
-          console.warn('[DEMO MODE] ForecastWidget mount: RPC failed, rendering demo');
           _renderDemo(slotEl, _getDemoReason());
         });
       } else {
-        console.warn('[DEMO MODE] ForecastWidget mount: cachedRpc not available, rendering demo');
         _renderDemo(slotEl, 'unavailable');
       }
     } catch (_) {
-      console.warn('[DEMO MODE] ForecastWidget mount: exception, rendering demo');
       _renderDemo(slotEl, _getDemoReason());
     }
   }

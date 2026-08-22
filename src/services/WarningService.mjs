@@ -26,6 +26,7 @@
  * severity levels, and safety score calculation.
  */
 import { getThresholds } from '../utils/config-accessor.mjs';
+import { MissionWindowService } from './MissionWindowService.mjs';
 
 export const WarningService = {
   SEVERITY: {

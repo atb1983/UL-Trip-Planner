@@ -107,8 +107,6 @@ function createMockElement(tag) {
       if (selector === '#wtf-sh-gust') return this._shGust || (this._shGust = createMockElement('strong'));
       if (selector === '#wtf-sh-status') return this._shStatus || (this._shStatus = createMockElement('span'));
       if (selector === '#wtf-tl-stage') return this._tlStage || (this._tlStage = createMockElement('div'));
-      if (selector === '[data-tl-mode-menu]') return this._tlMenuBtn || (this._tlMenuBtn = createMockElement('button'));
-      if (selector === '.tl-mode-pop') return this._tlModePop || (this._tlModePop = createMockElement('div'));
       if (selector === '#wtf-view-list') return this._viewList || (this._viewList = createMockElement('div'));
       if (selector === '#wtf-view-timeline') return this._viewTimeline || (this._viewTimeline = createMockElement('div'));
       if (selector === '#wtf-hazard') return this._hazard || (this._hazard = createMockElement('div'));
@@ -137,16 +135,6 @@ function createMockElement(tag) {
           });
         }
         return this._toggleBtns;
-      }
-      if (selector === '.tl-mode-pop button' || selector === '[data-tl-mode]') {
-        if (!this._modeBtns) {
-          this._modeBtns = ['both', 'hourly', 'temp'].map(m => {
-            const b = createMockElement('button');
-            b.setAttribute('data-tl-mode', m);
-            return b;
-          });
-        }
-        return this._modeBtns;
       }
       return [];
     }
@@ -255,42 +243,76 @@ const tester = new SimpleTester();
     timelineBtn.trigger('click');
 
     t.assert(slot.innerHTML.includes('tl-stage'), 'Timeline stage rendered after switching');
-    t.assert(slot.innerHTML.includes('tl-mode-menu'), 'Detail-mode menu (⋯ button) rendered in the stage');
+    // User request: the ⋯ detail-mode menu was removed — the stage must NOT
+    // contain the menu button or its Both/Hourly/Temp popover.
+    t.assert(!slot.innerHTML.includes('tl-mode-menu'), 'Detail-mode ⋯ menu removed from the stage');
     const view = slot.querySelector('#wtf-view-timeline');
-    t.assert(view.innerHTML.includes('data-tl-mode="both"') && view.innerHTML.includes('data-tl-mode="hourly"') && view.innerHTML.includes('data-tl-mode="temp"'),
-      'Mode menu has both/hourly/temp options');
+    t.assert(!view.innerHTML.includes('data-tl-mode'), 'Mode popover options removed from the timeline markup');
     t.assert(slot.innerHTML.includes('wt-svg-temp-curve'), 'Data-driven temperature curve SVG present');
-    t.assert(/<path d="M /.test(slot.innerHTML), 'Curve path is data-driven (M command present)');
+    // The timeline body renders into #wtf-view-timeline (NOT the mount
+    // slot) — assert the rendered HTML through the view element. These
+    // were the pre-existing suite failures: the runtime NaN bug (status
+    // row coerced to "NaN" by a stray `+` on a comment line) made them
+    // fail in the browser, and the mock never propagated view.innerHTML
+    // into slot.innerHTML, so the assertions could not pass either way.
+    t.assert(/<path d="M /.test(view.innerHTML), 'Curve path is data-driven (M command present)');
     t.assert(slot.innerHTML.includes('wt-trek-window-band'), 'Trek-window band present');
-    t.assert(slot.innerHTML.includes('wt-timeline-pin depart'), 'Departure pin present');
-    t.assert(slot.innerHTML.includes('wtf-sh-status'), 'Scrub HUD status readout present');
+    t.assert(view.innerHTML.includes('wt-timeline-pin depart'), 'Departure pin present');
+    t.assert(view.innerHTML.includes('wtf-sh-status'), 'Scrub HUD status readout present');
+    // Regression (user report "…29 km/h</strong></span>NaN"): the status
+    // row must render INSIDE the HUD — a bare "NaN" right after the gust
+    // readout means a string-concatenation `+` was lost to a comment line.
+    const hud = view.innerHTML.indexOf('wt-scrub-hud');
+    t.assert(hud !== -1 && !/wt-scrub-hud[\s\S]{0,400}NaN/.test(view.innerHTML),
+      'scrub HUD contains the status row and NO stray NaN');
     t.assert(slot.innerHTML.includes('.wt-scrub-hud{margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;'),
       'scrub HUD wraps the status readout to its own line');
     t.assert(slot.innerHTML.includes('.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;'),
       'scrub HUD readouts do not shrink or wrap individually');
-    t.assert(slot.innerHTML.includes('wtf-sh-time'), 'Scrub HUD time readout present');
+    t.assert(view.innerHTML.includes('wtf-sh-time'), 'Scrub HUD time readout present');
     t.assert(slot.innerHTML.includes('tl-detail-strip'), 'Hourly detail strip present');
     t.assert(slot.innerHTML.includes('tl-hour-lbl'), 'Hourly strip labels present');
-
-    // Detail-mode menu: open the ⋯ popover, pick Hourly, assert the stage
-    // class + the option's aria-checked state.
-    const stage = slot.querySelector('#wtf-tl-stage');
-    const menuBtn = slot.querySelector('[data-tl-mode-menu]');
-    const pop = slot.querySelector('.tl-mode-pop');
-    menuBtn.trigger('click');
-    t.assert(pop.getAttribute('hidden') == null, 'Mode popover opens after clicking the ⋯ button');
-    const modeBtns = pop.querySelectorAll('[data-tl-mode]');
-    const hourlyBtn = modeBtns[1];
-    // The mock has no event bubbling, so drive the POP's click listener
-    // with a minimal event whose target resolves to the option (real DOM:
-    // the button click bubbles to the pop and closest('[data-tl-mode]')
-    // finds it).
-    pop.trigger('click', { target: { closest: () => hourlyBtn } });
-    t.assert(stage.classList.contains('mode-hourly'), 'Hourly mode class applied after choosing it in the mode menu');
-    t.assert(hourlyBtn.getAttribute('aria-checked') === 'true', 'Hourly option marked aria-checked after click');
   });
 
-  await tester.group('5. Day Switch jumps to the day separator + updates hazard', (t) => {
+  // User request: a quick trip (2–3h starting now) must not render the
+  // multi-day roster — no day tabs, a single Quick day, return (not camp)
+  // closing the loop, and the depart/return pins in the timeline view.
+  await tester.group('5. Quick trip renders ONE day, no day tabs, return loop', (t) => {
+    // weekday 'Today' is deliberately NOT a real weekday token, so
+    // _futureEvents never treats the day as "today" and the full event list
+    // renders deterministically regardless of the machine clock.
+    const days = [{
+      weekday: 'Today', dateLabel: 'Demo',
+      hourly: Array.from({ length: 24 }, (_, i) => ({ slot: { temp: 20 - i * 0.5, rain: (i % 4) * 10, wind: 10 + i } }))
+    }];
+    const { sandbox } = runSandbox({
+      localStorage: {
+        getItem: (k) => k === 'td_shell_designer_draft'
+          ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T14:30', durationDays: 0.1 })
+          : null
+      },
+      __tdWeatherService: { getWeatherData: () => ({ days }) }
+    });
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot);
+
+    t.assert(slot.innerHTML.indexOf('class="wtf-day-tabs"') === -1,
+      'no day-tab row for a single quick-trip day');
+    t.assert(slot.innerHTML.includes('Quick · Today'), 'list renders the Quick day label');
+    t.assert(slot.innerHTML.includes('Recommended return'), 'quick loop closes with a RETURN row');
+    t.assert(!slot.innerHTML.includes('Recommended camp'), 'no CAMP row on a quick trip');
+    t.assert(!slot.innerHTML.includes('wtf-day-sep-2'), 'no second day separator');
+
+    // Timeline view shows the depart + return pins (clipped quick loop).
+    const toggleBtns = slot.querySelectorAll('.wtf-view-toggle button');
+    toggleBtns[1].trigger('click');
+    const view = slot.querySelector('#wtf-view-timeline');
+    t.assert(view.innerHTML.includes('wtf-pin-depart'), 'depart pin in the quick-loop timeline');
+    t.assert(view.innerHTML.includes('wtf-pin-return'), 'return pin in the quick-loop timeline');
+    t.assert(!view.innerHTML.includes('wtf-pin-camp'), 'no camp pin in the quick-loop timeline');
+  });
+
+  await tester.group('6. Day Switch jumps to the day separator + updates hazard', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot);

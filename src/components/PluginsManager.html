@@ -117,6 +117,35 @@
     } catch (e) { /* fetch may not exist in test envs */ }
   };
 
+  // ── Dashboard arrange-dedup gate (2026-08) ─────────────────────────
+  // Boot reaches globalApplyPlugins from several overlapping async paths
+  // (DOMContentLoaded, /api/auth/preferences restore ×2 via
+  // globalSyncUserPreferences + handleFirstRun's globalUpdateUserInfo,
+  // onboarding preset), and every call used to re-run
+  // globalArrangeDashboardWidgets(), which REMOUNTS every dashboard
+  // widget (wipe slot DOM + re-render). A cold load re-rendered the
+  // whole widget grid ~10+ times for identical flag state — visible as a
+  // burst of repeated widget-mount logs (Forecast, Near Events cache
+  // hits, etc.). Two mitigations:
+  //  1. Fingerprint gate — globalApplyPlugins records the effective
+  //     plugin-flag + tier state and only re-arranges when it changed.
+  //  2. Same-tick coalescer — back-to-back arrange requests (applyPlugins
+  //     + syncPreferences direct restore) collapse into one remount.
+  // User-triggered paths (WidgetPanel toggles, WAM, customize menu) call
+  // window.globalArrangeDashboardWidgets directly and are untouched.
+  var _lastPluginFingerprint = null;
+  var _pluginArrangeQueued = false;
+  function _scheduleDashboardArrange() {
+    if (_pluginArrangeQueued) return;
+    _pluginArrangeQueued = true;
+    setTimeout(function () {
+      _pluginArrangeQueued = false;
+      if (typeof window.globalArrangeDashboardWidgets === 'function') {
+        try { window.globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
+      }
+    }, 0);
+  }
+
   function globalSyncUserPreferences() {
     fetch('/api/auth/preferences')
       .then(res => res.json())
@@ -155,9 +184,13 @@
               }
             }
           } catch (_) { /* best-effort */ }
-          if (typeof window.globalArrangeDashboardWidgets === 'function' &&
-              (data.preferences.td_widget_visibility || data.preferences.td_widget_order)) {
-            try { window.globalArrangeDashboardWidgets(); } catch (_) {}
+          // The home location and widget layout were restored into
+          // localStorage directly above. Same-tab writes do NOT fire the
+          // native `storage` event, so re-arrange the grid here — routed
+          // through the same-tick coalescer so a plugin-flags change from
+          // the globalApplyPlugins() call above lands as ONE remount.
+          if (data.preferences.td_widget_visibility || data.preferences.td_widget_order) {
+            _scheduleDashboardArrange();
           }
           if (data.preferences.has_seen_welcome_message === 'true' || data.preferences.has_seen_welcome_message === true) {
             localStorage.setItem('has_seen_welcome_message', 'true');
@@ -270,6 +303,17 @@
     // pro-mode session).
     const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
     const userIsPro = tier === 'pro';
+
+    // Arrange-dedup fingerprint — the widget grid only depends on these
+    // effective flags + the tier. Read AFTER _seedDiscoveryFromInspiration
+    // so a first-boot seed registers as a change. See the gate comment
+    // next to _scheduleDashboardArrange above.
+    const _fp = [celestial, lunar, discovery, trends, insights, pitch, sky, tips,
+      locations, mock, history, weather, geolocation, gearManager,
+      adventureTeam, activitiesPlugin, nutrition, ultralight, lifetime,
+      sponsorslideshow, statusBar, tier].join('|');
+    const _pluginStateChanged = _fp !== _lastPluginFingerprint;
+    _lastPluginFingerprint = _fp;
 
     // Phase 55: target the menu body inside the open `#smc-system-menu`
     // shared-modal subtree. The static `.menu-list` selector no longer
@@ -543,9 +587,13 @@
       window.globalRefreshSidebar();
     }
     // Re-arrange dashboard widgets so disabled-plugin widgets are hidden
-    // from the dashboard grid immediately.
-    if (typeof window.globalArrangeDashboardWidgets === 'function') {
-      window.globalArrangeDashboardWidgets();
+    // from the dashboard grid immediately. Gated: only re-mount the grid
+    // when a plugin flag or the user tier actually changed (boot calls
+    // this function several times with identical state — see the dedup
+    // gate). Coalesced so a same-tick syncPreferences restore collapses
+    // into this single remount.
+    if (_pluginStateChanged) {
+      _scheduleDashboardArrange();
     }
 
     // Update the notification bell counter badge after every plugin-apply.

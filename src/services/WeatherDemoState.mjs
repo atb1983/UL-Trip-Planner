@@ -89,19 +89,6 @@ function _isValidScenario(key) {
   return key && VALID_KEYS.indexOf(key) !== -1;
 }
 
-function _describeScenario(key) {
-  var descriptions = {
-    clear:   '20°C, wind 5 km/h, rain 0%, UV 4, Clear — no hazards',
-    bad:     '9°C, wind 22 km/h, rain 75%, UV 1, Rain — 🌧️ Rain hazard',
-    cold:    '-3°C, wind 24 km/h, snow showers, UV 0 — ❄️ Cold hazard',
-    windy:   '16°C, wind 52 km/h, rain 15%, UV 3, Wind — 🚩 Wind hazard',
-    heat:    '36°C, wind 8 km/h, rain 0%, UV 10, Clear — ☀️ UV hazard',
-    extreme: '-8°C / 4°C, wind 72 km/h, thunderstorm, UV 0 — 🚩 Wind + ❄️ Cold + 🌧️ Rain hazards',
-    night:   '5°C, wind 10 km/h, rain 0%, UV 0, Clear — no hazards'
-  };
-  return descriptions[key] || 'unknown scenario';
-}
-
 /**
  * Stable deterministic hash from a location key string.
  * Used to pick a consistent default scenario when the user
@@ -177,6 +164,18 @@ export const WeatherDemoState = {
   },
 
   /**
+   * True when a demo weather scenario has been explicitly persisted — the
+   * canonical key or a legacy key holding a valid weather scenario
+   * ('clear' counts as an explicit choice). The load-time bootstrap uses
+   * this to avoid re-randomizing over a user's explicit pick.
+   *
+   * @returns {boolean}
+   */
+  hasPersistedScenario() {
+    return !!(_isValidScenario(_readLS(LS_CANONICAL)) || _isValidScenario(_readLS(LS_LEGACY)));
+  },
+
+  /**
    * Persist a demo weather scenario choice.
    * Writes to the canonical `td_demo_weather_scenario` key only.
    *
@@ -186,7 +185,6 @@ export const WeatherDemoState = {
   setDemoScenario(scenario) {
     if (!_isValidScenario(scenario)) return false;
     _writeLS(LS_CANONICAL, scenario);
-    console.warn('[DEMO MODE] Scenario set:', scenario, _describeScenario(scenario));
     try {
       if (typeof globalThis !== 'undefined' && globalThis.WeatherInteractor && typeof globalThis.WeatherInteractor.clearCache === 'function') {
         globalThis.WeatherInteractor.clearCache();
@@ -248,7 +246,6 @@ export const WeatherDemoState = {
   setRandomDemoScenario() {
     var keys = VALID_KEYS.filter(function (k) { return k !== 'clear'; });
     var pick = keys[Math.floor(Math.random() * keys.length)];
-    console.warn('[DEMO MODE] Random scenario picked:', pick, _describeScenario(pick));
     this.setDemoScenario(pick);
     return pick;
   },

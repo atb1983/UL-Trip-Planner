@@ -243,10 +243,13 @@ async function runTests() {
       'med count includes MED label');
   });
 
-  await tester.group('demo mode surfaces a red (severe) advisory for testability', (t) => {
-    // User request: with the weather API key missing (demo mode), the
-    // Insights & Warnings widget must show a red/high advisory so the
-    // severe-warning flow can be tested without live data.
+  await tester.group('demo mode no longer fabricates a red advisory; list reflects real advisories', (t) => {
+    // User request (2026-08): the fabricated "Severe weather watch (demo)"
+    // red advisory was removed. Demo mode now shows only advisories
+    // derived from the actual (scenario) weather, so a benign scenario
+    // must not pretend to be severe. With no weather data (and no
+    // severe derived advisory) the HIGH count is 0 and the demo banner
+    // string never appears.
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low"}' },
       pluginKeyAvailability: {
@@ -259,11 +262,11 @@ async function runTests() {
     const high = slot._textByFingerprint['data-bind="ov-insight-high"'] || '';
     const sub = slot._textByFingerprint['data-bind="ov-insight-sub"'] || '';
     const list = slot._textByFingerprint['#ov-advice-list'] || '';
-    t.assert(/[1-9]/.test(high) && high.indexOf('HIGH') !== -1,
-      'demo mode populates a non-zero HIGH count (got "' + high + '")');
-    t.assert(/[1-9]/.test(sub), 'demo mode raises the advisory count (got "' + sub + '")');
-    t.assert(list.indexOf('Severe weather watch (demo)') !== -1,
-      'demo mode lists the red demo advisory in the advice list');
+    t.assert(high.indexOf('0 HIGH') !== -1,
+      'no fabricated red advisory without severe conditions (got "' + high + '")');
+    t.assert(/[1-9]/.test(sub), 'demo mode still raises derived advisories (got "' + sub + '")');
+    t.assert(list.indexOf('Severe weather watch (demo)') === -1,
+      'demo banner string is gone from the advice list');
   });
 
   await tester.group('severe hazards: card shows the review CTA that opens the hazard dialog', (t) => {
@@ -273,10 +276,15 @@ async function runTests() {
     // confirm-forecast dialog), so review is reachable where warnings are
     // listed.
     const reviewCalls = [];
+    // Real high-severity scenario (gale-force wind ≥ 40 km/h → 🚩 advisory).
+    // The fabricated demo red advisory is gone, so a high item must come
+    // from the weather itself.
     const sb = buildSandbox({
       storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low"}' },
-      pluginKeyAvailability: {
-        computeStatus: function () { return { available: false, demo: true, keyName: 'OPENWEATHER_API_KEY' }; }
+      weatherService: {
+        getWeatherData: function () {
+          return { current: { wind: 45, temp: 18, rain: 5, condition: 'Windy' } };
+        }
       }
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

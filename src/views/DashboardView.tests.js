@@ -2080,6 +2080,82 @@ async function runTests() {
       'es locale: English fallback NOT leaked into the rendered text');
   });
 
+  // ─── AT-37 parity: per-section empty states (Focus / Everything else) ──
+  await tester.group('AT-37: dashboard per-section empty states sync', async (t) => {
+    // Template declares both per-section empty states + the secondary
+    // section no longer hides as a whole (message replaces the hide).
+    t.assert(mjsSrc.indexOf('id="dw-focus-empty"') !== -1,
+      'WIDGET_GRID_TEMPLATE declares the Focus section empty state');
+    t.assert(mjsSrc.indexOf('id="dw-secondary-empty"') !== -1,
+      'WIDGET_GRID_TEMPLATE declares the Everything-else empty state');
+    t.assert(mjsSrc.indexOf('No focus items configured.') !== -1,
+      'Focus empty-state copy present');
+    t.assert(mjsSrc.indexOf('No additional items configured.') !== -1,
+      'Everything-else empty-state copy present');
+    t.assert(!/dw-section dw-section-empty"/.test(mjsSrc),
+      'secondary section no longer starts hidden (dw-section-empty class removed)');
+    t.assert(htmlSrc.indexOf('.dw-section-empty-state[hidden]') !== -1,
+      'CSS re-asserts [hidden] display:none (author display:flex would override UA rule)');
+    t.assert(htmlSrc.indexOf('.dw-section.collapsed .dw-section-empty-state') !== -1,
+      'CSS hides the section empty state when the section is collapsed');
+
+    // Functional: element stubs for the two message nodes, then drive the
+    // exported sync through every (fCount, sCount) combination.
+    function stubEl(id) {
+      const attrs = { hidden: '' };
+      return {
+        id: id,
+        _attrs: attrs,
+        setAttribute(k, v) { attrs[k] = String(v); },
+        removeAttribute(k) { delete attrs[k]; },
+        getAttribute(k) { return attrs[k] !== undefined ? attrs[k] : null; },
+      };
+    }
+    const focusEl = stubEl('dw-focus-empty');
+    const secEl = stubEl('dw-secondary-empty');
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const sync = sb.sandbox.window._syncDashboardSectionEmptyStates;
+    t.assert(typeof sync === 'function', '_syncDashboardSectionEmptyStates exposed on window');
+    // Swap in a fake document whose getElementById returns the stubs.
+    sb.sandbox.document = {
+      getElementById(id) {
+        if (id === 'dw-focus-empty') return focusEl;
+        if (id === 'dw-secondary-empty') return secEl;
+        return null;
+      },
+    };
+
+    // Both grids have widgets → both messages hidden.
+    sync(3, 4);
+    t.assert(focusEl.getAttribute('hidden') === '', 'focus message hidden when focus grid has widgets');
+    t.assert(secEl.getAttribute('hidden') === '', 'secondary message hidden when secondary grid has widgets');
+
+    // Focus empty, secondary populated → only the focus message shows.
+    sync(0, 4);
+    t.assert(focusEl.getAttribute('hidden') === null, 'focus message shown when only the secondary grid has widgets');
+    t.assert(focusEl.getAttribute('aria-hidden') === 'false', 'focus message aria-hidden=false when shown');
+    t.assert(secEl.getAttribute('hidden') === '', 'secondary message stays hidden when its grid has widgets');
+
+    // Secondary empty, focus populated → only the secondary message shows.
+    sync(3, 0);
+    t.assert(focusEl.getAttribute('hidden') === '', 'focus message hidden when focus grid has widgets');
+    t.assert(secEl.getAttribute('hidden') === null, 'secondary message shown when only the focus grid has widgets');
+    t.assert(secEl.getAttribute('aria-hidden') === 'false', 'secondary message aria-hidden=false when shown');
+
+    // Both empty → zone 📭 card owns the message; per-section messages
+    // suppressed to avoid triple-stacking.
+    sync(0, 0);
+    t.assert(focusEl.getAttribute('hidden') === '', 'focus message suppressed when both grids are empty (zone card shows)');
+    t.assert(secEl.getAttribute('hidden') === '', 'secondary message suppressed when both grids are empty (zone card shows)');
+
+    // Arrange + filter call sites re-sync the messages.
+    t.assert(mjsSrc.indexOf('_syncDashboardSectionEmptyStates(fCount, sCount)') !== -1,
+      'arrange pass re-syncs the per-section empty states');
+    t.assert(mjsSrc.indexOf('_syncDashboardSectionEmptyStates(fCountAfter, sCountAfter)') !== -1,
+      'category-filter click re-syncs the per-section empty states');
+  });
+
   // ─── B13: plugin re-enable restores dashboard widgets automatically ──
   // Regression pin for "if a plugin is now enabled (after being disabled),
   // the widget should become visible automatically, without an app restart."
