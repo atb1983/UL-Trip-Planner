@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="w-sn-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="w-sn-cld" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <filter id="w-sn-sh" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#w-sn-bg)"/>
+  <g id="weather-snow" filter="url(#w-sn-sh)">
+    <!-- Cloud Body -->
+    <path d="M150 280 C100 280 70 245 70 200 C70 160 110 135 150 135 C170 90 230 70 290 70 C360 70 410 115 410 170 C445 175 470 205 470 240 C470 280 435 280 390 280 Z" fill="url(#w-sn-cld)"/>
+    
+    <!-- Snowflake 1 (Center) -->
+    <g transform="translate(256, 365)" stroke="#38bdf8" stroke-width="6" stroke-linecap="round">
+      <line x1="0" y1="-30" x2="0" y2="30"/>
+      <line x1="-26" y1="-15" x2="26" y2="15"/>
+      <line x1="-26" y1="15" x2="26" y2="-15"/>
+      <circle cx="0" cy="0" r="4" fill="#ffffff"/>
+    </g>
+    
+    <!-- Snowflake 2 (Left) -->
+    <g transform="translate(160, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round">
+      <line x1="0" y1="-22" x2="0" y2="22"/>
+      <line x1="-19" y1="-11" x2="19" y2="11"/>
+      <line x1="-19" y1="11" x2="19" y2="-11"/>
+      <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+    </g>
+    
+    <!-- Snowflake 3 (Right) -->
+    <g transform="translate(352, 415)" stroke="#e0f2fe" stroke-width="5" stroke-linecap="round">
+      <line x1="0" y1="-22" x2="0" y2="22"/>
+      <line x1="-19" y1="-11" x2="19" y2="11"/>
+      <line x1="-19" y1="11" x2="19" y2="-11"/>
+      <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

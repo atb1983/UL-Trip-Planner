@@ -2520,6 +2520,43 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {
+  // Providers format feels-like as a string ("-8°C") in demo/live payloads.
+  // The score must parse it so the wind-chill penalty fires (was falling
+  // back to raw temp and missing the cold penalty entirely).
+  const wxWin = makeDefaultSandboxWindow();
+  wxWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: -3, feel: '-8°C', wind: 24, rain: 0, uvi: 0 } }; },
+  };
+  const sandbox = runOrchestratorInSandbox(wxWin);
+  const info = sandbox.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  // feels-like -8 → severity ladder gives −16 (cold) → 84. Wind 24 < 30 →
+  // no wind penalty. A flat −10 would have left the "hypothermia risk" day
+  // at 90 — the scaled ladder is what makes the score agree with the hero
+  // and the Insights warnings.
+  tester.assertEq(info.score, 84, 'feels-like -8°C → cold ladder −16 → score 84 (got ' + info.score + ')');
+  tester.assert(info.hasLiveWeather === true, 'demo payload still counts as live weather');
+  const tempDed = info.deductions.filter(function (d) { return d.label === 'Temp impact'; });
+  tester.assert(tempDed.length === 1 && tempDed[0].val === 16,
+    'Temp impact deduction is −16 for feels-like −8°C (got ' + (tempDed[0] && tempDed[0].val) + ')');
+});
+
+tester.group('Group 17-D — cold penalty ladder scales with feels-like severity', function () {
+  function scoreFor(feel) {
+    const win = makeDefaultSandboxWindow();
+    win.__tdWeatherService = {
+      getWeatherData: function () { return { current: { temp: 5, feel: feel, wind: 5, rain: 0, uvi: 0 } }; },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    return sb.window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' }).score;
+  }
+  tester.assertEq(scoreFor('2°C'), 92, 'feels-like 2°C → mildest cold tier −8 → 92');
+  tester.assertEq(scoreFor('5°C'), 100, 'feels-like 5°C → no cold penalty → 100');
+  tester.assertEq(scoreFor('-3°C'), 88, 'feels-like -3°C → cold −12 → 88');
+  tester.assertEq(scoreFor('-8°C'), 84, 'feels-like -8°C → severe cold −16 → 84');
+  tester.assertEq(scoreFor('-15°C'), 80, 'feels-like -15°C → extreme cold −20 → 80');
+});
+
 tester.group('Group 17-B — overview sections use the canonical hide/show toggle', function () {
   const sandbox = runOrchestratorInSandbox();
   // Focus template is embedded in AT_CANVAS_TEMPLATE (not separately exported);
@@ -3017,8 +3054,8 @@ tester.group('Group 24-W — atDeriveAdvisories feeds the real scenario into Log
     'freezing advisory is severity high (real red hazard), got ' + (adv[0] && adv[0].severity));
   tester.assert(adv.some(function (a) { return a.title === 'Heavy insulation'; }),
     'cold scenario → Heavy insulation clothing advisory');
-  tester.assert(adv.some(function (a) { return a.title === 'Temperature: -3°C'; }),
-    'cold scenario → Temperature advisory reflects the scenario (-3°C), not 12°C');
+  tester.assert(adv.some(function (a) { return a.title === 'Temperature: -3°C · feels like -6°C'; }),
+    'cold scenario → Temperature advisory shows the scenario temp AND the feels-like (-3°C · feels like -6°C)');
 
   // No weather service → intensity fallback stays intact (temp 12 for mod).
   const sandbox2 = runOrchestratorInSandbox();
@@ -3312,6 +3349,124 @@ tester.group('Group 24-C — atDeployWarningReasons is the single warning source
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(/var _incomplete = atDeployWarningReasons\(\);/.test(atSrc),
     'globalDeployMission dialog consumes atDeployWarningReasons (single source)');
+});
+
+// ─── Group 24-C2: zero hazards → the conditions Brief step is auto- ────
+// satisfied (user request: no hazards → no weather confirm, skip the step).
+// With zero HIGH/MED advisories the confirm-weather CTA is not shown, the
+// START TRIP button is available immediately, and globalDeployMission starts
+// without the weather gate.
+tester.group('Group 24-C2 — zero hazards skip the weather confirm step', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atWeatherStepSatisfied === 'function',
+    'atWeatherStepSatisfied exposed on window');
+
+  function seed(confirmState) {
+    sandbox.window.atClearActiveTripState();
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(confirmState));
+    sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+    // NOTE: the module's confirm state is the context-global
+    // (sandbox.tdTripConfirmState), not window.tdTripConfirmState — mirror
+    // the real mid-session deploy where globalDeployMission mutates the
+    // module var + persists before the UI sync (same pattern as 24-D).
+    sandbox.tdTripConfirmState = confirmState;
+    sandbox.window.atLoadConfirmState = function () { return confirmState; };
+    sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    // Zero-hazard world: no advisories at all, so every gate reads the same.
+    sandbox.window.atDeriveAdvisories = function () { return []; };
+    sandbox.atWeatherWarningCounts = function () { return { high: 0, med: 0 }; };
+  }
+
+  // (a) Helper semantics: confirmed → satisfied; zero warnings → satisfied;
+  //     HIGH/MED warnings + unconfirmed → NOT satisfied.
+  seed({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: false }) === true,
+    'zero hazards + unconfirmed → Brief step auto-satisfied');
+  sandbox.atWeatherWarningCounts = function () { return { high: 0, med: 2 }; };
+  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: false }) === false,
+    'caution advisories + unconfirmed → NOT auto-satisfied');
+  sandbox.atWeatherWarningCounts = function () { return { high: 1, med: 0 }; };
+  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: true }) === true,
+    'explicitly confirmed → satisfied regardless of hazards');
+
+  // (b) Deploy warning reasons: zero hazards → no weather reason.
+  seed({ weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
+  const reasons = sandbox.window.atDeployWarningReasons();
+  tester.assert(reasons.indexOf('Weather forecast not confirmed') === -1,
+    'zero hazards: skipped weather step absent from the deploy warning reasons');
+
+  // (c) Deploy row: zero hazards + unconfirmed → confirm-weather CTA hidden,
+  //     START TRIP button visible immediately.
+  seed({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  const ctaStyle = {};
+  const btnStyle = {};
+  sandbox.window.atHydrateDeployBtn({
+    querySelector: function (sel) {
+      if (sel === '#at-deploy-btn') return { style: btnStyle, classList: { remove: function () {}, add: function () {} }, querySelector: function () { return null; }, setAttribute: function () {} };
+      if (sel === '#at-confirm-weather-cta') return { style: ctaStyle, querySelector: function () { return null; }, classList: { remove: function () {}, add: function () {} }, setAttribute: function () {} };
+      return null;
+    },
+  });
+  tester.assert(ctaStyle.display === 'none', 'zero hazards: confirm-weather CTA hidden');
+  tester.assert(btnStyle.display === '', 'zero hazards: START TRIP button visible immediately');
+
+  // (d) Deploy gate: zero hazards + unconfirmed → globalDeployMission starts
+  //     the trip and records the skipped Brief step as confirmed.
+  seed({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  sandbox.window.globalDeployMission();
+  tester.assertEq(sandbox.tdTripConfirmState.tripState, 'active',
+    'zero hazards: deploy starts the trip without a weather confirm');
+  tester.assert(sandbox.tdTripConfirmState.weatherConfirmed === true,
+    'zero hazards: deploy records the skipped Brief step as confirmed');
+
+  // (e) Stepper: zero hazards + unconfirmed → Brief milestone reads
+  //     "Ready to start" with no pending tint and no warning badge.
+  function makeStepEl(binds) {
+    const el = {
+      _className: '', _binds: binds || {}, _badge: null,
+      style: {},
+      set className(v) { this._className = String(v); },
+      get className() { return this._className; },
+      classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {}, removeAttribute: function () {},
+      querySelector: function (sel) {
+        if (sel === '.rm-weather-badge') {
+          if (!this._badge) this._badge = { hidden: null, className: '', textContent: '', setAttribute: function () {} };
+          return this._badge;
+        }
+        return null;
+      },
+    };
+    return el;
+  }
+  seed({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  const steps = {};
+  const stateEls = {};
+  const road = { querySelector: function () { return null; } };
+  sandbox.window.atHydrateStepper({
+    querySelector: function (sel) {
+      if (sel === '#at-rm-stepper') return road;
+      if (sel === '.ha-step[data-rm-step="weather"]') return steps.weather || (steps.weather = makeStepEl(stateEls));
+      if (sel === '.ha-step[data-rm-step="ontrail"]') return steps.ontrail || (steps.ontrail = makeStepEl(stateEls));
+      if (sel === '.ha-step[data-rm-step="summary"]') return steps.summary || (steps.summary = makeStepEl(stateEls));
+      var bindMatch = /^\[data-bind="([^"]+)"\]$/.exec(sel);
+      if (bindMatch) {
+        stateEls[bindMatch[1]] = stateEls[bindMatch[1]] || { _text: '', set textContent(v) { this._text = String(v); }, get textContent() { return this._text; } };
+        return stateEls[bindMatch[1]];
+      }
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+    ownerDocument: null,
+  });
+  tester.assert(/Ready to start/.test(stateEls['rm-step-state-weather'] && stateEls['rm-step-state-weather']._text),
+    'zero hazards: Brief milestone reads Ready to start (no confirm pending)');
+  tester.assert(!/warn-/.test(steps.weather._className),
+    'zero hazards: Brief milestone carries no warning tint');
+  tester.assert(steps.weather._badge && steps.weather._badge.hidden === true,
+    'zero hazards: no weather warning badge');
 });
 
 // ─── Group 24-D: incomplete-step START TRIP tap shows confirm modal ──
@@ -4641,12 +4796,13 @@ tester.group('Group 24-D9 — gear manager plugin off: gear step skipped (no Gea
 // ─── Group 24-D8: mount default panel skips the gear step when off ────
 // User request: the steps are DYNAMIC — opening the active trip with the
 // conditions done but the Gear Manager plugin DISABLED must land on the
-// NEXT step (the depart/plan state), never on the (non-existent) gear
+// NEXT step (the briefing panel), never on the (non-existent) gear
 // checklist panel. Regression: the pre-deploy default-panel routing used a
 // fixed weather→gear→plan order, so weatherConfirmed + !packedComplete
 // opened gear-checklist even when gearManager was off (while the stepper,
-// CTA, hint and atResolveActiveStep all skipped it).
-tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (weather → plan directly)', function () {
+// CTA, hint and atResolveActiveStep all skipped it). The Plan panel was
+// removed (user request) — Briefing is the single pre-deploy side surface.
+tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (weather → briefing)', function () {
   function makeMountSandbox(confirmState, pluginOn) {
     const win = makeDefaultSandboxWindow();
     win.globalShellMode = {
@@ -4717,31 +4873,31 @@ tester.group('Group 24-D8 — gear plugin off: mount default panel skips gear (w
   }
 
   // Conditions done, gear NOT packed, gearManager OFF → the default panel
-  // must be the depart/plan state (weather → start directly), NOT
-  // gear-checklist. The stepper + atResolveActiveStep already skip gear;
-  // the mount routing must agree.
+  // must be the briefing panel (the Plan panel was removed — Briefing is
+  // the single pre-deploy side surface), NOT gear-checklist. The stepper +
+  // atResolveActiveStep already skip gear; the mount routing must agree.
   const r1 = makeMountSandbox(
     { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }, false);
   tester.assertEq(r1.sb.window.atResolveActiveStep(), 'start',
     'gear off: resolve skips gear straight to the start step');
   tester.assert(r1.shown.indexOf('gear-checklist') === -1,
     'gear off: mount never opens the gear-checklist panel (got ' + JSON.stringify(r1.shown) + ')');
-  tester.assert(r1.shown.indexOf('plan') !== -1,
-    'gear off: mount defaults to the depart/plan state (got ' + JSON.stringify(r1.shown) + ')');
+  tester.assert(r1.shown.indexOf('briefing') !== -1,
+    'gear off: mount defaults to the briefing panel (got ' + JSON.stringify(r1.shown) + ')');
 
   // Control: gearManager ON + conditions done + gear not packed → the
-  // mount STILL defaults to the depart/ready state (plan), never
-  // gear-checklist — Gear is an optional tool, not a roadmap step (user
-  // request: resuming a trip must not move the sidebar to the Gear Pack
-  // button or mount the Gear Pack Companion).
+  // mount STILL defaults to the briefing panel (weather → start directly),
+  // never gear-checklist — Gear is an optional tool, not a roadmap step
+  // (user request: resuming a trip must not move the sidebar to the Gear
+  // Pack button or mount the Gear Pack Companion).
   const r2 = makeMountSandbox(
     { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }, true);
   tester.assertEq(r2.sb.window.atResolveActiveStep(), 'weather',
     'gear on: current step stays Brief on resume (gear is not a step)');
   tester.assert(r2.shown.indexOf('gear-checklist') === -1,
     'gear on: mount never opens the gear-checklist panel (got ' + JSON.stringify(r2.shown) + ')');
-  tester.assert(r2.shown.indexOf('plan') !== -1,
-    'gear on: mount defaults to the depart/plan state (got ' + JSON.stringify(r2.shown) + ')');
+  tester.assert(r2.shown.indexOf('briefing') !== -1,
+    'gear on: mount defaults to the briefing panel (got ' + JSON.stringify(r2.shown) + ')');
 
   // Weather NOT confirmed → briefing regardless of the plugin.
   const r3 = makeMountSandbox(
@@ -6432,8 +6588,9 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
   // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
-  // widgets present; GearPack last (span-2).
-  const slotIds = ['slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+  // widgets present; GearPack last (span-2). TripPrep is the highest-
+  // priority Focus widget (user request) and leads every step's Focus list.
+  const slotIds = ['slot-trip-prep-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
     'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
   const slots = {};
@@ -6474,6 +6631,8 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const gearFocusIds = focusGrid._children.map(function (s) { return s.id; });
+  tester.assert(gearFocusIds.indexOf('slot-trip-prep-at') === 0,
+    'gear step: Trip Prep leads the Focus grid');
   tester.assert(gearFocusIds.indexOf('slot-insights-at') === -1
     && gearFocusIds.indexOf('slot-score-at') === -1
     && gearFocusIds.indexOf('slot-pitch-at') === -1
@@ -6492,6 +6651,8 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   tester.assert(focusIds.indexOf('slot-today-at') !== -1 && focusIds.indexOf('slot-pitch-at') !== -1
     && focusIds.indexOf('slot-hydration-at') !== -1 && focusIds.indexOf('slot-score-at') !== -1,
     'depart step: Today/Pitch/Hydration/Score in Focus');
+  tester.assert(focusIds.indexOf('slot-trip-prep-at') === 0,
+    'depart step: Trip Prep leads the Focus grid');
   // User request: the 3rd (depart) step puts the ActiveTrip widget FIRST in
   // Focus — the launch card is the step's primary surface.
   // (slot-activetrip-at was removed — ActiveTripFull is no longer in the
@@ -6503,6 +6664,8 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const focusIds2 = focusGrid._children.map(function (s) { return s.id; });
   tester.assert(focusIds2.indexOf('slot-weather-at') !== -1 && focusIds2.indexOf('slot-insights-at') !== -1 && focusIds2.indexOf('slot-score-at') !== -1,
     'weather step: weather, insights, score in Focus');
+  tester.assert(focusIds2.indexOf('slot-trip-prep-at') === 0,
+    'weather step: Trip Prep leads the Focus grid');
 });
 
 tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Focus grid per step', function () {
@@ -8902,12 +9065,15 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
   const opts = openDialog(makeDefaultSandboxWindow());
   tester.assert(!!opts && Array.isArray(opts.items) && opts.items.length >= 2,
     'dialog receives items for both tiers (got ' + (opts && opts.items ? opts.items.length : 'none') + ')');
+  // The dialog carries each advisory's OWN icon (same as the insights
+  // card) — high tier keeps the 🚩 hazard flag, med tier keeps its icon
+  // (🌊 for runoff). It is no longer forced onto ⚠️ for every med item.
   const reds = opts.items.filter(function (it) { return it.emoji === '🚩'; });
-  const yellows = opts.items.filter(function (it) { return it.emoji === '⚠️'; });
+  const meds = opts.items.filter(function (it) { return it.emoji !== '🚩'; });
   tester.assert(reds.length >= 1 && /wind|summit/i.test(reds[0].name),
     'serious (high) hazard listed with the red 🚩 icon (got ' + (reds.length ? reds[0].name : 'none') + ')');
-  tester.assert(yellows.length >= 1 && /runoff|creek/i.test(yellows[0].name),
-    'normal (med) advisory listed with the yellow ⚠️ icon (got ' + (yellows.length ? yellows[0].name : 'none') + ')');
+  tester.assert(meds.length >= 1 && /runoff|creek/i.test(meds[0].name),
+    'normal (med) advisory listed with its own icon (got ' + (meds.length ? meds[0].name + ' / ' + meds[0].emoji : 'none') + ')');
 });
 
 tester.group('Group 40c — triggers list hides weather conditions when the weather plugin is off', function () {

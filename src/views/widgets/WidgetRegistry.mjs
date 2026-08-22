@@ -213,6 +213,43 @@
     return !!this._meta[name];
   };
 
+  // ── Cross-plugin dependency refresh ────────────────────────
+
+  /**
+   * Return the names of widgets whose meta.dependsOn includes pluginId.
+   * This is the declarative side of the dependency-refresh rule: if widget A
+   * declares dependsOn: ['weather'], then when the weather plugin refreshes
+   * or toggles, the owning surface re-runs its layout re-apply so A re-renders
+   * with the fresh data (user request: "if plugin A has dependencies on plugin
+   * B, plugin B refreshes, plugin A needs to be refreshed as well").
+   * The graph is widget→plugin (never plugin→plugin), so it cannot cycle; the
+   * views additionally guard re-apply with a busy flag as belt-and-suspenders.
+   * @param {string} pluginId
+   * @returns {string[]}
+   */
+  WidgetRegistry.prototype.getPluginDependents = function (pluginId) {
+    var out = [];
+    for (var name in this._meta) {
+      if (!this._meta.hasOwnProperty(name)) continue;
+      var m = this._meta[name];
+      if (Array.isArray(m.dependsOn) && m.dependsOn.indexOf(pluginId) !== -1) {
+        out.push(name);
+      }
+    }
+    return out;
+  };
+
+  /**
+   * True when at least one widget declares a dependency on pluginId.
+   * Cheap guard the views use before re-running their re-apply, so an
+   * unrelated plugin's data:updated never churns the grid.
+   * @param {string} pluginId
+   * @returns {boolean}
+   */
+  WidgetRegistry.prototype.pluginHasDependents = function (pluginId) {
+    return this.getPluginDependents(pluginId).length > 0;
+  };
+
   // ── Convention fallback helpers ─────────────────────────────
 
   /**

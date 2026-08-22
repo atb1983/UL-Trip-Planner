@@ -173,7 +173,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.tripPrep.title':        { en: 'Trip Preparation & Readiness', es: 'Preparación y Planificación del Viaje' },
+    'dashboard.widget.tripPrep.title':        { en: 'Trip Prep & Readiness', es: 'Preparación y Preparativos del Viaje' },
     'dashboard.widget.tripPrep.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
     'dashboard.widget.tripPrep.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
     'dashboard.widget.tripPrep.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
@@ -209,6 +209,15 @@ async function runTests() {
       '.tp-widget-shell no longer sets its own card background (rides --widget-card-bg)');
     t.assert(/\.tp-widget-shell\{border:1px solid rgba\(99,102,241,0\.22\)\}/.test(mjsSrc),
       'the indigo border accent is preserved as TripPrep identity');
+    // Canonical chrome compliance (user request: the card must match its
+    // grid siblings): no ::before top-line override, no custom .tp-header
+    // styles — the shared .widget::before + .w-h header apply instead.
+    t.assert(!/\.tp-widget-shell::before/.test(mjsSrc),
+      'no ::before top-accent override — shared .widget::before applies');
+    t.assert(!/\.tp-header\{/.test(mjsSrc),
+      'no custom .tp-header CSS — canonical .w-h chrome is used');
+    t.assert(/\.tp-widget-shell \.w-meta\.tp-badge-pulse\{animation:tp-pulse/.test(mjsSrc),
+      'on-trail pulse survives as a .w-meta modifier (canonical badge chrome)');
   });
 
   await tester.group('mount with draft populates readiness %, countdown, trailhead', (t) => {
@@ -238,6 +247,13 @@ async function runTests() {
     });
     t.assert(slot._innerHTML.includes('trip-prep-widget'),
       'populated template mounted');
+    // Canonical header chrome: .w-h row with the shared .w-meta pill
+    // (separator line + title/icon scale + in-header ⋯ trigger all come
+    // from the shared .widget .w-h rules, matching the grid siblings).
+    t.assert(slot._innerHTML.includes('class="w-h"'),
+      'header renders the canonical .w-h row');
+    t.assert(slot._innerHTML.indexOf('class="w-meta warning" data-bind="tp-pill"') !== -1,
+      'readiness pill renders as the canonical .w-meta.warning badge');
     // Readiness: 2/5 applicable pillars done (route + crew) → 40%
     var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
     t.assert(progressPct && progressPct.textContent === '40%',
@@ -303,6 +319,71 @@ async function runTests() {
       'clicking the card opens TripPrep full panel via globalOpenWidgetFullPanel');
   });
 
+  // Fires every wired click with an interactive target so the card-tap
+  // handler bails; only the per-button handlers run (mock nodes share the
+  // slot's click-handler registry). Fresh sandbox per scenario — re-clicking
+  // the same slot can re-mount (dismiss handlers) and stack handlers.
+  function fireClickHandlers(sb, slot, opts) {
+    opts = opts || {};
+    let focused = 0;
+    const shownPanels = [];
+    if (opts.ctaStyle != null) {
+      sb.sandbox.document = {
+        getElementById: function (id) {
+          if (id === 'at-confirm-weather-cta') {
+            return { style: { display: opts.ctaStyle }, focus: function () { focused++; } };
+          }
+          return null;
+        },
+      };
+    }
+    if (opts.withShowPanel) {
+      sb.sandbox.window.globalShowPanel = function (name) { shownPanels.push(name); };
+    }
+    (slot._clickHandlers.click || []).forEach(function (fn) {
+      try { fn({ target: { closest: function () { return { tagName: 'A' }; } } }); } catch (_) {}
+    });
+    return { focused: focused, shownPanels: shownPanels };
+  }
+
+  await tester.group('Launch Briefing link focuses the confirm-weather CTA', (t) => {
+    const i18n = minimalI18nDict();
+
+    // (a) Visible CTA: focus moves to #at-confirm-weather-cta and the
+    //     briefing panel still opens for context.
+    const sbA = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    const slotA = buildMockSlot();
+    sbA.sandbox.window.mountTripPrepWidget(slotA, { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    const resA = fireClickHandlers(sbA, slotA, { ctaStyle: '', withShowPanel: true });
+    t.assert(resA.focused === 1,
+      'visible CTA: Launch Briefing moves focus to the confirm-weather CTA (got ' + resA.focused + ')');
+    t.assert(resA.shownPanels.indexOf('briefing') !== -1,
+      'visible CTA: Launch Briefing still opens the briefing panel alongside the focus');
+
+    // (b) Hidden CTA (weather already confirmed / later step): no focus;
+    //     the plain briefing-panel fallback still runs.
+    const sbB = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    const slotB = buildMockSlot();
+    sbB.sandbox.window.mountTripPrepWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome' } });
+    const resB = fireClickHandlers(sbB, slotB, { ctaStyle: 'none', withShowPanel: true });
+    t.assert(resB.focused === 0,
+      'hidden CTA: Launch Briefing does not focus a hidden button (fallback path)');
+    t.assert(resB.shownPanels.filter(function (n) { return n === 'briefing'; }).length === 1,
+      'hidden CTA: fallback still opens the briefing panel');
+
+    // (c) No AT mounted (document lacks getElementById, no globalShowPanel):
+    //     falls back to the TripPrep full panel, never throws.
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbC.sandbox);
+    const slotC = buildMockSlot();
+    sbC.sandbox.window.mountTripPrepWidget(slotC, { draft: { origin: 'Yosemite' } });
+    fireClickHandlers(sbC, slotC, {});
+    t.assert(sbC.sandbox.window._openedFullPanels.indexOf('TripPrep') !== -1,
+      'no AT mounted: Launch Briefing falls back to the TripPrep full panel');
+  });
+
   await tester.group('mount without draft shows idle state without action buttons', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -338,7 +419,7 @@ async function runTests() {
       'locale=es: idle subtitle renders Spanish');
     t.assert(slot._innerHTML.indexOf('No active trip draft') === -1,
       'locale=es does NOT leak English idle subtitle');
-    t.assert(slot._innerHTML.includes('Preparación y Planificación del Viaje'),
+    t.assert(slot._innerHTML.includes('Preparación y Preparativos del Viaje'),
       'locale=es: header title renders Spanish');
   });
 

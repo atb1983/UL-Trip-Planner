@@ -394,6 +394,14 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     // read `localStorage` directly (not window.localStorage), matching
     // the browser where the two are the same binding.
     localStorage: mock.window.localStorage,
+    // BriefingPanel's plugin gating reads the bare `_isPluginEnabled`
+    // global (defined by the shared include pipeline in the browser).
+    // Default: everything enabled; per-test overrides set it on the
+    // window object AND on the sandbox global so both read paths agree.
+    _isPluginEnabled: function (pid) {
+      const f = mock.window._isPluginEnabled;
+      return typeof f === 'function' ? f(pid) : true;
+    },
   };
   vm.createContext(sandbox);
   // Inject the canonical GearKit bridge (src/services/GearKit.mjs) whenever
@@ -680,6 +688,86 @@ async function runTests() {
         t.assert(!/window\.globalShowPanel\s*\(\s*[\'\"]map[\'\"]/.test(executableFavouritesSrc),
           'FavouritesPanel does not use the static globalShowPanel map fallback');
       }
+    }
+  });
+
+  // ─── BriefingPanel Trip Prep companion card (user request) ──────────
+  // The AT side briefing renders a companion card with the most important
+  // parts of the Trip Preparation widget (phase pill, readiness %, depart
+  // countdown, gear check, milestone) — same data seams as TripPrepWidget
+  // so the two surfaces never disagree.
+  await tester.group('BriefingPanel: Trip Prep companion card renders readiness from the draft + gear checklist', (t) => {
+    const draftJson = JSON.stringify({
+      origin: 'Sierra', destination: 'Bighorn', activity: 'hike',
+      startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2
+    });
+    const mkWin = (draft, gearJson) => {
+      const store = {};
+      if (draft) store['td_shell_designer_draft'] = draft;
+      if (gearJson) store['td_gear_checklist'] = gearJson;
+      return {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        _isPluginEnabled: () => true,
+      };
+    };
+
+    // (a) Pre-deploy trip + partial gear → card shows 2/3 pkd, a milestone,
+    //     and a depart countdown; no On Trail pill.
+    {
+      const win = loadPanel('BriefingPanel.mjs',
+        mkWin(draftJson, JSON.stringify({ a: true, b: false, c: true })));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('br-card--tripprep') !== -1,
+        'briefing renders the Trip Prep companion card');
+      t.assert(html.indexOf('2/3 pkd') !== -1,
+        'companion card shows the gear checklist (2/3 pkd)');
+      t.assert(html.indexOf('Summit window ·') !== -1,
+        'companion card shows the summit-window milestone');
+      t.assert(/\d+d left/.test(html),
+        'companion card shows the depart countdown');
+      t.assert(html.indexOf('On Trail') === -1 && html.indexOf('Completed') === -1,
+        'pre-deploy trip shows a readiness pill, not On Trail / Completed');
+      t.assert(html.indexOf('globalOpenWidgetFullPanel') !== -1
+        && html.indexOf("('TripPrep')") !== -1,
+        'companion card opens the TripPrep full panel on tap');
+    }
+
+    // (b) Full gear + route → 100% Ready (success tint), Completed state
+    //     when the trip is finished.
+    {
+      const win = loadPanel('BriefingPanel.mjs',
+        mkWin(draftJson, JSON.stringify({ a: true, b: true, c: true })));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('100% Ready') !== -1,
+        'all pillars done → 100% Ready pill');
+      t.assert(/br-tp-pill success/.test(html),
+        '100% readiness carries the success tint');
+    }
+
+    // (c) No draft → no companion card (the briefing still renders).
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(null, null));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('br-card--tripprep') === -1,
+        'no draft → companion card is suppressed');
+      t.assert(html.length > 0,
+        'no draft → briefing still renders its other cards');
+    }
+
+    // (d) GearManager plugin off → gear pillar is n/a (does not drag the
+    //     readiness % down) and the card still renders.
+    {
+      const win = loadPanel('BriefingPanel.mjs',
+        mkWin(draftJson, JSON.stringify({ a: false, b: false })));
+      win._isPluginEnabled = () => false;
+      const html = win.BriefingPanel.getContent({});
+      // route (done) + crew (done) = 2/2 → 100%; gear is n/a.
+      t.assert(html.indexOf('100% Ready') !== -1,
+        'gearManager off → gear pillar is n/a (readiness not dragged down)');
     }
   });
 

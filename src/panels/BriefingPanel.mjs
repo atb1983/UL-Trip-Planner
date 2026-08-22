@@ -306,20 +306,47 @@ function _brDeriveAdvisories(draft) {
   return out.slice(0, 4);
 }
 
-// User request: the Quick Risks card must be fetched from the SAME source
-// as the Trip Insights & Warnings widget. InsightsWidget exposes the
-// canonical derivation + weather fetch as window.InsightsWidgetAdvisories;
-// the briefing consumes that seam and maps the widget's {icon,title,sub}
-// advisories onto the card's severity-badged rows. Falls back to the local
-// heuristic when the widget module isn't loaded yet.
+// User request: the Quick Risks card must show the SAME hazard list as
+// the review-hazards dialog (atReviewHazards in ActiveTripView): the
+// canonical atDeriveAdvisories seam over the live trip draft, filtered to
+// the high (serious) + med (advisory) tiers, deduped by title. When that
+// seam is unavailable it falls back to the Trip Insights & Warnings
+// widget's derivation (window.InsightsWidgetAdvisories), then to the
+// local heuristic below. Every fallback produces the same {icon,label,
+// severity} shape so the card can never render an empty list when hazards
+// exist.
 function _brSeverityFromIcon(icon) {
+  // Keep in sync with advisorySeverity in InsightsWidget.mjs — the
+  // canonical classifier for InsightsWidgetAdvisories consumers.
   var i = String(icon || '');
-  if (/🚩|⚠️|❄️|🐻|🧊|🌡️|🌧️/.test(i)) return 'high';
+  if (/🚩|⚠️|❄️|🐻|🧊|🌡️|🌧️|🌡/.test(i)) return 'high';
   if (/💡|☁️|🌤/.test(i)) return 'low';
   return 'med';
 }
 
 function _brResolveRisks(draft) {
+  var out = [];
+  var seen = {};
+  var push = function (a) {
+    if (!a) return;
+    var sev = a.severity;
+    if (sev !== 'high' && sev !== 'med') return;
+    var t = String(a.title || a.label || '').trim();
+    if (!t || seen[t]) return;
+    seen[t] = true;
+    out.push({ icon: a.icon || (sev === 'high' ? '🚩' : '⚠️'), label: t, severity: sev });
+  };
+  try {
+    // Same source as the review dialog: canonical AT advisory derivation.
+    if (typeof window !== 'undefined' && typeof window.atDeriveAdvisories === 'function' &&
+        typeof window.atReadTripDraft === 'function') {
+      var adv = window.atDeriveAdvisories(window.atReadTripDraft());
+      if (Array.isArray(adv)) {
+        for (var i = 0; i < adv.length; i++) push(adv[i]);
+        if (out.length) return out;
+      }
+    }
+  } catch (_) { /* fall through to the Insights seam */ }
   try {
     if (typeof window !== 'undefined' && window.InsightsWidgetAdvisories &&
         typeof window.InsightsWidgetAdvisories.derive === 'function') {
@@ -327,19 +354,18 @@ function _brResolveRisks(draft) {
       if (typeof window.InsightsWidgetAdvisories.fetch === 'function') {
         try { wData = window.InsightsWidgetAdvisories.fetch(draft); } catch (_) {}
       }
-      var adv = window.InsightsWidgetAdvisories.derive(draft, wData);
-      if (Array.isArray(adv) && adv.length) {
-        return adv.slice(0, 4).map(function (a) {
-          return {
-            icon: a.icon || '⚠️',
-            label: a.title || 'Advisory',
-            severity: _brSeverityFromIcon(a.icon)
-          };
-        });
+      var adv2 = window.InsightsWidgetAdvisories.derive(draft, wData);
+      if (Array.isArray(adv2)) {
+        for (var j = 0; j < adv2.length; j++) {
+          push({ title: adv2[j].title, icon: adv2[j].icon, severity: _brSeverityFromIcon(adv2[j].icon) });
+        }
+        if (out.length) return out;
       }
     }
   } catch (_) { /* fall through to the local heuristic */ }
-  return _brDeriveAdvisories(draft);
+  var local = _brDeriveAdvisories(draft);
+  for (var k = 0; k < local.length; k++) push(local[k]);
+  return out;
 }
 
 function _brSeverityClass(s) {
@@ -357,6 +383,139 @@ function _brSeverityColor(s) {
   if (s === 'high') return 'var(--critical, #ef4444)';
   if (s === 'med')  return 'var(--warning, #f59e0b)';
   return 'var(--accent)';
+}
+
+// ── Trip Prep companion card ───────────────────────────────────────────
+// Same data seams as TripPrepWidget.mjs: phase from atDeriveTripState
+// (canonical seam first, legacy mission flags fallback), gear from
+// td_gear_checklist, milestone from draft.startDate + durationDays. The
+// card renders the READINESS state the widget shows, so the side briefing
+// and the Focus-grid widget can never disagree on the phase/readiness.
+
+function _brTripPrepPhase() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var st = window.atDeriveTripState();
+      if (st === 'active') return 'active';
+      if (st === 'complete') return 'wrap';
+      return 'prep';
+    }
+  } catch (_) {}
+  try {
+    var isComplete = !!(window.isMissionCompleted === true ||
+      (window.localStorage && window.localStorage.getItem('mission_completed_at')));
+    if (isComplete) return 'wrap';
+    var isLocked = !!(window.isMissionLocked === true ||
+      (window.localStorage && window.localStorage.getItem('mission_deployed_at')));
+    if (isLocked) return 'active';
+  } catch (_) {}
+  return 'prep';
+}
+
+function _brTripPrepGear() {
+  if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
+  try {
+    var raw = window.localStorage.getItem('td_gear_checklist');
+    if (!raw) return { packed: 0, total: 0 };
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return { packed: 0, total: 0 };
+    var packed = 0;
+    if (Array.isArray(data)) {
+      for (var i = 0; i < data.length; i++) {
+        var entry = data[i];
+        if (entry && typeof entry === 'object') { if (entry.packed) packed++; }
+        else if (entry) { packed++; }
+      }
+      return { packed: packed, total: data.length };
+    }
+    var keys = Object.keys(data);
+    for (var k = 0; k < keys.length; k++) if (data[keys[k]]) packed++;
+    return { packed: packed, total: keys.length };
+  } catch (_) { return { packed: 0, total: 0 }; }
+}
+
+function _brTripPrepDaysLeft(iso) {
+  if (!iso) return null;
+  try {
+    var ms = Date.parse(iso);
+    if (isNaN(ms)) return null;
+    var diff = ms - Date.now();
+    if (diff <= 0) return 0;
+    return Math.max(1, Math.round(diff / 86400000));
+  } catch (_) { return null; }
+}
+
+// Mirror TripPrepWidget's pillar-based readiness % (route + gear + crew;
+// weather/pitch pillars gate on their plugins and count as done when the
+// plugin is off so the bar never punishes a disabled plugin).
+function _brTripPrepReadinessPct(draft, gear) {
+  var pillars = 0, done = 0;
+  // Route & Navigation
+  var hasRoute = !!(draft && (draft.origin || draft.destination));
+  pillars++; if (hasRoute) done++;
+  // Gear Checklist
+  if (!_isPluginEnabled('gearManager')) {
+    // n/a — plugin off, skip
+  } else {
+    pillars++;
+    if (gear.total > 0 && gear.packed === gear.total) done++;
+  }
+  // Crew & Satellite SOS (always applicable)
+  pillars++; done++;
+  return pillars === 0 ? 0 : Math.round((done / pillars) * 100);
+}
+
+function _brTripPrepCompanionHtml(draft) {
+  if (!draft) return '';
+  var phase = _brTripPrepPhase();
+  var gear = _brTripPrepGear();
+  var pct = _brTripPrepReadinessPct(draft, gear);
+  var d = _brTripPrepDaysLeft(draft.startDate);
+  var departs = '—';
+  if (d === 0) departs = 'Today';
+  else if (typeof d === 'number') departs = d + 'd left';
+  var gearTxt = gear.total > 0
+    ? gear.packed + '/' + gear.total + ' pkd'
+    : (phase === 'prep' ? 'Pack checklist' : '—');
+
+  // Phase pill — same labels as TripPrepWidget (Idle / X% Ready / On Trail
+  // / Completed).
+  var pill = '', pillClass = '';
+  if (phase === 'wrap') { pill = 'Completed'; pillClass = 'success'; }
+  else if (phase === 'active') { pill = '\uD83D\uDFE2 On Trail'; pillClass = 'live'; }
+  else { pill = (pct === 100 ? '100%' : pct + '%') + ' Ready'; pillClass = pct === 100 ? 'success' : 'warn'; }
+
+  // Milestone — Summit window from startDate + half the duration (same
+  // formula as TripPrepWidget).
+  var milestone = '';
+  if (phase !== 'wrap' && draft.startDate && typeof draft.durationDays === 'number' && draft.durationDays > 0) {
+    try {
+      var startMs = Date.parse(draft.startDate);
+      var peak = new Date(startMs + (draft.durationDays / 2) * 86400000);
+      if (!isNaN(peak.getTime())) {
+        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        milestone = 'Summit window · ' + months[peak.getUTCMonth()] + ' ' + peak.getUTCDate();
+      }
+    } catch (_) {}
+  }
+
+  return ''
+    + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripPrep\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
+    +   '<div class="br-card-head">'
+    +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Prep' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
+    +     '<span class="br-card-action">View full →</span>'
+    +   '</div>'
+    +   '<div class="br-tp-row">'
+    +     '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
+    +     '<span class="br-tp-pct">' + pct + '%</span>'
+    +   '</div>'
+    +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + pct + '%;"></i></div>'
+    +   '<div class="br-tp-grid">'
+    +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🚀</span><span class="br-tp-lbl">Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
+    +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🎒</span><span class="br-tp-lbl">Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>'
+    +     (milestone ? '<div class="br-tp-cell br-tp-cell--wide"><span class="br-tp-ico" aria-hidden="true">⛰️</span><span class="br-tp-lbl">Milestone</span><strong class="br-tp-val">' + _brEsc(milestone) + '</strong></div>' : '')
+    +   '</div>'
+    + '</div>';
 }
 
 // ── Build HTML ──────────────────────────────────────────────────────────
@@ -456,6 +615,15 @@ function _brBuildOverview(draft, opts) {
   // entirely (same gate the Insights widget uses).
   var insightsOn = _isPluginEnabled('insights');
 
+  // User request: a Trip Prep companion card — the most important parts of
+  // the Trip Preparation widget (phase pill, readiness bar, depart
+  // countdown, gear check, milestone) rendered as a briefing card so the
+  // side panel reads as a companion to the Focus-grid TripPrep widget.
+  // Same data seams as TripPrepWidget.mjs (draft startDate/durationDays,
+  // td_gear_checklist, mission flags via atDeriveTripState fallbacks) so
+  // the two surfaces can never disagree.
+  var tripPrepHtml = _brTripPrepCompanionHtml(draft);
+
   var routeMapAction = mapOn
     ? '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
     : '';
@@ -525,6 +693,10 @@ function _brBuildOverview(draft, opts) {
   return ''
     + '<div id="briefing-overview">'
 
+    // 0) Trip Prep companion — leads the briefing when a draft exists
+    // (the Focus grid's highest-priority widget, mirrored here).
+    + tripPrepHtml
+
     // 1) Route Map — the card IS a map surface: hidden when the map plugin
     // is disabled (a Route Map without the map plugin is a dead card — same
     // rule as the gear-derived cards) or when no destination is set.
@@ -552,7 +724,9 @@ function _brBuildOverview(draft, opts) {
     + lunarCardHtml
 
     // 5) Quick Risks — the Trip Insights & Warnings surface. Hidden when
-    // the insights plugin is disabled (user request). Its tap opens the
+    // the insights plugin is disabled (user request). Shows the SAME hazard
+    // list as the review-hazards dialog (user request: no "View details"
+    // action — the card itself carries the full list). Its tap opens the
     // FULL Insights & Warnings version in the modal right panel (same
     // globalOpenWidgetFullPanel contract), falling back to the insights
     // panel when the helper is absent.
@@ -560,7 +734,6 @@ function _brBuildOverview(draft, opts) {
       ? '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Insights\');else if(window.globalShowPanel)window.globalShowPanel(\'insights\')">'
         +   '<div class="br-card-head">'
         +     '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
-        +     '<span class="br-card-action">View details →</span>'
         +   '</div>'
         +   '<div class="br-risks-list">'
         +     (risks.length > 0

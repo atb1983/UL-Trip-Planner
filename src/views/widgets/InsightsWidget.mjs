@@ -151,6 +151,27 @@
     return null;
   }
 
+  // Providers format feels-like as a string ("-8°C") — parse the number
+  // out so cold advisories fire in demo/live data alike (NaN would
+  // silently drop every temperature advisory).
+  function parseFeel(raw) {
+    if (raw == null) return null;
+    if (typeof raw === 'number') return Math.round(raw);
+    var n = parseFloat(String(raw));
+    return isNaN(n) ? null : Math.round(n);
+  }
+
+  // Canonical severity classifier — shared by the compact card, the full
+  // panel, and every surface that consumes InsightsWidgetAdvisories
+  // (review-hazards dialog, hero warning counts, briefing risks card).
+  // Keep in sync with _brSeverityFromIcon in BriefingPanel.mjs.
+  function advisorySeverity(icon) {
+    var i = String(icon || '');
+    if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(i)) return 'high';
+    if (/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(i)) return 'low';
+    return 'med';
+  }
+
   function deriveAdvisories(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -162,7 +183,8 @@
       var cur = wData.current;
       var wind = cur.wind != null ? parseInt(cur.wind, 10) : 0;
       var temp = cur.temp != null ? Math.round(cur.temp) : null;
-      var feel = cur.feel != null ? Math.round(cur.feel) : temp;
+      var feel = parseFeel(cur.feel);
+      if (feel == null) feel = temp;
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
@@ -230,8 +252,11 @@
         advisories.push({ icon: '🌕', title: 'Bright moonlight — ' + illum + '% illumination', sub: 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.' });
       }
     } else {
-      // Fallback: lunar data unavailable — give generic moon advice
+      // Fallback: lunar data unavailable — give generic moon advice.
+      // Severity 'low' (set below): it is a tip, NOT a warning — it must
+      // not surface in the review-hazards dialog or the warning counts.
       advisories.push({ icon: '🌒', title: 'Check moonlight conditions', sub: 'Headlamp with fresh batteries recommended for any night hiking.' });
+      advisories[advisories.length - 1]._adviceOnly = true;
     }
 
     // ── Seasonal / regional advisories (date-based, real) ───────────
@@ -264,6 +289,16 @@
     // ── Fallback: no data at all ────────────────────────────────────
     if (advisories.length === 0) {
       advisories.push({ icon: '💡', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
+    }
+
+    // Tag every advisory with the canonical severity so the review-hazards
+    // dialog and hero warning counts can classify them without re-guessing
+    // from icons (single source of truth). Advice-only items (e.g. the
+    // generic "Check moonlight conditions" tip) are forced to 'low' so they
+    // never read as a yellow warning.
+    for (var si = 0; si < advisories.length; si++) {
+      advisories[si].severity = advisories[si]._adviceOnly ? 'low' : advisorySeverity(advisories[si].icon);
+      try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
     }
 
     return advisories;
@@ -338,24 +373,17 @@
     var hasLive = !!(wData && wData.current);
     var advisories = deriveAdvisories(draft, wData);
 
-    // Meta badge — WEATHER-INDEPENDENT (user request): the insights card
-    // is useful without a weather key (lunar, seasonal, gear-logic advice
-    // all render from the draft), so a missing key NEVER frames the card
-    // as "Demo data". Only a live-weather source earns
-    // the "Live data" badge; otherwise the badge is hidden.
+    // Meta badge — REMOVED (user request: "Trip Insights & Warnings
+    // shows LIVE Data — remove that badge"). The card is useful without a
+    // weather key (lunar, seasonal, gear-logic advice all render from the
+    // draft), so the badge is dropped entirely instead of toggling between
+    // "Live data" / "Demo data". The element must be REMOVED (not hidden):
+    // a hidden-but-present .w-meta still matches the widget-action-menu
+    // sibling rule (.w-meta + .wam-trigger), which pins the ⋯ trigger next
+    // to the title (margin-left: 8px) instead of the widget's right edge.
     var metaEl = slotEl.querySelector('.w-meta');
-    if (metaEl) {
-      if (hasLive) {
-        metaEl.textContent = 'Live data';
-        metaEl.className = 'w-meta success';
-      } else {
-        // REMOVE (not hide) the badge: a hidden-but-present .w-meta still
-        // matches the widget-action-menu sibling rule (.w-meta + .wam-trigger),
-        // which pins the ⋯ trigger next to the title (margin-left: 8px)
-        // instead of the widget's right edge. Without the sibling, the ⋯
-        // falls back to margin-left: auto → all the way to the right.
-        if (metaEl.parentNode) metaEl.parentNode.removeChild(metaEl);
-      }
+    if (metaEl && metaEl.parentNode && typeof metaEl.parentNode.removeChild === 'function') {
+      metaEl.parentNode.removeChild(metaEl);
     }
 
     if (!advisories || !advisories.length) {
@@ -364,12 +392,14 @@
       return;
     }
 
-    // Classify severity
+    // Classify severity — prefer the canonical severity tag, fall back to
+    // the icon classifier (advisorySeverity) for legacy payloads.
     var highCount = 0;
     var medCount = 0;
     for (var i = 0; i < advisories.length; i++) {
-      if (/🚩|⚠️|❄️|🐻/.test(advisories[i].icon)) highCount++;
-      else medCount++;
+      var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
+      if (sevI === 'high') highCount++;
+      else if (sevI === 'med') medCount++;
     }
 
     setBind(slotEl, 'ov-insight-high', highCount + ' HIGH');
@@ -383,7 +413,7 @@
       var maxItems = Math.min(advisories.length, 5);
       for (var j = 0; j < maxItems; j++) {
         var a = advisories[j];
-        var cls = /🚩|⚠️|❄️|🐻/.test(a.icon) ? 'critical' : 'advisory';
+        var cls = (a.severity || advisorySeverity(a.icon)) === 'high' ? 'critical' : 'advisory';
         html += '<div class="ov-advice-item ' + cls + '">' +
           '<div class="ai" aria-hidden="true">' + (a.icon || '⚠️') + '</div>' +
           '<div>' +

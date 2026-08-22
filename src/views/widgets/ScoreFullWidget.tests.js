@@ -65,6 +65,10 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
+        set innerHTML(v) {
+          self._textByFingerprint[fp] = String(v).replace(/<[^>]+>/g, '');
+        },
+        get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
@@ -83,12 +87,18 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
+  const store = opts.localStorage ? Object.assign({}, opts.localStorage) : {};
   const win = {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atComputeWeatherScore: opts.atComputeWeatherScore || function() { return 75; },
+    atComputeTripScore: opts.atComputeTripScore || function() { return { score: 75, deductions: [] }; },
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+    localStorage: {
+      getItem: function(k) { return store[k] != null ? store[k] : null; },
+      setItem: function(k, v) { store[k] = String(v); },
+    },
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
@@ -186,6 +196,72 @@ async function runTests() {
       'no demo badge override when live weather is available');
     t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),
       'no demo banner when live weather is available');
+  });
+
+  await tester.group('designer-draft fallback: no active trip still shows a score', (t) => {
+    // User request: the full panel must show info even when the trip is
+    // NOT active — it falls back to the trip designer draft
+    // (td_shell_designer_draft), the same seam the dashboard ScoreWidget
+    // uses. No atReadTripDraft → the designer draft must feed the panel.
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return null; },
+      atComputeWeatherScore: function() { return 88; },
+      localStorage: { 'td_shell_designer_draft': '{"origin":"Yosemite","intensity":"mod"}' }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '88', 'score from designer draft');
+    // No live weather in this sandbox → the demo path flips the badge
+    // (same contract as the other groups), but the score data must stay.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Demo data', 'demo badge (no live source)');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221212', 'deduction total set');
+  });
+
+  await tester.group('no draft anywhere: stays in the empty state', (t) => {
+    const sb = buildSandbox({ atReadTripDraft: function() { return null; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'No active trip', 'verdict empty state');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-sub"'] === 'Plan a trip to see a readiness score.', 'sub empty state');
+  });
+
+  await tester.group('real deduction rows render with per-penalty reasons', (t) => {
+    // User request: the full panel must explain HOW MUCH and WHY each
+    // penalty is applied. When the canonical atComputeTripScore returns
+    // deductions, the panel renders each one with its amount + why.
+    const draft = { origin: 'Yosemite', intensity: 'mod' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 72; },
+      atComputeTripScore: function() {
+        return {
+          score: 72,
+          deductions: [
+            { icon: '💨', label: 'Wind impact', val: 18, pct: 100, why: 'Sustained wind 40 km/h exceeds the 30 km/h threshold — (wind−25)×1.2 = −18' },
+            { icon: '🌡', label: 'Temp impact', val: 10, pct: 100, why: 'Feels like 0°C — severity ladder gives −10' }
+          ]
+        };
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const rows = slot._textByFingerprint['#at-insp-score-dedlist'] || '';
+    t.assert(rows.indexOf('Wind impact') !== -1 && rows.indexOf('Temp impact') !== -1,
+      'both deduction rows rendered (got: ' + rows.slice(0, 100) + ')');
+    t.assert(rows.indexOf('−18') !== -1 && rows.indexOf('−10') !== -1,
+      'row amounts shown (−18 / −10)');
+    t.assert(rows.indexOf('exceeds the 30 km/h threshold') !== -1,
+      'wind penalty explains why it was applied');
+    t.assert(rows.indexOf('severity ladder gives −10') !== -1,
+      'temp penalty explains why it was applied');
+    // Footer total agrees with the sum of the real rows (28), even though
+    // the displayed score (72) would imply 100−72=28 — same in this case.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221228',
+      'deduction total equals the sum of the real rows (got ' + slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] + ')');
   });
 
   await tester.group('unmount clears the slot', (t) => {

@@ -27,6 +27,17 @@
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDEE1\uFE0F</span><span class="sl">Safety</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>' +
         '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCA7</span><span class="sl">Hydration</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>' +
       '</div>' +
+      // Real deduction rows with per-item reasons (populated at mount;
+      // hidden when there are no live-weather deductions).
+      '<div class="at-insp-score-deductions" id="at-insp-score-deductions" hidden>' +
+        '<div class="at-insp-score-subhead">\u26A0\uFE0F Why the score dropped</div>' +
+        '<div id="at-insp-score-dedlist"></div>' +
+      '</div>' +
+      // Pitch blend info (when applicable)
+      '<div class="at-insp-score-pitch" id="at-insp-score-pitch" hidden>' +
+        '<div class="at-insp-score-subhead">\uD83C\uDF92 Pitch quality blend (15%)</div>' +
+        '<div id="at-insp-score-pitch-detail"></div>' +
+      '</div>' +
       '<div class="at-insp-score-base">' +
         '<span>Base score <b>100</b></span>' +
         '<span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:var(--critical,#ef4444);">--</b></span>' +
@@ -146,6 +157,18 @@
     if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
     }
+    // User request: the full panel must show a score even when there is
+    // no ACTIVE trip — fall back to the trip designer draft (same seam the
+    // dashboard ScoreWidget uses) so the panel stays informative.
+    if (!draft && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+        if (dRaw) {
+          var dd = JSON.parse(dRaw);
+          if (dd && typeof dd === 'object') draft = dd;
+        }
+      } catch (_) {}
+    }
     if (!draft) {
       setBind(slotEl, 'at-insp-score-value', '--');
       setBind(slotEl, 'at-insp-score-badge', '--');
@@ -176,17 +199,134 @@
     setBind(slotEl, 'at-insp-score-sub', scSub);
 
     var ded = 100 - sc;
+
+    // Fetch live weather data for pitch blend detail
+    var wData = fetchWeatherData(draft);
+    var hasLiveWeather = !!(wData && wData.current);
+
+    // Real deduction detail: fetch the canonical atComputeTripScore info so
+    // the panel can show each penalty's amount AND why it was applied
+    // (same deductions the hero breakdown lists). Falls back to the
+    // synthetic category bars below when no canonical info is available.
+    var canonicalInfo = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+        canonicalInfo = window.atComputeTripScore(draft);
+      }
+    } catch (_) {}
+    var realDeds = (canonicalInfo && Array.isArray(canonicalInfo.deductions)) ? canonicalInfo.deductions : [];
+    // Footer total: prefer the SUM of the real rows so "Base − Deductions"
+    // always agrees with the list (the pitch blend may otherwise make
+    // 100 − score differ by a point).
+    var realDedTotal = 0;
+    for (var rdt = 0; rdt < realDeds.length; rdt++) {
+      if (typeof realDeds[rdt].val === 'number') realDedTotal += realDeds[rdt].val;
+    }
+    if (realDedTotal > 0) ded = realDedTotal;
     setBind(slotEl, 'at-insp-score-dedtotal', '\u2212' + ded);
-    var weatherPct = Math.max(0, 100 - Math.round(ded * 0.4));
-    var gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
-    var routePct = Math.max(0, 100 - Math.round(ded * 0.2));
-    var safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
-    var hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
+
+    var weatherPct, gearPct, routePct, safetyPct, hydroPct;
+    var hasRealWeather = canonicalInfo && canonicalInfo.hasLiveWeather;
+    if (realDeds.length > 0) {
+      // Per-category summary from the REAL deductions so the top bars agree
+      // with the rows below: weather = wind/rain/temp/UV, gear = pack weight.
+      var catSums = { weather: 0, gear: 0 };
+      for (var ri = 0; ri < realDeds.length; ri++) {
+        var rd = realDeds[ri];
+        if (rd.label === 'Pack weight') catSums.gear += rd.val;
+        else catSums.weather += rd.val;
+      }
+      // Route/safety/hydration have no real penalty inputs — show as full readiness
+      weatherPct = Math.max(0, 100 - Math.round(catSums.weather * 2.2));
+      gearPct = Math.max(0, 100 - Math.round(catSums.gear * 4));
+      routePct = 100;
+      safetyPct = 100;
+      hydroPct = 100;
+    } else {
+      // No live-weather deductions (intensity-heuristic path): keep the
+      // legacy proportional split so the bars stay informative.
+      weatherPct = Math.max(0, 100 - Math.round(ded * 0.4));
+      gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
+      routePct = Math.max(0, 100 - Math.round(ded * 0.2));
+      safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
+      hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
+    }
     setBind(slotEl, 'at-insp-score-s1', weatherPct + '/100');
     setBind(slotEl, 'at-insp-score-s2', gearPct + '/100');
     setBind(slotEl, 'at-insp-score-s3', routePct + '/100');
     setBind(slotEl, 'at-insp-score-s4', safetyPct + '/100');
     setBind(slotEl, 'at-insp-score-s5', hydroPct + '/100');
+
+    // ── Per-deduction rows with reasons ────────────────────────────
+    if (realDeds.length > 0) {
+      var dedRows = '';
+      for (var di = 0; di < realDeds.length; di++) {
+        var dd = realDeds[di];
+        var ddWhy = dd.why || ((dd.label === 'Temp impact') ? 'Temperature / wind-chill penalty' : (dd.label === 'Pack weight' ? 'Pack weight tier penalty' : 'See weather conditions'));
+        var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
+        dedRows += '<div class="at-insp-score-dedrow">' +
+          '<div class="at-insp-score-dedhead"><span class="si" aria-hidden="true">' + (dd.icon || '\u26A0\uFE0F') + '</span>' +
+            '<span class="sl">' + dd.label + '</span><span class="sv" style="color:' + sevColor + ';">\u2212' + dd.val + '</span></div>' +
+          '<div class="at-insp-score-dedwhy" style="color:var(--text-secondary,#94a3b8);font-size:11px;margin-top:4px;">' + ddWhy + '</div>' +
+          '<div class="strack"><div class="sfill" style="width:' + Math.min(100, dd.pct || dd.val * 10) + '%;background:' + sevColor + ';"></div></div>' +
+        '</div>';
+      }
+      try {
+        var dedList = slotEl.querySelector('#at-insp-score-dedlist');
+        if (dedList) dedList.innerHTML = dedRows;
+        var dedWrap = slotEl.querySelector('#at-insp-score-deductions');
+        if (dedWrap) dedWrap.hidden = false;
+      } catch (_) {}
+    }
+
+    // ── Pitch blend detail (when live weather + pitch available) ────
+    if (hasRealWeather && canonicalInfo && typeof canonicalInfo.score === 'number') {
+      // Try to get pitch score from the blend
+      var pitchScore = null;
+      try {
+        if (typeof window !== 'undefined' && typeof window._computePitchScore === 'function' && wData && wData.current) {
+          var pitchInput = {
+            windSpeed: typeof wData.current.wind === 'number' ? wData.current.wind : 18,
+            rain: typeof wData.current.rain === 'number' ? wData.current.rain : 20,
+            temp: typeof wData.current.temp === 'number' ? Math.round(wData.current.temp) : 15,
+            moonIllum: null
+          };
+          if (atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
+            try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
+          }
+          pitchScore = window._computePitchScore(pitchInput);
+        }
+      } catch (_) {}
+      if (pitchScore != null) {
+        var weatherScore = Math.round((sc - pitchScore * 0.15) / 0.85);
+        var pitchDetail = 'Weather safety score: ' + weatherScore + '/100 (85% weight)\n' +
+          'Campsite quality score: ' + pitchScore + '/100 (15% weight)\n' +
+          'Blended: ' + sc + '/100';
+        try {
+          var pitchEl = slotEl.querySelector('#at-insp-score-pitch-detail');
+          var pitchWrap = slotEl.querySelector('#at-insp-score-pitch');
+          if (pitchEl && pitchWrap) {
+            pitchEl.textContent = pitchDetail;
+            pitchWrap.hidden = false;
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Mark categories with no real penalties
+    if (realDeds.length > 0) {
+      var noPenaltyCats = [];
+      if (routePct === 100) noPenaltyCats.push('Route');
+      if (safetyPct === 100) noPenaltyCats.push('Safety');
+      if (hydroPct === 100) noPenaltyCats.push('Hydration');
+      if (noPenaltyCats.length > 0) {
+        var subEl = slotEl.querySelector('#at-insp-score-sub');
+        if (subEl) {
+          var existing = subEl.textContent || '';
+          subEl.textContent = existing + ' \u2022 No penalty: ' + noPenaltyCats.join(', ');
+        }
+      }
+    }
 
     try {
       var ringEl = slotEl.querySelector('#at-insp-score-ring');
@@ -209,7 +349,6 @@
     // the OpenWeather API-key config) or "Demo data" when no live
     // source is reachable. Same badge + copy as the dashboard widget so
     // both surfaces always agree.
-    var wData = fetchWeatherData(draft);
     var demoReason = _demoReason(wData);
     if (demoReason === 'api-key') {
       // User request: the Demo badge + shared demo dialog are the demo

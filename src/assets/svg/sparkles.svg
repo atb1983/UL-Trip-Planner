@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="spk-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="spk-star" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="60%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </radialGradient>
+    <filter id="spk-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#spk-bg)"/>
+  <g id="sparkles" filter="url(#spk-shadow)">
+    <!-- Main Center Star -->
+    <path d="M220 70 Q220 200 90 200 Q220 200 220 330 Q220 200 350 200 Q220 200 220 70 Z" fill="url(#spk-star)"/>
+    <circle cx="220" cy="200" r="14" fill="#ffffff"/>
+    
+    <!-- Top Right Sparkle -->
+    <path d="M375 140 Q375 210 305 210 Q375 210 375 280 Q375 210 445 210 Q375 210 375 140 Z" fill="#38bdf8"/>
+    <circle cx="375" cy="210" r="8" fill="#ffffff"/>
+    
+    <!-- Bottom Left Small Sparkle -->
+    <path d="M150 330 Q150 375 105 375 Q150 375 150 420 Q150 375 195 375 Q150 375 150 330 Z" fill="#a78bfa"/>
+  </g>
+</svg>

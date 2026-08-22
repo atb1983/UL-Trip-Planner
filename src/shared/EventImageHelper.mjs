@@ -85,16 +85,11 @@
   // widget and Celestial Outlook panel work offline for the most common
   // event categories, and remove the Wikipedia/Unsplash dependency for
   // types that don't need a photograph.
-  var _ECLIPSE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f172a"/><circle cx="256" cy="256" r="90" fill="#fbbf24"/><circle cx="295" cy="256" r="85" fill="#0f172a"/><g stroke="#fbbf24" stroke-width="3" opacity="0.5"><line x1="256" y1="100" x2="256" y2="140"/><line x1="256" y1="372" x2="256" y2="412"/><line x1="100" y1="256" x2="140" y2="256"/><line x1="372" y1="256" x2="412" y2="256"/></g></svg>';
-  var _METEOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f172a"/><circle cx="370" cy="130" r="10" fill="#fbbf24"/><path d="M370 130 Q300 230 150 370" stroke="#fbbf24" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
-  var _PLANET_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f172a"/><ellipse cx="256" cy="185" rx="160" ry="28" fill="none" stroke="#94a3b8" stroke-width="14" transform="rotate(-20 256 185)"/><circle cx="256" cy="256" r="80" fill="#3b82f6"/></svg>';
-  var _NEO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f172a"/><path d="M256 140 Q310 120 340 180 Q380 220 350 280 Q310 340 250 330 Q180 320 160 260 Q130 200 180 160 Q210 130 256 140Z" fill="#78716c"/></svg>';
-
   var _LOCAL_SVG_MAP = {
-    eclipse:  'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_ECLIPSE_SVG),
-    meteor:   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_METEOR_SVG),
-    planet:   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_PLANET_SVG),
-    neo:      'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_NEO_SVG)
+    eclipse:  '/assets/svg/eclipse.svg',
+    meteor:   '/assets/svg/meteor.svg',
+    planet:   '/assets/svg/planet.svg',
+    neo:      '/assets/svg/neo.svg'
   };
 
   function _resolveLocalAsset(name, query) {

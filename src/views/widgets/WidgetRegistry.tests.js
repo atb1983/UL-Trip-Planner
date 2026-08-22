@@ -607,6 +607,40 @@ async function runTests() {
       'Insights re-mounts after plugin_insights is re-enabled');
   });
 
+  await tester.group('WidgetRegistry: cross-plugin dependency refresh (user request)', function (t) {
+    // Dependency-refresh rule: widgets declare dependsOn (the plugins whose
+    // data they read). getPluginDependents(pluginId) resolves the widget→
+    // plugin graph, and pluginHasDependents gates the views' re-apply so an
+    // unrelated plugin's data:updated never churns the grid. The graph is
+    // widget→plugin only (never plugin→plugin), so it cannot cycle.
+    var sb = buildSandbox({});
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.registerMeta('Insights', { label: 'Trip Insights', pluginId: 'insights', dependsOn: ['weather', 'celestial'] });
+    wr.registerMeta('Score', { label: 'Trip Score', pluginId: 'insights', dependsOn: ['weather', 'gearManager'] });
+    wr.registerMeta('TripPrep', { label: 'Mission Guide', pluginId: 'system', dependsOn: ['weather', 'gearManager'] });
+    wr.registerMeta('Notes', { label: 'My Notes', pluginId: 'system' });
+
+    t.assert(wr.pluginHasDependents('weather') === true, 'weather has dependents');
+    t.assert(wr.pluginHasDependents('gearManager') === true, 'gearManager has dependents');
+    t.assert(wr.pluginHasDependents('celestial') === true, 'celestial has dependents');
+    t.assert(wr.pluginHasDependents('map') === false, 'unrelated plugin has no dependents');
+
+    var weatherDeps = wr.getPluginDependents('weather').sort();
+    t.assert(weatherDeps.indexOf('Insights') !== -1 && weatherDeps.indexOf('Score') !== -1 && weatherDeps.indexOf('TripPrep') !== -1,
+      'getPluginDependents(weather) returns every weather-reading widget');
+    t.assert(weatherDeps.indexOf('Notes') === -1, 'Notes (no dependsOn) is not a weather dependent');
+
+    var gearDeps = wr.getPluginDependents('gearManager').sort();
+    t.assert(gearDeps.length === 2 && gearDeps.indexOf('Score') !== -1 && gearDeps.indexOf('TripPrep') !== -1,
+      'getPluginDependents(gearManager) returns Score + TripPrep only');
+
+    // getPluginDependents is a fresh array each call (callers can sort).
+    t.assert(wr.getPluginDependents('weather') !== wr.getPluginDependents('weather'),
+      'each call returns a fresh array');
+  });
+
   await tester.group('WidgetRegistry: plugin gate falls back to localStorage plugin_<id> marker', function (t) {
     // No globalIsPluginEnabled in this sandbox → the registry reads the
     // canonical localStorage marker, same as widget-persistence's

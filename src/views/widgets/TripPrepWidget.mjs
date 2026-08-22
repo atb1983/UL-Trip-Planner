@@ -36,15 +36,11 @@
 var TP_CSS = ''
   + '.tp-widget-shell{border:1px solid rgba(99,102,241,0.22)}'
   + '.tp-widget-shell{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-height:175px}'
-  + '.tp-widget-shell::before{content:"";position:absolute;top:0;left:0;right:0;height:2.5px;background:linear-gradient(90deg,var(--accent,#06b6d4),var(--success,#10b981));opacity:.9}'
-  // Header Row
-  + '.tp-header{display:flex;align-items:center;justify-content:space-between;gap:8px}'
-  + '.tp-header-left{display:flex;align-items:center;gap:7px;min-width:0}'
-  + '.tp-header-emoji{font-size:16px;flex-shrink:0}'
-  + '.tp-header-title{font-family:Outfit,sans-serif;font-size:13.5px;font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.2px}'
-  + '.tp-header-badge{font-family:Outfit,sans-serif;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:var(--text-success,#34d399);flex-shrink:0}'
-  + '.tp-header-badge.tp-badge-warn{background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.35);color:var(--text-warning,#fbbf24)}'
-  + '.tp-header-badge.tp-badge-pulse{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.4);color:var(--text-accent,#22d3ee);animation:tp-pulse 2s infinite}'
+  // Header uses the canonical .widget .w-h chrome (separator line, shared
+  // title/emoji scale, in-header ⋯ trigger). No custom .tp-header styles,
+  // and no ::before override — the shared .widget::before top-accent line
+  // applies so the card matches its grid siblings (user request).
+  + '.tp-widget-shell .w-meta.tp-badge-pulse{animation:tp-pulse 2s infinite}'
   + '@keyframes tp-pulse{0%,100%{opacity:.95}50%{opacity:.45}}'
   // Body Layout — stacked in 1-slot, split 2-col in 2-slot (width-driven via .tp-span-*)
   + '.tp-body{display:flex;flex-direction:column;gap:8px}'
@@ -101,7 +97,6 @@ var TP_CSS = ''
   + '.tp-link-text a{color:var(--text-accent,#22d3ee);text-decoration:none;font-weight:700;cursor:pointer}'
   + '.tp-link-text a:hover{text-decoration:underline}'
   // Legacy / Test Compatibility selectors
-  + '.tp-cell-idle{color:var(--text-secondary,#94a3b8)}'
   + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
   + '@media (prefers-reduced-motion:reduce){.tp-bar i,.tp-btn-action{transition:none!important}}';
 
@@ -527,28 +522,30 @@ function mountTripPrepWidget(slotEl, props) {
   var readiness = buildReadiness(draft, wData, gc, phase);
 
   // ── Phase header meta ──
-  var headIcon = '🚀', headTitle = 'Trip Preparation & Readiness', headTitleKey = 'dashboard.widget.tripPrep.title';
-  var pill = '', pillClass = 'tp-cell-idle';
+  // Pill class maps to the canonical .w-meta modifiers (success/warning/
+  // accent) so the badge matches the other widgets' chrome.
+  var headIcon = '🚀', headTitle = 'Trip Prep & Readiness', headTitleKey = 'dashboard.widget.tripPrep.title';
+  var pill = '', pillClass = '';
   if (phase === 'idle') {
     headIcon = '🚀';
     pill = _t(locale, 'dashboard.widget.tripPrep.idle', 'Idle');
-    pillClass = 'tp-cell-idle';
+    pillClass = '';
   } else if (phase === 'prep') {
     headIcon = '🚀';
     pill = _t(locale, 'dashboard.widget.tripPrep.readyPct', readiness.pct + '% Ready', { pct: readiness.pct });
-    pillClass = readiness.pct === 100 ? 'tp-header-badge' : 'tp-header-badge tp-badge-warn';
+    pillClass = readiness.pct === 100 ? 'success' : 'warning';
   } else if (phase === 'active') {
     headIcon = '🥾';
     headTitle = 'Trail Companion · Day 1 Live';
     headTitleKey = 'dashboard.widget.tripPrep.activeTitle';
     pill = _t(locale, 'dashboard.widget.tripPrep.onTrail', '🟢 On Trail');
-    pillClass = 'tp-header-badge tp-badge-pulse';
+    pillClass = 'accent tp-badge-pulse';
   } else {
     headIcon = '🏁';
     headTitle = 'Trip Debrief & Wrap-Up';
     headTitleKey = 'dashboard.widget.tripPrep.wrapTitle';
     pill = _t(locale, 'dashboard.widget.tripPrep.completed', 'Completed');
-    pillClass = 'tp-header-badge';
+    pillClass = 'success';
   }
 
   // ── Suggestion feed (plugin-gated + data-gated) ──
@@ -743,14 +740,10 @@ function mountTripPrepWidget(slotEl, props) {
   // ── Assemble template ──
   var tmpl = '<style>' + TP_CSS + '</style>'
     + '<div class="widget trip-prep-widget tp-widget-shell ' + spanClass + '" role="region" aria-labelledby="tp-title">'
-    + '<div class="tp-header">'
-    + '<div class="tp-header-left">'
-    + '<span class="tp-header-emoji" aria-hidden="true">' + headIcon + '</span>'
-    + '<span class="tp-header-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
-    + '</div>'
-    + '<div class="tp-header-right" style="display:flex;align-items:center;gap:6px;">'
-    + '<span class="tp-header-badge ' + (pillClass !== 'tp-cell-idle' ? pillClass : '') + '" data-bind="tp-pill">' + pill + '</span>'
-    + '</div>'
+    + '<div class="w-h">'
+    + '<span class="w-emoji" aria-hidden="true">' + headIcon + '</span>'
+    + '<span class="w-title" id="tp-title" data-i18n="' + headTitleKey + '">' + headTitle + '</span>'
+    + '<span class="w-meta ' + pillClass + '" data-bind="tp-pill">' + pill + '</span>'
     + '</div>'
     + '<div class="tp-body">'
     + '<div style="display:flex;flex-direction:column;gap:6px;">' + sugHtml + '</div>'
@@ -927,7 +920,25 @@ function mountTripPrepWidget(slotEl, props) {
   });
 
   // Deep links
+  // "Launch Briefing →" lands the user on the conditions-confirm action:
+  // open the briefing panel AND move focus to the #at-confirm-weather-cta
+  // button (the canonical "Confirm conditions briefing" CTA) so Enter
+  // immediately confirms. When the CTA is absent or hidden (weather already
+  // confirmed, or the trip is past the pre-deploy weather step), fall back
+  // to the plain briefing-panel open.
   wireById('tp-link-briefing', function () {
+    try {
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        var wxCta = document.getElementById('at-confirm-weather-cta');
+        if (wxCta && wxCta.style && wxCta.style.display !== 'none' && typeof wxCta.focus === 'function') {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('briefing');
+          }
+          wxCta.focus();
+          return;
+        }
+      }
+    } catch (_) { /* CTA lookup failed — fall through to the panel open */ }
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
       window.globalShowPanel('briefing');
     } else { _openFullPanel(); }

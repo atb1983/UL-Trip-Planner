@@ -46,8 +46,40 @@
     return null;
   }
 
+  function isWeatherPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('weather');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_weather');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function isCelestialPluginEnabled() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalIsPluginEnabled === 'function') return !!window.globalIsPluginEnabled('celestial');
+        if (window.localStorage) {
+          var val = window.localStorage.getItem('plugin_celestial');
+          if (val === 'false') return false;
+          if (val === 'true') return true;
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   function fetchWeatherData(draft) {
     try {
+      // Weather-plugin gate (user request): the panel must not surface
+      // weather-derived advisories when the weather plugin is disabled —
+      // forecast/demo data is plugin-owned. Mirrors the compact widget.
+      if (!isWeatherPluginEnabled()) return null;
       var ws = typeof window !== 'undefined' ? (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)) : null;
       if (ws && typeof ws.getWeatherData === 'function') {
         var fcSource = (draft && draft.forecastSource) || 'live';
@@ -79,7 +111,10 @@
 
   function fetchLunarData(draft) {
     try {
-      if (typeof window !== 'undefined' && window.atComputeLunarPhase) {
+      // Celestial-plugin gate (user request): moon-phase advisories are
+      // celestial-owned — they must not surface when the celestial
+      // plugin is disabled. Mirrors the compact widget.
+      if (isCelestialPluginEnabled() && typeof window !== 'undefined' && window.atComputeLunarPhase) {
         return window.atComputeLunarPhase(draft || {});
       }
     } catch (_) {}
@@ -155,6 +190,25 @@
     '</div>';
   }
 
+  // Providers format feels-like as a string ("-8°C") — parse the number
+  // out so cold advisories fire in demo/live data alike (NaN would
+  // silently drop every temperature advisory). Mirrors the compact widget.
+  function parseFeel(raw) {
+    if (raw == null) return null;
+    if (typeof raw === 'number') return Math.round(raw);
+    var n = parseFloat(String(raw));
+    return isNaN(n) ? null : Math.round(n);
+  }
+
+  // Canonical severity classifier — mirrors the compact widget. Keep in
+  // sync with advisorySeverity in InsightsWidget.mjs.
+  function advisorySeverity(icon) {
+    var i = String(icon || '');
+    if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(i)) return 'high';
+    if (/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(i)) return 'low';
+    return 'med';
+  }
+
   function deriveAdvisories(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -166,7 +220,8 @@
       var cur = wData.current;
       var wind = cur.wind != null ? parseInt(cur.wind, 10) : 0;
       var temp = cur.temp != null ? Math.round(cur.temp) : null;
-      var feel = cur.feel != null ? Math.round(cur.feel) : temp;
+      var feel = parseFeel(cur.feel);
+      if (feel == null) feel = temp;
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
@@ -234,8 +289,10 @@
         advisories.push({ icon: '\uD83C\uDF15', title: 'Bright moonlight \u2014 ' + illum + '% illumination', sub: 'Good natural visibility for night hiking. Reduced headlamp needed on open trails.' });
       }
     } else {
-      // Fallback: lunar data unavailable
+      // Fallback: lunar data unavailable. Advice only — must NOT read as a
+      // yellow warning in the review dialog / warning counts.
       advisories.push({ icon: '\uD83C\uDF12', title: 'Check moonlight conditions', sub: 'Headlamp with fresh batteries recommended for any night hiking.' });
+      advisories[advisories.length - 1]._adviceOnly = true;
     }
 
     // ── Seasonal / regional advisories (date-based, real) ───────────
@@ -270,6 +327,22 @@
       advisories.push({ icon: '\uD83D\uDCA1', title: 'No active warnings', sub: 'Conditions look clear for your trip window. Check back before departure.' });
     }
 
+    // Tag every advisory with the canonical severity (mirrors the compact
+    // widget) so consumers classify without re-guessing from icons.
+    // Advice-only items (generic moon tip) are forced to 'low'.
+    for (var si = 0; si < advisories.length; si++) {
+      advisories[si].severity = advisories[si]._adviceOnly ? 'low' : advisorySeverity(advisories[si].icon);
+      try { delete advisories[si]._adviceOnly; } catch (_) { advisories[si]._adviceOnly = null; }
+    }
+
+    // Sort by severity: high -> med -> low
+    var severityOrder = { high: 3, med: 2, low: 1 };
+    advisories.sort(function(a, b) {
+      var sevA = severityOrder[a.severity] || 0;
+      var sevB = severityOrder[b.severity] || 0;
+      return sevB - sevA;
+    });
+
     return advisories;
   }
 
@@ -280,23 +353,16 @@
 
     var draft = props.draft || readTripDraft() || {};
 
-    // Compute hasLive BEFORE deriveAdvisories so the badge can use it
     var wData = fetchWeatherData(draft);
-    var hasLive = !!(wData && wData.current);
     var advisories = deriveAdvisories(draft, wData);
 
-    // Update badge to reflect data quality
+    // Data-quality badge REMOVED (user request: "Trip Insights & Warnings
+    // shows LIVE Data — remove that badge"). The demo/API-key signal is
+    // still carried by the demo banner below (which owns the setup CTA),
+    // so no badge text is written to #at-insp-insights-badge.
     var badgeEl = slotEl.querySelector('#at-insp-insights-badge');
-    if (badgeEl) {
-      if (hasLive) {
-        badgeEl.textContent = 'Live data';
-        badgeEl.style.color = '#34d399';
-        badgeEl.style.background = 'rgba(16,185,129,0.12)';
-      } else {
-        badgeEl.textContent = 'Demo data';
-        badgeEl.style.color = '#fbbf24';
-        badgeEl.style.background = 'rgba(245,158,11,0.12)';
-      }
+    if (badgeEl && badgeEl.parentNode && typeof badgeEl.parentNode.removeChild === 'function') {
+      badgeEl.parentNode.removeChild(badgeEl);
     }
 
     // Demo/API-key strategy: honest labeling + setup CTA when the provider
@@ -323,12 +389,14 @@
       return;
     }
 
-    // Classify severity
+    // Classify severity — prefer the canonical severity tag, fall back to
+    // the icon classifier (advisorySeverity) for legacy payloads.
     var highCount = 0;
     var medCount = 0;
     for (var i = 0; i < advisories.length; i++) {
-      if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B/.test(advisories[i].icon)) highCount++;
-      else medCount++;
+      var sevI = advisories[i].severity || advisorySeverity(advisories[i].icon);
+      if (sevI === 'high') highCount++;
+      else if (sevI === 'med') medCount++;
     }
 
     setBind(slotEl, 'at-insp-high-count', highCount + ' HIGH');
@@ -341,12 +409,14 @@
       var html = '';
       for (var j = 0; j < advisories.length; j++) {
         var a = advisories[j];
-        var isHigh = /\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B/.test(a.icon);
-        var accentColor = isHigh ? '#ef4444' : '#f59e0b';
-        var accentBg = isHigh ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)';
-        var accentBorder = isHigh ? 'rgba(239,68,68,0.18)' : 'rgba(245,158,11,0.14)';
+        var sev = a.severity || 'med';
+        var isHigh = sev === 'high';
+        var isLow = sev === 'low';
+        var accentColor = isHigh ? '#ef4444' : (isLow ? '#10b981' : '#f59e0b');
+        var accentBg = isHigh ? 'rgba(239,68,68,0.08)' : (isLow ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)');
+        var accentBorder = isHigh ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)');
         html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';border-radius:10px;">' +
-          '<span style="font-size:18px;line-height:1;flex-shrink:0;" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
+          '<span style="font-size:18px;line-height:1;flex-shrink:0;color:' + accentColor + ';" aria-hidden="true">' + (a.icon || '\u26A0\uFE0F') + '</span>' +
           '<div style="min-width:0;">' +
             '<div style="font-family:\'Outfit\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">' + (a.title || '') + '</div>' +
             '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.5;">' + (a.sub || '') + '</div>' +

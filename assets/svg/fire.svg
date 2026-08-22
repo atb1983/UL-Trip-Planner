@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fire-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="flame-outer" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="60%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="flame-inner" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <filter id="fire-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#fire-bg)"/>
+  <g id="fire" filter="url(#fire-shadow)">
+    <!-- Logs at Base -->
+    <g transform="translate(0, 30)">
+      <line x1="120" y1="380" x2="392" y2="430" stroke="#78350f" stroke-width="28" stroke-linecap="round"/>
+      <line x1="392" y1="380" x2="120" y2="430" stroke="#9a3412" stroke-width="28" stroke-linecap="round"/>
+    </g>
+    
+    <!-- Outer Flame -->
+    <path d="M256 60 C320 160 412 210 412 320 C412 405 342 450 256 450 C170 450 100 405 100 320 C100 240 180 180 200 130 C220 200 280 220 256 60 Z" fill="url(#flame-outer)"/>
+    
+    <!-- Mid/Inner Flame -->
+    <path d="M256 190 C300 250 350 290 350 350 C350 410 308 435 256 435 C204 435 162 410 162 350 C162 290 220 260 230 220 C240 250 270 260 256 190 Z" fill="url(#flame-inner)"/>
+    
+    <!-- Core Bright White/Yellow Center -->
+    <ellipse cx="256" cy="375" rx="36" ry="45" fill="#ffffff" opacity="0.9"/>
+  </g>
+</svg>

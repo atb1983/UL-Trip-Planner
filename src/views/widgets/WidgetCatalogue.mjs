@@ -63,7 +63,10 @@
     label: 'Mission Guide & Prep', icon: '🚀', accent: '#6366f1',
     category: 'activity', type: 'grid',
     desc: 'Adaptive mission control, proactive trail suggestions, and readiness radar.',
-    pluginId: 'system'
+    pluginId: 'system',
+    // Dependency-refresh rule: readiness + suggestions read live weather and
+    // the gear checklist — re-render when those plugins refresh or toggle.
+    dependsOn: ['weather', 'gearManager']
   });
 
   WR.registerMeta('TripHistory', {
@@ -113,7 +116,10 @@
     // like every other plugin-owned widget, and the AT arrange + step
     // layout keep the empty slot hidden so a mid-session plugin toggle can
     // never flash the card.
-    pluginId: 'gearManager'
+    pluginId: 'gearManager',
+    // Dependency-refresh rule: weather-driven recommendations — re-render
+    // when weather or gearManager refreshes or toggles.
+    dependsOn: ['weather', 'gearManager']
   });
 
   WR.registerMeta('GearWeight', {
@@ -165,7 +171,10 @@
     // It still reads live weather from the weather plugin's service, but
     // disabling weather only degrades it to sample data — the pitch
     // toggle is the single ownership gate.
-    pluginId: 'pitch'
+    pluginId: 'pitch',
+    // Dependency-refresh rule: the pitch score reads live weather —
+    // re-render when the weather plugin refreshes.
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('Achievements', {
@@ -207,35 +216,42 @@
     // registry's _pluginUnavailable gate fails CLOSED for unknown plugin ids
     // (globalIsPluginEnabled returns false when pluginList has no match), so
     // a stale 'hydration' id silently gated both widgets off every surface.
-    pluginId: 'weather', tier: 'pro', galleryFeatured: true
+    pluginId: 'weather', tier: 'pro', galleryFeatured: true,
+    // Dependency-refresh rule: this widget reads live weather data, so it
+    // must re-render when the weather plugin refreshes or toggles.
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('WaterRadar', {
     label: 'On-Trail Water Radar', icon: '💧', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Verified trail water sources, flow rates, purification warnings, and carry recommendations.',
-    pluginId: 'weather', tier: 'pro'
+    pluginId: 'weather', tier: 'pro',
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('Forecast', {
     label: 'Weather Window', icon: '🌤️', accent: '#3b82f6',
     category: 'cond', type: 'grid',
     desc: 'Multi-day forecast with temperature trends and precipitation outlook.',
-    pluginId: 'weather'
+    pluginId: 'weather',
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('WeatherTimeline', {
     label: 'Timeline', icon: '📊', accent: '#38bdf8',
     category: 'cond', type: 'grid',
     desc: 'Hourly temperature wave, rain & wind gust timeline with depart & camp window pins.',
-    pluginId: 'weather'
+    pluginId: 'weather',
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('AlpineConditions', {
     label: 'Alpine Lapse Rate', icon: '⛰️', accent: '#06b6d4',
     category: 'cond', type: 'grid',
     desc: 'Interactive mountain ascent profile, 0°C freezing isotherm line, and summit lapse physics.',
-    pluginId: 'weather'
+    pluginId: 'weather',
+    dependsOn: ['weather']
   });
 
   WR.registerMeta('SavedRoutes', {
@@ -265,7 +281,10 @@
     // inspector panel + Smart Insights rail tab hide. Safety-critical
     // advice notifications (tacticAdvice/crewMismatch) moved to the
     // always-on system plugin so they keep firing.
-    pluginId: 'insights'
+    pluginId: 'insights',
+    // Dependency-refresh rule: advisories derive from live weather + lunar
+    // data — re-render when those plugins refresh or toggle.
+    dependsOn: ['weather', 'celestial']
   });
 
   WR.registerMeta('Score', {
@@ -276,7 +295,10 @@
     // from the same advisories as Trip Insights & Warnings, so the
     // `insights` plugin toggle gates the widget (WidgetRegistry
     // _pluginUnavailable clears the AT slot when the plugin is off).
-    pluginId: 'insights'
+    pluginId: 'insights',
+    // Dependency-refresh rule: the score reads weather + packed gear —
+    // re-render when weather or gearManager refreshes or toggles.
+    dependsOn: ['weather', 'gearManager']
   });
 
   WR.registerMeta('Today', {
@@ -315,7 +337,8 @@
     label: 'Celestial Outlook', icon: '🔭', accent: '#a78bfa',
     category: 'cond', type: 'grid',
     desc: 'Sun arc curve, moon phase calendar & meteor shower alerts.',
-    pluginId: 'celestial', tier: 'pro'
+    pluginId: 'celestial', tier: 'pro',
+    dependsOn: ['celestial']
   });
 
     WR.registerMeta('Debrief', {
