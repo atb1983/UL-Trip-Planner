@@ -153,7 +153,7 @@ The module exposes `window.TripTimeAdvisor` for legacy include-pipeline consumer
 
 #### 3.2.2 Shared weather-advisory thresholds
 
-`src/views/ActiveTripView.mjs` defines a module-scoped `WX_THRESH` object that aligns the score deductions and hero warning chips:
+`src/views/ActiveTripView.mjs` defines a module-scoped `WX_THRESH` object that aligns the score deductions, score card breakdown, and hero warning chips:
 
 ```js
 var WX_THRESH = {
@@ -164,7 +164,34 @@ var WX_THRESH = {
 };
 ```
 
-Both `atComputeWeatherScore` and `atHydrateHeroWeather` consume these constants. `atDeriveAdvisories` is intentionally separate — it produces narrative advisories (season/crew/intensity) rather than sensor-driven thresholds, so it does not use `WX_THRESH`.
+Three consumers share these constants:
+- `atComputeTripScore` — computes the score number + deductions array; also blends in the Pitch score (15% campsite quality) when `window._computePitchScore` is available with live weather
+- `atHydrateScoreCard` — renders the score card visual breakdown (mirrors the same thresholds and penalty values)
+- `atHydrateHeroWeather` — renders the hero warning chips
+
+`atDeriveAdvisories` is intentionally separate — it produces narrative advisories (season/crew/intensity) rather than sensor-driven thresholds, so it does not use `WX_THRESH`.
+
+#### 3.2.3 Pitch score
+
+`src/views/widgets/PitchWidget.mjs` and `PitchFullWidget.mjs` both define `_computePitchScore(data)` — a campsite-quality score (15–100) derived from wind speed, rain probability, temperature, and moon illumination. It is exposed as `window._computePitchScore` so `atComputeTripScore` can blend it in.
+
+The pitch score uses different thresholds than `WX_THRESH` because campsite quality has different sensitivity (e.g., wind >25 km/h is already problematic for tent stability, while the trip score doesn't penalize until ≥30).
+
+Blend formula: `finalScore = round(weatherScore × 0.85 + pitchScore × 0.15)`. Only applied when both live weather and the pitch function are available; the intensity-heuristic fallback path stays weather-only.
+
+#### 3.2.4 Gear weight penalty
+
+After the weather+pitch blend, `atComputeTripScore` applies a flat weight penalty based on total pack weight. Source: `window.appDataStore.getGearList()` (actual packed gear, weights in grams → kg), falling back to `draft.packWeight` (trip designer goal). No data = no penalty.
+
+| Weight | Category | Penalty |
+|---|---|---|
+| ≤4.5 kg | Ultralight | 0 |
+| ≤7 kg | Lightweight | −5 |
+| ≤10 kg | Standard | −10 |
+| ≤15 kg | Heavy | −15 |
+| >15 kg | Expedition | −20 |
+
+The penalty is flat per tier (not blended) so it acts as an independent readiness signal: a perfectly sunny day with a 20 kg pack still shows deductions. `atHydrateScoreCard` mirrors the same deduction for the score card breakdown.
 
 ### 3.3 Build and generated output
 

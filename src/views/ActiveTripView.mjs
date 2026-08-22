@@ -1057,7 +1057,7 @@ function atComputeTripScore(draft) {
       deductions.push({ icon: '🌡', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
       totalDed += tempPen;
     }
-    if (uvi >= 8) {
+    if (uvi >= WX_THRESH.UV) {
       deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
       totalDed += 5;
     }
@@ -1066,9 +1066,72 @@ function atComputeTripScore(draft) {
   if (intensity === 'high') totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
 
+  var weatherScore = Math.max(0, Math.min(100, 100 - totalDed));
+
+  // ── Pitch score blend ──────────────────────────────────────────
+  // When the Pitch widget is loaded, blend campsite quality (15%) into
+  // the trip score so wind/rain/cold/moon penalties that specifically
+  // affect tent pitch quality also influence the overall readiness score.
+  // Only applies when both the pitch function and live weather exist;
+  // the intensity-heuristic fallback path stays weather-only.
+  if (hasLive && typeof window !== 'undefined' && typeof window._computePitchScore === 'function') {
+    try {
+      var pitchInput = {
+        windSpeed: (wData && wData.current && typeof wData.current.wind === 'number') ? wData.current.wind : 18,
+        rain: (wData && wData.current && typeof wData.current.rain === 'number') ? wData.current.rain : 20,
+        temp: (wData && wData.current && typeof wData.current.temp === 'number') ? Math.round(wData.current.temp) : 15,
+        moonIllum: null
+      };
+      // Fetch moon illumination for the pitch score (sleep quality factor).
+      if (typeof window.atComputeLunarPhase === 'function') {
+        try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
+      }
+      var pitchScore = window._computePitchScore(pitchInput);
+      // Blend: 85% weather safety, 15% campsite quality.
+      weatherScore = Math.round(weatherScore * 0.85 + pitchScore * 0.15);
+      weatherScore = Math.max(0, Math.min(100, weatherScore));
+    } catch (_) {}
+  }
+
+  // ── Gear weight penalty ────────────────────────────────────────
+  // Heavier packs reduce readiness — the trip score penalises carrying
+  // above the ultralight threshold (≤4.5 kg base). The penalty is flat
+  // per tier so it's independent of weather and pitch blend.
+  // Source: actual packed gear weight (appDataStore) → draft.packWeight
+  // (trip designer goal) → 0 (no data = no penalty).
+  var gearWeightKg = 0;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearList === 'function') {
+      var gearList = window.appDataStore.getGearList();
+      if (Array.isArray(gearList)) {
+        for (var gi = 0; gi < gearList.length; gi++) {
+          if (typeof gearList[gi].weight === 'number') gearWeightKg += gearList[gi].weight;
+        }
+        // Gear list weights are in grams — convert to kg.
+        gearWeightKg = gearWeightKg / 1000;
+      }
+    }
+  } catch (_) {}
+  // Fallback: trip designer planned pack weight (kg).
+  if (gearWeightKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
+    gearWeightKg = draft.packWeight;
+  }
+  if (gearWeightKg > 0) {
+    var wtPenalty = 0;
+    if (gearWeightKg > 15) wtPenalty = 20;
+    else if (gearWeightKg > 10) wtPenalty = 15;
+    else if (gearWeightKg > 7) wtPenalty = 10;
+    else if (gearWeightKg > 4.5) wtPenalty = 5;
+    if (wtPenalty > 0) {
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: wtPenalty, pct: Math.min(100, wtPenalty * 5) });
+      weatherScore = Math.max(0, weatherScore - wtPenalty);
+    }
+  }
+
   if (hasLive || deductions.length > 0) {
     return {
-      score: Math.max(0, Math.min(100, 100 - totalDed)),
+      score: weatherScore,
       deductions: deductions,
       hasLiveWeather: hasLive
     };
@@ -4752,30 +4815,56 @@ function atHydrateScoreCard(canvas, draft) {
         var temp = typeof c.temp === 'number' ? c.temp : 0;
         var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
         var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
-        if (wind >= 30) {
+        if (wind >= WX_THRESH.WIND) {
           var windPen = Math.round((wind - 25) * 1.2);
           deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
           totalDed += windPen;
         }
-        if (rain >= 20) {
+        if (rain >= WX_THRESH.RAIN) {
           var rainPen = Math.round(rain / 5);
           deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
           totalDed += rainPen;
         }
-        if (feel <= 0 || temp >= 35) {
-          deductions.push({ icon: '🌡️', label: 'Extreme temperature', val: 25, pct: 100 });
-          totalDed += 25;
-        } else if (feel < 5) {
-          deductions.push({ icon: '❄️', label: 'Thermal caution — chill', val: 8, pct: 80 });
-          totalDed += 8;
+        if (feel <= WX_THRESH.COLD || temp >= 35) {
+          var tempPen = feel <= 0 ? 10 : 8;
+          deductions.push({ icon: '🌡️', label: 'Temp impact', val: tempPen, pct: tempPen * 10 });
+          totalDed += tempPen;
         }
-    if (uvi >= WX_THRESH.UV) {
-          deductions.push({ icon: '☀️', label: 'Dangerous UV levels', val: 10, pct: 100 });
-          totalDed += 10;
+        if (uvi >= WX_THRESH.UV) {
+          deductions.push({ icon: '☀️', label: 'UV exposure', val: 5, pct: 50 });
+          totalDed += 5;
         }
       }
     }
   } catch (_) {}
+  // ── Gear weight deduction (mirrors atComputeTripScore) ────────
+  var _scGearKg = 0;
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearList === 'function') {
+      var _scGl = window.appDataStore.getGearList();
+      if (Array.isArray(_scGl)) {
+        for (var _sgi = 0; _sgi < _scGl.length; _sgi++) {
+          if (typeof _scGl[_sgi].weight === 'number') _scGearKg += _scGl[_sgi].weight;
+        }
+        _scGearKg = _scGearKg / 1000;
+      }
+    }
+  } catch (_) {}
+  if (_scGearKg <= 0 && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
+    _scGearKg = draft.packWeight;
+  }
+  if (_scGearKg > 0) {
+    var _scWtPen = 0;
+    if (_scGearKg > 15) _scWtPen = 20;
+    else if (_scGearKg > 10) _scWtPen = 15;
+    else if (_scGearKg > 7) _scWtPen = 10;
+    else if (_scGearKg > 4.5) _scWtPen = 5;
+    if (_scWtPen > 0) {
+      deductions.push({ icon: '⚖️', label: 'Pack weight', val: _scWtPen, pct: Math.min(100, _scWtPen * 5) });
+      totalDed += _scWtPen;
+    }
+  }
   // Render deduction items.
   var list = canvas.querySelector('#ov-score-breakdown');
   if (list && typeof list.innerHTML !== 'undefined') {

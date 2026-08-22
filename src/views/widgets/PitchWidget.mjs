@@ -447,6 +447,7 @@
   }
 
   if (typeof window !== 'undefined') {
+    window._computePitchScore = _computePitchScore;
     window.mountPitchWidget = mountPitchWidget;
     window.unmountPitchWidget = unmountPitchWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
