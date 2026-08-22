@@ -1,17 +1,20 @@
 /**
- * WeatherTimelineWidget.mjs — 24h Visual Weather & Trekking Timeline widget.
- * =========================================================================
+ * WeatherTimelineWidget.mjs — 24h Trekking Timeline widget (Mini / dashboard).
+ * =============================================================================
  * Belongs to the Weather plugin and complies with BaseWidget chrome & contracts.
  *
- * Displays:
- *   - BaseWidget header with emoji, auto-translated title, and telemetry badge
- *   - Compact mini-preview for collapsed/overview state ([data-widget-state="mini"])
- *   - Multi-day switcher (Day 1, Day 2, Day 3)
- *   - 4 Glanceable HUD metric capsules (Recommended Depart, Camp, Coldest Dawn, Hottest Peak)
- *   - Smooth gradient temperature wave with un-stretched extreme callout pins
- *   - Active trekking window translucent band + 🚀 Depart / ⛺ Camp visual pins
- *   - 24-hour dual-track bars (rain mm/h bar + wind gust indicator) with hover scrub telemetry
- *   - Graceful degraded / demo mode handling via PluginKeyAvailability.computeStatus('weather')
+ * This is the MINI variant of the v3 design (proposal/weather-timeline-v3-list-mockup.html):
+ * a compact at-a-glance card pinned to "today" (day 1 of the multi-day series):
+ *   - BaseWidget header with title + hazard chip (⚠️ n) + demo badge
+ *   - Data-driven temperature sparkline with trek-window band + cold/hot dots
+ *   - Hover scrub: moving over the sparkline shows a live hour · temp readout
+ *   - Stat row: Depart / Camp|Return / Coldest / Hottest
+ *
+ * The STANDARD variant (day tabs + list ⇄ timeline) lives in
+ * WeatherTimelineFullWidget.mjs (right inspector panel). All shared data,
+ * geometry, event and hazard helpers are exported from THIS module and
+ * imported by the FullWidget — the same pattern as ForecastFullWidget
+ * importing _buildDemoWeather from ForecastWidget.
  *
  * Mount contract:
  *   window.mountWeatherTimelineWidget(slotEl, props)
@@ -25,178 +28,110 @@
 
 var WT_CSS = ''
   + '.weather-timeline-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
-  + '.wt-mini-preview{display:none;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;font-size:11px;font-family:var(--font-mono,monospace);}'
-  + '.wt-mini-capsule{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.04);padding:3px 8px;border-radius:var(--radius-sm,6px);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
-  + '[data-widget-state="mini"] .wt-body{display:none!important;}'
-  + '[data-widget-state="mini"] .wt-mini-preview{display:flex!important;}'
-  + '.wt-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
-  + '.wt-day-selector-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;justify-content:center;}'
-  // width:auto + margin:0 + flex:0 0 auto + box-sizing neutralize the
-  // legacy unscoped `button { width:100%; margin-top:25px; padding:20px;
-  // font-size:20px }` from _forms.css — otherwise the day tabs stretch
-  // full-width and get pushed DOWN below the tab row (user: "wt-day-tab-btn
-  // active is pushed downwards"). Same reset as .strat-btn / .gp-action-btn.
-  + '.wt-day-tab-btn{background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);color:var(--text-secondary,#94a3b8);padding:5px 10px;font-size:10.5px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;white-space:nowrap;width:auto;margin:0;flex:0 0 auto;box-sizing:border-box;}'
-  + '.wt-day-tab-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
-  + '.wt-day-tab-btn.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.2);}'
-  + '.wt-weather-glance-hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}'
-  + '.wt-glance-capsule{background:rgba(255,255,255,0.025);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,8px);padding:8px 10px;display:flex;align-items:center;gap:8px;}'
-  + '.wt-glance-capsule.depart{border-color:rgba(16,185,129,0.3);background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,transparent 100%);}'
-  + '.wt-glance-capsule.camp{border-color:rgba(168,85,247,0.3);background:linear-gradient(135deg,rgba(168,85,247,0.08) 0%,transparent 100%);}'
-  + '.wt-glance-capsule.coldest{border-color:rgba(56,189,248,0.3);background:linear-gradient(135deg,rgba(56,189,248,0.08) 0%,transparent 100%);}'
-  + '.wt-glance-capsule.hottest{border-color:rgba(245,158,11,0.3);background:linear-gradient(135deg,rgba(245,158,11,0.08) 0%,transparent 100%);}'
-  + '.wt-glance-capsule .ic{font-size:18px;line-height:1;}'
-  + '.wt-glance-capsule .lbl{font-size:8.5px;font-weight:750;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.3px;}'
-  + '.wt-glance-capsule .val{font-family:var(--font-display,Outfit,sans-serif);font-size:13.5px;font-weight:900;color:var(--text-primary,#f8fafc);margin-top:1px;}'
-  + '.wt-timeline-stage{position:relative;background:rgba(5,10,20,0.6);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,8px);padding:14px 10px 8px;overflow:hidden;}'
-  + '.wt-trek-window-band{position:absolute;top:0;bottom:0;left:27%;width:49%;background:linear-gradient(180deg,rgba(16,185,129,0.08) 0%,rgba(6,182,212,0.03) 100%);border-left:2px dashed rgba(16,185,129,0.6);border-right:2px dashed rgba(168,85,247,0.6);pointer-events:none;z-index:1;transition:all 0.3s ease;}'
-  + '.wt-trek-band-label{position:absolute;top:5px;left:50%;transform:translateX(-50%);font-size:8.5px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.5px;text-transform:uppercase;color:rgba(16,185,129,0.9);background:rgba(0,0,0,0.6);padding:2px 7px;border-radius:99px;border:1px solid rgba(16,185,129,0.3);white-space:nowrap;}'
-  + '.wt-timeline-pin{position:absolute;top:24px;transform:translateX(-50%);font-size:9px;font-weight:800;font-family:var(--font-mono,monospace);padding:2px 6px;border-radius:4px;z-index:3;display:flex;align-items:center;gap:3px;box-shadow:0 4px 12px rgba(0,0,0,0.6);white-space:nowrap;transition:left 0.3s ease;}'
-  + '.wt-timeline-pin.depart{left:27%;background:var(--success,#10b981);color:#000;}'
-  + '.wt-timeline-pin.camp{left:76%;background:var(--purple,#a855f7);color:#fff;}'
-  + '.wt-curve-dot{position:absolute;width:9px;height:9px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);z-index:4;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,0.8);transition:left 0.3s ease,top 0.3s ease;}'
-  + '.wt-curve-dot.cold{background:#38bdf8;box-shadow:0 0 10px #38bdf8;}'
-  + '.wt-curve-dot.hot{background:#f59e0b;box-shadow:0 0 10px #f59e0b;}'
-  + '.wt-svg-temp-curve{width:100%;height:85px;display:block;z-index:2;position:relative;transition:opacity 0.15s ease;}'
-  + '.wt-svg-temp-curve.wt-curve-hidden{display:none!important;}'
-  + '.wt-curve-toggle-btn{position:absolute;top:4px;right:6px;z-index:5;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle,rgba(255,255,255,0.12));color:var(--text-secondary,#94a3b8);border-radius:99px;padding:2px 8px;font-size:9px;font-weight:800;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;gap:4px;transition:all 0.15s ease;margin:0;width:auto;}'
-  + '.wt-curve-toggle-btn:hover{color:var(--text-primary,#f8fafc);border-color:var(--accent,#06b6d4);}'
-  + '.wt-curve-toggle-btn[aria-pressed="true"]{color:var(--accent,#06b6d4);border-color:var(--accent,#06b6d4);}'
-  + '.wt-hourly-track-grid{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:6px;z-index:2;position:relative;}'
-  + '.wt-hour-col{display:flex;flex-direction:column;align-items:center;gap:2px;height:65px;justify-content:flex-end;cursor:crosshair;padding:2px 0;border-radius:3px;transition:background 0.15s;}'
-  + '.wt-hour-col:hover{background:rgba(255,255,255,0.08);}'
-  + '.wt-hour-col.active-trek{background:rgba(6,182,212,0.06);}'
-  + '.wt-icon-tick{font-size:10px;line-height:1;margin-bottom:1px;}'
-  + '.wt-rain-bar{width:4px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,#38bdf8 0%,#0284c7 100%);min-height:2px;transition:height 0.25s ease;}'
-  + '.wt-hour-lbl{font-size:8px;font-family:var(--font-mono,monospace);font-weight:700;color:var(--text-tertiary,#64748b);margin-top:2px;}'
-  + '.wt-gust-dot{width:3px;height:3px;border-radius:50%;background:var(--warning,#f59e0b);margin-bottom:1px;}'
-  + '.wt-scrub-hud{margin-top:8px;padding:6px 10px;border-radius:var(--radius-sm,6px);background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:10px;font-family:var(--font-mono,monospace);}'
-  // User request: the scrub HUD readouts must not jitter left/right as the
-  // hovered hour changes the values — give each readout a stable inline
-  // min-width so the column layout stays fixed while scrubbing.
-  + '.wt-scrub-hud .wt-sh-time{display:inline-block;min-width:120px;}'
-  + '.wt-scrub-hud .wt-sh-temp{display:inline-block;min-width:56px;}'
-  + '.wt-scrub-hud .wt-sh-rain{display:inline-block;min-width:120px;}'
-  + '.wt-scrub-hud .wt-sh-gust{display:inline-block;min-width:64px;}'
-  + '@media (max-width:480px){.wt-weather-glance-hud{grid-template-columns:repeat(2,1fr);}}'
-  + '@media (prefers-reduced-motion:reduce){.wt-hour-col,.wt-curve-dot,.wt-timeline-pin,.wt-rain-bar{transition:none!important;}}';
+  // ── Mini body: sparkline stage + stat row ──────────────────────────
+  + '.wt-mini-body{display:flex;flex-direction:column;gap:8px;margin-top:2px;}'
+  + '[data-widget-state="mini"] .wt-mini-body{display:none!important;}'
+  + '.mn-stage{position:relative;height:64px;background:linear-gradient(180deg,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0.012) 100%),var(--bg-elevated,#162033);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);overflow:hidden;}'
+  + '.mn-svg{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;}'
+  + '.mn-band{position:absolute;top:0;bottom:0;z-index:2;background:linear-gradient(180deg,rgba(16,185,129,0.13) 0%,rgba(6,182,212,0.04) 100%);border-left:2px dashed var(--success-border,rgba(16,185,129,0.35));border-right:2px dashed var(--purple-border,rgba(168,85,247,0.35));pointer-events:none;transition:left 0.3s ease,width 0.3s ease;}'
+  + '.mn-dot{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:2px solid #fff;z-index:3;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,0.5);}'
+  + '.mn-dot.cold{background:var(--ice,#38bdf8);box-shadow:0 0 8px rgba(56,189,248,0.8);}'
+  + '.mn-dot.hot{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,0.8);}'
+  + '.mn-scrub{position:absolute;top:0;bottom:0;width:1px;background:var(--accent,#06b6d4);opacity:0;transition:opacity 0.15s ease;z-index:4;pointer-events:none;box-shadow:0 0 6px rgba(6,182,212,0.6);}'
+  + '.mn-stage:hover .mn-scrub{opacity:0.9;}'
+  + '.mn-readout{position:absolute;top:5px;right:6px;font-family:var(--font-mono,monospace);font-size:9px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(0,0,0,0.72);padding:2px 7px;border-radius:99px;z-index:5;pointer-events:none;}'
+  + '.mn-readout[hidden]{display:none;}'
+  + '.mn-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}'
+  + '.mn-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:7px;background:rgba(255,255,255,0.02);min-width:0;}'
+  + '.mn-stat i{font-style:normal;font-size:12px;line-height:1;}'
+  + '.mn-stat b{font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);}'
+  + '.mn-stat em{font-style:normal;font-size:8px;font-weight:750;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-tertiary,#64748b);}'
+  + '.mn-stat.mn-camp em{color:var(--purple,#a855f7);}'
+  + '.mn-stat.mn-return em{color:var(--success,#10b981);}'
+  + '.mn-stat.mn-cold em{color:var(--ice,#38bdf8);}'
+  + '.mn-stat.mn-hot em{color:var(--warning,#f59e0b);}'
+  // ── Hazard chip (header meta) — the single hazard state on the mini ──
+  + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;}'
+  + '.wt-haz-chip.show{display:inline-flex;}'
+  + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
+  + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
+  + '@media (max-width:480px){.mn-stats{grid-template-columns:repeat(2,1fr);}}'
+  + '@media (prefers-reduced-motion:reduce){.mn-scrub,.mn-band{transition:none!important;}}';
 
+/**
+ * Canonical multi-day demo dataset (mockup v3 shape). Each day carries a
+ * 24h hourly series ({h,t,r,g} + scenario flags) from which the curve, the
+ * band, the dots and the event list are ALL derived — no hand-tuned SVG
+ * paths. Day 4 is the quick-trip scenario (no camping, small range): it
+ * stays in the data and is scenario-aware in every renderer, but its tab is
+ * hidden in the FullWidget (user request: "take that button outside").
+ */
 var DEFAULT_MULTI_DAY = {
   1: {
     date: 'Day 1 · Fri, Aug 21',
-    departTime: '06:30 AM',
-    departPct: 27,
-    campTime: '18:15 PM',
-    campPct: 76,
-    coldest: { temp: '-1.8°C', time: '05:30 (Dawn)' },
-    hottest: { temp: '21.4°C', time: '14:00 (Peak)' },
-    svgLine: 'M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80',
-    svgArea: 'M 0,75 Q 75,85 150,65 T 300,18 T 450,45 T 600,80 L 600,90 L 0,90 Z',
-    dotColdPct: 23,
-    dotColdTop: 72,
-    dotHotPct: 58,
-    dotHotTop: 18,
+    dawn: '05:42', dusk: '20:09',
+    departTime: '06:30', campTime: '18:15',
+    coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+    hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
     hours: [
-      { h: '00', icon: '🌙', temp: 1, rain: 0, gust: 12 },
-      { h: '02', icon: '🌙', temp: 0, rain: 0, gust: 14 },
-      { h: '04', icon: '🌙', temp: -1, rain: 0, gust: 15 },
-      { h: '05', icon: '🥶', temp: -2, rain: 0, gust: 16, extreme: 'cold' },
-      { h: '06', icon: '🌅', temp: 1, rain: 5, gust: 18, isDepart: true },
-      { h: '07', icon: '☀️', temp: 3, rain: 5, gust: 20 },
-      { h: '08', icon: '☀️', temp: 6, rain: 5, gust: 22 },
-      { h: '09', icon: '☀️', temp: 9, rain: 5, gust: 24 },
-      { h: '10', icon: '⛅', temp: 12, rain: 10, gust: 28 },
-      { h: '11', icon: '⛅', temp: 15, rain: 15, gust: 32 },
-      { h: '12', icon: '⛅', temp: 18, rain: 25, gust: 36 },
-      { h: '13', icon: '🌤️', temp: 20, rain: 45, gust: 40 },
-      { h: '14', icon: '⚡', temp: 21, rain: 80, gust: 48, extreme: 'hot' },
-      { h: '15', icon: '🌧️', temp: 19, rain: 85, gust: 45 },
-      { h: '16', icon: '🌧️', temp: 17, rain: 60, gust: 38 },
-      { h: '17', icon: '⛅', temp: 14, rain: 30, gust: 30 },
-      { h: '18', icon: '⛺', temp: 11, rain: 15, gust: 22, isCamp: true },
-      { h: '19', icon: '🌅', temp: 8, rain: 10, gust: 18 },
-      { h: '20', icon: '🌙', temp: 6, rain: 5, gust: 15 },
-      { h: '21', icon: '🌙', temp: 4, rain: 0, gust: 14 },
-      { h: '22', icon: '🌙', temp: 3, rain: 0, gust: 12 },
-      { h: '23', icon: '🌙', temp: 2, rain: 0, gust: 10 }
+      { h: '00', t: 1, r: 0, g: 12 }, { h: '02', t: 0, r: 0, g: 14 }, { h: '04', t: -1, r: 0, g: 15 }, { h: '05', t: -2, r: 0, g: 16, extreme: 'cold' },
+      { h: '06', t: 1, r: 5, g: 18, depart: true }, { h: '07', t: 3, r: 5, g: 20 }, { h: '08', t: 6, r: 5, g: 22 }, { h: '09', t: 9, r: 5, g: 24 },
+      { h: '10', t: 12, r: 10, g: 28 }, { h: '11', t: 15, r: 15, g: 32 }, { h: '12', t: 18, r: 25, g: 36 }, { h: '13', t: 20, r: 45, g: 40 },
+      { h: '14', t: 21, r: 80, g: 48, extreme: 'hot' }, { h: '15', t: 19, r: 85, g: 45 }, { h: '16', t: 17, r: 60, g: 38 }, { h: '17', t: 14, r: 30, g: 30 },
+      { h: '18', t: 11, r: 15, g: 22, camp: true }, { h: '19', t: 8, r: 10, g: 18 }, { h: '20', t: 6, r: 5, g: 15 }, { h: '21', t: 4, r: 0, g: 14 },
+      { h: '22', t: 3, r: 0, g: 12 }, { h: '23', t: 2, r: 0, g: 10 }
     ]
   },
   2: {
     date: 'Day 2 · Sat, Aug 22',
-    departTime: '06:00 AM',
-    departPct: 25,
-    campTime: '17:45 PM',
-    campPct: 74,
-    coldest: { temp: '0.5°C', time: '05:00 (Dawn)' },
-    hottest: { temp: '17.8°C', time: '13:30 (Peak)' },
-    svgLine: 'M 0,65 Q 80,72 150,55 T 300,28 T 450,55 T 600,72',
-    svgArea: 'M 0,65 Q 80,72 150,55 T 300,28 T 450,55 T 600,72 L 600,90 L 0,90 Z',
-    dotColdPct: 21,
-    dotColdTop: 62,
-    dotHotPct: 56,
-    dotHotTop: 28,
+    dawn: '05:43', dusk: '20:07',
+    departTime: '06:00', campTime: '17:45',
+    coldest: { temp: '0.5°C', time: '05:00', label: 'Dawn' },
+    hottest: { temp: '17.8°C', time: '13:30', label: 'Peak' },
     hours: [
-      { h: '00', icon: '🌙', temp: 3, rain: 0, gust: 10 },
-      { h: '02', icon: '🌙', temp: 2, rain: 0, gust: 12 },
-      { h: '04', icon: '🌙', temp: 1, rain: 0, gust: 14 },
-      { h: '05', icon: '🥶', temp: 0, rain: 0, gust: 15, extreme: 'cold' },
-      { h: '06', icon: '🌅', temp: 2, rain: 0, gust: 16, isDepart: true },
-      { h: '07', icon: '☀️', temp: 5, rain: 0, gust: 18 },
-      { h: '08', icon: '☀️', temp: 8, rain: 0, gust: 20 },
-      { h: '09', icon: '☀️', temp: 11, rain: 5, gust: 22 },
-      { h: '10', icon: '☀️', temp: 13, rain: 5, gust: 24 },
-      { h: '11', icon: '⛅', temp: 15, rain: 10, gust: 26 },
-      { h: '12', icon: '⛅', temp: 16, rain: 15, gust: 28 },
-      { h: '13', icon: '☀️', temp: 18, rain: 10, gust: 30, extreme: 'hot' },
-      { h: '14', icon: '🌤️', temp: 17, rain: 10, gust: 32 },
-      { h: '15', icon: '⛅', temp: 16, rain: 10, gust: 28 },
-      { h: '16', icon: '⛅', temp: 14, rain: 5, gust: 25 },
-      { h: '17', icon: '⛺', temp: 12, rain: 5, gust: 20, isCamp: true },
-      { h: '18', icon: '🌅', temp: 10, rain: 0, gust: 16 },
-      { h: '19', icon: '🌙', temp: 8, rain: 0, gust: 14 },
-      { h: '20', icon: '🌙', temp: 6, rain: 0, gust: 12 },
-      { h: '21', icon: '🌙', temp: 5, rain: 0, gust: 10 },
-      { h: '22', icon: '🌙', temp: 4, rain: 0, gust: 10 },
-      { h: '23', icon: '🌙', temp: 3, rain: 0, gust: 8 }
+      { h: '00', t: 3, r: 0, g: 10 }, { h: '02', t: 2, r: 0, g: 12 }, { h: '04', t: 1, r: 0, g: 14 }, { h: '05', t: 0, r: 0, g: 15, extreme: 'cold' },
+      { h: '06', t: 2, r: 0, g: 16, depart: true }, { h: '07', t: 5, r: 0, g: 18 }, { h: '08', t: 8, r: 0, g: 20 }, { h: '09', t: 11, r: 5, g: 22 },
+      { h: '10', t: 13, r: 5, g: 24 }, { h: '11', t: 15, r: 10, g: 26 }, { h: '12', t: 16, r: 15, g: 28 }, { h: '13', t: 18, r: 10, g: 30, extreme: 'hot' },
+      { h: '14', t: 17, r: 10, g: 32 }, { h: '15', t: 16, r: 10, g: 28 }, { h: '16', t: 14, r: 5, g: 25 }, { h: '17', t: 12, r: 5, g: 20, camp: true },
+      { h: '18', t: 10, r: 0, g: 16 }, { h: '19', t: 8, r: 0, g: 14 }, { h: '20', t: 6, r: 0, g: 12 }, { h: '21', t: 5, r: 0, g: 10 },
+      { h: '22', t: 4, r: 0, g: 10 }, { h: '23', t: 3, r: 0, g: 8 }
     ]
   },
   3: {
     date: 'Day 3 · Sun, Aug 23',
-    departTime: '07:00 AM',
-    departPct: 29,
-    campTime: '16:30 PM',
-    campPct: 69,
-    coldest: { temp: '-3.2°C', time: '05:45 (Freeze)' },
-    hottest: { temp: '14.5°C', time: '13:00 (Summit Pass)' },
-    svgLine: 'M 0,82 Q 75,88 150,78 T 300,38 T 450,65 T 600,84',
-    svgArea: 'M 0,82 Q 75,88 150,78 T 300,38 T 450,65 T 600,84 L 600,90 L 0,90 Z',
-    dotColdPct: 24,
-    dotColdTop: 78,
-    dotHotPct: 54,
-    dotHotTop: 36,
+    dawn: '05:44', dusk: '20:05',
+    departTime: '07:00', campTime: '16:30',
+    coldest: { temp: '-3.2°C', time: '05:45', label: 'Freeze' },
+    hottest: { temp: '14.5°C', time: '13:00', label: 'Summit Pass' },
     hours: [
-      { h: '00', icon: '🌙', temp: -1, rain: 0, gust: 18 },
-      { h: '02', icon: '🌙', temp: -2, rain: 0, gust: 20 },
-      { h: '04', icon: '🌙', temp: -3, rain: 0, gust: 22 },
-      { h: '05', icon: '❄️', temp: -3, rain: 0, gust: 25, extreme: 'cold' },
-      { h: '06', icon: '🌅', temp: -1, rain: 0, gust: 25 },
-      { h: '07', icon: '☀️', temp: 2, rain: 0, gust: 24, isDepart: true },
-      { h: '08', icon: '☀️', temp: 5, rain: 0, gust: 22 },
-      { h: '09', icon: '☀️', temp: 8, rain: 0, gust: 20 },
-      { h: '10', icon: '🌤️', temp: 10, rain: 5, gust: 20 },
-      { h: '11', icon: '🌤️', temp: 12, rain: 5, gust: 22 },
-      { h: '12', icon: '☀️', temp: 14, rain: 5, gust: 24 },
-      { h: '13', icon: '☀️', temp: 15, rain: 5, gust: 26, extreme: 'hot' },
-      { h: '14', icon: '⛅', temp: 13, rain: 10, gust: 28 },
-      { h: '15', icon: '⛅', temp: 11, rain: 15, gust: 30 },
-      { h: '16', icon: '⛺', temp: 9, rain: 10, gust: 25, isCamp: true },
-      { h: '17', icon: '🌅', temp: 7, rain: 5, gust: 20 },
-      { h: '18', icon: '🌙', temp: 5, rain: 0, gust: 18 },
-      { h: '19', icon: '🌙', temp: 3, rain: 0, gust: 15 },
-      { h: '20', icon: '🌙', temp: 2, rain: 0, gust: 14 },
-      { h: '21', icon: '🌙', temp: 1, rain: 0, gust: 12 },
-      { h: '22', icon: '🌙', temp: 0, rain: 0, gust: 10 },
-      { h: '23', icon: '🌙', temp: -1, rain: 0, gust: 10 }
+      { h: '00', t: -1, r: 0, g: 18 }, { h: '02', t: -2, r: 0, g: 20 }, { h: '04', t: -3, r: 0, g: 22 }, { h: '05', t: -3, r: 0, g: 25, extreme: 'cold' },
+      { h: '06', t: -1, r: 0, g: 25 }, { h: '07', t: 2, r: 0, g: 24, depart: true }, { h: '08', t: 5, r: 0, g: 22 }, { h: '09', t: 8, r: 0, g: 20 },
+      { h: '10', t: 10, r: 5, g: 20 }, { h: '11', t: 12, r: 5, g: 22 }, { h: '12', t: 14, r: 5, g: 24 }, { h: '13', t: 15, r: 5, g: 26, extreme: 'hot' },
+      { h: '14', t: 13, r: 10, g: 28 }, { h: '15', t: 11, r: 15, g: 30 }, { h: '16', t: 9, r: 10, g: 25, camp: true }, { h: '17', t: 7, r: 5, g: 20 },
+      { h: '18', t: 5, r: 0, g: 18 }, { h: '19', t: 3, r: 0, g: 15 }, { h: '20', t: 2, r: 0, g: 14 }, { h: '21', t: 1, r: 0, g: 12 },
+      { h: '22', t: 0, r: 0, g: 10 }, { h: '23', t: -1, r: 0, g: 10 }
+    ]
+  },
+  // Quick trip scenario (user request): no camping, small range — depart
+  // 17:00, back by ~19:30 (2–3h evening loop). Tab hidden in the FullWidget.
+  4: {
+    date: 'Quick · Mon, Aug 24',
+    quickTrip: true,
+    dawn: '05:45', dusk: '20:03',
+    departTime: '17:00', returnTime: '19:30', campTime: null,
+    // Warm summer evening: the 24h minimum (13°C) really is the return hour,
+    // so the curve's coldest dot lands on the trip end — matching the
+    // metadata the stat row shows.
+    coldest: { temp: '13°C', time: '19:30', label: 'Return' },
+    hottest: { temp: '18°C', time: '13:00', label: 'Peak' },
+    hours: [
+      { h: '00', t: 15, r: 0, g: 8 }, { h: '01', t: 15, r: 0, g: 8 }, { h: '02', t: 14, r: 0, g: 8 }, { h: '03', t: 14, r: 0, g: 9 },
+      { h: '04', t: 14, r: 0, g: 9 }, { h: '05', t: 14, r: 0, g: 10 }, { h: '06', t: 15, r: 0, g: 10 }, { h: '07', t: 16, r: 0, g: 11 },
+      { h: '08', t: 17, r: 0, g: 12 }, { h: '09', t: 17, r: 0, g: 13 }, { h: '10', t: 17, r: 0, g: 14 }, { h: '11', t: 17, r: 0, g: 15 },
+      { h: '12', t: 17, r: 0, g: 16 }, { h: '13', t: 18, r: 5, g: 17 }, { h: '14', t: 17, r: 5, g: 18 }, { h: '15', t: 17, r: 5, g: 19 },
+      { h: '16', t: 17, r: 10, g: 20 }, { h: '17', t: 16, r: 10, g: 22, depart: true }, { h: '18', t: 15, r: 25, g: 20 },
+      { h: '19', t: 13, r: 35, g: 18, return: true }, { h: '20', t: 13, r: 15, g: 15 }, { h: '21', t: 14, r: 5, g: 12 },
+      { h: '22', t: 14, r: 0, g: 10 }, { h: '23', t: 15, r: 0, g: 9 }
     ]
   }
 };
@@ -204,7 +139,7 @@ var DEFAULT_MULTI_DAY = {
 function _esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 }
 
 function _isDemoMode() {
@@ -236,14 +171,10 @@ function _t(key, fallback) {
 }
 
 /**
- * Canonical weather demo / API-key entry point (Forecast canon — user
- * request): when the weather plugin is enabled but its OpenWeather key is
- * missing, the widget header's .w-meta badge becomes a gold "Demo data" pill
- * in the SAME position as Forecast / Insights / Score (no separate
- * widget-actions badge). The pill is keyboard-operable (role=button +
- * Enter/Space) and opens the shared DemoDataDialog explainer, whose "Add API
- * key" deep-links to the OpenWeather key config. Detection goes through the
- * canonical PluginKeyAvailability status seam (never raw credentials).
+ * Canonical weather demo / API-key entry point (Forecast canon): when the
+ * weather plugin is enabled but its OpenWeather key is missing, the header's
+ * .w-meta badge becomes a gold "Demo data" pill wired to the shared
+ * DemoDataDialog explainer. Detection goes through PluginKeyAvailability.
  */
 function _openWeatherDemoDialog() {
   if (typeof window === 'undefined' || !window.DemoDataDialog) return;
@@ -292,189 +223,218 @@ function _wireDemoBadge(slotEl) {
   });
 }
 
-function _renderHeader(isDemo) {
-  // Forecast canon (user request): the demo state IS the header .w-meta
-  // badge — a gold "Demo data" pill in the same top-right position as
-  // Forecast / Insights / Score, wired to the shared demo dialog (not a
-  // separate widget-actions badge that opens API-key config directly).
-  var metaHtml = isDemo
-    ? '<span class="w-meta warning" data-bind="wt-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>'
-    : '<span class="w-meta accent">HOURLY TELEMETRY</span>';
-  if (typeof window !== 'undefined' && window.BaseWidget &&
-      typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📊', '24h Trekking Timeline', '', {
-      titleId: 'weather-timeline-title',
-      i18nKey: 'widget.title.weatherTimeline',
-      metaHtml: metaHtml
-    });
+// ══════════════════════════════════════════════════════════════════════
+// Shared data + geometry helpers — exported for WeatherTimelineFullWidget.
+// Everything below derives from the hourly series (one x-scale, 24 columns
+// = 24 hours), so the curve, the band, the dots and the strip always agree.
+// ══════════════════════════════════════════════════════════════════════
+
+/** Full 24h series (0..23): any missing hour is interpolated so the curve
+ *  and the grid always have exactly 24 columns on one x-scale. */
+function fullHours(d) {
+  var out = [];
+  for (var h = 0; h < 24; h++) {
+    var hit = null;
+    for (var i = 0; i < (d.hours || []).length; i++) {
+      if (parseInt(d.hours[i].h, 10) === h) { hit = d.hours[i]; break; }
+    }
+    if (hit) { out.push(hit); continue; }
+    var prev = null, next = null;
+    for (var p = h - 1; p >= 0 && !prev; p--) { for (var pi = 0; pi < (d.hours || []).length; pi++) { if (parseInt(d.hours[pi].h, 10) === p) { prev = d.hours[pi]; break; } } }
+    for (var n = h + 1; n < 24 && !next; n++) { for (var ni = 0; ni < (d.hours || []).length; ni++) { if (parseInt(d.hours[ni].h, 10) === n) { next = d.hours[ni]; break; } } }
+    var t = prev && next ? Math.round((prev.t + next.t) / 2 * 10) / 10 : (prev ? prev.t : (next ? next.t : 0));
+    var r = prev && next ? Math.round((prev.r + next.r) / 2) : (prev ? prev.r : (next ? next.r : 0));
+    var g = prev && next ? Math.round((prev.g + next.g) / 2) : (prev ? prev.g : (next ? next.g : 0));
+    out.push({ h: (h < 10 ? '0' : '') + h, t: t, r: r, g: g, _interp: true });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">24h Trekking Timeline</span>' + metaHtml + '</div>';
+  return out;
 }
 
-function _renderMiniPreview(dayData) {
-  var d = dayData || DEFAULT_MULTI_DAY[1];
-  return '<div class="wt-mini-preview" aria-hidden="true">'
-    + '<div class="wt-mini-capsule"><span style="color:var(--success,#10b981);">🚀 Depart:</span> <strong>' + _esc(d.departTime) + '</strong></div>'
-    + '<div class="wt-mini-capsule"><span style="color:var(--purple,#a855f7);">⛺ Camp:</span> <strong>' + _esc(d.campTime) + '</strong></div>'
-    + '<div class="wt-mini-capsule"><span style="color:#38bdf8;">🥶 ' + _esc(d.coldest.temp) + '</span> · <span style="color:var(--warning,#f59e0b);">☀️ ' + _esc(d.hottest.temp) + '</span></div>'
-    + '</div>';
+/** Shared x-scale: hour → fraction of width (column centers, 1/24 each). */
+function hourX(h) { return (h + 0.5) / 24; }
+
+/** "HH:MM" (24h) → percentage of the day. */
+function timePct(t) {
+  var p = String(t).split(':');
+  var h = parseInt(p[0], 10) || 0, m = parseInt(p[1] || '0', 10) || 0;
+  return ((h + m / 60) / 24) * 100;
 }
 
-function _renderBody(multiDayData) {
-  var d1 = multiDayData[1] || DEFAULT_MULTI_DAY[1];
-
-  return '<div class="wt-body">'
-    + '<!-- Multi-Day Date Switcher -->'
-    + '<div class="wt-day-selector-bar" role="tablist" aria-label="Trekking Day">'
-    + '  <button type="button" class="wt-day-tab-btn active" data-day="1" role="tab" aria-selected="true"><span>📅</span> Day 1 · Fri, Aug 21</button>'
-    + '  <button type="button" class="wt-day-tab-btn" data-day="2" role="tab" aria-selected="false"><span>📅</span> Day 2 · Sat, Aug 22</button>'
-    + '  <button type="button" class="wt-day-tab-btn" data-day="3" role="tab" aria-selected="false"><span>📅</span> Day 3 · Sun, Aug 23</button>'
-    + '</div>'
-    + '<!-- 4 Glanceable HUD Metric Capsules -->'
-    + '<div class="wt-weather-glance-hud">'
-    + '  <div class="wt-glance-capsule depart">'
-    + '    <span class="ic" aria-hidden="true">🚀</span>'
-    + '    <div><div class="lbl" style="color:var(--success,#10b981);">Recommended Depart</div><div class="val" id="wt-hud-depart">' + _esc(d1.departTime) + '</div></div>'
-    + '  </div>'
-    + '  <div class="wt-glance-capsule camp">'
-    + '    <span class="ic" aria-hidden="true">⛺</span>'
-    + '    <div><div class="lbl" style="color:var(--purple,#a855f7);">Recommended Camp</div><div class="val" id="wt-hud-camp">' + _esc(d1.campTime) + '</div></div>'
-    + '  </div>'
-    + '  <div class="wt-glance-capsule coldest">'
-    + '    <span class="ic" aria-hidden="true">🥶</span>'
-    + '    <div><div class="lbl" style="color:#38bdf8;">Coldest Dawn Dip</div><div class="val" id="wt-hud-cold">' + _esc(d1.coldest.temp) + ' <span style="font-size:9.5px;color:var(--text-muted,#64748b);">(' + _esc(d1.coldest.time) + ')</span></div></div>'
-    + '  </div>'
-    + '  <div class="wt-glance-capsule hottest">'
-    + '    <span class="ic" aria-hidden="true">☀️</span>'
-    + '    <div><div class="lbl" style="color:var(--warning,#f59e0b);">Hottest Peak</div><div class="val" id="wt-hud-hot">' + _esc(d1.hottest.temp) + ' <span style="font-size:9.5px;color:var(--text-muted,#64748b);">(' + _esc(d1.hottest.time) + ')</span></div></div>'
-    + '  </div>'
-    + '</div>'
-    + '<!-- Visual Timeline Chart with Wave & Pins -->'
-    + '<div class="wt-timeline-stage">'
-    + '  <div class="wt-trek-window-band" id="wt-trek-band"><span class="wt-trek-band-label">🥾 Active Trekking Window</span></div>'
-    + '  <div class="wt-timeline-pin depart" id="wt-pin-depart">🚀 ' + _esc(d1.departTime.split(' ')[0]) + ' Depart</div>'
-    + '  <div class="wt-timeline-pin camp" id="wt-pin-camp">⛺ ' + _esc(d1.campTime.split(' ')[0]) + ' Camp</div>'
-    + '  <button type="button" class="wt-curve-toggle-btn" id="wt-curve-toggle" aria-pressed="true" aria-label="Toggle temperature curve">📈 Temp</button>'
-    + '  <div class="wt-curve-dot cold" id="wt-dot-cold" style="left: ' + d1.dotColdPct + '%; top: ' + d1.dotColdTop + 'px;" title="Coldest Dawn Dip"></div>'
-    + '  <div class="wt-curve-dot hot" id="wt-dot-hot" style="left: ' + d1.dotHotPct + '%; top: ' + d1.dotHotTop + 'px;" title="Hottest Peak"></div>'
-    + '  <svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none">'
-    + '    <defs>'
-    + '      <linearGradient id="wtTempGrad" x1="0" y1="0" x2="0" y2="1">'
-    + '        <stop offset="0%" stop-color="rgba(245, 158, 11, 0.45)" />'
-    + '        <stop offset="60%" stop-color="rgba(6, 182, 212, 0.2)" />'
-    + '        <stop offset="100%" stop-color="rgba(56, 189, 248, 0.0)" />'
-    + '      </linearGradient>'
-    + '    </defs>'
-    + '    <path id="wt-svg-area" d="' + d1.svgArea + '" fill="url(#wtTempGrad)" />'
-    + '    <path id="wt-svg-line" d="' + d1.svgLine + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2.5" stroke-linecap="round" />'
-    + '  </svg>'
-    + '  <div class="wt-hourly-track-grid" id="wt-hourly-grid"></div>'
-    + '  <div class="wt-scrub-hud" id="wt-scrub-hud">'
-    + '    <span class="wt-sh-time">🕒 <strong>Hover Timeline:</strong> <span id="wt-sh-time">14:00 (Midday)</span></span>'
-    + '    <span class="wt-sh-temp">🌡️ <strong id="wt-sh-temp">21.4°C</strong></span>'
-    + '    <span class="wt-sh-rain">💧 Rain: <strong id="wt-sh-rain" style="color:#38bdf8;">80% (8.0 mm/h)</strong></span>'
-    + '    <span class="wt-sh-gust">💨 Gusts: <strong id="wt-sh-gust" style="color:var(--warning,#f59e0b);">48 km/h</strong></span>'
-    + '    <span id="wt-sh-status" class="card-badge cyan">ON TRAIL</span>'
-    + '  </div>'
-    + '</div>'
-    + '</div>';
+/** Temperature → y in the 600×90 viewBox (18 hot … 86 cold, padded). */
+function tempScale(hrs) {
+  var min = Infinity, max = -Infinity;
+  for (var i = 0; i < hrs.length; i++) { if (hrs[i].t < min) min = hrs[i].t; if (hrs[i].t > max) max = hrs[i].t; }
+  var pad = Math.max(1.5, (max - min) * 0.08);
+  return { lo: min - pad, hi: max + pad };
 }
 
-function _renderHourlyColumns(slotEl, dayData) {
-  var grid = slotEl.querySelector('#wt-hourly-grid');
-  if (!grid || !dayData || !dayData.hours) return;
+function tempY(t, sc) { return 84 - ((t - sc.lo) / (sc.hi - sc.lo)) * 66; }
+
+/** Smooth Catmull-Rom → bezier path through every hourly temp point. */
+function buildTempPath(d) {
+  var hrs = fullHours(d);
+  var sc = tempScale(hrs);
+  var pts = [];
+  for (var i = 0; i < hrs.length; i++) {
+    pts.push({ x: hourX(i) * 600, y: tempY(hrs[i].t, sc) });
+  }
+  var line = 'M ' + pts[0].x.toFixed(1) + ',' + pts[0].y.toFixed(1);
+  for (var j = 0; j < pts.length - 1; j++) {
+    var p0 = pts[Math.max(0, j - 1)], p1 = pts[j], p2 = pts[j + 1], p3 = pts[Math.min(pts.length - 1, j + 2)];
+    var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+    var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    line += ' C ' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + p2.x.toFixed(1) + ',' + p2.y.toFixed(1);
+  }
+  return { line: line, area: line + ' L 600,90 L 0,90 Z' };
+}
+
+/** Coldest / hottest markers — derived from the same scale, so the dots sit
+ *  exactly on the drawn curve. Returns x%/y% + the raw temps. */
+function tempDots(d) {
+  var hrs = fullHours(d);
+  var sc = tempScale(hrs);
+  var cIdx = 0, hIdx = 0;
+  for (var i = 0; i < hrs.length; i++) {
+    if (hrs[i].t < hrs[cIdx].t) cIdx = i;
+    if (hrs[i].t > hrs[hIdx].t) hIdx = i;
+  }
+  function at(idx) {
+    return { x: hourX(idx) * 100, y: (tempY(hrs[idx].t, sc) / 90) * 100, temp: hrs[idx].t, h: hrs[idx].h };
+  }
+  return { cold: at(cIdx), hot: at(hIdx) };
+}
+
+// ── Hazard thresholds ──
+var WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0 };
+
+/** Phase grouping for the list (pre-dawn / morning / afternoon / evening). */
+function phaseFor(time) {
+  var h = parseInt(String(time).split(':')[0], 10);
+  if (h < 6) return { id: 'predawn', label: '🌅 Pre-dawn' };
+  if (h < 12) return { id: 'morning', label: '☀️ Morning' };
+  if (h < 18) return { id: 'afternoon', label: '🌤️ Afternoon' };
+  return { id: 'evening', label: '🌙 Evening' };
+}
+
+/** Derive the main events for a day from the hourly series. */
+function buildEvents(d) {
+  var hrs = d.hours || [];
+  function get(h, k) { for (var i = 0; i < hrs.length; i++) { if (hrs[i].h === h) return hrs[i][k]; } return null; }
+
+  var rainOnset = null, rainPeak = null, rainPeakVal = -1;
+  var windPeak = null, windPeakVal = -1;
+  for (var i = 0; i < hrs.length; i++) {
+    var o = hrs[i];
+    if (o.r >= 20 && rainOnset === null && o.h >= '06') rainOnset = o.h;
+    if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; }
+    if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
+  }
+
+  function hh(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+  function NUM(s) { var m = String(s).match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
+  var coldestNum = NUM(d.coldest && d.coldest.temp);
+
+  var hazards = [];
+  if (rainPeakVal >= WT_HAZ.rainHeavy) hazards.push({ ico: '🌧️', text: 'Heavy rain up to <b>' + rainPeakVal + '%</b> around ' + hh(rainPeak) });
+  if (windPeakVal >= WT_HAZ.windHigh) hazards.push({ ico: '💨', text: 'High gusts to <b>' + windPeakVal + ' km/h</b> around ' + hh(windPeak) });
+  if (!isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze) hazards.push({ ico: '🥶', text: 'Freezing low of <b>' + (d.coldest.temp) + '</b> near ' + (d.coldest.time) });
+
+  var freezeWarn = !isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze;
+  var rainWarn = rainPeakVal >= WT_HAZ.rainHeavy;
+  var windWarn = windPeakVal >= WT_HAZ.windHigh;
+
+  // Chronological order, one row per event, phase grouped. Ties at the same
+  // clock time keep a stable priority. Quick-trip branch: no camping — the
+  // pre-dawn cold/dip rows and the camp row are dropped, a Return row closes
+  // the loop.
+  var isQuick = !!d.quickTrip;
+  var ev = [];
+  if (!isQuick) {
+    ev.push({ time: d.coldest.time, ico: '🥶', title: 'Coldest dip', sub: 'Freezing low near dawn — layer up before moving.', val: d.coldest.temp, cls: 'temp-cold', dot: 'cold', warn: freezeWarn, cap: freezeWarn ? 'Freeze' : 'Low' });
+    ev.push({ time: d.dawn, ico: '🌅', title: 'Dawn / sunrise', sub: 'First light. Trek window opens from here.', val: '', cls: 'empty', dot: 'cyan' });
+  }
+  ev.push({ time: d.departTime, ico: '🚀', title: 'Recommended departure', sub: isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.', pill: 'start', dot: 'depart', pin: 'depart' });
+  if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn });
+  ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: 'Peak precipitation hour — seek shelter if exposed.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, peakCrit: rainWarn });
+  if (!isQuick) {
+    ev.push({ time: d.hottest.time, ico: '☀️', title: 'Hottest peak', sub: 'Highest sun & storm risk of the day.', val: d.hottest.temp, cls: 'temp-hot', dot: 'hot', cap: 'Peak heat' });
+  }
+  ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: 'Wind risk for ridgelines & exposed passes.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, peakCrit: windWarn });
+  if (isQuick) {
+    ev.push({ time: d.returnTime, ico: '🏁', title: 'Return / done', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
+    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
+  } else {
+    ev.push({ time: d.campTime, ico: '⛺', title: 'Recommended arrival / camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
+    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be in camp before full dark.', val: '', cls: 'empty', dot: 'cyan' });
+  }
+
+  // Strict chronological sort (stable: same-time keeps insertion order).
+  ev.sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+  return { events: ev, hazards: hazards };
+}
+
+/** Hazard severity: yellow (moderate) vs red (severe). */
+function hazardSeverity(d) {
+  var rainMax = -1, windMax = -1;
+  var hrs = d.hours || [];
+  for (var i = 0; i < hrs.length; i++) {
+    if (hrs[i].r > rainMax) rainMax = hrs[i].r;
+    if (hrs[i].g > windMax) windMax = hrs[i].g;
+  }
+  var m = String(d.coldest && d.coldest.temp).match(/-?\d+(\.\d+)?/);
+  var coldestNum = m ? parseFloat(m[0]) : NaN;
+  if (rainMax >= 80 || windMax >= 45 || (!isNaN(coldestNum) && coldestNum <= -3)) return 'red';
+  return 'yellow';
+}
+
+/** Scrub status — scenario-aware so a quick trip never claims "camp". */
+function statusFor(d, item) {
+  var hNum = parseInt(item.h, 10);
+  if (d.quickTrip) {
+    var rh = parseInt(String(d.returnTime).split(':')[0], 10);
+    var dh = parseInt(String(d.departTime).split(':')[0], 10);
+    if (item.depart) return { text: 'DEPART', cls: 'card-badge green' };
+    if (item.return) return { text: 'RETURN', cls: 'card-badge green' };
+    if (hNum >= dh + 1 && hNum < rh) return { text: 'ON TRAIL', cls: 'card-badge cyan' };
+    if (hNum >= rh) return { text: 'BACK · DONE', cls: 'card-badge green' };
+    return { text: 'PRE-TRIP', cls: 'card-badge purple' };
+  }
+  if (item.depart) return { text: 'DEPART', cls: 'card-badge green' };
+  if (item.camp) return { text: 'CAMP', cls: 'card-badge purple' };
+  if (hNum >= 6 && hNum <= 18) return { text: 'ON TRAIL', cls: 'card-badge cyan' };
+  return { text: 'IN CAMP · REST', cls: 'card-badge purple' };
+}
+
+/** Shared hourly strip renderer: exactly 24 columns (used by the FullWidget). */
+function renderHourlyGrid(grid, d) {
+  if (!grid) return;
   grid.innerHTML = '';
-
-  dayData.hours.forEach(function (item) {
+  fullHours(d).forEach(function (item) {
+    var hNum = parseInt(item.h, 10);
     var col = document.createElement('div');
-    col.className = 'wt-hour-col';
-    if (item.isDepart || item.isCamp) col.classList.add('active-trek');
-
-    var rainH = Math.max(2, (item.rain / 100) * 38);
-    var hasGust = item.gust >= 25;
-
-    col.innerHTML = '<span class="wt-icon-tick" aria-hidden="true">' + item.icon + '</span>'
-      + (hasGust ? '<span class="wt-gust-dot" title="Gusts ' + item.gust + ' km/h"></span>' : '')
-      + '<div class="wt-rain-bar" style="height:' + rainH.toFixed(1) + 'px;" title="Rain ' + item.rain + '%"></div>'
-      + '<span class="wt-hour-lbl">' + _esc(item.h) + '</span>';
-
-    col.addEventListener('mouseenter', function () {
-      var shTime = slotEl.querySelector('#wt-sh-time');
-      var shTemp = slotEl.querySelector('#wt-sh-temp');
-      var shRain = slotEl.querySelector('#wt-sh-rain');
-      var shGust = slotEl.querySelector('#wt-sh-gust');
-      var shStatus = slotEl.querySelector('#wt-sh-status');
-
-      if (shTime) shTime.textContent = item.h + ':00';
-      if (shTemp) shTemp.textContent = (item.temp > 0 ? '+' : '') + item.temp + '°C';
-      if (shRain) shRain.textContent = item.rain + '% (' + ((item.rain / 10).toFixed(1)) + ' mm/h)';
-      if (shGust) shGust.textContent = item.gust + ' km/h';
-      if (shStatus) {
-        var hNum = parseInt(item.h, 10);
-        if (hNum >= 6 && hNum <= 18) {
-          shStatus.textContent = 'ON TRAIL';
-          shStatus.className = 'card-badge cyan';
-        } else {
-          shStatus.textContent = 'IN CAMP / REST';
-          shStatus.className = 'card-badge purple';
-        }
-      }
-    });
-
+    col.className = 'tl-hour' + ((item.depart || item.camp || item.return) ? ' active-trek' : '');
+    var rainH = Math.max(3, (item.r / 100) * 40);
+    var hasGust = item.g >= 25;
+    var ic = '☀️';
+    if (item.extreme === 'cold') ic = '🥶';
+    else if (item.extreme === 'hot') ic = '☀️';
+    else if (item.r >= 40) ic = '🌧️';
+    else if (item.r > 10) ic = '⛅';
+    else if (item.depart) ic = '🌅';
+    else if (item.return) ic = '🏁';
+    else if (item.camp) ic = '⛺';
+    else if (hNum < 6 || hNum >= 20) ic = '🌙';
+    col.innerHTML = '<span class="tl-hour-ico" aria-hidden="true">' + ic + '</span>'
+      + '<div class="tl-rain-track"><div class="tl-rain-bar' + (item.r >= 40 ? ' heavy' : (item.r > 10 ? ' light' : '')) + '" style="height:' + rainH.toFixed(1) + 'px;" title="Rain ' + item.r + '%"></div></div>'
+      + (hasGust ? '<span class="tl-gust-dot" title="Gusts ' + item.g + ' km/h"></span>' : '')
+      + '<span class="tl-hour-lbl">' + _esc(item.h) + '</span>';
     grid.appendChild(col);
   });
 }
 
-function _switchDay(slotEl, multiDayData, dayNum) {
-  var d = multiDayData[dayNum];
-  if (!d) return;
-
-  var hudDepart = slotEl.querySelector('#wt-hud-depart');
-  var hudCamp = slotEl.querySelector('#wt-hud-camp');
-  var hudCold = slotEl.querySelector('#wt-hud-cold');
-  var hudHot = slotEl.querySelector('#wt-hud-hot');
-
-  if (hudDepart) hudDepart.textContent = d.departTime;
-  if (hudCamp) hudCamp.textContent = d.campTime;
-  if (hudCold) hudCold.innerHTML = _esc(d.coldest.temp) + ' <span style="font-size:9.5px;color:var(--text-muted,#64748b);">(' + _esc(d.coldest.time) + ')</span>';
-  if (hudHot) hudHot.innerHTML = _esc(d.hottest.temp) + ' <span style="font-size:9.5px;color:var(--text-muted,#64748b);">(' + _esc(d.hottest.time) + ')</span>';
-
-  var trekBand = slotEl.querySelector('#wt-trek-band');
-  var pinDepart = slotEl.querySelector('#wt-pin-depart');
-  var pinCamp = slotEl.querySelector('#wt-pin-camp');
-
-  if (trekBand) {
-    trekBand.style.left = d.departPct + '%';
-    trekBand.style.width = (d.campPct - d.departPct) + '%';
-  }
-  if (pinDepart) {
-    pinDepart.style.left = d.departPct + '%';
-    pinDepart.textContent = '🚀 ' + d.departTime.split(' ')[0] + ' Depart';
-  }
-  if (pinCamp) {
-    pinCamp.style.left = d.campPct + '%';
-    pinCamp.textContent = '⛺ ' + d.campTime.split(' ')[0] + ' Camp';
-  }
-
-  var svgArea = slotEl.querySelector('#wt-svg-area');
-  var svgLine = slotEl.querySelector('#wt-svg-line');
-  if (svgArea) svgArea.setAttribute('d', d.svgArea);
-  if (svgLine) svgLine.setAttribute('d', d.svgLine);
-
-  var dotCold = slotEl.querySelector('#wt-dot-cold');
-  var dotHot = slotEl.querySelector('#wt-dot-hot');
-  if (dotCold && d.dotColdPct != null) {
-    dotCold.style.left = d.dotColdPct + '%';
-    dotCold.style.top = d.dotColdTop + 'px';
-  }
-  if (dotHot && d.dotHotPct != null) {
-    dotHot.style.left = d.dotHotPct + '%';
-    dotHot.style.top = d.dotHotTop + 'px';
-  }
-
-  _renderHourlyColumns(slotEl, d);
-}
-
+// ══════════════════════════════════════════════════════════════════════
+// Data resolution
+// ══════════════════════════════════════════════════════════════════════
 function _resolveMultiDayData(props) {
   if (props && props.multiDayData) return props.multiDayData;
   var wData = null;
@@ -502,10 +462,8 @@ function _resolveMultiDayData(props) {
       var dayNum = dIdx + 1;
       var hourly = Array.isArray(d.hourly) ? d.hourly : [];
       var hours = [];
-      var minT = 999;
-      var maxT = -999;
-      var minTime = '05:00';
-      var maxTime = '14:00';
+      var minT = 999, maxT = -999;
+      var minTime = '05:00', maxTime = '14:00';
 
       for (var h = 0; h < 24; h++) {
         var slotObj = hourly[h] ? (hourly[h].slot || hourly[h]) : null;
@@ -514,40 +472,25 @@ function _resolveMultiDayData(props) {
         var g = slotObj && slotObj.wind != null ? slotObj.wind : 12;
         var hStr = (h < 10 ? '0' : '') + h;
 
-        var ic = '☀️';
-        if (h < 6 || h > 20) ic = '🌙';
-        else if (r > 40) ic = '🌧️';
-        else if (r > 10) ic = '⛅';
-        else if (t < 0) ic = '🥶';
-
         if (t < minT) { minT = t; minTime = hStr + ':00'; }
         if (t > maxT) { maxT = t; maxTime = hStr + ':00'; }
 
         hours.push({
           h: hStr,
-          icon: ic,
-          temp: t,
-          rain: r,
-          gust: g,
-          isDepart: h === 6,
-          isCamp: h === 18
+          t: Math.round(t * 10) / 10,
+          r: Math.round(r),
+          g: Math.round(g),
+          depart: h === 6,
+          camp: h === 18
         });
       }
 
       result[dayNum] = {
         date: 'Day ' + dayNum + ' · ' + (d.weekday || 'Day ' + dayNum) + (d.dateLabel ? ', ' + d.dateLabel : ''),
-        departTime: '06:00 AM',
-        departPct: 25,
-        campTime: '18:00 PM',
-        campPct: 75,
-        coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime },
-        hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime },
-        svgLine: 'M 0,70 Q 75,80 150,60 T 300,20 T 450,50 T 600,75',
-        svgArea: 'M 0,70 Q 75,80 150,60 T 300,20 T 450,50 T 600,75 L 600,90 L 0,90 Z',
-        dotColdPct: 22,
-        dotColdTop: 68,
-        dotHotPct: 58,
-        dotHotTop: 20,
+        dawn: '05:42', dusk: '20:09',
+        departTime: '06:00', campTime: '18:00',
+        coldest: { temp: (minT > 0 ? '+' : '') + minT + '°C', time: minTime, label: 'Dawn' },
+        hottest: { temp: (maxT > 0 ? '+' : '') + maxT + '°C', time: maxTime, label: 'Peak' },
         hours: hours
       };
     }
@@ -556,65 +499,189 @@ function _resolveMultiDayData(props) {
   return DEFAULT_MULTI_DAY;
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// Mini render — pinned to "today" (day 1)
+// ══════════════════════════════════════════════════════════════════════
+function _renderHeader(isDemo, hazInfo) {
+  var metaHtml = '';
+  if (isDemo) {
+    // Forecast canon: the demo state IS the header .w-meta badge.
+    metaHtml = '<span class="w-meta warning" data-bind="wt-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
+  } else if (hazInfo && hazInfo.count > 0) {
+    metaHtml = '<span class="wt-haz-chip show ' + hazInfo.severity + '" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected" role="img" aria-label="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected">⚠️ ' + hazInfo.count + '</span>';
+  } else {
+    metaHtml = '<span class="w-meta accent">HOURLY TELEMETRY</span>';
+  }
+  if (typeof window !== 'undefined' && window.BaseWidget &&
+      typeof window.BaseWidget.header === 'function') {
+    return window.BaseWidget.header('📊', 'Today · Timeline', '', {
+      titleId: 'weather-timeline-title',
+      i18nKey: 'widget.title.weatherTimeline',
+      metaHtml: metaHtml
+    });
+  }
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">Today · Timeline</span>' + metaHtml + '</div>';
+}
+
+function _renderMiniBody(d) {
+  var path = buildTempPath(d);
+  var dots = tempDots(d);
+  var endTime = d.quickTrip ? d.returnTime : d.campTime;
+  var bandLeft = timePct(d.departTime);
+  var bandWidth = timePct(endTime) - bandLeft;
+
+  return '<div class="wt-mini-body">'
+    + '<div class="mn-stage" id="wt-mn-stage">'
+    +   '<svg viewBox="0 0 600 90" class="mn-svg" preserveAspectRatio="none" aria-hidden="true">'
+    +     '<defs><linearGradient id="wtMnTempGrad" x1="0" y1="0" x2="0" y2="1">'
+    +       '<stop offset="0%" stop-color="rgba(245,158,11,0.4)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
+    +     '<path d="' + path.area + '" fill="url(#wtMnTempGrad)"></path>'
+    +     '<path d="' + path.line + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"></path>'
+    +   '</svg>'
+    +   '<div class="mn-band" id="wt-mn-band" style="left:' + bandLeft.toFixed(1) + '%;width:' + Math.max(0, bandWidth).toFixed(1) + '%"></div>'
+    +   '<div class="mn-dot cold" id="wt-mn-dot-cold" style="left:' + dots.cold.x.toFixed(1) + '%;top:' + dots.cold.y.toFixed(1) + '%" title="Coldest: ' + dots.cold.temp + '°C"></div>'
+    +   '<div class="mn-dot hot" id="wt-mn-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%" title="Hottest: ' + dots.hot.temp + '°C"></div>'
+    +   '<div class="mn-scrub" id="wt-mn-scrub"></div>'
+    +   '<div class="mn-readout" id="wt-mn-readout" hidden></div>'
+    + '</div>'
+    + '<div class="mn-stats">'
+    +   '<span class="mn-stat"><i aria-hidden="true">🚀</i><b>' + _esc(d.departTime) + '</b><em>Depart</em></span>'
+    +   '<span class="mn-stat ' + (d.quickTrip ? 'mn-return' : 'mn-camp') + '"><i aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</i><b>' + _esc(endTime) + '</b><em>' + (d.quickTrip ? 'Return' : 'Camp') + '</em></span>'
+    +   '<span class="mn-stat mn-cold"><i aria-hidden="true">🥶</i><b>' + _esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
+    +   '<span class="mn-stat mn-hot"><i aria-hidden="true">☀️</i><b>' + _esc(d.hottest.temp) + '</b><em>Hottest</em></span>'
+    + '</div>'
+    + '</div>';
+}
+
 function mountWeatherTimelineWidget(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var multiDayData = _resolveMultiDayData(props);
+  var d = multiDayData[1] || DEFAULT_MULTI_DAY[1];
   var isDemo = _isDemoMode();
 
-  var headerHtml = _renderHeader(isDemo);
-  var miniHtml = _renderMiniPreview(multiDayData[1]);
-  var bodyHtml = _renderBody(multiDayData);
+  var hazInfo = null;
+  if (!isDemo) {
+    var b = buildEvents(d);
+    if (b.hazards.length) {
+      hazInfo = { count: b.hazards.length, severity: hazardSeverity(d) };
+    }
+  }
+
+  var headerHtml = _renderHeader(isDemo, hazInfo);
+  var bodyHtml = _renderMiniBody(d);
+  // Collapsed state (registry preserves .w-h + .widget-mini-preview):
+  // single-line essential stats.
+  var miniPreview = '<div class="widget-mini-preview">'
+    + '<span class="mp-ico" aria-hidden="true">🚀</span><span class="mp-v">' + _esc(d.departTime) + '</span>'
+    + '<span class="mp-sep" aria-hidden="true">·</span>'
+    + '<span class="mp-ico" aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</span><span class="mp-v">' + _esc(d.quickTrip ? d.returnTime : d.campTime) + '</span>'
+    + '<span class="mp-sep" aria-hidden="true">·</span>'
+    + '<span class="mp-ico" aria-hidden="true">🥶</span><span class="mp-v">' + _esc(d.coldest.temp) + '</span>'
+    + '<span class="mp-sep" aria-hidden="true">·</span>'
+    + '<span class="mp-ico" aria-hidden="true">☀️</span><span class="mp-v">' + _esc(d.hottest.temp) + '</span>'
+    + '</div>';
 
   var fullHtml = '<style>' + WT_CSS + '</style>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.container === 'function') {
-    fullHtml += window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'weather-timeline-widget', {
+    fullHtml += window.BaseWidget.container(headerHtml + miniPreview + bodyHtml, 'weather-timeline-widget', {
       labelledBy: 'weather-timeline-title'
     });
   } else {
     fullHtml += '<div class="widget weather-timeline-widget" role="region" aria-labelledby="weather-timeline-title">'
-      + headerHtml + miniHtml + bodyHtml + '</div>';
+      + headerHtml + miniPreview + bodyHtml + '</div>';
   }
 
   slotEl.innerHTML = fullHtml;
-  _renderHourlyColumns(slotEl, multiDayData[1]);
-  // Forecast canon: the demo badge (header .w-meta.warning) is a button that
-  // opens the shared demo dialog — wire it after the header renders.
   if (isDemo) _wireDemoBadge(slotEl);
+  _wireMiniScrub(slotEl, d);
+  _wireFullPanelTap(slotEl);
+}
 
-  // User request: the temperature curve toggle shows/hides the SVG wave over
-  // the hourly grid. The dots (cold/hot) and trek band stay — they sit above
-  // the grid regardless, so hiding only the curve declutters the stage.
-  var curveToggle = slotEl.querySelector('#wt-curve-toggle');
-  if (curveToggle && typeof curveToggle.addEventListener === 'function') {
-    curveToggle.addEventListener('click', function () {
-      var svgCurve = slotEl.querySelector('.wt-svg-temp-curve');
-      var pressed = curveToggle.getAttribute('aria-pressed') === 'true';
-      curveToggle.setAttribute('aria-pressed', pressed ? 'false' : 'true');
-      if (svgCurve && typeof svgCurve.classList !== 'undefined' &&
-          typeof svgCurve.classList.toggle === 'function') {
-        svgCurve.classList.toggle('wt-curve-hidden', pressed);
-      }
-    });
-  }
-
-  var tabBtns = slotEl.querySelectorAll('.wt-day-tab-btn');
-  tabBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      tabBtns.forEach(function (b) {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-      var dayNum = parseInt(btn.getAttribute('data-day'), 10) || 1;
-      _switchDay(slotEl, multiDayData, dayNum);
-    });
+function _wireMiniScrub(slotEl, d) {
+  var stage = slotEl.querySelector('#wt-mn-stage');
+  if (!stage || typeof stage.addEventListener !== 'function') return;
+  var hrs = fullHours(d);
+  stage.addEventListener('mousemove', function (ev) {
+    var rect = stage.getBoundingClientRect();
+    if (!rect || !rect.width) return;
+    var frac = (ev.clientX - rect.left) / rect.width;
+    var idx = Math.max(0, Math.min(23, Math.round(frac * 24 - 0.5)));
+    var scrub = slotEl.querySelector('#wt-mn-scrub');
+    if (scrub) scrub.style.left = (hourX(idx) * 100).toFixed(1) + '%';
+    var read = slotEl.querySelector('#wt-mn-readout');
+    if (read) {
+      read.hidden = false;
+      read.textContent = hrs[idx].h + ':00 · ' + (hrs[idx].t > 0 ? '+' : '') + hrs[idx].t + '°';
+    }
+  });
+  stage.addEventListener('mouseleave', function () {
+    var scrub = slotEl.querySelector('#wt-mn-scrub');
+    if (scrub) scrub.style.left = '';
+    var read = slotEl.querySelector('#wt-mn-readout');
+    if (read) read.hidden = true;
   });
 }
 
+// Card tap → the standard Weather Timeline in the modal right panel.
+// The mini's internal controls (demo badge and widget action menu) keep their
+// own actions; only the card background opens the full variant.
+function _openWeatherTimelineFullPanel() {
+  if (typeof window === 'undefined') return;
+  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+    try {
+      if (window.globalOpenWidgetFullPanel('WeatherTimeline')) return;
+    } catch (_) { /* fall through to the direct adapter */ }
+  }
+  try {
+    if (!window.globalRightInspector ||
+        typeof window.globalRightInspector.registerPanel !== 'function' ||
+        typeof window.globalRightInspector.mountPanel !== 'function' ||
+        typeof window.mountWeatherTimelineFull !== 'function') return;
+    var fullName = 'WeatherTimelineFull';
+    if (typeof window.globalRightInspector.getPanel !== 'function' ||
+        !window.globalRightInspector.getPanel(fullName)) {
+      window.globalRightInspector.registerPanel(fullName, {
+        mount: function (slotEl, props) {
+          window.mountWeatherTimelineFull(slotEl, props || {});
+        },
+        unmount: function (slotEl) {
+          if (typeof window.unmountWeatherTimelineFull === 'function') {
+            window.unmountWeatherTimelineFull(slotEl);
+          }
+        }
+      });
+    }
+    window.globalRightInspector.mountPanel(fullName);
+  } catch (_) { /* best-effort — card taps must never break the widget */ }
+}
+
+function _clearFullPanelTap(slotEl) {
+  if (!slotEl || !slotEl.__weatherTimelineFullTap ||
+      typeof slotEl.removeEventListener !== 'function') return;
+  try { slotEl.removeEventListener('click', slotEl.__weatherTimelineFullTap); } catch (_) {}
+  try { delete slotEl.__weatherTimelineFullTap; } catch (_) { slotEl.__weatherTimelineFullTap = null; }
+}
+
+function _wireFullPanelTap(slotEl) {
+  _clearFullPanelTap(slotEl);
+  if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+  var handler = function (event) {
+    var target = event && event.target;
+    var interactive = target && target.closest
+      ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+      : null;
+    if (interactive) return;
+    if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    _openWeatherTimelineFullPanel();
+  };
+  slotEl.__weatherTimelineFullTap = handler;
+  slotEl.addEventListener('click', handler);
+}
+
 function unmountWeatherTimelineWidget(slotEl) {
+  _clearFullPanelTap(slotEl);
   if (slotEl) slotEl.innerHTML = '';
 }
 
@@ -640,5 +707,26 @@ if (typeof window !== 'undefined') {
 export {
   mountWeatherTimelineWidget,
   unmountWeatherTimelineWidget,
-  refreshWeatherTimelineWidget
+  refreshWeatherTimelineWidget,
+  // Shared data + geometry/event helpers consumed by WeatherTimelineFullWidget
+  DEFAULT_MULTI_DAY,
+  _resolveMultiDayData,
+  _esc,
+  _t,
+  _isDemoMode,
+  _openWeatherDemoDialog,
+  _wireDemoBadge,
+  fullHours,
+  hourX,
+  timePct,
+  tempScale,
+  tempY,
+  buildTempPath,
+  tempDots,
+  WT_HAZ,
+  phaseFor,
+  buildEvents,
+  hazardSeverity,
+  statusFor,
+  renderHourlyGrid
 };

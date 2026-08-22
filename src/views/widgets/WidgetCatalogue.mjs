@@ -160,7 +160,12 @@
     label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4',
     category: 'cond', type: 'grid',
     desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.',
-    pluginId: 'pitch'
+    // Pitch Guide is weather-owned (user request 2026-08): the standalone
+    // `pitch` plugin was removed and its AT-30 panel + camp-comfort
+    // notifications folded under the `weather` plugin. The widget reads
+    // live weather and shares the OpenWeather key, so the weather toggle
+    // is the single ownership gate.
+    pluginId: 'weather'
   });
 
   WR.registerMeta('Achievements', {
@@ -254,10 +259,13 @@
     label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Tactical warnings, advisories, and safety highlights for your trip.',
-    // Base widget (user request): the widget + active surfaces moved to the
-    // always-on system plugin (fixtures/plugin-surfaces.json5); the
-    // toggleable 'insights' plugin keeps only its rail tab + notifications.
-    pluginId: 'system'
+    // User request (2026-08): the Trip Insights widget gates on the
+    // `insights` plugin toggle — when the plugin is disabled the widget
+    // slot clears (WidgetRegistry._pluginUnavailable gate) and the AT-25
+    // inspector panel + Smart Insights rail tab hide. Safety-critical
+    // advice notifications (tacticAdvice/crewMismatch) moved to the
+    // always-on system plugin so they keep firing.
+    pluginId: 'insights'
   });
 
   WR.registerMeta('Score', {

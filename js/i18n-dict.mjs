@@ -263,6 +263,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'notificationCenter.time.minAgo': '{n}m ago',
     'notificationCenter.time.hourAgo': '{n}h ago',
     'notificationCenter.time.dayAgo': '{n}d ago',
+    'weatherTimeline.notifyAria': 'Create a reminder for this event',
+    'weatherTimeline.notifyScheduled': 'Reminder scheduled',
+    'weatherTimeline.notificationTitle': 'Trekking event reminder',
     // Phase 141 PR-N (Upsell): unified Pro upsell strip
     'preferences.upsell.shared.ctaTitle': 'Unlock <span class="upsell-cta-plus">more</span> with Pro',
     'preferences.upsell.shared.upgradeCta': '✨ Upgrade to Pro',
@@ -521,6 +524,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.weatherSnapshot': 'Weather Snapshot',
     'widget.title.forecast': 'Forecast',
     'widget.title.forecastFull': 'Forecast Detail',
+    'widget.title.weatherTimeline': 'Today · Timeline',
+    'widget.title.weatherTimelineFull': '24h Trekking Timeline',
     'widget.forecast.status.live': 'Live data',
     'widget.forecast.demo.badge': 'Demo data',
     'widget.forecast.demo.location': 'Set a home location to unlock your local forecast.',
@@ -1610,6 +1615,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'notificationCenter.time.minAgo': 'hace {n} min',
     'notificationCenter.time.hourAgo': 'hace {n} h',
     'notificationCenter.time.dayAgo': 'hace {n} d',
+    'weatherTimeline.notifyAria': 'Crear un recordatorio para este evento',
+    'weatherTimeline.notifyScheduled': 'Recordatorio programado',
+    'weatherTimeline.notificationTitle': 'Recordatorio de evento de senderismo',
     // Phase 148 PR-N — Spanish translations for the 6 floating-nearest-astronomy
     // keys above. Calibrated against the existing dashboard.* es voice
     // (informal tú, brief). Uses the same canonical translation patterns
@@ -1854,6 +1862,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.title.weatherSnapshot': 'Resumen del Tiempo',
     'widget.title.forecast': 'Pronóstico',
     'widget.title.forecastFull': 'Detalle del Pronóstico',
+    'widget.title.weatherTimeline': 'Hoy · Cronología',
+    'widget.title.weatherTimelineFull': 'Cronología de senderismo 24h',
     'widget.forecast.status.live': 'Datos en directo',
     'widget.forecast.demo.badge': 'Datos de demo',
     'widget.forecast.demo.location': 'Define una ubicación para desbloquear tu pronóstico local.',

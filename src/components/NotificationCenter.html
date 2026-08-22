@@ -15,6 +15,8 @@
  *   NotificationCenter.tripReady(tripName, location)
  *   NotificationCenter.missionComplete(tripName)
  *   NotificationCenter.tripDayReminder(trip)        // NEW
+ *   NotificationCenter.scheduleEvent(event)         // One-off future event
+ *   NotificationCenter.isEventScheduled(eventId)
  *
  *   NotificationCenter.registerTrip(trip)            // Idempotent; records
  *                                                      trip in local storage
@@ -25,6 +27,7 @@
  *                                                      DOMContentLoaded +
  *                                                      every 30 min +
  *                                                      visibilitychange.
+ *   NotificationCenter.checkScheduledEvents()        // Internal due-event pass
  *
  * Design notes
  * ------------
@@ -92,6 +95,7 @@
     missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Complete',           tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip Day',           tier: 'pro',   defaultOn: true, dedupMs: 0 },
     achievementUnlock: { type: 'achievementUnlock', pluginId: 'notifications',    label: 'Achievement Unlock', tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    eventReminder:     { type: 'eventReminder',     pluginId: 'notifications',    label: 'Event reminders',     tier: 'pro',   defaultOn: true, dedupMs: 7 * 24 * 60 * 60 * 1000 },
   };
 
   // ── Pending badge counter ──────────────────────────────────────────
@@ -461,6 +465,33 @@
     return trips;
   }
 
+  function _scheduledEventKey(id) {
+    return 'notif_event_' + encodeURIComponent(String(id));
+  }
+
+  function _getScheduledEvents() {
+    var events = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf('notif_event_') !== 0) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const event = JSON.parse(raw);
+          if (event && event.id && typeof event.atMs === 'number' && isFinite(event.atMs) && event.title) {
+            events.push(event);
+          }
+        } catch (_) { /* skip malformed entries */ }
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
+    return events;
+  }
+
+  function _removeScheduledEvent(id) {
+    try { localStorage.removeItem(_scheduledEventKey(id)); } catch (_) {}
+  }
+
   // ── Public API ──────────────────────────────────────────────────────────
 
   const NotificationCenter = window.NotificationCenter || {};
@@ -499,6 +530,54 @@
     const id = (tripName || 'mission') + '|' + Date.now();
     const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
     return _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+  };
+
+  /**
+   * Queue one future event for the NotificationCenter scheduler. The event
+   * remains durable across reloads and is removed after its due notification
+   * attempt. Plugin, tier, master preference, and event preference gates are
+   * checked here and again when the scheduler fires.
+   *
+   * @param {{ id: string, title: string, body?: string, atMs: number, icon?: string }} event
+   * @returns {boolean} true when the event was stored.
+   */
+  NotificationCenter.scheduleEvent = function (event) {
+    var def = _resolveTypeDef('eventReminder');
+    if (!event || !def || !event.title || typeof event.atMs !== 'number' || !isFinite(event.atMs)) return false;
+    if (event.atMs <= Date.now()) return false;
+    if (def.tier === 'pro' && !_isUserPro()) return false;
+    if (!_isPluginEnabled('eventReminder') || !_isPrefEnabled('eventReminder')) return false;
+
+    var id = String(event.id || '').trim().slice(0, 180);
+    if (!id) return false;
+    var payload = {
+      id: id,
+      title: String(event.title).trim().slice(0, 180),
+      body: String(event.body || '').trim().slice(0, 600),
+      atMs: event.atMs,
+      icon: String(event.icon || '⏰').slice(0, 8),
+      createdAt: Date.now()
+    };
+    try {
+      localStorage.setItem(_scheduledEventKey(id), JSON.stringify(payload));
+      return true;
+    } catch (_) { return false; }
+  };
+
+  NotificationCenter.isEventScheduled = function (eventId) {
+    if (!eventId) return false;
+    try { return !!localStorage.getItem(_scheduledEventKey(eventId)); } catch (_) { return false; }
+  };
+
+  NotificationCenter.checkScheduledEvents = function () {
+    var now = Date.now();
+    _getScheduledEvents().forEach(function (event) {
+      if (event.atMs > now) return;
+      _send('eventReminder', event.id, event.title, event.body);
+      // `_send` handles permission prompts asynchronously. Remove the durable
+      // schedule now so a due event can never produce duplicate reminders.
+      _removeScheduledEvent(event.id);
+    });
   };
 
   /**
@@ -626,6 +705,7 @@
       // Inside the [tripStart-24h, tripStart+grace] window: fire once.
       NotificationCenter.tripDayReminder(trip);
     });
+    NotificationCenter.checkScheduledEvents();
     _cleanupDedup();
   };
 
@@ -634,10 +714,11 @@
    *
    * Convenience: run every "on-demand" notification check at once.
    * Useful for tests + for the manual "Test notifications" CTA in the
-   * future. Currently only fires tripDay reminders + cleanup.
+   * future. Fires trip-day reminders and due one-off event reminders + cleanup.
    */
   NotificationCenter.runAllOnce = function () {
     NotificationCenter.checkTripDayReminders();
+    NotificationCenter.checkScheduledEvents();
   };
 
   /**
@@ -658,8 +739,12 @@
       clearInterval(NotificationCenter._scheduledHandle);
     }
     NotificationCenter.checkTripDayReminders();
+    NotificationCenter.checkScheduledEvents();
     NotificationCenter._scheduledHandle = setInterval(() => {
-      try { NotificationCenter.checkTripDayReminders(); } catch (e) {
+      try {
+        NotificationCenter.checkTripDayReminders();
+        NotificationCenter.checkScheduledEvents();
+      } catch (e) {
         console.warn('[NotificationCenter] scheduler tick failed:', e);
       }
     }, ms);
@@ -673,6 +758,7 @@
         try {
           if (document.visibilityState === 'visible') {
             NotificationCenter.checkTripDayReminders();
+            NotificationCenter.checkScheduledEvents();
           }
         } catch (e) { /* best-effort */ }
       };

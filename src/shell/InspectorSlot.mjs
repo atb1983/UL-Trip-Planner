@@ -522,6 +522,9 @@ export class InspectorSlot {
         // Trip Prep full panel (opened via the Active Trip dashboard
         // widget's expand) — matches the panel head title.
         'TripPrepFull': 'Trip Preparation',
+        // WeatherTimeline full panel (opened via the dashboard widget's
+        // expand) — matches the widget title, not the raw registry name.
+        'WeatherTimelineFull': '24h Trekking Timeline',
       };
       // Prettify: keep the raw registry names from leaking. Splits
       // camelCase so FullWidget bridges read "Weather Full" / "Insights

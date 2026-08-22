@@ -27,14 +27,16 @@ var _TYPE_ICONS = {
   celestial: '🔭',
   tripReady: '🎒',
   missionComplete: '🏁',
-  tripDay: '📅'
+  tripDay: '📅',
+  eventReminder: '⏰'
 };
 var _TYPE_LABELS = {
   weather: 'Weather Alert',
   celestial: 'Celestial Event',
   tripReady: 'Trip Ready',
   missionComplete: 'Mission Complete',
-  tripDay: 'Trip Reminder'
+  tripDay: 'Trip Reminder',
+  eventReminder: 'Event Reminder'
 };
 
 // ── Storage helpers ───────────────────────────────────────────────────────

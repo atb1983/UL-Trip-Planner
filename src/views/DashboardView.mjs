@@ -617,35 +617,90 @@ function determineDashboardProfile() {
 }
 
 // Helper to resolve widget metadata dynamically from window.pluginList (generated from plugin-surfaces.json5).
+// The DOM templates provide the stable shell, while this catalogue supplies
+// new dashboard slots, ownership, span, and taxonomy at runtime.
+var DASHBOARD_SLOT_WIDGET_NAMES = {
+  'slot-forecast': 'Forecast',
+  'slot-saved-routes': 'SavedRoutes',
+  'slot-skyline': 'Skyline',
+  'slot-stats': 'LifetimeStats',
+  'slot-inspiration': 'Inspiration',
+  'slot-tips': 'Tips',
+  'slot-history': 'TripHistory',
+  'slot-lunar-phase': 'LunarPhase',
+  'slot-gear-checklist': 'GearChecklist',
+  'slot-gear-closet': 'GearCloset',
+  'slot-gear-optimizer': 'GearOptimizer',
+  'slot-hydration': 'HydrationTracker',
+  'slot-mission-tips': 'MissionTips',
+  'slot-support': 'Support',
+  'slot-sponsor': 'Sponsor',
+  'slot-achievements': 'Achievements',
+  'slot-map': 'DashboardMap',
+  'slot-near-events': 'NearEvents',
+  'slot-waypoint': 'WaypointCheckIn',
+  'slot-water-radar': 'WaterRadar',
+  'slot-weather-timeline': 'WeatherTimeline',
+  'slot-alpine-conditions': 'AlpineConditions'
+};
+var DASHBOARD_SLOT_CATEGORIES = {
+  'slot-forecast': 'weather', 'slot-saved-routes': 'planning', 'slot-skyline': 'weather',
+  'slot-stats': 'gear', 'slot-inspiration': 'planning', 'slot-tips': 'planning',
+  'slot-history': 'trips', 'slot-lunar-phase': 'celestial', 'slot-gear-checklist': 'gear',
+  'slot-gear-closet': 'gear', 'slot-gear-optimizer': 'gear', 'slot-hydration': 'activity',
+  'slot-mission-tips': 'planning', 'slot-support': 'discovery', 'slot-sponsor': 'discovery',
+  'slot-achievements': 'gear', 'slot-map': 'weather', 'slot-near-events': 'celestial',
+  'slot-waypoint': 'trips', 'slot-water-radar': 'activity', 'slot-weather-timeline': 'weather',
+  'slot-alpine-conditions': 'weather'
+};
+
 function _resolveDynamicWidgetSurfaces() {
   var catalog = (typeof window !== 'undefined' && (window.pluginList || (typeof window.globalGetPluginCatalog === 'function' && window.globalGetPluginCatalog()))) || [];
-  
+  // The standalone widget catalogue is a safe fallback in hosts that load
+  // the shell before the generated plugin catalogue.
+  if (!Array.isArray(catalog) || catalog.length === 0) {
+    var widgetCatalogue = (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE) || [];
+    catalog = [{ id: '', surfaces: { widget: widgetCatalogue.map(function (w) {
+      return { slot: w.id, dataWidget: DASHBOARD_SLOT_WIDGET_NAMES[w.id], span: 1,
+        tint: '', label: w.label, category: w.category, pluginId: w.pluginId };
+    }) } }];
+  }
+
   var slots = [];
+  var descriptors = [];
   var pluginMap = {};
   var nameToPlugin = {};
   var nameToSlot = {};
 
-  if (Array.isArray(catalog)) {
-    for (var i = 0; i < catalog.length; i++) {
-      var p = catalog[i];
-      if (p && p.surfaces && Array.isArray(p.surfaces.widget)) {
-        for (var j = 0; j < p.surfaces.widget.length; j++) {
-          var w = p.surfaces.widget[j];
-          if (w && w.slot) {
-            if (slots.indexOf(w.slot) === -1) slots.push(w.slot);
-            if (p.id) pluginMap[w.slot] = p.id;
-            var widgetName = w.dataWidget || (w.label ? w.label.replace(/\s+/g, '') : null);
-            if (widgetName) {
-              nameToSlot[widgetName] = w.slot;
-              if (p.id) nameToPlugin[widgetName] = p.id;
-            }
+  for (var i = 0; i < catalog.length; i++) {
+    var p = catalog[i];
+    if (p && p.surfaces && Array.isArray(p.surfaces.widget)) {
+      for (var j = 0; j < p.surfaces.widget.length; j++) {
+        var w = p.surfaces.widget[j];
+        // `*-at` IDs are Active Trip gallery aliases, not dashboard slots.
+        if (!w || !w.slot || /-at$/.test(w.slot)) continue;
+        if (slots.indexOf(w.slot) === -1) slots.push(w.slot);
+        if (p.id) pluginMap[w.slot] = p.id;
+        var widgetName = w.dataWidget || DASHBOARD_SLOT_WIDGET_NAMES[w.slot] ||
+          (w.label ? w.label.replace(/\s+/g, '') : null);
+        if (widgetName) {
+          nameToSlot[widgetName] = w.slot;
+          if (p.id) nameToPlugin[widgetName] = p.id;
+          if (!descriptors.some(function (d) { return d.id === w.slot; })) {
+            descriptors.push({
+              id: w.slot,
+              name: widgetName,
+              category: w.category || DASHBOARD_SLOT_CATEGORIES[w.slot] || 'activity',
+              span: w.span || 1,
+              className: 'grid-span-' + Math.max(1, Math.min(3, Number(w.span) || 1))
+            });
           }
         }
       }
     }
   }
 
-  // Fallback / merge static defaults for uncatalogued slots
+  // Fallback / merge static defaults for uncatalogued slots.
   for (var k1 in WIDGET_PLUGIN_MAP) { if (!pluginMap[k1]) pluginMap[k1] = WIDGET_PLUGIN_MAP[k1]; }
   for (var k2 in WIDGET_NAME_TO_PLUGIN) { if (!nameToPlugin[k2]) nameToPlugin[k2] = WIDGET_NAME_TO_PLUGIN[k2]; }
   for (var k3 in WIDGET_NAME_TO_SLOTID) { if (!nameToSlot[k3]) nameToSlot[k3] = WIDGET_NAME_TO_SLOTID[k3]; }
@@ -655,6 +710,7 @@ function _resolveDynamicWidgetSurfaces() {
 
   return {
     slots: slots,
+    descriptors: descriptors,
     pluginMap: pluginMap,
     nameToPlugin: nameToPlugin,
     nameToSlot: nameToSlot
@@ -848,6 +904,18 @@ function globalArrangeDashboardWidgets() {
   var secGrid = document.getElementById('dw-secondary-grid');
   if (!focusGrid || !secGrid) return;
 
+  // Reconcile the stable grid with catalogue-defined dashboard surfaces before
+  // profiles mount. Newly registered surfaces receive a real slot; a slot
+  // without a mount implementation is hidden by the shared registry seam,
+  // never left as an empty grid item.
+  var dyn = _resolveDynamicWidgetSurfaces();
+  try {
+    if (typeof window.WidgetRegistry === 'object' &&
+        typeof window.WidgetRegistry.reconcileSlots === 'function') {
+      window.WidgetRegistry.reconcileSlots(focusGrid, { descriptors: dyn.descriptors });
+    }
+  } catch (_) { /* best-effort — static slots still arrange */ }
+
   _registerDashboardProfiles();
 
   // Re-apply the current profile to the focus grid only (non-profile
@@ -886,7 +954,6 @@ function globalArrangeDashboardWidgets() {
       }
     } catch (_) { /* best-effort */ }
   }
-  var dyn = _resolveDynamicWidgetSurfaces();
   var allSlots = dyn.slots;
   var pluginMap = dyn.pluginMap;
 
@@ -1000,6 +1067,18 @@ function globalArrangeDashboardWidgets() {
     if (typeof window.WidgetRegistry === 'object' &&
         typeof window.WidgetRegistry.mountSlots === 'function') {
       window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() });
+    }
+  } catch (_) { /* best-effort */ }
+
+  // Hide missing/unavailable direct slots after all mounts. This final pass
+  // is important because a missing slot has no widget chrome but is still a
+  // CSS-grid item; the reconciler turns it into a zero-layout display:none
+  // item while retaining it for lazy registration/plugin re-enable.
+  try {
+    if (typeof window.WidgetRegistry === 'object' &&
+        typeof window.WidgetRegistry.reconcileSlots === 'function') {
+      window.WidgetRegistry.reconcileSlots(focusGrid, { visibility: visOverride, restoreUnavailable: false });
+      window.WidgetRegistry.reconcileSlots(secGrid, { visibility: visOverride, restoreUnavailable: false });
     }
   } catch (_) { /* best-effort */ }
 
@@ -2481,7 +2560,29 @@ function globalMountDashboardView(canvasEl, props) {
   // localStorage `td_shell_mode = 'designing'`, shellMode.set() returns false
   // (idempotent no-op) and the onChange listener never fires — in that narrow
   // case we mount directly, exactly once.
+  // A completed trip keeps its confirm-state marker so the summary can
+  // render after finish. Clear that completed-only marker before entering a
+  // fresh designer session; otherwise the later Active Trip mount can see
+  // `tripState: 'complete'` before the new draft exists and show the old
+  // summary. Do not clear ordinary dashboard state when no completed trip is
+  // present.
+  function clearCompletedTripBeforeNewTrip() {
+    var completed = false;
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      var confirmRaw = window.localStorage.getItem('td_active_trip_confirm_state');
+      if (confirmRaw) {
+        var confirmState = JSON.parse(confirmRaw);
+        completed = !!(confirmState && confirmState.tripState === 'complete');
+      }
+      completed = completed || window.localStorage.getItem('is_mission_completed') === 'true';
+      completed = completed || !!window.localStorage.getItem('mission_completed_at');
+      if (completed) discardActiveTrip();
+    } catch (_) { /* best-effort — designer entry must still proceed */ }
+  }
+
   function startNewTrip() {
+    clearCompletedTripBeforeNewTrip();
     var changed = false;
     if (typeof window !== 'undefined' && window.globalShellMode &&
         typeof window.globalShellMode.set === 'function') {
@@ -2524,6 +2625,12 @@ function globalMountDashboardView(canvasEl, props) {
           for (var ki = 0; ki < keys.length; ki++) {
             try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
           }
+          // Keep the load-order fallback aligned with the canonical teardown:
+          // storage cleanup alone is insufficient if legacy in-memory mirrors
+          // were populated before ActiveTripView became available.
+          try { window.isMissionCompleted = false; } catch (_) {}
+          try { window.isMissionLocked = false; } catch (_) {}
+          try { window.lastApiResult = null; } catch (_) {}
         }
       }
     } catch (_) { /* best-effort */ }

@@ -51,7 +51,8 @@
     + '.nt-search:focus{outline:none;border-color:var(--accent,#06b6d4);box-shadow:0 0 0 2px rgba(6,182,212,0.12)}'
     // Add area — one aligned row: emoji popover button + input + priority + Add.
     + '.at-insp-notes .nt-add{display:flex;flex-direction:column;gap:6px}'
-    + '.at-insp-notes .nt-add-row{display:flex;gap:6px;align-items:center}'
+    + '.at-insp-notes .nt-add-row{display:flex;gap:6px;align-items:center;height:36px}'
+    + '.at-insp-notes .nt-add-row>*{height:36px;min-height:36px;box-sizing:border-box}'
     + '.at-insp-notes .nt-emoji-wrap{position:relative;flex-shrink:0}'
     + '.at-insp-notes .nt-emoji-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(15,23,42,0.6);font-size:16px;line-height:1;cursor:pointer;padding:0;transition:border-color 0.15s ease,background 0.15s ease;flex-shrink:0}'
     + '.at-insp-notes .nt-emoji-btn:hover{border-color:rgba(255,255,255,0.25);background:rgba(255,255,255,0.08)}'

@@ -38,6 +38,7 @@ var _FALLBACK_NOTIF_MAP = {
   'calorieDeficit': { type: 'calorieDeficit', label: 'Calorie deficit risk',        icon: '🍫', desc: 'Packed calories < 80% of estimated burn for trip duration.', tier: 'basic', defaultOn: true },
   'hydrationShort': { type: 'hydrationShort', label: 'Water shortage risk',         icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.', tier: 'basic', defaultOn: true },
   'tripDay':        { type: 'tripDay',        label: 'Trip-day reminders',          icon: '📅', desc: '24h reminder before any archived trip date.', tier: 'pro', defaultOn: true },
+  'eventReminder':  { type: 'eventReminder',  label: 'Event reminders',             icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true },
   'tripReady':      { type: 'tripReady',      label: 'Trip ready',                  icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true },
   'missionComplete':{ type: 'missionComplete',label: 'Mission complete',            icon: '🏁', desc: 'When a trip is marked complete.', tier: 'pro', defaultOn: true },
   'neoApproach':    { type: 'neoApproach',    label: 'NEO approaches',              icon: '☄️', desc: 'Near-Earth objects passing within 10 lunar distances.', tier: 'pro', defaultOn: false },
@@ -59,7 +60,8 @@ var _PLUGIN_RENDER_ORDER = {
   'map':        4,
   'gearManager': 5,
   'insights':   6,
-  'pitch':      7,
+  // Pitch Guide folded under the weather plugin (2026-08); its
+  // pitchWind/pitchCold notifications render in the weather group.
   'nutrition':  8,
   'lifetime':   9,
   'achievements': 10,
@@ -81,8 +83,9 @@ function _getPluginMap() {
     var map = {};
     window.pluginList.forEach(function (p) { map[p.id] = p; });
     return map;
-  }
-  // Minimal fallback for the known plugin IDs
+  }    // Minimal fallback for the known plugin IDs. Pitch Guide is gone
+  // (folded under weather in 2026-08); its pitchWind/pitchCold
+  // notifications render under the weather group via NOTIFICATION_TYPE_MAP.
   return {
     'system':        { id: 'system',        label: 'System Core',           icon: '🔧' },
     'weather':       { id: 'weather',       label: 'Detailed Forecast',     icon: '🌤️' },
@@ -92,7 +95,6 @@ function _getPluginMap() {
     'map':           { id: 'map',           label: 'In-App Map',            icon: '🌍' },
     'gearManager':  { id: 'gearManager',  label: 'Gear Manager',           icon: '🎒' },
     'insights':      { id: 'insights',      label: 'Trip Insights',         icon: '🛡️' },
-    'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '🏕️' },
     'nutrition':     { id: 'nutrition',     label: 'Nutrition & Hydration', icon: '🍎' },
     'lifetime':      { id: 'lifetime',      label: 'Lifetime Stats',        icon: '📊' },
     'achievements':  { id: 'achievements',  label: 'Achievements',          icon: '🏆' },

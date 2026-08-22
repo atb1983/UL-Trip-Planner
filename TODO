@@ -1,134 +1,23 @@
-# Trip Dialed polish queue — [x] = done, [ ] = open (updated 2026-08-21)
-
-[x] utton type="button" class="at-wrap-audit-cta" data-at-wrap-audit-open="">Review in Gear Pack</button> this is pushed downwards and the button should fit to content
-
-[x] if plugin weather is disabled we cannot show id="at-hero-weather" 
-[x]  2. editing
-[x] - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´ 
-
-[x] - Serious hazards require review before you can confirm the forecast. shows a dialog with the warnings and a confirm forecast button.  if the user clicks on <button type="button" class="btn-step-action confirm-cta confirm-weather warn-red amber" id="at-confirm-weather-cta" style="" aria-label="Review serious hazards and confirm the forecast" title="Review the serious hazards and explicitly confirm the forecast in one action" data-wired-wx-cta="">
-        <span class="cta-ico" aria-hidden="true">🚩</span>
-        <span class="cta-label">REVIEW HAZARDS &amp; CONFIRM FORECAST</span>
-      </button> we do the same thing
-
-
-[x] - <div class="crew-members" id="td-crew-members-list"><div class="crew-member " role="button" aria-pressed="false" tabindex="0" data-id="__self__" aria-label="atb1983 - 75kg"><div class="avatar" style="background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);">👤</div><div class="name">atb1983</div><div class="weight">75kg</div></div><div class="crew-member " role="button" aria-pressed="false" tabindex="0" data-id="atb1983" aria-label="atb1983 - 75kg"><div class="avatar" style="background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);">A</div><div class="name">atb1983</div><div class="weight">75kg</div></div><div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member"><div class="avatar">+</div><div class="name">Add</div></div></div> the crew shows here the same guy repeated
-
-[x] if <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
-          <span class="td-when-range-ico" aria-hidden="true">📐</span>
-          <span class="td-when-range-val" id="td-range-val"><span class="td-rng-start"><span class="td-rng-ico" aria-hidden="true">📅</span><span class="td-rng-day">Aug 21</span><span class="td-rng-time">12:57</span></span><span class="td-rng-arrow" aria-hidden="true">→</span><span class="td-rng-end"><span class="td-rng-ico" aria-hidden="true">🏁</span><span class="td-rng-day">08/22</span><span class="td-rng-time">12:57</span></span><span class="td-rng-chip td-rng-type">🥾 Day Trip · 1d</span><span class="td-rng-chip td-rng-rel">⏳ now</span></span>
-          <span class="td-pill-chevron" aria-hidden="true">▾</span>
-        </button> in showing the date or time in the past, the whole when is not valid, and we should flag it as such . in fact if we try to ocntinue we get Warning⏰ Pick a start date and time in the future — a trip can't start in the past. but it would be nice to pick up this earlier . when editing
-
-
-[x]         - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´
-
-    
-[x]     <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
-      </span> those are pushed downwards see agents.md . and they should collapse or expand all the widgets of that section
-      
-
-- trip designer
-
-[x] - <button type="button" class="td-preset td-suggested-preset" data-suggested="custom-activity"><span class="pi" aria-hidden="true">✏️</span><span class="pn">test</span><span class="pd">test · 2d · 8km</span></button>. if activities customization aren´t avaialble ,we canot show this one
-[x] - td-preset td-suggested-preset" cannot have destinations that are fake! either don´t have it or show real ones
-
-
-[x] - footer-datetime use 24h format by default and if tap on it we toggle to am / pm. persit this 
 
 
 
-[x] -       <div class="td-hero-start" id="td-hero-start">
-        <span class="td-hero-start-ico" aria-hidden="true">🚀</span>
-        <span class="td-hero-start-day" id="td-hero-start-day">Today</span>
-        <span class="td-hero-start-sep" aria-hidden="true">·</span>
-        <span class="td-hero-start-time" id="td-hero-start-time">2:07 PM</span>
-      </div> should say ´Departing´ and use 24h format. and remove this one <div class="td-hero-now" id="td-hero-now" aria-label="Current date and time">
-        <span class="td-hero-now-ico" aria-hidden="true">🕒</span>
-        <span class="td-hero-now-day" id="td-hero-now-day">Fri, Aug 21</span>
-        <span class="td-hero-now-sep" aria-hidden="true">·</span>
-        <span class="td-hero-now-time" id="td-hero-now-time">2:03:34 PM</span>
-      </div>
+weather timeline. 
+   weather timeline.  it needs to be shown in 1 single column. 
+  weahter timeline do not show "wt-mn-stage.
+
+  - 24h Trekking Timeline rename it to just Timeline
+  - make the 24h Trekking Timeline timeline that it scrolls down it shows the next days Timeline (depending on the duration of the trip of course) add some separation between days, maybe some horizontal line separator . <div class="wtf-day-tabs" role="tablist" aria-label="Trekking Day"><button type="button" class="wtf-day-tab active" data-day="1" role="tab" aria-selected="true"><span class="day-dot"></span> Day 1 · Fri, Aug 21</button><button type="button" class="wtf-day-tab" data-day="2" role="tab" aria-selected="false"><span class="day-dot"></span> Day 2 · Sat, Aug 22</button><button type="button" class="wtf-day-tab" data-day="3" role="tab" aria-selected="false"><span class="day-dot"></span> Day 3 · Sun, Aug 23</button></div> will becoame a jump to  kind of control
+ - <div class="wt-scrub-hud"><span class="sh"><span class="sh-ico" aria-hidden="true">🕒</span><strong id="wtf-sh-time">06:00</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">🌡️</span><strong id="wtf-sh-temp">+1°C</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wtf-sh-rain" style="color:var(--ice,#38bdf8)">5% · 0.5 mm/h</strong></span><span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="wtf-sh-gust" style="color:var(--purple,#a855f7)">18 km/h</strong></span><span class="sh sh-status"><span id="wtf-sh-status" class="card-badge green">DEPART</span></span></div> show the  sh depart and wtf-sh-status in the next line
 
 
-[x] ❯ 2. editing
-[x] - instead of <span class="td-when-range-ico" aria-hidden="true">📐</span> say ´CUSTOM´ 
+  - the depart and camp should actually say ´Recommended depart´, ´recommended camp´
+       if its a quick trip , meaning that there is not overnight. we cannot say reocmmended camp, but rather recommneded return. the 24h Trekking Timeline should do the same. and it should take into account the range of the trip i.e. if departing at 17:00 and duration just a few hours. we show the timeline for that range only.
+  make he pills or format a bit smaller or they use too much space <div class="wtf-day-tabs" role="tablist" aria-label="Trekking Day"><button type="button" class="wtf-day-tab active" data-day="1" role="tab" aria-selected="true"><span class="day-dot"></span> Day 1 · Fri, Aug 21</button><button type="button" class="wtf-day-tab" data-day="2" role="tab" aria-selected="false"><span class="day-dot"></span> Day 2 · Sat, Aug 22</button><button type="button" class="wtf-day-tab" data-day="3" role="tab" aria-selected="false"><span class="day-dot"></span> Day 3 · Sun, Aug 23</button></div>
 
-
-[x] I don´t think lunar forecast , skymap plugins need api key. only celestial outlook .   
-
-[x] celestial outlook, by default let´s use the demo key. the user can update it at any point "Web Service Rate Limits
-
-Limits are placed on the number of API requests you may make using your API key. Rate limits may vary by service, but the defaults are:
-
-    Hourly Limit: 1,000 requests per hour
-
-For each API key, these limits are applied across all api.nasa.gov API requests. Exceeding these limits will lead to your API key being temporarily blocked from making further requests. The block will automatically be lifted by waiting an hour. If you need higher rate limits, contact us.
-DEMO_KEY Rate Limits
-
-In documentation examples, the special DEMO_KEY api key is used. This API key can be used for initially exploring APIs prior to signing up, but it has much lower rate limits, so you’re encouraged to signup for your own API key if you plan to use the API (signup is quick and easy). The rate limits for the DEMO_KEY are:
-
-    Hourly Limit: 30 requests per IP address per hour
-    Daily Limit: 50 requests per IP address per day
-" it would be nice having a info button or tooltil taht informs us of this. 
-
-
-[x] and check this wehn we make calls to the server ow Do I See My Current Usage?
-
-Your can check your current rate limit and usage details by inspecting the X-RateLimit-Limit and X-RateLimit-Remaining HTTP headers that are returned on every API response. For example, if an API has the default hourly limit of 1,000 request, after making 2 requests, you will receive this HTTP header in the response of the second request:
-
-X-RateLimit-Remaining: 998
-
-The hourly counters for your API key reset on a rolling basis.
-
-Example: If you made 500 requests at 10:15AM and 500 requests at 10:25AM, your API key would become temporarily blocked. This temporary block of your API key would cease at 11:15AM, at which point you could make 500 requests. At 11:25AM, you could then make another 500 requests. 
-
-
-[x] - also fix the toast Success{name} API key saved.
-[x] - is the nasa api even used? I entered it but I still get the same data. when are we calling it ? can you double check ?
-
-[x] - my notes widget seems not to be shown on thte widget gallery, nor Trip Score, or Active Trip. (done: gallery catalogue entry + system surface; AT profile/slot already shipped Notes)
-
-[x] - my notes can you redo reskin it ? there are a lots of misalginments. see agents.md. .  the emoji part coudl be just a simple button that when we click we show a popover with teh available emojis.  so we save some real state. (done: emoji button + popover, aligned add row, canvas + inspector)
-[x] - Gear pack widget is shown on the active trip even when the plugin is disabledx (done: GearPack meta now gearManager-owned; layout guards keep the slot hidden)
-
-[x] - canvas-filters ALL seems to always be highlighted, even when I select another filter, i.e. <button type="button" class="pill" data-filter="celestial" aria-pressed="false">🌙 <span data-i18n="dashboard.canvas.filter.celestial">Celestial</span> <span class="cat-count">1</span></button>.   in this case the currently selected blue border should be asign to this celestlial filter button. (done: pill resolved via closest() so label/count clicks highlight the right pill)
+wtf-events if notification plugin is enabled and we hover over a row i.e. class="wtf-event-row pin-depart" can we add a overlay button that allow us to create a notification that will trigger at that time for that event? we have the notification center
+wtf-events . hazard section if we hover or click on a hazard, it should hihglight or take us to the hazard in the timeline
 
 
 
 
 
--  if in the past.  <button type="button" class="td-when-chip td-when-range-pill td-rng-past" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false" aria-invalid="true" title="Start date and time are in the past — pick a future start.">
-          <span class="td-when-range-ico">CUSTOM</span>
-          <span class="td-when-range-val" id="td-range-val"><span class="td-rng-start"><span class="td-rng-ico" aria-hidden="true">📅</span><span class="td-rng-day">Aug 21</span><span class="td-rng-time">15:03</span></span><span class="td-rng-arrow" aria-hidden="true">→</span><span class="td-rng-end"><span class="td-rng-ico" aria-hidden="true">🏁</span><span class="td-rng-day">08/21</span><span class="td-rng-time">17:27</span></span><span class="td-rng-chip td-rng-type">⚡ Quick Trip · 2h</span><span class="td-rng-chip td-rng-rel">⏳ started 3h ago</span><span class="td-rng-chip td-rng-past">⏰ in the past</span></span>
-          <span class="td-pill-chevron" aria-hidden="true">▾</span>
-        </button> we need to flag the whole section WHEN as not completed . it is mandatory so we set teh section as red and we cannot allow to enable the CTA start trip button
-Enter save · Esc cancel · emptying it deletes
-
--  notes widget some elements are puhsed downwards see agents .md <div class="nt-add-row"><span class="nt-emoji-wrap"><button type="button" class="nt-emoji-btn" data-nt-emoji-btn="" aria-haspopup="listbox" aria-expanded="false" aria-lab
-
-- <div id="briefing-overview"><button type="button" data-br-action="confirm-weather" style="margin-top:14px;width:100%;padding:11px 16px;border-radius:10px;font-family:var(--font-display,'Sora',sans-serif);font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);border:1px solid rgba(251,191,36,0.6);box-shadow:0 0 20px rgba(245,158,11,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s ease;"><span>✅</span> <span>Confirm Weather Briefing</span></button></div> remove teh confirm weather button form there
-
-
-
-
-this is all wrong. elements are pushed downwards see agents.  andd the add button is not fit to content. <div class="nt-add-row"><span class="nt-emoji-wrap"><button type="button" class="nt-emoji-btn" data-nt-emoji-btn="" aria-haspopup="listbox" aria-expanded="false" aria-label="Pick an emoji">📌</button><div class="nt-emoji-pop" data-nt-emoji-pop="" role="listbox" aria-label="Pick an emoji"><div class="nt-emoji-grid"><button type="button" class="nt-emoji-opt" data-nt-emoji="📌" aria-pressed="true" aria-label="📌">📌</button><button type="button" class="nt-emoji-opt" data-nt-emoji="✅" aria-label="✅">✅</button><button type="button" class="nt-emoji-opt" data-nt-emoji="⚠️" aria-label="⚠️">⚠️</button><button type="button" class="nt-emoji-opt" data-nt-emoji="🔥" aria-label="🔥">🔥</button><button type="button" class="nt-emoji-opt" data-nt-emoji="💧" aria-label="💧">💧</button><button type="button" class="nt-emoji-opt" data-nt-emoji="🎒" aria-label="🎒">🎒</button></div></div></span><input type="text" class="nt-input" id="nt-input" maxlength="140" placeholder="Add a note…" aria-label="Add a note…"><div class="nt-priority-segmented" id="nt-priority" role="group" aria-label="Note priority"><button type="button" class="nt-priority-seg active" data-priority="high" title="High">🔴</button><button type="button" class="nt-priority-seg" data-priority="medium" title="Medium">🟡</button><button type="button" class="nt-priority-seg" data-priority="low" title="Low">🟢</button></div><button type="button" class="ul-cta ul-cta--primary ul-cta--sm nt-add-btn" data-nt-add="">+ Add</button></div>. <span class="widget-actions"><span class="nt-sec-tools"><button type="button" class="nt-sec-tool" data-nt-sec-action="collapse" aria-label="Collapse" title="Collapse">▼</button></span></span> needs to be removed
-
-
-at-side-panel at-side-briefing add a section with the added notes (my notes widget info)
-
-
-<span class="trip-chip td-rng-chip td-rng-type" data-chip="duration"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt">Quick Trip · 2h</span></span> dont tint it green
-
-
-<h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">My location · Active Trip</h2> as a fallback is not a bad text but we need to show the name of the trip if its available . on the dashboard we show it correctly <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder" class="dashboard-greeting-evening">TODAY · OUTING (2h)</h1>
-
-
-id="sf-panel" let´s have less gap (left and right) make the card collasable / expandable (use the canonical button). and add soem tint to the cards 
-
-weather timeline. we need 
-
-
-Pitch guide. remove the plugin ,the widget belogns now to the Weather widget

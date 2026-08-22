@@ -43,10 +43,12 @@
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
       { id: 'slot-skyline', label: 'Skyline & Sun Curve', icon: '🌄', accent: '#06b6d4', category: 'celestial', type: 'grid', pluginId: 'sky', tier: 'pro', desc: 'Sunrise/sunset timeline and golden-hour windows for your location.' },
-      // User request: Trip Insights & Warnings is an Active-Trip widget
-      // ONLY — no dashboard slot, so no gallery entry here (the AT mounts
-      // it in slot-insights-at via its own profiles, not the dashboard
-      // catalogue).
+      // Trip Insights & Warnings is an Active-Trip widget gated by the
+      // `insights` plugin (user request 2026-08): the gallery entry uses
+      // its AT slot so the toggle writes td_widget_visibility for
+      // slot-insights-at, which the Active Trip arrange honors. When the
+      // insights plugin is disabled the slot clears.
+      { id: 'slot-insights-at', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'insights', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
       // Trip Score is a BASE Active-Trip widget (user request): owned by the
       // always-on system plugin. It has no dashboard grid slot — the gallery
       // entry uses its AT slot so the toggle writes td_widget_visibility for
@@ -58,9 +60,11 @@
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'achievements', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
       { id: 'slot-saved-routes', label: 'Routes', icon: '🗺️', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your routes with route count and recent activity.' },
-      // User request: Pitch Guide is an Active-Trip widget ONLY — no
-      // dashboard slot, so no gallery entry here (the AT mounts it in
-      // slot-pitch-at via its own profiles, not the dashboard catalogue).
+      // Pitch Guide is an Active-Trip widget owned by the weather plugin
+      // (user request 2026-08): the standalone `pitch` plugin was removed;
+      // the widget reads live weather + shares the OpenWeather key, so the
+      // weather toggle is the single gate. The AT mounts it in slot-pitch-at.
+      { id: 'slot-pitch-at', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
       { id: 'slot-waypoint', label: 'Waypoint Check-In', icon: '📍', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'map', desc: 'Fast waypoint check-in with live pace delta and ETA tracking.' },
       // My Notes is a base Active-Trip widget (owned by the always-on
       // system plugin). It has no dashboard grid slot — the gallery entry
@@ -94,7 +98,6 @@
       'gearManager': 'Gear Manager',
       'sponsorslideshow': 'Sponsor Slider',
       'map': 'Map',
-      'pitch': 'Pitch Guide',
       'insights': 'Trip Insights',
       'achievements': 'Achievements',
       'system': 'System',
@@ -126,7 +129,6 @@
       'network': '📡',
       'notifications': '🔔',
       'sponsorslideshow': '💎',
-      'pitch': '🏕️',
       'statusBar': '📶',
       'ultralight': '🪶',
       'trends': '📈',

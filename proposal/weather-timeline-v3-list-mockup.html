@@ -601,6 +601,7 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
   }
+  .mn-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
   .mn-dot { position: absolute; transform: translate(-50%,-50%); width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; z-index: 3; pointer-events: none; }
   .mn-dot.cold { background: var(--ice); box-shadow: 0 0 8px rgba(56,189,248,0.8); }
   .mn-dot.hot { background: var(--warning); box-shadow: 0 0 8px rgba(245,158,11,0.8); }
@@ -676,7 +677,6 @@
     <div class="panel-body mn-body">
       <div id="mn-spark"></div>
       <div class="mn-stats" id="mn-stats"></div>
-      <div id="mn-hazard"></div>
     </div>
   </div>
 
@@ -874,7 +874,8 @@
     ['wt-days', 'ft-days'].forEach(function (id) {
       const tabs = document.getElementById(id);
       if (!tabs) return;
-      tabs.innerHTML = Object.keys(DAYS).map(k => {
+      // The quick-trip scenario stays in the data but its tab is not shown.
+      tabs.innerHTML = Object.keys(DAYS).filter(k => !DAYS[k].quickTrip).map(k => {
         const d = DAYS[k];
         const active = +k === currentDay ? ' active' : '';
         const sel = +k === currentDay ? 'true' : 'false';
@@ -1278,7 +1279,7 @@
 
     spark.innerHTML =
       '<div class="mn-stage">'
-      + '<svg viewBox="0 0 600 90" class="wt-svg-temp-curve" preserveAspectRatio="none" aria-hidden="true">'
+      + '<svg viewBox="0 0 600 90" class="mn-svg" preserveAspectRatio="none" aria-hidden="true">'
       +   '<defs><linearGradient id="mnTempGrad" x1="0" y1="0" x2="0" y2="1">'
       +     '<stop offset="0%" stop-color="rgba(245,158,11,0.4)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/></linearGradient></defs>'
       +   '<path d="' + path.area + '" fill="url(#mnTempGrad)"></path>'
@@ -1300,20 +1301,18 @@
       + '<span class="mn-stat mn-cold"><i>🥶</i><b>' + esc(d.coldest.temp) + '</b><em>Coldest</em></span>'
       + '<span class="mn-stat mn-hot"><i>☀️</i><b>' + esc(d.hottest.temp) + '</b><em>Hottest</em></span>';
 
-    // Compact single-line hazard banner + header chip.
-    const haz = document.getElementById('mn-hazard');
+    // Hazards live in the header chip only — no banner, no duplication.
     const chip = document.getElementById('mn-haz');
-    if (haz) {
+    if (chip) {
       if (!hazards.length) {
-        haz.innerHTML = '';
-        haz.style.display = 'none';
-        if (chip) { chip.classList.remove('show', 'yellow', 'red'); chip.title = ''; }
+        chip.classList.remove('show', 'yellow', 'red');
+        chip.title = '';
       } else {
         const sev = hazardSeverity(d);
-        const txts = hazards.map(h => h.text.replace(/<[^>]+>/g, '')).join(' · ');
-        haz.innerHTML = '<div class="hazard-note ' + (sev === 'red' ? 'red' : '') + '" style="padding:6px 10px;font-size:11px;"><span class="hi">⚠️</span><div><b>' + hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + '</b> — ' + esc(txts) + '</div></div>';
-        haz.style.display = '';
-        if (chip) { chip.classList.add('show', sev); chip.classList.remove(sev === 'red' ? 'yellow' : 'red'); chip.innerHTML = '⚠️ ' + hazards.length; chip.title = hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + ' detected'; }
+        chip.classList.add('show', sev);
+        chip.classList.remove(sev === 'red' ? 'yellow' : 'red');
+        chip.innerHTML = '⚠️ ' + hazards.length;
+        chip.title = hazards.length + ' hazard' + (hazards.length > 1 ? 's' : '') + ' detected';
       }
     }
 

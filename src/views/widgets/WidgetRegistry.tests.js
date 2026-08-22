@@ -558,12 +558,13 @@ async function runTests() {
     t.assert(parent2._children[0].innerHTML === '', 'mountProfile: disabled-plugin slot cleared');
   });
 
-  await tester.group('WidgetRegistry: Insights is a base widget (system-owned, never gated by the insights plugin)', function (t) {
-    // User request: Trip Insights & Warnings is now a base Active-Trip
-    // widget — its widget/active surfaces moved to the always-on system
-    // plugin (fixtures/plugin-surfaces.json5), and the catalogue meta gates
-    // it on 'system'. Disabling the 'insights' plugin (which keeps only its
-    // rail tab + notifications) must NOT clear the widget slot.
+  await tester.group('WidgetRegistry: Insights is gated by the insights plugin (user request 2026-08)', function (t) {
+    // User request (2026-08): Trip Insights & Warnings is gated by the
+    // `insights` plugin toggle — when the plugin is disabled the widget
+    // slot clears (WidgetRegistry._pluginUnavailable gate) and the AT-25
+    // inspector panel + Smart Insights rail tab hide. Safety-critical
+    // advice notifications (tacticAdvice/crewMismatch) moved to the
+    // always-on system plugin so they keep firing.
     var store = { 'plugin_insights': 'false' };
     var sb = buildSandbox({
       localStorage: {
@@ -577,21 +578,33 @@ async function runTests() {
 
     var mounts = [];
     wr.register('Insights', { mount: function () { mounts.push('Insights'); } });
-    wr.registerMeta('Insights', { label: 'Trip Insights & Warnings', pluginId: 'system' });
+    wr.registerMeta('Insights', { label: 'Trip Insights & Warnings', pluginId: 'insights' });
 
     var slot = buildMockContainer('s1');
     slot._dataWidget = 'Insights';
     slot.innerHTML = '<div>stale</div>';
     var parent = buildMockParent([slot]);
+    var res = wr.mountSlots(parent);
+    t.assert(mounts.length === 0,
+      'Insights does NOT mount with plugin_insights=false (gated by insights plugin)');
+    t.assert(res.skipped.indexOf('Insights') !== -1,
+      'skipped reports Insights when plugin_insights disabled');
+    t.assert(slot.innerHTML === '',
+      'disabled-insights slot cleared (no stale content)');
+
+    // The canonical meta must gate on insights, not system.
+    t.assert(wr._meta.Insights && wr._meta.Insights.pluginId === 'insights',
+      'Insights meta pluginId is insights (gated by the insights toggle)');
+    t.assert(wr._pluginUnavailable('Insights') === true,
+      '_pluginUnavailable("Insights") is true with plugin_insights disabled');
+
+    // Re-enabling the plugin re-mounts the widget.
+    delete store['plugin_insights'];
+    mounts.length = 0;
+    slot.innerHTML = '<div>stale</div>';
     wr.mountSlots(parent);
     t.assert(mounts.length === 1 && mounts[0] === 'Insights',
-      'Insights mounts with plugin_insights=false (base widget, system-owned)');
-
-    // The canonical meta must gate on system, not insights.
-    t.assert(wr._meta.Insights && wr._meta.Insights.pluginId === 'system',
-      'Insights meta pluginId is system (base, always on)');
-    t.assert(wr._pluginUnavailable('Insights') === false,
-      '_pluginUnavailable("Insights") is false with only plugin_insights disabled');
+      'Insights re-mounts after plugin_insights is re-enabled');
   });
 
   await tester.group('WidgetRegistry: plugin gate falls back to localStorage plugin_<id> marker', function (t) {
@@ -859,7 +872,88 @@ async function runTests() {
     t.assert(slotBar.innerHTML === '', 'Bar slot cleared (not in profile)');
   });
 
-  // ─── 16. unmountSlots: multiple widgets ─────────────────
+  // ─── 16. reconcileSlots: missing/disabled/hidden slots leave no grid gap ──
+  await tester.group('WidgetRegistry: reconcileSlots hides unavailable slots and preserves renderable slots', function (t) {
+    var enabled = false;
+    var sb = buildSandbox({
+      globalIsPluginEnabled: function (id) { return id !== 'disabled-plugin' || enabled; }
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+    wr.register('Available', { mount: function () {} });
+    wr.register('Disabled', { mount: function () {} });
+    wr.registerMeta('Available', { label: 'Available', pluginId: 'system' });
+    wr.registerMeta('Disabled', { label: 'Disabled', pluginId: 'disabled-plugin' });
+
+    var available = buildMockContainer('slot-available');
+    available._dataWidget = 'Available';
+    var missing = buildMockContainer('slot-missing');
+    missing._dataWidget = 'NotRegistered';
+    missing.innerHTML = '<div>stale card</div>';
+    var disabled = buildMockContainer('slot-disabled');
+    disabled._dataWidget = 'Disabled';
+    var hidden = buildMockContainer('slot-hidden');
+    hidden._dataWidget = 'Available';
+    var parent = buildMockParent([available, missing, disabled, hidden]);
+
+    var result = wr.reconcileSlots(parent, { visibility: { 'slot-hidden': false } });
+    t.assert(result.available.indexOf('Available') !== -1, 'registered slot remains renderable');
+    t.assert(result.missing.indexOf('NotRegistered') !== -1, 'missing registration is reported');
+    t.assert(result.skipped.indexOf('Disabled') !== -1, 'disabled plugin slot is reported as skipped');
+    t.assert(result.hidden.indexOf('Available') !== -1, 'explicitly hidden slot is reported as hidden');
+    t.assert(missing.style.display === 'none', 'missing slot is display:none so CSS Grid has no empty tile');
+    t.assert(missing.innerHTML === '', 'missing slot stale content is cleared');
+    t.assert(disabled.style.display === 'none', 'disabled plugin slot is display:none');
+    t.assert(hidden.style.display === 'none', 'user-hidden slot is display:none');
+    t.assert(available.style.display !== 'none', 'available slot is not hidden');
+
+    // Re-enabling a plugin restores the slot without creating a duplicate.
+    enabled = true;
+    var result2 = wr.reconcileSlots(parent);
+    t.assert(result2.available.indexOf('Disabled') !== -1, 're-enabled plugin slot becomes available');
+    t.assert(disabled.style.display === '', 're-enabled slot is restored');
+  });
+
+  // ─── 17. reconcileSlots: catalogue descriptors create stable slots ────────
+  await tester.group('WidgetRegistry: reconcileSlots creates catalogue slots without duplicates', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+    wr.register('CatalogWidget', { mount: function () {} });
+
+    var created = [];
+    var parent = buildMockParent([]);
+    parent.ownerDocument = {
+      getElementById: function () { return null; },
+      createElement: function () {
+        var node = buildMockContainer('');
+        node.style = {};
+        node.setAttribute = function (attr, value) {
+          if (attr === 'data-widget') node._dataWidget = String(value);
+          else node._attrs[attr] = String(value);
+        };
+        created.push(node);
+        return node;
+      }
+    };
+    var descriptor = { id: 'slot-catalog', name: 'CatalogWidget', category: 'planning', span: 2 };
+    var first = wr.reconcileSlots(parent, { descriptors: [descriptor] });
+    t.assert(first.available.indexOf('CatalogWidget') !== -1, 'catalogue-defined slot is reconciled immediately');
+    t.assert(parent._children.length === 1, 'catalogue descriptor creates one slot');
+    t.assert(parent._children[0].id === 'slot-catalog', 'created slot keeps canonical ID');
+    t.assert(parent._children[0].getAttribute('data-widget') === 'CatalogWidget', 'created slot keeps widget name');
+    t.assert(parent._children[0].getAttribute('data-widget-cat') === 'planning', 'created slot receives category');
+    t.assert(parent._children[0].className === 'grid-span-2', 'created slot receives span class');
+
+    // The document lookup in a real DOM prevents duplicate creation on repeat.
+    parent.ownerDocument.getElementById = function (id) {
+      return id === 'slot-catalog' ? parent._children[0] : null;
+    };
+    wr.reconcileSlots(parent, { descriptors: [descriptor] });
+    t.assert(parent._children.length === 1 && created.length === 1, 'repeat reconciliation is idempotent');
+  });
+
+  // ─── 18. unmountSlots: multiple widgets ─────────────────
   await tester.group('WidgetRegistry: unmountSlots unmounts multiple widgets', function (t) {
     var sb = buildSandbox();
     vm.runInContext(REGISTRY_SRC, sb);
