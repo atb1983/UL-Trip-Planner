@@ -402,7 +402,7 @@ function _injectActiveTripStyles() {
     '.atf-solar-hero { background:linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(24, 33, 54, 0.82) 100%); border:1px solid rgba(245, 158, 11, 0.3); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(0, 0, 0, 0.4); }' +
     '.atf-solar-hero::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7); }' +
     '.atf-solar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }' +
-    '.atf-solar-toggle { font-size:10px; line-height:1; padding:4px 7px; border-radius:6px; border:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; transition:background .15s, color .15s; }' +
+    '.atf-solar-toggle { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; line-height:1; font-size:10px; height:20px; padding:3px 7px; margin:0; border-radius:6px; border:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; flex-shrink:0; align-self:center; transition:background .15s, color .15s; }' +
     '.atf-solar-toggle:hover { background:rgba(255,255,255,0.08); color:var(--text-primary,#f8fafc); }' +
     '.atf-solar-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; }' +
     '.atf-solar-body { display:flex; flex-direction:column; gap:12px; }' +
@@ -857,7 +857,7 @@ function mountActiveTripFull(slotEl, props) {
              '<div class="atf-solar-head">' +
                '<span style="font-size:11px; font-weight:800; color:#fff; display:flex; align-items:center; gap:6px;"><span>☀️</span> Daylight &amp; Departure Window</span>' +
                '<span style="font-size:10px; font-family:var(--font-mono,monospace); color:#f59e0b; font-weight:700;">' + (daylightTxt ? _esc(daylightTxt) + ' Daylight' : '—') + '</span>' +
-               '<button type="button" class="atf-solar-toggle" aria-label="Toggle Daylight &amp; Departure Window" aria-expanded="true" title="Toggle">▾</button>' +
+               '<button type="button" class="atf-solar-toggle" aria-label="Toggle Daylight &amp; Departure Window" aria-expanded="true" title="Toggle"></button>' +
              '</div>' +
              '<div class="atf-solar-body">' +
             (hasSun

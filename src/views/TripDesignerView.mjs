@@ -3232,7 +3232,9 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Wire section header clicks (chevron ▾ toggles collapse/expand).
   tdWireSectionHeaders(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
-  tdWireSummaryRowClicks(canvasEl);      // Preset-first starting-point — synchronous so the first paint already
+  tdWireSummaryRowClicks(canvasEl);
+
+
       // shows the compact roadmap (all sections collapsed) or the expanded
       // form for an in-progress draft. The mount auto-seeds defaults
       // (activity blank, crew 'solo', 'now' startDate, auto-generated
@@ -3394,6 +3396,9 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdScheduleInspectorRefresh(canvasEl);
   }, 0);
 }
+
+
+
 
 // Compute next-Friday 06:00 local ISO (without seconds) for the start input.
 function tdDefaultStartISO() {
@@ -5514,12 +5519,109 @@ function tdSetStartSegment(canvasEl, segment) {
 }
 
 function tdRefreshWhenSummary(canvasEl) {
-  // The When summary bar was removed — the 📐 range pill carries the whole
-  // plan (range · duration · trip type). This hook stays as the single
-  // refresh entry point and keeps the pill labels in step with state
-  // (range pill + the 📏 Distance / ⚖️ Pack Weight detail pills).
   tdRefreshRangePillLabel(canvasEl);
   tdRefreshDetailPillLabels(canvasEl);
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var heroStart = canvasEl.querySelector('#td-hero-start');
+  var heroDay = canvasEl.querySelector('#td-hero-start-day');
+  var heroTime = canvasEl.querySelector('#td-hero-start-time');
+  var heroFix = canvasEl.querySelector('#td-hero-fix-past');
+  var inspStart = canvasEl.querySelector('[data-bind="insp-sum-start"]');
+
+  var isPast = tdWhenStartIsPast(state);
+
+  if (state && state.startDate) {
+    var dt = new Date(state.startDate);
+    if (!isNaN(dt.getTime())) {
+      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var dayStr = days[dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate();
+      var hh = String(dt.getHours()).padStart(2, '0');
+      var mm = String(dt.getMinutes()).padStart(2, '0');
+      var timeStr = hh + ':' + mm;
+
+      if (heroStart) heroStart.removeAttribute('hidden');
+      if (heroDay) heroDay.textContent = dayStr;
+      if (heroTime) heroTime.textContent = timeStr;
+
+      if (heroStart) {
+        if (isPast) heroStart.classList.add('td-hero-start-past');
+        else heroStart.classList.remove('td-hero-start-past');
+      }
+      if (heroFix) {
+        heroFix.style.display = isPast ? 'inline-flex' : 'none';
+      }
+
+      if (heroFix && !heroFix.__wired) {
+        heroFix.__wired = true;
+        heroFix.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          tdFixPastStart(canvasEl);
+        });
+      }
+
+      if (inspStart) {
+        var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
+        if (isPast) {
+          if (startRow) startRow.classList.add('past-start');
+          inspStart.innerHTML = '⏰ In the past <button type="button" class="td-when-fix-btn" id="td-when-fix-past" title="Set start to now">Fix</button>';
+          var whenFix = inspStart.querySelector('#td-when-fix-past');
+          if (whenFix) {
+            whenFix.addEventListener('click', function (e) {
+              if (e && e.stopPropagation) e.stopPropagation();
+              tdFixPastStart(canvasEl);
+            });
+          }
+        } else {
+          if (startRow) startRow.classList.remove('past-start');
+          inspStart.textContent = dayStr + ' ' + timeStr;
+        }
+      }
+    }
+  } else {
+    if (heroStart) heroStart.setAttribute('hidden', '');
+    if (heroFix) heroFix.style.display = 'none';
+    if (inspStart) {
+      var startRow = (typeof inspStart.closest === 'function') ? inspStart.closest('.td-insp-summary-row') : null;
+      if (startRow) startRow.classList.remove('past-start');
+      inspStart.textContent = 'Pending';
+    }
+  }
+}
+
+function tdFixPastStart(canvasEl) {
+  var now = new Date(Date.now() + 5 * 60 * 1000);
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+  if (typeof tdSetState === 'function') {
+    tdSetState({ startDate: nowIso, startTime: timeStr, startSource: 'now' });
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var draftKey = window.AT_DRAFT_KEY || 'td_shell_designer_draft';
+      var r = window.localStorage.getItem(draftKey);
+      var dObj = r ? JSON.parse(r) : {};
+      dObj.startDate = nowIso;
+      dObj.startTime = timeStr;
+      dObj.startSource = 'now';
+      window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+    } catch (_) {}
+  }
+  var cEl = canvasEl || (typeof document !== 'undefined' ? document.getElementById('shell-canvas') : null);
+  if (cEl) {
+    if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(cEl);
+    if (typeof tdRefreshRangePillLabel === 'function') tdRefreshRangePillLabel(cEl);
+    if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(cEl);
+    if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(cEl);
+  }
+  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+    window.showToast('Start time set to ' + timeStr);
+  }
+}
+if (typeof window !== 'undefined') {
+  window.tdFixPastStart = tdFixPastStart;
 }
 
 /** Keep the 📐 Start & End pill label in step with state. */
@@ -7846,10 +7948,13 @@ function tdWireEnvDemoCard(canvasEl) {
   if (action && typeof action.addEventListener === 'function') {
     action.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      // Direct navigation: no toast — the button label already says what
-      // it does ("Add API key" / "Enable plugin"), so it should land the
-      // user straight in the setup panel (user request).
       tdOpenEnvSetup({ silent: true });
+    });
+  }
+  var card = canvasEl.querySelector('#td-canvas-env');
+  if (card && typeof card.addEventListener === 'function') {
+    card.addEventListener('click', function (e) {
+      tdOpenEnvSetup({ silent: false });
     });
   }
   // Wire the collapse/expand toggle.
@@ -7861,7 +7966,6 @@ function tdWireEnvDemoCard(canvasEl) {
       var expanded = toggle.getAttribute('aria-expanded') === 'true';
       toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
       content.hidden = expanded;
-      var card = canvasEl.querySelector('#td-canvas-env');
       if (card) card.classList.toggle('collapsed', expanded);
     });
     toggle.addEventListener('keydown', function (e) {
@@ -8333,6 +8437,8 @@ function tdWireEnvRefresh(card) {
     });
   }
 }
+
+
 function tdRefreshEnvironmentPreview(canvasEl, state) {
   // Allow null canvasEl (called from forecast fetch path which
   // doesn't have a canvasEl reference). In that case, resolve
@@ -10621,6 +10727,8 @@ if (typeof window !== 'undefined') {
   window.tdWeatherDemoReason = tdWeatherDemoReason;
   window.tdResolveDemoWeather = tdResolveDemoWeather;
   window.tdI18nText = tdI18nText;
+  window.tdRefreshWhenSummary = tdRefreshWhenSummary;
+  window.tdFixPastStart = tdFixPastStart;
 
   // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
   // is the sole canvas owner. TripDesignerView listens for shellMode.onChange
