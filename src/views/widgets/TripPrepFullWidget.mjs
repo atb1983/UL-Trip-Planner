@@ -2,14 +2,22 @@
  * TripPrepFullWidget.mjs — Extended Mission Navigator & Readiness Inspector.
  * ==============================================================================
  *
- * Rich right-inspector panel for the Trip Guide widget (1:1 port of the
- * mockup's inspector, audited 2026-08-22):
- *   1. Phase-aware state pillar list:
- *        prep   → 5-Pillar Go / No-Go radar (real data; n/a when a plugin is off)
- *        active → Live waypoint milestones
- *        wrap   → Dead-weight gear review
- *   2. Proactive Advisor Controls — dismissed-suggestion count + Restore.
- *   3. Connected Plugin Matrix — real green/grey status dots (auto-gated).
+ * Rich right-inspector panel for the Trip Guide widget (audited 2026-08-23).
+ * Contract (spec §11 — the FULL panel is the READ-ONLY breakdown + drill-down
+ * hub; the compact widget owns the interactive suggestion carousel/actions):
+ *   1. Phase-aware readiness breakdown:
+ *        prep   → 5-Pillar Go / No-Go radar, computed from the SAME data
+ *                 seams as TripPrepWidget.buildReadiness (route + weather +
+ *                 gear + pitch + crew) so the badge % can never disagree
+ *                 with the compact widget's readiness pill.
+ *        active → Live waypoint milestones from the real draft stops
+ *                 (origin → destinations[] → destination).
+ *        wrap   → Data-only debrief rows (packed gear + journal sync).
+ *   2. Actionable pillar rows — every UNDONE pillar is a real <button> that
+ *      drills into the surface that resolves it (Trip Designer / Forecast /
+ *      GearPack / Pitch / Profile→Emergency / Map). No dead checkboxes:
+ *      status is rendered as a static ✓/○/– marker, never a fake toggle.
+ *   3. Proactive Advisor Controls — dismissed-suggestion count + Restore.
  *
  * Canonical rules:
  *   - Design tokens only; shared panel chrome owned by the shell.
@@ -33,22 +41,22 @@ var FULL_CSS = ''
   + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--text-accent,#22d3ee);letter-spacing:0}'
   + '.tp-full-list{display:flex;flex-direction:column;gap:8px}'
   + '.tp-full-item{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));transition:border-color 0.15s ease}'
-  + '.tp-full-item:hover{border-color:var(--border-medium,rgba(255,255,255,0.14))}'
-  + '.tp-full-check{width:18px;height:18px;border-radius:5px;border:2px solid var(--border-strong,rgba(255,255,255,0.25));display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:transparent;cursor:pointer;flex-shrink:0;margin-top:1px;transition:all 0.2s;background:transparent;font-family:inherit}'
-  + '.tp-full-check:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.tp-full-item.done .tp-full-check{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
   + '.tp-full-item.na{opacity:.55}'
+  // Actionable pillar rows (spec §11): real buttons that drill into the
+  // surface resolving the pillar — never a dead checkbox.
+  + '.tp-full-item-act{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:var(--radius-sm,8px);background:rgba(0,0,0,0.25);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));width:100%;box-sizing:border-box;text-align:left;font-family:inherit;color:inherit;cursor:pointer;transition:border-color 0.15s ease;margin:0}'
+  + '.tp-full-item-act:hover{border-color:var(--accent,#06b6d4)}'
+  + '.tp-full-item-act:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-full-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}'
+  + '.tp-full-go{flex-shrink:0;font-size:13px;color:var(--text-accent,#22d3ee);align-self:center;margin-left:4px}'
+  + '.tp-full-check{width:18px;height:18px;border-radius:5px;border:2px solid var(--border-strong,rgba(255,255,255,0.25));display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:transparent;flex-shrink:0;margin-top:1px;background:transparent;font-family:inherit}'
+  + '.tp-full-item.done .tp-full-check{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
   + '.tp-full-item-title{font-size:12px;font-weight:700;color:#fff}'
   + '.tp-full-item-desc{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;line-height:1.35}'
   + '.tp-full-restore{background:transparent;border:none;color:var(--text-accent,#22d3ee);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;padding:2px 4px;border-radius:4px}'
   + '.tp-full-restore:hover{text-decoration:underline}'
   + '.tp-full-restore:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-full-body-text{font-size:11.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;display:flex;flex-direction:column;gap:5px}'
-  + '.tp-full-plugin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}'
-  + '.tp-full-plugin-card{background:rgba(0,0,0,0.3);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:7px 9px;display:flex;align-items:center;gap:7px}'
-  + '.tp-full-plugin-dot{width:7px;height:7px;border-radius:99px;background:var(--success,#10b981);box-shadow:0 0 7px var(--success,#10b981)}'
-  + '.tp-full-plugin-card.disabled .tp-full-plugin-dot{background:var(--text-muted,#64748b);box-shadow:none}'
-  + '.tp-full-plugin-name{font-size:10.5px;font-weight:700;color:var(--text-secondary,#cbd5e1)}'
   + '@media (prefers-reduced-motion:reduce){.tp-full-check{transition:none}}';
 
 var TEMPLATE =
@@ -75,7 +83,7 @@ function setBind(slotEl, key, value) {
 function _esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 }
 
 function detectLocale() {
@@ -161,6 +169,28 @@ function _isPluginEnabled(id) {
   return true;
 }
 
+function _readDraft() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var raw = window.localStorage.getItem('td_shell_designer_draft');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && (parsed.origin || parsed.activity || parsed.destination || parsed.startDate)) return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _isStartPassed(draft) {
+  try {
+    if (draft && draft.startDate) {
+      var ms = Date.parse(draft.startDate);
+      if (!isNaN(ms) && ms < Date.now()) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function _readGearChecklist() {
   if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
   try {
@@ -185,6 +215,93 @@ function _readGearChecklist() {
   } catch (_) { return { packed: 0, total: 0 }; }
 }
 
+// Emergency contact (td_user_profile → emergencyName/emergencyPhone) — the
+// same canonical SOS channel the hero SOS chip + AT widget read. The Crew &
+// SOS pillar is green only when a contact is actually configured.
+function _readEmergencyContact() {
+  if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
+  try {
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      return {
+        name: String(parsed.emergencyName || '').trim(),
+        phone: String(parsed.emergencyPhone || '').trim()
+      };
+    }
+  } catch (_) {}
+  return { name: '', phone: '' };
+}
+
+// Trip weather data — mirrors TripPrepWidget.readWeatherData (same service
+// seam + plugin gate) so the weather pillar verdict matches the widget's.
+function _fullWeatherData(draft) {
+  try {
+    if (!_isPluginEnabled('weather')) return null;
+    var ws = (typeof window !== 'undefined' &&
+      (window.__tdWeatherService || window.WeatherInteractor));
+    if (ws && typeof ws.getWeatherData === 'function') {
+      var origin = (draft && draft.origin) || 'Mock City';
+      var src = (draft && draft.forecastSource) || 'live';
+      return ws.getWeatherData(origin, false, src) || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _fullPeakWind(wData) {
+  if (!wData) return null;
+  try {
+    if (wData.days && wData.days[0] && typeof wData.days[0].wind === 'number') {
+      return wData.days[0].wind;
+    }
+    if (wData.current && typeof wData.current.wind === 'number') return wData.current.wind;
+  } catch (_) {}
+  return null;
+}
+
+// Serious (RED) hazards still awaiting acknowledgement — the SAME seam as
+// the AT hero CTA (window.atHazardsNeedAcknowledgement, DOM warn-red parity)
+// that the compact widget's readCtaHazardMode uses. The Weather pillar is
+// not green while this is true, so the panel can never show 100% with the
+// review gate open.
+function _hazardsNeedAck() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
+      if (window.atHazardsNeedAcknowledgement()) return true;
+    }
+  } catch (_) {}
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var cta = document.getElementById('at-confirm-weather-cta');
+      if (cta && cta.className && String(cta.className).indexOf('warn-red') !== -1) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+// Real active-phase stops from the draft chain (origin → destinations[] →
+// destination) — the same data the compact widget's waypoint stepper uses.
+// Degenerate drafts fall back to a readable Trailhead → Camp pair.
+function _readTripStops(draft) {
+  var out = [];
+  if (!draft) return [{ label: 'Trailhead', done: true }, { label: 'Camp', done: false }];
+  if (draft.origin) out.push({ label: String(draft.origin), done: true });
+  if (Array.isArray(draft.destinations)) {
+    for (var i = 0; i < draft.destinations.length; i++) {
+      var s = draft.destinations[i];
+      if (s == null) continue;
+      var lbl = typeof s === 'string' ? s : (s.name || s.label || 'Waypoint ' + (i + 1));
+      if (lbl) out.push({ label: String(lbl), done: false });
+    }
+  }
+  if (draft.destination) out.push({ label: String(draft.destination), done: false });
+  if (out.length < 2) {
+    out = [{ label: 'Trailhead', done: true }, { label: draft && draft.destination ? String(draft.destination) : 'Camp', done: false }];
+  }
+  return out;
+}
+
 function _dismissedList() {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
@@ -200,88 +317,172 @@ function _restoreDismissed() {
   try { window.localStorage.removeItem('td_guide_dismissed_suggestions'); } catch (_) {}
 }
 
+// Drill-down dispatch (spec §11): each undone pillar opens the surface that
+// resolves it — the SAME seams as the compact widget's suggestion actions.
+function _runFullAction(act) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (act === 'route') {
+      // Mirror TripPrepWidget's openTripDesigner: prefer the AT view's
+      // designer back-button, then the shell-mode seam.
+      if (typeof document !== 'undefined') {
+        var btn = document.getElementById('at-btn-back-designer');
+        if (btn && typeof btn.click === 'function') { btn.click(); return; }
+      }
+      window.__tdEditActivePending = true;
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      } else if (typeof window.globalReturnToDesigner === 'function') {
+        window.globalReturnToDesigner();
+      }
+    } else if (act === 'crew') {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try {
+          if (window.globalRightInspector.mountPanel('profile', { section: 'emergency' })) return;
+        } catch (_) {}
+      }
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Profile');
+      }
+    } else if (act === 'map') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Map');
+    } else if (act === 'gear') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearPack');
+    } else if (act === 'pitch') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Pitch');
+    } else if (act === 'weather') {
+      if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('Forecast');
+    }
+  } catch (_) { /* best-effort drill-down */ }
+}
+
 function mountTripPrepFull(slotEl, props) {
   if (!slotEl) return;
   props = props || {};
   var locale = props.locale || detectLocale();
   slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
+  var draft = props.draft || _readDraft();
   var phase = detectPhase();
   var gc = _readGearChecklist();
   var isGearDone = gc.total > 0 && gc.packed === gc.total;
 
-  // ── Section 1: phase-aware pillar list ──
-  var itemsHtml = '';
-  var doneCount = 0, applicable = 0;
-
-  function pushItem(icon, title, desc, done, na, noCheck) {
-    if (na) {
-      itemsHtml += '<div class="tp-full-item na">'
-        + '<span class="tp-full-check" tabindex="0" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrepFull.checkNa', '{title}: n/a', { title: title })) + '" style="cursor:default;">–</span>'
-        + '<div><div class="tp-full-item-title">' + icon + ' ' + _esc(title) + '</div>'
-        + '<div class="tp-full-item-desc">' + _esc(desc) + '</div></div></div>';
-      return;
-    }
-    if (done) doneCount++;
-    applicable++;
-    // User request: the Trailhead Departure milestone is an informational
-    // fact ("trip is live"), not a toggleable checklist row — it renders
-    // without the ✓ check button.
-    var checkHtml = noCheck ? '' : '<button type="button" class="tp-full-check" aria-label="' + _esc(_t(locale, done
-      ? 'dashboard.widget.tripPrepFull.checkDone'
-      : 'dashboard.widget.tripPrepFull.checkPending',
-      (done ? '{title}: done' : '{title}: pending'), { title: title })) + '">' + (done ? '✓' : '') + '</button>';
-    itemsHtml += '<div class="tp-full-item' + (done ? ' done' : '') + '">'
-      + checkHtml
-      + '<div><div class="tp-full-item-title">' + icon + ' ' + _esc(title) + '</div>'
-      + '<div class="tp-full-item-desc">' + _esc(desc) + '</div></div></div>';
-  }
-
-  var sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secPrep', '🛡️ Pre-Trail Go / No-Go Radar');
+  // ── Section 1: phase-aware readiness breakdown ──
+  // Row model: { icon, title, desc, done, na, act } — `act` makes the row a
+  // real <button> drilling into the resolving surface; done/na rows render
+  // as static status markers (no dead interactive affordances).
+  var rows = [];
   if (phase === 'prep') {
     var weatherOn = _isPluginEnabled('weather');
     var gearOn = _isPluginEnabled('gearManager');
     var pitchOn = _isPluginEnabled('pitch');
-    pushItem('🗺️', _t(locale, 'dashboard.widget.tripPrepFull.routeTitle', 'Route & Waypoint GPS Loaded'),
-      _t(locale, 'dashboard.widget.tripPrepFull.routeDesc', 'Loop loaded with waypoints, elevation gain, and campsites.'), false, false);
-    pushItem('🌤️', _t(locale, 'dashboard.widget.tripPrepFull.weatherTitle', 'Atmospheric Departure Window'),
-      weatherOn
-        ? _t(locale, 'dashboard.widget.tripPrepFull.weatherDesc', 'Review the forecast for your planned departure hour.')
+    var hasRoute = !!(draft && (draft.origin || draft.destination));
+    var startPassed = _isStartPassed(draft);
+    var wData = _fullWeatherData(draft);
+    var wind = _fullPeakWind(wData);
+    var hazNeedAck = _hazardsNeedAck();
+    var contact = _readEmergencyContact();
+    var crewReady = !!(contact.name || contact.phone);
+    var routeDesc = startPassed
+      ? _t(locale, 'dashboard.widget.tripPrepFull.routeDescPassed', 'Start date passed — update it to continue.')
+      : hasRoute
+        ? _t(locale, 'dashboard.widget.tripPrepFull.routeDescReady', 'Route ready with waypoints, elevation & campsites.')
+        : _t(locale, 'dashboard.widget.tripPrepFull.routeDescMissing', 'Add an origin or destination.');
+    rows.push({ icon: '🗺️', title: _t(locale, 'dashboard.widget.tripPrepFull.routeTitle', 'Route & Waypoint GPS Loaded'), desc: routeDesc, done: hasRoute && !startPassed, na: false, act: 'route' });
+    rows.push({
+      icon: '🌤️', title: _t(locale, 'dashboard.widget.tripPrepFull.weatherTitle', 'Atmospheric Departure Window'),
+      desc: weatherOn
+        ? (hazNeedAck
+          ? _t(locale, 'dashboard.widget.tripPrepFull.weatherDescHazards', 'Serious hazards need review — confirm in the forecast.')
+          : (wData
+            ? _t(locale, 'dashboard.widget.tripPrepFull.weatherDescLoaded', 'Forecast loaded for your departure window.')
+            : _t(locale, 'dashboard.widget.tripPrepFull.weatherDesc', 'Review the forecast for your planned departure hour.')))
         : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
-      false, !weatherOn);
-    pushItem('🎒', _t(locale, 'dashboard.widget.tripPrepFull.gearTitle', 'Gear Checklist & Pack Weight'),
-      gearOn
+      done: !!wData && !hazNeedAck, na: !weatherOn, act: 'weather'
+    });
+    rows.push({
+      icon: '🎒', title: _t(locale, 'dashboard.widget.tripPrepFull.gearTitle', 'Gear Checklist & Pack Weight'),
+      desc: gearOn
         ? (gc.total > 0
           ? _t(locale, 'dashboard.widget.tripPrepFull.gearDescPacked', gc.packed + '/' + gc.total + ' items packed', { packed: gc.packed, total: gc.total })
           : _t(locale, 'dashboard.widget.tripPrepFull.gearDescVerify', 'Verify all essential pack items'))
         : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
-      isGearDone, !gearOn);
-    pushItem('🏕️', _t(locale, 'dashboard.widget.tripPrepFull.pitchTitle', 'Campsite Pitch Guide & Wind Model'),
-      pitchOn
-        ? _t(locale, 'dashboard.widget.tripPrepFull.pitchDesc', 'Verify wind orientation and pitch quality score at camp.')
+      done: isGearDone, na: !gearOn, act: 'gear'
+    });
+    rows.push({
+      icon: '🏕️', title: _t(locale, 'dashboard.widget.tripPrepFull.pitchTitle', 'Campsite Pitch Guide & Wind Model'),
+      desc: pitchOn
+        ? (wind != null
+          ? _t(locale, 'dashboard.widget.tripPrepFull.pitchDescWind', 'Wind {wind} km/h at camp — verify the pitch.', { wind: wind })
+          : _t(locale, 'dashboard.widget.tripPrepFull.pitchDesc', 'Verify wind orientation and pitch quality score at camp.'))
         : _t(locale, 'dashboard.widget.tripPrepFull.pluginNa', 'Plugin disabled — n/a.'),
-      false, !pitchOn);
-    pushItem('👥', _t(locale, 'dashboard.widget.tripPrepFull.crewTitle', 'Crew & Emergency SOS Protocol'),
-      _t(locale, 'dashboard.widget.tripPrepFull.crewDesc', 'Crew synced · satellite emergency check ready.'), true, false);
+      done: wind != null && wind <= 20, na: !pitchOn, act: 'pitch'
+    });
+    rows.push({
+      icon: '👥', title: _t(locale, 'dashboard.widget.tripPrepFull.crewTitle', 'Crew & Emergency SOS Protocol'),
+      desc: crewReady
+        ? _t(locale, 'dashboard.widget.tripPrepFull.crewDesc', 'Crew synced · satellite emergency check ready.')
+        : _t(locale, 'dashboard.widget.tripPrepFull.crewDescPending', 'No emergency contact set — configure one in Profile.'),
+      done: crewReady, na: false, act: 'crew'
+    });
   } else if (phase === 'active') {
-    sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secActive', '📍 Live Trail Milestones');
-    pushItem('🥾', _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadTitle', 'Trailhead Departure'),
-      _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'), true, false, true);
-    pushItem('⛰️', _t(locale, 'dashboard.widget.tripPrepFull.actWptTitle', 'Mid-route Waypoints'),
-      _t(locale, 'dashboard.widget.tripPrepFull.actWptDesc', 'Progress tracked on the trail navigator.'), false, false);
-    pushItem('⛺', _t(locale, 'dashboard.widget.tripPrepFull.actPitchTitle', 'Campsite Pitch Window'),
-      _t(locale, 'dashboard.widget.tripPrepFull.actPitchDesc', 'Reach camp before sunset and verify the pitch.'), false, false);
+    var stops = _readTripStops(draft);
+    // Trailhead = informational "trip is live" fact (no action, no check).
+    rows.push({
+      icon: '🥾', title: _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadTitle', 'Trailhead Departure'),
+      desc: _t(locale, 'dashboard.widget.tripPrepFull.actTrailheadDesc', 'Departed from the trailhead. Trip is live.'),
+      done: true, noCheck: true
+    });
+    // Remaining real stops → actionable "navigate there" rows.
+    var wptDesc = _t(locale, 'dashboard.widget.tripPrepFull.actWptDesc', 'Progress tracked on the trail navigator.');
+    for (var si = 1; si < stops.length; si++) {
+      rows.push({ icon: '⛰️', title: stops[si].label, desc: wptDesc, done: false, act: 'map' });
+    }
   } else {
-    sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secWrap', '⚖️ Dead-Weight Gear Review');
-    pushItem('🎒', _t(locale, 'dashboard.widget.tripPrepFull.wrapGearTitle', 'Packed Gear Review'),
-      gc.total > 0
+    rows.push({
+      icon: '🎒', title: _t(locale, 'dashboard.widget.tripPrepFull.wrapGearTitle', 'Packed Gear Review'),
+      desc: gc.total > 0
         ? _t(locale, 'dashboard.widget.tripPrepFull.wrapGearDesc', gc.packed + '/' + gc.total + ' items carried this trip', { packed: gc.packed, total: gc.total })
         : _t(locale, 'dashboard.widget.tripPrepFull.wrapGearNone', 'No gear checklist recorded.'),
-      isGearDone, false);
-    pushItem('🏕️', _t(locale, 'dashboard.widget.tripPrepFull.wrapShelterTitle', 'Shelter & Sleep System'),
-      _t(locale, 'dashboard.widget.tripPrepFull.wrapShelterDesc', 'Check wear and tear for the next trip.'), true, false);
-    pushItem('📓', _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalTitle', 'Trip Journal Sync'),
-      _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalDesc', 'Journey data synchronized with lifetime stats.'), true, false);
+      done: isGearDone, na: false, act: 'gear'
+    });
+    rows.push({
+      icon: '📓', title: _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalTitle', 'Trip Journal Sync'),
+      desc: _t(locale, 'dashboard.widget.tripPrepFull.wrapJournalDesc', 'Journey data synchronized with lifetime stats.'),
+      done: true, noCheck: true
+    });
+  }
+
+  var sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secPrep', '🛡️ Pre-Trail Go / No-Go Radar');
+  if (phase === 'active') sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secActive', '📍 Live Trail Milestones');
+  else if (phase === 'wrap') sectionHead = _t(locale, 'dashboard.widget.tripPrepFull.secWrap', '⚖️ Dead-Weight Gear Review');
+
+  var doneCount = 0, applicable = 0, itemsHtml = '';
+  for (var ri = 0; ri < rows.length; ri++) {
+    var row = rows[ri];
+    if (row.na) {
+      itemsHtml += '<div class="tp-full-item na">'
+        + '<span class="tp-full-check" aria-hidden="true">–</span>'
+        + '<div class="tp-full-row-main"><div class="tp-full-item-title">' + row.icon + ' ' + _esc(row.title) + '</div>'
+        + '<div class="tp-full-item-desc">' + _esc(row.desc) + '</div></div></div>';
+      continue;
+    }
+    applicable++;
+    if (row.done) doneCount++;
+    // Only UNDONE pillars are drill-down buttons (spec §11); a done pillar
+    // with an act maps to the static ✓ row so there is no dead affordance.
+    if (row.act && !row.done) {
+      itemsHtml += '<button type="button" class="tp-full-item tp-full-item-act" data-tp-full-act="' + row.act + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripPrepFull.fixAria', 'Fix: {title}', { title: row.title })) + '">'
+        + '<span class="tp-full-check" aria-hidden="true"></span>'
+        + '<span class="tp-full-row-main"><span class="tp-full-item-title">' + row.icon + ' ' + _esc(row.title) + '</span>'
+        + '<span class="tp-full-item-desc">' + _esc(row.desc) + '</span></span>'
+        + '<span class="tp-full-go" aria-hidden="true">→</span></button>';
+    } else {
+      itemsHtml += '<div class="tp-full-item' + (row.done ? ' done' : '') + '">'
+        + (row.noCheck ? '' : '<span class="tp-full-check" aria-hidden="true">✓</span>')
+        + '<div class="tp-full-row-main"><div class="tp-full-item-title">' + row.icon + ' ' + _esc(row.title) + '</div>'
+        + '<div class="tp-full-item-desc">' + _esc(row.desc) + '</div></div></div>';
+    }
   }
 
   var pct = applicable === 0 ? 0 : Math.round((doneCount / applicable) * 100);
@@ -316,6 +517,18 @@ function mountTripPrepFull(slotEl, props) {
   var badge = slotEl.querySelector('.tp-full-badge');
   if (badge && badge.classList) {
     if (phase === 'prep' && pct < 100) badge.classList.add('tp-badge-warn');
+  }
+
+  // Wire the pillar drill-downs (spec §11).
+  var actRows = slotEl.querySelectorAll('.tp-full-item-act');
+  for (var ai = 0; ai < actRows.length; ai++) {
+    (function (rowEl) {
+      rowEl.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var act = (typeof rowEl.getAttribute === 'function') ? rowEl.getAttribute('data-tp-full-act') : null;
+        _runFullAction(act);
+      });
+    })(actRows[ai]);
   }
 
   var restoreBtn = slotEl.querySelector('#tp-full-restore');

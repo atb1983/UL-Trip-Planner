@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   175_000, // raised 165K → 175K for the Pitch Guide v2 simulator catalog (time-engine chrome, surface scenarios, layers/presets menus, staking HUD); baseline ≈170.5K
+  charcountMax:   190_000, // raised 175K → 190K for the Trip Prep guide + weather-timeline catalog expansion (dashboard.widget.tripPrep.* / weatherTimeline.* / widget.notes.* / widget.hydration.* / widget.forecast.* / widget.score.* keys, EN+ES); baseline ≈182K
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

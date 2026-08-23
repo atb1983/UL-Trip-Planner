@@ -691,21 +691,25 @@ async function runTests() {
     }
   });
 
-  // ─── BriefingPanel Trip Prep companion card (user request) ──────────
-  // The AT side briefing renders a companion card with the most important
-  // parts of the Trip Preparation widget (phase pill, readiness %, depart
-  // countdown, gear check, milestone) — same data seams as TripPrepWidget
-  // so the two surfaces never disagree.
-  await tester.group('BriefingPanel: Trip Prep companion card renders readiness from the draft + gear checklist', (t) => {
+  // ─── BriefingPanel Trip Prep companion card (spec §10) ───────────────
+  // The AT side briefing renders a READ-ONLY "pre-flight verdict" card: the
+  // same 5-pillar readiness % as TripPrepWidget (never disagrees), the
+  // single highest-priority undone pillar as the top-blocker line, and the
+  // depart countdown + gear stat. It deliberately has NO suggestions and NO
+  // actions — those belong to the widget. Tapping the card drills into the
+  // TripPrep full panel.
+  await tester.group('BriefingPanel: Trip Prep companion card shows a go/no-go verdict + top blocker', (t) => {
     const draftJson = JSON.stringify({
       origin: 'Sierra', destination: 'Bighorn', activity: 'hike',
       startDate: '2099-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2
     });
-    const mkWin = (draft, gearJson) => {
+    const mkWin = (draft, opts) => {
+      opts = opts || {};
       const store = {};
       if (draft) store['td_shell_designer_draft'] = draft;
-      if (gearJson) store['td_gear_checklist'] = gearJson;
-      return {
+      if (opts.gear) store['td_gear_checklist'] = opts.gear;
+      if (opts.profile) store['td_user_profile'] = JSON.stringify(opts.profile);
+      const win = {
         localStorage: {
           getItem: (k) => (k in store ? store[k] : null),
           setItem: (k, v) => { store[k] = String(v); },
@@ -713,22 +717,32 @@ async function runTests() {
         },
         _isPluginEnabled: () => true,
       };
+      if (opts.weather) {
+        win.__tdWeatherService = { getWeatherData: () => opts.weather };
+      }
+      return win;
     };
+    const CLEAR_WEATHER = { current: { temp: 18, wind: 5 }, days: [{ wind: 5 }] };
 
-    // (a) Pre-deploy trip + partial gear → card shows 2/3 pkd, a milestone,
-    //     and a depart countdown; no On Trail pill.
+    // (a) Partial gear, no contact, no weather → the TOP blocker is the
+    //     gear shortfall (highest undone in the widget priority order); no
+    //     decorative milestone; depart countdown still present.
     {
       const win = loadPanel('BriefingPanel.mjs',
-        mkWin(draftJson, JSON.stringify({ a: true, b: false, c: true })));
+        mkWin(draftJson, { gear: JSON.stringify({ a: true, b: false, c: true }) }));
       const html = win.BriefingPanel.getContent({});
       t.assert(html.indexOf('br-card--tripprep') !== -1,
         'briefing renders the Trip Prep companion card');
+      t.assert(html.indexOf('br-tp-blocker') !== -1,
+        'card renders the top-blocker verdict line');
+      t.assert(html.indexOf('2 of 3 gear packed') !== -1,
+        'top blocker = the gear shortfall (2 of 3 gear packed)');
       t.assert(html.indexOf('2/3 pkd') !== -1,
-        'companion card shows the gear checklist (2/3 pkd)');
-      t.assert(html.indexOf('Summit window ·') !== -1,
-        'companion card shows the summit-window milestone');
+        'companion card keeps the compact gear stat (2/3 pkd)');
+      t.assert(html.indexOf('Summit window ·') === -1,
+        'companion card no longer shows the decorative milestone');
       t.assert(/\d+d left/.test(html),
-        'companion card shows the depart countdown');
+        'companion card keeps the depart countdown');
       t.assert(html.indexOf('On Trail') === -1 && html.indexOf('Completed') === -1,
         'pre-deploy trip shows a readiness pill, not On Trail / Completed');
       t.assert(html.indexOf('globalOpenWidgetFullPanel') !== -1
@@ -736,21 +750,43 @@ async function runTests() {
         'companion card opens the TripPrep full panel on tap');
     }
 
-    // (b) Full gear + route → 100% Ready (success tint), Completed state
-    //     when the trip is finished.
+    // (b) Everything ready (route + weather + full gear + calm wind +
+    //     emergency contact) → 100% Ready + "No blockers".
     {
-      const win = loadPanel('BriefingPanel.mjs',
-        mkWin(draftJson, JSON.stringify({ a: true, b: true, c: true })));
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        gear: JSON.stringify({ a: true, b: true, c: true }),
+        profile: { emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' },
+        weather: CLEAR_WEATHER,
+      }));
       const html = win.BriefingPanel.getContent({});
       t.assert(html.indexOf('100% Ready') !== -1,
         'all pillars done → 100% Ready pill');
       t.assert(/br-tp-pill success/.test(html),
         '100% readiness carries the success tint');
+      t.assert(html.indexOf('No blockers') !== -1,
+        '100% → card states the all-clear verdict (No blockers — ready to depart)');
+      t.assert(/br-tp-blocker ok/.test(html),
+        'all-clear blocker line carries the success tint');
     }
 
-    // (c) No draft → no companion card (the briefing still renders).
+    // (c) Full gear + weather, but NO emergency contact → the crew pillar
+    //     caps the verdict (same 80% cap as the widget) and the blocker
+    //     names the missing contact.
     {
-      const win = loadPanel('BriefingPanel.mjs', mkWin(null, null));
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        gear: JSON.stringify({ a: true, b: true, c: true }),
+        weather: CLEAR_WEATHER,
+      }));
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('Set an emergency contact') !== -1,
+        'no contact → blocker is the emergency contact');
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% Ready') !== -1,
+        'no contact → readiness caps at 80% (identical to the widget)');
+    }
+
+    // (d) No draft → no companion card (the briefing still renders).
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(null));
       const html = win.BriefingPanel.getContent({});
       t.assert(html.indexOf('br-card--tripprep') === -1,
         'no draft → companion card is suppressed');
@@ -758,16 +794,38 @@ async function runTests() {
         'no draft → briefing still renders its other cards');
     }
 
-    // (d) GearManager plugin off → gear pillar is n/a (does not drag the
-    //     readiness % down) and the card still renders.
+    // (e) GearManager plugin off → gear pillar is n/a (does not drag the
+    //     readiness % down); the card still renders and never claims a gear
+    //     blocker.
     {
-      const win = loadPanel('BriefingPanel.mjs',
-        mkWin(draftJson, JSON.stringify({ a: false, b: false })));
-      win._isPluginEnabled = () => false;
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        profile: { emergencyName: 'Maria' },
+        weather: CLEAR_WEATHER,
+      }));
+      win._isPluginEnabled = (pid) => pid !== 'gearManager';
       const html = win.BriefingPanel.getContent({});
-      // route (done) + crew (done) = 2/2 → 100%; gear is n/a.
-      t.assert(html.indexOf('100% Ready') !== -1,
-        'gearManager off → gear pillar is n/a (readiness not dragged down)');
+      t.assert(html.indexOf('br-card--tripprep') !== -1,
+        'gearManager off → card still renders');
+      t.assert(html.indexOf('gear packed') === -1,
+        'gearManager off → no gear blocker is claimed');
+    }
+
+    // (f) Everything ready but serious hazards are UNACKNOWLEDGED (hero CTA
+    //     warn-red) → the weather pillar is not green, so the card can never
+    //     claim 100% Ready; the blocker names the pending hazard review
+    //     (identical to the widget's weather pillar).
+    {
+      const win = loadPanel('BriefingPanel.mjs', mkWin(draftJson, {
+        gear: JSON.stringify({ a: true, b: true, c: true }),
+        profile: { emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' },
+        weather: CLEAR_WEATHER,
+      }));
+      win.atHazardsNeedAcknowledgement = () => true;
+      const html = win.BriefingPanel.getContent({});
+      t.assert(html.indexOf('100% Ready') === -1 && html.indexOf('80% Ready') !== -1,
+        'hazards unacknowledged → readiness caps at 80% (identical to the widget)');
+      t.assert(html.indexOf('Review serious hazards') !== -1,
+        'hazards unacknowledged → blocker names the pending hazard review');
     }
   });
 

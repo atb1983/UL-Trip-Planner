@@ -482,31 +482,118 @@ function _brTripPrepDaysLeft(iso) {
   } catch (_) { return null; }
 }
 
-// Mirror TripPrepWidget's pillar-based readiness % (route + gear + crew;
-// weather/pitch pillars gate on their plugins and count as done when the
-// plugin is off so the bar never punishes a disabled plugin).
-function _brTripPrepReadinessPct(draft, gear) {
-  var pillars = 0, done = 0;
-  // Route & Navigation
+// Trip weather data — mirrors TripPrepWidget.readWeatherData (same service
+// seam + plugin gate) so the weather pillar verdict matches the widget's.
+function _brTripWeatherData(draft) {
+  try {
+    if (!_isPluginEnabled('weather')) return null;
+    var ws = (typeof window !== 'undefined' &&
+      (window.__tdWeatherService || window.WeatherInteractor));
+    if (ws && typeof ws.getWeatherData === 'function') {
+      var origin = (draft && draft.origin) || 'Mock City';
+      var src = (draft && draft.forecastSource) || 'live';
+      return ws.getWeatherData(origin, false, src) || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function _brPeakWind(wData) {
+  if (!wData) return null;
+  try {
+    if (wData.days && wData.days[0] && typeof wData.days[0].wind === 'number') {
+      return wData.days[0].wind;
+    }
+    if (wData.current && typeof wData.current.wind === 'number') return wData.current.wind;
+  } catch (_) {}
+  return null;
+}
+
+function _brEmergencyContact() {
+  if (typeof window === 'undefined' || !window.localStorage) return { name: '', phone: '' };
+  try {
+    var raw = window.localStorage.getItem('td_user_profile');
+    if (raw) {
+      var parsed = JSON.parse(raw) || {};
+      return {
+        name: String(parsed.emergencyName || '').trim(),
+        phone: String(parsed.emergencyPhone || '').trim()
+      };
+    }
+  } catch (_) {}
+  return { name: '', phone: '' };
+}
+
+// ── Trip Prep readiness verdict ─────────────────────────────────────────
+// Mirrors TripPrepWidget.buildReadiness EXACTLY (5 pillars: Route & Timing,
+// Weather Window, Gear, Campsite Pitch, Crew & SOS; plugin-off pillars are
+// n/a and excluded) so the briefing card and the widget can never disagree
+// on the %. ALSO synthesizes the single highest-priority UNDONE pillar as
+// the "top blocker" line — the widget drives the interactive suggestions;
+// the briefing card answers "what's holding me back?" in one line. Blocker
+// priority follows the widget's RULE_PRIORITIES tiers: route (start passed)
+// → gear → crew → pitch → weather.
+function _brTripPrepReadiness(draft, gear) {
+  var startPassed = false;
+  try {
+    if (draft && draft.startDate) {
+      var ms = Date.parse(draft.startDate);
+      if (!isNaN(ms) && ms < Date.now()) startPassed = true;
+    }
+  } catch (_) {}
   var hasRoute = !!(draft && (draft.origin || draft.destination));
-  pillars++; if (hasRoute) done++;
-  // Gear Checklist
-  if (!_isPluginEnabled('gearManager')) {
-    // n/a — plugin off, skip
-  } else {
-    pillars++;
-    if (gear.total > 0 && gear.packed === gear.total) done++;
+  var wData = _brTripWeatherData(draft);
+  var wind = _brPeakWind(wData);
+  var contact = _brEmergencyContact();
+  // Serious (RED) hazards awaiting acknowledgement — same seam as the hero
+  // CTA and the widget's weather pillar, so the card never claims 100%
+  // while the review gate is open.
+  var hazNeedAck = _brHazardsNeedAck();
+  var pillars = [
+    // Route & Timing (blocking: a passed start date blocks departure)
+    { icon: '🚀', label: 'Start date passed — update it', done: hasRoute && !startPassed, na: false },
+    // Gear Checklist (n/a when gearManager off)
+    { icon: '🎒', label: (gear.total > 0 ? gear.packed + ' of ' + gear.total + ' gear packed' : 'Pack your checklist'), done: gear.total > 0 && gear.packed === gear.total, na: !_isPluginEnabled('gearManager') },
+    // Crew & Satellite SOS (always applicable — emergency contact)
+    { icon: '📡', label: 'Set an emergency contact', done: !!(contact.name || contact.phone), na: false },
+    // Campsite Pitch (n/a when pitch off)
+    { icon: '🏕️', label: wind != null ? 'Wind ' + wind + ' km/h at camp' : 'Verify camp pitch', done: wind != null && wind <= 20, na: !_isPluginEnabled('pitch') },
+    // Weather Window (n/a when weather off) — requires forecast loaded AND
+    // serious hazards acknowledged
+    { icon: '🌤️', label: hazNeedAck ? 'Review serious hazards' : 'Review the forecast', done: !!wData && !hazNeedAck, na: !_isPluginEnabled('weather') }
+  ];
+  var done = 0, pending = 0, blocker = null;
+  for (var i = 0; i < pillars.length; i++) {
+    if (pillars[i].na) continue;
+    if (pillars[i].done) done++; else pending++;
   }
-  // Crew & Satellite SOS (always applicable)
-  pillars++; done++;
-  return pillars === 0 ? 0 : Math.round((done / pillars) * 100);
+  var pct = (done + pending) === 0 ? 0 : Math.round((done / (done + pending)) * 100);
+  for (var b = 0; b < pillars.length && !blocker; b++) {
+    if (!pillars[b].na && !pillars[b].done) blocker = pillars[b];
+  }
+  return { pct: pct, blocker: blocker };
+}
+
+function _brHazardsNeedAck() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function') {
+      if (window.atHazardsNeedAcknowledgement()) return true;
+    }
+  } catch (_) {}
+  try {
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var cta = document.getElementById('at-confirm-weather-cta');
+      if (cta && cta.className && String(cta.className).indexOf('warn-red') !== -1) return true;
+    }
+  } catch (_) {}
+  return false;
 }
 
 function _brTripPrepCompanionHtml(draft) {
   if (!draft) return '';
   var phase = _brTripPrepPhase();
   var gear = _brTripPrepGear();
-  var pct = _brTripPrepReadinessPct(draft, gear);
+  var verdict = _brTripPrepReadiness(draft, gear);
   var d = _brTripPrepDaysLeft(draft.startDate);
   var departs = '—';
   if (d === 0) departs = 'Today';
@@ -520,21 +607,18 @@ function _brTripPrepCompanionHtml(draft) {
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = 'Completed'; pillClass = 'success'; }
   else if (phase === 'active') { pill = '\uD83D\uDFE2 On Trail'; pillClass = 'live'; }
-  else { pill = (pct === 100 ? '100%' : pct + '%') + ' Ready'; pillClass = pct === 100 ? 'success' : 'warn'; }
+  else { pill = (verdict.pct === 100 ? '100%' : verdict.pct + '%') + ' Ready'; pillClass = verdict.pct === 100 ? 'success' : 'warn'; }
 
-  // Milestone — Summit window from startDate + half the duration (same
-  // formula as TripPrepWidget).
-  var milestone = '';
-  if (phase !== 'wrap' && draft.startDate && typeof draft.durationDays === 'number' && draft.durationDays > 0) {
-    try {
-      var startMs = Date.parse(draft.startDate);
-      var peak = new Date(startMs + (draft.durationDays / 2) * 86400000);
-      if (!isNaN(peak.getTime())) {
-        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        milestone = 'Summit window · ' + months[peak.getUTCMonth()] + ' ' + peak.getUTCDate();
-      }
-    } catch (_) {}
-  }
+  // Top-blocker line — the read-only "what's holding me back?" synthesis
+  // (spec §10). The widget owns the interactive suggestion carousel; this
+  // card shows ONLY the single highest-priority undone pillar, or the
+  // all-clear verdict when everything is done.
+  var blockerHtml = '<div class="br-tp-blocker' + (verdict.blocker ? '' : ' ok') + '">'
+    + (verdict.blocker
+        ? '<span class="br-tp-ico" aria-hidden="true">' + verdict.blocker.icon + '</span> '
+          + _brEsc(verdict.blocker.label)
+        : '✅ No blockers — ready to depart')
+    + '</div>';
 
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripPrep\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
@@ -545,13 +629,13 @@ function _brTripPrepCompanionHtml(draft) {
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
     +     '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
-    +     '<span class="br-tp-pct">' + pct + '%</span>'
+    +     '<span class="br-tp-pct">' + verdict.pct + '%</span>'
     +   '</div>'
-    +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + pct + '%;"></i></div>'
+    +   '<div class="br-tp-track" aria-hidden="true"><i style="width:' + verdict.pct + '%;"></i></div>'
+    +   blockerHtml
     +   '<div class="br-tp-grid">'
     +     '<div class="br-tp-cell"><span class="br-tp-ico" aria-hidden="true">🚀</span><span class="br-tp-lbl">Departs</span><strong class="br-tp-val">' + _brEsc(departs) + '</strong></div>'
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">🎒</span> Gear</span><strong class="br-tp-val">' + _brEsc(gearTxt) + '</strong></div>' : '')
-    +     (milestone ? '<div class="br-tp-cell br-tp-cell--wide"><span class="br-tp-ico" aria-hidden="true">⛰️</span><span class="br-tp-lbl">Milestone</span><strong class="br-tp-val">' + _brEsc(milestone) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
 }
