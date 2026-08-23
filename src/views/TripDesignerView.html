@@ -236,6 +236,10 @@
     width: 22px;
     height: 22px;
     padding: 0;
+    /* width/height/padding already set — but the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak would shove the icon down inside the
+       freshness banner (AGENTS.md §5.2; same convention as .td-env-demo-action). */
+    margin: 0;
     border-radius: 5px;
     border: 1px solid rgba(255,255,255,0.12);
     background: rgba(255,255,255,0.06);
@@ -270,6 +274,9 @@
     align-items: center;
     gap: 1px;
     padding: 4px 2px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak so chips sit flush in the strip. */
+    margin: 0;
     border-radius: 6px;
     border: 1px solid rgba(255,255,255,0.08);
     background: rgba(255,255,255,0.03);
@@ -319,6 +326,10 @@
     border: 1px solid rgba(255,255,255,0.10);
     border-radius: 6px;
     padding: 4px 22px 4px 8px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `input, select, button { margin-top: 10px }` leak so the select
+       stays vertically centered in the loc row. */
+    margin: 0;
     font-size: 9.5px;
     font-weight: 700;
     color: var(--td-text-primary, #f8fafc);
@@ -337,6 +348,12 @@
     align-items: center;
     gap: 4px;
     padding: 4px 9px;
+    /* width: auto — neutralize the legacy unscoped `_forms.css`
+       `input, select, button { width: 100% }` leak so the refresh button
+       hugs its label instead of stretching across the whole loc row
+       (AGENTS.md §5.4; same convention as .td-env-demo-action). */
+    width: auto;
+    margin: 0;
     border-radius: 6px;
     border: 1px solid rgba(255,255,255,0.10);
     background: rgba(255,255,255,0.05);
@@ -354,6 +371,11 @@
   }
 
   /* ── v2: Best depart / arrive pills ───────────────────────── */
+  /* The row is a horizontal flex strip; the legacy unscoped `_forms.css`
+     `button { width: 100% }` leak used to stretch each pill full-width so
+     they stacked vertically instead of sitting side-by-side (user request:
+     "td-env-actions not shown horizontally"). width:auto + margin:0 keep
+     the pills hugging their labels on one line. */
   .td-env-actions {
     display: flex;
     align-items: center;
@@ -365,6 +387,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    width: auto;
+    margin: 0;
     padding: 3px 8px;
     border-radius: 5px;
     font-size: 8.5px;
@@ -551,6 +575,10 @@
     width: 28px;
     height: 28px;
     padding: 0;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak so the toggle stays centered in
+       the card header. */
+    margin: 0;
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.05);
@@ -581,6 +609,35 @@
   }
   .td-canvas-env-card.collapsed .td-env-toggle[aria-expanded="false"] .td-env-toggle-ico {
     transform: rotate(-90deg);
+  }
+
+  /* Header date label is a tappable button: tapping it reveals/glows the
+     day selector strip (multi-day trips). The `.td-insp-head .ic` chip
+     styles give it the pill look; the legacy unscoped `_forms.css`
+     `button { width: 100% }` + `margin-top` leaks are neutralized here so
+     it hugs its label in the header row. */
+  .td-env-date-btn {
+    width: auto;
+    margin: 0;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .td-env-date-btn:hover {
+    border-color: rgba(6,182,212,0.45);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-env-date-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  /* Brief pulse used by the date-label tap to draw the eye to the strip. */
+  .td-env-day-strip.td-env-day-strip-glow {
+    animation: td-env-day-glow 1.2s ease;
+  }
+  @keyframes td-env-day-glow {
+    0%, 100% { box-shadow: none; }
+    30% { box-shadow: 0 0 0 3px rgba(6,182,212,0.28); border-radius: 8px; }
   }
 
   /* Conditions Preview separator */
@@ -4331,6 +4388,20 @@
     box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
+  /* Conditions Preview header status badge: Live (green) when the card
+     holds real weather for the selected location, Demo (amber) when it
+     renders the unified demo scenario — the mockup's ic live / ic demo. */
+  .td-insp-head .ic.live {
+    background: rgba(16,185,129,0.12);
+    border-color: rgba(16,185,129,0.35);
+    color: #34d399;
+  }
+  .td-insp-head .ic.demo {
+    background: rgba(245,158,11,0.12);
+    border-color: rgba(245,158,11,0.35);
+    color: #fbbf24;
+  }
+
   /* ── Map preview (.td-insp-map + .map-pin + .map-overlay) ────── */
   .td-insp-map {
     height: 190px;
@@ -7107,6 +7178,21 @@
     'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
     'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },
     'designer.env.empty.desc': { en: 'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.', es: 'Define tu fecha de inicio para ver el amanecer, el atardecer y la luz del día — la temperatura y el viento llegarán cuando cargue el clima de tu ubicación.' },
+    'designer.env.empty.noForecast.title': { en: 'No forecast for this location yet', es: 'Aún no hay pronóstico para esta ubicación' },
+    'designer.env.empty.noForecast.desc': { en: 'Pick a location and hit Refresh to fetch conditions for {loc}.', es: 'Elige una ubicación y pulsa Actualizar para obtener las condiciones de {loc}.' },
+    'designer.env.fresh.cached': { en: 'Cached', es: 'En caché' },
+    'designer.env.fresh.stale': { en: 'Stale', es: 'Desactualizado' },
+    'designer.env.fresh.noForecast': { en: 'No forecast yet', es: 'Sin pronóstico todavía' },
+    'designer.env.fresh.updatedJustNow': { en: 'Updated just now', es: 'Actualizado ahora mismo' },
+    'designer.env.fresh.updatedMin': { en: 'Updated {n} min ago', es: 'Actualizado hace {n} min' },
+    'designer.env.fresh.updatedH': { en: 'Updated {n}h ago', es: 'Actualizado hace {n}h' },
+    'designer.env.loc.home': { en: 'Home', es: 'Casa' },
+    'designer.env.loc.dest': { en: 'Destination', es: 'Destino' },
+    'designer.env.loc.waypoint': { en: 'Waypoint', es: 'Punto de ruta' },
+    'designer.env.loc.aria': { en: 'Forecast location', es: 'Ubicación del pronóstico' },
+    'designer.env.refresh.aria': { en: 'Refresh forecast', es: 'Actualizar pronóstico' },
+    'designer.env.refresh.label': { en: 'Refresh', es: 'Actualizar' },
+    'designer.env.date.aria': { en: 'Select preview day', es: 'Seleccionar día de vista previa' },
     'designer.env.sunrise': { en: 'Sunrise', es: 'Amanecer' },
     'designer.env.sunset': { en: 'Sunset', es: 'Atardecer' },
     'designer.env.daylight': { en: 'Daylight left', es: 'Luz diurna restante' },
@@ -7254,7 +7340,7 @@
     'designer.when.range': { en: 'Range', es: 'Rango' },
     'designer.when.custom': { en: 'CUSTOM', es: 'PERSONALIZADO' },
     'designer.when.duration.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
-    'designer.when.duration.weekend': { en: 'Weekend Trip', es: 'Fin de semana' },
+    'designer.when.duration.2day': { en: '2-Day Trip', es: 'Viaje de 2 días' },
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
     'designer.when.duration.extended': { en: 'Extended Trek', es: 'Travesía larga' },
     'designer.when.duration.overnight': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },

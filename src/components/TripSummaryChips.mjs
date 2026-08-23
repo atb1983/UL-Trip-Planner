@@ -80,14 +80,49 @@
     return ids.length === 1 ? 'solo' : ids.length + ' people';
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
   function formatStart(value) {
     if (!value) return '';
     try {
       var d = new Date(value);
       if (isNaN(d.getTime())) return String(value);
-      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      return months[d.getMonth()] + ' ' + d.getDate();
+      return MONTHS[d.getMonth()] + ' ' + d.getDate();
     } catch (_) { return String(value); }
+  }
+
+  // Build the end date for range display. durationDays may be fractional
+  // (e.g. 1.5) or < 1 for quick trips. The returned Date is the last full
+  // day of the trip = start + (ceil(durationDays) - 1) days. Returns null
+  // when durationDays is missing/invalid.
+  function tripEndStart(value, durationDays) {
+    if (!value || typeof durationDays !== 'number' || durationDays <= 0) return null;
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return null;
+    var days = Math.max(1, Math.ceil(durationDays));
+    var end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (days - 1));
+    return end;
+  }
+
+  // "Aug 23" for a single-day/quick trip, otherwise the range
+  // "Aug 23 – Aug 25". When end lands on the same day as start, collapses
+  // back to just the start date.
+  function formatStartRange(value, durationDays) {
+    if (!value) return '';
+    var s = formatStart(value);
+    var end = tripEndStart(value, durationDays);
+    if (!end) return s;
+    var start = new Date(value);
+    var sameDay = start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() && start.getDate() === end.getDate();
+    if (sameDay) return s;
+    // Range that crosses into the next month keeps its own month prefix
+    // ("Aug 30 – Sep 1"); otherwise just the day ("Aug 23 – Aug 25" →
+    // render as "Aug 23 – 25").
+    if (end.getMonth() !== start.getMonth() || end.getFullYear() !== start.getFullYear()) {
+      return s + ' – ' + MONTHS[end.getMonth()] + ' ' + end.getDate();
+    }
+    return s + ' – ' + end.getDate();
   }
 
   // Pretty Day + Time badge for the trip-name heroes (Trip Designer header
@@ -128,12 +163,12 @@
   // Trip-type label + icon for the duration chip (mirrors the Trip
   // Designer's tdDurationLabel / type icons so every surface reads the same
   // vocabulary). When present, the duration chip renders the combined
-  // '⛺ Weekend Trip · 2d' green type chip instead of the plain '⏱ 2d' pill.
+  // '⛺ 2-Day Trip · 2d' green type chip instead of the plain '⏱ 2d' pill.
   function formatDurationType(days) {
     if (typeof days !== 'number' || days <= 0) return null;
     if (days < 1) return { icon: '⚡', label: 'Quick Trip' };
     if (days <= 1) return { icon: '🥾', label: 'Day Trip' };
-    if (days <= 2) return { icon: '⛺', label: 'Weekend Trip' };
+    if (days <= 2) return { icon: '⛺', label: '2-Day Trip' };
     if (days <= 4) return { icon: '🏔️', label: 'Multi-Day Trek' };
     return { icon: '🧭', label: 'Extended Trek' };
   }
@@ -142,7 +177,7 @@
    *  values: { location, activity, customActivityName, crew, startDate,
    *            durationDays, activityIcon?, durationType? }
    *  When values.durationType is truthy the duration chip becomes the
-   *  combined trip-type + duration chip ('⛺ Weekend Trip · 2d', green) —
+   *  combined trip-type + duration chip ('⛺ 2-Day Trip · 2d', green) —
    *  the same treatment the Trip Designer's When pill uses.
    *  Returns [{ key, icon, label, typeClass? }] in canonical order, present
    *  values only. */
@@ -162,7 +197,7 @@
         var crew = formatCrew(values.crew);
         if (crew) item = { key: key, icon: String(values.crew).split(',').filter(function (s) { return s.trim(); }).length > 1 ? '👥' : '👤', label: crew };
       } else if (key === 'start') {
-        var start = formatStart(values.startDate);
+        var start = formatStartRange(values.startDate, values.durationDays);
         if (start) item = { key: key, icon: '📅', label: start };
       } else if (key === 'duration') {
         var dur = formatDuration(values.durationDays);
@@ -248,6 +283,7 @@
     formatActivity: formatActivity,
     formatCrew: formatCrew,
     formatStart: formatStart,
+    formatStartRange: formatStartRange,
     formatDuration: formatDuration,
     formatDurationType: formatDurationType,
     formatStartBadge: formatStartBadge

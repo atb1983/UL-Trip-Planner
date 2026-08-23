@@ -368,6 +368,43 @@ function _brResolveRisks(draft) {
   return out;
 }
 
+// Weather-only hazards for the Quick Risks card when the insights plugin
+// is OFF (user request): factual weather safety (Wind/Cold/UV/Rain) is
+// core trip safety and must surface even without the insights plugin — but
+// without the insights widget/score and without insights narrative ("the
+// only thing is that we don't have the trip insights widget nor the score.
+// so don't mention features from that plugin if it is disabled"). Mirrors
+// the ActiveTripView hero hazard chips (WX_THRESH) + the same weather seam
+// so the briefing and the hero can never disagree.
+var _BR_WX_THRESH = { WIND: 30, RAIN: 30, COLD: 2, UV: 8 };
+function _brWeatherRisks(draft) {
+  var out = [];
+  try {
+    if (typeof window === 'undefined' || !window.__tdWeatherService ||
+        typeof window.__tdWeatherService.getWeatherData !== 'function') return out;
+    var origin = (draft && draft.origin) || 'Mock City';
+    var fcSource = (draft && draft.forecastSource) || 'live';
+    var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+    var cur = (wData && wData.current) ? wData.current : null;
+    if (!cur) return out;
+    var wind = cur.wind != null ? Math.round(cur.wind) : null;
+    var temp = cur.temp != null ? Math.round(cur.temp) : null;
+    if (wind != null && wind >= _BR_WX_THRESH.WIND) {
+      out.push({ icon: '🚩', label: 'High winds — gust risk on exposed ridges', severity: 'high' });
+    }
+    if (temp != null && temp <= _BR_WX_THRESH.COLD) {
+      out.push({ icon: '❄️', label: 'Multi-day cold snap — pack warm layers', severity: 'high' });
+    }
+    if (cur.uvi != null && cur.uvi >= _BR_WX_THRESH.UV) {
+      out.push({ icon: '☀️', label: 'High UV at altitude — use SPF 50+', severity: 'med' });
+    }
+    if (cur.rain != null && cur.rain >= _BR_WX_THRESH.RAIN) {
+      out.push({ icon: '🌧️', label: 'Rain likely — pack the shell', severity: 'high' });
+    }
+  } catch (e) { /* never block the briefing render on weather issues */ }
+  return out;
+}
+
 function _brSeverityClass(s) {
   if (s === 'high') return 'color:var(--critical, #ef4444);background:rgba(239,68,68,0.06)';
   if (s === 'med')  return 'color:var(--warning, #f59e0b);background:rgba(245,158,11,0.06)';
@@ -611,10 +648,75 @@ function _brBuildOverview(draft, opts) {
   var mapOn = _isPluginEnabled('map');
   var weatherOn = _isPluginEnabled('weather');
   var celestialOn = _isPluginEnabled('celestial');
-  // User request (TODO): the Quick Risks section is the Trip Insights &
-  // Warnings surface — with that plugin disabled the section is hidden
-  // entirely (same gate the Insights widget uses).
+  // User request: the Quick Risks section is the Trip Insights & Warnings
+  // surface — but ONLY the insights-owned parts (narrative advisories,
+  // mission score) disappear with the plugin. Factual weather hazards
+  // (Wind/Cold/UV/Rain) still show because weather safety is core trip
+  // safety, not insights-owned (see _brWeatherRisks).
   var insightsOn = _isPluginEnabled('insights');
+
+  // Review-hazards trigger in the card head (user request): same unified
+  // red/yellow ⚠ affordance as the Forecast hero warning — red when serious
+  // (high) hazards exist, yellow when only caution (med) advisories exist.
+  // Tapping it opens the shared "Review serious hazards" dialog
+  // (window.atReviewHazards), the same review flow the hero footer CTA
+  // uses — regardless of the insights plugin (weather hazards are core
+  // trip safety, see atDeriveWeatherOnlyAdvisories).
+  var risksHigh = 0;
+  var risksMed = 0;
+  var riskList = insightsOn ? risks : (_brWeatherRisks(draft));
+  for (var rk = 0; rk < riskList.length; rk++) {
+    if (riskList[rk].severity === 'high') risksHigh++;
+    else if (riskList[rk].severity === 'med') risksMed++;
+  }
+  var reviewTxt = 'Review serious hazards';
+  var reviewTriggerHtml = (risksHigh > 0 || risksMed > 0)
+    ? '<button type="button" class="br-review-hazards ' + (risksHigh > 0 ? 'red' : 'yellow') + '" data-br-review-hazards="1" aria-label="' + _brEsc(reviewTxt) + '" title="' + _brEsc(reviewTxt) + '">⚠</button>'
+    : '';
+
+  // Quick Risks card HTML. Insights ON → full advisory list (tappable).
+  // Insights OFF + weather ON → weather-only hazards (not tappable, no
+  // score/narrative mentions). Neither → no card. The head always carries
+  // the review trigger when hazards exist.
+  var risksCardHtml = '';
+  if (insightsOn) {
+    risksCardHtml = '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Insights\');else if(window.globalShowPanel)window.globalShowPanel(\'insights\')">'
+      + '<div class="br-card-head">'
+      + '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
+      + reviewTriggerHtml
+      + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Quick Risks details" title="Collapse/Expand">▾</button>'
+      + '</div>'
+      + '<div class="br-risks-list">'
+      + (risks.length > 0
+        ? risks.map(function (r) {
+            return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
+              + '<span>' + r.icon + ' ' + r.label + '</span>'
+              + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
+              + '</div>';
+          }).join('')
+        : '<div class="br-risk-item" style="color:var(--text-secondary);background:rgba(255,255,255,0.02)"><span>ℹ️ No advisories for this trip</span></div>')
+      + '</div>'
+      + '</div>';
+  } else if (weatherOn) {
+    var wxRisks = _brWeatherRisks(draft);
+    if (wxRisks.length) {
+      risksCardHtml = '<div class="br-card br-card--risks">'
+        + '<div class="br-card-head">'
+        + '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks<span class="br-card-sub"> weather</span></span>'
+        + reviewTriggerHtml
+        + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Quick Risks details" title="Collapse/Expand">▾</button>'
+        + '</div>'
+        + '<div class="br-risks-list">'
+        + wxRisks.map(function (r) {
+            return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
+              + '<span>' + r.icon + ' ' + r.label + '</span>'
+              + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
+              + '</div>';
+          }).join('')
+        + '</div>'
+        + '</div>';
+    }
+  }
 
   // User request: a Trip Prep companion card — the most important parts of
   // the Trip Preparation widget (phase pill, readiness bar, depart
@@ -652,6 +754,7 @@ function _brBuildOverview(draft, opts) {
       +   '<div class="br-card-head">'
       +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
       +     '<span class="br-card-action">Forecast →</span>'
+      +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Start Conditions details" title="Collapse/Expand">▾</button>'
       +   '</div>'
       +   '<div class="br-cond-grid">'
       +     '<div class="br-cond-box hot">'
@@ -724,35 +827,59 @@ function _brBuildOverview(draft, opts) {
     // 4) Lunar & Celestial
     + lunarCardHtml
 
-    // 5) Quick Risks — the Trip Insights & Warnings surface. Hidden when
-    // the insights plugin is disabled (user request). Shows the SAME hazard
-    // list as the review-hazards dialog (user request: no "View details"
-    // action — the card itself carries the full list). Its tap opens the
-    // FULL Insights & Warnings version in the modal right panel (same
-    // globalOpenWidgetFullPanel contract), falling back to the insights
-    // panel when the helper is absent.
-    + (insightsOn
-      ? '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'Insights\');else if(window.globalShowPanel)window.globalShowPanel(\'insights\')">'
-        +   '<div class="br-card-head">'
-        +     '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
-        +   '</div>'
-        +   '<div class="br-risks-list">'
-        +     (risks.length > 0
-          ? risks.map(function (r) {
-              return '<div class="br-risk-item" style="' + _brSeverityClass(r.severity) + '">'
-                + '<span>' + r.icon + ' ' + r.label + '</span>'
-                + '<span class="br-risk-badge" style="color:' + _brSeverityColor(r.severity) + '">' + _brSeverityBadge(r.severity) + '</span>'
-                + '</div>';
-            }).join('')
-          : '<div class="br-risk-item" style="color:var(--text-secondary);background:rgba(255,255,255,0.02)"><span>ℹ️ No advisories for this trip</span></div>')
-        +   '</div>'
-        + '</div>'
-      : '')
+    // 5) Quick Risks. With the insights plugin ON: the FULL advisory list
+    // (same hazard list as the review-hazards dialog — no "View details"
+    // action, the card carries the whole list), tappable → the FULL
+    // Insights & Warnings version in the modal right panel. With insights
+    // OFF but weather ON: only the factual weather hazards render (no
+    // score, no insights narrative, no tap-through) — see _brWeatherRisks.
+    + risksCardHtml
 
     + '</div>';
 }
 
 // ── Mount ────────────────────────────────────────────────────────────────
+
+// Shared collapse/expand toggle for briefing cards (user request): the
+// canonical .br-card-toggle ▾/▸ switch hides every card child except the
+// head (+ separator) and persists under a per-card key (missing key =
+// expanded). stopPropagation keeps the card's own tap-to-full-panel onclick
+// from firing when the user collapses/expands.
+function _wireBrCardToggle(slotEl, cardSel, key) {
+  try {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var card = slotEl.querySelector(cardSel);
+    var btn = card && typeof card.querySelector === 'function' ? card.querySelector('.br-card-toggle') : null;
+    if (!card || !btn) return;
+    var stored = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) stored = window.localStorage.getItem(key);
+    } catch (_) {}
+    var expanded = stored === null ? true : stored !== '0';
+    var apply = function (exp) {
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', exp ? 'true' : 'false');
+      btn.textContent = exp ? '▾' : '▸';
+      var children = card.children;
+      for (var i = 0; i < children.length; i++) {
+        if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
+        children[i].style.display = exp ? '' : 'none';
+      }
+    };
+    apply(expanded);
+    if (typeof btn.addEventListener === 'function') {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        expanded = !expanded;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, expanded ? '1' : '0');
+          }
+        } catch (_) { /* storage unavailable — state still applies in-memory */ }
+        apply(expanded);
+      });
+    }
+  } catch (_) { /* best-effort */ }
+}
 
 function _brMount(slotEl) {
   if (!slotEl) return;
@@ -779,6 +906,32 @@ function _brMount(slotEl) {
           children[i].style.display = expanded ? 'none' : '';
         }
       });
+    }
+  } catch (_) {}
+
+  // Quick Risks + Start Conditions collapse/expand toggles (user request):
+  // the same canonical .br-card-toggle pattern as the Trip Prep card,
+  // persisted per card.
+  _wireBrCardToggle(slotEl, '.br-card--risks', 'td_br_risks_visible');
+  _wireBrCardToggle(slotEl, '.br-card--conditions', 'td_br_conditions_visible');
+
+  // Wire the Quick Risks head ⚠ trigger → the shared "Review serious
+  // hazards" dialog (window.atReviewHazards — the same review flow the
+  // hero footer CTA opens). stopPropagation keeps the insights card's
+  // own tap-to-full-panel onclick from also firing.
+  try {
+    var reviewTriggers = slotEl.querySelectorAll('[data-br-review-hazards]');
+    for (var rt = 0; rt < reviewTriggers.length; rt++) {
+      (function (triggerBtn) {
+        triggerBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          if (typeof window !== 'undefined' && typeof window.atReviewHazards === 'function') {
+            try { window.atReviewHazards(); } catch (_) {}
+          } else if (typeof window !== 'undefined' && typeof window.globalReviewHazards === 'function') {
+            try { window.globalReviewHazards(); } catch (_) {}
+          }
+        });
+      })(reviewTriggers[rt]);
     }
   } catch (_) {}
 }

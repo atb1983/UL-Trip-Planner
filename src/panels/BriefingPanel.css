@@ -115,6 +115,51 @@
   color: var(--text-secondary, #94a3b8);
   letter-spacing: 0.5px;
 }
+/* Review-hazards trigger in the Quick Risks card head (user request): the
+   unified red/yellow ⚠ affordance from the Forecast hero warning. Red =
+   serious (high) hazards, yellow = caution (med) advisories. width:auto +
+   margin:0 neutralize the legacy _forms.css button leak. */
+.br-review-hazards {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.br-review-hazards.red {
+  color: #ff6b6b;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.35);
+}
+
+.br-review-hazards.yellow {
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.br-review-hazards:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.15);
+}
+
+.br-review-hazards:focus-visible {
+  outline: 2px solid var(--br-accent, #ef4444);
+  outline-offset: 2px;
+}
+
 .br-card-action {
   font-size: 10px;
   color: var(--br-accent);
@@ -137,8 +182,18 @@
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   color: var(--text-secondary, #94a3b8);
   font-size: 12px;
+  /* Neutralize the legacy unscoped `button { margin-top: 25px; width: 100%;
+     padding: 20px }` from _forms.css, which otherwise pushes this toggle
+     down inside the flex .br-card-head (same leak fixed for .fc-trend-toggle
+     and .ul-cta — see _forms.css / AGENTS.md §1.3). box-sizing: border-box
+     keeps the 22×22 size exact against the global box-sizing rule. */
   width: 22px;
   height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -247,6 +302,13 @@
   font-size: 11.5px;
   font-weight: 800;
   color: var(--text-primary, #f8fafc);
+  /* Limit each cell's value to 2 lines so long milestone / gear labels
+     can't blow out the Trip Prep card grid (user request). */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
 }
 
 /* ── Icon chips (colored tile behind each section emoji) ─────────── */

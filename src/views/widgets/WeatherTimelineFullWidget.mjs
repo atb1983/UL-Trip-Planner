@@ -6,7 +6,7 @@
  * surface shown in the right inspector panel when the dashboard widget is
  * clicked (globalOpenWidgetFullPanel('WeatherTimeline') → WeatherTimelineFull).
  *
- *   - Header: title + List ⇄ Timeline view toggle + hazard chip + demo badge
+ *   - Header: full-width Timeline ⇄ Graph view toggle + hazard chip + demo badge
  *   - Day tabs (quick-trip scenario stays in the data but its tab is hidden —
  *     user request: "take that button outside")
  *   - List view: hazard banner + chronologically sorted event list anchored by
@@ -72,12 +72,32 @@ import {
     + '.wtf-day-tab:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
     + '.wtf-day-tab.active{background:rgba(6,182,212,0.18);border-color:var(--accent,#06b6d4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.18);}'
     + '.wtf-day-tab .day-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0.7;}'
-    // ── View toggle (List ⇄ Timeline) — sits in the header ──
-    + '.wtf-view-toggle{display:inline-flex;border-radius:7px;border:1px solid var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);overflow:hidden;flex-shrink:0;margin:0;}'
-    + '.wtf-view-toggle button{border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Inter,sans-serif;font-size:10.5px;font-weight:700;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;width:auto;margin:0;box-sizing:border-box;}'
+    // ── View toggle (Timeline ⇄ Graph) — spans the full header width ──
+    // Titleless header (user request): the emoji + title are gone, so the
+    // toggle grows (flex:1 1 auto) to use the whole available width; the
+    // two buttons split that width evenly. The region keeps its accessible
+    // name via the visually-hidden .wtf-sr-title span (aria-labelledby).
+    + '.wtf-sr-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}'
+    + '.wtf-view-toggle{display:flex;border-radius:7px;border:1px solid var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);overflow:hidden;flex:1 1 auto;min-width:0;margin:0;}'
+    + '.wtf-view-toggle button{border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Inter,sans-serif;font-size:10.5px;font-weight:700;padding:5px 11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all 0.15s ease;width:auto;margin:0;flex:1 1 auto;min-width:0;box-sizing:border-box;}'
     + '.wtf-view-toggle button:hover{background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);}'
     + '.wtf-view-toggle button.active{background:rgba(6,182,212,0.16);color:var(--accent,#06b6d4);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.3);}'
     + '.wtf-view-toggle button:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;}'
+    // ── Row filter popover (⋯ trigger) — show/hide event categories ──
+    // Collapsed into a single ⋯ button to save vertical space (user
+    // request); the four toggles live in a popover menu.
+    + '.wtf-filters{position:relative;display:flex;align-items:center;flex-shrink:0;padding:0;}'
+    + '.wtf-filters-trigger{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:22px;padding:0 8px;border-radius:7px;border:1px solid var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:13px;line-height:1;cursor:pointer;width:auto;margin:0;box-sizing:border-box;transition:all 0.15s ease;}'
+    + '.wtf-filters-trigger:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);}'
+    + '.wtf-filters-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4);}'
+    + '.wtf-filters-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+    + '.wtf-filters-pop{position:absolute;top:calc(100% + 4px);right:0;z-index:12;display:flex;flex-direction:column;gap:4px;min-width:180px;padding:6px;border:1px solid rgba(6,182,212,0.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,0.45);}'
+    + '.wtf-filters-pop[hidden]{display:none;}'
+    + '.wtf-filter-pill{display:inline-flex;align-items:center;gap:7px;width:100%;padding:6px 9px;border-radius:7px;font-size:10.5px;font-weight:700;font-family:Inter,sans-serif;cursor:pointer;background:transparent;border:none;color:var(--text-secondary,#94a3b8);margin:0;box-sizing:border-box;text-align:left;transition:all 0.15s ease;}'
+    + '.wtf-filter-pill.on{color:var(--accent,#06b6d4);}'
+    + '.wtf-filter-pill:not(.on){opacity:0.55;}'
+    + '.wtf-filter-pill:hover{background:rgba(6,182,212,0.12);color:var(--text-primary,#f8fafc);}'
+    + '.wtf-filter-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
     // ── Hazard chip (header) + banner ──
     + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;transition:filter 0.15s ease,opacity 0.15s ease,box-shadow 0.15s ease;}'
     + '.wt-haz-chip.show{display:inline-flex;}'
@@ -125,15 +145,22 @@ import {
     + '.wtf-phase-label::after{content:\'\';flex:1;height:1px;background:var(--border-mockup,rgba(255,255,255,0.08));}'
     + '.wtf-event-row{display:grid;grid-template-columns:52px 20px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm,8px);border:1px solid transparent;background:rgba(255,255,255,0.015);transition:border-color 0.15s ease,background 0.15s ease;position:relative;}'
     + '.wtf-event-row:hover{border-color:var(--border-strong,rgba(255,255,255,0.13));background:rgba(255,255,255,0.03);}'
-    + '.wtf-event-notify{position:absolute;top:50%;right:8px;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid var(--accent,#06b6d4);border-radius:50%;background:rgba(6,182,212,0.18);color:var(--text-primary,#f8fafc);font-size:17px;line-height:1;cursor:pointer;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity 0.15s ease,background 0.15s ease,transform 0.15s ease;}'
-    + '.wtf-event-row:hover .wtf-event-notify,.wtf-event-row:focus-within .wtf-event-notify{opacity:1;pointer-events:auto;}'
-    + '.wtf-event-notify:hover{background:rgba(6,182,212,0.32);transform:translateY(-50%) scale(1.04);}'
-    + '.wtf-event-notify:focus-visible{opacity:1;outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
-    + '.wtf-event-notify.scheduled{border-color:var(--success,#10b981);background:rgba(16,185,129,0.18);color:var(--success,#10b981);opacity:1;pointer-events:auto;}'
+    // ── Row hover popover: Remind me (notifications plugin) + Add to calendar ──
+    // Shown on row hover / focus-within (keyboard users reach it through the
+    // popover's buttons). The remind action only renders when the
+    // notifications plugin is enabled (user request); calendar is always
+    // offered for future events.
+    + '.wtf-row-pop{position:absolute;top:calc(100% + 4px);right:8px;z-index:12;display:none;flex-direction:column;gap:4px;min-width:168px;padding:6px;border:1px solid rgba(6,182,212,0.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,0.45);}'
+    + '.wtf-event-row:hover .wtf-row-pop,.wtf-event-row:focus-within .wtf-row-pop{display:flex;}'
+    + '.wtf-pop-act{display:inline-flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:none;border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:Inter,sans-serif;font-size:11px;font-weight:700;text-align:left;cursor:pointer;box-sizing:border-box;margin:0;}'
+    + '.wtf-pop-act:hover{background:rgba(6,182,212,0.12);color:var(--text-primary,#f8fafc);}'
+    + '.wtf-pop-act:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    + '.wtf-pop-act.scheduled{color:var(--success,#10b981);}'
     + '.wtf-event-row.pin-depart{background:linear-gradient(90deg,rgba(16,185,129,0.12) 0%,transparent 65%);}'
     + '.wtf-event-row.pin-camp{background:linear-gradient(90deg,rgba(168,85,247,0.12) 0%,transparent 65%);}'
     + '.wtf-event-row.pin-return{background:linear-gradient(90deg,rgba(16,185,129,0.12) 0%,transparent 65%);}'
     + '.wtf-event-row.warn-row{background:linear-gradient(90deg,rgba(245,158,11,0.12) 0%,transparent 65%);}'
+    + '.wtf-event-row.warn-row-red{background:linear-gradient(90deg,rgba(239,68,68,0.16) 0%,transparent 65%);}'
     + '.wtf-ev-time{font-family:var(--font-mono,monospace);font-size:13px;font-weight:700;color:var(--accent,#22d3ee);text-align:right;letter-spacing:-0.02em;}'
     + '.wtf-event-row.pin-depart .wtf-ev-time{color:var(--success,#10b981);}'
     + '.wtf-event-row.pin-camp .wtf-ev-time{color:var(--purple,#a855f7);}'
@@ -151,7 +178,8 @@ import {
     + '.wtf-ev-dot.depart{background:var(--success,#10b981);box-shadow:0 0 9px rgba(16,185,129,0.75);}'
     + '.wtf-ev-dot.camp{background:var(--purple,#a855f7);box-shadow:0 0 9px rgba(168,85,247,0.7);}'
     + '.wtf-ev-dot.return{background:var(--success,#10b981);box-shadow:0 0 9px rgba(16,185,129,0.75);}'
-    + '.wtf-ev-dot.warn{background:var(--critical,#ef4444);box-shadow:0 0 10px rgba(239,68,68,0.8);animation:wtf-warn-pulse 2.4s ease-in-out infinite;}'
+    + '.wtf-ev-dot.warn{background:var(--warning,#f59e0b);box-shadow:0 0 8px rgba(245,158,11,0.7);}'
+    + '.wtf-ev-dot.warn-red{background:var(--critical,#ef4444);box-shadow:0 0 10px rgba(239,68,68,0.8);animation:wtf-warn-pulse 2.4s ease-in-out infinite;}'
     + '@keyframes wtf-warn-pulse{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.5);}50%{box-shadow:0 0 13px rgba(239,68,68,0.95);}}'
     + '.wtf-ev-main{min-width:0;display:flex;align-items:center;gap:8px;}'
     + '.wtf-ev-ico{font-size:17px;line-height:1;flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4));}'
@@ -162,6 +190,7 @@ import {
     + '.wtf-event-row.pin-camp .wtf-ev-sub{color:rgba(168,85,247,0.75);}'
     + '.wtf-event-row.pin-return .wtf-ev-sub{color:rgba(16,185,129,0.75);}'
     + '.wtf-event-row.warn-row .wtf-ev-sub{color:rgba(245,158,11,0.7);}'
+    + '.wtf-event-row.warn-row-red .wtf-ev-sub{color:rgba(239,68,68,0.75);}'
     + '.wtf-ev-val{text-align:right;font-family:var(--font-mono,monospace);font-size:13.5px;font-weight:700;white-space:nowrap;flex-shrink:0;line-height:1.2;display:flex;flex-direction:column;align-items:flex-end;gap:2px;}'
     + '.wtf-ev-val .v-cap{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-tertiary,#64748b);font-family:Inter,sans-serif;}'
     + '.wtf-ev-val.temp-cold{color:var(--ice,#38bdf8);}'
@@ -226,7 +255,7 @@ import {
     + '.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;color:var(--text-secondary,#94a3b8);}'
     + '.wt-scrub-hud .sh strong{font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);}'
     + '.wt-scrub-hud .sh-ico{font-size:14px;line-height:1;}'
-    + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:4px 0 0;display:flex;justify-content:flex-start;gap:10px;}'
+    + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:4px 0 0;display:flex;justify-content:flex-end;gap:10px;}'
     + '.wt-scrub-hud .sh-status .sh-time-strong{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:var(--font-mono,monospace);}'
     + '.card-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;padding:3px 10px;border-radius:99px;white-space:nowrap;}'
     + '.card-badge.cyan{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);}'
@@ -235,23 +264,68 @@ import {
     + '@media (max-width:560px){.wtf-event-row{grid-template-columns:46px 18px 1fr;}.wtf-ev-val{grid-column:3;margin-top:4px;flex-direction:row;align-items:center;gap:8px;text-align:left;}.wtf-ev-val .v-cap{order:2;}.tl-curve-zone{height:108px;}.tl-hour-ico{font-size:12px;}.tl-rain-track{height:34px;}.tl-rain-bar{width:4px;}.tl-hour-lbl{font-size:8px;}.wt-scrub-hud{gap:5px 10px;}}'
     + '@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}';
 
-  function _renderHeader(isDemo, hazInfo, currentView) {
-    var toggleHtml = '<span class="wtf-view-toggle" role="tablist" aria-label="View">'
-      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">📋 List</button>'
-      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">📈 Timeline</button>'
-      + '</span>';
-    var metaHtml = toggleHtml;
-    if (isDemo) {
-      metaHtml += '<span class="w-meta warning" data-bind="wt-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
-    } else if (hazInfo && hazInfo.count > 0) {
-      metaHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+  // Row-category filters for the list view (user request): condensed pills
+  // to show/hide hazards, start/return suggestions, sun (sunrise/sunset)
+  // and weather rows. In-memory per mount; all ON by default.
+  var WT_FILTERS = { hazard: true, suggestion: true, sun: true, weather: true };
+
+  function _renderFilterPills() {
+    var defs = [
+      { id: 'hazard', ico: '⚠️', label: _t('weatherTimeline.filter.hazards', 'Hazards') },
+      { id: 'suggestion', ico: '🚀', label: _t('weatherTimeline.filter.suggestions', 'Start/Return') },
+      { id: 'sun', ico: '🌅', label: _t('weatherTimeline.filter.sun', 'Sun') },
+      { id: 'weather', ico: '🌧️', label: _t('weatherTimeline.filter.weather', 'Weather') }
+    ];
+    var aria = _esc(_t('weatherTimeline.filter.aria', 'Show or hide timeline rows'));
+    var pills = '';
+    for (var i = 0; i < defs.length; i++) {
+      var f = defs[i];
+      var on = !!WT_FILTERS[f.id];
+      pills += '<button type="button" class="wtf-filter-pill' + (on ? ' on' : '') + '" data-wtf-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + aria + '">'
+        + '<span aria-hidden="true">' + f.ico + '</span><span>' + f.label + '</span></button>';
     }
-    return window.BaseWidget.header('📊', _t('widget.title.weatherTimelineFull', 'Timeline'), '', {
-      titleId: 'weather-timeline-full-title',
-      i18nKey: 'widget.title.weatherTimelineFull',
-      metaHtml: metaHtml,
-      extraClass: 'wtf-head'
-    });
+    // Collapsed ⋯ trigger (user request: save vertical space by putting the
+    // filter toggles behind a popover button). Popover starts hidden.
+    return '<div class="wtf-filters">'
+      + '<button type="button" class="wtf-filters-trigger" aria-expanded="false" aria-haspopup="true" aria-label="' + aria + '" title="' + aria + '">⋯</button>'
+      + '<div class="wtf-filters-pop" role="group" aria-label="' + aria + '" hidden>' + pills + '</div>'
+      + '</div>';
+  }
+
+  // Category for filter pills: hazards = warn rows, suggestions = the
+  // depart/camp/return pins, sun = sunrise/sunset rows, everything else
+  // (temp/rain/wind) = weather.
+  function _eventCat(e) {
+    if (e && e.warn) return 'hazard';
+    if (e && e.pin) return 'suggestion';
+    if (/sunrise|sunset/i.test(String(e && e.title))) return 'sun';
+    return 'weather';
+  }
+
+  function _renderHeader(isDemo, hazInfo, currentView) {
+    // Titleless header (user request): the emoji + visible title are removed
+    // so the Timeline ⇄ Graph toggle uses the whole available width. The
+    // title is kept as a visually-hidden span so the widget region keeps its
+    // aria-labelledby accessible name.
+    var toggleHtml = '<span class="wtf-view-toggle" role="tablist" aria-label="View">'
+      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">📋 Timeline</button>'
+      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">📈 Graph</button>'
+      + '</span>';
+    var sideHtml = '';
+    if (isDemo) {
+      sideHtml += '<span class="w-meta warning" data-bind="wt-demo-meta">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
+    } else if (hazInfo && hazInfo.count > 0) {
+      sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle">⚠️ ' + hazInfo.count + '</button>';
+    }
+    // Filter trigger sits in the header, right after the w-meta badge / hazard
+    // chip (user request: move wtf-filters to the right of the w-meta warning)
+    // so it no longer eats vertical space in the body.
+    return '<div class="w-h wtf-head">'
+      + '<span class="w-title wtf-sr-title" id="weather-timeline-full-title">' + _esc(_t('widget.title.weatherTimelineFull', 'Timeline')) + '</span>'
+      + toggleHtml
+      + sideHtml
+      + _renderFilterPills()
+      + '</div>';
   }
 
   // Condense the day-tab label (user request): "Day 1 · Fri, Aug 21" →
@@ -283,7 +357,7 @@ import {
 
   function _renderHazardBanner(d) {
     var b = buildEvents(d);
-    if (!b.hazards.length) return '';
+    if (!b.hazards.length || !WT_FILTERS.hazard) return '';
     var sev = hazardSeverity(d);
     var items = '';
     for (var i = 0; i < b.hazards.length; i++) {
@@ -314,9 +388,9 @@ import {
         base = new Date(rawDate);
       } else {
         var dateLabel = String(rawDate || '')
-          .replace(/^(?:Day\\s+\\d+|Quick)\\s*[·•-]\\s*/i, '')
+          .replace(/^(?:Day\s+\d+|Quick)\s*[·•-]\s*/i, '')
           .trim();
-        if (!/\\b\\d{4}\\b/.test(dateLabel)) dateLabel += ' ' + new Date().getFullYear();
+        if (!/\b\d{4}\b/.test(dateLabel)) dateLabel += ' ' + new Date().getFullYear();
         base = new Date(Date.parse(dateLabel));
       }
       if (isNaN(base.getTime())) return NaN;
@@ -330,25 +404,38 @@ import {
     return 'weather-timeline|' + String(d && d.date || '') + '|' + String(event && event.time || '') + '|' + String(event && event.title || '');
   }
 
-  function _renderEventNotifyButton(d, event) {
-    if (!_notificationsPluginReady()) return '';
+  // Row hover popover actions (user request): "Remind me" via the
+  // notifications plugin (only when it is enabled — otherwise the feature is
+  // not offered) and "Add to calendar" (Google Calendar seam, ICS fallback).
+  // Past events get no popover — both actions would be dead.
+  function _renderEventRowActions(d, event) {
     var atMs = _eventAtMs(d, event);
-    // Past events cannot be scheduled; don't offer a dead action.
     if (!isFinite(atMs) || atMs <= Date.now()) return '';
-    var id = _eventNotificationId(d, event);
-    var scheduled = false;
-    try {
-      scheduled = typeof window.NotificationCenter.isEventScheduled === 'function' &&
-        window.NotificationCenter.isEventScheduled(id);
-    } catch (_) {}
-    var label = _t(scheduled ? 'weatherTimeline.notifyScheduled' : 'weatherTimeline.notifyAria',
-      scheduled ? 'Reminder scheduled' : 'Create a reminder for this event');
-    return '<button type="button" class="wtf-event-notify' + (scheduled ? ' scheduled' : '') + '"'
-      + ' data-wtf-notify="1" data-wtf-notify-id="' + _esc(id) + '" data-wtf-notify-at="' + _esc(atMs) + '"'
-      + ' data-wtf-notify-title="' + _esc(_t('weatherTimeline.notificationTitle', 'Trekking event reminder') + ': ' + event.title) + '"'
-      + ' data-wtf-notify-body="' + _esc(String(d.date || '') + ' · ' + String(event.time || '') + ' — ' + String(event.sub || '')) + '"'
-      + ' aria-label="' + _esc(label) + '" title="' + _esc(label) + '"'
-      + ' aria-pressed="' + (scheduled ? 'true' : 'false') + '">' + (scheduled ? '✓' : '🔔') + '</button>';
+    var name = event.title || 'Trekking event';
+    var sub = String(d.date || '') + ' · ' + String(event.time || '') + ' — ' + String(event.sub || '');
+    var remindBtn = '';
+    if (_notificationsPluginReady()) {
+      var id = _eventNotificationId(d, event);
+      var scheduled = false;
+      try {
+        scheduled = typeof window.NotificationCenter.isEventScheduled === 'function' &&
+          window.NotificationCenter.isEventScheduled(id);
+      } catch (_) {}
+      var label = _t(scheduled ? 'weatherTimeline.notifyScheduled' : 'weatherTimeline.notifyAria',
+        scheduled ? 'Reminder scheduled' : 'Create a reminder for this event');
+      remindBtn = '<button type="button" class="wtf-pop-act wtf-pop-remind' + (scheduled ? ' scheduled' : '') + '" data-wtf-remind="1"'
+        + ' data-wtf-notify-id="' + _esc(id) + '" data-wtf-notify-at="' + _esc(atMs) + '"'
+        + ' data-wtf-notify-title="' + _esc(_t('weatherTimeline.notificationTitle', 'Trekking event reminder') + ': ' + name) + '"'
+        + ' data-wtf-notify-body="' + _esc(sub) + '"'
+        + ' aria-pressed="' + (scheduled ? 'true' : 'false') + '" aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
+        + (scheduled ? '✓ ' + _esc(_t('weatherTimeline.notifyScheduled', 'Reminder scheduled')) : '🔔 ' + _esc(_t('weatherTimeline.notifyAria', 'Create a reminder for this event'))) + '</button>';
+    }
+    var calBtn = '<button type="button" class="wtf-pop-act" data-wtf-cal="1"'
+      + ' data-wtf-cal-name="' + _esc(name) + '" data-wtf-cal-at="' + _esc(atMs) + '"'
+      + ' data-wtf-cal-sub="' + _esc(sub) + '"'
+      + ' aria-label="' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '">📅 ' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '</button>';
+    return '<div class="wtf-row-pop" role="group" aria-label="' + _esc(_t('weatherTimeline.popAria', 'Event actions')) + '">'
+      + remindBtn + calBtn + '</div>';
   }
 
   function _renderEventList(d) {
@@ -360,6 +447,8 @@ import {
     var html = '';
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i];
+      // Row-category filter pills: skip rows whose category is toggled off.
+      if (!WT_FILTERS[_eventCat(e)]) continue;
       var ph = phaseFor(e.time);
       if (ph.id !== lastPhase) {
         html += '<div class="wtf-phase-label">' + _esc(ph.label) + '</div>';
@@ -369,8 +458,10 @@ import {
       if (e.pin === 'depart') rowCls.push('pin-depart');
       if (e.pin === 'camp') rowCls.push('pin-camp');
       if (e.pin === 'return') rowCls.push('pin-return');
-      if (e.warn) rowCls.push('warn-row');
-      var dotCls = 'wtf-ev-dot ' + (e.warn ? 'warn' : (e.dot || 'cyan'));
+      // Warning severity: medium → orange .warn-row, severe → reddish
+      // .warn-row-red (user request: red for severe, orange for medium).
+      if (e.warn) rowCls.push(e.sev === 'red' ? 'warn-row warn-row-red' : 'warn-row');
+      var dotCls = 'wtf-ev-dot ' + (e.warn ? (e.sev === 'red' ? 'warn-red' : 'warn') : (e.dot || 'cyan'));
       var valHtml = '';
       if (e.pill) {
         var pillCls = e.pill === 'start' ? 'start' : (e.pill === 'return' ? 'return' : 'camp');
@@ -393,7 +484,7 @@ import {
         +   '</span>'
         + '</div>'
         + valHtml
-        + _renderEventNotifyButton(d, e)
+        + _renderEventRowActions(d, e)
         + '</div>';
     }
     return html;
@@ -473,33 +564,94 @@ import {
     });
   }
 
-  // ── Timeline view — data-driven curve + aligned hourly strip ──
+  // ── Row popover actions: Remind me (notifications) + Add to calendar ──
+  function _scheduleReminder(button) {
+    var nc = typeof window !== 'undefined' ? window.NotificationCenter : null;
+    if (!nc || typeof nc.scheduleEvent !== 'function') return;
+    var scheduled = nc.scheduleEvent({
+      id: button.getAttribute('data-wtf-notify-id'),
+      atMs: Number(button.getAttribute('data-wtf-notify-at')),
+      title: button.getAttribute('data-wtf-notify-title'),
+      body: button.getAttribute('data-wtf-notify-body'),
+      icon: '⏰'
+    });
+    if (!scheduled) return;
+    button.classList.add('scheduled');
+    button.setAttribute('aria-pressed', 'true');
+    var label = _t('weatherTimeline.notifyScheduled', 'Reminder scheduled');
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+    button.innerHTML = '✓ ' + _esc(label);
+  }
+
+  // Add-to-calendar: canonical Google Calendar seam (globalExecuteCalendarAdd)
+  // with an ICS file-download fallback (same pattern as CelestialOutlookPanel).
+  function _addEventToCalendar(button) {
+    var name = button.getAttribute('data-wtf-cal-name') || 'Trekking event';
+    var atMs = Number(button.getAttribute('data-wtf-cal-at'));
+    if (!isFinite(atMs)) return;
+    var description = button.getAttribute('data-wtf-cal-sub') || '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalExecuteCalendarAdd === 'function') {
+        window.globalExecuteCalendarAdd(null, name, new Date(atMs).toISOString(), {
+          type: 'trek',
+          description: description,
+          location: ''
+        });
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('weatherTimeline.calAdded', 'Event added to calendar'), 'success');
+        }
+      } else {
+        _downloadIcs(name, atMs, description);
+      }
+    } catch (_) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('weatherTimeline.calFail', 'Failed to add event to calendar'), 'error');
+      }
+    }
+  }
+
+  function _downloadIcs(name, atMs, description) {
+    try {
+      var dt = new Date(atMs);
+      var pad = function (n) { return n < 10 ? '0' + n : n; };
+      var dtStr = dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + 'T' + pad(dt.getHours()) + pad(dt.getMinutes()) + '00';
+      var desc = description ? '\nDESCRIPTION:' + String(description).replace(/\n/g, '\\n') : '';
+      var ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:' + dtStr + '\nSUMMARY:' + String(name).replace(/[\r\n]/g, ' ') + desc + '\nEND:VEVENT\nEND:VCALENDAR';
+      var blob = new Blob([ics], { type: 'text/calendar' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = String(name).replace(/[^a-z0-9]/gi, '_') + '.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('weatherTimeline.calDownloaded', 'Calendar event downloaded'), 'success');
+      }
+    } catch (_) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('weatherTimeline.calFail', 'Failed to create calendar event'), 'error');
+      }
+    }
+  }
+
   function _wireEventNotifications(slotEl) {
     var events = slotEl.querySelector('#wtf-events');
     if (!events || typeof events.addEventListener !== 'function') return;
     events.addEventListener('click', function (ev) {
       var target = ev && ev.target;
       var button = target && typeof target.closest === 'function'
-        ? target.closest('[data-wtf-notify]') : null;
+        ? target.closest('.wtf-pop-act') : null;
       if (!button) return;
       if (ev.preventDefault) ev.preventDefault();
       if (ev.stopPropagation) ev.stopPropagation();
-      var nc = typeof window !== 'undefined' ? window.NotificationCenter : null;
-      if (!nc || typeof nc.scheduleEvent !== 'function') return;
-      var scheduled = nc.scheduleEvent({
-        id: button.getAttribute('data-wtf-notify-id'),
-        atMs: Number(button.getAttribute('data-wtf-notify-at')),
-        title: button.getAttribute('data-wtf-notify-title'),
-        body: button.getAttribute('data-wtf-notify-body'),
-        icon: '⏰'
-      });
-      if (!scheduled) return;
-      button.classList.add('scheduled');
-      button.textContent = '✓';
-      button.setAttribute('aria-pressed', 'true');
-      var label = _t('weatherTimeline.notifyScheduled', 'Reminder scheduled');
-      button.setAttribute('aria-label', label);
-      button.setAttribute('title', label);
+      if (button.getAttribute && button.getAttribute('data-wtf-remind') === '1') {
+        _scheduleReminder(button);
+      } else if (button.getAttribute && button.getAttribute('data-wtf-cal') === '1') {
+        _addEventToCalendar(button);
+      }
     });
   }
 
@@ -768,6 +920,55 @@ import {
     _wireEventNotifications(slotEl);
     _wireHazardJumps(slotEl);
 
+    // ── Row filter popover: ⋯ trigger opens the toggle menu; toggling a
+    // category re-renders the list view (hazard banner + event list) under
+    // the new filter state. The timeline (graph) view is untouched.
+    var filterRow = slotEl.querySelector('.wtf-filters');
+    if (filterRow && typeof filterRow.addEventListener === 'function') {
+      filterRow.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        // ⋯ trigger → open/close the popover menu.
+        var trig = t && t.closest ? t.closest('.wtf-filters-trigger') : null;
+        if (trig) {
+          if (ev.stopPropagation) ev.stopPropagation();
+          var wasOpen = trig.getAttribute('aria-expanded') === 'true';
+          trig.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+          var pop = slotEl.querySelector('.wtf-filters-pop');
+          if (pop) pop.hidden = wasOpen;
+          return;
+        }
+        var btn = t && t.closest ? t.closest('[data-wtf-filter]') : null;
+        if (!btn) return;
+        var id = btn.getAttribute && btn.getAttribute('data-wtf-filter');
+        if (!id || !Object.prototype.hasOwnProperty.call(WT_FILTERS, id)) return;
+        WT_FILTERS[id] = !WT_FILTERS[id];
+        if (btn.classList) btn.classList.toggle('on', WT_FILTERS[id]);
+        if (btn.setAttribute) btn.setAttribute('aria-pressed', WT_FILTERS[id] ? 'true' : 'false');
+        var haz = slotEl.querySelector('#wtf-hazard');
+        if (haz) haz.innerHTML = isDemo ? '' : _renderHazardBanner(multiDayData[1] || DEFAULT_MULTI_DAY[1]);
+        var evs = slotEl.querySelector('#wtf-events');
+        if (evs) evs.innerHTML = _renderAllDaysList(multiDayData);
+      });
+      // Close the popover on outside click / Escape (wired once per mount).
+      if (!slotEl.__wtfFiltersDocWired) {
+        slotEl.__wtfFiltersDocWired = true;
+        var closeFilters = function () {
+          var trig = slotEl.querySelector('.wtf-filters-trigger');
+          var pop = slotEl.querySelector('.wtf-filters-pop');
+          if (trig) trig.setAttribute('aria-expanded', 'false');
+          if (pop) pop.hidden = true;
+        };
+        try {
+          document.addEventListener('click', function (ev) {
+            if (slotEl.contains && !slotEl.contains(ev.target)) closeFilters();
+          });
+          document.addEventListener('keydown', function (ev) {
+            if (ev && ev.key === 'Escape') closeFilters();
+          });
+        } catch (_) { /* non-DOM sandbox */ }
+      }
+    }
+
     // ── Day tabs: jump-to the day separator in the scrollable list ──
     // (user request: day-tabs became a jump-to control, not a single-day
     // switcher). The list view stacks ALL days; clicking a tab scrolls the
@@ -817,7 +1018,7 @@ import {
       });
     }
 
-    // ── View toggle: List ⇄ Timeline ──
+    // ── View toggle: Timeline ⇄ Graph ──
     var toggleBtns = slotEl.querySelectorAll('.wtf-view-toggle button');
     toggleBtns.forEach(function (btn) {
       btn.addEventListener('click', function () {

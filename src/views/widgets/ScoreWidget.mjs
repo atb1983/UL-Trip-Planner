@@ -19,8 +19,14 @@
   'use strict';
 
   var TEMPLATE = (function () {
+    // Breakdown visibility toggle (user request): a canonical round header
+    // action (same .widget-action-btn switch pattern as the Forecast trend /
+    // timeline stats toggles) collapses/expands the deduction rows to save
+    // height. Persisted under td_sc_breakdown_visible (missing key = show).
+    var bdToggle = '<button type="button" class="widget-action-btn sc-bd-toggle" role="switch" aria-checked="true" aria-label="' + _t('widget.score.breakdown.toggle', 'Show or hide the score breakdown') + '" title="' + _t('widget.score.breakdown.toggle', 'Show or hide the score breakdown') + '">📋</button>';
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
+      actionsHtml: bdToggle,
       metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
         '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range" hidden></span>',
       i18nKey: 'widget.title.tripScore'
@@ -94,6 +100,49 @@
       try { return window.globalT(key) || fallback || key; } catch (_) {}
     }
     return fallback || key;
+  }
+
+  // ── Breakdown collapse (user request) ────────────────────────────
+  // The deductions section (#ov-score-breakdown) can be collapsed to save
+  // height via the canonical round header-action switch (same .widget-action-btn
+  // pattern as the Forecast trend / timeline stats toggles). Persisted under
+  // td_sc_breakdown_visible; missing key = visible.
+  var SC_BD_KEY = 'td_sc_breakdown_visible';
+  function _scBdVisible() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return true;
+      var raw = window.localStorage.getItem(SC_BD_KEY);
+      return raw === null ? true : raw !== '0';
+    } catch (_) { return true; }
+  }
+  function _applyBdVisibility(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+      var vis = _scBdVisible();
+      var btn = slotEl.querySelector('.sc-bd-toggle');
+      var sec = slotEl.querySelector('#ov-score-breakdown');
+      if (btn) btn.setAttribute('aria-checked', vis ? 'true' : 'false');
+      if (sec) sec.hidden = !vis;
+    } catch (_) { /* non-DOM slot (test mock) — skip */ }
+  }
+  function _wireBdToggle(slotEl) {
+    try {
+      if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+      _applyBdVisibility(slotEl);
+      var btn = slotEl.querySelector('.sc-bd-toggle');
+      if (btn && typeof btn.addEventListener === 'function') {
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var next = !_scBdVisible();
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem(SC_BD_KEY, next ? '1' : '0');
+            }
+          } catch (_) { /* storage unavailable — state still applies in-memory */ }
+          _applyBdVisibility(slotEl);
+        });
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   // Plugin enabled check (mirrors ScoreFullWidget / SummaryFullWidget):
@@ -545,6 +594,12 @@
       // Same contract as 'api-key': badge + dialog explain, score data stays.
       setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
     }
+
+    // ── Breakdown collapse toggle (user request) ─────────────────────
+    // Applies the persisted state (missing key = visible) + wires the
+    // header 📋 switch. Runs last so the section keeps whatever the
+    // render just wrote into it.
+    _wireBdToggle(slotEl);
 
     // ── Card tap → full version in the modal right panel ──────────────
     // User request (TODO): tapping the Score card opens the FULL Score

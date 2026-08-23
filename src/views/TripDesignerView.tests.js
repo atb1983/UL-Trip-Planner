@@ -3614,7 +3614,7 @@ async function runTests() {
     // duration label — the date itself is dynamic (FUTURE_START), so
     // assert the shape, not a literal date.
     const whenPeekText = sb.canvas.querySelector('[data-peek="when"]').textContent;
-    t.assert(whenPeekText.indexOf('Weekend Trip') !== -1
+    t.assert(whenPeekText.indexOf('2-Day Trip') !== -1
       && /, \d{1,2}:\d{2}/.test(whenPeekText),
       'When peek shows start date · duration label (got: ' + whenPeekText + ')');
     t.assert(sb.canvas.querySelector('[data-peek="details"]').textContent === 'Sierra Trek · 15 km',
@@ -4128,15 +4128,15 @@ async function runTests() {
 
     // (f) The 📐 pill shows the duration + trip-type label too, so the
     //     whole plan reads at a glance (e.g. '… → 08/21 21:30 · ⏱ 1.5d ·
-    //     ⛺ Weekend Trip' as tinted chips). The sandbox persists innerHTML
+    //     ⛺ 2-Day Trip' as tinted chips). The sandbox persists innerHTML
     //     writes into canvas._innerHTML (its per-node textContent getter
     //     only tracks textContent writes), so assert on the pill segment.
     const pillVal = sb.canvas.querySelector('#td-range-val');
     const pillSegHtml = (sb.canvas._innerHTML || '').substring((sb.canvas._innerHTML || '').indexOf('td-range-val'));
     // User request: the duration + trip-type chips are combined into ONE
-    // chip — '⛺ Weekend Trip · 1.5d' — so both values render inside the
+    // chip — '⛺ 2-Day Trip · 1.5d' — so both values render inside the
     // single green type chip, not as two separate tinted pills.
-    t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('Weekend Trip') !== -1
+    t.assert(pillSegHtml && pillSegHtml.indexOf('td-rng-type') !== -1 && pillSegHtml.indexOf('2-Day Trip') !== -1
       && pillSegHtml.indexOf('1.5d') !== -1 && pillSegHtml.indexOf('·') !== -1,
       'range pill combines duration + trip type into one chip (got: ' + pillSegHtml.slice(0, 200) + ')');
     const typeSpan = pillSegHtml.substring(pillSegHtml.indexOf('td-rng-type'), pillSegHtml.indexOf('</span>'));
@@ -5235,6 +5235,167 @@ async function runTests() {
       'es locale: setup action renders Spanish (got: ' + (actionF && actionF.textContent) + ')');
     t.assert(badgeF && badgeF.textContent === 'Demo',
       'es locale: status badge renders Demo');
+  });
+
+  // Group 24c — Conditions Preview day selector (multi-day): tapping a day
+  // chip previews that day's conditions WITHOUT mutating the trip's actual
+  // start date (user request: "if multiday the user can tap ... and select
+  // the day so the conditions will be applicable to that day").
+  await tester.group('Conditions Preview: day strip previews a day without mutating the trip start', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    st.startDate = '2026-08-21T08:00';
+    st.durationDays = 3;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+
+    const strip = sb.canvas.querySelector('#td-env-day-strip');
+    t.assert(strip && strip.hidden === false,
+      'multi-day trip: day strip visible');
+    t.assert(strip && strip._children && strip._children.length === 3,
+      '3-day trip: strip renders 3 day chips (got ' + (strip && strip._children && strip._children.length) + ')');
+    t.assert(strip && strip._children[0] && strip._children[0].className.indexOf('active') !== -1,
+      'default: first day chip active (follows the trip start)');
+
+    // Tap day 2 — preview switches, the trip start date must NOT change.
+    const chip1 = strip._children[1];
+    (chip1._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(st.startDate === '2026-08-21T08:00',
+      'day tap: trip start date untouched (got ' + st.startDate + ')');
+    t.assert(sb.sandbox.tdEnvPreviewDate(st).slice(0, 10) === '2026-08-22',
+      'day tap: preview day resolves to the tapped day (got ' + sb.sandbox.tdEnvPreviewDate(st) + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    // The mock's innerHTML='' does not reset _children, so the rebuild
+    // appends — take the latest 3 chips (the render's fresh ones).
+    const strip2 = sb.canvas.querySelector('#td-env-day-strip');
+    const chips2 = strip2._children.slice(strip2._children.length - 3);
+    t.assert(chips2[1] && chips2[1].className.indexOf('active') !== -1
+      && chips2[0].className.indexOf('active') === -1,
+      'day tap: active chip moved to the tapped day on re-render');
+
+    // A 1-day trip has nothing to select — the strip hides.
+    st.durationDays = 1;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(sb.canvas.querySelector('#td-env-day-strip').hidden === true,
+      '1-day trip: day strip hidden');
+
+    // Changing the trip start invalidates the stored preview day (it
+    // belongs to the old trip).
+    st.durationDays = 3;
+    st.startDate = '2026-09-01T08:00';
+    t.assert(sb.sandbox.tdEnvPreviewDate(st) === '2026-09-01T08:00',
+      'start changed: preview day resets to the new trip start (got ' + sb.sandbox.tdEnvPreviewDate(st) + ')');
+  });
+
+  // Group 24d — Conditions Preview location selector: with a destination or
+  // waypoint the dropdown lists them (🏠 Home / 🏔️ Destination / ⛰️
+  // Waypoint), the selection drives which location weather is fetched for,
+  // and switching to a location without a forecast shows the amber
+  // "No forecast yet" state with a Refresh affordance (user request: "if
+  // we have a destination or waypoint we need a droplist with those... the
+  // user then clicks on refresh and the conditions preview and other
+  // weather related elements will need to refresh / fetch data").
+  await tester.group('Conditions Preview: location dropdown + no-forecast-yet state', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Live weather configured (OpenWeather key present) so the live-mode
+    // freshness/location chrome is the one under test.
+    sb.sandbox.window.localStorage.setItem('td_api_keys', JSON.stringify({ openweather: 'demo-key' }));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
+    };
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    st.destination = 'Yosemite';
+    st.destinationName = 'Yosemite';
+    st.destinationLat = 37.8651;
+    st.destinationLon = -119.5383;
+    st.destinations = ['Tuolumne Meadows'];
+    st.startDate = '2026-08-21T08:00';
+    st.durationDays = 3;
+
+    // (a) Options list: home + destination + waypoint.
+    const opts = sb.sandbox.tdEnvLocOptions(st);
+    t.assert(opts.length === 3, 'dropdown builds 3 options (got ' + opts.length + ')');
+    t.assert(opts[0].key === 'origin' && opts[0].label.indexOf('Home') !== -1,
+      'option 1 = Home (got ' + opts[0].label + ')');
+    t.assert(opts[1].key === 'destination' && opts[1].label.indexOf('Yosemite') !== -1,
+      'option 2 = Destination — Yosemite (got ' + opts[1].label + ')');
+    t.assert(opts[2].key === 'destination-1' && opts[2].label.indexOf('Tuolumne Meadows') !== -1,
+      'option 3 = Waypoint (got ' + opts[2].label + ')');
+
+    // (b) Selected location drives the RPC payload: destination coords.
+    st.envForecastLoc = 'destination';
+    const payload = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(payload && payload.lat === 37.8651 && payload.lon === -119.5383,
+      'destination selected: RPC payload = destination coords (provider skips geocoding)');
+
+    // (c) Waypoint selected → name-string payload (no coords stored for stops).
+    st.envForecastLoc = 'destination-1';
+    t.assert(sb.sandbox.tdResolveForecastLocation(st) === 'Tuolumne Meadows',
+      'waypoint selected: RPC payload = waypoint name (provider geocodes)');
+
+    // (d) A fetch for the selected location sends the destination coords.
+    const rpcCalls = [];
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
+    sb.sandbox.window.cachedRpc = function (method) {
+      rpcCalls.push(Array.prototype.slice.call(arguments));
+      return Promise.resolve({ temp: 24, wind: 5 });
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    st.envForecastLoc = 'destination';
+    const inspStub = { querySelector: function () { return null; } };
+    return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
+      const call = rpcCalls[0];
+      t.assert(call && call[0] === 'getCurrentWeather', 'selected location: RPC fired for getCurrentWeather');
+      t.assert(call && typeof call[1] === 'object' && call[1].lat === 37.8651 && call[1].lon === -119.5383,
+        'selected location: RPC receives the destination coords object');
+
+      // (e) Home forecast cached, destination selected → amber
+      //     "No forecast yet" state (honest, not the home temps).
+      sb.sandbox.window.__tdForecastOrigin = '40.4168,-3.7038';
+      sb.sandbox.window.__tdForecastFetchTime = Date.now();
+      sb.sandbox.window.__tdLastWeatherData = { temp: 21, wind: 9, _fetchedAt: Date.now() };
+      sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+      const freshText = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
+      const tempEl = sb.canvas.querySelector('[data-bind="env-temp"]');
+      const emptyTitle = sb.canvas.querySelector('[data-bind="env-empty-title"]');
+      const locRow = sb.canvas.querySelector('#td-env-loc-row');
+      const sel = sb.canvas.querySelector('#td-env-loc-select');
+      t.assert(freshText.indexOf('No forecast yet') !== -1 && freshText.indexOf('Yosemite') !== -1,
+        'no data for selected loc: banner reads No forecast yet · Yosemite (got ' + freshText + ')');
+      t.assert(tempEl && tempEl.textContent === '—',
+        'no data for selected loc: temp stays an honest dash (got ' + (tempEl && tempEl.textContent) + ')');
+      t.assert(emptyTitle && emptyTitle.textContent === 'No forecast for this location yet',
+        'no data for selected loc: empty strip names the location state (got ' + (emptyTitle && emptyTitle.textContent) + ')');
+      t.assert(locRow && locRow.hidden === false && sel && sel._children.length === 3,
+        'no data for selected loc: location dropdown visible with all options');
+
+      // (f) After a successful fetch for the destination, the card flips to
+      //     the green cached state with real temps.
+      sb.sandbox.window.__tdForecastOrigin = '37.8651,-119.5383';
+      sb.sandbox.window.__tdLastWeatherData = { temp: 24, wind: 5, _fetchedAt: Date.now() };
+      sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+      const fresh2 = sb.canvas.querySelector('[data-bind="env-fresh-text"]').textContent;
+      const temp2 = sb.canvas.querySelector('[data-bind="env-temp"]');
+      const empty2 = sb.canvas.querySelector('#td-env-empty');
+      t.assert(fresh2.indexOf('Cached') !== -1 && fresh2.indexOf('Yosemite') !== -1,
+        'fetched for selected loc: banner flips to Cached · Yosemite (got ' + fresh2 + ')');
+      t.assert(temp2 && temp2.textContent === '16°–29°C',
+        'fetched for selected loc: temp renders the destination range (got ' + (temp2 && temp2.textContent) + ')');
+      t.assert(empty2 && empty2.hidden === true,
+        'fetched for selected loc: no-forecast empty strip hidden');
+    });
   });
 
   // Group 25 — Progressive-disclosure roadmap: the mount auto-prefills

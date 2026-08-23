@@ -788,6 +788,47 @@ h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
   tester.assert(host.innerHTML.indexOf('<img src=x onerror=alert(1)>') === -1 &&
     host.innerHTML.indexOf('<img') !== -1,
     'note text is HTML-escaped at the output boundary');
+
+  // Collapse/expand toggle (user request): the head carries a canonical
+  // ▾ switch, the body is wrapped for collapsing, and the wiring flips
+  // aria-expanded + persists under td_at_brief_notes_visible.
+  h.sandbox.window.localStorage.removeItem('td_at_brief_notes_visible');
+  h.sandbox.window.localStorage.setItem('td_notes', JSON.stringify(notes));
+  const hostT = h.sandbox.document.getElementById('slot-briefing-notes-at');
+  const btnState = { aria: 'true', handlers: {} };
+  const btn = {
+    setAttribute: (n, v) => { if (n === 'aria-expanded') btnState.aria = v; },
+    addEventListener: (t, fn) => { btnState.handlers[t] = fn; },
+    textContent: '',
+  };
+  const body = { hidden: false };
+  // Enhance the cached host stub so the toggle wiring actually runs.
+  hostT.querySelector = (sel) => {
+    if (sel === '.at-brief-notes') return hostT;
+    if (sel === '.at-brief-notes-toggle') return btn;
+    if (sel === '.at-brief-notes-body') return body;
+    return null;
+  };
+  h.sandbox.window.atHydrateBriefingNotes();
+  tester.assert(hostT.innerHTML.indexOf('at-brief-notes-toggle') !== -1 &&
+    hostT.innerHTML.indexOf('aria-expanded="true"') !== -1 && hostT.innerHTML.indexOf('▾') !== -1,
+    'notes head carries the expanded ▾ toggle');
+  tester.assert(hostT.innerHTML.indexOf('at-brief-notes-body') !== -1,
+    'notes body is wrapped for collapsing');
+  tester.assert(btnState.aria === 'true' && body.hidden === false,
+    'toggle starts expanded (missing key = visible)');
+  tester.assert(typeof btnState.handlers.click === 'function',
+    'toggle click handler wired on mount');
+  btnState.handlers.click({ stopPropagation: function () {} });
+  tester.assert(body.hidden === true && btnState.aria === 'false',
+    'click collapses the notes body + flips aria-expanded');
+  tester.assert(h.sandbox.window.localStorage.getItem('td_at_brief_notes_visible') === '0',
+    'collapse state persists');
+  btnState.handlers.click({ stopPropagation: function () {} });
+  tester.assert(body.hidden === false && btnState.aria === 'true',
+    'second click re-expands the notes body');
+  tester.assert(h.sandbox.window.localStorage.getItem('td_at_brief_notes_visible') === '1',
+    'expand state persists');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
@@ -1259,9 +1300,9 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   tester.assertEq(chips['activity']._txt, 'hike', 'activity chip shows the draft activity');
   tester.assertEq(chips['start']._txt, 'Aug 14', 'start chip shows the formatted start date');
   // User request: the AT hero duration chip combines the trip type + length
-  // ('⛺ Weekend Trip · 2d' for a 2-day draft) with the designer's
+  // ('⛺ 2-Day Trip · 2d' for a 2-day draft) with the designer's
   // td-rng-type green treatment.
-  tester.assertEq(chips['duration']._txt, 'Weekend Trip · 2d', 'duration chip combines the trip type + length (got "' + chips['duration']._txt + '")');
+  tester.assertEq(chips['duration']._txt, '2-Day Trip · 2d', 'duration chip combines the trip type + length (got "' + chips['duration']._txt + '")');
   tester.assert(chips['duration'].classList && chips['duration'].classList.contains('td-rng-type'),
     'duration chip carries the td-rng-type class (green type chip)');
   tester.assert(chips['duration'].hidden === false, 'duration chip visible when durationDays set');
@@ -2950,6 +2991,81 @@ tester.group('Group 24 — atDeriveAdvisories synthesises 3 advisories from draf
   const advWinter = sandbox.window.atDeriveAdvisories({ intensity: 'mod', startDate: '2026-01-14T06:00', crew: 'solo', durationDays: 1 });
   tester.assert(advWinter.some(function (a) { return a.icon.indexOf(String.fromCharCode(0x26A0)) !== -1 || a.icon.indexOf(String.fromCharCode(0x2744)) !== -1; }), 'January → ice/warning advisory present');
 });
+// ─── Group 24-I: insights plugin OFF → weather hazards still derive ─────
+// User request 2026-08: the weather-safety hazards must trigger the stepper
+// + review flow REGARDLESS of the Trip Insights plugin — insights only adds
+// the narrative extras on top. With plugin_insights=false the advisory
+// seam must return the weather-only list (same WX_THRESH thresholds as the
+// hero chips), and stay empty when the weather plugin is off or has no data.
+tester.group('Group 24-I — insights off: weather-only advisories still derive from live conditions', function () {
+  // Insights off + weather on + live hazard data → weather advisories.
+  const win1 = makeDefaultSandboxWindow();
+  win1.localStorage.setItem('plugin_insights', 'false');
+  win1.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: -4, feel: '-9°C', wind: 45, rain: 80, uvi: 1, condition: 'Storm' },
+        days: []
+      };
+    }
+  };
+  const sb1 = runOrchestratorInSandbox(win1);
+  const adv1 = sb1.window.atDeriveAdvisories({ origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assert(Array.isArray(adv1) && adv1.length >= 3,
+    'insights off + storm weather → wind/cold/rain advisories derive (got ' + (adv1 && adv1.length) + ')');
+  tester.assert(adv1.some(function (a) { return a.severity === 'high' && /wind/i.test(String(a.title)); }),
+    'high wind advisory present (🚩)');
+  tester.assert(adv1.some(function (a) { return a.severity === 'high' && /cold/i.test(String(a.title)); }),
+    'cold advisory present (❄️)');
+  tester.assert(adv1.some(function (a) { return a.severity === 'high' && /rain/i.test(String(a.title)); }),
+    'rain advisory present (🌧️)');
+  tester.assert(adv1.every(function (a) { return a.severity === 'high' || a.severity === 'med'; }),
+    'weather-only list carries explicit severities');
+  // The weather-only seam is exposed for direct assertion (the count/
+  // step-satisfied consumers read through atDeriveAdvisories itself).
+  tester.assert(typeof sb1.window.atDeriveWeatherOnlyAdvisories === 'function',
+    'atDeriveWeatherOnlyAdvisories exposed on window');
+  const wOnly = sb1.window.atDeriveWeatherOnlyAdvisories({ origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assert(wOnly.length === adv1.length,
+    'insights-off path delegates to the weather-only seam');
+  // The stepper + deploy gate read through atDeriveAdvisories, which now
+  // returns the weather list → the Brief step cannot auto-satisfy.
+  tester.assert(adv1.some(function (a) { return a.severity === 'high'; }),
+    'weather hazards carry red severity → review flow gates deploy');
+
+  // Insights off + weather on + benign data → no advisories (auto-satisfied).
+  const win2 = makeDefaultSandboxWindow();
+  win2.localStorage.setItem('plugin_insights', 'false');
+  win2.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, feel: '18°C', wind: 8, rain: 5, uvi: 2, condition: 'Clear' },
+        days: []
+      };
+    }
+  };
+  const sb2 = runOrchestratorInSandbox(win2);
+  const adv2 = sb2.window.atDeriveAdvisories({ origin: 'Yosemite', intensity: 'mod', durationDays: 2 });
+  tester.assert(Array.isArray(adv2) && adv2.length === 0,
+    'insights off + benign weather → no advisories (got ' + (adv2 && adv2.length) + ')');
+
+  // Insights off + weather off → nothing (no forecast data to derive from).
+  const win3 = makeDefaultSandboxWindow();
+  win3.localStorage.setItem('plugin_insights', 'false');
+  win3.localStorage.setItem('plugin_weather', 'false');
+  const sb3 = runOrchestratorInSandbox(win3);
+  const adv3 = sb3.window.atDeriveAdvisories({ origin: 'Yosemite', intensity: 'high', durationDays: 2 });
+  tester.assert(Array.isArray(adv3) && adv3.length === 0,
+    'insights off + weather off → no advisories (got ' + (adv3 && adv3.length) + ')');
+
+  // Insights ON → full narrative path unchanged (weather + extras).
+  const win4 = makeDefaultSandboxWindow();
+  const sb4 = runOrchestratorInSandbox(win4);
+  const adv4 = sb4.window.atDeriveAdvisories({ intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 });
+  tester.assert(Array.isArray(adv4) && adv4.length === 3,
+    'insights on → full 3-advisory narrative list (unchanged)');
+});
+
 // ─── Group 24-B: NEXT/confirm deploy button state machine ──────────────
 // atHydrateDeployBtn must render "REVIEW N WARNINGS" (not plain CONTINUE)
 // when the draft carries high/med advisories — the button is the stepper's

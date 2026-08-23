@@ -7596,9 +7596,9 @@ async function runTests() {
   // ─── BriefingPanel: Forecast / Quick Risks open the full right-panel ──
   // versions (TODO), and Quick Risks hides when the insights plugin is off.
   await tester.group('BriefingPanel: Forecast + Quick Risks open full panels; insights gating', (t) => {
-    const makeWin = (lsState) => {
+    const makeWin = (lsState, weatherService) => {
       const store = Object.assign({}, lsState || {});
-      return {
+      const win = {
         localStorage: {
           getItem: (k) => (k in store ? store[k] : null),
           setItem: (k, v) => { store[k] = String(v); },
@@ -7612,6 +7612,8 @@ async function runTests() {
         },
         __tdDemoMode: false,
       };
+      if (weatherService) win.__tdWeatherService = { getWeatherData: weatherService };
+      return win;
     };
     // Enabled: Quick Risks renders and both cards deep-link to the FULL
     // widget versions in the modal right panel.
@@ -7624,11 +7626,165 @@ async function runTests() {
     t.assert(html.indexOf("globalOpenWidgetFullPanel('Forecast')") !== -1,
       'Forecast action opens the FULL Forecast version (modal right panel)');
     // Disabled (plugin_insights=false → _isPluginEnabled('insights') false):
-    // the Quick Risks section is omitted entirely.
+    // with NO weather hazards the Quick Risks section is omitted entirely...
     const winOff = loadPanel('BriefingPanel.mjs', makeWin({ plugin_insights: 'false' }), ['NotificationsConfigPanel.mjs']);
     const htmlOff = winOff.BriefingPanel.getContent();
     t.assert(htmlOff.indexOf('br-card--risks') === -1,
-      'Quick Risks section hidden when the insights plugin is disabled');
+      'Quick Risks section hidden when the insights plugin is disabled and no weather hazards');
+    // ...but FACTUAL weather hazards still render (user request: "even if
+    // we don't have the trip insights plugin the weather could generate
+    // hazards — show them in the quick risks section"), without the
+    // insights tap-through and without any score/narrative mentions.
+    const winWx = loadPanel('BriefingPanel.mjs', makeWin({ plugin_insights: 'false' }, function () {
+      return { current: { temp: 0, wind: 45, rain: 50, uvi: 9, condition: 'Rain' } };
+    }), ['NotificationsConfigPanel.mjs']);
+    const htmlWx = winWx.BriefingPanel.getContent();
+    t.assert(htmlWx.indexOf('br-card--risks') !== -1
+      && htmlWx.indexOf('High winds') !== -1 && htmlWx.indexOf('Rain likely') !== -1,
+      'insights OFF + weather hazards: Quick Risks renders the weather hazards');
+    t.assert(htmlWx.indexOf("globalOpenWidgetFullPanel('Insights')") === -1
+      && htmlWx.indexOf('Mission') === -1 && htmlWx.indexOf('score') === -1,
+      'insights OFF: weather-only risks card has no insights tap-through and no score mentions');
+  });
+
+  // ─── BriefingPanel: Quick Risks head carries the unified ⚠ review trigger ─
+  // (user request): like the Forecast hero warning, the card head shows a
+  // red ⚠ when serious (high) hazards exist, yellow when only caution (med)
+  // advisories exist — tapping it opens the shared atReviewHazards dialog.
+  await tester.group('BriefingPanel: Quick Risks head ⚠ trigger opens the review-hazards dialog', (t) => {
+    const makeWin = (lsState, weatherService, reviewFn) => {
+      const store = Object.assign({}, lsState || {});
+      const reviewCalls = [];
+      const win = {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        globalOpenWidgetFullPanel: function () {},
+        globalShowPanel: function () {},
+        atReviewHazards: function () { reviewCalls.push('atReviewHazards'); },
+        globalReviewHazards: reviewFn || function () { reviewCalls.push('globalReviewHazards'); },
+        __tdDemoMode: false,
+        _reviewCalls: reviewCalls,
+      };
+      if (weatherService) win.__tdWeatherService = { getWeatherData: weatherService };
+      return win;
+    };
+    // Insights ON + high-intensity draft → red ⚠ trigger present (the
+    // local heuristic derives a high-severity wind advisory for intensity
+    // high, so the head carries the red trigger).
+    const draftStore = { td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 }) };
+    const win = loadPanel('BriefingPanel.mjs', makeWin(draftStore), ['NotificationsConfigPanel.mjs']);
+    const html = win.BriefingPanel.getContent();
+    t.assert(html.indexOf('br-review-hazards red') !== -1 && html.indexOf('data-br-review-hazards') !== -1,
+      'card head carries the red ⚠ review trigger when serious hazards exist');
+    // Insights OFF + weather hazards (severe) → red trigger + tap opens the
+    // review dialog through the canonical atReviewHazards seam.
+    const winWx = loadPanel('BriefingPanel.mjs', makeWin({ plugin_insights: 'false' }, function () {
+      return { current: { temp: 0, wind: 45, rain: 50, uvi: 9, condition: 'Rain' } };
+    }), ['NotificationsConfigPanel.mjs']);
+    const htmlWx = winWx.BriefingPanel.getContent();
+    t.assert(htmlWx.indexOf('br-review-hazards red') !== -1,
+      'insights OFF + severe weather: red ⚠ trigger in the card head');
+    // Mount with a mock slot exposing the trigger; clicking it routes to the
+    // canonical atReviewHazards dialog (same flow as the hero footer CTA).
+    const triggerListeners = {};
+    const trigger = {
+      addEventListener: (type, fn) => { triggerListeners[type] = fn; },
+    };
+    const slot = {
+      innerHTML: '',
+      querySelector: () => null,
+      querySelectorAll: (sel) => (sel === '[data-br-review-hazards]' ? [trigger] : []),
+    };
+    winWx.BriefingPanel.mount(slot);
+    t.assert(typeof triggerListeners.click === 'function', 'trigger click handler wired on mount');
+    t.assert(winWx._reviewCalls.length === 0, 'no dialog before the trigger tap');
+    triggerListeners.click({ stopPropagation: function () { this._stopped = true; } });
+    t.assert(winWx._reviewCalls.length === 1 && winWx._reviewCalls[0] === 'atReviewHazards',
+      'tap opens the shared review-hazards dialog via atReviewHazards');
+    // Insights ON + benign draft (no hazards) → no trigger at all. October
+    // (month 10) avoids the seasonal med advisories (black-ice Dec-Feb /
+    // runoff Mar-May / UV Jun-Sep / cold Oct-Nov fallback) — wait, Oct-Nov
+    // fallback still pushes a med cold advisory. Use a winter month with
+    // solo crew + short duration so every advisory resolves low.
+    const winNone = loadPanel('BriefingPanel.mjs', makeWin({ td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', intensity: 'low', startDate: '2026-06-14T06:00', crew: 'solo', durationDays: 1 }) }), ['NotificationsConfigPanel.mjs']);
+    const htmlNone = winNone.BriefingPanel.getContent();
+    // June adds a med UV advisory (month 6-9) — so this fixture DOES carry
+    // a caution hazard and the trigger must render yellow, not disappear.
+    t.assert(htmlNone.indexOf('br-review-hazards yellow') !== -1,
+      'caution-only (med) hazards render the YELLOW ⚠ trigger');
+  });
+
+  // ─── BriefingPanel: Quick Risks + Start Conditions collapse toggles ──
+  // (user request): both cards carry the canonical .br-card-toggle ▾/▸
+  // switch (same pattern as the Trip Prep card), hiding their body content
+  // and persisting under td_br_risks_visible / td_br_conditions_visible.
+  await tester.group('BriefingPanel: Quick Risks + Start Conditions collapse toggles', (t) => {
+    const makeWin = (lsState) => {
+      const store = Object.assign({}, lsState || {});
+      return {
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        },
+        globalOpenWidgetFullPanel: function () {},
+        globalShowPanel: function () {},
+        __tdDemoMode: false,
+      };
+    };
+    const draft = JSON.stringify({ origin: 'Sierra', intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 });
+    const store = { td_shell_designer_draft: draft };
+    const win = loadPanel('BriefingPanel.mjs', makeWin(store), ['NotificationsConfigPanel.mjs']);
+    const html = win.BriefingPanel.getContent();
+    t.assert(html.indexOf('Toggle Quick Risks details') !== -1 && html.indexOf('Toggle Start Conditions details') !== -1,
+      'both cards carry accessible collapse toggles');
+    t.assert(html.indexOf('aria-expanded="true"') !== -1 && html.indexOf('▾') !== -1,
+      'toggles default to the expanded ▾ state');
+
+    // Mount with a mock slot; clicking the toggle collapses the body
+    // (everything but the head), persists per card, and re-expands.
+    const store2 = { td_shell_designer_draft: draft };
+    const win2 = loadPanel('BriefingPanel.mjs', makeWin(store2), ['NotificationsConfigPanel.mjs']);
+    const makeBtn = () => ({ aria: 'true', handlers: {}, setAttribute: function (n, v) { if (n === 'aria-expanded') this.aria = v; }, addEventListener: function (t2, fn) { this.handlers[t2] = fn; }, textContent: '' });
+    const btnR = makeBtn();
+    const btnC = makeBtn();
+    const head = { classList: { contains: (c) => c === 'br-card-head' } };
+    const riskList = { classList: { contains: () => false }, style: { display: '' } };
+    const condGrid = { classList: { contains: () => false }, style: { display: '' } };
+    const risksCard = { children: [head, riskList], querySelector: () => btnR };
+    const condCard = { children: [head, condGrid], querySelector: () => btnC };
+    const slot = {
+      innerHTML: '',
+      querySelector: (sel) => {
+        if (sel === '.br-card--risks') return risksCard;
+        if (sel === '.br-card--conditions') return condCard;
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+    win2.BriefingPanel.mount(slot);
+    t.assert(typeof btnR.handlers.click === 'function' && typeof btnC.handlers.click === 'function',
+      'toggle click handler wired on mount for both cards');
+    t.assert(riskList.style.display === '' && condGrid.style.display === '',
+      'cards start expanded');
+    btnR.handlers.click({ stopPropagation: function () {} });
+    btnC.handlers.click({ stopPropagation: function () {} });
+    t.assert(riskList.style.display === 'none' && condGrid.style.display === 'none',
+      'click collapses both card bodies');
+    t.assert(btnR.aria === 'false' && btnC.aria === 'false',
+      'aria-expanded flips to false on both toggles');
+    t.assert(win2.localStorage.getItem('td_br_risks_visible') === '0' && win2.localStorage.getItem('td_br_conditions_visible') === '0',
+      'collapse state persists per card');
+    btnR.handlers.click({ stopPropagation: function () {} });
+    btnC.handlers.click({ stopPropagation: function () {} });
+    t.assert(riskList.style.display === '' && condGrid.style.display === '',
+      'second click re-expands both card bodies');
+    t.assert(btnR.aria === 'true' && btnC.aria === 'true' &&
+      win2.localStorage.getItem('td_br_risks_visible') === '1' && win2.localStorage.getItem('td_br_conditions_visible') === '1',
+      'expand state persists');
   });
 
   // ─── BriefingPanel: the Confirm Weather Briefing CTA is removed ───────

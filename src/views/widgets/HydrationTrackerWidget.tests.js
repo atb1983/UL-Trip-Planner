@@ -193,6 +193,10 @@ async function runTests() {
     t.assert(/3,600 kcal/.test(mini), 'mini sub line shows the calorie total (3,600 kcal)');
     t.assert(/High exertion/.test(mini), 'mini sub line keeps the intensity/context label');
     t.assert(/est\. nutrition/.test(mini), 'heuristic mini still flags est. nutrition');
+    // User request ("mini mode needs improvements"): the widget's promise is
+    // water + electrolytes + calories — the tabs were computed but never
+    // rendered. The collapsed card now carries them too.
+    t.assert(/🧂 10 tabs/.test(mini), 'mini sub line shows the electrolyte tab count (🧂 10 tabs)');
   });
 
   await tester.group('collapsed mini preview dedupes the pace in scenario mode', (t) => {

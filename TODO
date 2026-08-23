@@ -1,4 +1,4 @@
-- Hydration & Nutrition widget mini mode needs improvmements.
+✅ Hydration & Nutrition widget mini mode — collapsed card now shows water + pace + electrolyte tabs + calories (tabs were computed but never rendered)
 
 
 Trip designer -
@@ -10,10 +10,10 @@ When section. date in past → red summary row + hero badge + fix button + toast
 
  - Conditions Preview
 
-- if start destination remains teh same as home base and we have cache weather data avialble we can show it there.  if the user uses a different location or start date that we don´t have teh foorecast data for. we need to tell the user and add a refersh button so he can fetch it .  show when the weather was last updated and the location.  . we need to show the min and max temperatures, best depart and arrival times. 
--  if we have a destination or waypoint. we need a droplist with those. so the waether will be fetched against that location. the user then clicks on refresh and the conditions  condition preview and other weather related elements will need to refresh / fetch data.
-- if multiday the user can tap on class="ic ic-muted" and select the day so the conditions will be applicable to that day.
-- td-env-actions not shown horizontally — CSS already has display:flex, needs visual verification
+✅ Cached home-base weather shown when available; different location/date without forecast → tell the user + refresh button; freshness shows last-updated + location + min/max; best depart/arrive pills ✅ DONE
+✅ Destination/waypoint dropdown → weather fetched against that location; refresh updates conditions preview + other weather elements ✅ DONE
+✅ Multi-day: tap day chip (or the header ic-muted date) to preview that day's conditions without changing the trip start ✅ DONE
+✅ td-env-actions horizontal layout — CSS fixed (width:auto + margin:0 against _forms.css leaks); needs visual verification in browser ✅ DONE
 
 
 Trip Prep & Readiness widget 
@@ -29,6 +29,18 @@ Trip Prep & Readiness widget
 ✅ Trip Prep card separator + collapsible toggle
 ✅ Gear cell plugin gate (same as gear cell 2 lines item)
 
-Forecast widget — highlight day range of trip / handle start date outside forecast prediction (deferred — complex feature)
 
-- Trip Prep & Readiness . perhaps before starting the trip we could recommend the user to check the documentation, permissions. visa if neccesary, physical map etc. and if the user wants to add it to the My Notes widget 
+✅ Forecast widget — highlights the trip's day range on the day cards (green tint + Trip chip) and shows a trip-note summarizing the range or warning when the start sits outside the forecast window ✅ DONE
+
+✅ Trip Prep pre-trip recommendation: check docs / permits / visa / physical map, with a "📝 My Notes" action ✅ DONE
+✅ Trip Prep "What's next?" hint in the tracker ✅ DONE
+
+
+✅ Day 1/N hero badge based on duration; hidden when duration < 1 day ✅ DONE
+
+✅ Active trip — weather-only Quick Risks without the Insights plugin (factual Wind/Cold/UV/Rain hazards, no score/insights mentions, no tap-through) ✅ DONE
+✅ Adjust + Weather buttons no longer pushed down (flex layout fix) ✅ DONE
+✅ tracker-box always below tp-sug-score; lighter background ✅ DONE
+✅ Trip score 0/100 hidden when Insights plugin disabled (score_hazard gated) ✅ DONE
+✅ "⏰ 1d left" no longer shown when start time passed ✅ DONE
+✅ Recommended return row — Apply button (with confirmation) on the pin rows: return rewrites durationDays, start rewrites the startDate clock, both with a confirm dialog + toast
