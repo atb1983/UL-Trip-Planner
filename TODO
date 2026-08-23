@@ -1,4 +1,4 @@
-- Hydration & Nutrition widget collapse mode doesnt´show "<div class="widget-mini-preview ht-mini-preview"><div class="ht-mini-row"><span class="mp-ico" aria-hidden="true">💧</span><span class="ht-mini-pct">23%</span><div class="ht-mini-info"><span class="ht-mini-label">0.7 L · 0.23 L/h</span><span class="ht-mini-sub">750 kcal · 🥾 Hike · 3h · total</span></div></div><div class="ht-mini-bar" aria-hidden="true"><div class="ht-mini-bar-fill" style="width:23%"></div></div></div>" until we expand and collapse again
+- Hydration & Nutrition widget mini mode 
 
 
 Trip Score widget full right panel we need more detail of each category ,so we know how much and why we apply the penalties 
@@ -8,4 +8,27 @@ Headlamp with fresh batteries recommended for any night hiking. and other low wa
 - 
 Trip Insights & Warnings sort hazard by severity
 
-there is not way that snowing, at -7º feeling , with wind. and at night only got a penalty of -14 no way
+there is not way that snowing, at -7º feeling , with wind. and at night only got a penalty of -14 no way+
+
+
+Trip designer - Conditions Preview
+- remove <span class="td-env-status td-env-status-demo" id="td-env-status">Demo</span> 
+- td-insp-head remove tehtat when we click on it but demo mode, it takes you to the preferenes right panel.
+- Conditions Preview add a collapse / expand toggle (canonical)
+- always show this conditions preview card. not only when weather plugin is available
+-  🌅 Sunrise 05:56, 🌇 Sunset 20:11, ☀️ Daylight left 13h 4m . can be calculated without weather plugin I reckon. add a line separator. then, place the info avaialble if weather plugin is available. 
+
+- if start destination remains teh same as home base and we have cache weather data avialble we can show it there.  if the user uses a different location or start date that we don´t have teh foorecast data for. we need to tell the user and add a refersh button so he can fetch it .  show when the weather was last updated and the location.  . we need to show the min and max temperatures, best depart and arrival times. 
+-  if we have a destination or waypoint. we need a droplist with those. so the waether will be fetched against that location. the user then clicks on refresh and the conditions  condition preview and other weather related elements will need to refresh / fetch data.
+
+
+
+
+remov <div class="td-env-demo-notice" id="td-env-demo-notice" role="status">
+    <span class="td-env-demo-mark" aria-hidden="true">🎭</span>
+    <div class="td-env-demo-copy">
+      <span class="td-env-demo-label" data-bind="env-demo-label">Demo</span>
+      <span class="td-env-demo-text" data-bind="env-demo-text">Add an OpenWeather API key to unlock live temps &amp; wind.</span>
+    </div>
+    <button type="button" class="td-env-demo-action" data-bind="env-demo-action">Add API key</button>
+  </div>

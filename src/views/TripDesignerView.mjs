@@ -723,38 +723,45 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
     <span class="td-env-head-right">
-      <span class="td-env-status" id="td-env-status" hidden></span>
+      <button type="button" class="td-env-toggle" id="td-env-toggle" aria-expanded="true" aria-label="Toggle conditions preview" aria-controls="td-env-content">
+        <span class="td-env-toggle-ico" aria-hidden="true">▾</span>
+      </button>
       <span class="ic ic-muted" data-bind="env-date-label">—</span>
     </span>
   </div>
-  <div class="td-env-grid">
-    <div class="td-env-row">
-      <span class="td-env-icon" aria-hidden="true">🌅</span>
-      <span class="td-env-label" data-i18n="designer.env.sunrise">Sunrise</span>
-      <span class="td-env-val" data-bind="env-sunrise">—</span>
+  <div class="td-env-content" id="td-env-content" role="region" aria-label="Conditions details">
+    <div class="td-env-grid">
+      <div class="td-env-row">
+        <span class="td-env-icon" aria-hidden="true">🌅</span>
+        <span class="td-env-label" data-i18n="designer.env.sunrise">Sunrise</span>
+        <span class="td-env-val" data-bind="env-sunrise">—</span>
+      </div>
+      <div class="td-env-row">
+        <span class="td-env-icon" aria-hidden="true">🌇</span>
+        <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
+        <span class="td-env-val" data-bind="env-sunset">—</span>
+      </div>
+      <div class="td-env-row td-env-row-daylight" id="td-env-daylight-row">
+        <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
+        <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
+        <span class="td-env-val-col">
+          <span class="td-env-val" data-bind="env-daylight">—</span>
+          <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
+        </span>
+      </div>
     </div>
-    <div class="td-env-row">
-      <span class="td-env-icon" aria-hidden="true">🌇</span>
-      <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
-      <span class="td-env-val" data-bind="env-sunset">—</span>
-    </div>
-    <div class="td-env-row td-env-row-daylight" id="td-env-daylight-row">
-      <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
-      <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
-      <span class="td-env-val-col">
-        <span class="td-env-val" data-bind="env-daylight">—</span>
-        <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
-      </span>
-    </div>
-    <div class="td-env-row" id="td-env-temp-row">
-      <span class="td-env-icon" aria-hidden="true">🌡️</span>
-      <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
-      <span class="td-env-val" data-bind="env-temp">—</span>
-    </div>
-    <div class="td-env-row" id="td-env-wind-row">
-      <span class="td-env-icon" aria-hidden="true">🌬️</span>
-      <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
-      <span class="td-env-val" data-bind="env-wind">—</span>
+    <div class="td-env-sep" role="separator" aria-hidden="true"></div>
+    <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
+      <div class="td-env-row" id="td-env-temp-row">
+        <span class="td-env-icon" aria-hidden="true">🌡️</span>
+        <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
+        <span class="td-env-val" data-bind="env-temp">—</span>
+      </div>
+      <div class="td-env-row" id="td-env-wind-row">
+        <span class="td-env-icon" aria-hidden="true">🌬️</span>
+        <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
+        <span class="td-env-val" data-bind="env-wind">—</span>
+      </div>
     </div>
   </div>
   <!-- Empty-state guidance: shown only while NO start date is set (every
@@ -766,7 +773,7 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
     <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
     <div class="td-env-empty-copy">
       <span class="td-env-empty-title" data-i18n="designer.env.empty.title">Waiting for a start date</span>
-      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc">Set your start date to preview sunrise, sunset &amp; daylight — temps &amp; wind follow once your location's weather loads.</span>
+      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc">Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location's weather loads.</span>
     </div>
   </div>
   <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
@@ -7740,12 +7747,11 @@ function tdOpenEnvSetup(opts) {
   } catch (_) {}
 }
 
-/** Conditions Preview demo-mode interactions: the whole card is actionable
- *  (tap → explain + route); the explicit setup button is the primary target
- *  so keyboard/AT users have a real control. */
+/** Conditions Preview demo-mode interactions: the explicit setup button is
+ *  the primary target so keyboard/AT users have a real control. The card
+ *  itself is no longer actionable (user request). */
 function tdWireEnvDemoCard(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  var card = canvasEl.querySelector('#td-canvas-env');
   var action = canvasEl.querySelector('[data-bind="env-demo-action"]');
   if (action && typeof action.addEventListener === 'function') {
     action.addEventListener('click', function (e) {
@@ -7756,12 +7762,23 @@ function tdWireEnvDemoCard(canvasEl) {
       tdOpenEnvSetup({ silent: true });
     });
   }
-  if (card && typeof card.addEventListener === 'function') {
-    card.addEventListener('click', function (e) {
-      var t = e && e.target;
-      if (t === action) return;
-      if (t && typeof t.closest === 'function' && t.closest('button')) return;
-      tdOpenEnvSetup();
+  // Wire the collapse/expand toggle.
+  var toggle = canvasEl.querySelector('#td-env-toggle');
+  var content = canvasEl.querySelector('#td-env-content');
+  if (toggle && content && typeof toggle.addEventListener === 'function') {
+    toggle.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      var expanded = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+      content.hidden = expanded;
+      var card = canvasEl.querySelector('#td-canvas-env');
+      if (card) card.classList.toggle('collapsed', expanded);
+    });
+    toggle.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle.click();
+      }
     });
   }
 }
@@ -7913,20 +7930,17 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setText('env-temp', '\u2014');
     setText('env-wind', '\u2014');
   }
-  // Demo vs live chrome: status badge, demo notice (with setup action), tint.
+  // Weather grid visibility: show when we have real weather data or demo data.
+  var weatherGrid = card.querySelector('#td-env-weather-grid');
+  var showWeather = hasReal || wxDemo || (sun && state.startDate);
+  if (weatherGrid) weatherGrid.hidden = !showWeather;
+
+  // Demo vs live chrome: demo notice (with setup action), tint.
   card.classList.toggle('td-env-demo', !weatherLive);
   var tempRow = card.querySelector('#td-env-temp-row');
   var windRow = card.querySelector('#td-env-wind-row');
   if (tempRow) tempRow.classList.toggle('td-env-row-demo', !weatherLive);
   if (windRow) windRow.classList.toggle('td-env-row-demo', !weatherLive);
-  if (statusBadge) {
-    statusBadge.hidden = false;
-    statusBadge.textContent = weatherLive
-      ? tdI18nText('designer.env.live.badge', 'Live')
-      : tdI18nText('designer.env.demo.badge', 'Demo');
-    statusBadge.classList.toggle('td-env-status-live', weatherLive);
-    statusBadge.classList.toggle('td-env-status-demo', !weatherLive);
-  }
   if (demoNotice) {
     if (weatherLive) {
       demoNotice.hidden = true;

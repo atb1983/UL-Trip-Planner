@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="house-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="house-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="house-door" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#78350f"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <linearGradient id="house-window" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <filter id="house-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#house-shadow)">
+    <path d="M120 280 L256 120 L392 280 Z" fill="url(#house-roof)"/>
+    <rect x="120" y="280" width="272" height="180" fill="url(#house-body)"/>
+    <rect x="216" y="360" width="80" height="100" fill="url(#house-door)"/>
+    <rect x="150" y="320" width="50" height="50" rx="4" fill="url(#house-window)"/>
+    <rect x="312" y="320" width="50" height="50" rx="4" fill="url(#house-window)"/>
+    <path d="M256 360 L256 400 M246 380 L266 380" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bow-wood" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="arrow-shaft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#451a03"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="arrow-head" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9ca3af"/>
+      <stop offset="100%" stop-color="#6b7280"/>
+    </linearGradient>
+    <filter id="bow-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#bow-shadow)">
+    <path d="M120 256 Q100 200 120 144 Q100 100 120 64 Q100 20 120 0" fill="none" stroke="url(#bow-wood)" stroke-width="16" stroke-linecap="round"/>
+    <path d="M392 256 Q412 200 392 144 Q412 100 392 64 Q412 20 392 0" fill="none" stroke="url(#bow-wood)" stroke-width="16" stroke-linecap="round"/>
+    <line x1="120" y1="256" x2="392" y2="256" stroke="#451a03" stroke-width="8" stroke-linecap="round"/>
+    <path d="M392 240 L448 256 L392 272 Z" fill="url(#arrow-head)"/>
+    <path d="M120 240 L64 256 L120 272 Z" fill="url(#arrow-head)"/>
+    <g fill="#84cc16">
+      <path d="M160 256 L180 240 L200 256 L180 272 Z"/>
+      <path d="M352 256 L332 240 L312 256 L332 272 Z"/>
+    </g>
+  </g>
+</svg>
