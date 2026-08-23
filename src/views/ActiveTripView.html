@@ -2405,37 +2405,6 @@
     position: relative;
   }
 
-  /* Score alert overlay — top-right of the dial row: amber “Consider”
-     (60–79), red “Advise against” (<60). Mirrors the full panel chip. */
-  .ov-score-warn {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    right: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 9.5px;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    padding: 3px 8px;
-    border-radius: 999px;
-  }
-  .ov-score-warn[hidden] {
-    display: none;
-  }
-  .ov-score-warn.is-warn {
-    background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.45);
-  }
-  .ov-score-warn.is-critical {
-    background: rgba(239, 68, 68, 0.16);
-    color: #f87171;
-    border: 1px solid rgba(239, 68, 68, 0.5);
-  }
-
   .ov-score-dial {
     position: relative;
     width: 96px;

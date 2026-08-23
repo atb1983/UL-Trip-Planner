@@ -373,39 +373,7 @@ async function runTests() {
     t.assert(chip2 && chip2.hidden === true, 'range badge hidden when the draft has no start date');
   });
 
-  await tester.group('score alert overlay: red/yellow warning top-right by threshold', (t) => {
-    // User request: below the threshold the dial row shows a corner chip —
-    // amber 60–79 (“Consider”), red <60 (“Advise against”). Hidden ≥80.
-    const mk = (score) => buildSandbox({
-      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
-      atComputeTripScore: function() { return { score: score, hasLiveWeather: true, deductions: [] }; }
-    });
-    let sb = mk(85);
-    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    let slot = buildMockSlot();
-    sb.sandbox.window.mountScoreWidget(slot);
-    const w85 = slot.querySelector('#ov-score-warn');
-    t.assert(w85 && w85.hidden === true, 'score ≥80 → warn overlay stays hidden');
-    sb = mk(70);
-    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    slot = buildMockSlot();
-    sb.sandbox.window.mountScoreWidget(slot);
-    const w70 = slot.querySelector('#ov-score-warn');
-    t.assert(w70 && w70.hidden === false && w70.className.indexOf('is-warn') !== -1,
-      'score 70 → amber Consider chip revealed');
-    t.assert((w70.textContent || '').indexOf('Consider') !== -1, 'score 70 → warn chip reads Consider');
-    sb = mk(45);
-    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    slot = buildMockSlot();
-    sb.sandbox.window.mountScoreWidget(slot);
-    const w45 = slot.querySelector('#ov-score-warn');
-    t.assert(w45 && w45.hidden === false && w45.className.indexOf('is-critical') !== -1,
-      'score 45 → red Advise chip revealed');
-    t.assert((w45.textContent || '').indexOf('Advise') !== -1, 'score 45 → warn chip reads Advise against');
-  });
+
 
   await tester.group('demo/API-key strategy: live weather keeps the numeric score chip', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
