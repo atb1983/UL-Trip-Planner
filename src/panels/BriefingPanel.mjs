@@ -503,8 +503,9 @@ function _brTripPrepCompanionHtml(draft) {
     + '<div class="br-card br-card--tripprep br-clickable" onclick="if(window.globalOpenWidgetFullPanel)window.globalOpenWidgetFullPanel(\'TripPrep\');else if(window.globalShowPanel)window.globalShowPanel(\'activetrip\')">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">🚀</span> Trip Prep' + (phase === 'active' ? '<span class="br-card-sub"> · Live</span>' : '') + '</span>'
-    +     '<span class="br-card-action">View full →</span>'
+    +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="Toggle Trip Prep details" title="Collapse/Expand">▾</button>'
     +   '</div>'
+    +   '<div class="br-card-sep"></div>'
     +   '<div class="br-tp-row">'
     +     '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
     +     '<span class="br-tp-pct">' + pct + '%</span>'
@@ -759,6 +760,27 @@ function _brMount(slotEl) {
   // Styles live in src/panels/BriefingPanel.css (included globally via
   // index-shell.html) so both mount() and getContent() render styled.
   slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
+
+  // Wire the Trip Prep card collapse/expand toggle.
+  try {
+    var toggleBtn = slotEl.querySelector('.br-card--tripprep .br-card-toggle');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var card = toggleBtn.closest('.br-card--tripprep');
+        if (!card) return;
+        var expanded = toggleBtn.getAttribute('aria-expanded') !== 'false';
+        toggleBtn.setAttribute('aria-expanded', String(!expanded));
+        toggleBtn.textContent = expanded ? '▸' : '▾';
+        // Hide everything after the header + separator
+        var children = card.children;
+        for (var i = 0; i < children.length; i++) {
+          if (children[i].classList && (children[i].classList.contains('br-card-head') || children[i].classList.contains('br-card-sep'))) continue;
+          children[i].style.display = expanded ? 'none' : '';
+        }
+      });
+    }
+  } catch (_) {}
 }
 
 function _brUnmount() { /* no-op */ }
