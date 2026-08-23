@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="link-chain" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <filter id="link-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#link-shadow)">
+    <ellipse cx="180" cy="256" rx="50" ry="70" fill="none" stroke="url(#link-chain)" stroke-width="16" stroke-linecap="round"/>
+    <ellipse cx="332" cy="256" rx="50" ry="70" fill="none" stroke="url(#link-chain)" stroke-width="16" stroke-linecap="round"/>
+    <ellipse cx="256" cy="256" rx="30" ry="40" fill="none" stroke="url(#link-chain)" stroke-width="16" stroke-linecap="round"/>
+  </g>
+</svg>

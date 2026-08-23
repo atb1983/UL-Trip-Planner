@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="paw-pad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <filter id="paw-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#paw-shadow)">
+    <ellipse cx="256" cy="340" rx="70" ry="50" fill="url(#paw-pad)"/>
+    <ellipse cx="150" cy="270" rx="35" ry="28" fill="url(#paw-pad)"/>
+    <ellipse cx="362" cy="270" rx="35" ry="28" fill="url(#paw-pad)"/>
+    <ellipse cx="150" cy="190" rx="35" ry="28" fill="url(#paw-pad)"/>
+    <ellipse cx="362" cy="190" rx="35" ry="28" fill="url(#paw-pad)"/>
+  </g>
+</svg>

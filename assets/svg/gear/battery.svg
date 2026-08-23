@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="battery-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#374151"/>
+      <stop offset="100%" stop-color="#1f2937"/>
+    </linearGradient>
+    <linearGradient id="battery-level" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+    <filter id="battery-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#battery-shadow)">
+    <rect x="120" y="160" width="240" height="192" rx="16" fill="url(#battery-body)"/>
+    <rect x="360" y="220" width="32" height="72" rx="4" fill="#374151"/>
+    <rect x="136" y="176" width="200" height="160" rx="8" fill="url(#battery-level)"/>
+    <text x="256" y="270" text-anchor="middle" font-size="60" font-weight="bold" fill="#052e16">100%</text>
+    <rect x="150" y="190" width="60" height="20" rx="4" fill="#22c55e" opacity="0.6"/>
+  </g>
+</svg>

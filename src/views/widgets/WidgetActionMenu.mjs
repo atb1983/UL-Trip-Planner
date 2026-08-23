@@ -189,6 +189,7 @@
     // the trigger follows with a small gap.
     + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
     + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
+    + '.widget .w-h .widget-actions + .wam-trigger{margin-left:6px}'
     + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
     + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;line-height:1;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'

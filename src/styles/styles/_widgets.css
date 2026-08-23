@@ -135,7 +135,7 @@
 }
 
 .widget .w-meta + .widget-actions {
-    margin-left: 0;
+    margin-left: auto;
 }
 
 .widget .widget-action-btn {
