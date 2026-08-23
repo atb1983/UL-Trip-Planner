@@ -1001,6 +1001,22 @@ function mountTripPrepWidget(slotEl, props) {
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
       window.globalShowPanel('briefing');
     } else { _openFullPanel(); }
+    // Scroll to + glow the briefing CTA group (hf-btn-group).
+    // The orange glow pulses for 3 seconds then fades.
+    setTimeout(function () {
+      try {
+        if (typeof document === 'undefined') return;
+        var btnGroup = document.querySelector('.hf-btn-group');
+        if (btnGroup) {
+          btnGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          btnGroup.style.transition = 'box-shadow 0.3s ease';
+          btnGroup.style.boxShadow = '0 0 0 3px rgba(245,158,11,0.5), 0 0 12px rgba(245,158,11,0.3)';
+          setTimeout(function () {
+            btnGroup.style.boxShadow = '';
+          }, 3000);
+        }
+      } catch (_) {}
+    }, 300);
   });
   wireById('tp-link-navigator', function () {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
