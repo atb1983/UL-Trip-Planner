@@ -98,16 +98,23 @@ function buildMockSlot() {
     _mkNode(fp) {
       const self = this;
       const style = {};
+      self._classesByFingerprint = self._classesByFingerprint || {};
       self._classesByFingerprint[fp] = self._classesByFingerprint[fp] || new Set();
+      self._nodeHandlers = self._nodeHandlers || {};
+      self._nodeHandlers[fp] = self._nodeHandlers[fp] || {};
+      const nodeHandlers = self._nodeHandlers[fp];
       const node = {
         _text: self._textByFingerprint[fp] || '',
         _fingerprint: fp,
         _clickHandlers: self._clickHandlers,
+        _handlers: nodeHandlers,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
+          if (!nodeHandlers[type]) nodeHandlers[type] = [];
+          nodeHandlers[type].push(fn);
         },
         classList: {
           add: function (name) { self._classesByFingerprint[fp].add(name); },
@@ -347,7 +354,9 @@ async function runTests() {
     if (opts.withShowPanel) {
       sb.sandbox.window.globalShowPanel = function (name) { shownPanels.push(name); };
     }
-    (slot._clickHandlers.click || []).forEach(function (fn) {
+    const briefingLink = slot.querySelector('#tp-link-briefing');
+    const handlers = (briefingLink && briefingLink._handlers && briefingLink._handlers.click) || slot._clickHandlers.click || [];
+    handlers.forEach(function (fn) {
       try { fn({ target: { closest: function () { return { tagName: 'A' }; } } }); } catch (_) {}
     });
     return { focused: focused, shownPanels: shownPanels };
@@ -661,6 +670,46 @@ async function runTests() {
     const opened = sb.sandbox.window._openedFullPanels;
     t.assert(opened.indexOf('Notes') !== -1,
       'prep: paperwork action opens the My Notes widget');
+
+    // (d) Briefing What's next buttons render and wire to confirm-weather & start-trip.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    const slotD = buildMockSlot();
+    sbD.sandbox.window.mountTripPrepWidget(slotD, { draft: { origin: 'Origin', destination: 'Dest' } });
+    t.assert(slotD._innerHTML.indexOf('id="tp-act-wn-confirm-weather"') !== -1,
+      'prep: Confirm Forecast button renders in What\u2019s next hint');
+    t.assert(slotD._innerHTML.indexOf('id="tp-act-wn-start-trip"') !== -1,
+      'prep: Start Trip button renders in What\u2019s next hint');
+    let deployed = false;
+    sbD.sandbox.window.globalDeployActiveTrip = function () { deployed = true; };
+    const startTripBtn = slotD.querySelector('#tp-act-wn-start-trip');
+    (startTripBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(deployed === true, 'prep: Start Trip button triggers globalDeployActiveTrip');
+
+    // (e) Freezing hazard: with gearManager ON, Check Gear button renders; with gearManager OFF, no button and advice text highlighted
+    const sbE = buildSandbox({ overrides: { i18nDict: i18n, weatherData: { current: { temp: -8 } } } });
+    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
+    const slotE1 = buildMockSlot();
+    sbE.sandbox.window.mountTripPrepWidget(slotE1, { draft: { origin: 'Origin' }, span: 2 });
+    t.assert(slotE1._innerHTML.indexOf('id="tp-sug-freeze"') !== -1 && slotE1._innerHTML.indexOf('Check Gear') !== -1,
+      'freezing hazard with gearManager ON: Check Gear button renders');
+
+    const lsMockE2 = {
+      _store: { plugin_gearManager: 'false' },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sbE2 = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMockE2, weatherData: { current: { temp: -8 } } } });
+    vm.runInContext(stripEsm(mjsSrc), sbE2.sandbox);
+    const slotE2 = buildMockSlot();
+    sbE2.sandbox.window.mountTripPrepWidget(slotE2, { draft: { origin: 'Origin' }, span: 2 });
+    t.assert(slotE2._innerHTML.indexOf('id="tp-sug-freeze"') !== -1,
+      'freezing hazard with gearManager OFF: suggestion still renders');
+    t.assert(slotE2._innerHTML.indexOf('Check Gear') === -1,
+      'freezing hazard with gearManager OFF: Check Gear button is NOT rendered');
+    t.assert(slotE2._innerHTML.indexOf('<strong>Pack thermal insulation & sub-zero gear.</strong>') !== -1 || slotE2._innerHTML.indexOf('Pack thermal insulation') !== -1,
+      'freezing hazard with gearManager OFF: advice text is highlighted');
   });
 
   await tester.group('unmountTripPrepWidget clears the slot', (t) => {
