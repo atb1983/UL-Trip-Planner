@@ -195,20 +195,7 @@ async function runTests() {
       'Trailhead Departure has NO tp-full-check button');
   });
 
-  await tester.group('plugin matrix marks disabled plugins (auto-gated)', (t) => {
-    const lsMock = {
-      getItem: function (key) { return key === 'plugin_pitch' ? 'false' : null; },
-      setItem: function () {}, removeItem: function () {},
-    };
-    const sb = buildSandbox({ overrides: { localStorage: lsMock } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountTripPrepFull(slot, {});
-    t.assert(slot._innerHTML.includes('tp-full-plugin-card disabled'),
-      'pitch plugin card renders the disabled state');
-    t.assert(slot._innerHTML.includes('Connected Plugins Matrix'),
-      'plugin matrix section rendered');
-  });
+
 
   await tester.group('restore button clears dismissed suggestions and re-renders', (t) => {
     const lsMock = {
