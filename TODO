@@ -51,7 +51,7 @@ Score widget
 
 
 
-- Route100/100 Route fits the planned pace → 100/100 . what pace? there is no way to set the pace on theapp 
+- Route 100/100 ✅ FIXED — wording now shows actual km/day (e.g. "Your route averages 15.0 km/day — within hiking capacity") instead of misleading "planned pace". No pace input exists; the score compares distance÷days against activity capacity. 
 
 
 
