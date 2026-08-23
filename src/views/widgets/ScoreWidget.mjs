@@ -431,6 +431,20 @@
     var subEl = slotEl.querySelector('.ov-scorecard-sub');
     if (adviceEl && adviceEl.style) adviceEl.style.color = leadColor;
     if (subEl && subEl.style) subEl.style.color = leadColor;
+    // Color-grade the numeric score inside the dial and the header badge
+    // to match the full panel (at-ov-score) — number + badge share the
+    // same green/amber/red threshold.
+    var numEl = slotEl.querySelector('#ov-scorecard-num');
+    if (numEl && numEl.style) numEl.style.color = leadColor;
+    var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
+    if (badgeEl && badgeEl.style) {
+      var badgeBg = score >= 80 ? 'rgba(16,185,129,0.12)' : (score >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)');
+      var badgeFg = score >= 80 ? '#34d399' : (score >= 60 ? '#fbbf24' : '#f87171');
+      var badgeBorder = score >= 80 ? 'rgba(16,185,129,0.45)' : (score >= 60 ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.5)');
+      badgeEl.style.background = badgeBg;
+      badgeEl.style.color = badgeFg;
+      badgeEl.style.border = '1px solid ' + badgeBorder;
+    }
 
     // Trip-window badge (user request): the score covers ONLY the trip's
     // own range (start → start + duration) and the chip states it — same
